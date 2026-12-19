@@ -109,7 +109,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   the eight actions, the engine refuses impossible ones, 10 seeded names + personalities;
   `run --seed 1 --ticks 10000` keeps all 10 alive
   (check: go test ./internal/sim -run Food -count=1 && go build -o /tmp/opencode/oe-m2c ./cmd/openemergence && /tmp/opencode/oe-m2c run --seed 1 --ticks 10000 | grep -q "^survivors: 10$")
-- [ ] M2 Headless world survives — completes M2: `run --metrics FILE` reports per game day the
+- [x] M2 Headless world survives — completes M2: `run --metrics FILE` reports per game day the
   population, the food stored and the count of each action; the stub is deterministic from the seed
   (same seed twice → identical state hash) and gives short reasons like a model
   (check: sh checks/M2.sh)
