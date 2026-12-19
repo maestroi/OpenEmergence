@@ -2,6 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OpenEmergence</title>
 <style>
 body { margin: 0; background: #111; color: #eee; font: 14px sans-serif; }
@@ -11,6 +12,17 @@ canvas { display: block; margin: 0; }
 #panel { margin: 8px; min-width: 170px; }
 #clock { font-size: 18px; margin: 8px 0; }
 #panel button, #panel select { font: inherit; margin: 4px 0; padding: 4px 8px; }
+/* Desktop: #controls vanishes from layout so the buttons/br flow exactly as
+   before. Phone (<700 CSS px, GOAL): one row of Pause/Play + speed + Rain +
+   Save under the map, every button at least 44 CSS px tall. */
+#controls { display: contents; }
+@media (max-width: 699px) {
+  #layout { flex-direction: column; } /* map fills the width at top */
+  #panel { width: auto; align-self: stretch; box-sizing: border-box; }
+  #controls { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #controls br { display: none; }
+  #panel button, #panel select { min-height: 44px; }
+}
 #sel { margin: 8px 0; padding: 4px; background: #1c1c1c; min-height: 1.2em; white-space: pre-line; font-size: 12px; }
 #saved { font-size: 11px; color: #9a9a9a; margin: 4px 0; white-space: pre-line; word-break: break-all; }
 #feed { white-space: pre-line; font-size: 12px; margin: 8px 0; max-height: 40vh; overflow-y: auto; }
@@ -21,14 +33,16 @@ canvas { display: block; margin: 0; }
 <div id="mapwrap"></div>
 <aside id="panel">
   <div id="clock">Day 0 — 00:00</div>
-  <button id="pause">Pause</button><br>
-  <select id="speed" title="speed">
-    <option value="1">1×</option>
-    <option value="4">4×</option>
-    <option value="16">16×</option>
-  </select><br>
-  <button id="rain" title="make it rain for one game day">Rain</button><br>
-  <button id="save" title="write the world to a file">Save</button>
+  <div id="controls">
+    <button id="pause">Pause</button><br>
+    <select id="speed" title="speed">
+      <option value="1">1×</option>
+      <option value="4">4×</option>
+      <option value="16">16×</option>
+    </select><br>
+    <button id="rain" title="make it rain for one game day">Rain</button><br>
+    <button id="save" title="write the world to a file">Save</button>
+  </div>
   <div id="saved" title="save file path"></div>
   <div id="sel" title="selected villager"></div>
   <div id="feed" title="latest decisions"></div>
