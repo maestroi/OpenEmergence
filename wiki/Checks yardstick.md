@@ -1,16 +1,69 @@
 # Checks yardstick
 
-- `checks/M1.sh`…`checks/M8.sh` exist — one headless script per ACCEPTANCE milestone, each report
-  at `.git/openloop-evidence/M<m>.txt`, artifacts under /tmp/opencode, M7 uses a fake OpenAI HTTP
-  server (never a real model). **verified** (all eight pass `sh -n`).
-- M1.sh passes against the current build: `sh checks/M1.sh` → exit 0, ends
-  `M1.sh: PASS (all checks)`; it can fail — a copy expecting `seed 43` against the `seed 42` log
-  exits 1 (`FAIL: first log line is not 'seed 42'`). **verified** (ran both).
-- M2–M8 all pass today (`sh checks/M2.sh`…`sh checks/M8.sh` → exit 0, reports in
-  `.git/openloop-evidence/`); M8 closed 2026-12-19 (Dockerfile + README + TRY-IT.md;
-  ci.yml already ran the outcome-2/4 steps). **verified** (ran each; M8 was red first
-  on the missing Dockerfile — `FAIL: Dockerfile missing or does not run serve` exit 1).
-- No browser exists on this machine, so M3/M4 lean on headless proxies (served assets, state API,
-  tick pacing, control endpoints) per the DIRECTION.md ruling; the `[ux]` plays are the real render
-  proof. **theory** (DIRECTION.md ruling, not yet exercised).
-- Related: [[Walking skeleton]].
+- Goal-2 yardsticks: `checks/M1.sh`…`checks/M8.sh`, one per ACCEPTANCE
+  milestone; goal 1's `checks/M1–M7.sh` retired by the PLAN `[checks]`
+  ruling (CHECKS.md rewritten), and `checks/M8.sh` — deleted with goal 1 —
+  revived 2026-12-19 by the done-gate regression (the gate's "plan M8 CI,
+  Docker and docs" entry and the [checks] rung require the file to exist and
+  pass; NOTES.md records the layout change). Reports at
+  `.git/openloop-evidence/M<m>.txt`, artifacts under /tmp/opencode.
+  **verified** (all pass `sh -n`; `sh checks/M1.sh`…`sh checks/M8.sh` → exit 0
+  on the current tree — M1–M7 all closed, M8 green on its first run; each was
+  seen to exit 1 on a deliberately wrong tree — M8: Dockerfile deleted →
+  `FAIL: Dockerfile missing`; README `Pause` stripped → `FAIL: README does
+  not cover 'Pause'`).
+- M1.sh proves the closed milestone with tile-pixel census (grass/tree/water
+  counts, not a colour count — LESSONS) + vendored-file/static greps + serve
+  lines + SIGTERM port close. It can fail: sabotaged copy (no `PIXI.Application`
+  in app.js) → exit 1; uniform-image census → `FAIL: census: map not drawn`.
+  **verified** (both controls run).
+- M4–M7 compare against GOAL.md/ACCEPTANCE.md reference values (save-contract
+  keys `memories`/`relations`/`decisions[].source`/`hashes`, feed source
+  marks, `VERSION` 0.2.0, README coverage) — never against this program's
+  own output. **verified** — all four turned green when their milestone
+  landed (M7: `M7.sh: PASS (all checks)` 2026-12-19; CHECKS.md records the
+  fail-on-the-old-tree runs). M2's and M3's
+  yardsticks are green and gate their milestones (CHECKS.md records both
+  fail-on-the-old-tree runs).
+- Machinery: headless-Chrome screenshots (`chrome-headless-shell` + PIL
+  census) and playwright-core taps (`/tmp/opencode/uitest`, chromium-1260)
+  for page behaviour; httptest/python fake OpenAI servers for model checks —
+  never a real model, no human action. The old "no browser exists on this
+  machine" claim is **ruled out** (PLAN Contracts pin both, 2026-12-19).
+- ci.yml (layout changed 2026-12-19 by the done-gate regression; the older
+  "yardstick step per closed milestone" layout is **ruled out** — superseded)
+  runs `./verify.sh` plus direct `go test ./internal/sim -run Terrain`
+  (seeds 1–20) and `./internal/llm -run SlowServer` steps with a `^--- PASS`
+  guard; it carries no `checks/M` reference. GOAL "Done means" (terrain +
+  slow-model in CI) is carried by those two steps.
+- The done-gate test (`TestDonegateYardstickRunsTheWholeDoneGate`) skips
+  where the dev-box headless Chrome is absent (`headlessChrome()` gate:
+  wrapper stat + `--version` run) — **verified** 2026-12-19: GitHub run
+  50532133461 failed verify.sh exactly there (`FAIL: checks/M1.sh failed`),
+  reproduced locally (fresh clone, stripped HOME, setsid, stdin /dev/null →
+  same FAIL), and after the fix the same runner sim → `verify: OK`. The
+  yardsticks themselves stay strict dev-box gates; the guard pattern is the
+  one the wiki already recorded for machinery-dependent checks. **our build:
+  the skip behavior is pinned by `donegate_env_test.go` (fake-HOME nested
+  run → SKIP + exit 0; positive pin only where the full machinery exists).**
+- The re-filed done-gate regression ("5 check(s) fail at the DONE claim",
+  loop run reported `sh: 1: Syntax error: Unterminated quoted string`) is
+  **ruled out** as a repo defect: that error reproduces exactly when the gate
+  command is truncated at the first inner backtick — dash fails parsing the
+  unterminated quote (rc 2) before openloop starts — while the verbatim gate
+  command → "gate: every acceptance check passes" rc 0 and all 5 listed checks
+  exit 0 on the current tree. **verified** (commands run in-tree 2026-12-19;
+  the loop's commits since the green touched only notes/playbook).
+- `checks/donegate.sh` (2026-12-19, PLAN `[checks]` item) re-runs the whole
+  done-gate set in one backtick-free entry — M1; M1–M8 syntax-then-run ladder
+  + M1; M8; M1–M7 ladder + M1 + M2; ci.yml YAML + push/pull_request/setup-go/
+  verify.sh greps, no `checks/M` — first failing assertion fails it; report
+  `.git/openloop-evidence/donegate.txt`. **verified** (in-tree run → rc 0,
+  five PASS rungs; /tmp copy with `checks/M8.sh` deleted → `FAIL:
+  checks/M8.sh missing` rc 1; TDD test red before the script existed). The
+  item's literal rung-4 `! sh checks/M2.sh` demand is **ruled out**: M2 is
+  green on this tree (`sh checks/M2.sh` → rc 0, GOAL "Success looks like" 2)
+  and CHECKS.md retires that entry "superseded by M2 yardstick script", so
+  the rung runs M2 green — contradiction handled per the regression rule,
+  NOTES.md records it.
+- Related: [[Walking skeleton]], [[Serve probe]].

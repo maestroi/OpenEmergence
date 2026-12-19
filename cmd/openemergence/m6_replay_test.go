@@ -36,7 +36,10 @@ func TestM6ReplayPrintsStateAndOk(t *testing.T) {
 	w, p := m6World(t, 120)
 	var buf bytes.Buffer
 	code := replay([]string{p}, &buf)
-	want := fmt.Sprintf("state: %016x\nreplay ok\n", w.StateHash())
+	// The replay's state line is the save's last per-tick hash (world state +
+	// that tick's decision digest — the hash covers the decision log).
+	last := w.Snapshot().Hashes
+	want := fmt.Sprintf("state: %016x\nreplay ok\n", last[len(last)-1])
 	if code != 0 || buf.String() != want {
 		t.Fatalf("replay: code %d, got %q, want %q", code, buf.String(), want)
 	}

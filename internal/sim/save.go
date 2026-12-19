@@ -12,7 +12,8 @@ import (
 // cmd/openemergence does the file I/O around Snapshot/LoadSave.
 
 // SaveDecision is one recorded decision: the action a villager took, with
-// its tick and the reason it gave (GOAL.md L32).
+// its tick, the reason it gave and the source it came from (GOAL.md L32;
+// PLAN save contract: decisions[].source).
 type SaveDecision struct {
 	Tick     int    `json:"tick"`
 	Villager string `json:"villager"`
@@ -20,6 +21,29 @@ type SaveDecision struct {
 	Target   string `json:"target"`
 	Say      string `json:"say"`
 	Reason   string `json:"reason"`
+	Source   string `json:"source"`
+}
+
+// SaveMemory is one remembered event with its owner (PLAN save contract:
+// memories — GOAL.md "Memory": what it ate, whom it met, the bush it found
+// empty, ...).
+type SaveMemory struct {
+	Villager string `json:"villager"`
+	Tick     int    `json:"tick"`
+	Kind     string `json:"kind"`
+	Text     string `json:"text"`
+	Other    string `json:"other"`
+	BushX    int    `json:"bushX"`
+	BushY    int    `json:"bushY"`
+}
+
+// SaveRelation is one side of a pair's relationship score (PLAN save
+// contract: relations — GOAL.md "Relationships": every pair has a one-sided
+// score from −100 to 100).
+type SaveRelation struct {
+	Villager string `json:"villager"`
+	Name     string `json:"name"`
+	Score    int    `json:"score"`
 }
 
 // SaveGod is one recorded god action with its tick (GOAL.md L32).
@@ -76,6 +100,8 @@ type SaveDoc struct {
 	Bushes    []SaveBush     `json:"bushes"`
 	Field     []SaveField    `json:"field"`
 	Villagers []SaveVillager `json:"villagers"`
+	Memories  []SaveMemory   `json:"memories"`
+	Relations []SaveRelation `json:"relations"`
 	Decisions []SaveDecision `json:"decisions"`
 	God       []SaveGod      `json:"god"`
 	Hashes    []uint64       `json:"hashes,omitempty"`
@@ -110,6 +136,26 @@ func (w *World) Snapshot() SaveDoc {
 			})
 		}
 		doc.Villagers = append(doc.Villagers, sv)
+	}
+	// M4: the save covers memories and relationship scores (PLAN save
+	// contract — the keys checks/M4.sh and checks/M6.sh assert).
+	for _, v := range w.villagers {
+		for _, m := range v.memories {
+			doc.Memories = append(doc.Memories, SaveMemory{
+				Villager: v.Name, Tick: m.Tick, Kind: m.Kind, Text: m.Text,
+				Other: m.Other, BushX: m.BushX, BushY: m.BushY,
+			})
+		}
+	}
+	for i, a := range w.villagers {
+		for j, b := range w.villagers {
+			if i == j {
+				continue
+			}
+			doc.Relations = append(doc.Relations, SaveRelation{
+				Villager: a.Name, Name: b.Name, Score: w.Relation(i, j),
+			})
+		}
 	}
 	doc.Decisions = append([]SaveDecision(nil), w.decisions...)
 	doc.God = append([]SaveGod(nil), w.godLog...)
@@ -156,10 +202,35 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		}
 		w.villagers = append(w.villagers, v)
 	}
+	w.initRelations()
+	// M4: a save that carries relations restores them (one-sided scores,
+	// GOAL.md "Relationships"); a document without them keeps the zero pairs.
+	byName := map[string]int{}
+	for i, v := range w.villagers {
+		byName[v.Name] = i
+	}
+	for _, r := range doc.Relations {
+		i, oki := byName[r.Villager]
+		j, okj := byName[r.Name]
+		if oki && okj && i != j {
+			w.relations[i][j] = r.Score
+		}
+	}
+	for _, m := range doc.Memories {
+		if i, ok := byName[m.Villager]; ok {
+			w.villagers[i].memories = append(w.villagers[i].memories, Memory{
+				Tick: m.Tick, Kind: m.Kind, Text: m.Text, Other: m.Other,
+				BushX: m.BushX, BushY: m.BushY,
+			})
+		}
+	}
 	w.decisions = append([]SaveDecision(nil), doc.Decisions...)
 	w.godLog = append([]SaveGod(nil), doc.God...)
 	w.hashes = append([]uint64(nil), doc.Hashes...)
 	w.dayActions = map[string]int{}
+	// M5's sourceCounts must exist on a loaded world too: serve --load wires a
+	// brain and the first applied decision tallies into it (nil map = panic).
+	w.sourceCounts = map[string]int{}
 	return w, nil
 }
 

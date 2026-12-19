@@ -10,8 +10,9 @@ import (
 )
 
 // TestM3BAppJSDrawsMapHeadless runs the real web/app.js against a recording
-// DOM shim (tools/oe-mapshot) with a known state and asserts the map is
-// actually DRAWN: every tile rect, every bush circle, the map blit. QA
+// DOM shim (tools/oe-mapshot, since M1a recording the vendored PixiJS draw
+// API) with a known state and asserts the map is actually DRAWN: every tile
+// rect, every bush circle, the layers on the PixiJS stage. QA
 // reopened M3b because drawMap existed but was never called — the greps and
 // the state JSON passed while the screen stayed blank (LESSONS.md: greps
 // can't see rendering). Expected counts come from the known state the test
@@ -60,10 +61,13 @@ func TestM3BAppJSDrawsMapHeadless(t *testing.T) {
 		t.Fatalf("oe-mapshot: %v\n%s", err, out)
 	}
 	var sum struct {
-		Rects      map[string]int `json:"rects"`
-		Arcs       map[string]int `json:"arcs"`
-		FillTexts  int            `json:"fillTexts"`
-		DrawImages int            `json:"drawImages"`
+		Rects     map[string]int `json:"rects"`
+		Arcs      map[string]int `json:"arcs"`
+		FillTexts int            `json:"fillTexts"`
+		Pixi      struct {
+			Graphics      int `json:"graphics"`
+			StageChildren int `json:"stageChildren"`
+		} `json:"pixi"`
 	}
 	if err := json.Unmarshal(out, &sum); err != nil {
 		t.Fatalf("bad oe-mapshot output %q: %v", out, err)
@@ -89,8 +93,12 @@ func TestM3BAppJSDrawsMapHeadless(t *testing.T) {
 	if sum.Arcs["#c0392b"] != wantBerryArcs {
 		t.Errorf("berry circles: want %d, got %d", wantBerryArcs, sum.Arcs["#c0392b"])
 	}
-	if sum.DrawImages < 1 {
-		t.Errorf("map blit: want >= 1 drawImage, got %d", sum.DrawImages)
+	// Since M1a rung-1 second half the map draws through the vendored PixiJS
+	// (no canvas blit): the compositing claim becomes "the tile layer and the
+	// live layer are children of the PixiJS stage".
+	if sum.Pixi.Graphics < 1 || sum.Pixi.StageChildren < 2 {
+		t.Errorf("map must draw through PIXI.Graphics onto the stage: graphics %d, stage children %d, want >= 1 / >= 2",
+			sum.Pixi.Graphics, sum.Pixi.StageChildren)
 	}
 	if sum.FillTexts < 10 {
 		t.Errorf("villager names: want >= 10 fillText, got %d", sum.FillTexts)

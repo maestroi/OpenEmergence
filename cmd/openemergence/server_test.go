@@ -72,7 +72,13 @@ func TestIndexServedAtRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(strings.ToLower(string(buf)), "<canvas") {
-		t.Fatal("index page must contain a <canvas> for villager dots")
+	// The page draws the village through the vendored PixiJS (M1a rung-1
+	// second half): PixiJS creates its own canvas at runtime, so the markup
+	// carries the renderer scripts instead of a hand-made <canvas>.
+	page := strings.ToLower(string(buf))
+	for _, want := range []string{`src="/vendor/pixi.min.js"`, `src="/app.js"`} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("index page must load the renderer (%s)", want)
+		}
 	}
 }

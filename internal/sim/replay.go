@@ -40,7 +40,10 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 		}
 		p.SetBrain(&replayBrain{queue: byTick[t]})
 		p.Tick()
-		if t-1 < len(hashes) && p.StateHash() != hashes[t-1] {
+		// The save's per-tick hash covers the world state and the tick's
+		// recorded decisions (PLAN M6 item), so the replay mixes the same
+		// digest over the decisions the save recorded for that tick.
+		if t-1 < len(hashes) && mixTickHash(p.StateHash(), decisionDigest(byTick[t])) != hashes[t-1] {
 			return ReplayResult{DifferTick: t}
 		}
 	}
@@ -50,7 +53,9 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 	if ref, err := LoadSave(doc); err == nil && got != ref.StateHash() {
 		return ReplayResult{DifferTick: doc.Tick}
 	}
-	return ReplayResult{OK: true, Hash: got}
+	// The replay's state line is the save's last per-tick hash (world state +
+	// the tick's decision digest), so `replay` prints what the save recorded.
+	return ReplayResult{OK: true, Hash: mixTickHash(got, decisionDigest(byTick[doc.Tick]))}
 }
 
 // replayBrain hands the engine one villager's recorded decisions for the
@@ -77,5 +82,5 @@ func (b *replayBrain) Decide(v VillagerView) (Decision, error) {
 	}
 	b.next[v.Name] = i + 1
 	d := list[i]
-	return Decision{Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason}, nil
+	return Decision{Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason, Source: d.Source}, nil
 }

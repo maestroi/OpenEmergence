@@ -1,64 +1,16 @@
-# DIRECTION — OpenEmergence
+# DIRECTION
 
-**Focus:** nothing left to build — the goal is met and `DONE` holds the evidence
-(`./verify.sh` → `verify: OK`; 25 loop-recorded checks green; GOAL outcomes 1–5 and
-done-means all proven). If the loop ever reopens the plan, the first due work is the
-[devops] weak-gate strengthening (docs-coverage assertion beside `sh checks/M8.sh`).
-
-**Parked:** the M9 play's four ranked polish gaps (spawn name-label overlap, checkerboard
-empty-bar cells, dead margins at 1280×800, `--help` exiting 2 instead of printing usage):
-polish, not GOAL criteria, no fix item filed — do not start them unless a person asks.
-Tagging `v0.1.0` and publishing the release stay human acts (tag suggested in NOTES.md).
-
-**Watch:** no area failing repeatedly: verify OK, all 25 recorded checks green, two
-QA-PASS plays (one over real headless Chromium via CDP). Bookkeeping: root
-`./openemergence` is a stale gitignored binary (rebuild before use); port 8080 is the
-OpenLoop harness (use 8901+).
-
+**Focus:** The goal is met — `DONE` re-created with evidence (registry 45 pass + the fresh `openloop ci` → "ci: green" rc 0; recorded donegate/verify OK; QA 5/5). The only remaining job is the loop's DONE gate re-running every check; if it finds a red, attack that check first and park everything else.
+**Parked:** No new plan items — the ladder is exhausted (5/5 `[x]`, no `- [!]`); the three M8-play gaps (headerless panel sections, name overlap in clusters, `--help` without usage) stay parked as polish; no tag/release/merge (human act); recorded greens are never re-run by hand.
+**Watch:** The risk is process, not code: sessions must use donegate.sh/oe-probe/oe-mapshot, never hand-run the bare gate; the CI regression was the last red and is closed (fixes c81178d/7b022bd landed, `openloop ci` green) — if CI goes red on the pushed branch again, reproduce runner-style per the regression item's recipe before touching code.
 **Rulings:**
-
-- **Tags, releases, merges are human acts** and wait for this goal to be met. Every such ask is
-  rewritten to a local proof: the release workflow exists and parses, a local build prints the
-  manifest's version, the CHANGELOG has the section. No check pushes a tag, merges a PR or publishes
-  a release. ACCEPTANCE M8 already says "checked locally only (no push)"; CHECKS.md exists and holds
-  no tag/release/merge check, so there is nothing to retire.
-- **"The manifest's version" is the root `VERSION` file** (0.1.0), the single source for
-  `--version`, the release workflow, the Dockerfile and the CHANGELOG section.
-- **No GUI/headless browser exists on this machine.** Page milestones are proven by headless proxies
-  (served assets, state API, tick pacing, control endpoints); the `[ux]` items after them are the
-  real play: the tester uses the closest real-user path available (a real browser if one ever
-  exists, otherwise driving the page exactly as a browser would — every asset it loads, its polling
-  and controls — against the live server) and reports.
-- **No separate wiring increment added (2026-12-19):** the CLI wires `serve` end to end and the only
-  unwired GOAL entry point, headless `run`, is exactly what unchecked item M2a builds and wires
-  (file `cmd/openemergence`, command named in its check); a top wiring item would duplicate M2a.
-  Extended the same day: `serve` and `run` are wired and QA-verified end to end; the only remaining
-  unwired GOAL entry point, `replay`, is milestone M6 itself, so a top wiring item would duplicate
-  it. Still holds this review: verify.sh → `verify: OK`, the program runs end to end on real inputs.
-- **No new tool item (2026-12-19 review):** the counted `tools/oe-probe` 23 calls/3 sessions are the
-  tool in use, not the hand serve+sleep+curl job returning, and the 6 `!` calls are negative
-  controls inside checks; oe-probe already does the job (TOOLS.md), so sessions keep using it.
-  Same holds this review: the counted oe-m3b/curl/python3 runs are the archived M3b item check's
-  own hand-rolled machinery and QA verbatim re-runs, not new hand work.
-- **Weak checks judged, strengthening deferred (2026-12-19 review 2):** M7a's check
-  `go test ./internal/llm -count=1` and [devops]'s `grep -q "^## $(cat VERSION)" CHANGELOG.md`
-  both pass today *before* their milestones (internal/llm's only tests are the stub/night ones;
-  CHANGELOG already carries `## 0.1.0`) — weak; noted as two new CHECKS.md bullets. Their
-  strengthening `- [ ] fix:` items are deferred: none may be added while the two unchecked `[ux]`
-  plays exist — finish those first. (The earlier "no weak-check strengthening needed" ruling is
-  superseded by this one.)
-- **A real headless Chromium over CDP exists (2026-12-19):** the M7-1219 play used it, so the [ux]
-  testers take that real path; the headless proxies remain the milestone-check proofs (the browser
-  ruling's fallback clause).
-- **M7a's gate is no longer weak (2026-12-19):** M7's httptest fake-server tests are in
-  internal/llm (CHECKS.md's M7a bullet says so); only [devops]'s gate stays weak and its
-  strengthening stays deferred while the [ux] play is unchecked. CHECKS.md holds 24 bullets.
-- **No new tool item (2026-12-19, this review):** the counted curl/sleep/./openemergence/python3/
-  func runs are QA verbatim re-runs and oe-probe/oe-mapshot use, not a returning hand job; the two
-  tools do the jobs (TOOLS.md) — sessions keep using them.
-- **Goal met — DONE created (2026-12-19, this review):** `./verify.sh` → `verify: OK` re-run,
-  all 25 recorded checks green, GOAL outcomes 1–5 + done-means proven (outcome 5 per GOAL L19 is
-  the httptest fake-server tests, which pass). The [devops] weak CHANGELOG-grep stays flagged in
-  CHECKS.md; its milestone is also covered by the stronger M8 yardstick and QA-verified docs, so
-  no strengthening increment is due — first candidate if the plan reopens. The "M8 red by design"
-  ruling is dropped: M8 closed green. M9's four ranked gaps are polish, not GOAL criteria.
+- No new `tool:` item: oe-probe/oe-mapshot already cover the repeated hand serve/page jobs; the fix is sessions using them, said in Watch above.
+- The registry's never-run "plan" checks (M1/M1a/M1b/M2a-headless/M7a/M8/tool-oe-probe gates) are goal-1/archived entries, not current plan items — no action, no items added for them.
+- Project rulings live in PLAN.md § Rulings (PixiJS vendoring, getContext scoping, tag/release = human act, VERSION manifest, headless browser, goal-1 yardsticks) — all still hold, unchanged.
+- M6's red is spent — closed green 2026-12-19 (decision-only replay + per-tick decision digest in the save hashes, QA d1d696a..ed9edec); the skip-rule ruling for it and the wiki-stale-line ruling are dropped as no longer applicable.
+- The M8 `[ux]` item's "(no check: the play is the check)" stands: the play is executed by a blind tester session, not a human — the no-human-action rule bars PR/tag/release acts only (PLAN Rulings), so no rewrite is needed.
+- The M8 play's three gaps are ruled polish, not criterion failures: the blind play met M2 ("readable names"; overlap only when villagers cluster), and no GOAL.md criterion asks for panel section headers or `--help` usage; no items filed — if the goal changes, they return as milestone items, not fixes.
+- The 19:18 DONE-claim's 5 reds were stale/environmental (stale port squatter; the retired `rewrite checks/M1.s` entry; the devops entry's ci.yml layout), resolved by `checks/donegate.sh` + the ci.yml layout change + the CHECKS.md retirement (NOTES); the two stale red gate entries in the run log are not current checks (the M8 one is the revived `sh checks/M8.sh`, green) — no items, no re-runs; `DONE` re-created with the loop-recorded evidence (registry 36/36, donegate/verify OK, QA 5/5), no plan items added or edited (every check passes → PLAN.md unchanged).
+- ci.yml ruling updated, superseding the dropped stale "guarded `sh checks/M3.sh` step" bullet (NOTES QA flagged it stale): current ci.yml invokes `go test ./internal/sim -run Terrain` (seeds 1–20) + `./internal/llm -run SlowServer` directly with no `checks/M` reference — GOAL "Done means" holds and the devops gate's `! grep` holds (donegate rung 5 green).
+- No tool item this run: the hand-run `openloop gate`/`yaml.safe_load` counts were the closed done-gate regression job; `checks/donegate.sh` already does the yaml+grep job in one backtick-free entry and the bare gate is the loop's own DONE mechanism — sessions use donegate.sh, never hand-run the bare gate. (Dropped as no longer applicable: the spent `[devops] Release prep` weak-check one-off — its strengthening is permanently recorded in PLAN.md and CHECKS.md — and the prior "plan exhausted, DONE created (23 passes)" bullet, superseded by the re-creation bullet above.)
+- The registry's last never-run entry (`plan regression [ci]` → `openloop ci`) was not a stale artifact: it is the live regression item's check, run fresh once this session → "ci: green" rc 0 (fixes c81178d/7b022bd); `DONE` re-created with that evidence and no plan items added or edited (every check passes → PLAN.md unchanged). The earlier "never-run registry entries = old-commit artifacts, no action" ruling is dropped as superseded — the never-run list now holds only this entry.

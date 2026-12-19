@@ -13,8 +13,9 @@
   Installed: `go version go1.27.0 linux/amd64` at `/usr/local/go/bin/go`; `gofmt` ships with it.
   `go env`: GOPROXY=https://proxy.golang.org,direct, GOPATH=/home/openloop/go, GOCACHE=~/.cache/go-build.
 - Layout (shipped): `cmd/openemergence` (binary, subcommands serve/run/replay),
-  `internal/` (simulation, no network or file I/O), `web/` (hand-written plain-JS canvas page —
-  no vendored library per the no-downloaded-library ruling, no Node toolchain, no CDN at runtime).
+  `internal/` (simulation, no network or file I/O), `web/` (plain-JS page drawn with the
+  vendored PixiJS v8 under `web/vendor/` per GOAL.md's Constraint and PLAN.md's M1a ruling —
+  no Node toolchain, no bundler, no CDN at runtime).
   Saves/metrics are JSON. go.mod: module `openemergence`, go 1.22, stdlib only.
 - Build: `go build ./...` (go.mod exists at the root).
 - Lint/format: `go vet ./...` and `gofmt -l .` (GOAL.md "Done means" requires gofmt + go vet + go test in CI).
@@ -42,11 +43,22 @@
   port to close, and exits 0 only when the assertions exit 0 (usage errors exit 2).
   Example: `tools/oe-probe ./openemergence serve --seed 1 --port 8940 -- my-check.sh`
   where `my-check.sh` may `curl -sf "$OE_PROBE_URL/api/state"` and read `"$OE_PROBE_LOG"`.
-- `tools/oe-mapshot <app.js> <state.json> [--click <id>] [--clickat <id> <x> <y>] [--select <id> <value>] [--reply <url> <json>]` — runs a page
+- `tools/oe-mapshot <app.js> <state.json> [--click <id>] [--clickat <id> <x> <y>] [--tap <x> <y>] [--select <id> <value>] [--reply <url> <json>]` — runs a page
   script headlessly (node `vm` + recording DOM shim, fixed `/api/state`, 3 pumped rAF frames) and
-  prints a JSON draw-op summary `{rects, arcs, fillTexts, drawImages, clears}` plus `texts`
-  (id→textContent) and `posts` (every non-`/api/state` fetch); the driver args fire the page's
-  recorded click/change handlers (`--clickat` passes `offsetX/offsetY` — used to click-select a
-  villager on the canvas). The headless proxy LESSONS.md demands for render claims
-  ("greps can't see rendering"). Used by `TestM3BAppJSDrawsMapHeadless`, `TestM3PanelHeadless` and
-  `TestM4aPanelFeedAndSelectHeadless`.
+  prints a JSON draw-op summary `{rects, arcs, fillTexts, drawImages, clears, pixi, canvas,
+  stageScale}` plus `texts` (id→textContent) and `posts` (every non-`/api/state` fetch). Since the
+  M1a rung-1 second half the shim also records the vendored PixiJS draw API
+  (`pixi: {graphics, texts, stageChildren}` — the Application's canvas registers as `#map`, so
+  `--clickat` still drives DOM clicks); `--tap <x> <y>` hit-tests the Pixi tree (shapes in world
+  coordinates, topmost `eventMode`-set object wins — a villager's one-tile `hitArea` Rectangle is
+  honoured — the `pointertap` bubbles to ancestors) so PLAN M1b's villager selection and
+  empty-ground clear are driven headlessly); `--width/--height` set the shim window the page sizes
+  its canvas from (`documentElement.clientWidth`, fallback `innerWidth`), `--page-width <px>` sets
+  clientWidth independently of `--width` (models the measured phone-emulation quirk: innerWidth 600
+  while the layout viewport is 390), and `canvas{w,h}`/`stageScale` report the M2 map-area sizing;
+  `rects`/
+  `arcs`/`fillTexts` are fed by whichever API the page draws through. The driver args fire the
+  page's recorded click/change handlers (`--clickat` passes `offsetX/offsetY`). The headless proxy
+  LESSONS.md demands for render claims ("greps can't see rendering"). Used by
+  `TestM3BAppJSDrawsMapHeadless`, `TestM3PanelHeadless`, `TestM4aPanelFeedAndSelectHeadless` and
+  `TestM1a2MapDrawnThroughPixi`, the M2 shim tests `TestM2PhoneCanvasIsWholeMap`/`TestM2TapWithinOneTileSelects`.

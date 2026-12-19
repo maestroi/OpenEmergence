@@ -105,16 +105,8 @@ func TestM7ClientRequestShapeAndReply(t *testing.T) {
 		}
 	}
 	rf, _ := req["response_format"].(map[string]any)
-	if rf == nil || rf["type"] != "json_schema" {
-		t.Fatalf("response_format: want json_schema, got %v", req["response_format"])
-	}
-	js, _ := rf["json_schema"].(map[string]any)
-	schema, _ := js["schema"].(map[string]any)
-	props, _ := schema["properties"].(map[string]any)
-	act, _ := props["action"].(map[string]any)
-	enum, _ := act["enum"].([]any)
-	if len(enum) != len(sim.ActionNames) {
-		t.Errorf("schema action enum: want %d actions, got %v", len(sim.ActionNames), enum)
+	if rf == nil || rf["type"] != "json_object" {
+		t.Fatalf("response_format: want json_object (GOAL.md L46: measured 2026-12-19, the Qwen-35B server ignored goal 1's json_schema form and answered in prose), got %v", req["response_format"])
 	}
 }
 

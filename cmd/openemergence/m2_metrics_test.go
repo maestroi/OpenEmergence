@@ -77,7 +77,9 @@ func TestRunMetricsPerDayReport(t *testing.T) {
 	if len(doc.Days) != 3 {
 		t.Fatalf("want 3 day rows for 300 ticks, got %d", len(doc.Days))
 	}
-	wantActions := []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle"}
+	// GOAL.md goal 2 adds the `give` action: the metrics now carry exactly
+	// the nine (this was goal 1's eight until M4c).
+	wantActions := []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give"}
 	total := 0
 	for i, d := range doc.Days {
 		if d.Day != i {
@@ -90,7 +92,7 @@ func TestRunMetricsPerDayReport(t *testing.T) {
 			t.Errorf("day %d: food %d outside the map's 20 bushes x 5 berries", i, d.Food)
 		}
 		if len(d.Actions) != len(wantActions) {
-			t.Errorf("day %d: actions %v, want exactly the eight %v", i, d.Actions, wantActions)
+			t.Errorf("day %d: actions %v, want exactly the nine %v", i, d.Actions, wantActions)
 		}
 		for _, a := range wantActions {
 			if _, ok := d.Actions[a]; !ok {

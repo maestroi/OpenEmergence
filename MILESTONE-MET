@@ -1,4 +1,5 @@
-grep -q "^## $(cat VERSION)" CHANGELOG.md → exit 0 (PASS)
-./verify.sh → verify: OK (rc 0)
-sed -n '2p' ARCHITECTURE.md → "One Go module `openemergence` ... This describes the shipped" (stale "No code exists yet" gone; grep for it → no match)
-release.yml awk on CHANGELOG.md | grep -c . → 28 non-empty lines, first "## 0.1.0"
+regression [ci] — GitHub run 50532133461 (verify step) fixed: done-gate test now skips where the dev-box headless Chrome is absent.
+Commands (real output):
+- repro (old code): fresh clone, `env -i HOME=/tmp/opencode/fakehome PATH=/usr/local/go/bin:/usr/bin:/bin setsid sh -c './verify.sh' </dev/null` → `--- FAIL: TestDonegateYardstickRunsTheWholeDoneGate ... FAIL: checks/M1.sh failed` rc 1 (same as CI log).
+- fix: `cmd/openemergence/donegate_test.go` headlessChrome() runnability gate + skip; `donegate_env_test.go` red first (`undefined: headlessChrome`), green after (`--- PASS` ×2).
+- `./verify.sh` → `verify: OK` rc 0; runner sim (fresh clone of the fix, same env -i/setsid) → `verify: OK` rc 0; `/home/openloop/.local/bin/openloop ci` → `ci: green` rc 0.

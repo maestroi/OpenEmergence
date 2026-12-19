@@ -14,3 +14,68 @@ feed → /api/state → embedded web page.
   embed var lives in the root package because embed directives must be in the importing package).
 - **theory**: hunger "passes 70" implemented as `was < 70 && now >= 70`; GOAL.md L27 is ambiguous
   between > and ≥ — revisit if M2 checks disagree.
+- **ruled out (2026-12-19, M1a premise)**: the M1a item check (and M1's, PLAN.md L96/L106)
+  conjoins `test -f web/vendor/pixi.min.js` with `! grep -rq getContext web/` — the grep is
+  recursive, so it covers `web/vendor/`. GOAL.md Constraints require committing the prebuilt
+  `pixi.min.js` from the REFERENCES.md URL, and that file intrinsically contains `getContext`
+  (PixiJS creates its WebGL context that way; minification preserves property names).
+  Verified with real bytes: downloaded jsdelivr `pixi.js@8/dist/pixi.min.js` (919,821 bytes) →
+  `grep -c getContext` = 15 lines / 43 occurrences; in a simulated correct `web/` tree
+  `test -f web/vendor/pixi.min.js` passes while `grep -rq getContext web/` exits 0. The two
+  conjuncts can never both hold on a correct product; stripping the string would commit a
+  tampered, non-prebuilt library (GOAL violation) and break PixiJS at runtime. Needs a lead
+  ruling — e.g. scope the grep to hand-written files (`! grep -rq getContext web/index.html
+  web/app.js`). No workaround applied. **(Superseded: the lead's ruling landed in PLAN.md —
+  the getContext assertions scope to the hand-written files, `web/vendor/` exempt by
+  construction, and the M1a item check was rewritten without the recursive grep.)**
+- **verified (re-check, second dispatch)**: fresh download of the same REFERENCES.md URL →
+  byte-identical to the first copy (919,821 bytes, sha256
+  `f049bd1ae2a586a7eb5c66ade02636149e02215f8c524d7863cdbbc5a17efbe1`), still 15 lines / 43
+  occurrences of `getContext`; simulation on a correct `web/` tree: both `test -f` conjuncts
+  PASS while `grep -rq getContext web/` exits 0 (matches `web/vendor/pixi.min.js`). No
+  DIRECTION.md / lead ruling has arrived; stopped again per the premise-false rule, no source
+  touched, `./verify.sh` → `verify: OK`.
+- **verified (our build, M1a item 1 done 2026-12-19)**: vendored `web/vendor/pixi.min.js`
+  (919,821 bytes, sha256 `f049bd1a…` — byte-identical to the pinned reference) + MIT
+  `web/vendor/LICENSE` committed; `web/index.html` loads `/vendor/pixi.min.js` ahead of
+  `/app.js`; the hand-written look-alikes are untouched and still draw the map (1280×800
+  headless screenshot census >50 colors). Item check extracted verbatim from PLAN.md → rc 0;
+  `serve --seed 1` prints `seed 1` + `open http://localhost:8917`. TDD: new
+  `cmd/openemergence/m1a_vendor_test.go` red (`index.html does not load
+  /vendor/pixi.min.js`) → green; negative control: the census assert fails on a uniform
+  image (`AssertionError: map not drawn`). Learning: the PLAN.md item check text had a
+  quoting bug (`\'` inside a single-quoted printf format → `)` syntax error in dash and
+  bash); fixed in place to `'\''`, every assertion kept identical.
+- **verified (our build, M1a rung-1 second half done 2026-12-19)**: the vendored PixiJS is
+  the only renderer — `web/app.js` builds a `PIXI.Application` and draws the 64×64 map with
+  `PIXI.Graphics` (names `PIXI.Text`); the canvas `getContext('2d')` drawing and the
+  hand-written look-alikes are gone; `serve` still prints `seed N` + the open line.
+  TDD: `cmd/openemergence/m1a2_pixi_test.go` red on the old tree (`PIXI.Application`
+  missing; shim counted 0 PIXI objects) → green. Item check verbatim (quoting bug fixed
+  in place like rung 1) → `item check exit: 0`, screenshot census 1,143 colors with
+  226,094 grass pixels; `./verify.sh` → `verify: OK`. ARCHITECTURE/TOOLS/LESSONS updated
+  for the new web/ boundary (vendored library, per the PLAN ruling). See [[Map render]].
+- **verified (our build, M1b rung 2 done 2026-12-19)**: villagers are now
+  `PIXI.Container` sprites (body `PIXI.Graphics` + `PIXI.Text` name over them)
+  with `eventMode = 'static'` + `pointertap` (mouse click and finger tap both
+  select); a full-map invisible `groundG` hit target clears the selection on an
+  empty-ground tap; the canvas `resizeTo: window` with `autoDensity` +
+  `resolution = devicePixelRatio`; rain drawn while `state.rain`; desktop
+  layout unchanged (map left, panel right — canvas margin 0 so the window-sized
+  canvas does not overflow the viewport). Item check verbatim (printf quoting
+  fixed in place to the rung-1 pattern, assertions identical) → `item check
+  exit: 0`, census 1227 colors / 798,014 differing px; negative control: the
+  census assert fails on a uniform image. TDD: `m1b_villager_test.go` red on
+  the pre-M1b tree (`eventMode`/`resizeTo` missing; shim counted 0 containers)
+  → green; `./verify.sh` → `verify: OK`. oe-mapshot gained `--tap` hit-testing.
+  See [[Event feed and selection]].
+- **verified (our build, M1 MVP complete 2026-12-19)**: the item check passes
+  verbatim (printf quoting bug fixed in place to the rung-1 pattern, assertions
+  identical) → `item check exit: 0`; census 1227 colors / 225,986 grass px —
+  map + 10 named villagers drawn with PixiJS objects, vendor pixi.min.js +
+  MIT LICENSE committed, no package.json, no runtime CDN URL, no getContext in
+  the hand-written files. New gate `cmd/openemergence/m1_mvp_test.go`
+  (TestM1MvpVillage: no package.json, no CDN URL in served pages, 10 uniquely
+  named villagers); negative control — stray package.json → FAIL; census
+  negative control — uniform image → `AssertionError: map/villagers not
+  drawn`. `./verify.sh` → `verify: OK`.

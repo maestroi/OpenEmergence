@@ -83,14 +83,54 @@ type VillagerView struct {
 	AdjacentTiles []string         // the four orthogonal neighbours' kinds
 	AdjacentName  string           // an adjacent villager's name, "" when none
 	Recent        []RecentDecision // this villager's last decisions, oldest first
+	// M4a (GOAL.md "Memory"): the 8 newest memories plus every memory
+	// about the villagers next to it, newest first — what the model gets.
+	Memories []Memory
+	// M4b (GOAL.md "Relationships"): the scores of the villagers next to
+	// it, both sides of each pair — what the model gets of relationships.
+	AdjacentRelations []Relation
+	// M4c (GOAL.md "Relationships"): the hunger of an orthogonally adjacent
+	// friend — a villager i scores at FriendAt or above; -1 when i has no
+	// adjacent friend. The stub gives when this is above 70 and it carries
+	// 3 or more.
+	AdjacentFriendHunger int
+	// M4c (GOAL.md "Memory"): the stub's memory rule. AdjacentEmptyBush
+	// reports an adjacent bush holding no berries that i does not remember
+	// as empty within the last EmptyBushSkipTicks ticks; EmptyBushes lists
+	// the tiles of those remembered-empty bushes. With memory off the
+	// memories stay empty, so every adjacent empty bush stays visible.
+	AdjacentEmptyBush bool
+	EmptyBushes       [][2]int
 }
 
-// Decision is what a Brain answers.
-type Decision struct{ Action, Target, Say, Reason string }
+// Decision is what a Brain answers. Source names where the decision came
+// from (stub/model/fallback — PLAN save contract: decisions[].source).
+type Decision struct{ Action, Target, Say, Reason, Source string }
 
 // Brain decides at events only; sim never calls it every tick.
 type Brain interface {
 	Decide(v VillagerView) (Decision, error)
+}
+
+// AsyncBrain (M5, GOAL.md "Model requests") is a Brain that answers in the
+// background: Decide starts the ask and returns immediately with an empty
+// Decision while the reply is in flight — the villager keeps its current
+// action and nothing is recorded. Arrivals hands the engine the replies that
+// have landed since the last call (the engine applies each at the tick it
+// arrives and records that tick, so replay stays exact); Waiting says whether
+// an ask for that villager is in flight.
+type AsyncBrain interface {
+	Brain
+	Arrivals() []Arrival
+	Waiting(name string) bool
+}
+
+// Arrival is one landed reply, waiting for the engine to apply it at the
+// current tick (GOAL.md: "A reply is applied at the tick it arrives, and the
+// save records that tick").
+type Arrival struct {
+	Name     string
+	Decision Decision
 }
 
 // RecentDecision is one decided action kept in the villager's history for
@@ -118,6 +158,7 @@ type Villager struct {
 	Sleeping    bool
 	path        [][2]int
 	recent      []RecentDecision // last decisions, oldest first, capped at 10
+	memories    []Memory         // M4a: remembered events, oldest first, capped at 20
 }
 
 // Bush is one berry bush on the map (GOAL.md L25).
@@ -135,17 +176,20 @@ type FieldTile struct {
 // Ripe reports whether the tile holds a ripe crop.
 func (f FieldTile) Ripe() bool { return f.Planted && f.Growth >= CropRipeTicks }
 
-// Event is one feed line: a villager's decision at a tick.
+// Event is one feed line: a villager's decision at a tick. Source carries
+// where the decision came from (M5b: the feed marks it — GOAL.md L10).
 type Event struct {
 	Tick     int
 	Villager string
 	Action   string
 	Reason   string
+	Source   string
 }
 
-// ActionNames are the eight actions a villager can take (GOAL.md L26). The
-// metrics report counts every one of them each day, zero included.
-var ActionNames = []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle"}
+// ActionNames are the nine actions a villager can take (GOAL.md goal-2
+// "Relationships" adds `give` to goal 1's eight). The metrics report counts
+// every one of them each day, zero included.
+var ActionNames = []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give"}
 
 // DayStat is one game day of the metrics report (GOAL.md L16): the
 // population and the food stored (berries on the map's bushes) at the day's
@@ -158,22 +202,28 @@ type DayStat struct {
 }
 
 type World struct {
-	seed       int64
-	tick       int
-	tiles      []int
-	bushAt     map[int]int // tile index -> bush index
-	villagers  []Villager
-	bushes     []Bush
-	field      []FieldTile // the 16 farm field tiles (GOAL.md L25)
-	rainUntil  int         // last tick on which it rains; 0 = never/dry
-	rng        *rand.Rand
-	brain      Brain
-	feed       []Event
-	decisions  []SaveDecision // every decision with its tick (GOAL.md L32)
-	godLog     []SaveGod      // every god action with its tick (GOAL.md L32)
-	hashes     []uint64       // StateHash after each tick (M6 replay diffs)
-	dayStats   []DayStat      // completed game days, in order
-	dayActions map[string]int // actions decided in the current day
+	seed          int64
+	tick          int
+	tiles         []int
+	river         []riverRow   // the river's band rows, edge to opposite edge
+	riverVertical bool         // true: rows span x; false: columns span y
+	fordAt        map[int]bool // ford tiles (grass across the river)
+	bushAt        map[int]int  // tile index -> bush index
+	villagers     []Villager
+	bushes        []Bush
+	field         []FieldTile // the 16 farm field tiles (GOAL.md L25)
+	rainUntil     int         // last tick on which it rains; 0 = never/dry
+	rng           *rand.Rand
+	brain         Brain
+	feed          []Event
+	decisions     []SaveDecision // every decision with its tick (GOAL.md L32)
+	godLog        []SaveGod      // every god action with its tick (GOAL.md L32)
+	hashes        []uint64       // StateHash after each tick (M6 replay diffs)
+	dayStats      []DayStat      // completed game days, in order
+	dayActions    map[string]int // actions decided in the current day
+	relations     [][]int        // M4b: relations[i][j] is i's one-sided score of j, −100..100 from 0
+	sourceCounts  map[string]int // M5: recorded decisions by source (GOAL outcome 5's metrics)
+	memoryOff     bool           // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
 }
 
 var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
@@ -194,22 +244,18 @@ func personalityFor(seed int64, name string) string {
 	return traits[h.Sum64()%uint64(len(traits))]
 }
 
-// NewWorld builds a seeded 64x64 map with 20 berry bushes and 10 named
-// villagers at GOAL.md L25's start: hunger 20, energy 80, health 100,
-// 3 berries.
+// NewWorld builds a seeded 64x64 map with GOAL.md "Terrain"'s landscape
+// (lakes, the river, forests), 20 berry bushes on grass next to a forest and
+// 10 named villagers starting near the middle on grass at GOAL.md L25's
+// start: hunger 20, energy 80, health 100, 3 berries.
 func NewWorld(seed int64) *World {
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), bushAt: map[int]int{}, dayActions: map[string]int{}}
-	for i := range w.tiles {
-		switch r := rng.Intn(100); {
-		case r < 8:
-			w.tiles[i] = Tree
-		case r < 12:
-			w.tiles[i] = Water
-		default:
-			w.tiles[i] = Grass
-		}
-	}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}}
+	// The landscape first (terrain.go); the field carve below then keeps the
+	// 16 field tiles grass, and features never enter the field's margin.
+	w.generateRiver()
+	w.generateLakes()
+	w.generateForests()
 	// Carve the 16-tile farm field (GOAL.md L25) out of the terrain: a fixed
 	// 4x4 block near the centre, always grass so villagers can reach it.
 	for fy := 0; fy < FieldSize; fy++ {
@@ -218,30 +264,59 @@ func NewWorld(seed int64) *World {
 			w.field = append(w.field, FieldTile{X: FieldX0 + fx, Y: FieldY0 + fy})
 		}
 	}
-	for len(w.bushes) < BushCount {
-		x, y := rng.Intn(MapSize), rng.Intn(MapSize)
-		i := y*MapSize + x
-		if w.tiles[i] != Grass || w.isField(i) {
-			continue
+	// The 20 berry bushes stand on grass next to a forest (GOAL.md L29), so
+	// the forests grow until that many candidates exist, then 20 are drawn.
+	w.growForestsForBushes(BushCount + 4)
+	cands := w.bushCandidates()
+	w.rng.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
+	for _, i := range cands {
+		if len(w.bushes) >= BushCount {
+			break
 		}
 		w.bushAt[i] = len(w.bushes)
-		w.bushes = append(w.bushes, Bush{X: x, Y: y, Berries: BushCapacity})
+		w.bushes = append(w.bushes, Bush{X: i % MapSize, Y: i / MapSize, Berries: BushCapacity})
 	}
-	for i, name := range names {
-		x, y := rng.Intn(MapSize), rng.Intn(MapSize)
-		for j := y*MapSize + x; w.tiles[j] != Grass || w.isBush(j); j = y*MapSize + x {
-			x, y = rng.Intn(MapSize), rng.Intn(MapSize)
+	// Villager starts: near the middle on grass (GOAL.md L29: the field and
+	// the starts are near the middle), distinct, off the field and bushes.
+	c := MapSize / 2
+	var starts []int
+	for y := c - 8; y <= c+8; y++ {
+		for x := c - 8; x <= c+8; x++ {
+			i := y*MapSize + x
+			if w.tiles[i] != Grass || w.isField(i) || w.isBush(i) {
+				continue
+			}
+			starts = append(starts, i)
 		}
+	}
+	if len(starts) < len(names) { // defensive: widen to the whole map
+		for i, tl := range w.tiles {
+			if tl == Grass && !w.isField(i) && !w.isBush(i) {
+				starts = append(starts, i)
+			}
+		}
+	}
+	w.rng.Shuffle(len(starts), func(i, j int) { starts[i], starts[j] = starts[j], starts[i] })
+	for i, name := range names {
+		j := starts[i]
 		w.villagers = append(w.villagers, Villager{
-			ID: i, Name: name, Personality: personalityFor(seed, name), X: x, Y: y,
+			ID: i, Name: name, Personality: personalityFor(seed, name), X: j % MapSize, Y: j / MapSize,
 			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle",
 		})
 	}
+	w.initRelations() // M4b: every pair starts at 0
 	return w
 }
 
 // SetBrain wires the decision maker (cmd does this at startup).
 func (w *World) SetBrain(b Brain) { w.brain = b }
+
+// SetMemory turns remembering on or off (GOAL.md "Memory": "--no-memory
+// turns memory off", the run --no-memory flag of outcome 4's comparison).
+// With memory off nothing is remembered and the view carries no memories
+// and no empty-bush skip set; relationship scores still apply — they are
+// not memory.
+func (w *World) SetMemory(on bool) { w.memoryOff = !on }
 
 func (w *World) Seed() int64      { return w.seed }
 func (w *World) CurrentTick() int { return w.tick }
@@ -277,6 +352,11 @@ func (w *World) Field() []FieldTile {
 func (w *World) Rain() {
 	w.rainUntil = w.tick + DayTicks
 	w.godLog = append(w.godLog, SaveGod{Tick: w.tick, Action: "rain"})
+	for i := range w.villagers { // M4a: everyone remembers the rain starting
+		if !w.villagers[i].Dead {
+			w.remember(i, Memory{Tick: w.tick, Kind: MemRain, Text: "rain started", BushX: -1, BushY: -1})
+		}
+	}
 }
 
 // IsRaining reports whether it is raining now.
@@ -341,6 +421,26 @@ func (w *World) DayStats() []DayStat {
 	return out
 }
 
+// SourceCounts reports how many recorded decisions came from each source
+// (M5, GOAL outcome 5: "the metrics count model, stub and fallback
+// decisions"). The three keys are always present.
+func (w *World) SourceCounts() map[string]int {
+	out := map[string]int{"model": 0, "stub": 0, "fallback": 0}
+	for k, n := range w.sourceCounts {
+		out[k] = n
+	}
+	return out
+}
+
+// countSource tallies one recorded decision's source (applyDecision calls
+// it; an empty source — the no-brain idle — counts nowhere).
+func (w *World) countSource(s string) {
+	if s == "" {
+		return
+	}
+	w.sourceCounts[s]++
+}
+
 // daySnapshot freezes the current world into one metrics row.
 func (w *World) daySnapshot(day int) DayStat {
 	food := 0
@@ -354,8 +454,10 @@ func (w *World) daySnapshot(day int) DayStat {
 	return DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions}
 }
 
-// StateHash covers every villager's needs, position and inventory and every
-// bush (GOAL.md L32), so determinism and replay compare the world itself.
+// StateHash covers every villager's needs, position and inventory, every
+// bush, every memory and every relationship score (GOAL.md L32/L52), so
+// determinism and replay compare the world itself. The save's per-tick hashes
+// additionally mix in the tick's decision digest (Tick; PLAN M6 item).
 func (w *World) StateHash() uint64 {
 	h := fnv.New64a()
 	putInt(h, w.seed)
@@ -383,7 +485,59 @@ func (w *World) StateHash() uint64 {
 		putByte(h, b2(f.Planted))
 		putInt(h, int64(f.Growth))
 	}
+	// GOAL.md L52: the state hash covers memories and relationship scores.
+	for _, v := range w.villagers {
+		for _, m := range v.memories {
+			putInt(h, int64(m.Tick))
+			putStr(h, m.Kind)
+			putStr(h, m.Text)
+			putStr(h, m.Other)
+			putInt(h, int64(m.BushX))
+			putInt(h, int64(m.BushY))
+		}
+	}
+	for i := range w.villagers {
+		for j := range w.villagers {
+			if i == j {
+				continue
+			}
+			putInt(h, int64(w.relations[i][j]))
+		}
+	}
 	return h.Sum64()
+}
+
+// decisionDigest pins one tick's recorded decisions: the per-tick save hash
+// mixes it in, so a tampered decision — even an all-idle one — differs (PLAN
+// M6 item: the hash covers the decision log, so a tampered decision prints
+// `tick N differs`).
+func decisionDigest(ds []SaveDecision) uint64 {
+	h := fnv.New64a()
+	putInt(h, int64(len(ds)))
+	for _, d := range ds {
+		putInt(h, int64(d.Tick))
+		putStr(h, d.Villager)
+		putStr(h, d.Action)
+		putStr(h, d.Target)
+		putStr(h, d.Say)
+		putStr(h, d.Reason)
+		putStr(h, d.Source)
+	}
+	return h.Sum64()
+}
+
+// mixTickHash combines the world state hash with the tick's decision digest
+// into the value the save's per-tick hashes carry.
+func mixTickHash(state uint64, decisions uint64) uint64 {
+	h := fnv.New64a()
+	putInt(h, int64(state))
+	putInt(h, int64(decisions))
+	return h.Sum64()
+}
+
+func putStr(h hash.Hash64, s string) {
+	putInt(h, int64(len(s)))
+	h.Write([]byte(s))
 }
 
 func putInt(h hash.Hash64, x int64) {

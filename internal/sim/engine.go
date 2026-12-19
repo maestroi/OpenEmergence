@@ -25,7 +25,21 @@ import (
 // MaxAsksPerTick asks per villager per tick bounds instant-action chains.
 func (w *World) Tick() []Event {
 	w.tick++
+	// M6: decisions recorded during this tick (mixed into its state hash).
+	n0 := len(w.decisions)
 	var events []Event
+	// M5 (GOAL.md "Model requests"): replies that landed while the world was
+	// between ticks are applied here, at the tick they arrive, before the
+	// tick's own needs and asks — the save records that tick, so replay stays
+	// exact. A synchronous brain has no arrivals (the interface check fails).
+	if ab, ok := w.brain.(AsyncBrain); ok {
+		for _, a := range ab.Arrivals() {
+			if i := w.villagerByName(a.Name); i >= 0 && !w.villagers[i].Dead {
+				evs, _ := w.applyDecision(i, a.Decision)
+				events = append(events, evs...)
+			}
+		}
+	}
 	n := len(w.villagers)
 	asks := make([]int, n)
 	pos := make([][2]int, n)
@@ -61,6 +75,16 @@ func (w *World) Tick() []Event {
 			v.Dead = true
 			v.Action = "grave"
 			v.path = nil
+			// M4a: a death it saw — every living villager next to the dead
+			// one remembers it.
+			for j := range w.villagers {
+				if j == i || w.villagers[j].Dead {
+					continue
+				}
+				if abs(w.villagers[j].X-v.X)+abs(w.villagers[j].Y-v.Y) == 1 {
+					w.remember(j, Memory{Tick: w.tick, Kind: MemDeath, Text: "saw " + v.Name + " die", Other: v.Name, BushX: -1, BushY: -1})
+				}
+			}
 			continue
 		}
 		hungerCross[i] = wasH < HungerEventAt && v.Hunger >= HungerEventAt
@@ -98,6 +122,7 @@ func (w *World) Tick() []Event {
 		v.path = v.path[1:]
 		v.X, v.Y = step[0], step[1]
 		if len(v.path) == 0 {
+			w.noteEmptyBush(i) // M4a: arriving next to an empty bush notes it
 			events = append(events, w.askMany(i, &asks)...)
 		}
 	}
@@ -112,13 +137,19 @@ func (w *World) Tick() []Event {
 			events = append(events, w.askMany(i, &asks)...)
 		}
 	}
-	// Another villager coming adjacent is an event for both (GOAL.md L27).
+	// Another villager coming adjacent is an event for both (GOAL.md L27),
+	// and a meeting for both memories (M4a: "which villager it met").
 	for i := range w.villagers {
 		for j := i + 1; j < n; j++ {
-			if w.villagers[i].Dead || w.villagers[j].Dead || asks[i] > 0 || asks[j] > 0 {
+			if w.villagers[i].Dead || w.villagers[j].Dead {
 				continue
 			}
 			if !w.adjacent(i, j) || wasAdjacent(pos, i, j) {
+				continue
+			}
+			w.remember(i, Memory{Tick: w.tick, Kind: MemMet, Text: "met " + w.villagers[j].Name, Other: w.villagers[j].Name, BushX: -1, BushY: -1})
+			w.remember(j, Memory{Tick: w.tick, Kind: MemMet, Text: "met " + w.villagers[i].Name, Other: w.villagers[i].Name, BushX: -1, BushY: -1})
+			if asks[i] > 0 || asks[j] > 0 {
 				continue
 			}
 			events = append(events, w.askMany(i, &asks)...)
@@ -146,8 +177,10 @@ func (w *World) Tick() []Event {
 		w.dayActions = make(map[string]int)
 	}
 	// M6: the per-tick state hash goes into the save, so a replay can report
-	// the first tick where the state differs (GOAL.md L12/L18).
-	w.hashes = append(w.hashes, w.StateHash())
+	// the first tick where the state differs (GOAL.md L12/L18). It also covers
+	// the decisions recorded this tick (PLAN M6 item: the hash covers the
+	// decision log, so a tampered decision differs).
+	w.hashes = append(w.hashes, mixTickHash(w.StateHash(), decisionDigest(w.decisions[n0:])))
 	return events
 }
 
@@ -155,6 +188,12 @@ func (w *World) Tick() []Event {
 // applied eat, gather, plant or harvest ends instantly (no walk), so it chains
 // into another ask (the action ended, GOAL.md L27); everything else waits for
 // the next event. The ask count is bounded by MaxAsksPerTick.
+//
+// With an AsyncBrain (M5, GOAL.md "Model requests") the ask runs in the
+// background: Decide returns immediately with an empty Decision, a villager
+// whose reply is already in flight is not asked again, and nothing is
+// recorded while the villager waits — it keeps its current action until the
+// reply lands (Tick applies arrivals at the tick they arrive).
 func (w *World) askMany(i int, asks *[]int) []Event {
 	var out []Event
 	for {
@@ -165,33 +204,73 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 		v := &w.villagers[i]
 		d := Decision{Action: "idle", Reason: "no brain"}
 		if w.brain != nil {
-			if got, err := w.brain.Decide(w.view(i)); err == nil && got.Action != "" {
+			if ab, ok := w.brain.(AsyncBrain); ok {
+				if ab.Waiting(v.Name) {
+					return out // reply in flight: keep the current action
+				}
+				got, err := ab.Decide(w.view(i))
+				if err != nil || got.Action == "" {
+					return out // pending: the background ask is in flight
+				}
+				d = got
+			} else if got, err := w.brain.Decide(w.view(i)); err == nil && got.Action != "" {
 				d = got
 			}
 		}
-		applied := w.execute(i, d)
-		ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: d.Reason}
-		w.feed = append(w.feed, ev)
-		if len(w.feed) > 50 {
-			w.feed = w.feed[len(w.feed)-50:]
-		}
-		// Every decision with its tick goes into the save (GOAL.md L32: a
-		// replay never needs the model).
-		w.decisions = append(w.decisions, SaveDecision{
-			Tick: w.tick, Villager: v.Name, Action: d.Action,
-			Target: d.Target, Say: d.Say, Reason: d.Reason,
-		})
-		v.recent = append(v.recent, RecentDecision{Tick: w.tick, Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason})
-		if len(v.recent) > 10 {
-			v.recent = v.recent[len(v.recent)-10:]
-		}
-		w.dayActions[d.Action]++ // the metrics count every decided action
-		out = append(out, ev)
+		evs, applied := w.applyDecision(i, d)
+		out = append(out, evs...)
 		if !applied || (d.Action != "eat" && d.Action != "gather" &&
 			d.Action != "plant" && d.Action != "harvest") {
 			return out
 		}
 	}
+}
+
+// applyDecision carries one decided action out: the engine checks it
+// (execute), the feed and the save record it at the current tick with its
+// source, and the metrics count the source (M5, GOAL outcome 5). It reports
+// the feed event and whether the action was possible. Both askMany (a
+// synchronous reply) and Tick (a landed background reply) go through here,
+// so a decision is recorded exactly the same way wherever it came from.
+func (w *World) applyDecision(i int, d Decision) ([]Event, bool) {
+	v := &w.villagers[i]
+	applied := w.execute(i, d)
+	// M4c: a refused gather says why on the feed — "bush empty" is the
+	// failure outcome 4's comparison counts (GOAL.md: gathers that fail
+	// on an empty bush). The saved decision keeps the brain's reason.
+	reason := d.Reason
+	if !applied && d.Action == "gather" {
+		reason += w.gatherRefusal(i)
+	}
+	ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: reason, Source: d.Source}
+	w.feed = append(w.feed, ev)
+	if len(w.feed) > 50 {
+		w.feed = w.feed[len(w.feed)-50:]
+	}
+	// Every decision with its tick goes into the save (GOAL.md L32: a
+	// replay never needs the model).
+	w.decisions = append(w.decisions, SaveDecision{
+		Tick: w.tick, Villager: v.Name, Action: d.Action,
+		Target: d.Target, Say: d.Say, Reason: d.Reason, Source: d.Source,
+	})
+	v.recent = append(v.recent, RecentDecision{Tick: w.tick, Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason})
+	if len(v.recent) > 10 {
+		v.recent = v.recent[len(v.recent)-10:]
+	}
+	w.dayActions[d.Action]++ // the metrics count every decided action
+	w.countSource(d.Source)
+	return []Event{ev}, applied
+}
+
+// villagerByName finds a villager's index by its (unique) spawn name; -1
+// when no villager carries it.
+func (w *World) villagerByName(name string) int {
+	for i := range w.villagers {
+		if w.villagers[i].Name == name {
+			return i
+		}
+	}
+	return -1
 }
 
 // execute applies a decision and reports whether it was possible. The engine
@@ -215,10 +294,13 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		v.Action = "eat"
 		v.Sleeping = false
+		// M4a: a meal is remembered ("what it ate").
+		w.remember(i, Memory{Tick: w.tick, Kind: MemAte, Text: "ate food", BushX: -1, BushY: -1})
 		return true
 	case "gather":
 		bi := w.adjacentBush(i)
 		if bi < 0 {
+			w.noteEmptyBush(i) // M4a: the bush it reached for is empty
 			v.Action = "idle"
 			return false
 		}
@@ -228,18 +310,47 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		v.Action = "gather"
 		v.Sleeping = false
+		if w.bushes[bi].Berries == 0 {
+			w.noteBerriesTaken(bi, i) // M4a/M4b: walkers to this bush remember the theft and score it −10
+		}
 		return true
 	case "sleep":
 		v.Sleeping = true
 		v.Action = "sleep"
 		return true
 	case "talk":
-		if w.adjacentVillager(i) < 0 {
+		ai := w.adjacentVillager(i)
+		if ai < 0 {
 			v.Action = "idle"
 			return false
 		}
 		v.Action = "talk"
 		v.Sleeping = false
+		// M4a: the speech is remembered by speaker and listener ("which
+		// villager it met and what they said").
+		w.remember(i, Memory{Tick: w.tick, Kind: MemTalked, Text: "told " + w.villagers[ai].Name + ": " + d.Say, Other: w.villagers[ai].Name, BushX: -1, BushY: -1})
+		w.remember(ai, Memory{Tick: w.tick, Kind: MemTalked, Text: "heard " + v.Name + ": " + d.Say, Other: v.Name, BushX: -1, BushY: -1})
+		w.noteTalk(i, ai) // M4b: talking is +5 for both
+		return true
+	case "give":
+		// M4c (GOAL.md "Relationships"): hand 1 carried food or berry to an
+		// adjacent villager. Nothing carried, no one adjacent or a full
+		// receiver: refused. The receiver's +15 and "received food" memory
+		// go through noteFoodReceived (M4b's hook).
+		if v.Carry <= 0 {
+			v.Action = "idle"
+			return false
+		}
+		ai := w.adjacentVillager(i)
+		if ai < 0 || w.villagers[ai].Carry >= CarryCap {
+			v.Action = "idle"
+			return false
+		}
+		v.Carry--
+		w.villagers[ai].Carry++
+		v.Action = "give"
+		v.Sleeping = false
+		w.noteFoodReceived(ai, v.Name)
 		return true
 	case "plant":
 		fi := w.fieldAt(v.X, v.Y)
@@ -313,24 +424,72 @@ func (w *World) view(i int) VillagerView {
 	if w.adjacentVillager(i) >= 0 {
 		adjName = w.villagers[w.adjacentVillager(i)].Name
 	}
+	// M4c (GOAL.md "Relationships"): the hunger of an adjacent friend — a
+	// villager i scores at FriendAt or above (the stub gives above 70).
+	adjFriendHunger := -1
+	for j := range w.villagers {
+		if j == i || w.villagers[j].Dead || !w.adjacent(i, j) {
+			continue
+		}
+		if w.Relation(i, j) >= FriendAt {
+			adjFriendHunger = w.villagers[j].Hunger
+			break
+		}
+	}
+	// M4c (GOAL.md "Memory"): the stub's empty-bush window — the view lists
+	// the tiles remembered empty within EmptyBushSkipTicks ticks and hides
+	// an adjacent empty bush inside that window.
+	skip := w.emptyBushSkip(i)
+	adjEmptyBush := false
+	for _, d := range dirs {
+		x, y := v.X+d[0], v.Y+d[1]
+		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+			continue
+		}
+		if bi, ok := w.bushAt[y*MapSize+x]; ok && w.bushes[bi].Berries == 0 && !tileIn(skip, [2]int{x, y}) {
+			adjEmptyBush = true
+			break
+		}
+	}
 	return VillagerView{
 		Name: v.Name, Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 		Carry: v.Carry, Night: w.IsNight(), X: v.X, Y: v.Y,
 		AdjacentBush: w.adjacentBush(i) >= 0,
 		NearestBushX: nx, NearestBushY: ny,
-		OnField:          onField,
-		FieldPlanted:     planted,
-		FieldRipe:        ripe,
-		NearestFieldX:    nfx,
-		NearestFieldY:    nfy,
-		AdjacentVillager: w.adjacentVillager(i),
-		Personality:      v.Personality,
-		Time:             w.clockString(w.tick),
-		TileUnder:        w.tileName(v.Y*MapSize + v.X),
-		AdjacentTiles:    adjTiles,
-		AdjacentName:     adjName,
-		Recent:           append([]RecentDecision(nil), v.recent...),
+		OnField:           onField,
+		FieldPlanted:      planted,
+		FieldRipe:         ripe,
+		NearestFieldX:     nfx,
+		NearestFieldY:     nfy,
+		AdjacentVillager:  w.adjacentVillager(i),
+		Personality:       v.Personality,
+		Time:              w.clockString(w.tick),
+		TileUnder:         w.tileName(v.Y*MapSize + v.X),
+		AdjacentTiles:     adjTiles,
+		AdjacentName:      adjName,
+		Recent:            append([]RecentDecision(nil), v.recent...),
+		Memories:          w.modelMemories(i),
+		AdjacentRelations: w.adjacentRelations(i),
+		// M4c (GOAL.md "Relationships"/"Memory").
+		AdjacentFriendHunger: adjFriendHunger,
+		AdjacentEmptyBush:    adjEmptyBush,
+		EmptyBushes:          skip,
 	}
+}
+
+// adjacentRelations is what the model gets of the relationships (M4b,
+// GOAL.md: "the model gets the scores of the villagers next to it"): the
+// living villagers orthogonally adjacent to i, both sides of each pair.
+func (w *World) adjacentRelations(i int) []Relation {
+	var out []Relation
+	for j := range w.villagers {
+		if j != i && !w.villagers[j].Dead && w.adjacent(i, j) {
+			out = append(out, Relation{
+				Name: w.villagers[j].Name, Score: w.Relation(i, j), Reverse: w.Relation(j, i),
+			})
+		}
+	}
+	return out
 }
 
 // tileName names a tile for the model's user message (GOAL.md L28: nearby
@@ -372,6 +531,22 @@ func (w *World) passable(x, y int) bool {
 		return false
 	}
 	return w.tiles[y*MapSize+x] == Grass
+}
+
+// gatherRefusal explains a refused gather for the feed: an empty bush stands
+// adjacent (the berries are gone) or no bush at all.
+func (w *World) gatherRefusal(i int) string {
+	v := &w.villagers[i]
+	for _, d := range dirs {
+		x, y := v.X+d[0], v.Y+d[1]
+		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+			continue
+		}
+		if w.isBush(y*MapSize + x) {
+			return ", bush empty"
+		}
+	}
+	return ", no bush"
 }
 
 // adjacentBush returns the index of an orthogonally adjacent bush holding

@@ -21,7 +21,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--metrics FILE] [--save FILE] | replay FILE")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -66,21 +66,35 @@ func run(args []string) int {
 	rainAt := fs.Int("rain-at", -1, "tick at which the god action Rain() fires")
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")
+	parallel := fs.Int("llm-parallel", 2, "how many model requests may be open at once (GOAL outcome 5)")
+	timeout := fs.Duration("llm-timeout", 30*time.Second, "model request timeout; a timed-out reply counts as failed")
 	metricsPath := fs.String("metrics", "", "write per-day metrics JSON to FILE")
 	savePath := fs.String("save", "", "write the world's save JSON to FILE")
+	noMemory := fs.Bool("no-memory", false, "turn memory off (GOAL outcome 4's comparison)")
 	fs.Parse(args)
 
 	w := sim.NewWorld(*seed)
+	if *noMemory {
+		w.SetMemory(false) // GOAL.md "Memory": --no-memory turns memory off
+	}
 	brain, err := newBrain(*llmSpec, *modelName, *seed)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
+	// Headless run waits for each reply (GOAL.md L12): the flags still wire
+	// through — the bound holds (one ask at a time here) and the timeout
+	// decides when a reply counts as failed.
+	if c, ok := brain.(*llm.HTTPClient); ok {
+		c.Parallel = *parallel
+		c.Timeout = *timeout
+	}
 	w.SetBrain(brain)
 
 	fmt.Printf("seed %d\n", *seed)
 	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
-		fmt.Printf("%s: %s (%s)\n", ev.Villager, ev.Action, ev.Reason)
+		// GOAL.md L10: the feed marks where each decision came from.
+		fmt.Printf("%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 	})
 	fmt.Printf("survivors: %d\n", w.Survivors())
 	fmt.Printf("state: %016x\n", w.StateHash())
@@ -91,7 +105,7 @@ func run(args []string) int {
 		}
 	}
 	if *metricsPath != "" {
-		if err := writeMetrics(*metricsPath, w.DayStats()); err != nil {
+		if err := writeMetrics(*metricsPath, w.DayStats(), w.TerrainCounts(), w.SourceCounts()); err != nil {
 			fmt.Fprintf(os.Stderr, "metrics: %v\n", err)
 			return 1
 		}
@@ -122,6 +136,8 @@ func serve(args []string) int {
 	loadPath := fs.String("load", "", "continue the saved world in FILE")
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")
+	parallel := fs.Int("llm-parallel", 2, "how many model requests may be open at once (GOAL outcome 5)")
+	timeout := fs.Duration("llm-timeout", 30*time.Second, "model request timeout; a timed-out reply counts as failed")
 	fs.Parse(args)
 
 	// --load continues a saved world where it stopped (GOAL.md L5); its file
@@ -148,6 +164,17 @@ func serve(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
+	// M5 (GOAL.md "Model requests"): the asks run in the background — the
+	// llm client's own gate bounds how many are open (--llm-parallel), the
+	// timeout decides when a reply counts as failed (--llm-timeout), and
+	// M5b's tracker marks the waiting villagers `thinking…` on the panel.
+	// The stub never waits and needs none of it.
+	tracker := newAskTracker()
+	if c, ok := brain.(*llm.HTTPClient); ok {
+		c.Parallel = *parallel
+		c.Timeout = *timeout
+		brain = newAsyncBrain(c, tracker)
+	}
 	w.SetBrain(brain)
 
 	fmt.Printf("seed %d\n", w.Seed())
@@ -161,7 +188,7 @@ func serve(args []string) int {
 	defer stop()
 	go stepWorldPaced(mu, w, 500*time.Millisecond, ctx.Done(), ctrl)
 
-	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerLocked(w, mu, ctrl, savePath)}
+	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerLocked(w, mu, ctrl, savePath, tracker)}
 	go func() {
 		<-ctx.Done() // Ctrl+C / SIGTERM stops the server
 		shCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

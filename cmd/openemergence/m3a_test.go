@@ -41,7 +41,7 @@ func TestPacedHandlerAdvances(t *testing.T) {
 	stop := make(chan struct{})
 	defer close(stop)
 	go stepWorld(mu, w, 10*time.Millisecond, stop)
-	srv := httptest.NewServer(newHandlerLocked(w, mu, &paceCtrl{speed: 1}, ""))
+	srv := httptest.NewServer(newHandlerLocked(w, mu, &paceCtrl{speed: 1}, "", nil))
 	defer srv.Close()
 	a := stateTick(t, srv.URL)
 	time.Sleep(120 * time.Millisecond)
@@ -68,7 +68,10 @@ func TestAppJSServedWithPoll(t *testing.T) {
 		t.Fatalf("GET /app.js: want 200, got %d", resp.StatusCode)
 	}
 	body, _ := io.ReadAll(resp.Body)
-	for _, want := range []string{"api/state", "getContext"} {
+	// M1a rung-1 second half: the renderer is the vendored PixiJS, so the
+	// page draws through PIXI.Application — the canvas 2d getContext drawing
+	// (and its pin) is gone (PLAN Rulings).
+	for _, want := range []string{"api/state", "PIXI.Application"} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("/app.js must contain %q", want)
 		}

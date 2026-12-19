@@ -4,6 +4,32 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.2.0
+
+The living village: a real landscape, villagers who remember and like or
+dislike each other, a PixiJS page that works on a phone, and a language-model
+mode that keeps the world running while the model thinks.
+
+- **Real landscape**: every seed builds 2–4 lakes, one river (1–2 tiles wide)
+  with fords, 3–6 forests and fully connected grass;
+  `run --seed N --ticks 0 --metrics m.json` reports the terrain counts (the
+  rule checks run for seeds 1–20).
+- **Memory and relationships**: each villager remembers up to 20 events (meals,
+  meetings, empty bushes, rain, food given, berries stolen, deaths seen) and
+  keeps a score for every other villager — 30 or more a friend, −30 or less a
+  rival. The stub avoids bushes it remembers as empty and hands food (`give`)
+  to a hungry friend; `run --no-memory` switches memory off for the comparison.
+- **New action `give`**: hand one carried item to an adjacent villager.
+- **PixiJS page, phone-ready**: `web/vendor/pixi.min.js` (MIT) draws the map,
+  names and rain. Below 700 CSS pixels the map fills the width, the controls
+  sit in one row, every button is at least 44 px, a tap within one tile
+  selects a villager, and the selected panel shows memories, friends and
+  rivals plus `thinking…` while the model works.
+- **Background model requests**: `serve` asks the model without freezing the
+  clock — `--llm-parallel N` (default 2) caps open requests, `--llm-timeout D`
+  (default 30s) bounds each; replies apply at their arrival tick, the feed
+  marks `(model)`/`(stub)`/`(fallback: …)`, and saves still replay exactly.
+
 ## 0.1.0
 
 The first OpenEmergence release: a village simulation you watch in your web

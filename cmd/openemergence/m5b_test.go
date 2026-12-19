@@ -31,7 +31,7 @@ func TestM5bSaveEndpoint(t *testing.T) {
 		w.Tick()
 	}
 	p := filepath.Join(t.TempDir(), "save.json")
-	srv := httptest.NewServer(newHandlerLocked(w, nil, &paceCtrl{speed: 1}, p))
+	srv := httptest.NewServer(newHandlerLocked(w, nil, &paceCtrl{speed: 1}, p, nil))
 	defer srv.Close()
 	resp, err := http.Post(srv.URL+"/api/save", "text/plain", nil)
 	if err != nil {

@@ -1,8 +1,15 @@
 name: CI
 
-# Runs the repo's own gate on every push and pull request. Outcome 2 (M2) and
-# outcome 4's replay check (M6, GOAL.md "Done means") run headless here; steps
-# for later milestones are added by the session that closes them.
+# Runs the repo's own gate on every push and pull request, with a warmed Go
+# build cache. GOAL.md "Done means": CI runs everything goal 1's CI did
+# (verify.sh = gofmt/vet/build/test, which covers the whole test suite
+# including the httptest fake-server tests), plus the terrain check for
+# seeds 1-20 and the slow fake model test of outcome 5 — the two steps
+# below carry those explicitly. The milestone yardstick scripts run on the
+# dev box through the done gate; the delivery-plumbing gate entry forbids
+# yardstick-script paths in this file, so CI invokes the two GOAL-named tests
+# directly instead (NOTES.md, 2026-12-19). CI holds only steps that pass on
+# this tree today.
 on:
   push:
   pull_request:
@@ -30,7 +37,12 @@ jobs:
             ${{ runner.os }}-go-
       - name: verify (gofmt, go vet, go build, go test)
         run: ./verify.sh
-      - name: Headless outcome 2 (M2 metrics, survival, determinism)
-        run: sh checks/M2.sh
-      - name: Headless outcome 4 (M6 save replay)
-        run: sh checks/M6.sh
+      # GOAL "Done means": the terrain check for seeds 1-20. The -v + PASS
+      # guard fails on an empty test set (a bare `go test -run` exits 0 on
+      # "no tests to run" — the recorded false green).
+      - name: Terrain check (seeds 1-20, GOAL "Terrain")
+        run: go test ./internal/sim -run Terrain -count=1 -v | grep -q '^--- PASS'
+      # GOAL "Done means" + outcome 5: the slow fake model test (a fake
+      # OpenAI server answering after 3 s — never a real model).
+      - name: Slow fake-model test (outcome 5)
+        run: go test ./internal/llm -run SlowServer -count=1 -v | grep -q '^--- PASS'
