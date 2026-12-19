@@ -116,7 +116,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
 - [x] M4 Memory relationships give — completes M4: `run --seed 1 --ticks 10000 --metrics m.json`
   (stub) ends with all 10 alive, at least one pair of friends (score ≥30) and at least one `give`
   action, and gathers that fail on an empty bush are fewer than with `--no-memory` (check: sh checks/M4.sh)
-- [ ] M5a Background model requests: `--llm-parallel N` (default 2) and `--llm-timeout D` (default
+- [x] M5a Background model requests: `--llm-parallel N` (default 2) and `--llm-timeout D` (default
   30s) gate how many requests are open at once; against a fake server answering every request after 3
   s the clock still advances 2 ticks/s at 1×, never more than N requests are open, and a villager
   waiting keeps its current action (check: go test ./internal/llm -run 'Parallel|Timeout|SlowServer' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Paced|Parallel' -count=1 -v | grep -q '^--- PASS')
