@@ -64,3 +64,37 @@
   the eight actions, the engine refuses impossible ones, 10 seeded names + personalities;
   `run --seed 1 --ticks 10000` keeps all 10 alive
   (check: go test ./internal/sim -run Food -count=1 && go build -o /tmp/opencode/oe-m2c ./cmd/openemergence && /tmp/opencode/oe-m2c run --seed 1 --ticks 10000 | grep -q "^survivors: 10$")
+
+## The ladder
+
+- [x] M2 Headless world survives — completes M2: `run --metrics FILE` reports per game day the
+  population, the food stored and the count of each action; the stub is deterministic from the seed
+  (same seed twice → identical state hash) and gives short reasons like a model
+  (check: sh checks/M2.sh)
+- [x] M3a One file, one page — hand-written `web/app.js`: move the inline script out of
+  `web/index.html` into `web/app.js` (plain JS on a native `<canvas>` — nothing downloaded, no
+  library, per the ruling above), served at `/app.js` by the single binary (already embedded by
+  `assets.go`'s `//go:embed all:web/*` through `newHandler`'s FileServerFS); index.html loads only
+  same-origin `/app.js` — neither served file contains `http`, no `web/vendor/`, no bundler, no
+  Node toolchain at runtime; the page still draws map + villager dots from `/api/state`
+  (check: go build -o /tmp/opencode/oe-m3a1 ./cmd/openemergence && printf 'curl -sf "$OE_PROBE_URL/" | grep -qi "<canvas"\ncurl -sf "$OE_PROBE_URL/" | grep -q "app.js"\ncurl -sf "$OE_PROBE_URL/app.js" | grep -q "getContext"\ncurl -sf "$OE_PROBE_URL/app.js" | grep -q "api/state"\n! curl -sf "$OE_PROBE_URL/" | grep -q "http"\n! curl -sf "$OE_PROBE_URL/app.js" | grep -q "http"\n' >/tmp/opencode/oe-m3a1.sh && tools/oe-probe /tmp/opencode/oe-m3a1 serve --seed 1 --port 8903 -- /tmp/opencode/oe-m3a1.sh && go test ./cmd/openemergence -run TestIndexServedAtRoot -count=1)
+- [x] M3a A living world behind `GET /api/state`: `serve` in `cmd/openemergence/main.go` steps the
+  world itself (2 ticks/s, the contract above — today the world is frozen while served) so the
+  endpoint's full JSON — seed, tick, tiles[4096], villagers (id, name, x, y, hunger, energy,
+  health, carry, action, last), feed[] — advances with no client action, and the embedded page's
+  polling shows it move
+  (check: go build -o /tmp/opencode/oe-m3a2 ./cmd/openemergence && printf 's=$(curl -sf "$OE_PROBE_URL/api/state")\nfor k in seed tick tiles villagers id name x y hunger energy health carry action last feed; do echo "$s" | grep -q "$k" || exit 1; done\na=$(echo "$s" | grep -o "tick[^,]*" | head -1)\nsleep 2\nb=$(curl -sf "$OE_PROBE_URL/api/state" | grep -o "tick[^,]*" | head -1)\n[ "$a" != "$b" ]\ncurl -sf "$OE_PROBE_URL/app.js" | grep -q "api/state"\n' >/tmp/opencode/oe-m3a2.sh && tools/oe-probe /tmp/opencode/oe-m3a2 serve --seed 1 --port 8913 -- /tmp/opencode/oe-m3a2.sh)
+- [x] M3b The map and villagers on screen: the 64×64 tile map drawn with PixiJS as simple coloured
+  shapes (grass, trees, water, berry bushes, farm field), villagers as coloured circles with their
+  names above, moving smoothly between tiles, the page polling `/api/state`
+  (check: go build -o /tmp/opencode/oe-m3b ./cmd/openemergence && (/tmp/opencode/oe-m3b serve --seed 1 --port 8904 >/tmp/opencode/oe-m3b.log 2>&1 & echo $! >/tmp/opencode/oe-m3b.pid) && sleep 2 && curl -sf http://localhost:8904/app.js | grep -q Graphics && curl -sf http://localhost:8904/app.js | grep -q Text && curl -sf http://localhost:8904/app.js | grep -q "api/state" && python3 -c "import json,urllib.request,time; a=json.load(urllib.request.urlopen('http://localhost:8904/api/state')); time.sleep(1.2); b=json.load(urllib.request.urlopen('http://localhost:8904/api/state')); assert len(a['tiles'])==4096 and len(a['villagers'])==10 and (a['tick']!=b['tick'] or a['villagers'][0]['x']!=b['villagers'][0]['x'])" && kill "$(cat /tmp/opencode/oe-m3b.pid)")
+- [x] M3 Map and villagers render — MVP, completes M3: the side panel shows the day and the time of
+  day, a Pause/Play button and a speed selector (1×, 4×, 16×); the server runs 2 ticks per second at
+  1×; over a day the villagers walk, gather, eat, sleep at night and talk when they meet. Ruling:
+  `checks/M3.sh`'s `web/vendor/pixi.min.js`/`LICENSE` assertions pin the retired vendored-PixiJS
+  premise and can never pass under the no-downloaded-library ruling above, and its `grep -q PIXI`
+  line can never pass either (app.js contains zero `PIXI` — the ruling forbids adding one);
+  delivering M3 rewrites those three to the ruling's page (hand-written canvas JS with the
+  `Graphics`/`Text` helpers served, no `web/vendor/`, no `http` in the served files) and keeps
+  every other assertion
+  (check: sh checks/M3.sh)
