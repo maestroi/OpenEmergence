@@ -99,7 +99,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   shapes (grass, trees, water, berry bushes, farm field), villagers as coloured circles with their
   names above, moving smoothly between tiles, the page polling `/api/state`
   (check: go build -o /tmp/opencode/oe-m3b ./cmd/openemergence && (/tmp/opencode/oe-m3b serve --seed 1 --port 8904 >/tmp/opencode/oe-m3b.log 2>&1 & echo $! >/tmp/opencode/oe-m3b.pid) && sleep 2 && curl -sf http://localhost:8904/app.js | grep -q Graphics && curl -sf http://localhost:8904/app.js | grep -q Text && curl -sf http://localhost:8904/app.js | grep -q "api/state" && python3 -c "import json,urllib.request,time; a=json.load(urllib.request.urlopen('http://localhost:8904/api/state')); time.sleep(1.2); b=json.load(urllib.request.urlopen('http://localhost:8904/api/state')); assert len(a['tiles'])==4096 and len(a['villagers'])==10 and (a['tick']!=b['tick'] or a['villagers'][0]['x']!=b['villagers'][0]['x'])" && kill "$(cat /tmp/opencode/oe-m3b.pid)")
-- [ ] M3 Map and villagers render — MVP, completes M3: the side panel shows the day and the time of
+- [x] M3 Map and villagers render — MVP, completes M3: the side panel shows the day and the time of
   day, a Pause/Play button and a speed selector (1×, 4×, 16×); the server runs 2 ticks per second at
   1×; over a day the villagers walk, gather, eat, sleep at night and talk when they meet. Ruling:
   `checks/M3.sh`'s `web/vendor/pixi.min.js`/`LICENSE` assertions pin the retired vendored-PixiJS
