@@ -1,14 +1,17 @@
 # Checks yardstick
 
-- Goal-2 yardsticks: `checks/M1.sh`…`checks/M7.sh`, one per ACCEPTANCE
-  milestone; goal 1's `checks/M1–M8.sh` retired by the PLAN `[checks]`
-  ruling (M8 deleted, CHECKS.md rewritten). Reports at
+- Goal-2 yardsticks: `checks/M1.sh`…`checks/M8.sh`, one per ACCEPTANCE
+  milestone; goal 1's `checks/M1–M7.sh` retired by the PLAN `[checks]`
+  ruling (CHECKS.md rewritten), and `checks/M8.sh` — deleted with goal 1 —
+  revived 2026-12-19 by the done-gate regression (the gate's "plan M8 CI,
+  Docker and docs" entry and the [checks] rung require the file to exist and
+  pass; NOTES.md records the layout change). Reports at
   `.git/openloop-evidence/M<m>.txt`, artifacts under /tmp/opencode.
-  **verified** (all seven pass `sh -n`; `sh checks/M1.sh`, `sh checks/M2.sh`,
-  `sh checks/M3.sh`, `sh checks/M4.sh`, `sh checks/M5.sh`, `sh checks/M6.sh`
-  and `sh checks/M7.sh` → exit 0 on the current tree — M1–M7 all closed;
-  each was seen to exit 1 on the tree before its milestone landed — the
-  red-until-closed property).
+  **verified** (all pass `sh -n`; `sh checks/M1.sh`…`sh checks/M8.sh` → exit 0
+  on the current tree — M1–M7 all closed, M8 green on its first run; each was
+  seen to exit 1 on a deliberately wrong tree — M8: Dockerfile deleted →
+  `FAIL: Dockerfile missing`; README `Pause` stripped → `FAIL: README does
+  not cover 'Pause'`).
 - M1.sh proves the closed milestone with tile-pixel census (grass/tree/water
   counts, not a colour count — LESSONS) + vendored-file/static greps + serve
   lines + SIGTERM port close. It can fail: sabotaged copy (no `PIXI.Application`
