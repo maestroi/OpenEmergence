@@ -111,7 +111,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   full game day of villagers walking, gathering, eating, sleeping at night and talking, uses
   Pause/Play and the speed selector, and reports whether this is what a person expects from a
   village simulation, listing what feels wrong (no check: the play is the check)
-- [ ] fix: villagers sleep through the night the world spawns in (GOAL: night 22:00–06:00, stub
+- [x] fix: villagers sleep through the night the world spawns in (GOAL: night 22:00–06:00, stub
   sleeps at night; the play saw all 10 idle with energy draining at 00:40 on a fresh boot)
   (check: sh -c './openemergence serve --seed 42 --port 8125 & p=$!; sleep 2; st=$(curl -s http://localhost:8125/api/state); echo "$st" | grep -Eq "\"time\":\"(2[2-9]|0[0-5])" && [ "$(echo "$st" | grep -o "\"action\":\"sleep\"" | wc -l)" -ge 8 ]; k=$?; kill $p 2>/dev/null; exit $k')
 - [ ] [ux] re-check: spawn-night sleep only — fresh `serve --seed 42` with GET /api/state at 00:40
