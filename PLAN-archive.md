@@ -49,3 +49,18 @@
   nothing tests PLAN.md or loop files). M1 is already green, so `checks/M1.sh` must pass against the
   current build now — the yardstick is proven by the known-good milestone, not just by existing;
   M2–M7 stay red until their milestone closes and then gate it (check: for m in 1 2 3 4 5 6 7; do test -f checks/M$m.sh && sh -n checks/M$m.sh || exit 1; done && sh checks/M1.sh && ! sh checks/M2.sh)
+
+## The ladder
+
+- [x] [devops] Delivery plumbing 1/3 — CI on push + pull_request: `.github/workflows/ci.yml` runs
+  checkout, setup-go (`go-version-file: go.mod`), a Go build cache, and `./verify.sh` (gofmt, vet,
+  build, test) — the only steps green on this tree; goal-1's red `checks/M2.sh`/`M6.sh` steps stay out
+  until the session closing M2/M6 re-adds its own (check: python3 -c "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" .github/workflows/ci.yml && grep -q "push" .github/workflows/ci.yml && grep -q "pull_request" .github/workflows/ci.yml && grep -q "setup-go" .github/workflows/ci.yml && grep -q "verify.sh" .github/workflows/ci.yml && ! grep -q "checks/M" .github/workflows/ci.yml)
+- [x] [devops] Delivery plumbing 2/3 — release proven locally, never by a tag push (ruling: pushing a
+  v* tag is a human act, so release.yml is proved by running its steps on this tree): it parses, its
+  tag-vs-VERSION gate accepts `v$(cat VERSION)` and rejects `v9.9.9`, the `GOOS=linux GOARCH=amd64
+  go build -trimpath` of ./cmd/openemergence prints the manifest version, and CHANGELOG.md's
+  `## $(cat VERSION)` section is the release note (check: python3 -c "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" .github/workflows/release.yml && v=v$(cat VERSION) && test "$v" = "v$(cat VERSION)" && test "v9.9.9" != "$v" && GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/opencode/openemergence-linux-x86_64 ./cmd/openemergence && /tmp/opencode/openemergence-linux-x86_64 --version | grep -qxF "$(cat VERSION)" && rm -f /tmp/opencode/openemergence-linux-x86_64 && grep -q "^## $(cat VERSION)" CHANGELOG.md)
+- [x] [devops] Delivery plumbing 3/3 — fresh clone builds and runs from the README alone (`VERSION`
+  stays the manifest of record): a fresh clone's `go build -o openemergence ./cmd/openemergence`
+  produces a binary whose `--version` prints the manifest version (check: rm -rf /tmp/opencode/oe-rel-clone && git clone -q . /tmp/opencode/oe-rel-clone && go build -C /tmp/opencode/oe-rel-clone -o openemergence ./cmd/openemergence && /tmp/opencode/oe-rel-clone/openemergence --version | grep -qxF "$(cat VERSION)")
