@@ -104,7 +104,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   `Graphics`/`Text` helpers served, no `web/vendor/`, no `http` in the served files) and keeps
   every other assertion
   (check: sh checks/M3.sh)
-- [ ] [ux] First real play (right after M3, the first milestone that gives a person something to use
+- [x] [ux] First real play (right after M3, the first milestone that gives a person something to use
   as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like a
   person — in a real browser if one is available, otherwise driving the page exactly as a browser
   would (every asset it loads, its polling and its controls) against the live server — watches a
