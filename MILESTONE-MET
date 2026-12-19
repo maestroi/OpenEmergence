@@ -1,3 +1,6 @@
-go test ./cmd/openemergence -run TestM3BAppJSDrawsMapHeadless -count=1 → PASS (red first on the QA-reopened tree: "tile rects total: want 4096, got 0")
+sh checks/M3.sh → M3.sh: PASS (all checks), exit 0
+PASS: pacing: 1x runs ~2 ticks/s (6 in 3s)
+PASS: speed: 16x accepted, ticks advance faster (52 in 2s)
+PASS: over a day: villagers sleep at night / walk/gather/eat / moved
+negative control: sabotaged pace 500ms→5s → FAIL: 1x pacing not ~2 ticks/s (1 ticks in 3s)
 ./verify.sh → verify: OK
-item check verbatim (PLAN L102, port 8904) → item check exit: 0

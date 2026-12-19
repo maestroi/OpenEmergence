@@ -16,6 +16,23 @@ class Text {
 }
 const g = new Graphics(ctx), text = new Text(ctx);
 
+// Side panel (GOAL.md L7): day + time of day, Pause/Play, speed selector.
+const clock = document.getElementById('clock');
+const pauseBtn = document.getElementById('pause');
+const speedSel = document.getElementById('speed');
+let paused = false;
+
+pauseBtn.addEventListener('click', () => {
+  fetch(paused ? '/api/play' : '/api/pause', { method: 'POST' }).then(() => {
+    paused = !paused;
+    pauseBtn.textContent = paused ? 'Play' : 'Pause';
+  }).catch(() => { /* server not up yet */ });
+});
+speedSel.addEventListener('change', () => {
+  fetch('/api/speed', { method: 'POST', body: 'speed=' + speedSel.value })
+    .catch(() => { /* server not up yet */ });
+});
+
 // Tile kinds from the sim (grass, tree, water); bushes and field tiles are
 // drawn on top from the state's bushes/field lists.
 const TILE_COLORS = ['#3a7d2c', '#1f4d1f', '#2b5f8a'];
@@ -51,6 +68,7 @@ const anim = new Map(); // villager id -> {fx, fy, tx, ty, t0}
 function poll() {
   fetch('/api/state').then(r => r.json()).then(s => {
     state = s;
+    clock.textContent = 'Day ' + s.day + ' — ' + s.time; // GOAL.md L7: day + time of day
     drawMap(s); // paint the static map layer (QA: it was defined, never called)
     s.villagers.forEach(v => {
       const a = anim.get(v.id);

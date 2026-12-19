@@ -29,6 +29,8 @@ type Brain interface{ Decide(v VillagerView) (Decision, error) } // sim calls on
 
 `GET /api/state` JSON (cmd): `{seed, tick, day, time, rain, tiles[4096], bushes[{x,y,berries}], villagers[{id, name, x, y, hunger, energy, health, carry, action, last}], feed[]}` — `bushes` added by M3b so the page can draw berry bushes on the map (sim already exposed `Bushes()`; GOAL.md L6/L25).
 
+`POST /api/pause`, `POST /api/play`, `POST /api/speed` (1|4|16) — M3's page controls (PLAN contract): `paceCtrl` in cmd carries them to `stepWorldPaced`, which paces the world at 500ms/speed and holds it still while paused (GOAL.md L7/L23).
+
 ## Dependencies
 cmd → sim, llm, web(embed). llm → sim (view types only). sim → nothing. web → nothing (speaks HTTP JSON to cmd). Core logic never depends on the frontend.
 

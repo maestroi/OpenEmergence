@@ -30,16 +30,20 @@ go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 PIDS="$PIDS $!"
 sleep 2
 curl -sf http://localhost:8933/ | grep -qi canvas || die "page has no canvas"
-[ -s web/vendor/pixi.min.js ] && [ "$(wc -c < web/vendor/pixi.min.js)" -gt 100000 ] \
-	|| die "web/vendor/pixi.min.js missing or too small"
-[ -f web/vendor/LICENSE ] || die "PixiJS MIT licence missing under web/vendor/"
+# Ruling (PLAN): the vendored-PixiJS premises are retired — the page is
+# hand-written canvas JS; no web/vendor/, no downloaded library, no CDN, no
+# "http" anywhere in the served files.
+[ -e web/vendor ] && die "web/vendor exists — the no-downloaded-library ruling forbids it"
+html=$(curl -sf http://localhost:8933/) || die "index not served"
+printf '%s' "$html" | grep -q 'http' && die "served index contains http"
 grep -qE '(src|href)="https?://' web/index.html && die "CDN reference in index.html"
 js=$(curl -sf http://localhost:8933/app.js) || die "app.js not served"
-printf '%s' "$js" | grep -q PIXI || die "app.js does not use PIXI"
+printf '%s' "$js" | grep -q PIXI && die "app.js uses PIXI — the ruling forbids it"
 printf '%s' "$js" | grep -q Graphics || die "app.js has no Graphics"
 printf '%s' "$js" | grep -q Text || die "app.js has no Text"
 printf '%s' "$js" | grep -q 'api/state' || die "app.js does not poll /api/state"
-ok "page: canvas; app.js with PIXI Graphics/Text polling api/state; vendored pixi + licence; no CDN"
+printf '%s' "$js" | grep -q 'http' && die "served app.js contains http"
+ok "page: canvas; hand-written app.js with Graphics/Text polling api/state; no vendor, no http"
 
 curl -sf http://localhost:8933/api/state | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['tiles'])==4096 and len(d['villagers'])==10 and 'day' in d and 'time' in d" \
 	|| die "state API: need 4096 tiles, 10 villagers, day + time"

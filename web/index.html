@@ -5,11 +5,26 @@
 <title>OpenEmergence</title>
 <style>
 body { margin: 0; background: #111; color: #eee; font: 14px sans-serif; }
+#layout { display: flex; align-items: flex-start; }
 canvas { display: block; margin: 8px auto; }
+#panel { margin: 8px; min-width: 170px; }
+#clock { font-size: 18px; margin: 8px 0; }
+#panel button, #panel select { font: inherit; margin: 4px 0; padding: 4px 8px; }
 </style>
 </head>
 <body>
+<div id="layout">
 <canvas id="map" width="512" height="512"></canvas>
+<aside id="panel">
+  <div id="clock">Day 0 — 00:00</div>
+  <button id="pause">Pause</button><br>
+  <select id="speed" title="speed">
+    <option value="1">1×</option>
+    <option value="4">4×</option>
+    <option value="16">16×</option>
+  </select>
+</aside>
+</div>
 <script src="/app.js"></script>
 </body>
 </html>

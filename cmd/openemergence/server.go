@@ -3,8 +3,12 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,11 +18,38 @@ import (
 
 // newHandler serves the embedded page and /api/state over w. World access is
 // unguarded (tests, single-threaded use); serve uses newHandlerLocked.
-func newHandler(w *sim.World) http.Handler { return newHandlerLocked(w, nil) }
+func newHandler(w *sim.World) http.Handler { return newHandlerLocked(w, nil, &paceCtrl{speed: 1}) }
+
+// paceCtrl carries the page's Pause/Play/Speed controls (GOAL.md L7) to the
+// pacing loop; its own mutex guards the two flags so the pace goroutine and
+// the HTTP handlers never race on them.
+type paceCtrl struct {
+	mu     sync.Mutex
+	paused bool
+	speed  int // 1, 4 or 16
+}
+
+func (c *paceCtrl) current() (bool, int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.paused, c.speed
+}
+
+func (c *paceCtrl) setPaused(p bool) {
+	c.mu.Lock()
+	c.paused = p
+	c.mu.Unlock()
+}
+
+func (c *paceCtrl) setSpeed(s int) {
+	c.mu.Lock()
+	c.speed = s
+	c.mu.Unlock()
+}
 
 // newHandlerLocked guards world reads with mu when non-nil, so the pacing
 // loop in serve can step the world between requests without a torn read.
-func newHandlerLocked(w *sim.World, mu *sync.Mutex) http.Handler {
+func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl) http.Handler {
 	web, err := fs.Sub(openemergence.Web, "web")
 	if err != nil {
 		panic(err)
@@ -33,7 +64,100 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex) http.Handler {
 		rw.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(rw).Encode(stateOf(w))
 	})
+	// Page controls (GOAL.md L7, PLAN contract): pause the world, resume it,
+	// or pick its speed. The speed body may be JSON {"speed":N}, a form field
+	// speed=N or a bare N — checks/M3.sh tries them in that order.
+	mux.HandleFunc("/api/pause", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		ctrl.setPaused(true)
+		writeJSON(rw, map[string]any{"paused": true})
+	})
+	mux.HandleFunc("/api/play", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		ctrl.setPaused(false)
+		writeJSON(rw, map[string]any{"paused": false})
+	})
+	mux.HandleFunc("/api/speed", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		s, err := parseSpeed(r)
+		if err != nil || (s != 1 && s != 4 && s != 16) {
+			http.Error(rw, "speed must be 1, 4 or 16", http.StatusBadRequest)
+			return
+		}
+		ctrl.setSpeed(s)
+		writeJSON(rw, map[string]any{"speed": s})
+	})
 	return mux
+}
+
+// parseSpeed reads the speed out of the request body in any of the three
+// encodings the contract allows: JSON {"speed":N}, form speed=N, bare N.
+func parseSpeed(r *http.Request) (int, error) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<10))
+	if err != nil {
+		return 0, err
+	}
+	trimmed := strings.TrimSpace(string(body))
+	if strings.HasPrefix(trimmed, "{") {
+		var v struct {
+			Speed int `json:"speed"`
+		}
+		if err := json.Unmarshal(body, &v); err != nil {
+			return 0, err
+		}
+		return v.Speed, nil
+	}
+	if vals, perr := url.ParseQuery(trimmed); perr == nil {
+		if v := vals.Get("speed"); v != "" {
+			return strconv.Atoi(v)
+		}
+	}
+	return strconv.Atoi(trimmed)
+}
+
+func writeJSON(rw http.ResponseWriter, v any) {
+	rw.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(rw).Encode(v)
+}
+
+// stepWorldPaced steps the world at base/speed until stop is closed, holding
+// the world still while the page has it paused (GOAL.md L7: Pause/Play
+// button, speed selector 1x/4x/16x; serve paces 2 ticks/s at 1x, so base is
+// 500ms and 16x runs 32 ticks/s). mu serialises each step against handler
+// reads so the world is never read mid-tick.
+func stepWorldPaced(mu *sync.Mutex, w *sim.World, base time.Duration, stop <-chan struct{}, ctrl *paceCtrl) {
+	t := time.NewTicker(base)
+	defer t.Stop()
+	lastSpeed := 1
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+			if ctrl != nil {
+				paused, speed := ctrl.current()
+				if paused {
+					continue
+				}
+				if speed != lastSpeed && speed > 0 {
+					lastSpeed = speed
+					t.Reset(base / time.Duration(speed))
+				}
+			}
+			mu.Lock()
+			w.Tick()
+			mu.Unlock()
+		}
+	}
 }
 
 // stepWorld steps the world every interval until stop is closed — serve's

@@ -80,11 +80,12 @@ func serve(args []string) int {
 	// The server paces the world itself: 2 ticks/s at 1× (GOAL.md L23), so
 	// /api/state advances with no client action.
 	mu := &sync.Mutex{}
+	ctrl := &paceCtrl{speed: 1}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go stepWorld(mu, w, 500*time.Millisecond, ctx.Done())
+	go stepWorldPaced(mu, w, 500*time.Millisecond, ctx.Done(), ctrl)
 
-	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerLocked(w, mu)}
+	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerLocked(w, mu, ctrl)}
 	go func() {
 		<-ctx.Done() // Ctrl+C / SIGTERM stops the server
 		shCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
