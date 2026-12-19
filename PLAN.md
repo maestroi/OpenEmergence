@@ -123,7 +123,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
 - [x] M3b Forests, bushes and reachability: 3–6 connected forest patches (15–60 tree tiles each), the
   20 berry bushes on grass next to a forest, the 16-tile field and villager starts near the middle on
   grass, and every grass tile reachable from every other — for seeds 1–20, wiki [[Checks yardstick]] (check: go test ./internal/sim -run 'TerrainForests|TerrainBushes|TerrainReachable' -count=1)
-- [ ] M3 Lakes river forests — completes M3: `run --seed 1 --ticks 0 --metrics m.json` reports the
+- [x] M3 Lakes river forests — completes M3: `run --seed 1 --ticks 0 --metrics m.json` reports the
   terrain counts and a check script runs every Terrain rule for seeds 1–20, wiki [[Checks yardstick]] (check: sh checks/M3.sh)
 - [ ] [ux] A full session as a person (after the M2–M3 group): a tester, blind to the author's notes,
   plays on a phone viewport (390×844) and a desktop one (1280×800) — the map fills the phone width,
