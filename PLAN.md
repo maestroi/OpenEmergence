@@ -113,7 +113,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   tile map (check: go build -o /tmp/opencode/oe-m1a2 ./cmd/openemergence && grep -q
   "PIXI.Application" web/app.js && grep -q "PIXI.Graphics" web/app.js && ! grep -rq getContext
   web/index.html web/app.js && printf 'curl -sf "$OE_PROBE_URL/" | grep -q "vendor/pixi.min.js"\n/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox --screenshot=/tmp/opencode/oe-m1a2.png --window-size=1280,800 "$OE_PROBE_URL/" >/dev/null 2>&1\npython3 -c "from PIL import Image; im=Image.open('\''/tmp/opencode/oe-m1a2.png'\'').convert('\''RGB'\''); assert len(set(im.getdata()))>50, '\''map not drawn'\''"\n' >/tmp/opencode/oe-m1a2.sh && tools/oe-probe /tmp/opencode/oe-m1a2 serve --seed 1 --port 8905 -- /tmp/opencode/oe-m1a2.sh)
-- [ ] M1b Walking skeleton, rung 2 — the village lives and responds: villagers as `PIXI.Container`
+- [x] M1b Walking skeleton, rung 2 — the village lives and responds: villagers as `PIXI.Container`
   sprites with `PIXI.Text` names over them, rain drawn while `state.rain`, `eventMode = 'static'` +
   `pointertap` so a mouse click and a finger tap both select a villager (tapping empty ground clears
   it), the canvas `resizeTo` the window and text renders at the device pixel ratio; the goal-1
