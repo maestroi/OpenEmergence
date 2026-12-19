@@ -118,7 +118,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   the control row is reachable by thumb, tapping selects and empty-ground tapping clears, the real
   landscape (lakes, river, forests) is visible — and reports whether the experience matches what a
   person expects from this kind of game, listing what feels wrong (no check: the play is the check)
-- [ ] M4a Memory: each villager remembers up to 20 events (oldest dropped first) — meals, meetings
+- [x] M4a Memory: each villager remembers up to 20 events (oldest dropped first) — meals, meetings
   and speech, a bush found empty (with its tile), rain starting, food received, the last berries taken
   from a bush it walked to, a death it saw — and the selected villager's panel shows its memories
   newest-first; the model gets the 8 newest memories plus every memory about adjacent villagers
