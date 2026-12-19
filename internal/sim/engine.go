@@ -203,7 +203,7 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 		// replay never needs the model).
 		w.decisions = append(w.decisions, SaveDecision{
 			Tick: w.tick, Villager: v.Name, Action: d.Action,
-			Target: d.Target, Say: d.Say, Reason: d.Reason,
+			Target: d.Target, Say: d.Say, Reason: d.Reason, Source: d.Source,
 		})
 		v.recent = append(v.recent, RecentDecision{Tick: w.tick, Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason})
 		if len(v.recent) > 10 {

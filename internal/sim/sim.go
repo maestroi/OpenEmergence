@@ -103,8 +103,9 @@ type VillagerView struct {
 	EmptyBushes       [][2]int
 }
 
-// Decision is what a Brain answers.
-type Decision struct{ Action, Target, Say, Reason string }
+// Decision is what a Brain answers. Source names where the decision came
+// from (stub/model/fallback — PLAN save contract: decisions[].source).
+type Decision struct{ Action, Target, Say, Reason, Source string }
 
 // Brain decides at events only; sim never calls it every tick.
 type Brain interface {

@@ -46,15 +46,31 @@ var greetings = []string{"hello", "good day", "how goes it?", "fine weather for 
 // meets, and otherwise walk the field's rows with the seeded random
 // generator. M4c adds the two memory/relationship rules: give 1 carried item
 // to a hungry adjacent friend (GOAL.md "Relationships"), and try an adjacent
-// empty bush only while it is not remembered empty (GOAL.md "Memory"). It
-// gives a short reason like a model would.
+// empty bush only while it is not remembered empty (GOAL.md "Memory"). M4's
+// foraging robustness adds two rules so a hungry villager never burns its
+// health on long walks to bushes that are empty on arrival: a hungry villager
+// standing on a ripe field tile harvests it (2 food, GOAL.md L25) before it
+// sets off, and an awake villager beside a bush holding berries stocks its
+// carry (up to StockCap) while not hungry, so hunger 70 usually finds food.
+// It gives a short reason like a model would; every decision is marked
+// Source "stub" (PLAN save contract: decisions[].source).
 func (s *Stub) Decide(v sim.VillagerView) (sim.Decision, error) {
+	d := s.decide(v)
+	d.Source = "stub"
+	return d, nil
+}
+
+// StockCap is how full a not-hungry villager's carry may get from stocking
+// (M4 foraging robustness).
+const StockCap = 5
+
+func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	hungry := v.Hunger >= 70
 	if hungry && v.Carry > 0 {
-		return sim.Decision{Action: "eat", Reason: "hungry"}, nil
+		return sim.Decision{Action: "eat", Reason: "hungry"}
 	}
 	if hungry && v.AdjacentBush {
-		return sim.Decision{Action: "gather", Reason: "hungry, picking berries"}, nil
+		return sim.Decision{Action: "gather", Reason: "hungry, picking berries"}
 	}
 	// M4c (GOAL.md "Memory"): an adjacent empty bush the villager does not
 	// remember as empty (the view hides remembered-empty ones for
@@ -63,17 +79,24 @@ func (s *Stub) Decide(v sim.VillagerView) (sim.Decision, error) {
 	// only: a sleepy one sleeps (GOAL.md L30), and probing an empty bush
 	// while drained costs the health that keeps it alive.
 	if hungry && !v.Night && v.Energy >= 20 && v.AdjacentEmptyBush {
-		return sim.Decision{Action: "gather", Reason: "hungry, picking berries"}, nil
+		return sim.Decision{Action: "gather", Reason: "hungry, picking berries"}
+	}
+	// M4 foraging robustness: a hungry villager standing on a ripe crop
+	// harvests it (GOAL.md L25: harvest is one of the hungry villager's
+	// errands) — 2 food in hand beats a long walk to a bush that may be
+	// empty on arrival.
+	if hungry && v.OnField && v.FieldRipe {
+		return sim.Decision{Action: "harvest", Reason: "hungry, field ripe"}
 	}
 	if hungry && v.NearestBushX >= 0 {
 		return sim.Decision{
 			Action: "move_to",
 			Target: fmt.Sprintf("%d,%d", v.NearestBushX, v.NearestBushY),
 			Reason: "seeking food",
-		}, nil
+		}
 	}
 	if v.Night || v.Energy < 20 {
-		return sim.Decision{Action: "sleep", Reason: "sleepy"}, nil
+		return sim.Decision{Action: "sleep", Reason: "sleepy"}
 	}
 	// M4c (GOAL.md "Relationships"): give 1 carried item to a hungry
 	// adjacent friend — the stub gives when a friend next to it has hunger
@@ -81,31 +104,37 @@ func (s *Stub) Decide(v sim.VillagerView) (sim.Decision, error) {
 	// asleep at night stays asleep (giving would wake it); self-preservation
 	// (eat) above.
 	if v.Carry >= 3 && v.AdjacentFriendHunger > 70 {
-		return sim.Decision{Action: "give", Reason: "sharing food with a hungry friend"}, nil
+		return sim.Decision{Action: "give", Reason: "sharing food with a hungry friend"}
+	}
+	// M4 foraging robustness: an awake villager beside a bush holding
+	// berries stocks its carry while not hungry — hunger 70 then usually
+	// finds food in hand instead of a panic walk to the nearest bush.
+	if v.AdjacentBush && v.Carry < StockCap {
+		return sim.Decision{Action: "gather", Reason: "stocking the pantry"}
 	}
 	// Field work (GOAL.md L25/L30: harvest is one of the hungry villager's
 	// errands, and outcome 3's rain-vs-dry comparison needs the field sown):
 	// on a ripe tile harvest, on a bare tile plant, otherwise walk to the
 	// nearest tile that can be acted on.
 	if v.OnField && v.FieldRipe {
-		return sim.Decision{Action: "harvest", Reason: "field ripe"}, nil
+		return sim.Decision{Action: "harvest", Reason: "field ripe"}
 	}
 	if v.OnField && !v.FieldPlanted {
-		return sim.Decision{Action: "plant", Reason: "sowing the field"}, nil
+		return sim.Decision{Action: "plant", Reason: "sowing the field"}
 	}
 	if v.NearestFieldX >= 0 {
 		return sim.Decision{
 			Action: "move_to",
 			Target: fmt.Sprintf("%d,%d", v.NearestFieldX, v.NearestFieldY),
 			Reason: "tending the field",
-		}, nil
+		}
 	}
 	if v.AdjacentVillager >= 0 {
 		return sim.Decision{
 			Action: "talk",
 			Say:    greetings[s.rng.Intn(len(greetings))],
 			Reason: "good company",
-		}, nil
+		}
 	}
 	// The whole field is growing (nothing to act on): walk its rows. Arriving
 	// ends a move and asks again (GOAL.md L27), so patrolling keeps the ask
@@ -117,7 +146,7 @@ func (s *Stub) Decide(v sim.VillagerView) (sim.Decision, error) {
 		Action: "move_to",
 		Target: fmt.Sprintf("%d,%d", x, y),
 		Reason: "walking the field",
-	}, nil
+	}
 }
 
 // HTTPClient speaks OpenAI chat completions (GOAL.md L11/L28, base URL
@@ -147,8 +176,10 @@ func (c *HTTPClient) Decide(v sim.VillagerView) (sim.Decision, error) {
 	if err != nil {
 		fb := Fallback(v)
 		fb.Reason = "model failed (" + err.Error() + "), fallback: " + fb.Reason
+		fb.Source = "fallback"
 		return fb, nil
 	}
+	d.Source = "model"
 	return d, nil
 }
 

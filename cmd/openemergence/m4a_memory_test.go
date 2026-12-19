@@ -28,12 +28,12 @@ type m4aMemState struct {
 	} `json:"villagers"`
 }
 
-// TestM4aMemoryInStateNewestFirst: after 60 ticks the stub has eaten
+// TestMemoryInStateNewestFirst: after 60 ticks the stub has eaten
 // (hunger passes 70 on the same tick for everyone — GOAL.md: a meal is
 // remembered), so /api/state lists memories newest-first, capped at 20,
 // with the meal among them (GOAL.md L9: the panel's memories are newest
 // first; PLAN contract: memories[] newest first, ≤20).
-func TestM4aMemoryInStateNewestFirst(t *testing.T) {
+func TestMemoryInStateNewestFirst(t *testing.T) {
 	w := sim.NewWorld(1)
 	w.SetBrain(llm.NewStub(1))
 	for i := 0; i < 60; i++ {
@@ -86,10 +86,10 @@ func TestM4aMemoryInStateNewestFirst(t *testing.T) {
 	}
 }
 
-// TestM4aPanelMemoryHeadless drives the real web/app.js through
+// TestMemoryPanelHeadless drives the real web/app.js through
 // tools/oe-mapshot: selecting a villager shows its memories newest-first
 // in the panel (GOAL.md L9).
-func TestM4aPanelMemoryHeadless(t *testing.T) {
+func TestMemoryPanelHeadless(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node not available; the headless panel drive needs it")
