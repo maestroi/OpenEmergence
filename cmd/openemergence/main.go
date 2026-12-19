@@ -19,7 +19,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] | run [--seed N] --ticks T [--metrics FILE]")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] | run [--seed N] --ticks T [--rain-at TICK] [--metrics FILE]")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -42,6 +42,7 @@ func run(args []string) int {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	seed := fs.Int64("seed", 1, "world seed")
 	ticks := fs.Int("ticks", 0, "ticks to step")
+	rainAt := fs.Int("rain-at", -1, "tick at which the god action Rain() fires")
 	metricsPath := fs.String("metrics", "", "write per-day metrics JSON to FILE")
 	fs.Parse(args)
 
@@ -49,11 +50,9 @@ func run(args []string) int {
 	w.SetBrain(llm.NewStub(*seed))
 
 	fmt.Printf("seed %d\n", *seed)
-	for i := 0; i < *ticks; i++ {
-		for _, ev := range w.Tick() {
-			fmt.Printf("%s: %s (%s)\n", ev.Villager, ev.Action, ev.Reason)
-		}
-	}
+	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
+		fmt.Printf("%s: %s (%s)\n", ev.Villager, ev.Action, ev.Reason)
+	})
 	fmt.Printf("survivors: %d\n", w.Survivors())
 	fmt.Printf("state: %016x\n", w.StateHash())
 	if *metricsPath != "" {
@@ -63,6 +62,22 @@ func run(args []string) int {
 		}
 	}
 	return 0
+}
+
+// stepRun steps the world for ticks ticks, firing the god action Rain()
+// before the step whose 0-based loop index equals rainAt (-1: never — GOAL.md
+// L12's --rain-at TICK), and reports every feed event to onEvent (nil: drop).
+func stepRun(w *sim.World, ticks, rainAt int, onEvent func(sim.Event)) {
+	for i := 0; i < ticks; i++ {
+		if i == rainAt {
+			w.Rain()
+		}
+		for _, ev := range w.Tick() {
+			if onEvent != nil {
+				onEvent(ev)
+			}
+		}
+	}
 }
 
 func serve(args []string) int {

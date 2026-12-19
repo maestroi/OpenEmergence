@@ -83,6 +83,18 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl) http.Handler
 		ctrl.setPaused(false)
 		writeJSON(rw, map[string]any{"paused": false})
 	})
+	mux.HandleFunc("/api/rain", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if mu != nil { // the pacing loop steps the world between requests
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		w.Rain() // the god action (GOAL.md L9): rain for one game day
+		writeJSON(rw, map[string]any{"rain": true})
+	})
 	mux.HandleFunc("/api/speed", func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
@@ -199,6 +211,12 @@ type bushJSON struct {
 	Berries int `json:"berries"`
 }
 
+type fieldJSON struct {
+	X    int  `json:"x"`
+	Y    int  `json:"y"`
+	Ripe bool `json:"ripe"`
+}
+
 type stateJSON struct {
 	Seed      int64          `json:"seed"`
 	Tick      int            `json:"tick"`
@@ -207,6 +225,7 @@ type stateJSON struct {
 	Rain      bool           `json:"rain"`
 	Tiles     []int          `json:"tiles"`
 	Bushes    []bushJSON     `json:"bushes"`
+	Field     []fieldJSON    `json:"field"`
 	Villagers []villagerJSON `json:"villagers"`
 	Feed      []string       `json:"feed"`
 }
@@ -219,11 +238,15 @@ func stateOf(w *sim.World) stateJSON {
 		Tick:  tick,
 		Day:   tick / sim.DayTicks,
 		Time:  fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
+		Rain:  w.IsRaining(), // GOAL.md L9: the page shows when it rains
 		Tiles: w.Tiles(),
 		Feed:  []string{},
 	}
 	for _, b := range w.Bushes() {
 		st.Bushes = append(st.Bushes, bushJSON{X: b.X, Y: b.Y, Berries: b.Berries})
+	}
+	for _, f := range w.Field() { // the 16 farm field tiles (GOAL.md L25)
+		st.Field = append(st.Field, fieldJSON{X: f.X, Y: f.Y, Ripe: f.Ripe()})
 	}
 	for i, v := range w.Villagers() {
 		last := []any{}

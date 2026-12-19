@@ -77,6 +77,12 @@ speedSel.addEventListener('change', () => {
   fetch('/api/speed', { method: 'POST', body: 'speed=' + speedSel.value })
     .catch(() => { /* server not up yet */ });
 });
+// M5a (GOAL.md L7/L9): the Rain button is the god action — it makes it rain
+// for one game day, drawn on the map below while s.rain.
+document.getElementById('rain').addEventListener('click', () => {
+  fetch('/api/rain', { method: 'POST' })
+    .catch(() => { /* server not up yet */ });
+});
 
 // Tile kinds from the sim (grass, tree, water); bushes and field tiles are
 // drawn on top from the state's bushes/field lists.
@@ -128,7 +134,20 @@ function poll() {
   setTimeout(poll, 500);
 }
 
+// Rain on the map (GOAL.md L9: "Rain shows on the map"): 96 droplet streaks
+// per frame while the state reports rain — fixed count so the headless draw
+// proof can assert it.
+const RAIN_COLOR = '#85c1e9', RAIN_DROPS = 96;
+let frameNo = 0;
+
+function drawRain() {
+  for (let i = 0; i < RAIN_DROPS; i++) {
+    g.rect((i * 53 + frameNo * 29) % (cv.width - 4), (i * 97 + frameNo * 17) % (cv.height - 8), 2, 6, RAIN_COLOR);
+  }
+}
+
 function frame(now) {
+  frameNo++;
   ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.drawImage(mapCv, 0, 0);
   if (state) state.villagers.forEach(v => {
@@ -139,6 +158,7 @@ function frame(now) {
     g.circle(x, y, TILE * 0.35, VILLAGER_COLORS[v.id % VILLAGER_COLORS.length]);
     text.draw(v.name, x - 9, y - TILE * 0.55, '#fff');
   });
+  if (state && state.rain) drawRain();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
