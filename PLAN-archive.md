@@ -161,3 +161,11 @@
   load; the save, metrics and hash keep covering memories, relations, `decisions[].source` and
   per-tick hashes; re-add the `sh checks/M6.sh` step to ci.yml when closing (devops 1/3 ruling)
   (check: sh checks/M6.sh)
+
+## The ladder
+
+- [x] M7 CI release README done — completes M7: CI runs goal 1's CI plus the seeds 1–20 terrain check
+  and the slow-model test; `VERSION` says 0.2.0; the release workflow's steps are proven locally (a
+  local build with the manifest's version prints it — no tag is pushed); README covers the phone
+  layout, memory, relationships, `give`, `--llm-parallel`/`--llm-timeout` and pointing `serve` at
+  llama-server; no binaries/saves/metrics committed; `./verify.sh` passes (check: sh checks/M7.sh)
