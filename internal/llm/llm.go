@@ -33,8 +33,9 @@ func NewStub(seed int64) *Stub {
 var greetings = []string{"hello", "good day", "how goes it?", "fine weather for berries"}
 
 // Decide is the stub core (GOAL.md L30): eat when hungry and carrying food,
-// else go gather when hungry, sleep at night, talk to villagers it meets,
-// and otherwise pick among the valid actions with the seeded random
+// else go gather when hungry, sleep at night, work the field (harvest ripe,
+// plant bare, walk to the nearest actionable tile), talk to villagers it
+// meets, and otherwise walk the field's rows with the seeded random
 // generator. It gives a short reason like a model would.
 func (s *Stub) Decide(v sim.VillagerView) (sim.Decision, error) {
 	hungry := v.Hunger >= 70
@@ -54,6 +55,23 @@ func (s *Stub) Decide(v sim.VillagerView) (sim.Decision, error) {
 	if v.Night || v.Energy < 20 {
 		return sim.Decision{Action: "sleep", Reason: "sleepy"}, nil
 	}
+	// Field work (GOAL.md L25/L30: harvest is one of the hungry villager's
+	// errands, and outcome 3's rain-vs-dry comparison needs the field sown):
+	// on a ripe tile harvest, on a bare tile plant, otherwise walk to the
+	// nearest tile that can be acted on.
+	if v.OnField && v.FieldRipe {
+		return sim.Decision{Action: "harvest", Reason: "field ripe"}, nil
+	}
+	if v.OnField && !v.FieldPlanted {
+		return sim.Decision{Action: "plant", Reason: "sowing the field"}, nil
+	}
+	if v.NearestFieldX >= 0 {
+		return sim.Decision{
+			Action: "move_to",
+			Target: fmt.Sprintf("%d,%d", v.NearestFieldX, v.NearestFieldY),
+			Reason: "tending the field",
+		}, nil
+	}
 	if v.AdjacentVillager >= 0 {
 		return sim.Decision{
 			Action: "talk",
@@ -61,13 +79,15 @@ func (s *Stub) Decide(v sim.VillagerView) (sim.Decision, error) {
 			Reason: "good company",
 		}, nil
 	}
-	if s.rng.Intn(4) == 0 {
-		x, y := s.rng.Intn(sim.MapSize), s.rng.Intn(sim.MapSize)
-		return sim.Decision{
-			Action: "move_to",
-			Target: fmt.Sprintf("%d,%d", x, y),
-			Reason: "strolling",
-		}, nil
-	}
-	return sim.Decision{Action: "idle", Reason: "nothing urgent"}, nil
+	// The whole field is growing (nothing to act on): walk its rows. Arriving
+	// ends a move and asks again (GOAL.md L27), so patrolling keeps the ask
+	// chain going and a tile ripening under a walker is caught within a few
+	// ticks instead of waiting for the next hunger/time event.
+	x := sim.FieldX0 + s.rng.Intn(sim.FieldSize)
+	y := sim.FieldY0 + s.rng.Intn(sim.FieldSize)
+	return sim.Decision{
+		Action: "move_to",
+		Target: fmt.Sprintf("%d,%d", x, y),
+		Reason: "walking the field",
+	}, nil
 }

@@ -1,5 +1,5 @@
-M5b Save and load — check: go test ./internal/sim -run Save -count=1 && go test ./cmd/openemergence -run 'TestM5bSaveEndpoint|TestM5bLoadContinuesSavedWorld|TestM5bRunSaveFlag|TestM5bPageSaveHeadless' -count=1
+M5 Rain and save controls — check: sh checks/M5.sh
 
-Real output (2026-12-19): "ok  openemergence/internal/sim  0.003s" / "ok  openemergence/cmd/openemergence  0.056s"
-PLAN item check verbatim (serve --seed 5 port 8907 → POST /api/save → seed/tick in file → serve --load port 8908 continues): "item check exit: 0"
-Negative controls: pre-M5b tree + new tests → build failed exit 1; seed==6 expectation → AssertionError exit 1. Evidence: .git/openloop-evidence/M5b.txt
+Real output (2026-12-19): "rain harvest 121 > dry harvest 107" / "PASS: outcome 3: --rain-at 0 run harvests more crops than the dry run" / "PASS: page: /api/rain sets rain, app.js draws it" / "PASS: save/--load: file written, path reported, world continues where it stopped" / "M5.sh: PASS (all checks)"
+Unit gate: go test ./internal/llm -run 'TestM5' -count=1 → ok (red first: "stub never planted: 0 plant actions over 800 ticks", "rain run harvested nothing").
+Survival re-check after the stub change: sh checks/M2.sh → "M2.sh: PASS (all checks)" (survivors 10, deterministic). ./verify.sh → verify: OK.

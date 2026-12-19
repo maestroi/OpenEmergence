@@ -41,8 +41,8 @@ const (
 // spot near the map's centre, carved out of the terrain.
 const (
 	FieldSize = 4
-	fieldX0   = 30
-	fieldY0   = 30
+	FieldX0   = 30
+	FieldY0   = 30
 )
 
 // VillagerView is what a Brain sees of one villager.
@@ -60,6 +60,16 @@ type VillagerView struct {
 	// NearestBushX/Y is the nearest reachable tile from which a bush holding
 	// berries can be gathered; -1,-1 when none is reachable.
 	NearestBushX, NearestBushY int
+	// OnField reports the villager stands on a farm field tile; FieldPlanted/
+	// FieldRipe describe the tile underfoot (GOAL.md L25: bare until planted,
+	// ripe crops give 2 food on harvest).
+	OnField      bool
+	FieldPlanted bool
+	FieldRipe    bool
+	// NearestFieldX/Y is the nearest reachable farm field tile a villager can
+	// act on — ripe first (harvest), else bare (plant); -1,-1 when the whole
+	// field is growing or nothing is reachable.
+	NearestFieldX, NearestFieldY int
 	// AdjacentVillager is the ID of an orthogonally adjacent villager, -1
 	// when there is none.
 	AdjacentVillager int
@@ -176,8 +186,8 @@ func NewWorld(seed int64) *World {
 	// 4x4 block near the centre, always grass so villagers can reach it.
 	for fy := 0; fy < FieldSize; fy++ {
 		for fx := 0; fx < FieldSize; fx++ {
-			w.tiles[(fieldY0+fy)*MapSize+(fieldX0+fx)] = Grass
-			w.field = append(w.field, FieldTile{X: fieldX0 + fx, Y: fieldY0 + fy})
+			w.tiles[(FieldY0+fy)*MapSize+(FieldX0+fx)] = Grass
+			w.field = append(w.field, FieldTile{X: FieldX0 + fx, Y: FieldY0 + fy})
 		}
 	}
 	for len(w.bushes) < BushCount {
@@ -247,7 +257,7 @@ func (w *World) IsRaining() bool { return w.rainUntil > 0 && w.tick <= w.rainUnt
 // isField reports whether tile index i is one of the farm field tiles.
 func (w *World) isField(i int) bool {
 	x, y := i%MapSize, i/MapSize
-	return x >= fieldX0 && x < fieldX0+FieldSize && y >= fieldY0 && y < fieldY0+FieldSize
+	return x >= FieldX0 && x < FieldX0+FieldSize && y >= FieldY0 && y < FieldY0+FieldSize
 }
 
 // fieldAt returns the index of the field tile at (x,y), or -1.

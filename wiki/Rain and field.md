@@ -24,8 +24,19 @@ draws both. GOAL.md L9/L25 are the reference data (no external spec).
   `/api/rain` → 404 (curl exit 22) as the negative control; M2/M3/M4 yardsticks
   still PASS (the carved field shifts bush/villager placement slightly; seed-1
   10000-tick survival holds). Evidence: `.git/openloop-evidence/M5a.txt`.
-- **note**: the stub does not plant/harvest yet — wiring that is M5's
-  (GOAL outcome 3's rain-vs-dry harvest comparison needs it); the engine
-  actions and the field it needs are ready.
+- **verified (our build, M5)**: the stub now works the field — `VillagerView`
+  carries OnField/FieldPlanted/FieldRipe/NearestFieldX/Y (sim-computed), the
+  stub harvests ripe / plants bare / walks to the nearest actionable tile
+  (night sleep and eat outrank field work), applied plant/harvest chain like
+  eat/gather, and walkers patrol the field rows when nothing is actionable
+  (GOAL L27: arriving ends a move → ask). `go test ./internal/llm -run TestM5`
+  → ok: rain harvest 121 > dry 107 (seed 1, 2000 ticks); `sh checks/M5.sh` →
+  PASS; M2 survival (10/10 at 10000 ticks) holds. Patrol is load-bearing:
+  on-ask harvesting alone ties 116/116 (ripe queue waits ~27 ticks, cycle
+  ≈315, so rain's ~100-tick first-cycle head start never completes an extra
+  cycle). Evidence: `.git/openloop-evidence/M5.txt`.
+- **ruled out**: counting harvests by per-tile field-state transitions —
+  chained harvest+replant happen in one tick (planted→planted) and are
+  invisible to snapshots; count decisions (DayStats) instead.
 
 Related: [[Map render]], [[Headless run]], [[Living world serve]].

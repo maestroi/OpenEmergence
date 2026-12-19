@@ -148,9 +148,9 @@ func (w *World) Tick() []Event {
 }
 
 // askMany asks the Brain for villager i and carries the decision out. An
-// applied eat or gather ends instantly, so it chains into another ask (the
-// action ended); everything else waits for the next event. The ask count is
-// bounded by MaxAsksPerTick.
+// applied eat, gather, plant or harvest ends instantly (no walk), so it chains
+// into another ask (the action ended, GOAL.md L27); everything else waits for
+// the next event. The ask count is bounded by MaxAsksPerTick.
 func (w *World) askMany(i int, asks *[]int) []Event {
 	var out []Event
 	for {
@@ -183,7 +183,8 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 		}
 		w.dayActions[d.Action]++ // the metrics count every decided action
 		out = append(out, ev)
-		if !applied || (d.Action != "eat" && d.Action != "gather") {
+		if !applied || (d.Action != "eat" && d.Action != "gather" &&
+			d.Action != "plant" && d.Action != "harvest") {
 			return out
 		}
 	}
@@ -288,12 +289,23 @@ func (w *World) execute(i int, d Decision) bool {
 func (w *World) view(i int) VillagerView {
 	v := &w.villagers[i]
 	nx, ny := w.nearestGatherTile(v.X, v.Y)
+	fi := w.fieldAt(v.X, v.Y)
+	onField := fi >= 0
+	planted, ripe := false, false
+	if onField {
+		planted, ripe = w.field[fi].Planted, w.field[fi].Ripe()
+	}
+	nfx, nfy := w.nearestFieldTile(v.X, v.Y)
 	return VillagerView{
 		Name: v.Name, Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 		Carry: v.Carry, Night: w.IsNight(), X: v.X, Y: v.Y,
-		AdjacentBush:     w.adjacentBush(i) >= 0,
-		NearestBushX:     nx,
-		NearestBushY:     ny,
+		AdjacentBush: w.adjacentBush(i) >= 0,
+		NearestBushX: nx, NearestBushY: ny,
+		OnField:          onField,
+		FieldPlanted:     planted,
+		FieldRipe:        ripe,
+		NearestFieldX:    nfx,
+		NearestFieldY:    nfy,
 		AdjacentVillager: w.adjacentVillager(i),
 	}
 }
@@ -369,6 +381,41 @@ func (w *World) nearestGatherTile(x0, y0 int) (int, int) {
 		}
 	}
 	return -1, -1
+}
+
+// nearestFieldTile breadth-first searches passable tiles for the nearest farm
+// field tile a villager can act on — a ripe one first (harvest), else a bare
+// one (plant); -1,-1 when the whole field is growing or nothing is reachable.
+func (w *World) nearestFieldTile(x0, y0 int) (int, int) {
+	if x, y, ok := w.nearestFieldTileMatching(x0, y0, func(f FieldTile) bool { return f.Ripe() }); ok {
+		return x, y
+	}
+	x, y, _ := w.nearestFieldTileMatching(x0, y0, func(f FieldTile) bool { return !f.Planted })
+	return x, y
+}
+
+// nearestFieldTileMatching breadth-first searches passable tiles for the
+// nearest farm field tile matching; -1,-1,false when none is reachable.
+func (w *World) nearestFieldTileMatching(x0, y0 int, match func(FieldTile) bool) (int, int, bool) {
+	type pt struct{ x, y int }
+	seen := map[pt]bool{{x0, y0}: true}
+	queue := []pt{{x0, y0}}
+	for len(queue) > 0 {
+		p := queue[0]
+		queue = queue[1:]
+		for _, d := range dirs {
+			q := pt{p.x + d[0], p.y + d[1]}
+			if seen[q] || !w.passable(q.x, q.y) {
+				continue
+			}
+			seen[q] = true
+			if fi := w.fieldAt(q.x, q.y); fi >= 0 && match(w.field[fi]) {
+				return q.x, q.y, true
+			}
+			queue = append(queue, q)
+		}
+	}
+	return -1, -1, false
 }
 
 // pathTo returns the steps from (x0,y0) to (x1,y1), one tile each, avoiding

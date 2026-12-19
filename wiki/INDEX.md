@@ -11,5 +11,5 @@
 - [[Spawn night sleep]] — spawn 00:00 night, tick-1 ask event, need re-arm (hunger ≥ 70 / energy < 20 while awake+idle), one-shot edges strand villagers, M2 seed-1 survival
 - [[Event feed and selection]] — M4a, feed strings Name: action (reason), last[] from sim Recent(i), canvas click selection, oe-mapshot --clickat
 - [[Villager panel]] — M4, hunger/energy/health as 10-cell bars (value/10), last-10 decisions with reasons, #sel pre-line, needs change after a game day
-- [[Rain and field]] — M5a, World.Rain() one game day, 16-tile field at (30,30), ripen 288 dry / 144 rain, --rain-at, /api/rain, rain droplets on the map
+- [[Rain and field]] — M5a/M5, World.Rain() one game day, 16-tile field at (30,30), ripen 288 dry / 144 rain, --rain-at, /api/rain, rain droplets on the map, stub field work (plant/harvest/patrol), outcome 3 rain 121 > dry 107
 - [[Save and load]] — M5b, POST /api/save, save JSON contract, serve --load, run --save, Save button path in panel
