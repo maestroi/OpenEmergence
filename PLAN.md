@@ -91,7 +91,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   only, villagers move along paths avoiding water and trees, feed lines carry short reasons; the
   run ends with `survivors: 10` and `state: <hex>`
   (check: go build -o /tmp/opencode/oe-m2a ./cmd/openemergence && /tmp/opencode/oe-m2a run --seed 1 --ticks 600 | grep -q "^survivors: 10$")
-- [ ] tool: `tools/oe-probe` — the serve-probe job sessions keep doing by hand (start serve, fixed
+- [x] tool: `tools/oe-probe` — the serve-probe job sessions keep doing by hand (start serve, fixed
   `sleep 2`, curl endpoints, python-parse the JSON, kill the pid; loop-counted: curl 11 calls/3
   sessions, sleep 8/5, python3 import 10/4): a small script `tools/oe-probe BIN [args...] --
   ASSERTIONS.sh` that starts BIN, polls the port until it accepts connections (no guessed sleeps),
