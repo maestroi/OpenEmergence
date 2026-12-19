@@ -113,7 +113,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   grass, and every grass tile reachable from every other — for seeds 1–20, wiki [[Checks yardstick]] (check: go test ./internal/sim -run 'TerrainForests|TerrainBushes|TerrainReachable' -count=1)
 - [x] M3 Lakes river forests — completes M3: `run --seed 1 --ticks 0 --metrics m.json` reports the
   terrain counts and a check script runs every Terrain rule for seeds 1–20, wiki [[Checks yardstick]] (check: sh checks/M3.sh)
-- [ ] [ux] A full session as a person (after the M2–M3 group): a tester, blind to the author's notes,
+- [x] [ux] A full session as a person (after the M2–M3 group): a tester, blind to the author's notes,
   plays on a phone viewport (390×844) and a desktop one (1280×800) — the map fills the phone width,
   the control row is reachable by thumb, tapping selects and empty-ground tapping clears, the real
   landscape (lakes, river, forests) is visible — and reports whether the experience matches what a
