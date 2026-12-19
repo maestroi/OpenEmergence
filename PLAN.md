@@ -67,9 +67,12 @@ The checks below pin these observable shapes; internals may vary, these may not:
 - [ ] [checks] The yardstick before the work: write `checks/M1.sh` … `checks/M8.sh`, one small
   script per ACCEPTANCE.md milestone, each encoding that milestone's acceptance check headlessly
   (headless proxies for page behaviour, fake HTTP servers for the model — never a real model, no
-  human action, artifacts under /tmp/opencode, nothing testing PLAN.md or loop files); they stay
-  red until their milestone closes and then gate it
-  (check: for m in 1 2 3 4 5 6 7 8; do test -f checks/M$m.sh && sh -n checks/M$m.sh || exit 1; done)
+  human action, artifacts under /tmp/opencode, each script's text report to
+  `$(git rev-parse --git-dir)/openloop-evidence/M<m>.txt`, nothing testing PLAN.md or loop files);
+  they stay red until their milestone closes and then gate it. M1 is already green, so M1.sh must
+  pass against the current build now — the yardstick is proven by the known-good milestone, not
+  just by existing
+  (check: for m in 1 2 3 4 5 6 7 8; do test -f checks/M$m.sh && sh -n checks/M$m.sh || exit 1; done && sh checks/M1.sh)
 - [ ] [devops] Delivery plumbing near the start: `VERSION` file (0.1.0) as the manifest of record,
   `openemergence --version` prints it, `.github/workflows/ci.yml` (push + pull_request: gofmt, go
   vet, go build, go test), `.github/workflows/release.yml` (v* tag: builds the linux x86_64 binary
