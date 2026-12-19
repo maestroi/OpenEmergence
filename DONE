@@ -1,0 +1,49 @@
+# DONE — OpenEmergence goal 2, "a living village"
+
+All ACCEPTANCE milestones M1–M8 are closed and every GOAL.md success criterion is met.
+Provenance: the loop recorded 23 passing checks (2026-12-19); the text reports below are the
+recorded runs under `.git/openloop-evidence/` (tail quoted), re-verified by QA sessions; the
+DONE gate re-runs them all. No check was re-run by the lead this session (recorded greens stand).
+The release/tag criterion is proved locally per the standing PLAN ruling (a tag is a human act).
+
+1. `sh checks/M1.sh` — recorded PASS (M1.txt): "PASS: census: map drawn (grass/tree/water tile
+   pixels, not a colour count)"; "M1.sh: PASS (all checks)". Real PixiJS village: vendored
+   `web/vendor/pixi.min.js` + MIT LICENSE, `PIXI.Application/Graphics/Text/Container`, goal-1
+   look-alikes gone, served page shows map + 10 named villagers.
+2. `sh checks/M2.sh` — recorded PASS (M2.txt): "phone: no h-scroll, buttons >=44px, map fills
+   width, order ok, tap selects/clears; desktop: map left, panel right". 390×844 phone layout
+   (viewport meta, ≥44 px buttons, tap-within-one-tile selects) and 1280×800 desktop.
+3. `sh checks/M3.sh` — recorded PASS (M3.txt): "census: water 28080 tree 31968"; terrain rules
+   for seeds 1–20 (`TestTerrain*` PASS), `run --ticks 0 --metrics` reports terrain counts.
+4. `sh checks/M4.sh` — recorded PASS (M4.txt): "PASS: memory avoids empty bushes: 71 failures vs
+   1508 without (--no-memory)"; 10000-tick stub run: 10/10 alive, ≥1 friend pair ≥30, ≥1 `give`;
+   save carries memories/relations/sources.
+5. `sh checks/M5.sh` — recorded PASS (M5.txt): "PASS: concurrency <= 2 and response_format
+   json_object on every request"; "PASS: prose reply counts as failed: (fallback in the feed)".
+   3 s fake server: clock keeps ~2 ticks/s at 1×, ≤2 open requests, feed marks `(model)`.
+6. `sh checks/M6.sh` — recorded PASS (M6.txt): "PASS: serve --load continues the saved world";
+   "PASS: tampered save: 'tick N differs', exit 1". Replay reaches the same state hash without
+   calling a model.
+7. `sh checks/M7.sh` — recorded PASS (M7.txt): "PASS: ./verify.sh passes"; "PASS: local build
+   prints the manifest version (0.2.0)". CI carries goal-1 steps + terrain + slow-model test;
+   release workflow parses and its steps are reproduced locally (tag-vs-VERSION, linux build,
+   CHANGELOG notes); VERSION 0.2.0; README covers phone/memory/relations/give/flags/llama-server;
+   no binaries/saves/metrics committed.
+8. `sh checks/M8.sh` — recorded PASS (M8.txt): "PASS: Dockerfile, README (llama-server +
+   headless), TRY-IT.md, CHANGELOG section"; "PASS: git tree clean after runs".
+9. `./verify.sh` — recorded "verify: OK" rc 0 (gofmt/vet/build/test; QA re-runs 2026-12-19).
+10. M8 [ux] blind release play (fresh tester blind to the author's notes; evidence
+    `.git/openloop-evidence/ux/M8-1219-1905-Release-play-a-fresh-tester/`, item green at c259de6):
+    `./openemergence serve --seed 1` + real Chrome CDP at 1280×800 and 390×844 dsf2 — clock
+    2 ticks/s, Pause/Play freezes/resumes, click/tap selects a villager and empty ground clears,
+    Rain, Save → panel path, memories newest-first + friend scores (e.g. "friend Tomas +80"),
+    `run --seed 1 --ticks 4000 --save world-save.json` → `serve --load` continues at tick 122,
+    `replay world-save.json` → "replay ok". Verdicts: M1–M4, M6, M7 met; M5 not visible in a
+    stub-only play and proven by checks/M5.sh (fake servers).
+11. `./openemergence --version` — recorded `0.2.0` = VERSION file (root binary refreshed at
+    49b1b1e; QA md5-compared it to a fresh `go build`: identical; running the root binary IS the
+    0.2.0 product).
+
+Known polish gaps from the play, ruled non-blocking (DIRECTION.md Rulings): headerless panel
+sections, name-label overlap when villagers cluster, `--help` exits 2 without usage. No GOAL.md
+criterion fails on them.
