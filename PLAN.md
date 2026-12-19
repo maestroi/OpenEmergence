@@ -73,11 +73,6 @@ The checks below pin these observable shapes; internals may vary, these may not:
 
 ## The ladder
 
-- [x] M2c Food and the land (GOAL.md L25–26 as `Food*` unit tests): 20 bushes holding 5 berries
-  regrowing 1/36 ticks, 16-tile field ripening 288 ticks → 2 food, eating −30 hunger, carry cap 10,
-  the eight actions, the engine refuses impossible ones, 10 seeded names + personalities;
-  `run --seed 1 --ticks 10000` keeps all 10 alive
-  (check: go test ./internal/sim -run Food -count=1 && go build -o /tmp/opencode/oe-m2c ./cmd/openemergence && /tmp/opencode/oe-m2c run --seed 1 --ticks 10000 | grep -q "^survivors: 10$")
 - [x] M2 Headless world survives — completes M2: `run --metrics FILE` reports per game day the
   population, the food stored and the count of each action; the stub is deterministic from the seed
   (same seed twice → identical state hash) and gives short reasons like a model

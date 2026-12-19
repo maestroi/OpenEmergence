@@ -56,3 +56,11 @@
   +3 asleep, health −1 above hunger 90 or below energy 10 else +1 to 100, death at 0 leaves a
   grave; start 20/80/100; `run --seed 1 --ticks 3000` keeps all 10 alive
   (check: go test ./internal/sim -run Needs -count=1 && go build -o /tmp/opencode/oe-m2b ./cmd/openemergence && /tmp/opencode/oe-m2b run --seed 1 --ticks 3000 | grep -q "^survivors: 10$")
+
+## The ladder
+
+- [x] M2c Food and the land (GOAL.md L25–26 as `Food*` unit tests): 20 bushes holding 5 berries
+  regrowing 1/36 ticks, 16-tile field ripening 288 ticks → 2 food, eating −30 hunger, carry cap 10,
+  the eight actions, the engine refuses impossible ones, 10 seeded names + personalities;
+  `run --seed 1 --ticks 10000` keeps all 10 alive
+  (check: go test ./internal/sim -run Food -count=1 && go build -o /tmp/opencode/oe-m2c ./cmd/openemergence && /tmp/opencode/oe-m2c run --seed 1 --ticks 10000 | grep -q "^survivors: 10$")
