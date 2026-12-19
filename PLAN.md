@@ -127,7 +127,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   `fallback` sources, and over 600 ticks most decisions come from the model; `sh checks/M5.sh`'s
   literal-name gates (TestParallel/TestSlowServer in llm + cmd) cannot pass vacuously
   (check: sh checks/M5.sh)
-- [ ] M6 Exact replay preserved — reworks the replay/save area as a whole (`replay` in
+- [x] M6 Exact replay preserved — reworks the replay/save area as a whole (`replay` in
   `cmd/openemergence/replay.go` + `internal/sim/replay.go`, the save/hash contract in
   `internal/sim/save.go` + `StateHash`, and `checks/M6.sh`'s request-count window): recorded
   2026-12-19 and re-verified twice (same-duration bisection), the named defect does not exist —
