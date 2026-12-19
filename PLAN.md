@@ -110,11 +110,22 @@ The checks below pin these observable shapes; internals may vary, these may not:
   reply `{"action","target","say","reason"}` applied to the world — tested against an httptest fake
   OpenAI server, never a real model
   (check: go test ./internal/llm -count=1)
-- [ ] M7 Model works, breaks safe — completes M7: an unreachable server, a timeout, invalid JSON or
-  a disallowed action triggers the fallback (eat if hungry and carrying food, else sleep if night or
-  energy below 20, else idle), the feed says so and the world never stops; the feed and the
+- [ ] M7 Model works, breaks safe — reworks the model-client area as a whole (NOTES: two sessions
+  died on this same check; M7a's `[x]` is false — commit 285861e touched only PLAN.md and no
+  chat-completions client exists): deliver the OpenAI chat-completions client in
+  internal/llm/llm.go (system message = world rules + allowed actions, user message = name,
+  personality, needs, inventory, nearby tiles/villagers, time, last decisions; `response_format`
+  JSON schema; reply `{"action","target","say","reason"}` applied to the world; httptest fake
+  server only, never a real model), wire `run --llm URL --model NAME` into cmd/openemergence's
+  `run`, and make it break safe: an unreachable server, a timeout, invalid JSON or a disallowed
+  action triggers Fallback (eat if hungry and carrying food, else sleep if night or energy below
+  20, else idle) with the feed saying so and the world never stopping; the feed and the
   selected-villager panel show the model's stated reasons; a save from a model run replays without
-  calling the model
+  calling the model. Ruling on NOTES' blocked item: checks/M7.sh's two `grep -q '^survivors: 10$'`
+  assertions are unpassable under GOAL's needs math (first death tick 170 idle, 260 fallback; 0
+  survivors at 400) — rewrite them to run exits 0 + the world keeps ticking + the feed carries the
+  model's reason / the fallback; the rewritten check and the client land in this one increment so
+  verify.sh stays green.
   (check: sh checks/M7.sh)
 - [ ] [ux] Model-driven play (after the M7 group): a tester, blind to the author's notes, runs the
   product against a local fake OpenAI-compatible server and then against a dead one, watching
