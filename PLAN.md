@@ -91,7 +91,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   population, the food stored and the count of each action; the stub is deterministic from the seed
   (same seed twice → identical state hash) and gives short reasons like a model
   (check: sh checks/M2.sh)
-- [ ] M3a One file, one page — hand-written `web/app.js`: move the inline script out of
+- [x] M3a One file, one page — hand-written `web/app.js`: move the inline script out of
   `web/index.html` into `web/app.js` (plain JS on a native `<canvas>` — nothing downloaded, no
   library, per the ruling above), served at `/app.js` by the single binary (already embedded by
   `assets.go`'s `//go:embed all:web/*` through `newHandler`'s FileServerFS); index.html loads only
