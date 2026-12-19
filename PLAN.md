@@ -110,7 +110,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   reply `{"action","target","say","reason"}` applied to the world — tested against an httptest fake
   OpenAI server, never a real model
   (check: go test ./internal/llm -count=1)
-- [ ] M7 Model works, breaks safe — reworks the model-client area as a whole (NOTES: two sessions
+- [x] M7 Model works, breaks safe — reworks the model-client area as a whole (NOTES: two sessions
   died on this same check; M7a's `[x]` is false — commit 285861e touched only PLAN.md and no
   chat-completions client exists): deliver the OpenAI chat-completions client in
   internal/llm/llm.go (system message = world rules + allowed actions, user message = name,
