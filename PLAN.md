@@ -104,7 +104,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   shown, stops the server and continues the world with `serve --load` — and reports whether the
   experience matches what a person expects from this kind of game, listing what feels wrong
   (no check: the play is the check)
-- [ ] M7a The model client: `--llm URL --model NAME` (base URL ending `/v1`) speaks OpenAI chat
+- [x] M7a The model client: `--llm URL --model NAME` (base URL ending `/v1`) speaks OpenAI chat
   completions — system message (world rules + allowed actions), user message (name, personality,
   needs, inventory, nearby tiles/villagers, time, last decisions), `response_format` JSON schema,
   reply `{"action","target","say","reason"}` applied to the world — tested against an httptest fake
