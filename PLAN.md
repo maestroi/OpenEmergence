@@ -94,7 +94,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   actions) and shows the file's path in the panel; `serve --load FILE` continues that world where it
   stopped; `run --save FILE` writes a save
   (check: go build -o /tmp/opencode/oe-m5b ./cmd/openemergence && (/tmp/opencode/oe-m5b serve --seed 5 --port 8907 >/tmp/opencode/oe-m5b.log 2>&1 & echo $! >/tmp/opencode/oe-m5b.pid) && sleep 3 && curl -sf -X POST http://localhost:8907/api/save | python3 -c "import json,sys; open('/tmp/opencode/oe-m5b-path','w').write(json.load(sys.stdin)['path'])" && test -s "$(cat /tmp/opencode/oe-m5b-path)" && python3 -c "import json; d=json.load(open('$(cat /tmp/opencode/oe-m5b-path)')); assert d['seed']==5 and d['tick']>0" && kill "$(cat /tmp/opencode/oe-m5b.pid)" && sleep 1 && (/tmp/opencode/oe-m5b serve --load "$(cat /tmp/opencode/oe-m5b-path)" --port 8908 >/tmp/opencode/oe-m5b2.log 2>&1 & echo $! >/tmp/opencode/oe-m5b2.pid) && sleep 2 && curl -sf http://localhost:8908/api/state | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['seed']==5 and d['tick']>0" && kill "$(cat /tmp/opencode/oe-m5b2.pid)")
-- [ ] M5 Rain and save controls — completes M5: rain shows on the map and crops on the field grow
+- [x] M5 Rain and save controls — completes M5: rain shows on the map and crops on the field grow
   twice as fast while it lasts (288→144 ticks); Save/--load round-trips; headless outcome 3: with
   `--rain-at 0` the run harvests more crops than the same run without rain
   (check: sh checks/M5.sh)
