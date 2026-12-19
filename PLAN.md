@@ -147,7 +147,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   tag-vs-VERSION gate accepts `v$(cat VERSION)` and rejects `v9.9.9`, the `GOOS=linux GOARCH=amd64
   go build -trimpath` of ./cmd/openemergence prints the manifest version, and CHANGELOG.md's
   `## $(cat VERSION)` section is the release note (check: python3 -c "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" .github/workflows/release.yml && v=v$(cat VERSION) && test "$v" = "v$(cat VERSION)" && test "v9.9.9" != "$v" && GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/opencode/openemergence-linux-x86_64 ./cmd/openemergence && /tmp/opencode/openemergence-linux-x86_64 --version | grep -qxF "$(cat VERSION)" && rm -f /tmp/opencode/openemergence-linux-x86_64 && grep -q "^## $(cat VERSION)" CHANGELOG.md)
-- [ ] [devops] Delivery plumbing 3/3 — fresh clone builds and runs from the README alone (`VERSION`
+- [x] [devops] Delivery plumbing 3/3 — fresh clone builds and runs from the README alone (`VERSION`
   stays the manifest of record): a fresh clone's `go build -o openemergence ./cmd/openemergence`
   produces a binary whose `--version` prints the manifest version (check: rm -rf /tmp/opencode/oe-rel-clone && git clone -q . /tmp/opencode/oe-rel-clone && go build -C /tmp/opencode/oe-rel-clone -o openemergence ./cmd/openemergence && /tmp/opencode/oe-rel-clone/openemergence --version | grep -qxF "$(cat VERSION)")
 - [ ] M2a Phone layout structure: a `viewport` meta (`width=device-width, initial-scale=1`) and a
