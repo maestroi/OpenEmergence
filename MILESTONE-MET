@@ -1,3 +1,3 @@
-M4c give + stub memory rules — item check green (2026-12-19)
-$ go test ./internal/sim -run 'Give|StubMemory' -count=1 -v | grep -q '^--- PASS' && go build -o /tmp/opencode/oe-m4c ./cmd/openemergence && /tmp/opencode/oe-m4c run --seed 1 --ticks 200 --no-memory | grep -q "^survivors:"  → rc 0 (7 new TestGive*/TestStubMemory* PASS)
-$ ./verify.sh  → verify: OK (rc 0)
+M4 Memory relationships give — milestone check green (2026-12-19)
+$ sh checks/M4.sh → rc 0: "PASS: run: all 10 alive after 10000 ticks" / "PASS: save: memories, a friend pair (score >=30), >=1 give, decisions carry source" / "PASS: memory avoids empty bushes: 71 failures vs 1508 without (--no-memory)" / "M4.sh: PASS (all checks)"
+$ ./verify.sh → verify: OK (rc 0)

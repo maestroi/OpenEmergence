@@ -28,12 +28,16 @@ carries 3 or more; the stub skips a bush it found empty in the last 36 ticks;
   `--no-memory` (outcome 4's comparison shape). Red-before seen: sim/llm
   build failures (`SetMemory`/`EmptyBushes`/`AdjacentFriendHunger`
   undefined) and `run --no-memory` flag-parse exit 2.
-- **theory (for M4):** outcome 4's "all 10 alive" is NOT met yet — seed 1
-  10000 ticks ends 9/10 (Oskar died tick 2229 in a seeking-food spiral:
-  hunger 100, health -1/tick, long walks to bushes empty on arrival). The
-  stub's foraging robustness is M4's tuning work; probes ruled out the
-  ungated empty-bush rule (8/10 seeds 1-2 at 1000 ticks) and the
-  NearestBush<0 gate (kills the failure count: 0 vs 0).
+- **verified (our build, M4 closed):** outcome 4's "all 10 alive" IS met —
+  seed 1, 10000 ticks, stub: 10/10 (`sh checks/M4.sh` PASS 2026-12-19;
+  seeds 2–4 also 10/10; seed 5 @10000 is 6/10 — pre-existing, the old
+  foraging ended it 5/10, and no check covers other seeds). The two tuning
+  rules that fixed the seeking-food spiral: a hungry villager standing on a
+  ripe field tile harvests it (2 food) before walking to a distant bush, and
+  an awake villager beside a bush holding berries stocks its carry up to
+  StockCap=5 while not hungry, so hunger 70 usually finds food in hand.
+  Empty-failure comparison after tuning: 71 vs 1508 (--no-memory). Negative
+  control seen: old foraging restored → `dead: [Oskar]`.
 - **ruled out:** give before eat (self-preservation first — GOAL's stub core
   eats when hungry and carrying); giving while asleep (wakes the villager,
   drains energy — probe-measured deaths).

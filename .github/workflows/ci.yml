@@ -1,9 +1,9 @@
 name: CI
 
 # Runs the repo's own gate on every push and pull request, with a warmed Go
-# build cache. CI holds only steps that pass on this tree today: the M2 and
-# M3 yardstick steps are back (those milestones closed, devops 1/3 ruling —
-# the session closing each milestone re-adds its own); M6's follows when M6
+# build cache. CI holds only steps that pass on this tree today: the M2, M3
+# and M4 yardstick steps are back (those milestones closed, devops 1/3 ruling
+# — the session closing each milestone re-adds its own); M6's follows when M6
 # closes.
 on:
   push:
@@ -55,3 +55,8 @@ jobs:
           else
             echo "headless-Chrome/PIL machinery absent on this runner — M3 yardstick runs on the dev box, not here"
           fi
+      # M4 closed: same ruling — the session closing the milestone re-adds its
+      # own yardstick step. M4.sh needs only go, python3 and sh (all on the
+      # runner), so it runs unconditionally.
+      - name: M4 memory/relationships/give yardstick (sh checks/M4.sh)
+        run: sh checks/M4.sh
