@@ -32,3 +32,8 @@ reference values and are not weak. The one weak item check found was
 passes while the README still lacks goal-2 coverage; strengthened in PLAN.md to
 grep the README's phone/memory/relationships/give/`--llm-parallel`/`--llm-timeout`/
 llama-server coverage.
+Weak-check note 2 (2026-12-19): the bare `go test -run '…'` rung checks in
+PLAN.md (M4a/M4b/M4c/M5a/M5b) were exit-0-on-"no tests to run" — the recorded
+false green that falsely closed M3a/M3b — so they are strengthened inline in
+PLAN.md with `-v | grep -q '^--- PASS'`, which fails on an empty test set. The
+yardstick scripts above are unaffected.

@@ -122,26 +122,26 @@ The checks below pin these observable shapes; internals may vary, these may not.
   and speech, a bush found empty (with its tile), rain starting, food received, the last berries taken
   from a bush it walked to, a death it saw — and the selected villager's panel shows its memories
   newest-first; the model gets the 8 newest memories plus every memory about adjacent villagers
-  (check: go test ./internal/sim -run 'Memory' -count=1 && go test ./cmd/openemergence -run 'Memory' -count=1)
+  (check: go test ./internal/sim -run 'Memory' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Memory' -count=1 -v | grep -q '^--- PASS')
 - [ ] M4b Relationships: every pair has a one-sided score −100..100 from 0; talking +5 both, `give`
   +15 for the receiver's score of the giver, berries stolen from a bush one walked to −10; ≥30 is a
   friend, ≤−30 a rival; the panel lists a villager's friends and rivals with their scores and the
-  model gets the scores of adjacent villagers (check: go test ./internal/sim -run 'Relation' -count=1)
+  model gets the scores of adjacent villagers (check: go test ./internal/sim -run 'Relation' -count=1 -v | grep -q '^--- PASS')
 - [ ] M4c `give` and stub memory rules: new `give` action hands 1 carried food/berry to an adjacent
   villager; the stub gives when an adjacent friend has hunger >70 and it carries ≥3; the stub skips a
-  bush it found empty in the last 36 ticks; `--no-memory` turns memory off (check: go test ./internal/sim -run 'Give|StubMemory' -count=1 && go build -o /tmp/opencode/oe-m4c ./cmd/openemergence && /tmp/opencode/oe-m4c run --seed 1 --ticks 200 --no-memory | grep -q "^survivors:")
+  bush it found empty in the last 36 ticks; `--no-memory` turns memory off (check: go test ./internal/sim -run 'Give|StubMemory' -count=1 -v | grep -q '^--- PASS' && go build -o /tmp/opencode/oe-m4c ./cmd/openemergence && /tmp/opencode/oe-m4c run --seed 1 --ticks 200 --no-memory | grep -q "^survivors:")
 - [ ] M4 Memory relationships give — completes M4: `run --seed 1 --ticks 10000 --metrics m.json`
   (stub) ends with all 10 alive, at least one pair of friends (score ≥30) and at least one `give`
   action, and gathers that fail on an empty bush are fewer than with `--no-memory` (check: sh checks/M4.sh)
 - [ ] M5a Background model requests: `--llm-parallel N` (default 2) and `--llm-timeout D` (default
   30s) gate how many requests are open at once; against a fake server answering every request after 3
   s the clock still advances 2 ticks/s at 1×, never more than N requests are open, and a villager
-  waiting keeps its current action (check: go test ./internal/llm -run 'Parallel|Timeout|SlowServer' -count=1 && go test ./cmd/openemergence -run 'Paced|Parallel' -count=1)
+  waiting keeps its current action (check: go test ./internal/llm -run 'Parallel|Timeout|SlowServer' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Paced|Parallel' -count=1 -v | grep -q '^--- PASS')
 - [ ] M5b Model surface and safety: while a villager waits its panel says `thinking…`; the feed marks
   each decision's source (`(model)`, `(stub)`, `(fallback: timeout)`); requests send `response_format:
   {"type":"json_object"}` and only `content` is parsed (`reasoning_content` ignored); a prose reply
   counts as failed and triggers the fallback; in headless `run` the world waits for each reply
-  (check: go test ./internal/llm -run 'JsonObject|Reasoning|Prose|Fallback' -count=1 && go test ./cmd/openemergence -run 'Thinking|SourceMark' -count=1)
+  (check: go test ./internal/llm -run 'JsonObject|Reasoning|Prose|Fallback' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Thinking|SourceMark' -count=1 -v | grep -q '^--- PASS')
 - [ ] M5 Slow model never stalls — completes M5: over 600 ticks against the 3 s fake server most
   decisions come from the model, the metrics count `model`/`stub`/`fallback` sources, and a reply is
   applied at its arrival tick and the save records that tick (check: sh checks/M5.sh)
