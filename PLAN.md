@@ -118,4 +118,14 @@ The checks below pin these observable shapes; internals may vary, these may not.
   the README says and uses it like a first-time person (plays it), and judges whether it is what such
   a person expects (no check: the play is the check)
 
-- [ ] regression [done-gate]: 5 check(s) fail at the DONE claim: `sh checks/M1.sh`; `for m in 1 2 3 4 5 6 7 8; do test -f checks/M$m.sh && sh -n checks/M$m.sh || exit 1; done && sh checks/M1.sh`; `sh checks/M8.sh`; `for m in 1 2 3 4 5 6 7; do test -f checks/M$m.sh && sh -n checks/M$m.sh || exit 1; done && sh checks/M1.sh && ! sh checks/M2.sh`; `python3 -c "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" .github/workflows/ci.yml && grep -q "push" .github/workflows/ci.yml && grep -q "pull_request" .github/workflows/ci.yml && grep -q "setup-go" .github/workflows/ci.yml && grep -q "verify.sh" .github/workflows/ci.yml && ! grep -q "checks/M" .github/workflows/ci.yml`. Run `/home/openloop/.local/bin/openloop gate 'M1 yardstick script' 'plan [checks] The yardstick before the work: write `checks/M1.sh`' 'plan M8 CI, Docker and docs — completes M8: `ci.yml` gains the he' 'plan [checks] The yardstick before the work: rewrite `checks/M1.s' 'plan [devops] Delivery plumbing 1/3 — CI on push + pull_request: '` to see them fail (never the bare gate: it runs every check and can outlast your session; the next DONE claim does that). Make them all pass together without weakening any; if two contradict (fixing one breaks another), change the outdated one's files or layout so both hold, and say which in NOTES.md; when they cannot both hold and GOAL.md settles which is right, retire the outdated one by adding `- **<old>** retired (superseded by <new>): <why, quoting GOAL.md>` to CHECKS.md (it holds only while <new> passes). (check: `/home/openloop/.local/bin/openloop gate 'M1 yardstick script' 'plan [checks] The yardstick before the work: write `checks/M1.sh`' 'plan M8 CI, Docker and docs — completes M8: `ci.yml` gains the he' 'plan [checks] The yardstick before the work: rewrite `checks/M1.s' 'plan [devops] Delivery plumbing 1/3 — CI on push + pull_request: '`)
+- [ ] [checks] done-gate set in one yardstick — reworks the done-gate regression area as a whole
+  (NOTES.md records the diagnosis: the five gate assertions all pass on this tree; the refiled
+  item's gate command dies in the loop's shell at the first inner backtick, so the set gets one
+  backtick-free entry): new `checks/donegate.sh` re-runs the entire delivery-plumbing done-gate —
+  `sh checks/M1.sh`; the M1–M8 syntax-then-run ladder (`test -f checks/M$m.sh && sh -n checks/M$m.sh`
+  for m = 1..8, then `sh checks/M1.sh`); `sh checks/M8.sh`; the M1–M7 ladder ending
+  `sh checks/M1.sh && ! sh checks/M2.sh`; and ci.yml parsed as YAML carrying push, pull_request,
+  setup-go and verify.sh with no `checks/M` reference in it — the first failing assertion fails the
+  script (nothing weakened: the same five assertions, same yardstick scripts and ci.yml), and its
+  text report goes to `$(git rev-parse --git-dir)/openloop-evidence/donegate.txt`
+  (check: sh checks/donegate.sh)
