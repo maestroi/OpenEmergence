@@ -1,17 +1,17 @@
 # DIRECTION — OpenEmergence goal 3, "villagers who plan their day"
 
-**Focus:** M1b — routine actions without the model (eat/sleep, `(routine)` marks) and the ask
-budget: `asks.per_day ≤ 80` on `run --seed 1 --ticks 1440` with `.classes.routine > 0` — M1b's
-`(check: …)` in PLAN.md; M1 then completes the skeleton at `sh checks/G3M1.sh` (10000 ticks, all
-10 alive). The budget is the one measured open gap: M1a recorded 150.9 asks/day.
+**Focus:** the headless stub village completes M1 — `sh checks/G3M1.sh` green (seed-1 10000 ticks,
+all 10 alive, asks ≤80/day, routine marks) — starting with the queued CI regression (gofmt
+`internal/sim/sim.go`; check `/home/openloop/.local/bin/openloop ci`), then M1b-1 (routine + engine
+rebuild from the handoff), M1b-2 (ask budget), M1 (gather-failure, carry 0, is the known blocker).
 
-**Parked:** the browser and model-server work (M2a/M2, M3–M9) and every `[ux]` play stay parked
-until `sh checks/G3M1.sh` is green — the ask budget is open and M1 is headless; no page or model
-work starts ahead of the stub proving the budget.
+**Parked:** browser and model-server work (M2a/M2, M3–M9) and every `[ux]` play stay parked until
+`sh checks/G3M1.sh` is green — M1 is headless and the ask budget/survival are still open.
 
-**Watch:** nothing is failing. The goal-2 patterns are fixed and guarded: keep the literal-name
-`^--- PASS` guard in every new rung check (bare `go test -run` passes vacuously), and keep
-Chrome-dependent yardsticks out of ci.yml.
+**Watch:** the single M1b item died on 3 context compactions; the split plus M1b-1's scope guard
+keep rungs small — lean on the handoff and the wiki's ruled-out list, never re-explore a ruled-out
+approach. CI's red rode in on a commit after a green QA — re-run `./verify.sh` before claiming any
+source commit green.
 
 **Rulings:**
 
@@ -53,3 +53,11 @@ Chrome-dependent yardsticks out of ci.yml.
   re-plan alone, and StockCap=5 stocking — M1b works the ask rules (6-tick spacing, meeting/need
   asks) and routine eating/sleeping; a finished plan must still RETURN out of askMany or replay
   breaks (`tick N differs`).
+- **CI red (run 50550064785) is a one-line gofmt failure** — `.git/openloop-ci-failed.log`:
+  `verify: these files need gofmt: internal/sim/sim.go`; the queued `regression [ci]` item at the
+  top of the ladder fixes it without weakening the workflow (check: `openloop ci`). The dropped
+  M1b attempt's measurements stand (NOTES handoff): seed-1 @1440 gives asks 34.3/day ≤80 and
+  routine 325 but only 7/10 alive — gathering fails (51 attempts, carry stays 0, bush berries
+  ~85–100), not supply; M1b-1/M1b-2 redo the proven engine+routine+ask work from the last green
+  commit, the gather-failure fix rides M1's yardstick (G3M1: 10/10 @10000), and the ruled-out list
+  above is not re-explored.

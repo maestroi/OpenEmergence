@@ -165,7 +165,10 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   stranded-villager loop; redo from the last green commit, no zz_probe files left behind) and add
   the routine rules: eat when hunger > 70 and food is carried; sleep 22:00–06:00 or energy < 15;
   then back to the current plan step — each marked `(routine)` in the feed and counted as `routine`
-  in metrics, so a stub run shows routine actions with no model anywhere (check: go build -o
+  in metrics, so a stub run shows routine actions with no model anywhere — scope guard: the
+  handoff's gather-failure/survival fix (carry stays 0, 7/10 at 1440) is M1's rung (its check is
+  `sh checks/G3M1.sh`), not this one — the single M1b item died on 3 context compactions doing
+  engine+routine+ask+gather at once; stop at the routine rules (check: go build -o
   /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440
   --metrics /tmp/opencode/g3-m1b1.json | grep -q "^survivors:" && jq -e '.classes.routine > 0'
   /tmp/opencode/g3-m1b1.json >/dev/null && go test ./internal/sim -run TestRoutineRules -count=1
