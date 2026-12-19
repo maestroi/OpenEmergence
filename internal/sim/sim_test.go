@@ -68,17 +68,22 @@ func TestHungerPassing70AsksBrainOnce(t *testing.T) {
 		t.Fatalf("brain must be asked once per villager at world start, 06:00 and when hunger passes 70, asked %d times", b.asked)
 	}
 	feed := w.Feed()
-	if len(feed) != 30 {
-		t.Fatalf("feed must carry the 30 decision events, got %+v", feed)
-	}
+	decisions := 0
 	atHunger := 0
 	for _, e := range feed {
+		if e.Source == "routine" {
+			continue // GOAL 3's routine sleeps are engine actions, not decisions
+		}
+		decisions++
 		if e.Reason != "test reason" || e.Villager == "" {
 			t.Fatalf("feed events must carry the decision, got %+v", e)
 		}
 		if e.Tick == 50 {
 			atHunger++
 		}
+	}
+	if decisions != 30 {
+		t.Fatalf("feed must carry the 30 decision events (plus the routine sleeps), got %d", decisions)
 	}
 	if atHunger != 10 {
 		t.Fatalf("hunger passing 70 must ask once per villager, got %d events at tick 50", atHunger)

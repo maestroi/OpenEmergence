@@ -30,6 +30,12 @@ const (
 	EatRelief       = 30 // eating lowers hunger by 30
 	HungerEventAt   = 70 // hunger passes 70 -> event
 	EnergyEventAt   = 20 // energy drops below 20 -> event
+	// M1b-1 (GOAL "Routine"): eating and sleeping happen without the model —
+	// eat above hunger 70 with food carried; sleep at night or below energy
+	// 15; a nap ends at the next scheduled event (06:00 or the ask that
+	// answers it).
+	HungerRoutineAt = 70
+	EnergyRoutineAt = 15
 	HealthHungerAt  = 90 // health falls above hunger 90
 	HealthEnergyAt  = 10 // health falls below energy 10
 	MaxAsksPerTick  = 3  // bounds action-end/failure ask chains

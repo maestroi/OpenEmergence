@@ -70,10 +70,18 @@ func TestAsyncArrivalAppliedAtArrivalTick(t *testing.T) {
 		}
 	}
 
-	// Mira's reply arrives; the next tick applies it at that tick.
+	// Mira's reply arrives; the next tick applies it at that tick. (The night
+	// routine puts her back to sleep after the idle reply — GOAL 3's routine
+	// sleep is an engine action, not the ask's recording.)
 	fake.queue("Mira", Decision{Action: "idle", Reason: "model said so", Source: "model"})
 	evs := w.Tick()
-	if len(evs) != 1 || evs[0].Villager != "Mira" || evs[0].Tick != 2 || evs[0].Source != "model" {
+	var arrivals []Event
+	for _, e := range evs {
+		if e.Source != "routine" {
+			arrivals = append(arrivals, e)
+		}
+	}
+	if len(arrivals) != 1 || arrivals[0].Villager != "Mira" || arrivals[0].Tick != 2 || arrivals[0].Source != "model" {
 		t.Fatalf("arrival must be applied at the arriving tick: %+v", evs)
 	}
 	doc := w.Snapshot()
@@ -94,10 +102,14 @@ func TestAsyncPendingAskIsNotReAsked(t *testing.T) {
 	w.SetBrain(fake)
 	w.Tick() // spawn asks, all pending
 	// Rain() is a god action, not an ask; the re-ask path is the need loop —
-	// step a few ticks while every ask stays in flight: still nothing recorded.
+	// step a few ticks while every ask stays in flight: no decision may be
+	// recorded (GOAL: a waiting villager keeps its action; the night routine's
+	// sleeps are engine actions, not decisions).
 	for i := 0; i < 5; i++ {
-		if evs := w.Tick(); len(evs) != 0 {
-			t.Fatalf("tick %d recorded %d events while every ask is pending: %+v", i+2, len(evs), evs)
+		for _, e := range w.Tick() {
+			if e.Source != "routine" {
+				t.Fatalf("tick %d recorded a non-routine event while every ask is pending: %+v", i+2, e)
+			}
 		}
 	}
 	if sc := w.SourceCounts(); sc["model"] != 0 || sc["stub"] != 0 || sc["fallback"] != 0 {

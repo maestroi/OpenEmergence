@@ -132,6 +132,7 @@ func (w *World) Tick() []Event {
 		}
 	}
 	tod := w.tick % DayTicks
+	night := tod >= 132 || tod < 36      // 22:00 until 06:00 (GOAL "Routine")
 	timeEvent := tod == 36 || tod == 132 // 06:00 and 22:00
 	spawnEvent := w.tick == 1            // the world just spawned: 00:00, night
 	for i := range w.villagers {
@@ -170,6 +171,35 @@ func (w *World) Tick() []Event {
 			w.villagers[j].plan, w.villagers[j].planIdx = nil, -1
 			events = append(events, w.askMany(i, &asks)...)
 			events = append(events, w.askMany(j, &asks)...)
+		}
+	}
+	// M1b-1 (GOAL "Routine"): eating and sleeping happen without the model —
+	// eat when hunger is above 70 and food is carried, sleep from 22:00
+	// until 06:00 or when energy is below 15; afterwards the villager goes
+	// back to its current plan step (routines never touch the plan). GOAL
+	// L27: the model is asked at the events, "anything else is routine" —
+	// so the routine covers the villagers no ask reached this tick (an ask
+	// answered them; M1b-2's ask rules retire the overlapping edges). 06:00
+	// wakes the sleepers whatever happened before. A walker finishes its
+	// walk first (the M1a rhythm: the action ends, then the rest); a nap
+	// ends at the next scheduled event, like M1a's energy-crossing sleep.
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Dead {
+			continue
+		}
+		if v.Sleeping && tod == 36 {
+			v.Sleeping = false
+			v.Action = "idle"
+		}
+		if asks[i] > 0 {
+			continue // this tick's ask owns the villager
+		}
+		if v.Hunger > HungerRoutineAt && v.Carry > 0 {
+			events = append(events, w.routineAction(i, Decision{Action: "eat", Reason: "hunger above 70 with food carried"})...)
+		}
+		if !v.Sleeping && len(v.path) == 0 && (night || v.Energy < EnergyRoutineAt) {
+			events = append(events, w.routineAction(i, Decision{Action: "sleep", Reason: "night or energy below 15"})...)
 		}
 	}
 	// A need that outlives its action: hunger >= 70 or energy < 20 while the
@@ -301,6 +331,22 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 			return out
 		}
 	}
+}
+
+// routineAction carries one routine action out (M1b-1, GOAL "Routine"): the
+// engine performs it without asking the model, the feed marks it "(routine)"
+// and the routine class counts it. It is not a decision, so the save records
+// none — a replay re-runs the routine itself from the same state.
+func (w *World) routineAction(i int, d Decision) []Event {
+	if !w.execute(i, d) {
+		return nil // a routine that cannot happen is not an action
+	}
+	v := &w.villagers[i]
+	ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: d.Reason, Source: "routine"}
+	w.pushFeed(ev)
+	w.dayActions[d.Action]++
+	w.classCounts["routine"]++
+	return []Event{ev}
 }
 
 // pushFeed appends one feed event and trims the feed to its last 50 (the

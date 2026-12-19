@@ -371,6 +371,8 @@ func SourceMark(source, reason string) string {
 		return " (model)"
 	case "stub":
 		return " (stub)"
+	case "routine":
+		return " (routine)" // GOAL: routine actions are marked (routine)
 	case "fallback":
 		if strings.Contains(reason, "deadline") || strings.Contains(reason, "timeout") {
 			return " (fallback: timeout)"
