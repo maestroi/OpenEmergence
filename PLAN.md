@@ -116,7 +116,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   villagers act on the model's replies with stated reasons in the feed and panel, and the safe
   fallback take over without the world ever stopping; reports whether that is the experience a
   person expects, listing what feels wrong (no check: the play is the check)
-- [ ] M8 CI, Docker and docs — completes M8: `ci.yml` gains the headless outcome-2 and outcome-4
+- [x] M8 CI, Docker and docs — completes M8: `ci.yml` gains the headless outcome-2 and outcome-4
   replay steps; a Dockerfile builds and runs `openemergence serve`; the README documents how to run
   it, the page's controls, pointing at llama-server, the headless commands and the game rules, plus
   a TRY-IT.md quickstart; `git status` stays clean after runs (build output, binaries, saves and
