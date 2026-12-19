@@ -61,9 +61,13 @@ waiting for each reply (GOAL.md "Model requests", PLAN M5a/M5b items).
   (GOAL L12). Unit gates: llm Parallel/Timeout/SlowServer/JsonObject/
   Reasoning/Prose/Fallback + cmd Paced/Parallel/Thinking/SourceMark all
   `--- PASS` (literal names, our build).
-- **theory**: the live 3 s-server clock/concurrency/prose-fallback proof is
-  `checks/M5.sh`'s serve run (yardstick) — expected green now that the
-  mechanism exists; confirm from its report, not from these unit tests.
+- **verified (yardstick — M5 closed, our run 2026-12-19)**: `sh checks/M5.sh`
+  → rc 0: unit gates PASS (literal names), clock 10 ticks in 5 s at 1× against
+  the 3 s fake, `(model)` marks arrive, fake server stats ≤2 open with
+  `response_format json_object` on every request, prose server's reply
+  triggers `(fallback`. Report: `.git/openloop-evidence/M5.txt`. First run
+  died on a stale `oe-m2-head serve` squatting port 8976 (killed by exact
+  PID) — the yardstick's port check caught it.
 
 Related: [[Model client and fallback]] (goal-1 M7 client, the vacuous-match
 source), [[Checks yardstick]], [[Living world serve]] (the pacing loop).
