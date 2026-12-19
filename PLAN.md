@@ -64,7 +64,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   file; `serve` prints the seed on its first line then `open http://localhost:8080`, `--port P`
   changes the port, Ctrl+C stops it, same `--seed N` twice prints the same seed
   (check: go build -o /tmp/opencode/oe-m1 ./cmd/openemergence && (/tmp/opencode/oe-m1 serve --seed 42 --port 8901 >/tmp/opencode/oe-m1.log 2>&1 & echo $! >/tmp/opencode/oe-m1.pid) && sleep 2 && head -1 /tmp/opencode/oe-m1.log | grep -q "seed 42" && grep -q "open http://localhost:8901" /tmp/opencode/oe-m1.log && curl -sf http://localhost:8901/ >/dev/null && kill "$(cat /tmp/opencode/oe-m1.pid)" && sleep 1 && ! curl -sf --max-time 2 http://localhost:8901/ >/dev/null && (/tmp/opencode/oe-m1 serve --seed 42 --port 8902 >/tmp/opencode/oe-m1b.log 2>&1 & echo $! >/tmp/opencode/oe-m1b.pid) && sleep 2 && head -1 /tmp/opencode/oe-m1b.log | grep -q "seed 42" && grep -q "open http://localhost:8902" /tmp/opencode/oe-m1b.log && kill "$(cat /tmp/opencode/oe-m1b.pid)")
-- [ ] [checks] The yardstick before the work: write `checks/M1.sh` … `checks/M8.sh`, one small
+- [x] [checks] The yardstick before the work: write `checks/M1.sh` … `checks/M8.sh`, one small
   script per ACCEPTANCE.md milestone, each encoding that milestone's acceptance check headlessly
   (headless proxies for page behaviour, fake HTTP servers for the model — never a real model, no
   human action, artifacts under /tmp/opencode, each script's text report to
