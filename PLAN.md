@@ -65,19 +65,6 @@ The checks below pin these observable shapes; internals may vary, these may not:
 
 ## The ladder
 
-- [x] M2a Headless `run` steps the world: `run --seed/--ticks` drives the stub brain at event ticks
-  only, villagers move along paths avoiding water and trees, feed lines carry short reasons; the
-  run ends with `survivors: 10` and `state: <hex>`
-  (check: go build -o /tmp/opencode/oe-m2a ./cmd/openemergence && /tmp/opencode/oe-m2a run --seed 1 --ticks 600 | grep -q "^survivors: 10$")
-- [x] tool: `tools/oe-probe` — the serve-probe job sessions keep doing by hand (start serve, fixed
-  `sleep 2`, curl endpoints, python-parse the JSON, kill the pid; loop-counted: curl 11 calls/3
-  sessions, sleep 8/5, python3 import 10/4): a small script `tools/oe-probe BIN [args...] --
-  ASSERTIONS.sh` that starts BIN, polls the port until it accepts connections (no guessed sleeps),
-  exports `OE_PROBE_URL`/`OE_PROBE_LOG`/`OE_PROBE_PID`, runs ASSERTIONS.sh with sh, kills BIN
-  (SIGTERM, the Ctrl+C proxy) and exits 0 only when the assertions exit 0; usage recorded in
-  TOOLS.md. M3a/M3b/M4a/M5a/M5b and the `[ux]` plays then use it instead of hand-rolled
-  serve+sleep+curl. `openloop play` drives terminal UIs only, so it does not do this job.
-  (check: printf 'head -1 "$OE_PROBE_LOG" | grep -q "^seed 1$"\ncurl -sf "$OE_PROBE_URL/api/state" | grep -q villagers\n' >/tmp/opencode/oe-probe-ok.sh && printf 'head -1 "$OE_PROBE_LOG" | grep -q "^seed 999$"\n' >/tmp/opencode/oe-probe-bad.sh && go build -o /tmp/opencode/oe-probe-bin ./cmd/openemergence && tools/oe-probe /tmp/opencode/oe-probe-bin serve --seed 1 --port 8940 -- /tmp/opencode/oe-probe-ok.sh && ! tools/oe-probe /tmp/opencode/oe-probe-bin serve --seed 1 --port 8941 -- /tmp/opencode/oe-probe-bad.sh)
 - [x] M2b Needs and survival (GOAL.md L24 as `Needs*` unit tests): hunger +1/tick, energy −1 awake /
   +3 asleep, health −1 above hunger 90 or below energy 10 else +1 to 100, death at 0 leaves a
   grave; start 20/80/100; `run --seed 1 --ticks 3000` keeps all 10 alive
