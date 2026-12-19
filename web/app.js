@@ -82,6 +82,30 @@ let mapG = null, groundG = null, villagersL = null, rainG = null;
 const views = new Map(); // villager id -> { c: PIXI.Container, name: PIXI.Text }
 let state = null, mapTick = -1;
 
+// M2 (GOAL Success 2, DIRECTION): the canvas is the map area — a square the
+// page sizes itself to (phone: the full width; desktop: the space left of
+// the panel, capped by the viewport height) — and the stage is scaled so the
+// whole 512-world-px map fills it: the item check's tap math
+// (tile = canvas.width/64) lands on the right tile, and names stay readable
+// because layoutMap renders them at a fixed screen size (NAME_PX).
+const MAP_PX = N * TILE, NAME_PX = 11;
+let mapScale = 1;
+
+function layoutMap() {
+  if (!app || !app.renderer) return;
+  const phone = window.innerWidth < 700; // GOAL: a page narrower than 700 CSS px
+  const side = phone ? window.innerWidth
+    : Math.min(window.innerWidth - 200, window.innerHeight); // 200: panel + margins
+  app.renderer.resize(side, side);
+  mapScale = side / MAP_PX;
+  app.stage.scale.set(mapScale);
+  views.forEach(v => {
+    v.name.style.fontSize = NAME_PX / mapScale;
+    v.name.y = -6 / mapScale;
+  });
+}
+window.addEventListener('resize', layoutMap);
+
 function drawMap(s) {
   if (!mapG || s.tick === mapTick) return;
   mapTick = s.tick;
@@ -129,12 +153,21 @@ function villagerSprite(v) {
   body.beginFill(VILLAGER_COLORS[v.id % VILLAGER_COLORS.length]);
   body.circle(0, 0, TILE * 0.45);
   body.endFill();
-  const name = new PIXI.Text(v.name, { fontFamily: 'sans-serif', fontSize: 9, fill: '#ffffff' });
-  name.x = -9;
-  name.y = -TILE * 1.1; // the name sits over the villager
+  // Names render at a fixed screen size (readable on a phone, GOAL Success
+  // 2): fontSize and the offset above the body divide by the map scale, and
+  // anchor (0.5,1) centres the name over the villager. layoutMap keeps them
+  // in step when the canvas resizes.
+  const name = new PIXI.Text(v.name, { fontFamily: 'sans-serif', fontSize: NAME_PX / mapScale, fill: '#ffffff' });
+  name.anchor.set(0.5, 1);
+  name.x = 0;
+  name.y = -6 / mapScale; // the name sits over the villager at a fixed screen offset
   c.addChild(body);
   c.addChild(name);
   c.eventMode = 'static'; // mouse click and finger tap both select (GOAL L8)
+  // GOAL L8: "A tap within one tile of a villager counts, so a finger can
+  // hit a villager on a small map" — the hit area is the villager's own
+  // tile; adjacent tiles' areas only touch, they never overlap.
+  c.hitArea = new PIXI.Rectangle(-TILE / 2, -TILE / 2, TILE, TILE);
   c.addEventListener('pointertap', () => select(v.id));
   return { c, name };
 }
@@ -203,11 +236,14 @@ function poll() {
 // Boot: the vendored PixiJS v8 Application is the renderer — it creates the
 // canvas the map draws into (the page no longer carries a hand-made one).
 // v8's init() resolves with a boolean, so the app is referenced via closure.
-// resizeTo + autoDensity/resolution: the canvas resizes with the page and
-// text renders at the device pixel ratio (GOAL.md Conventions).
+// M2: no `resizeTo: window` — that spanned the full viewport, so the map
+// never filled the phone width and the desktop panel-right assertion failed
+// even on the pre-M2 HEAD (wiki [[Phone layout]]). layoutMap sizes the
+// canvas to the map area and the window-resize listener keeps it so (GOAL:
+// the canvas resizes with the page); autoDensity/resolution render text at
+// the device pixel ratio (sharp names on a phone).
 const app = new PIXI.Application();
 app.init({
-  resizeTo: window,
   autoDensity: true,
   resolution: window.devicePixelRatio || 1,
   background: '#222222', antialias: false,
@@ -230,6 +266,7 @@ app.init({
     app.stage.addChild(villagersL);
     app.stage.addChild(rainG);
     document.getElementById('mapwrap').appendChild(app.canvas);
+    layoutMap(); // size the canvas to the map area before the first draw
     if (state) { drawMap(state); syncSprites(state); } // state may have arrived before init resolved
   })
   .catch(err => { console.error('pixi init failed:', err); });

@@ -87,16 +87,19 @@ func m1bRun(t *testing.T, statePath string, args ...string) m1bSummary {
 
 // TestM1bAppJSWiresPointerEvents: GOAL M1b — villagers respond to a mouse
 // click and a finger tap through PixiJS v8 pointer events (`eventMode =
-// 'static'` + `pointertap`) and the canvas resizes with the page
-// (`resizeTo`); the item check's three greps. Red on the pre-M1b tree.
+// 'static'` + `pointertap`) and the canvas resizes with the page; the item
+// check's three greps. Red on the pre-M1b tree. M2 superseded
+// `resizeTo: window` (it spanned the full viewport — wiki [[Phone layout]]):
+// the canvas now resizes with the page through `renderer.resize` in
+// layoutMap, still GOAL's "canvas resizes with the page".
 func TestM1bAppJSWiresPointerEvents(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "web", "app.js"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"pointertap", "eventMode", "resizeTo"} {
+	for _, want := range []string{"pointertap", "eventMode", "renderer.resize"} {
 		if !strings.Contains(string(b), want) {
-			t.Errorf("/app.js must contain %q (GOAL M1b pointer events + resizeTo)", want)
+			t.Errorf("/app.js must contain %q (GOAL M1b pointer events + canvas resizes with the page)", want)
 		}
 	}
 }

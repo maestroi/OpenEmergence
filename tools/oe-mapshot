@@ -10,8 +10,12 @@
 //                       up its ancestors (PLAN M1b pointer events)
 //   --select <id> <val>  set <id>'s value and fire its 'change' handler
 //   --reply <url> <json> resolve POSTs to <url> with <json> (default {})
+//   --width <px>         window.innerWidth the page sees (default 1280)
+//   --height <px>        window.innerHeight the page sees (default 800)
 // The summary adds "texts" (id -> textContent, non-empty) and "posts"
-// (every non-/api/state fetch: url, method, body). LESSONS.md: greps can't
+// (every non-/api/state fetch: url, method, body), plus "canvas" (the #map
+// element's width/height after the page sized it — M2 map-area sizing) and
+// "stageScale" (the stage scale that makes the 512-world-px map fill it). LESSONS.md: greps can't
 // see rendering; render claims need draw ops (tile rects, bush circles, ...)
 // — which is what QA reopened M3b for — and panel claims need the page's
 // own event wiring, which is what TestM3PanelHeadless drives.
@@ -21,6 +25,7 @@ const fs = require('fs');
 const vm = require('vm');
 
 const args = process.argv.slice(2);
+let winW = 1280, winH = 800; // --width/--height: the page window the app sizes its canvas to
 const pos = [];
 const acts = []; // {kind:'click',id} | {kind:'select',id,value}
 const replies = [];  // {url, json} — canned POST replies (--reply)
@@ -30,6 +35,8 @@ for (let i = 0; i < args.length; i++) {
   if (args[i] === '--tap') { acts.push({ kind: 'tap', x: Number(args[++i]), y: Number(args[++i]) }); continue; }
   if (args[i] === '--select') { acts.push({ kind: 'select', id: args[++i], value: args[++i] }); continue; }
   if (args[i] === '--reply') { replies.push({ url: args[++i], json: JSON.parse(args[++i]) }); continue; }
+  if (args[i] === '--width') { winW = Number(args[++i]); continue; }
+  if (args[i] === '--height') { winH = Number(args[++i]); continue; }
   pos.push(args[i]);
 }
 const [appPath, statePath] = pos;
@@ -86,6 +93,9 @@ class PixiObj {
   constructor() {
     this.x = 0; this.y = 0; this.eventMode = null; this.parent = null;
     this._handlers = {}; this._shapes = [];
+    this.scale = { x: 1, y: 1, set(a, b) { this.x = a; this.y = b; } };
+    this.anchor = { x: 0, y: 0, set(a, b) { this.x = a; this.y = b; } };
+    this.hitArea = null; // app.js gives villager sprites a one-tile Rectangle (GOAL L8)
   }
   addEventListener(type, cb) {
     (this._handlers[type] || (this._handlers[type] = [])).push(cb);
@@ -104,6 +114,7 @@ class PixiText extends PixiObj {
   constructor(text, style) {
     super(); pixi.texts++; fillTexts++;
     this.text = String(text);
+    this.style = style || {}; // app.js mutates style.fontSize when the map rescales
     const fs = (style && style.fontSize) || 12;
     this._shapes.push(['r', 0, 0, this.text.length * fs * 0.6, fs]);
   }
@@ -113,12 +124,20 @@ class PixiContainer extends PixiObj {
   addChild(c) { c.parent = this; this.children.push(c); pixi.stageChildren++; if (c instanceof PixiText) pixi.textsInContainers++; return c; }
 }
 class PixiApplication {
-  constructor() { this.stage = new PixiContainer(); this.canvas = null; rootStage = this.stage; }
-  init() { this.canvas = makeEl('map'); return Promise.resolve(this); }
+  constructor() {
+    this.stage = new PixiContainer(); this.canvas = null; rootStage = this.stage;
+    // M2: the page sizes the canvas to the map area through renderer.resize.
+    this.renderer = {
+      width: 512, height: 512,
+      resize: (w, h) => { this.renderer.width = w; this.renderer.height = h; if (this.canvas) { this.canvas.width = w; this.canvas.height = h; } },
+    };
+  }
+  init() { this.canvas = makeEl('map'); this.renderer.resize(512, 512); return Promise.resolve(this); }
 }
 const PIXI = {
   Application: PixiApplication, Graphics: PixiGraphics,
   Text: PixiText, Container: PixiContainer,
+  Rectangle: class { constructor(x, y, w, h) { this.x = x; this.y = y; this.width = w; this.height = h; } },
 };
 
 // --tap hit-testing: shapes in world coordinates (this app uses translation
@@ -138,9 +157,16 @@ function hitAt(x, y) {
       const ch = kids[i];
       const cx = wx + (ch.x || 0), cy = wy + (ch.y || 0);
       if (ch.eventMode) {
-        const out = [];
-        collectShapes(ch, cx, cy, out);
-        if (out.some(r => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3])) return ch;
+        let hit = false;
+        if (ch.hitArea) { // M2: villager sprites carry a one-tile hitArea (GOAL L8)
+          const ha = ch.hitArea;
+          hit = x >= cx + ha.x && x <= cx + ha.x + ha.width && y >= cy + ha.y && y <= cy + ha.y + ha.height;
+        } else {
+          const out = [];
+          collectShapes(ch, cx, cy, out);
+          hit = out.some(r => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]);
+        }
+        if (hit) return ch;
       }
       const hit = walk(ch, cx, cy);
       if (hit) return hit;
@@ -161,7 +187,10 @@ function tapAt(x, y) {
 let rafQ = [], now = 0;
 const sandbox = {
   PIXI,
-  window: { devicePixelRatio: 1 }, // resizeTo/autoDensity read the page window
+  window: {
+    devicePixelRatio: 1, innerWidth: winW, innerHeight: winH,
+    addEventListener: () => { /* the page's resize listener is a no-op here */ },
+  },
   document: { getElementById: id => makeEl(id), createElement: () => makeEl(null) },
   requestAnimationFrame: cb => { rafQ.push(cb); },
   performance: { now: () => now },
@@ -218,5 +247,10 @@ vm.runInContext(fs.readFileSync(appPath, 'utf8'), sandbox, { filename: appPath }
     walk(rootStage);
   }
   pixi.evented = evented;
-  console.log(JSON.stringify({ rects, arcs, fillTexts, drawImages, clears, pixi, texts, posts }));
+  const mapEl = els['map']; // the Pixi canvas registers as #map
+  console.log(JSON.stringify({
+    rects, arcs, fillTexts, drawImages, clears, pixi, texts, posts,
+    canvas: mapEl ? { w: mapEl.width, h: mapEl.height } : null,
+    stageScale: rootStage ? rootStage.scale.x : 0,
+  }));
 })().catch(e => { console.error(String((e && e.stack) || e)); process.exit(1); });
