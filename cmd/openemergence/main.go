@@ -93,7 +93,12 @@ func run(args []string) int {
 
 	fmt.Printf("seed %d\n", *seed)
 	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
+		// M1a (GOAL "Day plan"): a plan ask prints `Mira plans: <goal>`;
 		// GOAL.md L10: the feed marks where each decision came from.
+		if ev.Action == "plans" {
+			fmt.Printf("%s plans: %s%s\n", ev.Villager, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
+			return
+		}
 		fmt.Printf("%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 	})
 	fmt.Printf("survivors: %d\n", w.Survivors())
@@ -105,7 +110,8 @@ func run(args []string) int {
 		}
 	}
 	if *metricsPath != "" {
-		if err := writeMetrics(*metricsPath, w.DayStats(), w.TerrainCounts(), w.SourceCounts()); err != nil {
+		ac := w.AskCounts()
+		if err := writeMetrics(*metricsPath, w.DayStats(), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"]); err != nil {
 			fmt.Fprintf(os.Stderr, "metrics: %v\n", err)
 			return 1
 		}

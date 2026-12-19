@@ -35,7 +35,7 @@ func (w *World) Tick() []Event {
 	if ab, ok := w.brain.(AsyncBrain); ok {
 		for _, a := range ab.Arrivals() {
 			if i := w.villagerByName(a.Name); i >= 0 && !w.villagers[i].Dead {
-				evs, _ := w.applyDecision(i, a.Decision)
+				evs, _ := w.applyDecision(i, a.Decision, "decision")
 				events = append(events, evs...)
 			}
 		}
@@ -123,6 +123,11 @@ func (w *World) Tick() []Event {
 		v.X, v.Y = step[0], step[1]
 		if len(v.path) == 0 {
 			w.noteEmptyBush(i) // M4a: arriving next to an empty bush notes it
+			// The walk ended: the plan's next step was made for the walk's
+			// start — a fresh plan from the arrived view keeps the plan
+			// honest (GOAL.md L27: the action ended, ask again). The plan
+			// ask is free, so replay parity holds.
+			v.plan, v.planIdx = nil, -1
 			events = append(events, w.askMany(i, &asks)...)
 		}
 	}
@@ -134,6 +139,12 @@ func (w *World) Tick() []Event {
 			continue
 		}
 		if timeEvent || spawnEvent || hungerCross[i] || energyCross[i] {
+			// The plan answered the last ask; a new need or the clock earns
+			// a fresh plan (GOAL.md L28: a day plan at 06:00/when a villager
+			// wakes; L34: the needs — eat above 70, sleep at night — come
+			// first and the plan resumes after them). A held plan must not
+			// carry a villager past its own need.
+			w.villagers[i].plan, w.villagers[i].planIdx = nil, -1
 			events = append(events, w.askMany(i, &asks)...)
 		}
 	}
@@ -152,6 +163,11 @@ func (w *World) Tick() []Event {
 			if asks[i] > 0 || asks[j] > 0 {
 				continue
 			}
+			// A meeting re-answers the ask (GOAL.md L30: next to a friend,
+			// a rival or an unmet villager — a decision): a fresh plan from
+			// the met view, the plan ask free for replay parity.
+			w.villagers[i].plan, w.villagers[i].planIdx = nil, -1
+			w.villagers[j].plan, w.villagers[j].planIdx = nil, -1
 			events = append(events, w.askMany(i, &asks)...)
 			events = append(events, w.askMany(j, &asks)...)
 		}
@@ -169,6 +185,9 @@ func (w *World) Tick() []Event {
 			continue
 		}
 		if v.Hunger >= HungerEventAt || v.Energy < EnergyEventAt {
+			// A need that outlives its action gets a fresh plan too — a held
+			// talk or walk must not carry the villager past its hunger.
+			v.plan, v.planIdx = nil, -1
 			events = append(events, w.askMany(i, &asks)...)
 		}
 	}
@@ -189,6 +208,14 @@ func (w *World) Tick() []Event {
 // into another ask (the action ended, GOAL.md L27); everything else waits for
 // the next event. The ask count is bounded by MaxAsksPerTick.
 //
+// M1a (GOAL "Day plan"): a villager that holds a plan runs its current step
+// instead of a fresh decision — steps consume ask slots (a recorded decision
+// is one Decide in a replay, so replay parity holds), a refused step is
+// skipped and noted in the feed, a finished plan is asked again, and a
+// villager with no plan asks a Planner for one (a plan ask records no
+// decision and consumes no slot — its steps do). An invalid plan triggers a
+// decision instead (GOAL "Day plan reply").
+//
 // With an AsyncBrain (M5, GOAL.md "Model requests") the ask runs in the
 // background: Decide returns immediately with an empty Decision, a villager
 // whose reply is already in flight is not asked again, and nothing is
@@ -200,8 +227,58 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 		if (*asks)[i] >= MaxAsksPerTick {
 			return out
 		}
-		(*asks)[i]++
 		v := &w.villagers[i]
+		// A villager holding a plan runs its current step.
+		if v.plan != nil && v.planIdx >= 0 && v.planIdx < len(v.plan.Steps) {
+			step := v.plan.Steps[v.planIdx]
+			(*asks)[i]++
+			d := Decision{Action: step.Action, Target: step.Target, Reason: step.Why, Source: v.plan.Source}
+			evs, applied := w.applyDecision(i, d, "plan_step")
+			out = append(out, evs...)
+			v.planIdx++
+			if !applied {
+				// The step is refused: skipped and noted in the feed (GOAL
+				// "Day plan reply"); the chain ends on a refusal, as in goal 2.
+				w.pushFeed(Event{Tick: w.tick, Villager: v.Name, Action: "skipped " + step.Action, Reason: "refused by the engine", Source: v.plan.Source})
+				if v.planIdx >= len(v.plan.Steps) {
+					v.plan, v.planIdx = nil, -1
+				}
+				return out
+			}
+			if v.planIdx >= len(v.plan.Steps) {
+				// The plan is finished: cleared, and this ask ends — the
+				// next event asks for a new plan. It does not chain into
+				// one inside this ask: a replay hands the recorded
+				// decisions to the engine one ask at a time, and a chained
+				// ask would record more decisions than the replay consumes
+				// (M6 replay parity).
+				v.plan, v.planIdx = nil, -1
+				return out
+			}
+			if d.Action != "eat" && d.Action != "gather" &&
+				d.Action != "plant" && d.Action != "harvest" {
+				return out // move_to/sleep/talk/give/idle: the next event continues
+			}
+			continue // an instant step chains into the next one
+		}
+		// No plan: a Planner answers one (GOAL: a day plan at 06:00 or when
+		// the villager wakes — M1b pins the full ask rules). The plan ask is
+		// free: it records no decision and consumes no slot.
+		if p, ok := w.brain.(Planner); ok {
+			w.askCounts["plan"]++
+			got, err := p.Plan(w.view(i))
+			if err == nil && validPlan(got) {
+				if got.Source == "" {
+					got.Source = "stub"
+				}
+				v.plan, v.planIdx = &got, 0
+				w.pushFeed(Event{Tick: w.tick, Villager: v.Name, Action: "plans", Reason: got.Goal, Source: got.Source})
+				continue
+			}
+			// An empty or invalid plan triggers a decision instead (GOAL).
+		}
+		(*asks)[i]++
+		w.askCounts["decision"]++
 		d := Decision{Action: "idle", Reason: "no brain"}
 		if w.brain != nil {
 			if ab, ok := w.brain.(AsyncBrain); ok {
@@ -217,7 +294,7 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 				d = got
 			}
 		}
-		evs, applied := w.applyDecision(i, d)
+		evs, applied := w.applyDecision(i, d, "decision")
 		out = append(out, evs...)
 		if !applied || (d.Action != "eat" && d.Action != "gather" &&
 			d.Action != "plant" && d.Action != "harvest") {
@@ -226,13 +303,24 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 	}
 }
 
+// pushFeed appends one feed event and trims the feed to its last 50 (the
+// same trim applyDecision gives recorded decisions).
+func (w *World) pushFeed(ev Event) {
+	w.feed = append(w.feed, ev)
+	if len(w.feed) > 50 {
+		w.feed = w.feed[len(w.feed)-50:]
+	}
+}
+
 // applyDecision carries one decided action out: the engine checks it
 // (execute), the feed and the save record it at the current tick with its
-// source, and the metrics count the source (M5, GOAL outcome 5). It reports
-// the feed event and whether the action was possible. Both askMany (a
-// synchronous reply) and Tick (a landed background reply) go through here,
-// so a decision is recorded exactly the same way wherever it came from.
-func (w *World) applyDecision(i int, d Decision) ([]Event, bool) {
+// source, the metrics count the source (M5, GOAL outcome 5) and the action's
+// class (M1a: plan_step/decision, or fallback when the source says so —
+// GOAL outcome 2). It reports the feed event and whether the action was
+// possible. Both askMany (a synchronous reply) and Tick (a landed background
+// reply) go through here, so a decision is recorded exactly the same way
+// wherever it came from.
+func (w *World) applyDecision(i int, d Decision, class string) ([]Event, bool) {
 	v := &w.villagers[i]
 	applied := w.execute(i, d)
 	// M4c: a refused gather says why on the feed — "bush empty" is the
@@ -259,7 +347,19 @@ func (w *World) applyDecision(i int, d Decision) ([]Event, bool) {
 	}
 	w.dayActions[d.Action]++ // the metrics count every decided action
 	w.countSource(d.Source)
+	w.countClass(d, class)
 	return []Event{ev}, applied
+}
+
+// countClass tallies one recorded decision's action class (M1a, GOAL
+// outcome 2). A fallback decision is the fallback class whatever step asked
+// it; the rest keep the class the engine gave them (plan_step/decision;
+// routine arrives with M1b's routine rules).
+func (w *World) countClass(d Decision, class string) {
+	if d.Source == "fallback" {
+		class = "fallback"
+	}
+	w.classCounts[class]++
 }
 
 // villagerByName finds a villager's index by its (unique) spawn name; -1

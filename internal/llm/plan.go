@@ -1,0 +1,141 @@
+package llm
+
+// M1a (GOAL "Stub"): the stub's day plans — the same rules the stub already
+// follows (llm.go's decide), as a goal and 3-6 steps: self-preservation
+// first (eat when hungry, sleep at night), gather when food is low, farm
+// when the field is ready, visit a friend. The engine runs the steps in
+// order and skips a refused one (sim askMany).
+//
+// A plan is decide's next decision plus two local follow-ups, never a long
+// random walk: plans stay 3 steps where they can, and the pads stock the
+// adjacent bush, keep an adjacent friend company, seek food when the carry
+// is low or tend the field — the patrol (a random field row) is the last
+// resort only, so a plan never strands a villager walking away from food.
+
+import (
+	"fmt"
+
+	"openemergence/internal/sim"
+)
+
+// Plan is the stub's day plan for v: a goal and 3-6 steps, each an allowed
+// action, marked Source "stub" (PLAN save contract). Every plan is valid by
+// construction (GOAL "Day plan reply": 3-6 steps); the engine validates too.
+func (s *Stub) Plan(v sim.VillagerView) (sim.Plan, error) {
+	steps, goal := s.planSteps(v)
+	for len(steps) < sim.PlanStepsMin { // pad with local follow-ups
+		steps = append(steps, s.nextPad(v, steps))
+	}
+	if len(steps) > sim.PlanStepsMax {
+		steps = steps[:sim.PlanStepsMax]
+	}
+	return sim.Plan{Goal: goal, Steps: steps, Source: "stub"}, nil
+}
+
+// planSteps mirrors decide()'s priority order as plan steps: the hungry
+// self-preservation rules, the night rule, the give rule, the stocking rule,
+// food-low gathering (GOAL: "gather when food is low"), field work (GOAL:
+// "farm when the field is ready"), a visit (GOAL: "visit a friend") and the
+// patrol.
+func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
+	hungry := v.Hunger >= 70
+	bush := sim.PlanStep{Action: "move_to", Target: point(v.NearestBushX, v.NearestBushY), Why: "seeking food"}
+	field := sim.PlanStep{Action: "move_to", Target: point(v.NearestFieldX, v.NearestFieldY), Why: "tending the field"}
+	switch {
+	case hungry && v.Carry > 0:
+		return []sim.PlanStep{{Action: "eat", Why: "hungry"}}, "eat and stock up food"
+	case hungry && v.AdjacentBush:
+		return []sim.PlanStep{
+			{Action: "gather", Why: "hungry, picking berries"},
+			{Action: "gather", Why: "hungry, picking berries"},
+		}, "stock up food"
+	case hungry && !v.Night && v.Energy >= 20 && v.AdjacentEmptyBush:
+		// The empty-bush probe (GOAL "Memory"): tried, refused, noted.
+		return []sim.PlanStep{{Action: "gather", Why: "hungry, picking berries"}}, "stock up food"
+	case hungry && v.OnField && v.FieldRipe:
+		return []sim.PlanStep{{Action: "harvest", Why: "hungry, field ripe"}}, "stock up food"
+	case hungry && v.NearestBushX >= 0:
+		return []sim.PlanStep{bush, {Action: "gather", Why: "picking berries"}, {Action: "gather", Why: "picking berries"}}, "stock up food"
+	case v.Night || v.Energy < 20:
+		// Sleep — and sleep again on every ask until the clock replans
+		// (GOAL.md L34: sleep from 22:00 until 06:00). The steps are sleeps,
+		// so an evening meeting leaves the village asleep; the 06:00 re-plan
+		// wakes it with work.
+		return []sim.PlanStep{
+			{Action: "sleep", Why: "sleepy"},
+			{Action: "sleep", Why: "sleepy"},
+			{Action: "sleep", Why: "sleepy"},
+		}, "rest"
+	case v.Carry >= 3 && v.AdjacentFriendHunger > 70:
+		return []sim.PlanStep{{Action: "give", Why: "sharing food with a hungry friend"}}, "share food with a friend"
+	case v.AdjacentBush && v.Carry < sim.CarryCap:
+		return []sim.PlanStep{{Action: "gather", Why: "stocking the pantry"}}, "stock up the pantry"
+	case v.Carry <= 2 && v.NearestBushX >= 0:
+		return []sim.PlanStep{bush, {Action: "gather", Why: "picking berries"}, {Action: "gather", Why: "picking berries"}}, "stock up food"
+	case v.OnField && v.FieldRipe:
+		return []sim.PlanStep{
+			{Action: "harvest", Why: "field ripe"},
+			{Action: "plant", Why: "sowing the tile"},
+		}, "tend the field"
+	case v.OnField && !v.FieldPlanted:
+		return []sim.PlanStep{{Action: "plant", Why: "sowing the field"}}, "tend the field"
+	case v.NearestFieldX >= 0:
+		return []sim.PlanStep{field, {Action: "plant", Why: "sowing the tile"}}, "tend the field"
+	case v.AdjacentVillager >= 0:
+		return []sim.PlanStep{{Action: "talk", Why: "good company"}}, "visit a friend"
+	}
+	return []sim.PlanStep{s.patrolStep()}, "walk the field"
+}
+
+// nextPad is the follow-up decide would apply after the steps so far: stock
+// the adjacent bush, keep the adjacent friend company, seek food when the
+// carry is low, tend the field — and the patrol last. A pad already in the
+// plan is not repeated, except talk and gather, which repeat freely (company
+// and berries at the same bush).
+func (s *Stub) nextPad(v sim.VillagerView, have []sim.PlanStep) sim.PlanStep {
+	repeat := map[string]bool{"talk": true, "gather": true}
+	dup := func(st sim.PlanStep) bool {
+		if repeat[st.Action] {
+			return false
+		}
+		for _, p := range have {
+			if p.Action == st.Action && p.Target == st.Target {
+				return true
+			}
+		}
+		return false
+	}
+	var candidates []sim.PlanStep
+	if v.AdjacentBush && v.Carry < sim.CarryCap {
+		candidates = append(candidates, sim.PlanStep{Action: "gather", Why: "stocking the pantry"})
+	}
+	if v.AdjacentVillager >= 0 {
+		candidates = append(candidates, sim.PlanStep{Action: "talk", Why: "good company"})
+	}
+	if v.Carry <= 2 && v.NearestBushX >= 0 {
+		candidates = append(candidates, sim.PlanStep{Action: "move_to", Target: point(v.NearestBushX, v.NearestBushY), Why: "food is low"})
+	}
+	if v.NearestFieldX >= 0 {
+		candidates = append(candidates, sim.PlanStep{Action: "move_to", Target: point(v.NearestFieldX, v.NearestFieldY), Why: "tending the field"})
+	}
+	for _, c := range candidates {
+		if !dup(c) {
+			return c
+		}
+	}
+	return s.patrolStep()
+}
+
+// patrolStep walks one row of the field (the stub's patrol, decide's tail) —
+// the last resort pad, when nothing local is reachable.
+func (s *Stub) patrolStep() sim.PlanStep {
+	x := sim.FieldX0 + s.rng.Intn(sim.FieldSize)
+	y := sim.FieldY0 + s.rng.Intn(sim.FieldSize)
+	return sim.PlanStep{
+		Action: "move_to",
+		Target: point(x, y),
+		Why:    "walking the field",
+	}
+}
+
+func point(x, y int) string { return fmt.Sprintf("%d,%d", x, y) }

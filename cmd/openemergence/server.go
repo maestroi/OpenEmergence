@@ -324,7 +324,12 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	for _, e := range w.Feed() {
 		// GOAL.md L7/L10: the feed shows the latest decisions with their
 		// reasons and where each came from — "Mira: gather berries (hungry)
-		// (stub)" lines, the same shape the headless run prints.
+		// (stub)" lines, the same shape the headless run prints. M1a (GOAL
+		// "Day plan"): a plan ask prints `Mira plans: <goal> (mark)`.
+		if e.Action == "plans" {
+			st.Feed = append(st.Feed, fmt.Sprintf("%s plans: %s%s", e.Villager, e.Reason, llm.SourceMark(e.Source, e.Reason)))
+			continue
+		}
 		st.Feed = append(st.Feed, fmt.Sprintf("%s: %s (%s)%s", e.Villager, e.Action, e.Reason, llm.SourceMark(e.Source, e.Reason)))
 	}
 	return st

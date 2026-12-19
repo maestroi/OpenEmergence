@@ -25,14 +25,16 @@ const (
 const (
 	BushCount       = 20
 	BushCapacity    = 5
-	BushRegrowEvery = 36  // one berry per bush per 36 ticks
-	CarryCap        = 10  // a villager can carry 10 items
-	EatRelief       = 30  // eating lowers hunger by 30
-	HungerEventAt   = 70  // hunger passes 70 -> event
-	EnergyEventAt   = 20  // energy drops below 20 -> event
-	HealthHungerAt  = 90  // health falls above hunger 90
-	HealthEnergyAt  = 10  // health falls below energy 10
-	MaxAsksPerTick  = 3   // bounds action-end/failure ask chains
+	BushRegrowEvery = 36 // one berry per bush per 36 ticks
+	CarryCap        = 10 // a villager can carry 10 items
+	EatRelief       = 30 // eating lowers hunger by 30
+	HungerEventAt   = 70 // hunger passes 70 -> event
+	EnergyEventAt   = 20 // energy drops below 20 -> event
+	HealthHungerAt  = 90 // health falls above hunger 90
+	HealthEnergyAt  = 10 // health falls below energy 10
+	MaxAsksPerTick  = 3  // bounds action-end/failure ask chains
+	PlanStepsMin    = 3  // a day plan carries 3-6 steps (GOAL "Day plan reply")
+	PlanStepsMax    = 6
 	CropRipeTicks   = 288 // a planted field tile ripens in 288 ticks dry (144
 	// while it rains: crops grow twice as fast, L9/L25)
 	HarvestFood = 2 // a ripe tile gives 2 food when harvested (L25)
@@ -159,6 +161,8 @@ type Villager struct {
 	path        [][2]int
 	recent      []RecentDecision // last decisions, oldest first, capped at 10
 	memories    []Memory         // M4a: remembered events, oldest first, capped at 20
+	plan        *Plan            // M1a: the villager's day plan, nil when none
+	planIdx     int              // M1a: index of the step being run, -1 when no plan
 }
 
 // Bush is one berry bush on the map (GOAL.md L25).
@@ -223,6 +227,8 @@ type World struct {
 	dayActions    map[string]int // actions decided in the current day
 	relations     [][]int        // M4b: relations[i][j] is i's one-sided score of j, −100..100 from 0
 	sourceCounts  map[string]int // M5: recorded decisions by source (GOAL outcome 5's metrics)
+	classCounts   map[string]int // M1a: run totals of the four action classes (GOAL outcome 2)
+	askCounts     map[string]int // M1a: asks by kind (GOAL outcome 1)
 	memoryOff     bool           // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
 }
 
@@ -250,7 +256,7 @@ func personalityFor(seed int64, name string) string {
 // start: hunger 20, energy 80, health 100, 3 berries.
 func NewWorld(seed int64) *World {
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// 16 field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
