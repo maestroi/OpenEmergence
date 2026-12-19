@@ -117,7 +117,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   desktop panelRight assertion fails even on HEAD and the 390px tap math lands off-tile — size the
   canvas to the map area first, then taps; re-add the `sh checks/M2.sh` step to ci.yml when closing
   (devops 1/3 ruling) (check: sh checks/M2.sh)
-- [ ] M3a Lakes and river: `serve --seed 1` shows connected water patches and a river running edge to
+- [x] M3a Lakes and river: `serve --seed 1` shows connected water patches and a river running edge to
   opposite edge with grass fords — 2–4 lakes (connected patches of 12–40 water tiles), one river 1–2
   tiles wide with ≥2 grass fords, no lone water tiles — holding for seeds 1–20, wiki [[Checks yardstick]] (check: go test ./internal/sim -run 'TerrainLakes|TerrainRiver|TerrainNoLoneWater' -count=1)
 - [ ] M3b Forests, bushes and reachability: 3–6 connected forest patches (15–60 tree tiles each), the
