@@ -26,3 +26,10 @@ feed → /api/state → embedded web page.
   tampered, non-prebuilt library (GOAL violation) and break PixiJS at runtime. Needs a lead
   ruling — e.g. scope the grep to hand-written files (`! grep -rq getContext web/index.html
   web/app.js`). No workaround applied.
+- **verified (re-check, second dispatch)**: fresh download of the same REFERENCES.md URL →
+  byte-identical to the first copy (919,821 bytes, sha256
+  `f049bd1ae2a586a7eb5c66ade02636149e02215f8c524d7863cdbbc5a17efbe1`), still 15 lines / 43
+  occurrences of `getContext`; simulation on a correct `web/` tree: both `test -f` conjuncts
+  PASS while `grep -rq getContext web/` exits 0 (matches `web/vendor/pixi.min.js`). No
+  DIRECTION.md / lead ruling has arrived; stopped again per the premise-false rule, no source
+  touched, `./verify.sh` → `verify: OK`.
