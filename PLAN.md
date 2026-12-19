@@ -94,7 +94,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
 
 ## The ladder
 
-- [ ] M1a Walking skeleton, rung 1, first half — vendored PixiJS loads on the page: download the
+- [x] M1a Walking skeleton, rung 1, first half — vendored PixiJS loads on the page: download the
   prebuilt `pixi.min.js` from `https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js` (NOTES pins
   this exact byte-identical download: 919,821 bytes, sha256 `f049bd1a…`; REFERENCES.md retired the
   link, so the URL lives here) and the package's MIT LICENSE
