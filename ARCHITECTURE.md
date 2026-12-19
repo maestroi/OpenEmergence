@@ -31,6 +31,8 @@ type Brain interface{ Decide(v VillagerView) (Decision, error) } // sim calls on
 
 `POST /api/pause`, `POST /api/play`, `POST /api/speed` (1|4|16) — M3's page controls (PLAN contract): `paceCtrl` in cmd carries them to `stepWorldPaced`, which paces the world at 500ms/speed and holds it still while paused (GOAL.md L7/L23).
 
+`POST /api/save` → `{"path": ...}` (M5b, GOAL.md L10): cmd's `save.go` writes `w.Snapshot()` — the sim's save document `{seed, tick, rng, tiles, bushes, field, villagers, decisions[{tick, villager, action, target, say, reason}], god[{tick, action}], rainUntil}` (PLAN contract; GOAL.md L32: every decision and god action with its tick, so a replay never needs the model) — under the world mutex and answers the absolute path. The path is `serve --load FILE`'s file when there is one (the round trip stays one file), else `world-save.json` in the server's cwd (gitignored). `sim.SaveDoc`/`Snapshot`/`LoadSave` keep sim pure — cmd does the file I/O; the engine records every decision in `askMany` and every `Rain()` in `godLog`. `serve --load FILE` continues that world where it stopped (seed/tick/needs/paths/rain restored; the stub brain restarts from the world seed); `run --save FILE` writes the save after the state line. The page's Save button posts `/api/save` and shows the path in `#saved` (GOAL.md L10).
+
 ## Dependencies
 cmd → sim, llm, web(embed). llm → sim (view types only). sim → nothing. web → nothing (speaks HTTP JSON to cmd). Core logic never depends on the frontend.
 

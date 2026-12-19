@@ -148,6 +148,8 @@ type World struct {
 	rng        *rand.Rand
 	brain      Brain
 	feed       []Event
+	decisions  []SaveDecision // every decision with its tick (GOAL.md L32)
+	godLog     []SaveGod      // every god action with its tick (GOAL.md L32)
 	dayStats   []DayStat      // completed game days, in order
 	dayActions map[string]int // actions decided in the current day
 }
@@ -233,7 +235,11 @@ func (w *World) Field() []FieldTile {
 
 // Rain is the god action (GOAL.md L9): it rains for one game day — ticks
 // w.tick+1 .. w.tick+DayTicks — and crops grow twice as fast while it lasts.
-func (w *World) Rain() { w.rainUntil = w.tick + DayTicks }
+// Every god action is recorded with its tick (GOAL.md L32).
+func (w *World) Rain() {
+	w.rainUntil = w.tick + DayTicks
+	w.godLog = append(w.godLog, SaveGod{Tick: w.tick, Action: "rain"})
+}
 
 // IsRaining reports whether it is raining now.
 func (w *World) IsRaining() bool { return w.rainUntil > 0 && w.tick <= w.rainUntil }

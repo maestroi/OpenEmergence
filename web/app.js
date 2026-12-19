@@ -84,6 +84,15 @@ document.getElementById('rain').addEventListener('click', () => {
     .catch(() => { /* server not up yet */ });
 });
 
+// M5b (GOAL.md L10): the Save button writes the world to a file and shows
+// the file's path in the panel.
+const savedEl = document.getElementById('saved');
+document.getElementById('save').addEventListener('click', () => {
+  fetch('/api/save', { method: 'POST' }).then(r => r.json()).then(d => {
+    savedEl.textContent = 'saved: ' + (d.path || '');
+  }).catch(() => { /* server not up yet */ });
+});
+
 // Tile kinds from the sim (grass, tree, water); bushes and field tiles are
 // drawn on top from the state's bushes/field lists.
 const TILE_COLORS = ['#3a7d2c', '#1f4d1f', '#2b5f8a'];

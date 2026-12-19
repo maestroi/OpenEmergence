@@ -11,6 +11,7 @@ canvas { display: block; margin: 8px auto; }
 #clock { font-size: 18px; margin: 8px 0; }
 #panel button, #panel select { font: inherit; margin: 4px 0; padding: 4px 8px; }
 #sel { margin: 8px 0; padding: 4px; background: #1c1c1c; min-height: 1.2em; white-space: pre-line; font-size: 12px; }
+#saved { font-size: 11px; color: #9a9a9a; margin: 4px 0; white-space: pre-line; word-break: break-all; }
 #feed { white-space: pre-line; font-size: 12px; margin: 8px 0; max-height: 40vh; overflow-y: auto; }
 </style>
 </head>
@@ -25,7 +26,9 @@ canvas { display: block; margin: 8px auto; }
     <option value="4">4×</option>
     <option value="16">16×</option>
   </select><br>
-  <button id="rain" title="make it rain for one game day">Rain</button>
+  <button id="rain" title="make it rain for one game day">Rain</button><br>
+  <button id="save" title="write the world to a file">Save</button>
+  <div id="saved" title="save file path"></div>
   <div id="sel" title="selected villager"></div>
   <div id="feed" title="latest decisions"></div>
 </aside>

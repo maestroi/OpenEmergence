@@ -171,6 +171,12 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 		if len(w.feed) > 50 {
 			w.feed = w.feed[len(w.feed)-50:]
 		}
+		// Every decision with its tick goes into the save (GOAL.md L32: a
+		// replay never needs the model).
+		w.decisions = append(w.decisions, SaveDecision{
+			Tick: w.tick, Villager: v.Name, Action: d.Action,
+			Target: d.Target, Say: d.Say, Reason: d.Reason,
+		})
 		v.recent = append(v.recent, RecentDecision{Tick: w.tick, Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason})
 		if len(v.recent) > 10 {
 			v.recent = v.recent[len(v.recent)-10:]

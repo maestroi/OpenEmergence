@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,7 +19,9 @@ import (
 
 // newHandler serves the embedded page and /api/state over w. World access is
 // unguarded (tests, single-threaded use); serve uses newHandlerLocked.
-func newHandler(w *sim.World) http.Handler { return newHandlerLocked(w, nil, &paceCtrl{speed: 1}) }
+func newHandler(w *sim.World) http.Handler {
+	return newHandlerLocked(w, nil, &paceCtrl{speed: 1}, "")
+}
 
 // paceCtrl carries the page's Pause/Play/Speed controls (GOAL.md L7) to the
 // pacing loop; its own mutex guards the two flags so the pace goroutine and
@@ -49,7 +52,8 @@ func (c *paceCtrl) setSpeed(s int) {
 
 // newHandlerLocked guards world reads with mu when non-nil, so the pacing
 // loop in serve can step the world between requests without a torn read.
-func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl) http.Handler {
+// savePath is where POST /api/save writes ("" → defaultSavePath).
+func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath string) http.Handler {
 	web, err := fs.Sub(openemergence.Web, "web")
 	if err != nil {
 		panic(err)
@@ -95,6 +99,25 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl) http.Handler
 		w.Rain() // the god action (GOAL.md L9): rain for one game day
 		writeJSON(rw, map[string]any{"rain": true})
 	})
+	mux.HandleFunc("/api/save", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if mu != nil { // the pacing loop steps the world between requests
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		p := savePath
+		if p == "" {
+			p = defaultSavePath()
+		}
+		if err := writeSaveFile(p, w); err != nil {
+			http.Error(rw, "save: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(rw, map[string]any{"path": p}) // GOAL.md L10: the page shows the path
+	})
 	mux.HandleFunc("/api/speed", func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
@@ -139,6 +162,17 @@ func parseSpeed(r *http.Request) (int, error) {
 func writeJSON(rw http.ResponseWriter, v any) {
 	rw.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(rw).Encode(v)
+}
+
+// defaultSavePath is where POST /api/save writes when serve had no --load
+// path to reuse: world-save.json next to wherever the server was started
+// (GOAL.md L10: Save writes the world to a file; the page shows the path).
+func defaultSavePath() string {
+	p, err := filepath.Abs("world-save.json")
+	if err != nil {
+		return "world-save.json"
+	}
+	return p
 }
 
 // stepWorldPaced steps the world at base/speed until stop is closed, holding

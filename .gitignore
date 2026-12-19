@@ -14,4 +14,5 @@ __pycache__/
 core
 .DS_Store
 /openemergence
+world-save.json
 

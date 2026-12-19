@@ -6,6 +6,7 @@
 //   --click <id>         fire the recorded 'click' handler of element <id>
 //   --clickat <id> <x> <y>  fire <id>'s click handler with offsetX/offsetY
 //   --select <id> <val>  set <id>'s value and fire its 'change' handler
+//   --reply <url> <json> resolve POSTs to <url> with <json> (default {})
 // The summary adds "texts" (id -> textContent, non-empty) and "posts"
 // (every non-/api/state fetch: url, method, body). LESSONS.md: greps can't
 // see rendering; render claims need draw ops (tile rects, bush circles, ...)
@@ -19,10 +20,12 @@ const vm = require('vm');
 const args = process.argv.slice(2);
 const pos = [];
 const acts = []; // {kind:'click',id} | {kind:'select',id,value}
+const replies = [];  // {url, json} — canned POST replies (--reply)
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--click') { acts.push({ kind: 'click', id: args[++i] }); continue; }
   if (args[i] === '--clickat') { acts.push({ kind: 'clickat', id: args[++i], x: Number(args[++i]), y: Number(args[++i]) }); continue; }
   if (args[i] === '--select') { acts.push({ kind: 'select', id: args[++i], value: args[++i] }); continue; }
+  if (args[i] === '--reply') { replies.push({ url: args[++i], json: JSON.parse(args[++i]) }); continue; }
   pos.push(args[i]);
 }
 const [appPath, statePath] = pos;
@@ -74,6 +77,9 @@ const sandbox = {
     const method = (opt && opt.method) || 'GET';
     if (method === 'POST') {
       posts.push({ url, method, body: String((opt && opt.body) || '') });
+      for (const r of replies) {
+        if (r.url === url) return Promise.resolve({ json: () => Promise.resolve(r.json) });
+      }
       return Promise.resolve({ json: () => Promise.resolve({}) });
     }
     return Promise.reject(new Error('unexpected fetch: ' + url));

@@ -1,4 +1,5 @@
-M5a Rain — check: go test ./internal/sim -run Rain -count=1 && go build -o /tmp/opencode/oe-m5a ./cmd/openemergence && (/tmp/opencode/oe-m5a serve --seed 1 --port 8906 >/tmp/opencode/oe-m5a.log 2>&1 & echo $! >/tmp/opencode/oe-m5a.pid) && sleep 2 && curl -sf -X POST http://localhost:8906/api/rain >/dev/null && curl -sf http://localhost:8906/api/state | python3 -c "import json,sys; assert json.load(sys.stdin)['rain']" && curl -sf http://localhost:8906/app.js | grep -qi rain && kill "$(cat /tmp/opencode/oe-m5a.pid)"
+M5b Save and load — check: go test ./internal/sim -run Save -count=1 && go test ./cmd/openemergence -run 'TestM5bSaveEndpoint|TestM5bLoadContinuesSavedWorld|TestM5bRunSaveFlag|TestM5bPageSaveHeadless' -count=1
 
-Real output (2026-12-19): "ok  openemergence/internal/sim  0.006s" then "item check exit: 0"
-Negative control: pre-M5a build (HEAD~2) same POST /api/rain → curl exit 22 (404). Evidence: .git/openloop-evidence/M5a.txt
+Real output (2026-12-19): "ok  openemergence/internal/sim  0.003s" / "ok  openemergence/cmd/openemergence  0.056s"
+PLAN item check verbatim (serve --seed 5 port 8907 → POST /api/save → seed/tick in file → serve --load port 8908 continues): "item check exit: 0"
+Negative controls: pre-M5b tree + new tests → build failed exit 1; seed==6 expectation → AssertionError exit 1. Evidence: .git/openloop-evidence/M5b.txt
