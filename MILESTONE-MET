@@ -1,3 +1,3 @@
-M5 Slow model never stalls — item check green (2026-12-19)
-$ sh checks/M5.sh → rc 0: PASS unit gates (llm Parallel/Timeout/SlowServer/JsonObject/Reasoning/Prose/Fallback + cmd Paced/Parallel/Thinking/SourceMark); PASS clock keeps running against the 3 s model (10 ticks in 5 s at 1x, ~2 ticks/s); PASS decisions arrive from the model and are marked (model); PASS concurrency <= 2 and response_format json_object on every request; PASS prose reply counts as failed: (fallback in the feed)
-$ ./verify.sh → verify: OK (rc 0; cmd 55.2s ok, llm 14.3s ok, sim 10.9s ok)
+M6 Exact replay preserved — item check green (2026-12-19)
+$ sh checks/M6.sh → rc 0: PASS save covers memories, relations, decision sources, per-tick hashes; PASS replay: 'replay ok', hash matches the save, no model call during replay (window measures replay alone — serve paused + drained before n0); PASS serve --load continues the saved world (tick >= 95); PASS tampered save: 'tick N differs', exit 1; M6.sh: PASS (all checks)
+$ ./verify.sh → verify: OK (rc 0; cmd/llm/sim ok)
