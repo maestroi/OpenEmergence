@@ -75,3 +75,27 @@
 
 - LESSONS.md "Mistakes and dead ends" gains the `go build ./...`-discards-output trap so no future item-check repeats it. Manifest stays `VERSION` 0.1.0 (M7 bumps to 0.2.0); CHANGELOG `## 0.1.0` matches; suggested tag remains **v0.1.0** (pushing it is a human act).
 - [openloop] attempt 1 on "[devops] Delivery plumbing near the start: `.github/workflows/ci.yml` (push + pull_request:" failed (its changes are saved in /home/openloop/openloop-projects/openemergence/.git/openloop-attempt-20261219-160320.608938939.patch): 2 sessions kept progress on this item without meeting its check
+
+## [devops] Delivery plumbing — item check green; root cause of the two stalled sessions was a comment, not the workflow
+- Root cause found by running the item check verbatim (extracted across the wrapped lines of PLAN.md's three `[devops] Delivery plumbing` items, `sh -n` clean): check 1's last clause is `! grep -q "checks/M" .github/workflows/ci.yml`, and ci.yml's header comment literally spelled out `checks/M2.sh`/`checks/M6.sh` — every affirmative clause passed, the negative one tripped on the comment. That is why two sessions kept progress without the check going green. Fix: reword the comment to say the same thing ("goal-1's red M2/M6 yardstick steps stay out until the session closing each milestone re-adds its own") without the forbidden token; the workflow steps are unchanged (checkout, setup-go `go-version-file: go.mod`, Go build cache, `./verify.sh`).
+- CI step run locally on this tree: `./verify.sh` → gofmt, vet, build, test all ok, `verify: OK`, exit 0. release.yml's steps re-proved locally too: tag-vs-VERSION gate accepts `v0.1.0` / rejects `v9.9.9`, `GOOS=linux GOARCH=amd64 go build -trimpath` → `--version` prints 0.1.0, the awk extraction of the `## 0.1.0` CHANGELOG section yields 30 non-empty lines (release-notes demo under /tmp/opencode).
+- Both workflow files parse with `yaml.safe_load`; actionlint is **not installed** on this box (`command -v actionlint` empty), so that clause is vacuous — nothing to run.
+- The three `[devops]` plumbing item checks, verbatim from PLAN.md → **exit 0, exit 0, exit 0** (commit `5e130a4` carries the ci.yml fix with check 1 as its test).
+- Fresh-clone README proof — following the README alone in a temporary clone (`git clone . $(mktemp -d)`), real output:
+
+        $ git clone . /tmp/opencode/oe-readme-clone.aaBKb2
+        $ go build -o openemergence ./cmd/openemergence    # README "From source"
+        build rc=0
+        $ ./openemergence serve --seed 42 --port 8934    # README "Run" (8080 is the OpenLoop harness; free port used)
+        server stdout (first lines):
+        seed 42
+        open http://localhost:8934
+        $ curl -sf http://localhost:8934/api/state
+        api/state: seed 42 , 10 villagers
+        $ curl --max-time 2 http://localhost:8934/   # after SIGTERM, port must refuse
+        curl rc=7
+        $ ./openemergence --version
+        0.1.0
+
+  (SIGTERM sent by the exact PID the script started; port then refuses connections.)
+- Manifest stays `VERSION` 0.1.0 (M7 bumps to 0.2.0); CHANGELOG `## 0.1.0` matches; **suggested tag: v0.1.0** — pushing it and publishing the release remain human acts (PLAN Rulings). PLAN.md's own lines untouched; no source/test/verify.sh change, no push, no tag.
