@@ -123,7 +123,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   metrics never committed)
   (check: sh checks/M8.sh)
 - [x] fix: what QA found checking the release docs; make the product (or, if only the docs are wrong, the docs) match GOAL.md: en http://localhost:8951`, `GET /` → 200, `/api/state` → valid JSON ticking 0→4, SIGTERM → curl rc 7; README covers GOAL.md's user-facing surface (serve flags, page controls, selection panel, rain, save/--load, --llm/llama-server/fallback, headless run/replay, --version, Docker, rules) with no stale "walking skeleton" text; no `v*` tags; diffstat is CHANGELOG.md+NOTES.md only; `git status --porcelain` clean in repo and clone. Bookkeeping note (not a reject reason): NOTES claims the awk extraction yields "30 non-empty lines"; my reproduction gives 28 non-empty lines starting `## 0.1.0`.
-- [ ] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
+- [x] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
   this goal's section for a version newer than the last release, ARCHITECTURE.md and TRY-IT.md match
   the code (check: grep -q "^## $(cat VERSION)" CHANGELOG.md)
 - [ ] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
