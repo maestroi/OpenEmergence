@@ -14,3 +14,15 @@ feed → /api/state → embedded web page.
   embed var lives in the root package because embed directives must be in the importing package).
 - **theory**: hunger "passes 70" implemented as `was < 70 && now >= 70`; GOAL.md L27 is ambiguous
   between > and ≥ — revisit if M2 checks disagree.
+- **ruled out (2026-12-19, M1a premise)**: the M1a item check (and M1's, PLAN.md L96/L106)
+  conjoins `test -f web/vendor/pixi.min.js` with `! grep -rq getContext web/` — the grep is
+  recursive, so it covers `web/vendor/`. GOAL.md Constraints require committing the prebuilt
+  `pixi.min.js` from the REFERENCES.md URL, and that file intrinsically contains `getContext`
+  (PixiJS creates its WebGL context that way; minification preserves property names).
+  Verified with real bytes: downloaded jsdelivr `pixi.js@8/dist/pixi.min.js` (919,821 bytes) →
+  `grep -c getContext` = 15 lines / 43 occurrences; in a simulated correct `web/` tree
+  `test -f web/vendor/pixi.min.js` passes while `grep -rq getContext web/` exits 0. The two
+  conjuncts can never both hold on a correct product; stripping the string would commit a
+  tampered, non-prebuilt library (GOAL violation) and break PixiJS at runtime. Needs a lead
+  ruling — e.g. scope the grep to hand-written files (`! grep -rq getContext web/index.html
+  web/app.js`). No workaround applied.
