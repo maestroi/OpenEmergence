@@ -70,10 +70,6 @@ The checks below pin these observable shapes; internals may vary, these may not:
 
 ## The ladder
 
-- [x] M2b Needs and survival (GOAL.md L24 as `Needs*` unit tests): hunger +1/tick, energy −1 awake /
-  +3 asleep, health −1 above hunger 90 or below energy 10 else +1 to 100, death at 0 leaves a
-  grave; start 20/80/100; `run --seed 1 --ticks 3000` keeps all 10 alive
-  (check: go test ./internal/sim -run Needs -count=1 && go build -o /tmp/opencode/oe-m2b ./cmd/openemergence && /tmp/opencode/oe-m2b run --seed 1 --ticks 3000 | grep -q "^survivors: 10$")
 - [x] M2c Food and the land (GOAL.md L25–26 as `Food*` unit tests): 20 bushes holding 5 berries
   regrowing 1/36 ticks, 16-tile field ripening 288 ticks → 2 food, eating −30 hunger, carry cap 10,
   the eight actions, the engine refuses impossible ones, 10 seeded names + personalities;

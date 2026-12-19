@@ -49,3 +49,10 @@
   TOOLS.md. M3a/M3b/M4a/M5a/M5b and the `[ux]` plays then use it instead of hand-rolled
   serve+sleep+curl. `openloop play` drives terminal UIs only, so it does not do this job.
   (check: printf 'head -1 "$OE_PROBE_LOG" | grep -q "^seed 1$"\ncurl -sf "$OE_PROBE_URL/api/state" | grep -q villagers\n' >/tmp/opencode/oe-probe-ok.sh && printf 'head -1 "$OE_PROBE_LOG" | grep -q "^seed 999$"\n' >/tmp/opencode/oe-probe-bad.sh && go build -o /tmp/opencode/oe-probe-bin ./cmd/openemergence && tools/oe-probe /tmp/opencode/oe-probe-bin serve --seed 1 --port 8940 -- /tmp/opencode/oe-probe-ok.sh && ! tools/oe-probe /tmp/opencode/oe-probe-bin serve --seed 1 --port 8941 -- /tmp/opencode/oe-probe-bad.sh)
+
+## The ladder
+
+- [x] M2b Needs and survival (GOAL.md L24 as `Needs*` unit tests): hunger +1/tick, energy −1 awake /
+  +3 asleep, health −1 above hunger 90 or below energy 10 else +1 to 100, death at 0 leaves a
+  grave; start 20/80/100; `run --seed 1 --ticks 3000` keeps all 10 alive
+  (check: go test ./internal/sim -run Needs -count=1 && go build -o /tmp/opencode/oe-m2b ./cmd/openemergence && /tmp/opencode/oe-m2b run --seed 1 --ticks 3000 | grep -q "^survivors: 10$")
