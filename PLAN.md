@@ -123,7 +123,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   villagers drawn with PixiJS objects; prebuilt `pixi.min.js` + MIT LICENSE committed under
   `web/vendor/`; goal 1's plain-canvas drawing and look-alike classes gone; no `package.json`, no
   runtime CDN URL (check: go build -o /tmp/opencode/oe-m1 ./cmd/openemergence && test -f web/vendor/pixi.min.js && test -f web/vendor/LICENSE && ! test -f package.json && ! grep -rq getContext web/index.html web/app.js && grep -rq PIXI web/app.js && ! grep -rqE "cdn|unpkg|jsdelivr|https?://" web/index.html web/app.js && printf 'curl -sf "$OE_PROBE_URL/api/state" | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['\''villagers'\''])==10 and all(v['\''name'\''] for v in d['\''villagers'\''])"\n/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox --screenshot=/tmp/opencode/oe-m1.png --window-size=1280,800 "$OE_PROBE_URL/" >/dev/null 2>&1\npython3 -c "from PIL import Image; im=Image.open('\''/tmp/opencode/oe-m1.png'\'').convert('\''RGB'\''); assert len(set(im.getdata()))>200, '\''map/villagers not drawn'\''"\n' >/tmp/opencode/oe-m1.sh && tools/oe-probe /tmp/opencode/oe-m1 serve --seed 1 --port 8903 -- /tmp/opencode/oe-m1.sh)
-- [ ] [ux] First real play (right after M1, the first milestone that gives a person something to use
+- [x] [ux] First real play (right after M1, the first milestone that gives a person something to use
   as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like a
   person in the real browser (headless Chromium over CDP against the live server — every asset it
   loads, its polling and its controls), watches the PixiJS village — map, villagers, names, rain —
