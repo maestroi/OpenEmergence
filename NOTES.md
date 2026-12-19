@@ -41,3 +41,51 @@
   `od -c` of `--version` → `0 . 1 . 0 \n` (byte-exact); negative control
   `grep -qxF "0.2.0"` → exit 1. CHECKS.md bullet added (seen to fail both ways).
 - [qa] QA-PASS [code] version manifest — all claims real, goal met (old `--version` exited 2 "unknown command"; now prints the manifest, a real behaviour change; no input/timing/serve changes; only CLI surface touched is --version, exercised on the real binary). | - `./verify.sh` → exit 0, `verify: OK`; `go test ./cmd/openemergence -run TestVersionFlagPrintsManifest -count=1 -v` → PASS (0.43s); item check verbatim (`go build -o /tmp/opencode/oe-ver ./cmd/openemergence && --version | grep -qxF "$(cat VERSION)" && …`) → exit 0. | - `oe-ver --version | od -c` → `0 . 1 . 0 \n` byte-identical to `od -c VERSION`; negative control `grep -qxF "0.2.0"` → exit 1, as claimed; `git show 9a13ce8^:cmd/openemergence/main.go | grep -c -- '--version'` → 0 (red-on-old-tree claim consistent: no flag case, no VERSION file then). | - `oe-ver` (no args) and `oe-ver bogus` still exit 2 with usage/`unknown command` (no regression); `git status --porcelain` clean after all runs. ACCEPTANCE M1–M8: none newly met/claimed by this wiring item; it only serves M8's later "local build prints the manifest's version" devops step.
+
+## [devops] Delivery plumbing (2026-12-19)
+
+- `.github/workflows/ci.yml` (push + pull_request): checkout → setup-go from
+  go.mod → cache `~/.cache/go-build` + module cache → `./verify.sh` (gofmt,
+  vet, build, test). Only today-green steps: verify.sh run locally first →
+  `verify: OK`. M8's replay steps belong to the M8 session.
+- `.github/workflows/release.yml` (push `v*` tag): tag must equal
+  `v$(cat VERSION)` (manifest of record) → `GOOS=linux GOARCH=amd64 go build
+  -trimpath -o openemergence-linux-x86_64 ./cmd/openemergence` → awk extracts
+  the CHANGELOG.md `## <version>` section (stops at next `##`) as notes →
+  softprops/action-gh-release@v2 publishes with `contents: write`. Each step
+  run locally: match v0.1.0 accepted / v0.2.0 rejected; build → ELF x86-64,
+  `--version` → 0.1.0; extraction → the 0.1.0 section verbatim.
+- YAML: `python3 -c "import yaml,...safe_load..."` both workflows → OK.
+  actionlint NOT installed on this machine (`command -v actionlint` → exit 1).
+- `CHANGELOG.md` created with the `## 0.1.0` section (release notes source);
+  `README.md` with install (Releases asset / `go build`) + run (`serve`)
+  instructions. No source, tests or verify.sh touched; nothing pushed, no tag
+  created. Suggested tag for a human: **`v0.1.0`**.
+- Item check verbatim (files + YAML parse + build + `--version` + fresh clone
+  `go build -C`) → exit 0, `ITEM CHECK: PASS`.
+- Fresh-clone proof — followed README alone in `git clone . $(mktemp -d)`:
+
+```
+$ git clone -q . /tmp/opencode/tmp.bnGfyb9Fn3/openemergence
+$ go build -o openemergence ./cmd/openemergence   # README: build from source
+build exit: 0
+$ ./openemergence serve --seed 42 --port 8911    # README: run (8911; 8080 is the OpenLoop harness)
+seed 42
+open http://localhost:8911
+$ curl -sf http://localhost:8911/ | head -c 120
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>OpenEmergence</title>
+<style>
+body { margin: 0; background:
+$ curl -sf http://localhost:8911/api/state | ... 
+villagers: 10 tiles: 4096
+$ kill <pid>; curl --max-time 2 http://localhost:8911/
+port refuses after kill: 7
+$ ./openemergence --version
+0.1.0
+$ git status --porcelain                          # binary ignored, clone clean
+clone git status clean: 0
+```
