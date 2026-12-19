@@ -1,0 +1,27 @@
+# ARCHITECTURE — OpenEmergence
+One Go module `openemergence` (go.mod at root, stdlib-only server). No code exists yet; this is the target layout.
+
+## Modules (one job each)
+- `cmd/openemergence` — CLI `serve|run|replay`: flags, save/metrics JSON I/O, HTTP server serving embedded `web/`.
+- `internal/sim` — the world: map, villagers, needs, actions, tick loop, model events, state hash. Pure and deterministic; no network/file I/O.
+- `internal/llm` — `Brain` implementations: seeded stub, OpenAI-compatible HTTP client, fallback rule.
+- `web/` — plain JS modules + PixiJS v8 vendored (`web/vendor/` + licence); embedded into the binary via `embed`.
+
+## Interfaces between them
+```go
+// internal/sim (no imports outside stdlib)
+type World struct{ /* tiles, villagers, rng, tick, rain */ }
+func NewWorld(seed int64) *World
+func (w *World) Tick() []Event   // advance one tick; returned feed events
+func (w *World) Rain()           // god action at current tick
+func (w *World) StateHash() uint64
+type Decision struct{ Action, Target, Say, Reason string }
+type Brain interface{ Decide(v VillagerView) (Decision, error) } // sim calls only at events
+// cmd wires a Brain into sim; llm imports sim only for VillagerView; sim imports neither.
+```
+
+## Dependencies
+cmd → sim, llm, web(embed). llm → sim (view types only). sim → nothing. web → nothing (speaks HTTP JSON to cmd). Core logic never depends on the frontend.
+
+## Tests, checks, reference data
+Unit tests beside code (`*_test.go`); `internal/llm` tests use an httptest fake OpenAI server, never a real model; sim tests assert GOAL.md's numbers (144 ticks/day, needs, bush regrow, ripen times) — GOAL.md is the reference data, no external vectors. Headless checks: `run --metrics` + `replay` (outcome 2/4); `./verify.sh` gates gofmt/vet/build/test. CI + release workflows in `.github/workflows/`; `Dockerfile`, `README.md`, `CHANGELOG.md` at root; saves/metrics never committed.
