@@ -121,7 +121,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   {"type":"json_object"}` and only `content` is parsed (`reasoning_content` ignored); a prose reply
   counts as failed and triggers the fallback; in headless `run` the world waits for each reply
   (check: go test ./internal/llm -run 'JsonObject|Reasoning|Prose|Fallback' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Thinking|SourceMark' -count=1 -v | grep -q '^--- PASS')
-- [ ] M5 Slow model never stalls — reworks the background-model-requests area as a whole (the paced
+- [x] M5 Slow model never stalls — reworks the background-model-requests area as a whole (the paced
   serve loop in `cmd/openemergence` around `stepWorldPaced`, plus `internal/llm`'s HTTP client;
   subsumes the false-green M5a, whose `[x]` is unearned — tick 4e77410 touched only PLAN.md and its
   gate passed on goal-1 tests): backgrounded, bounded-parallel asks gated by `--llm-parallel N`
