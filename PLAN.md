@@ -73,6 +73,13 @@ The checks below pin these observable shapes; internals may vary, these may not:
   pass against the current build now — the yardstick is proven by the known-good milestone, not
   just by existing
   (check: for m in 1 2 3 4 5 6 7 8; do test -f checks/M$m.sh && sh -n checks/M$m.sh || exit 1; done && sh checks/M1.sh)
+- [ ] [code] Wire the version manifest before the delivery plumbing needs it (attempt 1 on the item
+  below was rejected because DevOps may not change sources, and `--version` was not wired up):
+  create the root `VERSION` file containing `0.1.0` and add `--version` handling to `main()` in
+  `cmd/openemergence/main.go` so the binary prints the VERSION file's content alone (the manifest of
+  record per the ruling above), covered by a new `cmd/openemergence/version_test.go` asserting the
+  flag's output equals the file content exactly; commit it so a fresh clone carries it
+  (check: go build -o /tmp/opencode/oe-ver ./cmd/openemergence && /tmp/opencode/oe-ver --version | grep -qxF "$(cat VERSION)" && go test ./... -count=1 && ./verify.sh)
 - [ ] [devops] Delivery plumbing near the start: `VERSION` file (0.1.0) as the manifest of record,
   `openemergence --version` prints it, `.github/workflows/ci.yml` (push + pull_request: gofmt, go
   vet, go build, go test), `.github/workflows/release.yml` (v* tag: builds the linux x86_64 binary
