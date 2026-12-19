@@ -94,14 +94,6 @@ The checks below pin these observable shapes; internals may vary, these may not.
 
 ## The ladder
 
-- [x] [checks] The yardstick before the work: rewrite `checks/M1.sh`…`checks/M7.sh`, one small
-  script per goal-2 ACCEPTANCE milestone, each encoding that milestone's acceptance check headlessly
-  (headless-Chrome screenshot census and playwright taps for page behaviour, httptest fake servers
-  for the model — never a real model, no human action, artifacts under /tmp/opencode, report to
-  `$(git rev-parse --git-dir)/openloop-evidence/M<m>.txt`, retire `checks/M8.sh`, rewrite CHECKS.md;
-  nothing tests PLAN.md or loop files). M1 is already green, so `checks/M1.sh` must pass against the
-  current build now — the yardstick is proven by the known-good milestone, not just by existing;
-  M2–M7 stay red until their milestone closes and then gate it (check: for m in 1 2 3 4 5 6 7; do test -f checks/M$m.sh && sh -n checks/M$m.sh || exit 1; done && sh checks/M1.sh && ! sh checks/M2.sh)
 - [x] [devops] Delivery plumbing 1/3 — CI on push + pull_request: `.github/workflows/ci.yml` runs
   checkout, setup-go (`go-version-file: go.mod`), a Go build cache, and `./verify.sh` (gofmt, vet,
   build, test) — the only steps green on this tree; goal-1's red `checks/M2.sh`/`M6.sh` steps stay out
