@@ -94,18 +94,6 @@ The checks below pin these observable shapes; internals may vary, these may not.
 
 ## The ladder
 
-- [x] M3 Lakes river forests — completes M3: `run --seed 1 --ticks 0 --metrics m.json` reports the
-  terrain counts and a check script runs every Terrain rule for seeds 1–20, wiki [[Checks yardstick]] (check: sh checks/M3.sh)
-- [x] [ux] A full session as a person (after the M2–M3 group): a tester, blind to the author's notes,
-  plays on a phone viewport (390×844) and a desktop one (1280×800) — the map fills the phone width,
-  the control row is reachable by thumb, tapping selects and empty-ground tapping clears, the real
-  landscape (lakes, river, forests) is visible — and reports whether the experience matches what a
-  person expects from this kind of game, listing what feels wrong (no check: the play is the check)
-- [x] M4a Memory: each villager remembers up to 20 events (oldest dropped first) — meals, meetings
-  and speech, a bush found empty (with its tile), rain starting, food received, the last berries taken
-  from a bush it walked to, a death it saw — and the selected villager's panel shows its memories
-  newest-first; the model gets the 8 newest memories plus every memory about adjacent villagers
-  (check: go test ./internal/sim -run 'Memory' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Memory' -count=1 -v | grep -q '^--- PASS')
 - [x] M4b Relationships: every pair has a one-sided score −100..100 from 0; talking +5 both, `give`
   +15 for the receiver's score of the giver, berries stolen from a bush one walked to −10; ≥30 is a
   friend, ≤−30 a rival; the panel lists a villager's friends and rivals with their scores and the
