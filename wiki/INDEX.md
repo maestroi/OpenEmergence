@@ -1,3 +1,4 @@
 # wiki/INDEX
 
 - [[Walking skeleton]] — M1, go.mod, serve, embed, /api/state, sim, llm stub
+- [[Checks yardstick]] — checks/M*.sh, yardstick, gate, M2–M8 red until milestones close

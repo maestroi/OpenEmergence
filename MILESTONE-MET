@@ -1,4 +1,4 @@
-M1 — command: the PLAN.md check verbatim (build; serve --seed 42 --port 8901; head -1 log | grep "seed 42"; grep "open http://localhost:8901"; curl -sf /; kill; port refuses; second serve --seed 42 --port 8902 same).
-Real output: `M1-CHECK-PASS`; serve log lines `seed 42` and `open http://localhost:8901`.
-Can fail: wrong expectation `grep -q "seed 43"` on the same run exited 1.
-./verify.sh: `verify: OK` (gofmt, go vet, go build, go test all green).
+[checks] yardstick — command: `for m in 1 2 3 4 5 6 7 8; do test -f checks/M$m.sh && sh -n checks/M$m.sh || exit 1; done && sh checks/M1.sh`
+Real output (tail): PASS build / conventions / serve seed+URL+page / stop / same-seed-twice; ends `M1.sh: PASS (all checks)`; exit 0.
+Can fail: copy expecting `seed 43` against the `seed 42` log → exit 1 (`FAIL: first log line is not 'seed 42'`).
+M2–M8 exit 1 today (run/replay, vendor pixi, /api/speed, CI files do not exist yet). ./verify.sh → `verify: OK`.

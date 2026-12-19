@@ -12,3 +12,14 @@
   `seed 42` / `open http://localhost:8901`; wrong-expectation run (`grep -q "seed 43"`) exited 1.
 - Next: [checks] yardstick scripts (checks/M1.sh …), then M2a `run`.
 - [qa] QA-PASS M1 walking skeleton — all claims real. | - `./verify.sh` → `verify: OK`; `go test ./... -count=1 -v` → 7 tests PASS (sim: NewWorldDeterministic, TickAdvances, HungerPassing70AsksBrainOnce; llm: FallbackRules, StubIsDeterministicFromSeed; cmd: StateJSONShape, IndexServedAtRoot). | - PLAN.md M1 check verbatim (serve --seed 42 --port 8901, curl /, kill, port refuses, serve --seed 42 --port 8902) → `M1-CHECK-PASS` exit 0; log first lines `seed 42` / `open http://localhost:8901`; same seed twice identical. | - Negative control NOTES claims: `grep -q "seed 43"` on same log → exit 1, as stated. | - `serve --port 8903` (no --seed) → first line `seed 1797675474531099209` (random) then URL; `curl /` serves embedded index.html; `curl /api/state` → 10 villagers (Mira hunger 20/energy 80/health 100/carry 3/action idle), 4096 tiles — the data the page's villager-dots JS polls. | - `git status --porcelain` clean; go.mod `go 1.22`, stdlib-only. Note: page rendering is browser-side and no browser exists in this environment; M1 acceptance only requires the page served (rendering is M3), endpoint data verified above.
+
+## [checks] yardstick (2026-12-19)
+
+- Wrote checks/M1.sh…M8.sh (one per ACCEPTANCE milestone; report to .git/openloop-evidence/M<m>.txt,
+  artifacts /tmp/opencode, M7 fake HTTP server only). No Go source changed, so no new Go test; the
+  scripts' own negative control proves they can fail. Dead end: the first control sed'd flag AND
+  expectation (`seed 43` everywhere) and passed — break the expectation, not the command line.
+- Evidence: `for m in 1 2 3 4 5 6 7 8; do test -f checks/M$m.sh && sh -n checks/M$m.sh || exit 1; done && sh checks/M1.sh`
+  → exit 0 (5 PASS lines, ends `M1.sh: PASS (all checks)`); wrong-expectation copy → exit 1
+  (`FAIL: first log line is not 'seed 42'`); M2–M8 exit 1 today for missing `run`/vendor pixi/
+  `/api/speed`/`--rain-at`/`--save`/`--llm`/ci.yml; `./verify.sh` → `verify: OK`.
