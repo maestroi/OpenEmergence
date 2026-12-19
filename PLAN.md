@@ -120,7 +120,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   reasons ("Mira: gather berries (hungry)"); clicking a villager selects it and the panel shows its
   name, its current action and what it carries
   (check: go build -o /tmp/opencode/oe-m4a ./cmd/openemergence && (/tmp/opencode/oe-m4a serve --seed 1 --port 8905 >/tmp/opencode/oe-m4a.log 2>&1 & echo $! >/tmp/opencode/oe-m4a.pid) && sleep 5 && curl -sf http://localhost:8905/api/state | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['feed'] and all('(' in e and ')' in e for e in d['feed']); assert all('reason' in x and 'action' in x for v in d['villagers'] for x in v['last'])" && curl -sf http://localhost:8905/app.js | grep -q click && kill "$(cat /tmp/opencode/oe-m4a.pid)")
-- [ ] M4 Villager panel details — completes M4: the selected villager shows hunger/energy/health as
+- [x] M4 Villager panel details — completes M4: the selected villager shows hunger/energy/health as
   bars, what it carries, its current action and its last 10 decisions with the reason it gave; needs
   visibly change over time (after ≥1 game day a selected villager's bars differ from 20/80/100)
   (check: sh checks/M4.sh)
