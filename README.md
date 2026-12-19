@@ -36,9 +36,9 @@ For a two-minute tour, see [TRY-IT.md](TRY-IT.md).
 
 ## The page
 
-The page shows the 64×64 map — grass, water, trees, berry bushes and the farm
-field — with the villagers as coloured circles, their names above them. The
-side panel carries:
+The page shows the 64×64 map — lakes, a river with fords, forests, berry
+bushes and the farm field, all generated from the seed — with the villagers as
+coloured circles, their names above them. The side panel carries:
 
 - the day and the time of day;
 - **Pause/Play** — freezes and resumes the world;
@@ -51,8 +51,20 @@ side panel carries:
 - an event feed of the latest decisions ("Mira: gather berries (hungry)").
 
 Clicking a villager selects it: the panel then shows its name, its hunger,
-energy and health as bars, what it carries, its current action, and its last
-10 decisions with the reason it gave.
+energy and health as bars, what it carries, its current action, its last
+10 decisions with the reason it gave, its **memories** (newest first) and its
+**friends and rivals** with their relationship scores. While a villager waits
+for the model, the panel says `thinking…` and it keeps doing its current
+action; the event feed marks where each decision came from — `(model)`,
+`(stub)` or `(fallback: timeout)`.
+
+**On a phone** (a page narrower than 700 CSS pixels, e.g. an iPhone at
+390×844): the map fills the page width at the top, the controls (Pause/Play,
+speed, Rain, Save) sit in one row under it, then the selected villager, then
+the event feed — no zooming or sideways scrolling, every button at least
+44 CSS pixels tall. Tapping a villager selects it (a tap within one tile
+counts, so a finger can hit one on a small map); tapping empty ground clears
+the selection. The map is drawn with PixiJS (`web/vendor/pixi.min.js`, MIT).
 
 ## A language model
 
@@ -70,10 +82,22 @@ or energy is below 20, else idle), the feed says so, and the world keeps
 running. A save from a model run replays without calling the model — the save
 holds every decision.
 
+While the model thinks, the world keeps running: requests go out in the
+background, at most `--llm-parallel N` at once (default 2), each bounded by
+`--llm-timeout D` (default 30s, e.g. `--llm-timeout 10s`). Waiting villagers
+keep their current action; each reply is applied at the tick it arrives:
+
+    ./openemergence serve --llm http://localhost:8081/v1 --model my-model \
+        --llm-parallel 4 --llm-timeout 20s
+
+Headless `run` instead waits for each reply, so a run gives the same result
+however fast the model is.
+
 ## Headless
 
     ./openemergence run --seed 1 --ticks 10000 --metrics m.json
     ./openemergence run --seed 1 --ticks 2000 --rain-at 0 --save s.json --metrics r.json
+    ./openemergence run --seed 1 --ticks 200 --no-memory   # memory off, for the comparison
     ./openemergence replay s.json
 
 `run` prints the seed, the feed lines, `survivors: N` and `state: <hex>`, then
@@ -94,8 +118,17 @@ and `replay ok`, or the first tick where the state differs.
   rains) and gives 2 food. Eating lowers hunger by 30; a villager carries 10
   items. Villagers start with hunger 20, energy 80, health 100, 3 berries.
 - **Actions**: `move_to`, `gather`, `plant`, `harvest`, `eat`, `sleep`, `talk`,
-  `idle` — the engine refuses impossible ones (gathering from an empty bush,
-  eating with nothing carried).
+  `give`, `idle` — the engine refuses impossible ones (gathering from an empty
+  bush, eating with nothing carried, giving with nothing to give). `give` hands
+  one carried item to an adjacent villager.
+- **Memory**: each villager remembers up to 20 events — what it ate, whom it
+  met, a bush it found empty, rain starting, food given, berries taken from a
+  bush it walked to, a death it saw. The stub avoids a bush it remembers as
+  empty for 36 ticks; `run --no-memory` switches memory off.
+- **Relationships**: every pair of villagers has a score from −100 to 100
+  (talking +5 both ways, receiving food +15, losing the last berries of a
+  bush you walked to −10). 30 or more makes them friends, −30 or less rivals;
+  the panel lists both, and the relational scores go to the model.
 - **Asking the model**: only at events — an action ends or fails, hunger passes
   70, energy drops below 20, another villager comes adjacent, and at 06:00 and
   22:00. Between events the engine carries out the chosen action.
