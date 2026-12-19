@@ -87,7 +87,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   this is proven locally only), Go entries in `.gitignore`; commit, then prove the build from a
   fresh clone
   (check: test -f .github/workflows/ci.yml && test -f .github/workflows/release.yml && test -f VERSION && python3 -c "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" .github/workflows/ci.yml .github/workflows/release.yml && go build -o /tmp/opencode/oe-dev ./cmd/openemergence && /tmp/opencode/oe-dev --version | grep -qxF "$(cat VERSION)" && rm -rf /tmp/opencode/fresh-oe && git clone -q . /tmp/opencode/fresh-oe && go build -C /tmp/opencode/fresh-oe ./...)
-- [ ] M2a Headless `run` steps the world: `run --seed/--ticks` drives the stub brain at event ticks
+- [x] M2a Headless `run` steps the world: `run --seed/--ticks` drives the stub brain at event ticks
   only, villagers move along paths avoiding water and trees, feed lines carry short reasons; the
   run ends with `survivors: 10` and `state: <hex>`
   (check: go build -o /tmp/opencode/oe-m2a ./cmd/openemergence && /tmp/opencode/oe-m2a run --seed 1 --ticks 600 | grep -q "^survivors: 10$")
