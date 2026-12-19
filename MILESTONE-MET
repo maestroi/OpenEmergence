@@ -1,3 +1,6 @@
-go build -o /tmp/opencode/oe-ver ./cmd/openemergence && /tmp/opencode/oe-ver --version | grep -qxF "$(cat VERSION)" && go test ./... -count=1 && ./verify.sh
-→ exit 0 (ITEM-CHECK exit=0); od -c of --version: `0 . 1 . 0 \n` == cat VERSION; verify tail: `verify: OK`
-Negative control: `--version | grep -qxF "0.2.0"` → exit 1; new test seen red on old tree (`VERSION manifest missing`).
+go build -o /tmp/opencode/oe-m2a ./cmd/openemergence && /tmp/opencode/oe-m2a run --seed 1 --ticks 600 | grep -q "^survivors: 10$"
+→ exit 0 (ITEM-CHECK exit=0); first line `seed 1`, 786 feed lines `Name: action (reason)`
+  (eat 189, gather 159, move_to 139, sleep 137, idle 104, talk 58), then `survivors: 10`,
+  `state: 49bd780c1a4282d3`; same seed twice → identical state hash.
+Negative controls: old tree → `unknown command "run"` exit 1; wrong expectation
+  `grep -q "^survivors: 9$"` → exit 1. Red tests seen failing on old code first.

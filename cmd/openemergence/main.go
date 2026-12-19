@@ -18,7 +18,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P]")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] | run [--seed N] --ticks T")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -27,10 +27,34 @@ func main() {
 		return
 	case "serve":
 		os.Exit(serve(os.Args[2:]))
+	case "run":
+		os.Exit(run(os.Args[2:]))
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", os.Args[1])
 		os.Exit(2)
 	}
+}
+
+// run steps the world headlessly (GOAL.md L12): seed line, feed lines,
+// survivors, state hash. The stub brain is the default; --llm lands with M7.
+func run(args []string) int {
+	fs := flag.NewFlagSet("run", flag.ExitOnError)
+	seed := fs.Int64("seed", 1, "world seed")
+	ticks := fs.Int("ticks", 0, "ticks to step")
+	fs.Parse(args)
+
+	w := sim.NewWorld(*seed)
+	w.SetBrain(llm.NewStub(*seed))
+
+	fmt.Printf("seed %d\n", *seed)
+	for i := 0; i < *ticks; i++ {
+		for _, ev := range w.Tick() {
+			fmt.Printf("%s: %s (%s)\n", ev.Villager, ev.Action, ev.Reason)
+		}
+	}
+	fmt.Printf("survivors: %d\n", w.Survivors())
+	fmt.Printf("state: %016x\n", w.StateHash())
+	return 0
 }
 
 func serve(args []string) int {

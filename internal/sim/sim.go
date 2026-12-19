@@ -1,8 +1,12 @@
-// Package sim holds the world: map, villagers, needs and the tick loop.
-// Pure and deterministic; no network or file I/O.
+// Package sim holds the world: map, villagers, needs, actions and the tick
+// loop. Pure and deterministic; no network or file I/O.
 package sim
 
-import "math/rand"
+import (
+	"hash"
+	"hash/fnv"
+	"math/rand"
+)
 
 const (
 	MapSize  = 64
@@ -16,6 +20,20 @@ const (
 	Water
 )
 
+// GOAL.md numbers (L24-L25).
+const (
+	BushCount       = 20
+	BushCapacity    = 5
+	BushRegrowEvery = 36 // one berry per bush per 36 ticks
+	CarryCap        = 10 // a villager can carry 10 items
+	EatRelief       = 30 // eating lowers hunger by 30
+	HungerEventAt   = 70 // hunger passes 70 -> event
+	EnergyEventAt   = 20 // energy drops below 20 -> event
+	HealthHungerAt  = 90 // health falls above hunger 90
+	HealthEnergyAt  = 10 // health falls below energy 10
+	MaxAsksPerTick  = 3  // bounds action-end/failure ask chains
+)
+
 // VillagerView is what a Brain sees of one villager.
 type VillagerView struct {
 	Name   string
@@ -24,6 +42,16 @@ type VillagerView struct {
 	Health int
 	Carry  int
 	Night  bool
+	X, Y   int
+	// AdjacentBush reports a berry bush orthogonally adjacent that holds
+	// berries.
+	AdjacentBush bool
+	// NearestBushX/Y is the nearest reachable tile from which a bush holding
+	// berries can be gathered; -1,-1 when none is reachable.
+	NearestBushX, NearestBushY int
+	// AdjacentVillager is the ID of an orthogonally adjacent villager, -1
+	// when there is none.
+	AdjacentVillager int
 }
 
 // Decision is what a Brain answers.
@@ -35,15 +63,21 @@ type Brain interface {
 }
 
 type Villager struct {
-	ID     int
-	Name   string
-	X, Y   int
-	Hunger int
-	Energy int
-	Health int
-	Carry  int
-	Action string
+	ID       int
+	Name     string
+	X, Y     int
+	Hunger   int
+	Energy   int
+	Health   int
+	Carry    int
+	Action   string
+	Dead     bool
+	Sleeping bool
+	path     [][2]int
 }
+
+// Bush is one berry bush on the map (GOAL.md L25).
+type Bush struct{ X, Y, Berries int }
 
 // Event is one feed line: a villager's decision at a tick.
 type Event struct {
@@ -57,7 +91,9 @@ type World struct {
 	seed      int64
 	tick      int
 	tiles     []int
+	bushAt    map[int]int // tile index -> bush index
 	villagers []Villager
+	bushes    []Bush
 	rng       *rand.Rand
 	brain     Brain
 	feed      []Event
@@ -65,11 +101,12 @@ type World struct {
 
 var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
 
-// NewWorld builds a seeded 64x64 map with 10 named villagers (GOAL.md L25:
-// hunger 20, energy 80, health 100, 3 berries).
+// NewWorld builds a seeded 64x64 map with 20 berry bushes and 10 named
+// villagers at GOAL.md L25's start: hunger 20, energy 80, health 100,
+// 3 berries.
 func NewWorld(seed int64) *World {
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize)}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), bushAt: map[int]int{}}
 	for i := range w.tiles {
 		switch r := rng.Intn(100); {
 		case r < 8:
@@ -80,9 +117,18 @@ func NewWorld(seed int64) *World {
 			w.tiles[i] = Grass
 		}
 	}
+	for len(w.bushes) < BushCount {
+		x, y := rng.Intn(MapSize), rng.Intn(MapSize)
+		i := y*MapSize + x
+		if w.tiles[i] != Grass {
+			continue
+		}
+		w.bushAt[i] = len(w.bushes)
+		w.bushes = append(w.bushes, Bush{X: x, Y: y, Berries: BushCapacity})
+	}
 	for i, name := range names {
 		x, y := rng.Intn(MapSize), rng.Intn(MapSize)
-		for w.tiles[y*MapSize+x] != Grass {
+		for j := y*MapSize + x; w.tiles[j] != Grass || w.isBush(j); j = y*MapSize + x {
 			x, y = rng.Intn(MapSize), rng.Intn(MapSize)
 		}
 		w.villagers = append(w.villagers, Villager{
@@ -111,53 +157,75 @@ func (w *World) Villagers() []Villager {
 	return out
 }
 
+func (w *World) Bushes() []Bush {
+	out := make([]Bush, len(w.bushes))
+	copy(out, w.bushes)
+	return out
+}
+
 func (w *World) Feed() []Event {
 	out := make([]Event, len(w.feed))
 	copy(out, w.feed)
 	return out
 }
 
-// Tick advances one tick: hunger rises, energy falls while awake, and a
-// villager whose hunger passes 70 asks its Brain once (GOAL.md L27).
-func (w *World) Tick() []Event {
-	w.tick++
-	var events []Event
-	for i := range w.villagers {
-		v := &w.villagers[i]
-		was := v.Hunger
-		v.Hunger++
-		if v.Energy > 0 {
-			v.Energy--
-		}
-		if was < 70 && v.Hunger >= 70 {
-			events = append(events, w.ask(i))
+// Survivors counts the villagers still alive (GOAL.md L24: death at 0
+// health leaves a grave on the map).
+func (w *World) Survivors() int {
+	n := 0
+	for _, v := range w.villagers {
+		if !v.Dead {
+			n++
 		}
 	}
-	return events
-}
-
-func (w *World) ask(i int) Event {
-	v := &w.villagers[i]
-	d := Decision{Action: "idle", Reason: "no brain"}
-	if w.brain != nil {
-		if got, err := w.brain.Decide(VillagerView{
-			Name: v.Name, Hunger: v.Hunger, Energy: v.Energy,
-			Health: v.Health, Carry: v.Carry, Night: false,
-		}); err == nil && got.Action != "" {
-			d = got
-		}
-	}
-	v.Action = d.Action
-	ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: d.Reason}
-	w.feed = append(w.feed, ev)
-	if len(w.feed) > 50 {
-		w.feed = w.feed[len(w.feed)-50:]
-	}
-	return ev
+	return n
 }
 
 // IsNight reports game time 22:00-06:00 (GOAL.md L23).
 func (w *World) IsNight() bool {
 	min := (w.tick % DayTicks) * 10
 	return min >= 1320 || min < 360
+}
+
+// StateHash covers every villager's needs, position and inventory and every
+// bush (GOAL.md L32), so determinism and replay compare the world itself.
+func (w *World) StateHash() uint64 {
+	h := fnv.New64a()
+	putInt(h, w.seed)
+	putInt(h, int64(w.tick))
+	for _, v := range w.villagers {
+		putInt(h, int64(v.ID))
+		putInt(h, int64(v.X))
+		putInt(h, int64(v.Y))
+		putInt(h, int64(v.Hunger))
+		putInt(h, int64(v.Energy))
+		putInt(h, int64(v.Health))
+		putInt(h, int64(v.Carry))
+		putByte(h, b2(v.Dead))
+		putInt(h, int64(len(v.Action)))
+		h.Write([]byte(v.Action))
+	}
+	for _, b := range w.bushes {
+		putInt(h, int64(b.X))
+		putInt(h, int64(b.Y))
+		putInt(h, int64(b.Berries))
+	}
+	return h.Sum64()
+}
+
+func putInt(h hash.Hash64, x int64) {
+	var buf [8]byte
+	for i := 0; i < 8; i++ {
+		buf[i] = byte(x >> (8 * i))
+	}
+	h.Write(buf[:])
+}
+
+func putByte(h hash.Hash64, b byte) { h.Write([]byte{b}) }
+
+func b2(b bool) byte {
+	if b {
+		return 1
+	}
+	return 0
 }
