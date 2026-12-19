@@ -37,4 +37,12 @@
   and stays green where the machinery is absent, the dev box runs it for
   real. GOAL "Done means" (terrain check + slow-model test in CI) is
   carried by the M3/M5 steps.
+- The re-filed done-gate regression ("5 check(s) fail at the DONE claim",
+  loop run reported `sh: 1: Syntax error: Unterminated quoted string`) is
+  **ruled out** as a repo defect: that error reproduces exactly when the gate
+  command is truncated at the first inner backtick — dash fails parsing the
+  unterminated quote (rc 2) before openloop starts — while the verbatim gate
+  command → "gate: every acceptance check passes" rc 0 and all 5 listed checks
+  exit 0 on the current tree. **verified** (commands run in-tree 2026-12-19;
+  the loop's commits since the green touched only notes/playbook).
 - Related: [[Walking skeleton]], [[Serve probe]].
