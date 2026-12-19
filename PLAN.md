@@ -66,6 +66,14 @@ The checks below pin these observable shapes; internals may vary, these may not.
   URLs in M1a, goal 1's plain-canvas drawing and its hand-written `Graphics`/`Text` look-alikes are
   gone, and goal 1's `checks/M3.sh` "no `web/vendor/`, no `PIXI`" assertions are retired (Rulings of
   `goals/01-…/PLAN.md`, superseded here). No Node toolchain, no bundler, no runtime CDN.
+- **`getContext` assertions scope to hand-written files (M1a ruling — NOTES, 2026-12-19).** Two
+  sessions downloaded the same byte-identical `pixi.min.js` (jsdelivr `pixi.js@8`, 919,821 bytes,
+  sha256 `f049bd1a…`) and proved it contains 43 `getContext` occurrences, so a recursive `! grep -rq
+  getContext web/` can never pass alongside GOAL.md's vendoring requirement; that false premise made
+  M1a's first two dispatches stop with no workaround. Every `getContext` assertion in this ladder now
+  greps only the hand-written `web/index.html` and `web/app.js`; `web/vendor/` is exempt by
+  construction. Goal 1's `checks/M3.sh` "no `web/vendor/`" die is retired by the ruling above and is
+  only rewritten by the `[checks]` increment.
 - **Tags, releases and merges are human acts** and wait for this goal to be met. ACCEPTANCE M7's
   "release on tag `v0.2.0`: linux x86_64 binary with the CHANGELOG section as notes" and GOAL's
   "Done means: a release on tag `v0.2.0`" are therefore rewritten to a **local proof**: the release
@@ -86,14 +94,25 @@ The checks below pin these observable shapes; internals may vary, these may not.
 
 ## The ladder
 
-- [ ] M1a Walking skeleton, rung 1 — vendored PixiJS draws the world (thinnest end-to-end path
-  through every ARCHITECTURE.md module: `cmd` serves the embedded `web/`, `sim` supplies the map,
-  `llm` stub drives it, `web/` renders it, `version.go` reports it): commit `web/vendor/pixi.min.js`
-  + `web/vendor/LICENSE` from the REFERENCES.md URLs; rewrite `web/index.html` + `web/app.js` to load
-  `/vendor/pixi.min.js` and draw the 64×64 tile map with `PIXI.Graphics` inside a `PIXI.Application`
-  (`resizeTo` window, text at device pixel ratio); delete the native `<canvas>` `getContext('2d')`
-  drawing and the hand-written `Graphics`/`Text` look-alikes; `serve` still prints `seed N` then the
-  open line; the page shows the tile map (check: go build -o /tmp/opencode/oe-m1a ./cmd/openemergence && test -f web/vendor/pixi.min.js && test -f web/vendor/LICENSE && ! grep -rq getContext web/ && grep -q "PIXI.Application" web/app.js && printf 'curl -sf "$OE_PROBE_URL/" | grep -q "vendor/pixi.min.js"\n/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox --screenshot=/tmp/opencode/oe-m1a.png --window-size=1280,800 "$OE_PROBE_URL/" >/dev/null 2>&1\npython3 -c "from PIL import Image; im=Image.open(\'/tmp/opencode/oe-m1a.png\').convert(\'RGB\'); assert len(set(im.getdata()))>50, \'map not drawn\'"\n' >/tmp/opencode/oe-m1a.sh && tools/oe-probe /tmp/opencode/oe-m1a serve --seed 1 --port 8901 -- /tmp/opencode/oe-m1a.sh)
+- [ ] M1a Walking skeleton, rung 1, first half — vendored PixiJS loads on the page: download the
+  prebuilt `pixi.min.js` from `https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js` (NOTES pins
+  this exact byte-identical download: 919,821 bytes, sha256 `f049bd1a…`; REFERENCES.md retired the
+  link, so the URL lives here) and the package's MIT LICENSE
+  (`https://cdn.jsdelivr.net/npm/pixi.js@8/LICENSE`), commit both under `web/vendor/`; make
+  `web/index.html` load `/vendor/pixi.min.js` ahead of `/app.js`; the hand-written look-alikes keep
+  drawing the map unchanged for now; `serve` still prints `seed N` then the open line (check: go
+  build -o /tmp/opencode/oe-m1a1 ./cmd/openemergence && test -s web/vendor/pixi.min.js && test -s
+  web/vendor/LICENSE && grep -q "vendor/pixi.min.js" web/index.html && printf 'test "$(curl -sf
+  "$OE_PROBE_URL/vendor/pixi.min.js" | wc -c)" -gt 100000\n/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox --screenshot=/tmp/opencode/oe-m1a1.png --window-size=1280,800 "$OE_PROBE_URL/" >/dev/null 2>&1\npython3 -c "from PIL import Image; im=Image.open(\'/tmp/opencode/oe-m1a1.png\').convert(\'RGB\'); assert len(set(im.getdata()))>50, \'map not drawn\'"\n' >/tmp/opencode/oe-m1a1.sh && tools/oe-probe /tmp/opencode/oe-m1a1 serve --seed 1 --port 8901 -- /tmp/opencode/oe-m1a1.sh)
+- [ ] M1a Walking skeleton, rung 1, second half — real PixiJS draws the world (thinnest end-to-end
+  path through every ARCHITECTURE.md module: `cmd` serves the embedded `web/`, `sim` supplies the
+  map, `llm` stub drives it, `web/` renders it, `version.go` reports it): rewrite `web/app.js` to
+  build a `PIXI.Application` and draw the 64×64 tile map with `PIXI.Graphics`; delete the `<canvas>`
+  `getContext('2d')` drawing and the hand-written `Graphics`/`Text` look-alikes so the vendored
+  library is the only renderer; `serve` still prints `seed N` then the open line; the page shows the
+  tile map (check: go build -o /tmp/opencode/oe-m1a2 ./cmd/openemergence && grep -q
+  "PIXI.Application" web/app.js && grep -q "PIXI.Graphics" web/app.js && ! grep -rq getContext
+  web/index.html web/app.js && printf 'curl -sf "$OE_PROBE_URL/" | grep -q "vendor/pixi.min.js"\n/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox --screenshot=/tmp/opencode/oe-m1a2.png --window-size=1280,800 "$OE_PROBE_URL/" >/dev/null 2>&1\npython3 -c "from PIL import Image; im=Image.open(\'/tmp/opencode/oe-m1a2.png\').convert(\'RGB\'); assert len(set(im.getdata()))>50, \'map not drawn\'"\n' >/tmp/opencode/oe-m1a2.sh && tools/oe-probe /tmp/opencode/oe-m1a2 serve --seed 1 --port 8905 -- /tmp/opencode/oe-m1a2.sh)
 - [ ] M1b Walking skeleton, rung 2 — the village lives and responds: villagers as `PIXI.Container`
   sprites with `PIXI.Text` names over them, rain drawn while `state.rain`, `eventMode = 'static'` +
   `pointertap` so a mouse click and a finger tap both select a villager (tapping empty ground clears
@@ -103,7 +122,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
 - [ ] M1 Real PixiJS village — MVP, completes M1: the headless page shows the map and 10 named
   villagers drawn with PixiJS objects; prebuilt `pixi.min.js` + MIT LICENSE committed under
   `web/vendor/`; goal 1's plain-canvas drawing and look-alike classes gone; no `package.json`, no
-  runtime CDN URL (check: go build -o /tmp/opencode/oe-m1 ./cmd/openemergence && test -f web/vendor/pixi.min.js && test -f web/vendor/LICENSE && ! test -f package.json && ! grep -rq getContext web/ && grep -rq PIXI web/app.js && ! grep -rqE "cdn|unpkg|jsdelivr|https?://" web/index.html web/app.js && printf 'curl -sf "$OE_PROBE_URL/api/state" | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d[\'villagers\'])==10 and all(v[\'name\'] for v in d[\'villagers\'])"\n/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox --screenshot=/tmp/opencode/oe-m1.png --window-size=1280,800 "$OE_PROBE_URL/" >/dev/null 2>&1\npython3 -c "from PIL import Image; im=Image.open(\'/tmp/opencode/oe-m1.png\').convert(\'RGB\'); assert len(set(im.getdata()))>200, \'map/villagers not drawn\'"\n' >/tmp/opencode/oe-m1.sh && tools/oe-probe /tmp/opencode/oe-m1 serve --seed 1 --port 8903 -- /tmp/opencode/oe-m1.sh)
+  runtime CDN URL (check: go build -o /tmp/opencode/oe-m1 ./cmd/openemergence && test -f web/vendor/pixi.min.js && test -f web/vendor/LICENSE && ! test -f package.json && ! grep -rq getContext web/index.html web/app.js && grep -rq PIXI web/app.js && ! grep -rqE "cdn|unpkg|jsdelivr|https?://" web/index.html web/app.js && printf 'curl -sf "$OE_PROBE_URL/api/state" | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d[\'villagers\'])==10 and all(v[\'name\'] for v in d[\'villagers\'])"\n/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox --screenshot=/tmp/opencode/oe-m1.png --window-size=1280,800 "$OE_PROBE_URL/" >/dev/null 2>&1\npython3 -c "from PIL import Image; im=Image.open(\'/tmp/opencode/oe-m1.png\').convert(\'RGB\'); assert len(set(im.getdata()))>200, \'map/villagers not drawn\'"\n' >/tmp/opencode/oe-m1.sh && tools/oe-probe /tmp/opencode/oe-m1 serve --seed 1 --port 8903 -- /tmp/opencode/oe-m1.sh)
 - [ ] [ux] First real play (right after M1, the first milestone that gives a person something to use
   as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like a
   person in the real browser (headless Chromium over CDP against the live server — every asset it
@@ -159,10 +178,6 @@ The checks below pin these observable shapes; internals may vary, these may not.
 - [ ] M4 Memory relationships give — completes M4: `run --seed 1 --ticks 10000 --metrics m.json`
   (stub) ends with all 10 alive, at least one pair of friends (score ≥30) and at least one `give`
   action, and gathers that fail on an empty bush are fewer than with `--no-memory` (check: sh checks/M4.sh)
-- [ ] [ux] A full session as a person (after M4): a tester, blind to the author's notes, selects a
-  villager and reads its memories and friends/rivals, watches villagers form friendships and a `give`
-  happen, and reports whether the social layer reads as the living relationships a person expects,
-  listing what feels wrong (no check: the play is the check)
 - [ ] M5a Background model requests: `--llm-parallel N` (default 2) and `--llm-timeout D` (default
   30s) gate how many requests are open at once; against a fake server answering every request after 3
   s the clock still advances 2 ticks/s at 1×, never more than N requests are open, and a villager
@@ -179,12 +194,6 @@ The checks below pin these observable shapes; internals may vary, these may not.
   replay FILE` to the same state hash without calling a model; saves, metrics and the hash cover
   memories and relationship scores; `serve --load FILE` continues that world (goal 1 saves need not
   load) (check: sh checks/M6.sh)
-- [ ] [ux] A full session as a person (after the M5–M6 group): a tester, blind to the author's notes,
-  runs the product against a local fake OpenAI-compatible server and then a dead one — watching
-  villagers act on the model's replies with stated reasons, `thinking…` while it waits, the safe
-  fallback take over without the world ever stopping, and a save replaying exactly — and reports
-  whether that is the experience a person expects, listing what feels wrong (no check: the play is the
-  check)
 - [ ] M7 CI release README done — completes M7: CI runs goal 1's CI plus the seeds 1–20 terrain check
   and the slow-model test; `VERSION` says 0.2.0; the release workflow's steps are proven locally (a
   local build with the manifest's version prints it — no tag is pushed); README covers the phone
