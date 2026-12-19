@@ -155,12 +155,14 @@ type FieldTile struct {
 // Ripe reports whether the tile holds a ripe crop.
 func (f FieldTile) Ripe() bool { return f.Planted && f.Growth >= CropRipeTicks }
 
-// Event is one feed line: a villager's decision at a tick.
+// Event is one feed line: a villager's decision at a tick. Source carries
+// where the decision came from (M5b: the feed marks it — GOAL.md L10).
 type Event struct {
 	Tick     int
 	Villager string
 	Action   string
 	Reason   string
+	Source   string
 }
 
 // ActionNames are the nine actions a villager can take (GOAL.md goal-2

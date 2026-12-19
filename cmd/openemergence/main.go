@@ -84,7 +84,8 @@ func run(args []string) int {
 
 	fmt.Printf("seed %d\n", *seed)
 	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
-		fmt.Printf("%s: %s (%s)\n", ev.Villager, ev.Action, ev.Reason)
+		// GOAL.md L10: the feed marks where each decision came from.
+		fmt.Printf("%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 	})
 	fmt.Printf("survivors: %d\n", w.Survivors())
 	fmt.Printf("state: %016x\n", w.StateHash())
@@ -152,6 +153,13 @@ func serve(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
+	// M5b (GOAL.md L10): while a villager waits its model reply the panel
+	// says `thinking…` — track the HTTP client's in-flight asks (the stub
+	// never waits).
+	tracker := newAskTracker()
+	if _, ok := brain.(*llm.HTTPClient); ok {
+		brain = trackedBrain(brain, tracker)
+	}
 	w.SetBrain(brain)
 
 	fmt.Printf("seed %d\n", w.Seed())
@@ -165,7 +173,7 @@ func serve(args []string) int {
 	defer stop()
 	go stepWorldPaced(mu, w, 500*time.Millisecond, ctx.Done(), ctrl)
 
-	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerLocked(w, mu, ctrl, savePath)}
+	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerLocked(w, mu, ctrl, savePath, tracker)}
 	go func() {
 		<-ctx.Done() // Ctrl+C / SIGTERM stops the server
 		shCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

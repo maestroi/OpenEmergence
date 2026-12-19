@@ -41,7 +41,7 @@ func TestPacedHandlerAdvances(t *testing.T) {
 	stop := make(chan struct{})
 	defer close(stop)
 	go stepWorld(mu, w, 10*time.Millisecond, stop)
-	srv := httptest.NewServer(newHandlerLocked(w, mu, &paceCtrl{speed: 1}, ""))
+	srv := httptest.NewServer(newHandlerLocked(w, mu, &paceCtrl{speed: 1}, "", nil))
 	defer srv.Close()
 	a := stateTick(t, srv.URL)
 	time.Sleep(120 * time.Millisecond)

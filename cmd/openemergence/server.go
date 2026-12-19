@@ -14,13 +14,14 @@ import (
 	"time"
 
 	"openemergence"
+	"openemergence/internal/llm"
 	"openemergence/internal/sim"
 )
 
 // newHandler serves the embedded page and /api/state over w. World access is
 // unguarded (tests, single-threaded use); serve uses newHandlerLocked.
 func newHandler(w *sim.World) http.Handler {
-	return newHandlerLocked(w, nil, &paceCtrl{speed: 1}, "")
+	return newHandlerLocked(w, nil, &paceCtrl{speed: 1}, "", nil)
 }
 
 // paceCtrl carries the page's Pause/Play/Speed controls (GOAL.md L7) to the
@@ -52,8 +53,9 @@ func (c *paceCtrl) setSpeed(s int) {
 
 // newHandlerLocked guards world reads with mu when non-nil, so the pacing
 // loop in serve can step the world between requests without a torn read.
-// savePath is where POST /api/save writes ("" → defaultSavePath).
-func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath string) http.Handler {
+// savePath is where POST /api/save writes ("" → defaultSavePath). tracker
+// (M5b) reports which villagers have a model reply in flight (nil: none).
+func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath string, tracker *askTracker) http.Handler {
 	web, err := fs.Sub(openemergence.Web, "web")
 	if err != nil {
 		panic(err)
@@ -66,7 +68,7 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			defer mu.Unlock()
 		}
 		rw.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(rw).Encode(stateOf(w))
+		json.NewEncoder(rw).Encode(stateOf(w, tracker))
 	})
 	// Page controls (GOAL.md L7, PLAN contract): pause the world, resume it,
 	// or pick its speed. The speed body may be JSON {"speed":N}, a form field
@@ -234,6 +236,7 @@ type villagerJSON struct {
 	Health    int            `json:"health"`
 	Carry     int            `json:"carry"`
 	Action    string         `json:"action"`
+	Thinking  bool           `json:"thinking"` // M5b: waiting a model reply — the panel says `thinking…` (GOAL.md L10)
 	Last      []any          `json:"last"`
 	Memories  []memoryJSON   `json:"memories"`  // M4a: newest first, ≤20 (GOAL.md L9)
 	Relations []relationJSON `json:"relations"` // M4b: friends/rivals with scores (GOAL.md L9, PLAN contract)
@@ -283,7 +286,7 @@ type stateJSON struct {
 	Feed      []string       `json:"feed"`
 }
 
-func stateOf(w *sim.World) stateJSON {
+func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	tick := w.CurrentTick()
 	minutes := (tick % sim.DayTicks) * 10
 	st := stateJSON{
@@ -313,15 +316,16 @@ func stateOf(w *sim.World) stateJSON {
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 			Carry: v.Carry, Action: v.Action, Last: last,
+			Thinking:  tracker != nil && tracker.waiting(v.Name),
 			Memories:  memoriesOf(w, i),
 			Relations: relationsOf(w, i),
 		})
 	}
 	for _, e := range w.Feed() {
-		// GOAL.md L7: the feed shows the latest decisions with their
-		// reasons — "Mira: gather berries (hungry)" lines, the same
-		// shape the headless run prints.
-		st.Feed = append(st.Feed, fmt.Sprintf("%s: %s (%s)", e.Villager, e.Action, e.Reason))
+		// GOAL.md L7/L10: the feed shows the latest decisions with their
+		// reasons and where each came from — "Mira: gather berries (hungry)
+		// (stub)" lines, the same shape the headless run prints.
+		st.Feed = append(st.Feed, fmt.Sprintf("%s: %s (%s)%s", e.Villager, e.Action, e.Reason, llm.SourceMark(e.Source, e.Reason)))
 	}
 	return st
 }

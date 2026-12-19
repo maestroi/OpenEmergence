@@ -29,7 +29,9 @@ function needBar(value) {
 function renderSel(s) {
   const v = selected === null ? null : (s.villagers || []).find(x => x.id === selected);
   if (!v) { selEl.textContent = ''; return; }
-  const lines = [v.name + ': ' + v.action + ' — carry ' + v.carry];
+  // M5b (GOAL.md L10): while the villager waits its model reply the panel
+  // says `thinking…`; the action it keeps doing is the sim's business.
+  const lines = [v.name + ': ' + (v.thinking ? 'thinking…' : v.action) + ' — carry ' + v.carry];
   lines.push('Hunger ' + needBar(v.hunger));
   lines.push('Energy ' + needBar(v.energy));
   lines.push('Health ' + needBar(v.health));

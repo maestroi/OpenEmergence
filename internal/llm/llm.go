@@ -320,24 +320,31 @@ func userPrompt(v sim.VillagerView) string {
 	return b.String()
 }
 
-// responseFormat constrains the reply to the decision JSON schema
-// (GOAL.md L28; llama-server supports schema-constrained JSON, per
-// REFERENCES.md).
+// responseFormat constrains the reply to a JSON object (GOAL.md L46,
+// measured 2026-12-19 against an OpenAI-compatible server running Qwen 35B:
+// it ignored goal 1's json_schema form and replied in prose, but it followed
+// json_object — the reply's fields and the allowed actions are described in
+// the system message instead of a schema).
 func responseFormat() map[string]any {
-	return map[string]any{
-		"type": "json_schema",
-		"json_schema": map[string]any{
-			"name": "decision",
-			"schema": map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"action": map[string]any{"type": "string", "enum": sim.ActionNames},
-					"target": map[string]any{"type": "string"},
-					"say":    map[string]any{"type": "string"},
-					"reason": map[string]any{"type": "string"},
-				},
-				"required": []string{"action", "target", "say", "reason"},
-			},
-		},
+	return map[string]any{"type": "json_object"}
+}
+
+// SourceMark renders a decision's source as the feed's trailing mark
+// (GOAL.md L10: `Mira: eat — hunger 75, eating a berry (model)`, `(stub)`,
+// `(fallback: timeout)`). The fallback mark names the one failure GOAL.md
+// names — a request timeout, whose client-deadline error says so; any other
+// failure is just `(fallback)`. An unknown source marks nothing.
+func SourceMark(source, reason string) string {
+	switch source {
+	case "model":
+		return " (model)"
+	case "stub":
+		return " (stub)"
+	case "fallback":
+		if strings.Contains(reason, "deadline") || strings.Contains(reason, "timeout") {
+			return " (fallback: timeout)"
+		}
+		return " (fallback)"
 	}
+	return ""
 }

@@ -194,7 +194,7 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 		if !applied && d.Action == "gather" {
 			reason += w.gatherRefusal(i)
 		}
-		ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: reason}
+		ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: reason, Source: d.Source}
 		w.feed = append(w.feed, ev)
 		if len(w.feed) > 50 {
 			w.feed = w.feed[len(w.feed)-50:]
