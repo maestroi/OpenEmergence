@@ -1,17 +1,23 @@
 # DIRECTION — OpenEmergence
 
-**Focus:** M5a Rain (next unchecked item): farm field + rain in `internal/sim` (wiki/Map render:
-no field exists yet), `--rain-at`/`/api/rain`/Rain button, crops 144 vs 288 ticks — the item's
-check proves it; then M5b save/load; M5 closes with `sh checks/M5.sh`.
+**Focus:** M5b Save and load (next unchecked item): Save button + `POST /api/save`,
+`serve --load FILE` continuing the saved world, `run --save FILE` — the item's own check
+proves it (serve → save → file with seed/tick → `--load` continues). Then M5 closes with
+`sh checks/M5.sh`: its remaining red is outcome 3 — the stub must plant/harvest so the
+`--rain-at 0` run harvests more than the dry run (wiki/Rain and field: engine actions and
+the 16-tile field are ready, the stub never plants yet); M5's item text already says this,
+so no plan edit.
 
 **Parked:** M6 replay, M7 model (fake HTTP only), M8/[devops]/M9 (local proofs, no tag/merge).
 No new tool items (oe-probe/oe-mapshot do the jobs) and no new fix:/re-verify:/[ux] items while
-the two unchecked `[ux]` plays exist.
+the two unchecked `[ux]` plays exist — the weak M7a/[devops] gates stay deferred per the ruling
+below.
 
-**Watch:** 15 recorded checks + verify.sh green; the cycle's one reopen (M3b drawMap never called)
-stays caught by oe-mapshot — render claims stay there. New: two plan checks pass before their
-milestones (M7a's go test, [devops]'s CHANGELOG grep) — weak, noted in CHECKS.md, strengthening
-deferred per the one-fix rule.
+**Watch:** steady green cycle — fix spawn-sleep, M4a, M4, M5a all green with QA passes;
+verify.sh re-run once this review → `verify: OK`; M2/M3/M4 yardsticks re-pass after M5a's
+field carve. No area failing repeatedly. Bookkeeping only: root `./openemergence` is a stale
+pre-M5a binary (gitignored; every check builds its own) and `--help` is an unknown command —
+a docs note for M8.
 
 **Rulings:**
 
@@ -54,3 +60,13 @@ deferred per the one-fix rule.
 - **M5a builds the farm field (2026-12-19 review 2):** wiki/Map render verified the sim has no
   field/plant/harvest today, and M5's rain-vs-dry comparison needs it — M5a's item text already
   says "field crops ripen", so no plan edit; sessions read wiki/Map render before starting M5a.
+- **No plan edit this review (2026-12-19 review 3):** all 18 recorded checks pass and verify.sh was
+  re-run once → `verify: OK`; no failing or blocked item, ladder dependency order holds, and the
+  never-run plan checks (M2b/M2c/M3a archived, fix-sleep/M4a green, M5a's item check recorded in
+  MILESTONE-MET with QA verbatim exit 0) need no re-run. M5a is `- [x]` (loop archive a74c8b1);
+  next unchecked item is M5b.
+- **M5's remaining work is the stub's plant/harvest (2026-12-19 review 3):** wiki/Rain and field
+  verified the sim's plant/harvest actions and field are ready and the stub never plants — that
+  wiring is what makes checks/M5.sh's outcome-3 comparison (`--rain-at 0` harvests > dry)
+  possible; M5's item text and check already name it, so no plan edit, and M5b stays above it
+  because M5's item includes the Save/--load round trip.
