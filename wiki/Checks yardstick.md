@@ -66,4 +66,19 @@
   and CHECKS.md retires that entry "superseded by M2 yardstick script", so
   the rung runs M2 green — contradiction handled per the regression rule,
   NOTES.md records it.
+- Goal-3 yardsticks (2026-12-19, PLAN `[checks]` item): `checks/G3M1.sh`…
+  `G3M8.sh`, one per goal-3 ACCEPTANCE milestone; reports
+  `.git/openloop-evidence/G3M<m>.txt`, artifacts /tmp/opencode, serve jobs via
+  `tools/oe-probe`, page geometry via playwright-core (390×844), fake python
+  OpenAI servers only (ports 8961-8969, 8981-8992). Each pins GOAL/ACCEPTANCE
+  reference values (≤80 asks/game day, `/props` total_slots 8 cap, max_tokens
+  300/600, share thresholds 70%/90%, 3 game days, <1 MB autosaves,
+  `window.__nameBoxes` non-overlap), never this program's own output; unit
+  gates use the literal-name `^--- PASS` pattern (TestPlanSteps,
+  TestAskRules, TestRoutineRules, TestRequestFields, TestPlanSurface,
+  TestSlotsLine, TestNoPropsSlots, TestModelPanel, TestAutoPace, TestAutoTune,
+  TestAutosaveResume). **verified** all 8 red on the pre-goal-3 tree for their
+  missing feature (FAIL lines in NOTES.md 2026-12-19); goal-2's `M1..M8.sh` +
+  `donegate.sh` untouched and green. CHECKS.md documents them as prose (red
+  yardsticks are not gate bullets until they close).
 - Related: [[Walking skeleton]], [[Serve probe]].

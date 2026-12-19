@@ -27,6 +27,24 @@ reference values (terrain rule tests, save-contract keys, source marks,
 manifest version), never against this program's own output. Each was seen to
 fail on the current tree for its milestone's missing feature.
 
+Goal-3 yardsticks (PLAN.md `[checks]` ruling, 2026-12-19):
+`checks/G3M1.sh`…`checks/G3M8.sh`, one per goal-3 ACCEPTANCE milestone —
+headless, fake OpenAI-compatible servers only (never a real model),
+`tools/oe-probe` for serve jobs, playwright for page geometry, artifacts under
+`/tmp/opencode`, reports to `.git/openloop-evidence/G3M<m>.txt` (goal 2's
+`M<m>.txt` evidence untouched). All 8 are **red on the pre-goal-3 tree** and
+gate their milestones; each asserts GOAL/ACCEPTANCE reference values (≤80 asks
+per game day, 8-slot `/props` cap, `max_tokens` 300/600, share thresholds,
+3 game days, <1 MB autosaves, 390×844 name boxes). Seen to fail on the current
+tree: G3M1 `FAIL: metrics lack asks:{decision,plan,total,per_day}`; G3M2
+`TestPlanSurface missing`; G3M3 `TestRequestFields missing`; G3M4
+`TestModelPanel missing`; G3M5 `villagers starved against the careless model`;
+G3M6 `TestAutoPace missing`; G3M7 `TestAutosaveResume missing`; G3M8
+`ci.yml lacks the outcome gate TestPlanSteps` (NOTES.md records the runs).
+Goal 2's `checks/M1..M8.sh` + `donegate.sh` stay green and untouched
+(ACCEPTANCE: "goal 3 must keep passing them"); nothing tests PLAN.md or the
+loop's own files.
+
 - **M1 yardstick script** (M1): `sh checks/M1.sh` (exit 0 = pass. Vendored `web/vendor/pixi.min.js` + MIT LICENSE, no `package.json`, no `getContext`/CDN URL in the hand-written `web/index.html`/`web/app.js`, `PIXI.Application/Graphics/Text/Container` in `app.js`; `serve --seed 1` prints `seed 1` + the open line, `/api/state` carries 10 named villagers; headless-Chrome census counts grass/tree/water tile pixels — a colour count alone cannot see the map; SIGTERM closes the port)
 - **M2 yardstick script** (M2): `sh checks/M2.sh` (exit 0 = pass — M2 closed, green on this tree 2026-12-19. `viewport` meta; playwright-core at 390×844: no horizontal scroll, every button ≥44 CSS px, map fills the width, order map/controls/selected/feed, touch tap selects a villager and empty-ground tap clears; at 1280×800 map-left/panel-right. Seen to fail on the pre-M2 tree: `tap on Mira did not select it (sel: "")` — the full-viewport canvas put the tap math off-tile. ci.yml re-runs it wherever the playwright machinery exists)
 - **M3 yardstick script** (M3): `sh checks/M3.sh` (exit 0 = pass — M3 closed, green on this tree 2026-12-19. `go test ./internal/sim -run Terrain -v` must PASS TestTerrainLakes/River/NoLoneWater/Forests/Bushes/Reachable (GOAL "Terrain" rules, seeds 1–20 — a missing test is a FAIL, `go test` alone would exit 0 on none); `run --ticks 0 --metrics` reports terrain counts (`terrain:{grass,tree,water}`); served map census shows water/forest tile pixels — seen: water 28080, tree 31968. Seen to fail on the pre-M3 tree: `FAIL: go test Terrain: TestTerrainLakes missing or not passing` (HEAD worktree run). ci.yml re-runs it wherever the chrome-headless-shell/PIL machinery exists)
