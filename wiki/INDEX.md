@@ -9,3 +9,4 @@
 - [[Map render]] — M3b, app.js Graphics/Text helpers, tiles, bushes, villager circles, smooth motion, no farm field in sim
 - [[M3 MVP panel]] — M3, side panel day/time, Pause/Play, speed 1×/4×/16×, paceCtrl, /api/pause /api/play /api/speed, oe-mapshot --click/--select
 - [[Spawn night sleep]] — spawn 00:00 night, tick-1 ask event, need re-arm (hunger ≥ 70 / energy < 20 while awake+idle), one-shot edges strand villagers, M2 seed-1 survival
+- [[Event feed and selection]] — M4a, feed strings Name: action (reason), last[] from sim Recent(i), canvas click selection, oe-mapshot --clickat

@@ -199,13 +199,6 @@ type bushJSON struct {
 	Berries int `json:"berries"`
 }
 
-type feedJSON struct {
-	Tick     int    `json:"tick"`
-	Villager string `json:"villager"`
-	Action   string `json:"action"`
-	Reason   string `json:"reason"`
-}
-
 type stateJSON struct {
 	Seed      int64          `json:"seed"`
 	Tick      int            `json:"tick"`
@@ -215,7 +208,7 @@ type stateJSON struct {
 	Tiles     []int          `json:"tiles"`
 	Bushes    []bushJSON     `json:"bushes"`
 	Villagers []villagerJSON `json:"villagers"`
-	Feed      []feedJSON     `json:"feed"`
+	Feed      []string       `json:"feed"`
 }
 
 func stateOf(w *sim.World) stateJSON {
@@ -227,20 +220,30 @@ func stateOf(w *sim.World) stateJSON {
 		Day:   tick / sim.DayTicks,
 		Time:  fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
 		Tiles: w.Tiles(),
-		Feed:  []feedJSON{},
+		Feed:  []string{},
 	}
 	for _, b := range w.Bushes() {
 		st.Bushes = append(st.Bushes, bushJSON{X: b.X, Y: b.Y, Berries: b.Berries})
 	}
-	for _, v := range w.Villagers() {
+	for i, v := range w.Villagers() {
+		last := []any{}
+		for _, r := range w.Recent(i) {
+			last = append(last, map[string]any{
+				"tick": r.Tick, "action": r.Action, "target": r.Target,
+				"say": r.Say, "reason": r.Reason,
+			})
+		}
 		st.Villagers = append(st.Villagers, villagerJSON{
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
-			Carry: v.Carry, Action: v.Action, Last: []any{},
+			Carry: v.Carry, Action: v.Action, Last: last,
 		})
 	}
 	for _, e := range w.Feed() {
-		st.Feed = append(st.Feed, feedJSON{Tick: e.Tick, Villager: e.Villager, Action: e.Action, Reason: e.Reason})
+		// GOAL.md L7: the feed shows the latest decisions with their
+		// reasons — "Mira: gather berries (hungry)" lines, the same
+		// shape the headless run prints.
+		st.Feed = append(st.Feed, fmt.Sprintf("%s: %s (%s)", e.Villager, e.Action, e.Reason))
 	}
 	return st
 }

@@ -4,6 +4,7 @@
 // and control posts it issued. Driver options fire page events after the
 // first poll resolves:
 //   --click <id>         fire the recorded 'click' handler of element <id>
+//   --clickat <id> <x> <y>  fire <id>'s click handler with offsetX/offsetY
 //   --select <id> <val>  set <id>'s value and fire its 'change' handler
 // The summary adds "texts" (id -> textContent, non-empty) and "posts"
 // (every non-/api/state fetch: url, method, body). LESSONS.md: greps can't
@@ -20,6 +21,7 @@ const pos = [];
 const acts = []; // {kind:'click',id} | {kind:'select',id,value}
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--click') { acts.push({ kind: 'click', id: args[++i] }); continue; }
+  if (args[i] === '--clickat') { acts.push({ kind: 'clickat', id: args[++i], x: Number(args[++i]), y: Number(args[++i]) }); continue; }
   if (args[i] === '--select') { acts.push({ kind: 'select', id: args[++i], value: args[++i] }); continue; }
   pos.push(args[i]);
 }
@@ -87,13 +89,14 @@ vm.runInContext(fs.readFileSync(appPath, 'utf8'), sandbox, { filename: appPath }
   await new Promise(r => setImmediate(r));
   for (const a of acts) {
     const el = els[a.id];
-    const cb = handlers[a.id + ':' + (a.kind === 'click' ? 'click' : 'change')];
+    const cb = handlers[a.id + ':' + (a.kind === 'select' ? 'change' : 'click')];
     if (!el || !cb) {
-      console.error('no #' + a.id + (a.kind === 'click' ? ' click' : ' change') + ' handler');
+      console.error('no #' + a.id + (a.kind === 'select' ? ' change' : ' click') + ' handler');
       process.exit(1);
     }
     if (a.kind === 'select') el.value = a.value;
-    cb({});
+    if (a.kind === 'clickat') cb({ offsetX: a.x, offsetY: a.y });
+    else cb({});
     await new Promise(r => setImmediate(r)); // let the handler's fetch resolve
   }
   for (let f = 0; f < 3; f++) { // pump 3 frames so lerped villagers draw too

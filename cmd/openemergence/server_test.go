@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -65,9 +66,13 @@ func TestIndexServedAtRoot(t *testing.T) {
 	if resp.StatusCode != 200 {
 		t.Fatalf("GET /: want 200, got %d", resp.StatusCode)
 	}
-	buf := make([]byte, 4096)
-	n, _ := resp.Body.Read(buf)
-	if !strings.Contains(strings.ToLower(string(buf[:n])), "<canvas") {
+	// Read the whole body: a single Read can return a partial buffer, and
+	// the page grew past one chunk when M4a added the feed/selection panel.
+	buf, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.ToLower(string(buf)), "<canvas") {
 		t.Fatal("index page must contain a <canvas> for villager dots")
 	}
 }

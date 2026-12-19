@@ -20,7 +20,36 @@ const g = new Graphics(ctx), text = new Text(ctx);
 const clock = document.getElementById('clock');
 const pauseBtn = document.getElementById('pause');
 const speedSel = document.getElementById('speed');
+// M4a (GOAL.md L7-8): the event feed of latest decisions with reasons, and
+// the selected villager's name, current action and carry.
+const feedEl = document.getElementById('feed');
+const selEl = document.getElementById('sel');
+let selected = null; // selected villager id, kept across polls
 let paused = false;
+
+function renderFeed(s) {
+  feedEl.textContent = (s.feed || []).slice(-8).join('\n');
+}
+
+function renderSel(s) {
+  const v = selected === null ? null : (s.villagers || []).find(x => x.id === selected);
+  selEl.textContent = v ? (v.name + ': ' + v.action + ' — carry ' + v.carry) : '';
+}
+
+// Clicking a villager selects it (GOAL.md L8): the nearest villager whose
+// tile centre lies within 1.5 tiles of the click point.
+cv.addEventListener('click', ev => {
+  if (!state) return;
+  const ox = ev.offsetX || 0, oy = ev.offsetY || 0;
+  let best = null, bd = TILE * 1.5 * (TILE * 1.5);
+  state.villagers.forEach(v => {
+    const dx = v.x * TILE + TILE / 2 - ox, dy = v.y * TILE + TILE / 2 - oy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < bd) { bd = d2; best = v; }
+  });
+  selected = best ? best.id : null;
+  renderSel(state);
+});
 
 pauseBtn.addEventListener('click', () => {
   fetch(paused ? '/api/play' : '/api/pause', { method: 'POST' }).then(() => {
@@ -69,6 +98,8 @@ function poll() {
   fetch('/api/state').then(r => r.json()).then(s => {
     state = s;
     clock.textContent = 'Day ' + s.day + ' — ' + s.time; // GOAL.md L7: day + time of day
+    renderFeed(s); // GOAL.md L7: event feed of latest decisions with reasons
+    renderSel(s);  // selection follows the villager across polls
     drawMap(s); // paint the static map layer (QA: it was defined, never called)
     s.villagers.forEach(v => {
       const a = anim.get(v.id);

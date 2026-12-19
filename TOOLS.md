@@ -41,9 +41,11 @@
   port to close, and exits 0 only when the assertions exit 0 (usage errors exit 2).
   Example: `tools/oe-probe ./openemergence serve --seed 1 --port 8940 -- my-check.sh`
   where `my-check.sh` may `curl -sf "$OE_PROBE_URL/api/state"` and read `"$OE_PROBE_LOG"`.
-- `tools/oe-mapshot <app.js> <state.json> [--click <id>] [--select <id> <value>]` — runs a page
+- `tools/oe-mapshot <app.js> <state.json> [--click <id>] [--clickat <id> <x> <y>] [--select <id> <value>]` — runs a page
   script headlessly (node `vm` + recording DOM shim, fixed `/api/state`, 3 pumped rAF frames) and
   prints a JSON draw-op summary `{rects, arcs, fillTexts, drawImages, clears}` plus `texts`
   (id→textContent) and `posts` (every non-`/api/state` fetch); the driver args fire the page's
-  recorded click/change handlers. The headless proxy LESSONS.md demands for render claims
-  ("greps can't see rendering"). Used by `TestM3BAppJSDrawsMapHeadless` and `TestM3PanelHeadless`.
+  recorded click/change handlers (`--clickat` passes `offsetX/offsetY` — used to click-select a
+  villager on the canvas). The headless proxy LESSONS.md demands for render claims
+  ("greps can't see rendering"). Used by `TestM3BAppJSDrawsMapHeadless`, `TestM3PanelHeadless` and
+  `TestM4aPanelFeedAndSelectHeadless`.

@@ -62,6 +62,17 @@ type Brain interface {
 	Decide(v VillagerView) (Decision, error)
 }
 
+// RecentDecision is one decided action kept in the villager's history for
+// the panel's last-decisions list (GOAL.md L8: its last 10 decisions with
+// the reason it gave).
+type RecentDecision struct {
+	Tick   int
+	Action string
+	Target string
+	Say    string
+	Reason string
+}
+
 type Villager struct {
 	ID       int
 	Name     string
@@ -74,6 +85,7 @@ type Villager struct {
 	Dead     bool
 	Sleeping bool
 	path     [][2]int
+	recent   []RecentDecision // last decisions, oldest first, capped at 10
 }
 
 // Bush is one berry bush on the map (GOAL.md L25).
@@ -182,6 +194,14 @@ func (w *World) Bushes() []Bush {
 func (w *World) Feed() []Event {
 	out := make([]Event, len(w.feed))
 	copy(out, w.feed)
+	return out
+}
+
+// Recent returns villager i's last decisions, oldest first, capped at 10
+// (GOAL.md L8: the panel shows the last 10 decisions with their reasons).
+func (w *World) Recent(i int) []RecentDecision {
+	out := make([]RecentDecision, len(w.villagers[i].recent))
+	copy(out, w.villagers[i].recent)
 	return out
 }
 

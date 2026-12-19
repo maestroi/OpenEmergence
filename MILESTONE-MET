@@ -1,6 +1,7 @@
-fix: villagers sleep through the night the world spawns in
-$ go test ./internal/llm -run 'TestSpawnNight|TestNeedState' -count=1
-ok  	openemergence/internal/llm	0.009s
-$ <PLAN L116 item check verbatim>  (serve --seed 42, sample at 00:40)
-time: "time":"00:40"  sleep lines: 20  energies: [88]   item check exit: 0
-(old engine, same check: exit 1 — 0 sleep lines, energies [76])
+M4a Event feed and selection — met.
+$ go test ./cmd/openemergence -run 'TestM4aFeedStringsCarryReason|TestM4aLastDecisionsCarryReason|TestM4aPanelFeedAndSelectHeadless' -count=1
+--- PASS: TestM4aFeedStringsCarryReason (0.00s)
+--- PASS: TestM4aLastDecisionsCarryReason (0.00s)
+--- PASS: TestM4aPanelFeedAndSelectHeadless (0.03s)
+ok  	openemergence/cmd/openemergence	0.035s
+Item check (PLAN M4a, serve --seed 1 port 8905) → exit 0; ./verify.sh → verify: OK; checks/M2.sh, M3.sh → exit 0.

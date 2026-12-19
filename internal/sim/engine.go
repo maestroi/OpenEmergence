@@ -156,6 +156,10 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 		if len(w.feed) > 50 {
 			w.feed = w.feed[len(w.feed)-50:]
 		}
+		v.recent = append(v.recent, RecentDecision{Tick: w.tick, Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason})
+		if len(v.recent) > 10 {
+			v.recent = v.recent[len(v.recent)-10:]
+		}
 		w.dayActions[d.Action]++ // the metrics count every decided action
 		out = append(out, ev)
 		if !applied || (d.Action != "eat" && d.Action != "gather") {

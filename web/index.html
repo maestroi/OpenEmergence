@@ -10,6 +10,8 @@ canvas { display: block; margin: 8px auto; }
 #panel { margin: 8px; min-width: 170px; }
 #clock { font-size: 18px; margin: 8px 0; }
 #panel button, #panel select { font: inherit; margin: 4px 0; padding: 4px 8px; }
+#sel { margin: 8px 0; padding: 4px; background: #1c1c1c; min-height: 1.2em; }
+#feed { white-space: pre-line; font-size: 12px; margin: 8px 0; max-height: 40vh; overflow-y: auto; }
 </style>
 </head>
 <body>
@@ -23,6 +25,8 @@ canvas { display: block; margin: 8px auto; }
     <option value="4">4×</option>
     <option value="16">16×</option>
   </select>
+  <div id="sel" title="selected villager"></div>
+  <div id="feed" title="latest decisions"></div>
 </aside>
 </div>
 <script src="/app.js"></script>
