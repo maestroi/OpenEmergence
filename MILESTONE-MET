@@ -1,6 +1,5 @@
-go build -o /tmp/opencode/oe-m2a ./cmd/openemergence && /tmp/opencode/oe-m2a run --seed 1 --ticks 600 | grep -q "^survivors: 10$"
-→ exit 0 (ITEM-CHECK exit=0); first line `seed 1`, 786 feed lines `Name: action (reason)`
-  (eat 189, gather 159, move_to 139, sleep 137, idle 104, talk 58), then `survivors: 10`,
-  `state: 49bd780c1a4282d3`; same seed twice → identical state hash.
-Negative controls: old tree → `unknown command "run"` exit 1; wrong expectation
-  `grep -q "^survivors: 9$"` → exit 1. Red tests seen failing on old code first.
+tools/oe-probe /tmp/opencode/oe-probe-bin serve --seed 1 --port 8940 -- /tmp/opencode/oe-probe-ok.sh && ! tools/oe-probe /tmp/opencode/oe-probe-bin serve --seed 1 --port 8941 -- /tmp/opencode/oe-probe-bad.sh
+→ exit 0: positive probe (log `seed 1`, /api/state has villagers) passes; bad-assertion
+  probe (`seed 999` expected) exits 1, negated by `!`. Controls: `/bin/true` as BIN →
+  exit 1 ("died before the port opened"); same port probed twice → exit 0; ./verify.sh → verify: OK.
+Red first: tool missing → exit 127. Report: .git/openloop-evidence/oe-probe.txt

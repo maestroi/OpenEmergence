@@ -29,3 +29,15 @@
   - Never commit build output, binaries, saves or metrics files (.gitignore already lists common patterns;
     add Go-specific ignores like `/openemergence` and `*.json` saves when they appear).
   - GOFLAGS is empty; stdlib-only code needs no downloads, but a stray dependency would hit the proxy.
+
+## Project tools
+
+- `tools/oe-probe BIN [args...] -- ASSERTIONS.sh` — replaces the hand-rolled
+  start-serve/sleep/curl/parse job: starts BIN (stdout+stderr → a log under
+  `/tmp/opencode`), polls `--port P` (default 8080) via `/dev/tcp` until it accepts
+  connections (no guessed sleeps; fails fast if BIN dies, 10s cap), exports
+  `OE_PROBE_URL` (`http://localhost:P`), `OE_PROBE_LOG` (log path), `OE_PROBE_PID`,
+  runs ASSERTIONS.sh with `sh`, kills BIN with SIGTERM (Ctrl+C proxy), waits for the
+  port to close, and exits 0 only when the assertions exit 0 (usage errors exit 2).
+  Example: `tools/oe-probe ./openemergence serve --seed 1 --port 8940 -- my-check.sh`
+  where `my-check.sh` may `curl -sf "$OE_PROBE_URL/api/state"` and read `"$OE_PROBE_LOG"`.
