@@ -136,7 +136,9 @@ The checks below pin these observable shapes; internals may vary, these may not.
   model (deterministic replies hide it in the hash) instead of re-applying the recorded decisions;
   the work is decision-only replay (GOAL: "without calling a model") plus the yardstick's
   remaining tamper (`tick N differs` exit 1) and `--load` continuity assertions; re-add the
-  `sh checks/M6.sh` step to ci.yml when closing (devops 1/3 ruling) (check: sh checks/M6.sh)
+  `sh checks/M6.sh` step to ci.yml when closing (devops 1/3 ruling); wiki [[Save and load]]'s
+  "M6.sh → PASS" evidence line predates the request-count assertion and is superseded by this
+  recorded red — plan from the current script (check: sh checks/M6.sh)
 - [ ] M7 CI release README done — completes M7: CI runs goal 1's CI plus the seeds 1–20 terrain check
   and the slow-model test; `VERSION` says 0.2.0; the release workflow's steps are proven locally (a
   local build with the manifest's version prints it — no tag is pushed); README covers the phone
