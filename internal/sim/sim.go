@@ -83,6 +83,9 @@ type VillagerView struct {
 	AdjacentTiles []string         // the four orthogonal neighbours' kinds
 	AdjacentName  string           // an adjacent villager's name, "" when none
 	Recent        []RecentDecision // this villager's last decisions, oldest first
+	// M4a (GOAL.md "Memory"): the 8 newest memories plus every memory
+	// about the villagers next to it, newest first — what the model gets.
+	Memories []Memory
 }
 
 // Decision is what a Brain answers.
@@ -118,6 +121,7 @@ type Villager struct {
 	Sleeping    bool
 	path        [][2]int
 	recent      []RecentDecision // last decisions, oldest first, capped at 10
+	memories    []Memory         // M4a: remembered events, oldest first, capped at 20
 }
 
 // Bush is one berry bush on the map (GOAL.md L25).
@@ -297,6 +301,11 @@ func (w *World) Field() []FieldTile {
 func (w *World) Rain() {
 	w.rainUntil = w.tick + DayTicks
 	w.godLog = append(w.godLog, SaveGod{Tick: w.tick, Action: "rain"})
+	for i := range w.villagers { // M4a: everyone remembers the rain starting
+		if !w.villagers[i].Dead {
+			w.remember(i, Memory{Tick: w.tick, Kind: MemRain, Text: "rain started", BushX: -1, BushY: -1})
+		}
+	}
 }
 
 // IsRaining reports whether it is raining now.

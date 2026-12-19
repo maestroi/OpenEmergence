@@ -36,6 +36,10 @@ function renderSel(s) {
   (v.last || []).slice(-10).forEach(d => {
     lines.push('  t' + d.tick + ' ' + d.action + (d.reason ? ' (' + d.reason + ')' : ''));
   });
+  // M4a (GOAL.md L9): the selected villager's memories, newest first.
+  (v.memories || []).forEach(m => {
+    lines.push('  t' + m.tick + ' ' + m.text);
+  });
   selEl.textContent = lines.join('\n');
 }
 

@@ -2,7 +2,8 @@
 One Go module `openemergence` (go.mod at root, stdlib-only server). This describes the shipped
 0.1.0 tree as it stands: every module below exists, and the interfaces and HTTP contracts here were
 checked against the code (internal/sim exports `NewWorld`/`Tick`/`Rain`/`StateHash`/`ReplaySave`/
-`DayStats`/`TerrainCounts`/`Brain`/`Decision`/`DayStat`/`VillagerView` exactly as listed).
+`DayStats`/`TerrainCounts`/`Memories`/`Brain`/`Decision`/`DayStat`/`VillagerView`/`Memory` exactly
+as listed).
 
 ## Modules (one job each)
 - `cmd/openemergence` — CLI `serve|run|replay`: flags, save/metrics JSON I/O, HTTP server serving embedded `web/`.
@@ -30,12 +31,16 @@ func ReplaySave(doc SaveDoc) ReplayResult // M6: rebuild from seed+decisions+god
 func (w *World) DayStats() []DayStat // per-game-day metrics rows (GOAL L16)
 func (w *World) TerrainCounts() map[string]int // tile-kind counts for run --metrics (GOAL outcome 3, M3)
 type Decision struct{ Action, Target, Say, Reason string }
+type Memory struct{ Tick int; Kind, Text, Other string; BushX, BushY int } // M4a: one remembered event (GOAL.md "Memory"); Kind ∈ ate/met/talked/empty-bush/rain/received/berries-taken/death
 type DayStat struct{ Day, Population, Food int; Actions map[string]int } // metrics row per game day
 type Brain interface{ Decide(v VillagerView) (Decision, error) } // sim calls only at events
+// VillagerView.Memories (M4a) carries the 8 newest memories plus every
+// memory about the villagers next to it; World.Memories(i) lists one
+// villager's memories newest first (≤20, oldest dropped first).
 // cmd wires a Brain into sim; llm imports sim only for VillagerView; sim imports neither.
 ```
 
-`GET /api/state` JSON (cmd): `{seed, tick, day, time, rain, tiles[4096], bushes[{x,y,berries}], field[{x,y,ripe}], villagers[{id, name, x, y, hunger, energy, health, carry, action, last}], feed[]}` — `bushes` added by M3b so the page can draw berry bushes on the map (sim already exposed `Bushes()`; GOAL.md L6/L25). M5a added `field` (the 16 farm field tiles with ripeness, GOAL.md L25 — the page's existing `s.field` branch could never fire before; sim's field + `World.Rain()`/`IsRaining()` back it, GOAL.md L9) and made `rain` real (`stateOf` sets it from `IsRaining()`; `POST /api/rain` fires the god action under the world mutex). M4a reshaped two entries: `feed[]` is now strings `Name: action (reason)` (GOAL.md L7's "Mira: gather berries (hungry)" lines, the same shape the headless `run` prints — the item check requires `(`/`)` inside every entry, which object entries cannot satisfy), and `last[]` is populated from the sim's new per-villager `Recent(i)` history (`{tick, action, target, say, reason}`, capped at 10, GOAL.md L8) instead of being always empty.
+`GET /api/state` JSON (cmd): `{seed, tick, day, time, rain, tiles[4096], bushes[{x,y,berries}], field[{x,y,ripe}], villagers[{id, name, x, y, hunger, energy, health, carry, action, last}], feed[]}` — `bushes` added by M3b so the page can draw berry bushes on the map (sim already exposed `Bushes()`; GOAL.md L6/L25). M5a added `field` (the 16 farm field tiles with ripeness, GOAL.md L25 — the page's existing `s.field` branch could never fire before; sim's field + `World.Rain()`/`IsRaining()` back it, GOAL.md L9) and made `rain` real (`stateOf` sets it from `IsRaining()`; `POST /api/rain` fires the god action under the world mutex). M4a reshaped two entries: `feed[]` is now strings `Name: action (reason)` (GOAL.md L7's "Mira: gather berries (hungry)" lines, the same shape the headless `run` prints — the item check requires `(`/`)` inside every entry, which object entries cannot satisfy), and `last[]` is populated from the sim's new per-villager `Recent(i)` history (`{tick, action, target, say, reason}`, capped at 10, GOAL.md L8) instead of being always empty. M4a added, per villager, `memories[]` — `{tick, kind, text}` newest-first, ≤20, oldest dropped first (GOAL.md L9's "memories (newest first)" and the PLAN contract) — recorded by the engine at meals, meetings, speech, empty-bush finds (with the tile), rain starting, food received (the give action wires it in M4c), last berries taken from a bush walked to and witnessed deaths; the selected villager's panel (`renderSel`) shows them and the model's user message lists them (llm).
 
 `POST /api/pause`, `POST /api/play`, `POST /api/speed` (1|4|16) — M3's page controls (PLAN contract): `paceCtrl` in cmd carries them to `stepWorldPaced`, which paces the world at 500ms/speed and holds it still while paused (GOAL.md L7/L23).
 

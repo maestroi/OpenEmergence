@@ -61,6 +61,16 @@ func (w *World) Tick() []Event {
 			v.Dead = true
 			v.Action = "grave"
 			v.path = nil
+			// M4a: a death it saw — every living villager next to the dead
+			// one remembers it.
+			for j := range w.villagers {
+				if j == i || w.villagers[j].Dead {
+					continue
+				}
+				if abs(w.villagers[j].X-v.X)+abs(w.villagers[j].Y-v.Y) == 1 {
+					w.remember(j, Memory{Tick: w.tick, Kind: MemDeath, Text: "saw " + v.Name + " die", Other: v.Name, BushX: -1, BushY: -1})
+				}
+			}
 			continue
 		}
 		hungerCross[i] = wasH < HungerEventAt && v.Hunger >= HungerEventAt
@@ -98,6 +108,7 @@ func (w *World) Tick() []Event {
 		v.path = v.path[1:]
 		v.X, v.Y = step[0], step[1]
 		if len(v.path) == 0 {
+			w.noteEmptyBush(i) // M4a: arriving next to an empty bush notes it
 			events = append(events, w.askMany(i, &asks)...)
 		}
 	}
@@ -112,13 +123,19 @@ func (w *World) Tick() []Event {
 			events = append(events, w.askMany(i, &asks)...)
 		}
 	}
-	// Another villager coming adjacent is an event for both (GOAL.md L27).
+	// Another villager coming adjacent is an event for both (GOAL.md L27),
+	// and a meeting for both memories (M4a: "which villager it met").
 	for i := range w.villagers {
 		for j := i + 1; j < n; j++ {
-			if w.villagers[i].Dead || w.villagers[j].Dead || asks[i] > 0 || asks[j] > 0 {
+			if w.villagers[i].Dead || w.villagers[j].Dead {
 				continue
 			}
 			if !w.adjacent(i, j) || wasAdjacent(pos, i, j) {
+				continue
+			}
+			w.remember(i, Memory{Tick: w.tick, Kind: MemMet, Text: "met " + w.villagers[j].Name, Other: w.villagers[j].Name, BushX: -1, BushY: -1})
+			w.remember(j, Memory{Tick: w.tick, Kind: MemMet, Text: "met " + w.villagers[i].Name, Other: w.villagers[i].Name, BushX: -1, BushY: -1})
+			if asks[i] > 0 || asks[j] > 0 {
 				continue
 			}
 			events = append(events, w.askMany(i, &asks)...)
@@ -215,10 +232,13 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		v.Action = "eat"
 		v.Sleeping = false
+		// M4a: a meal is remembered ("what it ate").
+		w.remember(i, Memory{Tick: w.tick, Kind: MemAte, Text: "ate food", BushX: -1, BushY: -1})
 		return true
 	case "gather":
 		bi := w.adjacentBush(i)
 		if bi < 0 {
+			w.noteEmptyBush(i) // M4a: the bush it reached for is empty
 			v.Action = "idle"
 			return false
 		}
@@ -228,18 +248,26 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		v.Action = "gather"
 		v.Sleeping = false
+		if w.bushes[bi].Berries == 0 {
+			w.noteBerriesTaken(bi) // M4a: walkers to this bush remember the theft
+		}
 		return true
 	case "sleep":
 		v.Sleeping = true
 		v.Action = "sleep"
 		return true
 	case "talk":
-		if w.adjacentVillager(i) < 0 {
+		ai := w.adjacentVillager(i)
+		if ai < 0 {
 			v.Action = "idle"
 			return false
 		}
 		v.Action = "talk"
 		v.Sleeping = false
+		// M4a: the speech is remembered by speaker and listener ("which
+		// villager it met and what they said").
+		w.remember(i, Memory{Tick: w.tick, Kind: MemTalked, Text: "told " + w.villagers[ai].Name + ": " + d.Say, Other: w.villagers[ai].Name, BushX: -1, BushY: -1})
+		w.remember(ai, Memory{Tick: w.tick, Kind: MemTalked, Text: "heard " + v.Name + ": " + d.Say, Other: v.Name, BushX: -1, BushY: -1})
 		return true
 	case "plant":
 		fi := w.fieldAt(v.X, v.Y)
@@ -330,6 +358,7 @@ func (w *World) view(i int) VillagerView {
 		AdjacentTiles:    adjTiles,
 		AdjacentName:     adjName,
 		Recent:           append([]RecentDecision(nil), v.recent...),
+		Memories:         w.modelMemories(i),
 	}
 }
 

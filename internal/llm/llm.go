@@ -249,6 +249,14 @@ func userPrompt(v sim.VillagerView) string {
 			fmt.Fprintf(&b, "tick %d: %s (%s)\n", d.Tick, d.Action, d.Reason)
 		}
 	}
+	// M4a (GOAL.md "Memory"): the 8 newest memories plus every memory
+	// about the villagers next to it.
+	if len(v.Memories) > 0 {
+		b.WriteString("Memories (newest first):\n")
+		for _, m := range v.Memories {
+			fmt.Fprintf(&b, "tick %d: %s\n", m.Tick, m.Text)
+		}
+	}
 	b.WriteString("Choose one allowed action and reply with the JSON.")
 	return b.String()
 }

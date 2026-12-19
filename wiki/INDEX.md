@@ -17,3 +17,4 @@
 - [[Docker and docs]] — M8, Dockerfile multi-stage golang→alpine serve, README controls/llama-server/headless/rules, TRY-IT.md quickstart, docker daemon unavailable on this box
 - [[Phone layout]] — M2/M2a, viewport meta, 699px media query, controls row, 44px buttons, layoutMap map-area canvas, one-tile hitArea, M2 green
 - [[Terrain generation]] — M3, terrain.go, lakes, river fords, forests, keepsGrassConnected, seeds 1-20, M3 green
+- [[Villager memory]] — goal-2 M4a, Memory kinds, cap 20 oldest dropped, model view 8 newest + adjacent, /api/state memories[], renderSel, not goal 1's M4a

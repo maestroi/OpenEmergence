@@ -1,6 +1,4 @@
-M3 Lakes river forests — item check green (2026-12-19)
-$ sh checks/M3.sh
-PASS: Terrain rules (seeds 1-20): Lakes, River, NoLoneWater, Forests, Bushes, Reachable all pass
-PASS: run --ticks 0 --metrics reports terrain counts
-PASS: serve --seed 1 draws the landscape (water/forest tile pixels)
-M3.sh: PASS (all checks)  # rc 0; evidence: $(git rev-parse --git-dir)/openloop-evidence/M3.txt
+M4a Memory — item check green (2026-12-19)
+$ go test ./internal/sim -run 'Memory' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Memory' -count=1 -v | grep -q '^--- PASS'
+(check is grep -q: silent, rc 0; real output: 10 sim --- PASS TestMemoryCap20OldestDroppedFirst/Meal/MeetingAndSpeech/EmptyBushWithTile/EmptyBushNotedOnArrival/RainStarting/FoodReceivedHook/BerriesTakenFromWalkedBush/DeathSeen/ModelViewEightNewestPlusAdjacent + 2 cmd --- PASS TestM4aMemoryInStateNewestFirst/TestM4aPanelMemoryHeadless)
+./verify.sh → verify: OK; red-before seen: sim "undefined: Memory" build failure, cmd "after 60 ticks at least one villager must carry memories"

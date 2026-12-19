@@ -225,16 +225,25 @@ func stepWorld(mu *sync.Mutex, w *sim.World, interval time.Duration, stop <-chan
 }
 
 type villagerJSON struct {
-	ID     int    `json:"id"`
-	Name   string `json:"name"`
-	X      int    `json:"x"`
-	Y      int    `json:"y"`
-	Hunger int    `json:"hunger"`
-	Energy int    `json:"energy"`
-	Health int    `json:"health"`
-	Carry  int    `json:"carry"`
-	Action string `json:"action"`
-	Last   []any  `json:"last"`
+	ID       int          `json:"id"`
+	Name     string       `json:"name"`
+	X        int          `json:"x"`
+	Y        int          `json:"y"`
+	Hunger   int          `json:"hunger"`
+	Energy   int          `json:"energy"`
+	Health   int          `json:"health"`
+	Carry    int          `json:"carry"`
+	Action   string       `json:"action"`
+	Last     []any        `json:"last"`
+	Memories []memoryJSON `json:"memories"` // M4a: newest first, ≤20 (GOAL.md L9)
+}
+
+// memoryJSON is one remembered event (M4a, GOAL.md "Memory"): the tick,
+// the kind and the human-readable line the panel shows.
+type memoryJSON struct {
+	Tick int    `json:"tick"`
+	Kind string `json:"kind"`
+	Text string `json:"text"`
 }
 
 // bushJSON is one berry bush's position and berries (GOAL.md L25), so the
@@ -294,6 +303,7 @@ func stateOf(w *sim.World) stateJSON {
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 			Carry: v.Carry, Action: v.Action, Last: last,
+			Memories: memoriesOf(w, i),
 		})
 	}
 	for _, e := range w.Feed() {
@@ -303,4 +313,15 @@ func stateOf(w *sim.World) stateJSON {
 		st.Feed = append(st.Feed, fmt.Sprintf("%s: %s (%s)", e.Villager, e.Action, e.Reason))
 	}
 	return st
+}
+
+// memoriesOf lists villager i's memories newest first (M4a: GOAL.md L9 —
+// the panel's memories are newest-first, ≤20, oldest dropped first).
+func memoriesOf(w *sim.World, i int) []memoryJSON {
+	mem := w.Memories(i)
+	out := make([]memoryJSON, 0, len(mem))
+	for _, m := range mem {
+		out = append(out, memoryJSON{Tick: m.Tick, Kind: m.Kind, Text: m.Text})
+	}
+	return out
 }
