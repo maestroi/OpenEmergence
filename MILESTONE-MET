@@ -1,0 +1,4 @@
+M1 — command: the PLAN.md check verbatim (build; serve --seed 42 --port 8901; head -1 log | grep "seed 42"; grep "open http://localhost:8901"; curl -sf /; kill; port refuses; second serve --seed 42 --port 8902 same).
+Real output: `M1-CHECK-PASS`; serve log lines `seed 42` and `open http://localhost:8901`.
+Can fail: wrong expectation `grep -q "seed 43"` on the same run exited 1.
+./verify.sh: `verify: OK` (gofmt, go vet, go build, go test all green).
