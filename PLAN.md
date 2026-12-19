@@ -111,7 +111,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   model's reason / the fallback; the rewritten check and the client land in this one increment so
   verify.sh stays green.
   (check: sh checks/M7.sh)
-- [ ] [ux] Model-driven play (after the M7 group): a tester, blind to the author's notes, runs the
+- [x] [ux] Model-driven play (after the M7 group): a tester, blind to the author's notes, runs the
   product against a local fake OpenAI-compatible server and then against a dead one, watching
   villagers act on the model's replies with stated reasons in the feed and panel, and the safe
   fallback take over without the world ever stopping; reports whether that is the experience a
