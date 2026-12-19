@@ -120,7 +120,11 @@ The checks below pin these observable shapes; internals may vary, these may not.
   button ≥44 CSS px; at 1280×800 the desktop layout is unchanged (check: go build -o /tmp/opencode/oe-m2a ./cmd/openemergence && grep -q "viewport" web/index.html && printf '%s\n' "node -e 'const {chromium}=require(\"/tmp/opencode/uitest/node_modules/playwright-core\");(async()=>{const b=await chromium.launch({executablePath:\"/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome\",args:[\"--no-sandbox\"]});const p=await b.newPage({viewport:{width:390,height:844}});await p.goto(process.env.OE_PROBE_URL+\"/\");const r=await p.evaluate(()=>({sw:document.documentElement.scrollWidth,iw:window.innerWidth,btn:[...document.querySelectorAll(\"button\")].every(x=>x.getBoundingClientRect().height>=44)}));await b.close();if(!(r.sw<=r.iw&&r.btn))process.exit(1)})()'" >/tmp/opencode/oe-m2a.sh && tools/oe-probe /tmp/opencode/oe-m2a serve --seed 1 --port 8904 -- /tmp/opencode/oe-m2a.sh)
 - [ ] M2 Phone layout works — completes M2: at 390×844 the whole map is visible with no horizontal
   scroll and names readable; tapping a villager (within one tile) selects it and tapping empty ground
-  clears the selection; at 1280×800 the desktop layout shows (check: sh checks/M2.sh)
+  clears the selection; at 1280×800 the desktop layout shows. Root cause already known (wiki
+  [[Phone layout]], NOTES): the canvas `resizeTo: window` spans the full viewport, so checks/M2.sh's
+  desktop panelRight assertion fails even on HEAD and the 390px tap math lands off-tile — size the
+  canvas to the map area first, then taps; re-add the `sh checks/M2.sh` step to ci.yml when closing
+  (devops 1/3 ruling) (check: sh checks/M2.sh)
 - [ ] M3a Lakes and river: `serve --seed 1` shows connected water patches and a river running edge to
   opposite edge with grass fords — 2–4 lakes (connected patches of 12–40 water tiles), one river 1–2
   tiles wide with ≥2 grass fords, no lone water tiles — holding for seeds 1–20 (check: go test ./internal/sim -run 'TerrainLakes|TerrainRiver|TerrainNoLoneWater' -count=1)
@@ -164,7 +168,9 @@ The checks below pin these observable shapes; internals may vary, these may not.
 - [ ] M6 Exact replay preserved: a save from `serve` (real or fake model) replays with `openemergence
   replay FILE` to the same state hash without calling a model; saves, metrics and the hash cover
   memories and relationship scores; `serve --load FILE` continues that world (goal 1 saves need not
-  load) (check: sh checks/M6.sh)
+  load). Red today as designed: `sh checks/M6.sh` fails with "save lacks memories" (the yardstick's
+  reference keys `memories`/`relations`/`decisions[].source`/`hashes` are the work); re-add the
+  `sh checks/M6.sh` step to ci.yml when closing (devops 1/3 ruling) (check: sh checks/M6.sh)
 - [ ] M7 CI release README done — completes M7: CI runs goal 1's CI plus the seeds 1–20 terrain check
   and the slow-model test; `VERSION` says 0.2.0; the release workflow's steps are proven locally (a
   local build with the manifest's version prints it — no tag is pushed); README covers the phone
