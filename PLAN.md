@@ -113,7 +113,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
 - [x] M4c `give` and stub memory rules: new `give` action hands 1 carried food/berry to an adjacent
   villager; the stub gives when an adjacent friend has hunger >70 and it carries ≥3; the stub skips a
   bush it found empty in the last 36 ticks; `--no-memory` turns memory off (check: go test ./internal/sim -run 'Give|StubMemory' -count=1 -v | grep -q '^--- PASS' && go build -o /tmp/opencode/oe-m4c ./cmd/openemergence && /tmp/opencode/oe-m4c run --seed 1 --ticks 200 --no-memory | grep -q "^survivors:")
-- [ ] M4 Memory relationships give — completes M4: `run --seed 1 --ticks 10000 --metrics m.json`
+- [x] M4 Memory relationships give — completes M4: `run --seed 1 --ticks 10000 --metrics m.json`
   (stub) ends with all 10 alive, at least one pair of friends (score ≥30) and at least one `give`
   action, and gathers that fail on an empty bush are fewer than with `--no-memory` (check: sh checks/M4.sh)
 - [ ] M5a Background model requests: `--llm-parallel N` (default 2) and `--llm-timeout D` (default
