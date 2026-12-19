@@ -1,13 +1,18 @@
 # DIRECTION — OpenEmergence
 
-**Focus:** M3a→M3b→M3 — the MVP: one binary serves the embedded PixiJS page (web/vendor + licence,
-`/api/state`) and draws map + villagers; the milestone proof is `sh checks/M3.sh`.
+**Focus:** M3b→M3 — the MVP: the hand-written canvas page (no vendored PixiJS, per the Rulings)
+draws the 64×64 map + named villagers from `/api/state` with a side panel (day/time, Pause/Play,
+speed 1×/4×/16×); the milestone proof is `sh checks/M3.sh`, whose two `web/vendor` assertions get
+rewritten to the ruling's page premise as part of M3 (recorded in PLAN.md).
 
-**Parked:** M4+ panel details, M5/M6 save-replay, M7 model work, M8 docs/CI/release prep — behind the
-MVP. No real model ever (fake HTTP only); no tag/release/merge asks — local proofs only (Rulings).
+**Parked:** M4+ panel details, M5/M6 save-replay, M7 model work, M8 docs/CI/release prep — behind
+the MVP. No real model ever (fake HTTP only); no tag/release/merge asks — local proofs only
+(Rulings). No new tool item: `tools/oe-probe` already does the counted serve+sleep+curl job
+(6 calls/3 sessions = the tool in use); keep driving serves with it and let it wait for the port.
 
-**Watch:** no failure pattern — `verify: OK`, six recorded checks green, M2 ladder closed. oe-probe is
-in use (23 calls/3 sessions): keep driving serves with it; grep-only checks never prove "renders".
+**Watch:** stale-premise drift — `checks/M3.sh` still pinned the retired `web/vendor/pixi.min.js`
+while the no-download ruling forbids committing it; ruled on this review (M3 rewrites those lines).
+No failing check: `verify: OK` + 7 recorded green; M2 ladder closed; M3a done.
 
 **Rulings:**
 
@@ -44,6 +49,9 @@ in use (23 calls/3 sessions): keep driving serves with it; grep-only checks neve
 - **No new tool item (2026-12-19 review):** the counted `tools/oe-probe` 23 calls/3 sessions are the
   tool in use, not the hand serve+sleep+curl job returning, and the 6 `!` calls are negative
   controls inside checks; oe-probe already does the job (TOOLS.md), so sessions keep using it.
-- **PLAN.md untouched (2026-12-19 review):** `verify: OK` plus the six recorded checks pass, no
-  failing check, no wiring gap (only `replay` remains, = M6), no duplicates, dependency order holds —
-  the next unchecked item M3a stands as the focus.
+- **`checks/M3.sh` vendor assertions retired (2026-12-19 review):** they demand
+  `web/vendor/pixi.min.js` + `web/vendor/LICENSE`, which the no-downloaded-library ruling forbids
+  committing, so M3's check could never pass as written; GOAL.md L51's vendoring is overridden for
+  the yardstick too — delivering M3 rewrites those two assertions to the hand-written-canvas
+  premise and keeps the rest. PLAN.md touched only for this ruling (the earlier "PLAN.md untouched"
+  snapshot is dropped: M3a closed and this review edits PLAN.md).

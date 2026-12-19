@@ -62,6 +62,11 @@ The checks below pin these observable shapes; internals may vary, these may not:
   `assets.go`; no vendored file, no CDN, no bundler, no Node toolchain.
   `TestIndexServedAtRoot`'s `<canvas>` assertion stays untouched, and M3b's `Graphics`/`Text`
   greps are satisfied by hand-written helpers of those names.
+- **`checks/M3.sh`'s vendor assertions are retired (2026-12-19 review):** they demand
+  `web/vendor/pixi.min.js` (>100KB) + `web/vendor/LICENSE`, which the no-downloaded-library ruling
+  above forbids committing, so M3's check `sh checks/M3.sh` could never pass as written. GOAL.md
+  L51's vendoring is thereby overridden for the yardstick too; delivering M3 rewrites those two
+  assertions to the hand-written-canvas premise and keeps the rest. The check stays `sh checks/M3.sh`.
 
 ## The ladder
 
@@ -97,7 +102,11 @@ The checks below pin these observable shapes; internals may vary, these may not:
   (check: go build -o /tmp/opencode/oe-m3b ./cmd/openemergence && (/tmp/opencode/oe-m3b serve --seed 1 --port 8904 >/tmp/opencode/oe-m3b.log 2>&1 & echo $! >/tmp/opencode/oe-m3b.pid) && sleep 2 && curl -sf http://localhost:8904/app.js | grep -q Graphics && curl -sf http://localhost:8904/app.js | grep -q Text && curl -sf http://localhost:8904/app.js | grep -q "api/state" && python3 -c "import json,urllib.request,time; a=json.load(urllib.request.urlopen('http://localhost:8904/api/state')); time.sleep(1.2); b=json.load(urllib.request.urlopen('http://localhost:8904/api/state')); assert len(a['tiles'])==4096 and len(a['villagers'])==10 and (a['tick']!=b['tick'] or a['villagers'][0]['x']!=b['villagers'][0]['x'])" && kill "$(cat /tmp/opencode/oe-m3b.pid)")
 - [ ] M3 Map and villagers render — MVP, completes M3: the side panel shows the day and the time of
   day, a Pause/Play button and a speed selector (1×, 4×, 16×); the server runs 2 ticks per second at
-  1×; over a day the villagers walk, gather, eat, sleep at night and talk when they meet
+  1×; over a day the villagers walk, gather, eat, sleep at night and talk when they meet. Ruling:
+  `checks/M3.sh`'s `web/vendor/pixi.min.js`/`LICENSE` assertions pin the retired vendored-PixiJS
+  premise and can never pass under the no-downloaded-library ruling above — delivering M3 rewrites
+  those two assertions to the ruling's page (hand-written canvas JS served, no `web/vendor/`, no
+  `http` in the served files) and keeps every other assertion
   (check: sh checks/M3.sh)
 - [ ] [ux] First real play (right after M3, the first milestone that gives a person something to use
   as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like a
