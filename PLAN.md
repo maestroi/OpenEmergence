@@ -152,7 +152,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   (goal 3's features do not exist yet) — record the seen failures in NOTES.md; document them in
   CHECKS.md beside goal 2's yardsticks, which stay green (ACCEPTANCE: "goal 3 must keep passing
   them"); nothing tests PLAN.md or the loop's own files (check: for i in 1 2 3 4 5 6 7 8; do test -f checks/G3M$i.sh && sh -n checks/G3M$i.sh || exit 1; done)
-- [ ] M1a Walking skeleton — stub day plans and the engine's plan loop (thinnest path through every
+- [x] M1a Walking skeleton — stub day plans and the engine's plan loop (thinnest path through every
   ARCHITECTURE.md module from input to what the user sees): the stub makes day plans from the rules
   it already follows (gather when food is low, farm when the field is ready, visit a friend); the
   engine holds each villager's plan (goal + 3–6 steps), runs its steps in order, skips a refused
