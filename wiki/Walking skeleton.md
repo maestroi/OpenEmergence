@@ -97,3 +97,4 @@ feed → /api/state → embedded web page.
   routine loop runs after goal-2's ask edges and covers only the villagers
   no ask reached that tick (GOAL L27 "anything else is routine"); M1b-2's
   ask rules retire the overlapping edges. See [[Spawn night sleep]].
+- **verified (our build, M1b-1 guard fixed 2026-12-19)**: the guard's `sh checks/M6.sh` failure ("replay of the serve save exited non-zero", `tick 80 differs`) was the replay's idle fallback resetting villagers' actions one tick before serve's arrival-tick decisions landed — fixed by withholding the unrecorded ask (pending semantics); see [[Save and load]] § Replay. M6.sh all PASS, item check verbatim rc 0, `./verify.sh` OK on the committed tree.
