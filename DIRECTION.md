@@ -1,21 +1,19 @@
 # DIRECTION — OpenEmergence
 
-**Focus:** the yardstick before the work: write `checks/M1.sh` … `checks/M8.sh` (one headless
-script per ACCEPTANCE milestone) and prove the first one against the known-good M1 build.
-Proven by: `for m in 1 2 3 4 5 6 7 8; do test -f checks/M$m.sh && sh -n checks/M$m.sh || exit 1; done && sh checks/M1.sh`
-(exits 0 only when all eight scripts exist, parse, and M1.sh passes). Then `[devops]` plumbing,
-then M2a wires headless `run` (`run --seed 1 --ticks 600 | grep -q "^survivors: 10$"`).
+**Focus:** the `tools/oe-probe` serve-probe helper, proven by its check (positive probe against the
+real `serve` passes, wrong-seed control fails); then the M2b Needs ladder
+(`go test ./internal/sim -run Needs -count=1 && oe run --seed 1 --ticks 3000 | grep -q "^survivors: 10$"`),
+then M2c/M2 — the engine ladder the MVP (M3) depends on.
 
 **Parked:** M4+ page details, M7 model work, M8 docs/CI polish and release prep — they sit behind
 the MVP (M3: map and villagers render, a person can use it) and the M2 engine ladder that MVP
 depends on (a page with dead villagers is not the MVP). No real model is ever used; fake HTTP
 servers only. No tag/release/merge asks — local proofs only (see Rulings).
 
-**Watch:** no failure pattern yet — M1 went green on its first pass and `verify: OK` holds.
-Two soft spots to keep honest: (a) checks that only assert existence/parse prove little — the
-`[checks]` item had this and was strengthened in place this run; (b) page-rendering milestones
-cannot be proven without a browser (none exists here), so they lean on headless proxies plus the
-`[ux]` play items — do not let a grep-only check pass for "renders".
+**Watch:** no failure pattern — `verify: OK`, the four recorded checks green, M2a QA-passed. The
+serve+sleep+curl+parse job was hand-run across 5 sessions (the tool item attacks it); keep the
+standing rule that a grep-only check never passes for "renders" — the `[ux]` plays are the render
+proof.
 
 **Rulings:**
 
@@ -41,3 +39,14 @@ cannot be proven without a browser (none exists here), so they lean on headless 
   MILESTONE-MET/NOTES, so no rename increment was added (it would be a second fix-kind item while
   unchecked `[ux]` items exist); instead the `[checks]` item now requires each script's report at
   `.git/openloop-evidence/M<m>.txt` per LESSONS.md.
+- **One tool item, the serve probe (2026-12-19):** the loop-counted hand runs (curl 11/3 sessions,
+  sleep 8/5, python3 import 10/4) are all the same start-serve–wait–curl–parse job, and the next
+  five item checks plus the `[ux]` plays need it again; `openloop play` drives terminal UIs only,
+  so one `tools/oe-probe` item sits directly above M2b. No other tool item this run.
+- **No wiring increment this run either (2026-12-19):** `serve` and `run` are wired and QA-verified
+  end to end; the only remaining unwired GOAL entry point, `replay`, is milestone M6 itself, so a
+  top wiring item would duplicate it (extends the wiring ruling above).
+- **No weak-check strengthening needed (2026-12-19):** all eight `checks/M*.sh` assert behaviour
+  (exact seed lines, pacing ranges, determinism, rain-vs-dry harvest comparison, tamper detection),
+  not existence; the grep-only item checks (M3a/M3b/M4a) are mid-ladder proxies whose milestone is
+  covered by its yardstick plus the `[ux]` play per the browser ruling — no strengthening item added.
