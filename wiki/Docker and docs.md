@@ -28,3 +28,7 @@
   **verified** (`sed -n 1,5p ARCHITECTURE.md`; grep of the sim exports;
   `./verify.sh` → `verify: OK`).
 - Related: [[Checks yardstick]], [[Walking skeleton]], [[Version manifest]].
+  Goal 2 deleted goal 1's `checks/M8.sh` with the rest of goal 1's yardsticks,
+  then the done-gate regression (2026-12-19) revived the path as a goal-2
+  delivery-plumbing yardstick (same subject matter: CI, Docker, docs) —
+  **verified** (`sh checks/M8.sh` → exit 0; NOTES.md).
