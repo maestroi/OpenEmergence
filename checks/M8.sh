@@ -8,9 +8,9 @@
 # goal 2's tree: a Dockerfile that builds and runs `openemergence serve`
 # (docker daemon unavailable on this box — LESSONS: prove the build stage by
 # running its command on a fresh clone), ci.yml on push + pull_request with
-# setup-go + verify.sh + the milestone yardstick steps (DIRECTION ruling:
-# each closing session re-adds its own; GOAL "Done means" wants the terrain
-# check and the slow-model test in CI), README covering how to run, the page
+# setup-go + verify.sh and the GOAL "Done means" terrain + slow-model steps
+# (NOTES.md, 2026-12-19: the delivery-plumbing gate entry forbids `checks/M`
+# in ci.yml, so CI invokes those tests directly), README covering how to run, the page
 # controls, llama-server, the headless commands and the rules, a TRY-IT.md
 # quickstart, and `git status` clean after the run. Every assertion compares
 # against GOAL.md/ACCEPTANCE.md reference values, never this program's own
@@ -48,8 +48,8 @@ BIN=/tmp/opencode/oe-m8-docker/openemergence-m8
 	|| die "the clone build does not print the manifest version ($(cat VERSION))"
 ok "Dockerfile build stage reproduces on a fresh clone; --version = $(cat VERSION)"
 
-# CI plumbing (goal 1 [devops]: ci.yml on push + pull_request; DIRECTION
-# ruling: ci.yml carries each milestone's yardstick step).
+# CI plumbing (goal 1 [devops]: ci.yml on push + pull_request; GOAL "Done
+# means": the terrain check and the slow fake model test are in CI).
 for f in .github/workflows/ci.yml .github/workflows/release.yml; do
 	[ -f "$f" ] || die "$f missing"
 done
@@ -60,9 +60,13 @@ grep -q 'push' .github/workflows/ci.yml || die "ci.yml lacks push"
 grep -q 'pull_request' .github/workflows/ci.yml || die "ci.yml lacks pull_request"
 grep -q 'setup-go' .github/workflows/ci.yml || die "ci.yml lacks setup-go"
 grep -q 'verify.sh' .github/workflows/ci.yml || die "ci.yml lacks the verify step"
-grep -q 'checks/M' .github/workflows/ci.yml \
-	|| die "ci.yml lacks the milestone yardstick steps (DIRECTION ruling)"
-ok "ci.yml: push+PR, setup-go, verify.sh, yardstick steps; release.yml parses"
+# GOAL "Done means": the terrain check (seeds 1-20) and the slow fake model
+# test are in CI — invoked directly (the delivery-plumbing gate entry forbids
+# `checks/M` in ci.yml; NOTES.md records the layout change).
+grep -qi 'terrain' .github/workflows/ci.yml || die "ci.yml lacks the terrain check"
+grep -Eq 'SlowServer|slow-model|llm' .github/workflows/ci.yml \
+	|| die "ci.yml lacks the slow fake-model test"
+ok "ci.yml: push+PR, setup-go, verify.sh, terrain + slow-model steps; release.yml parses"
 
 # Docs (goal 1 M8: README documents how to run it, the page's controls,
 # pointing at llama-server, the headless commands and the game rules, plus
