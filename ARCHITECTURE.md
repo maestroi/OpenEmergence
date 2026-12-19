@@ -8,8 +8,8 @@ as listed).
 
 ## Modules (one job each)
 - `cmd/openemergence` — CLI `serve|run|replay`: flags (`--llm-parallel`/`--llm-timeout` on serve and run, M5), save/metrics JSON I/O (metrics carry `sources:{model,stub,fallback}` — GOAL outcome 5 — and from M1a `classes:{plan_step,routine,decision,fallback}` and `asks:{decision,plan,total,per_day}` — GOAL outcomes 1/2), HTTP server serving embedded `web/`; `background.go` holds `asyncBrain` (serve's backgrounded asks).
-- `internal/sim` — the world: map, villagers, needs, actions, tick loop, day plans (M1a), model events, state hash. Pure and deterministic; no network/file I/O.
-- `internal/llm` — `Brain` implementations: seeded stub, OpenAI-compatible HTTP client (requests send `response_format {"type":"json_object"}`, GOAL.md L46; only `content` is parsed; `Parallel` bounds how many requests are open at once — M5's `--llm-parallel`), fallback rule, `SourceMark` (the feed's source mark, M5b), and `Stub.Plan` (M1a: decide()'s priorities as a day plan — a goal and 3-6 steps).
+- `internal/sim` — the world: map, villagers, needs, actions, tick loop, day plans (M1a), routine actions without the model (M1b-1, GOAL "Routine": eat above hunger 70 with food carried; sleep 22:00–06:00 or below energy 15; 06:00 wakes; routines never touch the plan, record no decision and are marked `(routine)` in the feed and the `routine` class), model events, state hash. Pure and deterministic; no network/file I/O.
+- `internal/llm` — `Brain` implementations: seeded stub, OpenAI-compatible HTTP client (requests send `response_format {"type":"json_object"}`, GOAL.md L46; only `content` is parsed; `Parallel` bounds how many requests are open at once — M5's `--llm-parallel`), fallback rule, `SourceMark` (the feed's source mark, M5b; `(routine)` from M1b-1), and `Stub.Plan` (M1a: decide()'s priorities as a day plan — a goal and 3-6 steps).
 - `web/` — plain-JS page drawn with the vendored PixiJS v8 (`web/vendor/pixi.min.js` + MIT
   `LICENSE`, committed per GOAL.md's Constraint; PLAN.md's M1a ruling reinstates vendoring and
   retires goal 1's no-downloaded-library line). `web/app.js` builds a `PIXI.Application`, draws
@@ -32,7 +32,7 @@ func ReplaySave(doc SaveDoc) ReplayResult // M6: rebuild from seed+decisions+god
 func (w *World) DayStats() []DayStat // per-game-day metrics rows (GOAL L16)
 func (w *World) TerrainCounts() map[string]int // tile-kind counts for run --metrics (GOAL outcome 3, M3)
 type Decision struct{ Action, Target, Say, Reason, Source string } // Source: stub/model/fallback (PLAN save contract decisions[].source, M4)
-type Event struct{ Tick int; Villager, Action, Reason, Source string } // one feed line; Source (M5b) renders the feed's trailing mark via llm.SourceMark
+type Event struct{ Tick int; Villager, Action, Reason, Source string } // one feed line; Source (M5b; "routine" from M1b-1) renders the feed's trailing mark via llm.SourceMark
 type Memory struct{ Tick int; Kind, Text, Other string; BushX, BushY int } // M4a: one remembered event (GOAL.md "Memory"); Kind ∈ ate/met/talked/empty-bush/rain/received/berries-taken/death
 type Relation struct{ Name string; Score, Reverse int } // M4b: one side of a pair's score (GOAL.md "Relationships"); Score is the holder's score of Name, Reverse the other side's
 func (w *World) Relation(i, j int) int   // M4b: i's one-sided score of j, −100..100 from 0
