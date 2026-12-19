@@ -1,4 +1,3 @@
-M4a Memory — item check green (2026-12-19)
-$ go test ./internal/sim -run 'Memory' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Memory' -count=1 -v | grep -q '^--- PASS'
-(check is grep -q: silent, rc 0; real output: 10 sim --- PASS TestMemoryCap20OldestDroppedFirst/Meal/MeetingAndSpeech/EmptyBushWithTile/EmptyBushNotedOnArrival/RainStarting/FoodReceivedHook/BerriesTakenFromWalkedBush/DeathSeen/ModelViewEightNewestPlusAdjacent + 2 cmd --- PASS TestM4aMemoryInStateNewestFirst/TestM4aPanelMemoryHeadless)
-./verify.sh → verify: OK; red-before seen: sim "undefined: Memory" build failure, cmd "after 60 ticks at least one villager must carry memories"
+M4b Relationships — item check green (2026-12-19)
+$ go test ./internal/sim -run 'Relation' -count=1 -v | grep -q '^--- PASS'   → rc 0 (7 TestRelation* PASS)
+$ ./verify.sh                                                                 → verify: OK (rc 0)

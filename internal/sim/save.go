@@ -156,6 +156,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		}
 		w.villagers = append(w.villagers, v)
 	}
+	w.initRelations() // M4b: a loaded world's pairs start at 0 until M6 saves cover scores
 	w.decisions = append([]SaveDecision(nil), doc.Decisions...)
 	w.godLog = append([]SaveGod(nil), doc.God...)
 	w.hashes = append([]uint64(nil), doc.Hashes...)

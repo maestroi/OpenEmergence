@@ -225,17 +225,27 @@ func stepWorld(mu *sync.Mutex, w *sim.World, interval time.Duration, stop <-chan
 }
 
 type villagerJSON struct {
-	ID       int          `json:"id"`
-	Name     string       `json:"name"`
-	X        int          `json:"x"`
-	Y        int          `json:"y"`
-	Hunger   int          `json:"hunger"`
-	Energy   int          `json:"energy"`
-	Health   int          `json:"health"`
-	Carry    int          `json:"carry"`
-	Action   string       `json:"action"`
-	Last     []any        `json:"last"`
-	Memories []memoryJSON `json:"memories"` // M4a: newest first, ≤20 (GOAL.md L9)
+	ID        int            `json:"id"`
+	Name      string         `json:"name"`
+	X         int            `json:"x"`
+	Y         int            `json:"y"`
+	Hunger    int            `json:"hunger"`
+	Energy    int            `json:"energy"`
+	Health    int            `json:"health"`
+	Carry     int            `json:"carry"`
+	Action    string         `json:"action"`
+	Last      []any          `json:"last"`
+	Memories  []memoryJSON   `json:"memories"`  // M4a: newest first, ≤20 (GOAL.md L9)
+	Relations []relationJSON `json:"relations"` // M4b: friends/rivals with scores (GOAL.md L9, PLAN contract)
+}
+
+// relationJSON is one side of a pair's score (M4b): the other villager's
+// name, the score, and whether this entry is a friend (≥30) or a rival
+// (≤−30) (GOAL.md: "A score of 30 or more is a friend, −30 or less a rival").
+type relationJSON struct {
+	Name  string `json:"name"`
+	Score int    `json:"score"`
+	Kind  string `json:"kind"`
 }
 
 // memoryJSON is one remembered event (M4a, GOAL.md "Memory"): the tick,
@@ -303,7 +313,8 @@ func stateOf(w *sim.World) stateJSON {
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 			Carry: v.Carry, Action: v.Action, Last: last,
-			Memories: memoriesOf(w, i),
+			Memories:  memoriesOf(w, i),
+			Relations: relationsOf(w, i),
 		})
 	}
 	for _, e := range w.Feed() {
@@ -322,6 +333,20 @@ func memoriesOf(w *sim.World, i int) []memoryJSON {
 	out := make([]memoryJSON, 0, len(mem))
 	for _, m := range mem {
 		out = append(out, memoryJSON{Tick: m.Tick, Kind: m.Kind, Text: m.Text})
+	}
+	return out
+}
+
+// relationsOf lists villager i's friends and rivals with their scores (M4b:
+// GOAL.md L9 — the panel's friends and rivals; PLAN contract: per villager
+// `relations`).
+func relationsOf(w *sim.World, i int) []relationJSON {
+	out := make([]relationJSON, 0)
+	for _, r := range w.Friends(i) {
+		out = append(out, relationJSON{Name: r.Name, Score: r.Score, Kind: "friend"})
+	}
+	for _, r := range w.Rivals(i) {
+		out = append(out, relationJSON{Name: r.Name, Score: r.Score, Kind: "rival"})
 	}
 	return out
 }

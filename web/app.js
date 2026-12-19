@@ -40,6 +40,11 @@ function renderSel(s) {
   (v.memories || []).forEach(m => {
     lines.push('  t' + m.tick + ' ' + m.text);
   });
+  // M4b (GOAL.md L9): the selected villager's friends and rivals with their
+  // scores (≥30 a friend, ≤−30 a rival).
+  (v.relations || []).forEach(r => {
+    lines.push('  ' + r.kind + ' ' + r.name + ' ' + (r.score >= 0 ? '+' + r.score : '' + r.score));
+  });
   selEl.textContent = lines.join('\n');
 }
 

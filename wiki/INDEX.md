@@ -18,3 +18,4 @@
 - [[Phone layout]] — M2/M2a, viewport meta, 699px media query, controls row, 44px buttons, layoutMap map-area canvas, one-tile hitArea, M2 green
 - [[Terrain generation]] — M3, terrain.go, lakes, river fords, forests, keepsGrassConnected, seeds 1-20, M3 green
 - [[Villager memory]] — goal-2 M4a, Memory kinds, cap 20 oldest dropped, model view 8 newest + adjacent, /api/state memories[], renderSel, not goal 1's M4a
+- [[Villager relationships]] — goal-2 M4b, one-sided pair scores −100..100 from 0, talk +5 both, give +15 receiver→giver, stolen berries −10 walker→taker, friends ≥30 rivals ≤−30, /api/state relations[], AdjacentRelations model view, not goal 1's M4b

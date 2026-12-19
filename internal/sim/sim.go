@@ -86,6 +86,9 @@ type VillagerView struct {
 	// M4a (GOAL.md "Memory"): the 8 newest memories plus every memory
 	// about the villagers next to it, newest first — what the model gets.
 	Memories []Memory
+	// M4b (GOAL.md "Relationships"): the scores of the villagers next to
+	// it, both sides of each pair — what the model gets of relationships.
+	AdjacentRelations []Relation
 }
 
 // Decision is what a Brain answers.
@@ -181,6 +184,7 @@ type World struct {
 	hashes        []uint64       // StateHash after each tick (M6 replay diffs)
 	dayStats      []DayStat      // completed game days, in order
 	dayActions    map[string]int // actions decided in the current day
+	relations     [][]int        // M4b: relations[i][j] is i's one-sided score of j, −100..100 from 0
 }
 
 var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
@@ -261,6 +265,7 @@ func NewWorld(seed int64) *World {
 			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle",
 		})
 	}
+	w.initRelations() // M4b: every pair starts at 0
 	return w
 }
 

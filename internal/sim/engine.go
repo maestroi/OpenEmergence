@@ -249,7 +249,7 @@ func (w *World) execute(i int, d Decision) bool {
 		v.Action = "gather"
 		v.Sleeping = false
 		if w.bushes[bi].Berries == 0 {
-			w.noteBerriesTaken(bi) // M4a: walkers to this bush remember the theft
+			w.noteBerriesTaken(bi, i) // M4a/M4b: walkers to this bush remember the theft and score it −10
 		}
 		return true
 	case "sleep":
@@ -268,6 +268,7 @@ func (w *World) execute(i int, d Decision) bool {
 		// villager it met and what they said").
 		w.remember(i, Memory{Tick: w.tick, Kind: MemTalked, Text: "told " + w.villagers[ai].Name + ": " + d.Say, Other: w.villagers[ai].Name, BushX: -1, BushY: -1})
 		w.remember(ai, Memory{Tick: w.tick, Kind: MemTalked, Text: "heard " + v.Name + ": " + d.Say, Other: v.Name, BushX: -1, BushY: -1})
+		w.noteTalk(i, ai) // M4b: talking is +5 for both
 		return true
 	case "plant":
 		fi := w.fieldAt(v.X, v.Y)
@@ -346,20 +347,36 @@ func (w *World) view(i int) VillagerView {
 		Carry: v.Carry, Night: w.IsNight(), X: v.X, Y: v.Y,
 		AdjacentBush: w.adjacentBush(i) >= 0,
 		NearestBushX: nx, NearestBushY: ny,
-		OnField:          onField,
-		FieldPlanted:     planted,
-		FieldRipe:        ripe,
-		NearestFieldX:    nfx,
-		NearestFieldY:    nfy,
-		AdjacentVillager: w.adjacentVillager(i),
-		Personality:      v.Personality,
-		Time:             w.clockString(w.tick),
-		TileUnder:        w.tileName(v.Y*MapSize + v.X),
-		AdjacentTiles:    adjTiles,
-		AdjacentName:     adjName,
-		Recent:           append([]RecentDecision(nil), v.recent...),
-		Memories:         w.modelMemories(i),
+		OnField:           onField,
+		FieldPlanted:      planted,
+		FieldRipe:         ripe,
+		NearestFieldX:     nfx,
+		NearestFieldY:     nfy,
+		AdjacentVillager:  w.adjacentVillager(i),
+		Personality:       v.Personality,
+		Time:              w.clockString(w.tick),
+		TileUnder:         w.tileName(v.Y*MapSize + v.X),
+		AdjacentTiles:     adjTiles,
+		AdjacentName:      adjName,
+		Recent:            append([]RecentDecision(nil), v.recent...),
+		Memories:          w.modelMemories(i),
+		AdjacentRelations: w.adjacentRelations(i),
 	}
+}
+
+// adjacentRelations is what the model gets of the relationships (M4b,
+// GOAL.md: "the model gets the scores of the villagers next to it"): the
+// living villagers orthogonally adjacent to i, both sides of each pair.
+func (w *World) adjacentRelations(i int) []Relation {
+	var out []Relation
+	for j := range w.villagers {
+		if j != i && !w.villagers[j].Dead && w.adjacent(i, j) {
+			out = append(out, Relation{
+				Name: w.villagers[j].Name, Score: w.Relation(i, j), Reverse: w.Relation(j, i),
+			})
+		}
+	}
+	return out
 }
 
 // tileName names a tile for the model's user message (GOAL.md L28: nearby

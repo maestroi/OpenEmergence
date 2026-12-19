@@ -65,10 +65,19 @@ func (w *World) Memories(i int) []Memory {
 }
 
 // noteFoodReceived records food received from a villager (GOAL.md:
-// "someone giving it food"); the give action wires this in M4c.
+// "someone giving it food"); the give action wires this in M4c. It also
+// applies the relationship score: +15 for the receiver's score of the giver
+// (M4b, GOAL.md: "Receiving food with give: +15 for the receiver's score of
+// the giver" — one-sided).
 func (w *World) noteFoodReceived(i int, from string) {
 	w.remember(i, Memory{Tick: w.tick, Kind: MemReceived,
 		Text: "received food from " + from, Other: from, BushX: -1, BushY: -1})
+	for j := range w.villagers {
+		if w.villagers[j].Name == from {
+			w.adjustRelation(i, j, GiveRelation)
+			return
+		}
+	}
 }
 
 // noteEmptyBush records a bush the villager stands next to that holds no
@@ -90,10 +99,11 @@ func (w *World) noteEmptyBush(i int) {
 }
 
 // noteBerriesTaken records, for every villager still walking to a tile
-// next to bush bi whose berries just ran out, that the last berries were
-// taken (GOAL.md: "someone taking the last berries of a bush it was
-// walking to").
-func (w *World) noteBerriesTaken(bi int) {
+// next to bush bi whose berries just ran out (gathered by villager
+// gatherer), that the last berries were taken (GOAL.md: "someone taking the
+// last berries of a bush it was walking to"). It also applies the
+// relationship score: −10 for the walker's score of the taker (M4b).
+func (w *World) noteBerriesTaken(bi, gatherer int) {
 	b := &w.bushes[bi]
 	for j := range w.villagers {
 		v := &w.villagers[j]
@@ -105,6 +115,7 @@ func (w *World) noteBerriesTaken(bi int) {
 			w.remember(j, Memory{Tick: w.tick, Kind: MemBerriesTaken,
 				Text:  fmt.Sprintf("the last berries at (%d,%d) were taken", b.X, b.Y),
 				BushX: b.X, BushY: b.Y})
+			w.adjustRelation(j, gatherer, StolenRelation)
 		}
 	}
 }

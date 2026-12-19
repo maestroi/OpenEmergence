@@ -228,6 +228,14 @@ func userPrompt(v sim.VillagerView) string {
 	if v.AdjacentName != "" {
 		fmt.Fprintf(&b, "Adjacent villager: %s.\n", v.AdjacentName)
 	}
+	// M4b (GOAL.md "Relationships"): the model gets the scores of the
+	// villagers next to it, both sides of each pair.
+	if len(v.AdjacentRelations) > 0 {
+		b.WriteString("Relations with adjacent villagers:\n")
+		for _, r := range v.AdjacentRelations {
+			fmt.Fprintf(&b, "%s: your score %d, their score of you %d.\n", r.Name, r.Score, r.Reverse)
+		}
+	}
 	if v.AdjacentBush {
 		b.WriteString("A berry bush with berries is adjacent.\n")
 	} else if v.NearestBushX >= 0 {

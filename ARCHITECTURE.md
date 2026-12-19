@@ -2,7 +2,8 @@
 One Go module `openemergence` (go.mod at root, stdlib-only server). This describes the shipped
 0.1.0 tree as it stands: every module below exists, and the interfaces and HTTP contracts here were
 checked against the code (internal/sim exports `NewWorld`/`Tick`/`Rain`/`StateHash`/`ReplaySave`/
-`DayStats`/`TerrainCounts`/`Memories`/`Brain`/`Decision`/`DayStat`/`VillagerView`/`Memory` exactly
+`DayStats`/`TerrainCounts`/`Memories`/`Relation`/`Friends`/`Rivals`/`Brain`/`Decision`/`DayStat`/
+`VillagerView`/`Memory` exactly
 as listed).
 
 ## Modules (one job each)
@@ -32,15 +33,22 @@ func (w *World) DayStats() []DayStat // per-game-day metrics rows (GOAL L16)
 func (w *World) TerrainCounts() map[string]int // tile-kind counts for run --metrics (GOAL outcome 3, M3)
 type Decision struct{ Action, Target, Say, Reason string }
 type Memory struct{ Tick int; Kind, Text, Other string; BushX, BushY int } // M4a: one remembered event (GOAL.md "Memory"); Kind ∈ ate/met/talked/empty-bush/rain/received/berries-taken/death
+type Relation struct{ Name string; Score, Reverse int } // M4b: one side of a pair's score (GOAL.md "Relationships"); Score is the holder's score of Name, Reverse the other side's
+func (w *World) Relation(i, j int) int   // M4b: i's one-sided score of j, −100..100 from 0
+func (w *World) Friends(i int) []Relation // M4b: villagers i scores ≥30 (with Reverse)
+func (w *World) Rivals(i int) []Relation  // M4b: villagers i scores ≤−30 (with Reverse)
 type DayStat struct{ Day, Population, Food int; Actions map[string]int } // metrics row per game day
 type Brain interface{ Decide(v VillagerView) (Decision, error) } // sim calls only at events
 // VillagerView.Memories (M4a) carries the 8 newest memories plus every
 // memory about the villagers next to it; World.Memories(i) lists one
 // villager's memories newest first (≤20, oldest dropped first).
+// VillagerView.AdjacentRelations (M4b) carries the scores of the villagers
+// next to it (GOAL.md "Relationships": the model gets the scores of the
+// villagers next to it).
 // cmd wires a Brain into sim; llm imports sim only for VillagerView; sim imports neither.
 ```
 
-`GET /api/state` JSON (cmd): `{seed, tick, day, time, rain, tiles[4096], bushes[{x,y,berries}], field[{x,y,ripe}], villagers[{id, name, x, y, hunger, energy, health, carry, action, last}], feed[]}` — `bushes` added by M3b so the page can draw berry bushes on the map (sim already exposed `Bushes()`; GOAL.md L6/L25). M5a added `field` (the 16 farm field tiles with ripeness, GOAL.md L25 — the page's existing `s.field` branch could never fire before; sim's field + `World.Rain()`/`IsRaining()` back it, GOAL.md L9) and made `rain` real (`stateOf` sets it from `IsRaining()`; `POST /api/rain` fires the god action under the world mutex). M4a reshaped two entries: `feed[]` is now strings `Name: action (reason)` (GOAL.md L7's "Mira: gather berries (hungry)" lines, the same shape the headless `run` prints — the item check requires `(`/`)` inside every entry, which object entries cannot satisfy), and `last[]` is populated from the sim's new per-villager `Recent(i)` history (`{tick, action, target, say, reason}`, capped at 10, GOAL.md L8) instead of being always empty. M4a added, per villager, `memories[]` — `{tick, kind, text}` newest-first, ≤20, oldest dropped first (GOAL.md L9's "memories (newest first)" and the PLAN contract) — recorded by the engine at meals, meetings, speech, empty-bush finds (with the tile), rain starting, food received (the give action wires it in M4c), last berries taken from a bush walked to and witnessed deaths; the selected villager's panel (`renderSel`) shows them and the model's user message lists them (llm).
+`GET /api/state` JSON (cmd): `{seed, tick, day, time, rain, tiles[4096], bushes[{x,y,berries}], field[{x,y,ripe}], villagers[{id, name, x, y, hunger, energy, health, carry, action, last}], feed[]}` — `bushes` added by M3b so the page can draw berry bushes on the map (sim already exposed `Bushes()`; GOAL.md L6/L25). M5a added `field` (the 16 farm field tiles with ripeness, GOAL.md L25 — the page's existing `s.field` branch could never fire before; sim's field + `World.Rain()`/`IsRaining()` back it, GOAL.md L9) and made `rain` real (`stateOf` sets it from `IsRaining()`; `POST /api/rain` fires the god action under the world mutex). M4a reshaped two entries: `feed[]` is now strings `Name: action (reason)` (GOAL.md L7's "Mira: gather berries (hungry)" lines, the same shape the headless `run` prints — the item check requires `(`/`)` inside every entry, which object entries cannot satisfy), and `last[]` is populated from the sim's new per-villager `Recent(i)` history (`{tick, action, target, say, reason}`, capped at 10, GOAL.md L8) instead of being always empty. M4a added, per villager, `memories[]` — `{tick, kind, text}` newest-first, ≤20, oldest dropped first (GOAL.md L9's "memories (newest first)" and the PLAN contract) — recorded by the engine at meals, meetings, speech, empty-bush finds (with the tile), rain starting, food received (the give action wires it in M4c), last berries taken from a bush walked to and witnessed deaths; the selected villager's panel (`renderSel`) shows them and the model's user message lists them (llm). M4b added, per villager, `relations[]` — `{name, score, kind}` where kind is `friend` (score ≥30) or `rival` (score ≤−30) (GOAL.md L9's "friends and rivals with their scores" and the PLAN contract; sim's `Friends`/`Rivals` behind it) — and the model's user message lists the scores of the adjacent villagers (`VillagerView.AdjacentRelations`, GOAL.md "Relationships"). Save/hash coverage of relation scores is M6's yardstick work ("save does not cover memories/relations/source/hashes"); M4b leaves `StateHash`/`SaveDoc` untouched so replay stays exact.
 
 `POST /api/pause`, `POST /api/play`, `POST /api/speed` (1|4|16) — M3's page controls (PLAN contract): `paceCtrl` in cmd carries them to `stepWorldPaced`, which paces the world at 500ms/speed and holds it still while paused (GOAL.md L7/L23).
 
