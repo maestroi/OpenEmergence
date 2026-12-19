@@ -94,12 +94,6 @@ The checks below pin these observable shapes; internals may vary, these may not.
 
 ## The ladder
 
-- [x] M3a Lakes and river: `serve --seed 1` shows connected water patches and a river running edge to
-  opposite edge with grass fords — 2–4 lakes (connected patches of 12–40 water tiles), one river 1–2
-  tiles wide with ≥2 grass fords, no lone water tiles — holding for seeds 1–20, wiki [[Checks yardstick]] (check: go test ./internal/sim -run 'TerrainLakes|TerrainRiver|TerrainNoLoneWater' -count=1)
-- [x] M3b Forests, bushes and reachability: 3–6 connected forest patches (15–60 tree tiles each), the
-  20 berry bushes on grass next to a forest, the 16-tile field and villager starts near the middle on
-  grass, and every grass tile reachable from every other — for seeds 1–20, wiki [[Checks yardstick]] (check: go test ./internal/sim -run 'TerrainForests|TerrainBushes|TerrainReachable' -count=1)
 - [x] M3 Lakes river forests — completes M3: `run --seed 1 --ticks 0 --metrics m.json` reports the
   terrain counts and a check script runs every Terrain rule for seeds 1–20, wiki [[Checks yardstick]] (check: sh checks/M3.sh)
 - [x] [ux] A full session as a person (after the M2–M3 group): a tester, blind to the author's notes,

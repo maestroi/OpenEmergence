@@ -78,3 +78,12 @@
   desktop panelRight assertion fails even on HEAD and the 390px tap math lands off-tile — size the
   canvas to the map area first, then taps; re-add the `sh checks/M2.sh` step to ci.yml when closing
   (devops 1/3 ruling) (check: sh checks/M2.sh)
+
+## The ladder
+
+- [x] M3a Lakes and river: `serve --seed 1` shows connected water patches and a river running edge to
+  opposite edge with grass fords — 2–4 lakes (connected patches of 12–40 water tiles), one river 1–2
+  tiles wide with ≥2 grass fords, no lone water tiles — holding for seeds 1–20, wiki [[Checks yardstick]] (check: go test ./internal/sim -run 'TerrainLakes|TerrainRiver|TerrainNoLoneWater' -count=1)
+- [x] M3b Forests, bushes and reachability: 3–6 connected forest patches (15–60 tree tiles each), the
+  20 berry bushes on grass next to a forest, the 16-tile field and villager starts near the middle on
+  grass, and every grass tile reachable from every other — for seeds 1–20, wiki [[Checks yardstick]] (check: go test ./internal/sim -run 'TerrainForests|TerrainBushes|TerrainReachable' -count=1)
