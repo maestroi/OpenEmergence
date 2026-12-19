@@ -1,7 +1,10 @@
-M4a Event feed and selection — met.
-$ go test ./cmd/openemergence -run 'TestM4aFeedStringsCarryReason|TestM4aLastDecisionsCarryReason|TestM4aPanelFeedAndSelectHeadless' -count=1
---- PASS: TestM4aFeedStringsCarryReason (0.00s)
---- PASS: TestM4aLastDecisionsCarryReason (0.00s)
---- PASS: TestM4aPanelFeedAndSelectHeadless (0.03s)
-ok  	openemergence/cmd/openemergence	0.035s
-Item check (PLAN M4a, serve --seed 1 port 8905) → exit 0; ./verify.sh → verify: OK; checks/M2.sh, M3.sh → exit 0.
+M4 Villager panel details — met (closes M4).
+$ sh checks/M4.sh
+PASS: feed: latest decisions with their reasons
+PASS: villagers: last decisions (<=10) with action + reason
+PASS: panel: click selection + hunger/energy/health bars in app.js
+PASS: needs change over time (after >= 1 game day they differ from 20/80/100)
+M4.sh: PASS (all checks)   exit 0
+$ go test ./cmd/openemergence -run 'TestM4PanelBarsHeadless|TestM4PanelLastTenHeadless' -count=1
+ok  openemergence/cmd/openemergence   (red first: got "Mira: gather — carry 3", no bars)
+./verify.sh → verify: OK; checks/M3.sh → exit 0.

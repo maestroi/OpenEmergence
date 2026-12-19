@@ -31,9 +31,25 @@ function renderFeed(s) {
   feedEl.textContent = (s.feed || []).slice(-8).join('\n');
 }
 
+// M4 (GOAL.md L8): hunger/energy/health as bars — 10 cells, filled =
+// value/10 (needs are 0–100, GOAL.md L24) — plus carry, current action and
+// the last 10 decisions with the reason each gave.
+function needBar(value) {
+  const n = Math.max(0, Math.min(10, Math.round((value || 0) / 10)));
+  return '█'.repeat(n) + '░'.repeat(10 - n) + ' ' + (value || 0);
+}
+
 function renderSel(s) {
   const v = selected === null ? null : (s.villagers || []).find(x => x.id === selected);
-  selEl.textContent = v ? (v.name + ': ' + v.action + ' — carry ' + v.carry) : '';
+  if (!v) { selEl.textContent = ''; return; }
+  const lines = [v.name + ': ' + v.action + ' — carry ' + v.carry];
+  lines.push('Hunger ' + needBar(v.hunger));
+  lines.push('Energy ' + needBar(v.energy));
+  lines.push('Health ' + needBar(v.health));
+  (v.last || []).slice(-10).forEach(d => {
+    lines.push('  t' + d.tick + ' ' + d.action + (d.reason ? ' (' + d.reason + ')' : ''));
+  });
+  selEl.textContent = lines.join('\n');
 }
 
 // Clicking a villager selects it (GOAL.md L8): the nearest villager whose
