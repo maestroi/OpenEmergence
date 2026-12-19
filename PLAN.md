@@ -118,7 +118,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   the README says and uses it like a first-time person (plays it), and judges whether it is what such
   a person expects (no check: the play is the check)
 
-- [ ] [checks] done-gate set in one yardstick — reworks the done-gate regression area as a whole
+- [x] [checks] done-gate set in one yardstick — reworks the done-gate regression area as a whole
   (NOTES.md records the diagnosis: the five gate assertions all pass on this tree; the refiled
   item's gate command dies in the loop's shell at the first inner backtick, so the set gets one
   backtick-free entry): new `checks/donegate.sh` re-runs the entire delivery-plumbing done-gate —
