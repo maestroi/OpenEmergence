@@ -55,3 +55,17 @@ feed → /api/state → embedded web page.
   in place like rung 1) → `item check exit: 0`, screenshot census 1,143 colors with
   226,094 grass pixels; `./verify.sh` → `verify: OK`. ARCHITECTURE/TOOLS/LESSONS updated
   for the new web/ boundary (vendored library, per the PLAN ruling). See [[Map render]].
+- **verified (our build, M1b rung 2 done 2026-12-19)**: villagers are now
+  `PIXI.Container` sprites (body `PIXI.Graphics` + `PIXI.Text` name over them)
+  with `eventMode = 'static'` + `pointertap` (mouse click and finger tap both
+  select); a full-map invisible `groundG` hit target clears the selection on an
+  empty-ground tap; the canvas `resizeTo: window` with `autoDensity` +
+  `resolution = devicePixelRatio`; rain drawn while `state.rain`; desktop
+  layout unchanged (map left, panel right — canvas margin 0 so the window-sized
+  canvas does not overflow the viewport). Item check verbatim (printf quoting
+  fixed in place to the rung-1 pattern, assertions identical) → `item check
+  exit: 0`, census 1227 colors / 798,014 differing px; negative control: the
+  census assert fails on a uniform image. TDD: `m1b_villager_test.go` red on
+  the pre-M1b tree (`eventMode`/`resizeTo` missing; shim counted 0 containers)
+  → green; `./verify.sh` → `verify: OK`. oe-mapshot gained `--tap` hit-testing.
+  See [[Event feed and selection]].

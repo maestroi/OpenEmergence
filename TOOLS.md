@@ -43,12 +43,15 @@
   port to close, and exits 0 only when the assertions exit 0 (usage errors exit 2).
   Example: `tools/oe-probe ./openemergence serve --seed 1 --port 8940 -- my-check.sh`
   where `my-check.sh` may `curl -sf "$OE_PROBE_URL/api/state"` and read `"$OE_PROBE_LOG"`.
-- `tools/oe-mapshot <app.js> <state.json> [--click <id>] [--clickat <id> <x> <y>] [--select <id> <value>] [--reply <url> <json>]` — runs a page
+- `tools/oe-mapshot <app.js> <state.json> [--click <id>] [--clickat <id> <x> <y>] [--tap <x> <y>] [--select <id> <value>] [--reply <url> <json>]` — runs a page
   script headlessly (node `vm` + recording DOM shim, fixed `/api/state`, 3 pumped rAF frames) and
   prints a JSON draw-op summary `{rects, arcs, fillTexts, drawImages, clears, pixi}` plus `texts`
   (id→textContent) and `posts` (every non-`/api/state` fetch). Since the M1a rung-1 second half the
   shim also records the vendored PixiJS draw API (`pixi: {graphics, texts, stageChildren}` — the
-  Application's canvas registers as `#map`, so `--clickat` still drives click selection); `rects`/
+  Application's canvas registers as `#map`, so `--clickat` still drives DOM clicks); `--tap <x> <y>`
+  hit-tests the Pixi tree (shapes in world coordinates, topmost `eventMode`-set object wins, the
+  `pointertap` bubbles to ancestors) so PLAN M1b's villager selection and empty-ground clear are
+  driven headlessly); `rects`/
   `arcs`/`fillTexts` are fed by whichever API the page draws through. The driver args fire the
   page's recorded click/change handlers (`--clickat` passes `offsetX/offsetY`). The headless proxy
   LESSONS.md demands for render claims ("greps can't see rendering"). Used by

@@ -1,5 +1,4 @@
-M1a rung-1 second half — real PixiJS draws the world
-check: go build -o /tmp/opencode/oe-m1a2 ./cmd/openemergence && grep -q "PIXI.Application" web/app.js && grep -q "PIXI.Graphics" web/app.js && ! grep -rq getContext web/index.html web/app.js && <oe-probe serve --seed 1 --port 8905 screenshot census>
-real output: item check exit: 0
-shot census: colors 1143, grass pixels 226094 (map drawn; pre-fix run had 0 grass px)
-./verify.sh -> verify: OK; go test ./cmd/openemergence -run TestM1a2 -> ok (red on the old tree first)
+M1b Walking skeleton, rung 2 — villagers as PIXI.Container sprites
+check: go build -o /tmp/opencode/oe-m1b ./cmd/openemergence && grep -q pointertap/eventMode/resizeTo web/app.js && tools/oe-probe ... serve --seed 1 --port 8902 -- (state carries villagers; 1280x800 census >200 colors and >5000 differing px)
+real output: item check exit: 0; census colors 1227, diff-px 798014; negative control (uniform image) -> AssertionError: village not drawn
+./verify.sh -> verify: OK; go test ./cmd/openemergence -run TestM1b -> ok (red on the old tree first)

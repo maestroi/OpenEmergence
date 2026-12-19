@@ -8,7 +8,7 @@ panel with the bars and the decision history.
 - Bar format: 10 cells, filled = round(value/10), empty `░`, value printed
   after (`Hunger ███████░░░ 70`). Needs are 0–100 (GOAL.md L24, reference
   data), so value/10 is the documented scale. **verified** by
-  `TestM4PanelBarsHeadless` (our build): oe-mapshot `--clickat map 84 84` on
+  `TestM4PanelBarsHeadless` (our build): oe-mapshot `--tap 84 84` on
   a fixed 70/60/100 state renders exactly `███████░░░ 70`, `██████░░░░ 60`,
   `██████████ 100`.
 - Last-10 cap: the panel renders `v.last.slice(-10)`, one line per decision
