@@ -25,7 +25,9 @@ feed → /api/state → embedded web page.
   conjuncts can never both hold on a correct product; stripping the string would commit a
   tampered, non-prebuilt library (GOAL violation) and break PixiJS at runtime. Needs a lead
   ruling — e.g. scope the grep to hand-written files (`! grep -rq getContext web/index.html
-  web/app.js`). No workaround applied.
+  web/app.js`). No workaround applied. **(Superseded: the lead's ruling landed in PLAN.md —
+  the getContext assertions scope to the hand-written files, `web/vendor/` exempt by
+  construction, and the M1a item check was rewritten without the recursive grep.)**
 - **verified (re-check, second dispatch)**: fresh download of the same REFERENCES.md URL →
   byte-identical to the first copy (919,821 bytes, sha256
   `f049bd1ae2a586a7eb5c66ade02636149e02215f8c524d7863cdbbc5a17efbe1`), still 15 lines / 43
@@ -33,3 +35,14 @@ feed → /api/state → embedded web page.
   PASS while `grep -rq getContext web/` exits 0 (matches `web/vendor/pixi.min.js`). No
   DIRECTION.md / lead ruling has arrived; stopped again per the premise-false rule, no source
   touched, `./verify.sh` → `verify: OK`.
+- **verified (our build, M1a item 1 done 2026-12-19)**: vendored `web/vendor/pixi.min.js`
+  (919,821 bytes, sha256 `f049bd1a…` — byte-identical to the pinned reference) + MIT
+  `web/vendor/LICENSE` committed; `web/index.html` loads `/vendor/pixi.min.js` ahead of
+  `/app.js`; the hand-written look-alikes are untouched and still draw the map (1280×800
+  headless screenshot census >50 colors). Item check extracted verbatim from PLAN.md → rc 0;
+  `serve --seed 1` prints `seed 1` + `open http://localhost:8917`. TDD: new
+  `cmd/openemergence/m1a_vendor_test.go` red (`index.html does not load
+  /vendor/pixi.min.js`) → green; negative control: the census assert fails on a uniform
+  image (`AssertionError: map not drawn`). Learning: the PLAN.md item check text had a
+  quoting bug (`\'` inside a single-quoted printf format → `)` syntax error in dash and
+  bash); fixed in place to `'\''`, every assertion kept identical.
