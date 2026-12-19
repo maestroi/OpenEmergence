@@ -116,3 +116,22 @@
   (check: sh -c './openemergence serve --seed 42 --port 8125 & p=$!; sleep 2; st=$(curl -s http://localhost:8125/api/state); echo "$st" | grep -Eq "\"time\":\"(2[2-9]|0[0-5])" && [ "$(echo "$st" | grep -o "\"action\":\"sleep\"" | wc -l)" -ge 8 ]; k=$?; kill $p 2>/dev/null; exit $k')
 - [x] [ux] re-check: spawn-night sleep only — fresh `serve --seed 42` with GET /api/state at 00:40
   showed all 10 villagers idle at night (ux play of 2026-12-19); the fix check above must pass
+
+## The ladder
+
+- [x] M4a Event feed and selection: the side panel's feed shows the latest decisions with their
+  reasons ("Mira: gather berries (hungry)"); clicking a villager selects it and the panel shows its
+  name, its current action and what it carries
+  (check: go build -o /tmp/opencode/oe-m4a ./cmd/openemergence && (/tmp/opencode/oe-m4a serve --seed 1 --port 8905 >/tmp/opencode/oe-m4a.log 2>&1 & echo $! >/tmp/opencode/oe-m4a.pid) && sleep 5 && curl -sf http://localhost:8905/api/state | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['feed'] and all('(' in e and ')' in e for e in d['feed']); assert all('reason' in x and 'action' in x for v in d['villagers'] for x in v['last'])" && curl -sf http://localhost:8905/app.js | grep -q click && kill "$(cat /tmp/opencode/oe-m4a.pid)")
+- [x] M4 Villager panel details — completes M4: the selected villager shows hunger/energy/health as
+  bars, what it carries, its current action and its last 10 decisions with the reason it gave; needs
+  visibly change over time (after ≥1 game day a selected villager's bars differ from 20/80/100)
+  (check: sh checks/M4.sh)
+- [x] M5a Rain: `World.Rain()` god action, `--rain-at TICK` on `run`, a Rain button + `/api/rain`
+  on the page, rain drawn on the map, and field crops ripen in 144 ticks while it rains vs 288 dry
+  (`Rain*` unit tests)
+  (check: go test ./internal/sim -run Rain -count=1 && go build -o /tmp/opencode/oe-m5a ./cmd/openemergence && (/tmp/opencode/oe-m5a serve --seed 1 --port 8906 >/tmp/opencode/oe-m5a.log 2>&1 & echo $! >/tmp/opencode/oe-m5a.pid) && sleep 2 && curl -sf -X POST http://localhost:8906/api/rain >/dev/null && curl -sf http://localhost:8906/api/state | python3 -c "import json,sys; assert json.load(sys.stdin)['rain']" && curl -sf http://localhost:8906/app.js | grep -qi rain && kill "$(cat /tmp/opencode/oe-m5a.pid)")
+- [x] M5b Save and load: the Save button writes the world to a JSON file (seed, tick, decisions, god
+  actions) and shows the file's path in the panel; `serve --load FILE` continues that world where it
+  stopped; `run --save FILE` writes a save
+  (check: go build -o /tmp/opencode/oe-m5b ./cmd/openemergence && (/tmp/opencode/oe-m5b serve --seed 5 --port 8907 >/tmp/opencode/oe-m5b.log 2>&1 & echo $! >/tmp/opencode/oe-m5b.pid) && sleep 3 && curl -sf -X POST http://localhost:8907/api/save | python3 -c "import json,sys; open('/tmp/opencode/oe-m5b-path','w').write(json.load(sys.stdin)['path'])" && test -s "$(cat /tmp/opencode/oe-m5b-path)" && python3 -c "import json; d=json.load(open('$(cat /tmp/opencode/oe-m5b-path)')); assert d['seed']==5 and d['tick']>0" && kill "$(cat /tmp/opencode/oe-m5b.pid)" && sleep 1 && (/tmp/opencode/oe-m5b serve --load "$(cat /tmp/opencode/oe-m5b-path)" --port 8908 >/tmp/opencode/oe-m5b2.log 2>&1 & echo $! >/tmp/opencode/oe-m5b2.pid) && sleep 2 && curl -sf http://localhost:8908/api/state | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['seed']==5 and d['tick']>0" && kill "$(cat /tmp/opencode/oe-m5b2.pid)")
