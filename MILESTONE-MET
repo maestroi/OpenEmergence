@@ -1,6 +1,5 @@
-sh checks/M2.sh
-→ PASS: run: survivors 10, feed lines with reasons, state hash printed
-→ PASS: metrics: per game day population, food stored, all eight action counts
-→ PASS: determinism: same seed twice -> identical state hash
-→ M2.sh: PASS (all checks), exit 0. ./verify.sh → verify: OK. Red first on the old
-  tree: `FAIL: run --seed 1 --ticks 10000 exited non-zero` (no --metrics flag).
+go build -o /tmp/opencode/oe-m3a2 ./cmd/openemergence && ... && tools/oe-probe /tmp/opencode/oe-m3a2 serve --seed 1 --port 8913 -- /tmp/opencode/oe-m3a2.sh
+→ item check exit: 0
+go test ./cmd/openemergence -run 'TestPaced|TestStepWorld|TestAppJS' -count=1 → PASS (3/3; red first: tick 0 -> 0, /app.js 404)
+live serve --seed 1 --port 8915: "tick":2 → "tick":6 over 2s (2 ticks/s, GOAL.md L23)
+./verify.sh → verify: OK
