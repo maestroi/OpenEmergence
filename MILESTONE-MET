@@ -1,3 +1,4 @@
-M4 Memory relationships give — milestone check green (2026-12-19)
-$ sh checks/M4.sh → rc 0: "PASS: run: all 10 alive after 10000 ticks" / "PASS: save: memories, a friend pair (score >=30), >=1 give, decisions carry source" / "PASS: memory avoids empty bushes: 71 failures vs 1508 without (--no-memory)" / "M4.sh: PASS (all checks)"
-$ ./verify.sh → verify: OK (rc 0)
+M5b Model surface and safety — item check green (2026-12-19)
+$ go test ./internal/llm -run 'JsonObject|Reasoning|Prose|Fallback' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Thinking|SourceMark' -count=1 -v | grep -q '^--- PASS' → rc 0
+  (llm: TestJsonObjectResponseFormat, TestReasoningContentIgnored, TestProseReplyCountsAsFailed + TestFallbackRules PASS; cmd: TestSourceMarkFeedLines, TestThinkingPanelWhileWaiting PASS)
+$ ./verify.sh → verify: OK (rc 0); live oe-probe serve --seed 1: "live serve: 10 villagers carry thinking=false; 10 feed lines all marked (stub)" rc 0
