@@ -89,6 +89,18 @@ type VillagerView struct {
 	// M4b (GOAL.md "Relationships"): the scores of the villagers next to
 	// it, both sides of each pair — what the model gets of relationships.
 	AdjacentRelations []Relation
+	// M4c (GOAL.md "Relationships"): the hunger of an orthogonally adjacent
+	// friend — a villager i scores at FriendAt or above; -1 when i has no
+	// adjacent friend. The stub gives when this is above 70 and it carries
+	// 3 or more.
+	AdjacentFriendHunger int
+	// M4c (GOAL.md "Memory"): the stub's memory rule. AdjacentEmptyBush
+	// reports an adjacent bush holding no berries that i does not remember
+	// as empty within the last EmptyBushSkipTicks ticks; EmptyBushes lists
+	// the tiles of those remembered-empty bushes. With memory off the
+	// memories stay empty, so every adjacent empty bush stays visible.
+	AdjacentEmptyBush bool
+	EmptyBushes       [][2]int
 }
 
 // Decision is what a Brain answers.
@@ -150,9 +162,10 @@ type Event struct {
 	Reason   string
 }
 
-// ActionNames are the eight actions a villager can take (GOAL.md L26). The
-// metrics report counts every one of them each day, zero included.
-var ActionNames = []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle"}
+// ActionNames are the nine actions a villager can take (GOAL.md goal-2
+// "Relationships" adds `give` to goal 1's eight). The metrics report counts
+// every one of them each day, zero included.
+var ActionNames = []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give"}
 
 // DayStat is one game day of the metrics report (GOAL.md L16): the
 // population and the food stored (berries on the map's bushes) at the day's
@@ -185,6 +198,7 @@ type World struct {
 	dayStats      []DayStat      // completed game days, in order
 	dayActions    map[string]int // actions decided in the current day
 	relations     [][]int        // M4b: relations[i][j] is i's one-sided score of j, −100..100 from 0
+	memoryOff     bool           // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
 }
 
 var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
@@ -271,6 +285,13 @@ func NewWorld(seed int64) *World {
 
 // SetBrain wires the decision maker (cmd does this at startup).
 func (w *World) SetBrain(b Brain) { w.brain = b }
+
+// SetMemory turns remembering on or off (GOAL.md "Memory": "--no-memory
+// turns memory off", the run --no-memory flag of outcome 4's comparison).
+// With memory off nothing is remembered and the view carries no memories
+// and no empty-bush skip set; relationship scores still apply — they are
+// not memory.
+func (w *World) SetMemory(on bool) { w.memoryOff = !on }
 
 func (w *World) Seed() int64      { return w.seed }
 func (w *World) CurrentTick() int { return w.tick }

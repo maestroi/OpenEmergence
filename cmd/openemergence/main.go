@@ -21,7 +21,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--metrics FILE] [--save FILE] | replay FILE")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -68,9 +68,13 @@ func run(args []string) int {
 	modelName := fs.String("model", "", "model name for an --llm URL")
 	metricsPath := fs.String("metrics", "", "write per-day metrics JSON to FILE")
 	savePath := fs.String("save", "", "write the world's save JSON to FILE")
+	noMemory := fs.Bool("no-memory", false, "turn memory off (GOAL outcome 4's comparison)")
 	fs.Parse(args)
 
 	w := sim.NewWorld(*seed)
+	if *noMemory {
+		w.SetMemory(false) // GOAL.md "Memory": --no-memory turns memory off
+	}
 	brain, err := newBrain(*llmSpec, *modelName, *seed)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

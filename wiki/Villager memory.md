@@ -7,7 +7,7 @@ said, a bush it found empty (with the tile), rain starting, someone giving it
 food, someone taking the last berries of a bush it was walking to, a death it
 saw. The model gets the 8 newest memories plus every memory about the
 villagers next to it. The stub's "skip a bush found empty in the last 36
-ticks" and `--no-memory` are M4c, not here.
+ticks" and `--no-memory` landed in M4c — [[Give and stub memory]].
 
 - **verified (our build, 2026-12-19):** `internal/sim/memory.go` —
   `Memory{Tick, Kind, Text, Other, BushX, BushY}`; `Villager.memories` capped

@@ -187,7 +187,14 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 			}
 		}
 		applied := w.execute(i, d)
-		ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: d.Reason}
+		// M4c: a refused gather says why on the feed — "bush empty" is the
+		// failure outcome 4's comparison counts (GOAL.md: gathers that fail
+		// on an empty bush). The saved decision keeps the brain's reason.
+		reason := d.Reason
+		if !applied && d.Action == "gather" {
+			reason += w.gatherRefusal(i)
+		}
+		ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: reason}
 		w.feed = append(w.feed, ev)
 		if len(w.feed) > 50 {
 			w.feed = w.feed[len(w.feed)-50:]
@@ -270,6 +277,26 @@ func (w *World) execute(i int, d Decision) bool {
 		w.remember(ai, Memory{Tick: w.tick, Kind: MemTalked, Text: "heard " + v.Name + ": " + d.Say, Other: v.Name, BushX: -1, BushY: -1})
 		w.noteTalk(i, ai) // M4b: talking is +5 for both
 		return true
+	case "give":
+		// M4c (GOAL.md "Relationships"): hand 1 carried food or berry to an
+		// adjacent villager. Nothing carried, no one adjacent or a full
+		// receiver: refused. The receiver's +15 and "received food" memory
+		// go through noteFoodReceived (M4b's hook).
+		if v.Carry <= 0 {
+			v.Action = "idle"
+			return false
+		}
+		ai := w.adjacentVillager(i)
+		if ai < 0 || w.villagers[ai].Carry >= CarryCap {
+			v.Action = "idle"
+			return false
+		}
+		v.Carry--
+		w.villagers[ai].Carry++
+		v.Action = "give"
+		v.Sleeping = false
+		w.noteFoodReceived(ai, v.Name)
+		return true
 	case "plant":
 		fi := w.fieldAt(v.X, v.Y)
 		if fi < 0 || w.field[fi].Planted {
@@ -342,6 +369,33 @@ func (w *World) view(i int) VillagerView {
 	if w.adjacentVillager(i) >= 0 {
 		adjName = w.villagers[w.adjacentVillager(i)].Name
 	}
+	// M4c (GOAL.md "Relationships"): the hunger of an adjacent friend — a
+	// villager i scores at FriendAt or above (the stub gives above 70).
+	adjFriendHunger := -1
+	for j := range w.villagers {
+		if j == i || w.villagers[j].Dead || !w.adjacent(i, j) {
+			continue
+		}
+		if w.Relation(i, j) >= FriendAt {
+			adjFriendHunger = w.villagers[j].Hunger
+			break
+		}
+	}
+	// M4c (GOAL.md "Memory"): the stub's empty-bush window — the view lists
+	// the tiles remembered empty within EmptyBushSkipTicks ticks and hides
+	// an adjacent empty bush inside that window.
+	skip := w.emptyBushSkip(i)
+	adjEmptyBush := false
+	for _, d := range dirs {
+		x, y := v.X+d[0], v.Y+d[1]
+		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+			continue
+		}
+		if bi, ok := w.bushAt[y*MapSize+x]; ok && w.bushes[bi].Berries == 0 && !tileIn(skip, [2]int{x, y}) {
+			adjEmptyBush = true
+			break
+		}
+	}
 	return VillagerView{
 		Name: v.Name, Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 		Carry: v.Carry, Night: w.IsNight(), X: v.X, Y: v.Y,
@@ -361,6 +415,10 @@ func (w *World) view(i int) VillagerView {
 		Recent:            append([]RecentDecision(nil), v.recent...),
 		Memories:          w.modelMemories(i),
 		AdjacentRelations: w.adjacentRelations(i),
+		// M4c (GOAL.md "Relationships"/"Memory").
+		AdjacentFriendHunger: adjFriendHunger,
+		AdjacentEmptyBush:    adjEmptyBush,
+		EmptyBushes:          skip,
 	}
 }
 
@@ -418,6 +476,22 @@ func (w *World) passable(x, y int) bool {
 		return false
 	}
 	return w.tiles[y*MapSize+x] == Grass
+}
+
+// gatherRefusal explains a refused gather for the feed: an empty bush stands
+// adjacent (the berries are gone) or no bush at all.
+func (w *World) gatherRefusal(i int) string {
+	v := &w.villagers[i]
+	for _, d := range dirs {
+		x, y := v.X+d[0], v.Y+d[1]
+		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+			continue
+		}
+		if w.isBush(y*MapSize + x) {
+			return ", bush empty"
+		}
+	}
+	return ", no bush"
 }
 
 // adjacentBush returns the index of an orthogonally adjacent bush holding

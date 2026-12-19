@@ -13,6 +13,10 @@ import "fmt"
 // oldest dropped first).
 const MemoryCap = 20
 
+// EmptyBushSkipTicks is the stub's empty-bush window (GOAL.md "Memory": the
+// stub doesn't walk to a bush it found empty in the last 36 ticks).
+const EmptyBushSkipTicks = 36
+
 // The memory kinds (GOAL.md "Memory").
 const (
 	MemAte          = "ate"           // what it ate
@@ -40,7 +44,11 @@ type Memory struct {
 // remember records one memory for villager i, oldest dropped past
 // MemoryCap; a repeat of the previous memory in the same tick is ignored
 // (the arrival look and a gather refusal can see the same empty bush).
+// With memory off (--no-memory) nothing is recorded (GOAL.md "Memory").
 func (w *World) remember(i int, m Memory) {
+	if w.memoryOff {
+		return
+	}
 	v := &w.villagers[i]
 	if n := len(v.memories); n > 0 {
 		if l := v.memories[n-1]; l.Tick == m.Tick && l.Kind == m.Kind &&
@@ -80,8 +88,10 @@ func (w *World) noteFoodReceived(i int, from string) {
 	}
 }
 
-// noteEmptyBush records a bush the villager stands next to that holds no
-// berries, with its tile (GOAL.md: "a bush it found empty (with the tile)").
+// noteEmptyBush records every bush the villager stands next to that holds no
+// berries, with its tile (GOAL.md: "a bush it found empty (with the tile)") —
+// all of them, so the stub's 36-tick skip window can never strand a gather
+// refusal loop on a bush it never remembered.
 func (w *World) noteEmptyBush(i int) {
 	v := &w.villagers[i]
 	for _, d := range dirs {
@@ -93,7 +103,6 @@ func (w *World) noteEmptyBush(i int) {
 			w.remember(i, Memory{Tick: w.tick, Kind: MemEmptyBush,
 				Text:  fmt.Sprintf("the bush at (%d,%d) is empty", x, y),
 				BushX: x, BushY: y})
-			return
 		}
 	}
 }
@@ -145,4 +154,33 @@ func (w *World) modelMemories(i int) []Memory {
 		}
 	}
 	return out
+}
+
+// emptyBushSkip lists the tiles of the bushes villager i found empty within
+// the last EmptyBushSkipTicks ticks (GOAL.md "Memory": the stub's window),
+// deduplicated, oldest first.
+func (w *World) emptyBushSkip(i int) [][2]int {
+	var out [][2]int
+	seen := map[[2]int]bool{}
+	for _, m := range w.villagers[i].memories {
+		if m.Kind != MemEmptyBush || w.tick-m.Tick > EmptyBushSkipTicks {
+			continue
+		}
+		p := [2]int{m.BushX, m.BushY}
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// tileIn reports whether p is in ps.
+func tileIn(ps [][2]int, p [2]int) bool {
+	for _, q := range ps {
+		if q == p {
+			return true
+		}
+	}
+	return false
 }

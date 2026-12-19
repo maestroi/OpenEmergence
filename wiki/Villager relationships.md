@@ -7,7 +7,8 @@ is the reference: every pair has a one-sided score −100..100 starting at 0
 last berries of a bush one walked to −10 for the walker's score of the taker;
 ≥30 a friend, ≤−30 a rival; the panel lists friends and rivals with scores
 and the model gets the scores of the villagers next to it. The `give` action
-itself is M4c — M4b wires its score hook (`noteFoodReceived`).
+itself landed in M4c — [[Give and stub memory]] (M4b wired its score hook
+`noteFoodReceived`; the action now calls it).
 
 - **verified (our build, 2026-12-19):** `internal/sim/relation.go` —
   `World.relations[i][j]` one-sided matrix (0 at spawn, `NewWorld` and

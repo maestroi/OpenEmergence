@@ -44,13 +44,25 @@ var greetings = []string{"hello", "good day", "how goes it?", "fine weather for 
 // else go gather when hungry, sleep at night, work the field (harvest ripe,
 // plant bare, walk to the nearest actionable tile), talk to villagers it
 // meets, and otherwise walk the field's rows with the seeded random
-// generator. It gives a short reason like a model would.
+// generator. M4c adds the two memory/relationship rules: give 1 carried item
+// to a hungry adjacent friend (GOAL.md "Relationships"), and try an adjacent
+// empty bush only while it is not remembered empty (GOAL.md "Memory"). It
+// gives a short reason like a model would.
 func (s *Stub) Decide(v sim.VillagerView) (sim.Decision, error) {
 	hungry := v.Hunger >= 70
 	if hungry && v.Carry > 0 {
 		return sim.Decision{Action: "eat", Reason: "hungry"}, nil
 	}
 	if hungry && v.AdjacentBush {
+		return sim.Decision{Action: "gather", Reason: "hungry, picking berries"}, nil
+	}
+	// M4c (GOAL.md "Memory"): an adjacent empty bush the villager does not
+	// remember as empty (the view hides remembered-empty ones for
+	// EmptyBushSkipTicks ticks) is tried — the engine refuses it and the
+	// feed says "bush empty" (outcome 4's comparison). Awake villagers
+	// only: a sleepy one sleeps (GOAL.md L30), and probing an empty bush
+	// while drained costs the health that keeps it alive.
+	if hungry && !v.Night && v.Energy >= 20 && v.AdjacentEmptyBush {
 		return sim.Decision{Action: "gather", Reason: "hungry, picking berries"}, nil
 	}
 	if hungry && v.NearestBushX >= 0 {
@@ -62,6 +74,14 @@ func (s *Stub) Decide(v sim.VillagerView) (sim.Decision, error) {
 	}
 	if v.Night || v.Energy < 20 {
 		return sim.Decision{Action: "sleep", Reason: "sleepy"}, nil
+	}
+	// M4c (GOAL.md "Relationships"): give 1 carried item to a hungry
+	// adjacent friend — the stub gives when a friend next to it has hunger
+	// above 70 and it carries 3 or more. After the night rule: a villager
+	// asleep at night stays asleep (giving would wake it); self-preservation
+	// (eat) above.
+	if v.Carry >= 3 && v.AdjacentFriendHunger > 70 {
+		return sim.Decision{Action: "give", Reason: "sharing food with a hungry friend"}, nil
 	}
 	// Field work (GOAL.md L25/L30: harvest is one of the hungry villager's
 	// errands, and outcome 3's rain-vs-dry comparison needs the field sown):

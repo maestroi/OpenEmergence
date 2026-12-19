@@ -19,3 +19,4 @@
 - [[Terrain generation]] — M3, terrain.go, lakes, river fords, forests, keepsGrassConnected, seeds 1-20, M3 green
 - [[Villager memory]] — goal-2 M4a, Memory kinds, cap 20 oldest dropped, model view 8 newest + adjacent, /api/state memories[], renderSel, not goal 1's M4a
 - [[Villager relationships]] — goal-2 M4b, one-sided pair scores −100..100 from 0, talk +5 both, give +15 receiver→giver, stolen berries −10 walker→taker, friends ≥30 rivals ≤−30, /api/state relations[], AdjacentRelations model view, not goal 1's M4b
+- [[Give and stub memory]] — goal-2 M4c, give action hands 1 carried item to adjacent, stub gives friend hunger >70 + carry ≥3, empty-bush skip 36 ticks, --no-memory, feed "bush empty", seed-1 10000 = 9/10 alive (M4 tuning left open)

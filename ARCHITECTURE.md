@@ -2,7 +2,7 @@
 One Go module `openemergence` (go.mod at root, stdlib-only server). This describes the shipped
 0.1.0 tree as it stands: every module below exists, and the interfaces and HTTP contracts here were
 checked against the code (internal/sim exports `NewWorld`/`Tick`/`Rain`/`StateHash`/`ReplaySave`/
-`DayStats`/`TerrainCounts`/`Memories`/`Relation`/`Friends`/`Rivals`/`Brain`/`Decision`/`DayStat`/
+`DayStats`/`TerrainCounts`/`Memories`/`Relation`/`Friends`/`Rivals`/`SetMemory`/`Brain`/`Decision`/`DayStat`/
 `VillagerView`/`Memory` exactly
 as listed).
 
@@ -46,6 +46,17 @@ type Brain interface{ Decide(v VillagerView) (Decision, error) } // sim calls on
 // next to it (GOAL.md "Relationships": the model gets the scores of the
 // villagers next to it).
 // cmd wires a Brain into sim; llm imports sim only for VillagerView; sim imports neither.
+// M4c (GOAL.md "Relationships"/"Memory"): `give` joins ActionNames (nine
+// actions; the metrics day rows carry `give` too) — it hands 1 carried item
+// to an adjacent villager and calls noteFoodReceived (receiver +15, "received"
+// memory). World.SetMemory(false) (run --no-memory) makes remember() a no-op;
+// relationship scores still apply. VillagerView carries AdjacentFriendHunger
+// (an adjacent villager i scores ≥30, -1 when none — the stub gives when it
+// is >70 and the stub carries ≥3), EmptyBushes (tiles of bushes i found
+// empty within EmptyBushSkipTicks=36 ticks) and AdjacentEmptyBush (an
+// adjacent empty bush not in that window — the stub tries it; the engine's
+// refusal feeds say "bush empty"/"no bush", the outcome-4 comparison counts
+// them).
 ```
 
 `GET /api/state` JSON (cmd): `{seed, tick, day, time, rain, tiles[4096], bushes[{x,y,berries}], field[{x,y,ripe}], villagers[{id, name, x, y, hunger, energy, health, carry, action, last}], feed[]}` — `bushes` added by M3b so the page can draw berry bushes on the map (sim already exposed `Bushes()`; GOAL.md L6/L25). M5a added `field` (the 16 farm field tiles with ripeness, GOAL.md L25 — the page's existing `s.field` branch could never fire before; sim's field + `World.Rain()`/`IsRaining()` back it, GOAL.md L9) and made `rain` real (`stateOf` sets it from `IsRaining()`; `POST /api/rain` fires the god action under the world mutex). M4a reshaped two entries: `feed[]` is now strings `Name: action (reason)` (GOAL.md L7's "Mira: gather berries (hungry)" lines, the same shape the headless `run` prints — the item check requires `(`/`)` inside every entry, which object entries cannot satisfy), and `last[]` is populated from the sim's new per-villager `Recent(i)` history (`{tick, action, target, say, reason}`, capped at 10, GOAL.md L8) instead of being always empty. M4a added, per villager, `memories[]` — `{tick, kind, text}` newest-first, ≤20, oldest dropped first (GOAL.md L9's "memories (newest first)" and the PLAN contract) — recorded by the engine at meals, meetings, speech, empty-bush finds (with the tile), rain starting, food received (the give action wires it in M4c), last berries taken from a bush walked to and witnessed deaths; the selected villager's panel (`renderSel`) shows them and the model's user message lists them (llm). M4b added, per villager, `relations[]` — `{name, score, kind}` where kind is `friend` (score ≥30) or `rival` (score ≤−30) (GOAL.md L9's "friends and rivals with their scores" and the PLAN contract; sim's `Friends`/`Rivals` behind it) — and the model's user message lists the scores of the adjacent villagers (`VillagerView.AdjacentRelations`, GOAL.md "Relationships"). Save/hash coverage of relation scores is M6's yardstick work ("save does not cover memories/relations/source/hashes"); M4b leaves `StateHash`/`SaveDoc` untouched so replay stays exact.
