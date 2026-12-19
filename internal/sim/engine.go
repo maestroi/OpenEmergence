@@ -320,8 +320,18 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 					return out // pending: the background ask is in flight
 				}
 				d = got
-			} else if got, err := w.brain.Decide(w.view(i)); err == nil && got.Action != "" {
-				d = got
+			} else {
+				got, err := w.brain.Decide(w.view(i))
+				if err != nil {
+					// A withheld answer (the replay brain: nothing recorded
+					// for this villager this tick) keeps the current action,
+					// exactly the pending async ask above — M6 serve-save
+					// parity.
+					return out
+				}
+				if got.Action != "" {
+					d = got
+				}
 			}
 		}
 		evs, applied := w.applyDecision(i, d, "decision")

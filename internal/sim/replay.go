@@ -5,6 +5,13 @@ package sim
 // the model is never called, the save holds every decision. The per-tick
 // state hashes the save carries pin the first tick where the state differs.
 
+import "errors"
+
+// errNoRecordedDecision is the replay brain's withheld answer: the save
+// recorded nothing for this villager this tick (serve's reply for the ask is
+// still in flight), so the engine keeps the villager's current action.
+var errNoRecordedDecision = errors.New("no recorded decision")
+
 // ReplayResult is what a replay of one save document produced.
 type ReplayResult struct {
 	OK         bool   // the replayed world matched the save, hash and all
@@ -59,8 +66,11 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 }
 
 // replayBrain hands the engine one villager's recorded decisions for the
-// current tick, in recorded order; an ask with nothing left recorded is an
-// idle — the divergence the per-tick hash comparison then catches.
+// current tick, in recorded order; an ask with nothing recorded is withheld
+// (an error) — the villager keeps its current action, exactly the serve ask
+// whose reply is still in flight (M6 serve-save parity: serve's replies land
+// a tick after the ask that started them and are recorded at the arrival
+// tick, so an applied idle fallback would reset the action one tick early).
 type replayBrain struct {
 	queue  []SaveDecision
 	byName map[string][]SaveDecision
@@ -78,7 +88,7 @@ func (b *replayBrain) Decide(v VillagerView) (Decision, error) {
 	list := b.byName[v.Name]
 	i := b.next[v.Name]
 	if i >= len(list) {
-		return Decision{Action: "idle", Reason: "no recorded decision"}, nil
+		return Decision{}, errNoRecordedDecision
 	}
 	b.next[v.Name] = i + 1
 	d := list[i]
