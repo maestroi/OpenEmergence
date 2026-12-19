@@ -14,4 +14,10 @@
   `//go:embed VERSION`; embed cannot reference files above a package
   directory, so the manifest lives at the root and `cmd/openemergence`
   imports it. **verified** (go build + test green).
+- The gitignored prebuilt `./openemergence` at the repo root can go stale:
+  the M8 blind play found it printing `0.1.0` and serving the goal-1 page
+  while VERSION said 0.2.0. Refresh with
+  `go build -o openemergence ./cmd/openemergence`. **verified** (M8 ux
+  play, NOTES dd7936f; refresh 2026-12-19: `--version` → `0.2.0`,
+  `/vendor/pixi.min.js` → 200, item check rc 0).
 - Related: [[Walking skeleton]], [[Checks yardstick]].

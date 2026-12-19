@@ -47,3 +47,6 @@
   Verdicts: M1 met, M2 met, M3 met, M4 met (give unseen in a 300-tick stub play), M5 cannot tell (stub only, no fake model), M6 met, M7 met at source but NOT in the shipped root binary.
   Gaps worst-first: 1) root binary stale (0.1.0 + goal-1 page) — fix item filed against M7; 2) `--help` errors with no usage; 3) selection panel lists memories as bare event lines with no "memories" header; 4) clustered tap picks a neighbour (Mira's centre → Ana) — priority unspecified, cosmetic.
   later: none.
+
+## fix: refresh prebuilt ./openemergence — stale 0.1.0 binary rebuilt to 0.2.0
+- Premise real: old root binary printed `0.1.0` vs VERSION `0.2.0` (M8 ux play dd7936f). Rebuilt `go build -o openemergence ./cmd/openemergence` → `./openemergence --version` = `0.2.0`; item check verbatim (PLAN L150-152) → rc 0; `tools/oe-probe ./openemergence serve --port 8975 -- …` → "page ok: vendor script + viewport meta + vendor 200" rc 0, port closed after SIGTERM (curl rc 7); `./verify.sh` → "verify: OK" rc 0. Binary is gitignored (`/openemergence`) per GOAL constraint — refresh is a local artifact, commit is notes/wiki/MILESTONE-MET only.
