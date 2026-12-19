@@ -57,8 +57,11 @@ func TestM6ReplayReproducesRecordedRun(t *testing.T) {
 	if !res.OK {
 		t.Fatalf("clean save must replay ok, got differ at tick %d", res.DifferTick)
 	}
-	if res.Hash != w.StateHash() {
-		t.Fatalf("replay hash %016x != run hash %016x", res.Hash, w.StateHash())
+	// The replay's state line is the save's last per-tick hash (world state +
+	// that tick's decision digest — the hash covers the decision log).
+	last := doc.Hashes[len(doc.Hashes)-1]
+	if res.Hash != last {
+		t.Fatalf("replay hash %016x != save's last tick hash %016x", res.Hash, last)
 	}
 }
 
@@ -96,7 +99,8 @@ func TestM6ReplayRainTicksAlign(t *testing.T) {
 	if res.Err != nil {
 		t.Fatalf("replay error: %v", res.Err)
 	}
-	if !res.OK || res.Hash != w.StateHash() {
+	last := doc.Hashes[len(doc.Hashes)-1]
+	if !res.OK || res.Hash != last {
 		t.Fatalf("rain run must replay exactly (god tick alignment), got %+v", res)
 	}
 }

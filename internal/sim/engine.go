@@ -25,6 +25,8 @@ import (
 // MaxAsksPerTick asks per villager per tick bounds instant-action chains.
 func (w *World) Tick() []Event {
 	w.tick++
+	// M6: decisions recorded during this tick (mixed into its state hash).
+	n0 := len(w.decisions)
 	var events []Event
 	// M5 (GOAL.md "Model requests"): replies that landed while the world was
 	// between ticks are applied here, at the tick they arrive, before the
@@ -175,8 +177,10 @@ func (w *World) Tick() []Event {
 		w.dayActions = make(map[string]int)
 	}
 	// M6: the per-tick state hash goes into the save, so a replay can report
-	// the first tick where the state differs (GOAL.md L12/L18).
-	w.hashes = append(w.hashes, w.StateHash())
+	// the first tick where the state differs (GOAL.md L12/L18). It also covers
+	// the decisions recorded this tick (PLAN M6 item: the hash covers the
+	// decision log, so a tampered decision differs).
+	w.hashes = append(w.hashes, mixTickHash(w.StateHash(), decisionDigest(w.decisions[n0:])))
 	return events
 }
 

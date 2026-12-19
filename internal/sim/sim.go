@@ -454,8 +454,10 @@ func (w *World) daySnapshot(day int) DayStat {
 	return DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions}
 }
 
-// StateHash covers every villager's needs, position and inventory and every
-// bush (GOAL.md L32), so determinism and replay compare the world itself.
+// StateHash covers every villager's needs, position and inventory, every
+// bush, every memory and every relationship score (GOAL.md L32/L52), so
+// determinism and replay compare the world itself. The save's per-tick hashes
+// additionally mix in the tick's decision digest (Tick; PLAN M6 item).
 func (w *World) StateHash() uint64 {
 	h := fnv.New64a()
 	putInt(h, w.seed)
@@ -483,7 +485,59 @@ func (w *World) StateHash() uint64 {
 		putByte(h, b2(f.Planted))
 		putInt(h, int64(f.Growth))
 	}
+	// GOAL.md L52: the state hash covers memories and relationship scores.
+	for _, v := range w.villagers {
+		for _, m := range v.memories {
+			putInt(h, int64(m.Tick))
+			putStr(h, m.Kind)
+			putStr(h, m.Text)
+			putStr(h, m.Other)
+			putInt(h, int64(m.BushX))
+			putInt(h, int64(m.BushY))
+		}
+	}
+	for i := range w.villagers {
+		for j := range w.villagers {
+			if i == j {
+				continue
+			}
+			putInt(h, int64(w.relations[i][j]))
+		}
+	}
 	return h.Sum64()
+}
+
+// decisionDigest pins one tick's recorded decisions: the per-tick save hash
+// mixes it in, so a tampered decision — even an all-idle one — differs (PLAN
+// M6 item: the hash covers the decision log, so a tampered decision prints
+// `tick N differs`).
+func decisionDigest(ds []SaveDecision) uint64 {
+	h := fnv.New64a()
+	putInt(h, int64(len(ds)))
+	for _, d := range ds {
+		putInt(h, int64(d.Tick))
+		putStr(h, d.Villager)
+		putStr(h, d.Action)
+		putStr(h, d.Target)
+		putStr(h, d.Say)
+		putStr(h, d.Reason)
+		putStr(h, d.Source)
+	}
+	return h.Sum64()
+}
+
+// mixTickHash combines the world state hash with the tick's decision digest
+// into the value the save's per-tick hashes carry.
+func mixTickHash(state uint64, decisions uint64) uint64 {
+	h := fnv.New64a()
+	putInt(h, int64(state))
+	putInt(h, int64(decisions))
+	return h.Sum64()
+}
+
+func putStr(h hash.Hash64, s string) {
+	putInt(h, int64(len(s)))
+	h.Write([]byte(s))
 }
 
 func putInt(h hash.Hash64, x int64) {
