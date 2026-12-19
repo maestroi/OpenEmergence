@@ -6,12 +6,13 @@ action, `thinking…` on the panel, feed source marks, `response_format:
 json_object`, `reasoning_content` ignored, prose→fallback, headless `run`
 waiting for each reply (GOAL.md "Model requests", PLAN M5a/M5b items).
 
-- **verified (ruled out — false green, M5a)**: M5a is ticked `[x]` in PLAN.md
-  but **no code implements it**. `grep -rn "llm-parallel\|llm-timeout"
-  --include="*.go" .` → no matches (rc 1); `serve --llm-parallel 2` →
-  `flag provided but not defined: -llm-parallel` (flag.ExitOnError, exit 2).
-  The tick commit 4e77410 changed only PLAN.md (`git show --stat`);
-  `git log --all -S "llm-parallel"` hits only the bootstrap lead commit.
+- **verified (ruled out — false green, M5a; since repaired by M5)**: M5a was
+  ticked `[x]` in PLAN.md but **no code implemented it**. `grep -rn
+  "llm-parallel\|llm-timeout" --include="*.go" .` → no matches (rc 1);
+  `serve --llm-parallel 2` → `flag provided but not defined: -llm-parallel`
+  (flag.ExitOnError, exit 2). The tick commit 4e77410 changed only PLAN.md
+  (`git show --stat`); `git log --all -S "llm-parallel"` hits only the
+  bootstrap lead commit. The M5 item re-opened the work and landed it (below).
 - **verified (why the gate missed it)**: M5a's item check
   `go test ./internal/llm -run 'Parallel|Timeout|SlowServer' -v` passes on
   `TestM7ClientTimeoutFallsBack` alone (a goal-1 test matching `Timeout`), and
@@ -21,12 +22,13 @@ waiting for each reply (GOAL.md "Model requests", PLAN M5a/M5b items).
   Same class as the recorded false-green trap (LESSONS Mistakes); the M5
   yardstick's literal-name gates (`checks/M5.sh`: TestParallel, TestSlowServer,
   …) would catch it — M5.sh is red by design until M5 closes.
-- **verified (no waiting state existed; the live gap remains)**: `cmd/server.go` `stepWorldPaced`
-  calls `w.Tick()` synchronously under `mu` and `internal/llm` `HTTPClient.
-  complete` blocks in `http.DefaultClient.Do` — a 3 s model stalls the clock.
-  M5b has since added the waiting surface (askTracker + `thinking` field +
-  panel, below), but a live user can only see `thinking…` once M5a
-  backgrounds the asks so `/api/state` is reachable mid-request.
+- **verified (no waiting state existed; the live gap — since closed by M5)**:
+  `cmd/server.go` `stepWorldPaced` used to call `w.Tick()` synchronously under
+  `mu` and `internal/llm` `HTTPClient.complete` blocked in
+  `http.DefaultClient.Do` — a 3 s model stalled the clock. M5b added the
+  waiting surface (askTracker + `thinking` field + panel); M5 backgrounded the
+  asks (below), so `/api/state` is reachable mid-request and `thinking…` is
+  live.
 - **verified (real M5b defects that existed independent of M5a — now
   fixed, our build)**: requests sent `response_format {"type":"json_schema",…}`
   instead of GOAL L46's `{"type":"json_object"}` (the measured Qwen-35B
@@ -37,19 +39,31 @@ waiting for each reply (GOAL.md "Model requests", PLAN M5a/M5b items).
   `askMany`, and `llm.SourceMark` appends `(model)`/`(stub)`/
   `(fallback: timeout)` in run output and `/api/state` feed (pinned by
   `TestSourceMarkFeedLines`, our build).
-- **verified (our build — M5b surface)**: `serve` wraps an `*llm.HTTPClient`
-  brain in `trackedBrain`/`askTracker` (cmd/asktrack.go, own mutex — no race
-  with the world); `/api/state` villagerJSON carries `thinking`;
-  `renderSel` says `thinking…` while it is set (`TestThinkingPanelWhileWaiting`,
-  incl. oe-mapshot panel drive, our build). Live boundary: `stepWorldPaced`
-  holds `mu` across the synchronous `Tick`→`Decide`, so `/api/state` is
-  unreachable mid-request — the waiting state is observable at the surface
-  and the mechanism is unit-proven, but a live user sees `thinking…` only
-  once M5a backgrounds the asks ("the clock keeps running" is M5a's half;
-  checks/M5.sh stays red until M5 closes).
-- **theory**: M5a still needs re-opening (lead/loop act on PLAN.md): flag +
-  background asks + waiting keep-action are its item; M5b's surface is ready
-  for it (tracker + thinking field + panel render).
+- **verified (our build — M5b surface, rewired by M5)**: `/api/state`
+  villagerJSON carries `thinking`; `renderSel` says `thinking…` while it is
+  set (`TestThinkingPanelWhileWaiting`, incl. oe-mapshot panel drive). M5
+  replaced serve's `trackedBrain` wrap with `asyncBrain` (cmd/background.go),
+  which drives the same `askTracker` from the background goroutines — the
+  waiting state is now live, not just surface.
+- **verified (our build — M5 landed the background asks)**: `--llm-parallel`
+  (default 2) / `--llm-timeout` (default 30s) exist on serve and run
+  (grep: `grep -rn "llm-parallel" --include="*.go" cmd/` → hits); the llm
+  `HTTPClient.Parallel` semaphore gates open requests (≤N —
+  `TestParallelRequestsGate`); serve's `asyncBrain` starts each ask in a
+  goroutine and returns pending, so `Tick` never blocks on the model and the
+  clock keeps 2 ticks/s (`TestParallelBackgroundedAsks`: exactly 2 open
+  against a blocking fake, waiters keep their action, replies apply at the
+  tick they land); sim applies landed replies via `AsyncBrain.Arrivals()` at
+  the tick boundary and records that tick (`TestAsyncArrivalAppliedAtArrivalTick`);
+  `World.SourceCounts()` feeds `run --metrics`'s `sources` key
+  (`TestParallelFlagsOnRun`); over 600 ticks most decisions are model
+  (`TestParallel600TicksMostFromModel`). Headless `run` stays synchronous
+  (GOAL L12). Unit gates: llm Parallel/Timeout/SlowServer/JsonObject/
+  Reasoning/Prose/Fallback + cmd Paced/Parallel/Thinking/SourceMark all
+  `--- PASS` (literal names, our build).
+- **theory**: the live 3 s-server clock/concurrency/prose-fallback proof is
+  `checks/M5.sh`'s serve run (yardstick) — expected green now that the
+  mechanism exists; confirm from its report, not from these unit tests.
 
 Related: [[Model client and fallback]] (goal-1 M7 client, the vacuous-match
 source), [[Checks yardstick]], [[Living world serve]] (the pacing loop).

@@ -11,6 +11,7 @@ import (
 	"math/rand"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"openemergence/internal/sim"
@@ -162,10 +163,33 @@ type HTTPClient struct {
 	BaseURL string // ends in /v1
 	Model   string
 	Timeout time.Duration // request timeout; 0 → the 10s default
+	// Parallel is the most requests this client may have open at once
+	// (M5, GOAL outcome 5: --llm-parallel, default 2); 0 means no gate.
+	// cmd sets it from the flag; the gate is created lazily because
+	// callers set the field after NewHTTP.
+	Parallel int
+	mu       sync.Mutex
+	slots    chan struct{}
 }
 
 func NewHTTP(baseURL, model string) *HTTPClient {
 	return &HTTPClient{BaseURL: baseURL, Model: model, Timeout: 10 * time.Second}
+}
+
+// gate returns the concurrency gate: a buffered channel of Parallel slots,
+// or nil when Parallel <= 0 (no gate). Held for the whole request — from
+// just before it is sent until the reply is read — so the server never sees
+// more than Parallel requests open at once.
+func (c *HTTPClient) gate() chan struct{} {
+	if c.Parallel <= 0 {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.slots == nil {
+		c.slots = make(chan struct{}, c.Parallel)
+	}
+	return c.slots
 }
 
 // Decide asks the model and applies its reply. On any failure — unreachable,
@@ -208,6 +232,13 @@ func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
 		return sim.Decision{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	// M5 (GOAL outcome 5): never more than Parallel requests open at once —
+	// callers that need a decision while the gate is full wait here (their
+	// villager keeps its current action meanwhile).
+	if g := c.gate(); g != nil {
+		g <- struct{}{}
+		defer func() { <-g }()
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return sim.Decision{}, err

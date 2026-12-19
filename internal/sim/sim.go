@@ -112,6 +112,27 @@ type Brain interface {
 	Decide(v VillagerView) (Decision, error)
 }
 
+// AsyncBrain (M5, GOAL.md "Model requests") is a Brain that answers in the
+// background: Decide starts the ask and returns immediately with an empty
+// Decision while the reply is in flight — the villager keeps its current
+// action and nothing is recorded. Arrivals hands the engine the replies that
+// have landed since the last call (the engine applies each at the tick it
+// arrives and records that tick, so replay stays exact); Waiting says whether
+// an ask for that villager is in flight.
+type AsyncBrain interface {
+	Brain
+	Arrivals() []Arrival
+	Waiting(name string) bool
+}
+
+// Arrival is one landed reply, waiting for the engine to apply it at the
+// current tick (GOAL.md: "A reply is applied at the tick it arrives, and the
+// save records that tick").
+type Arrival struct {
+	Name     string
+	Decision Decision
+}
+
 // RecentDecision is one decided action kept in the villager's history for
 // the panel's last-decisions list (GOAL.md L8: its last 10 decisions with
 // the reason it gave).
@@ -201,6 +222,7 @@ type World struct {
 	dayStats      []DayStat      // completed game days, in order
 	dayActions    map[string]int // actions decided in the current day
 	relations     [][]int        // M4b: relations[i][j] is i's one-sided score of j, −100..100 from 0
+	sourceCounts  map[string]int // M5: recorded decisions by source (GOAL outcome 5's metrics)
 	memoryOff     bool           // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
 }
 
@@ -228,7 +250,7 @@ func personalityFor(seed int64, name string) string {
 // start: hunger 20, energy 80, health 100, 3 berries.
 func NewWorld(seed int64) *World {
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// 16 field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
@@ -397,6 +419,26 @@ func (w *World) DayStats() []DayStat {
 		out = append(out, w.daySnapshot(w.tick/DayTicks))
 	}
 	return out
+}
+
+// SourceCounts reports how many recorded decisions came from each source
+// (M5, GOAL outcome 5: "the metrics count model, stub and fallback
+// decisions"). The three keys are always present.
+func (w *World) SourceCounts() map[string]int {
+	out := map[string]int{"model": 0, "stub": 0, "fallback": 0}
+	for k, n := range w.sourceCounts {
+		out[k] = n
+	}
+	return out
+}
+
+// countSource tallies one recorded decision's source (applyDecision calls
+// it; an empty source — the no-brain idle — counts nowhere).
+func (w *World) countSource(s string) {
+	if s == "" {
+		return
+	}
+	w.sourceCounts[s]++
 }
 
 // daySnapshot freezes the current world into one metrics row.

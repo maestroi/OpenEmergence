@@ -8,11 +8,10 @@ package main
 // touched, so nothing races with it. Villagers are keyed by name (the ten
 // spawn names are unique, sim's fixed list).
 //
-// Note the boundary this increment keeps: serve paces synchronously, so a
-// slow reply holds the world mutex for its duration and /api/state cannot be
-// reached until it lands — the tracker makes the waiting state real and
-// observable at the surface, and GOAL's "the clock keeps running" half lands
-// with M5a's background asks (checks/M5.sh, red until M5 closes).
+// Note the boundary M5 landed: serve's asks run in the background (cmd's
+// asyncBrain — GOAL.md "Model requests": the clock keeps running and
+// /api/state is reachable mid-request); the tracker marks the in-flight asks
+// this surface reports.
 
 import (
 	"sync"

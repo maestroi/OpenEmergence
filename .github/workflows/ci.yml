@@ -60,3 +60,8 @@ jobs:
       # runner), so it runs unconditionally.
       - name: M4 memory/relationships/give yardstick (sh checks/M4.sh)
         run: sh checks/M4.sh
+      # M5 closed: same ruling — GOAL's "Done means" wants the slow fake model
+      # test of outcome 5 in CI. M5.sh needs only go, python3, curl and sh (all
+      # on the runner), so it runs unconditionally.
+      - name: M5 slow-model yardstick (sh checks/M5.sh)
+        run: sh checks/M5.sh

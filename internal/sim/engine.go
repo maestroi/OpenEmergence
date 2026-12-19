@@ -26,6 +26,18 @@ import (
 func (w *World) Tick() []Event {
 	w.tick++
 	var events []Event
+	// M5 (GOAL.md "Model requests"): replies that landed while the world was
+	// between ticks are applied here, at the tick they arrive, before the
+	// tick's own needs and asks — the save records that tick, so replay stays
+	// exact. A synchronous brain has no arrivals (the interface check fails).
+	if ab, ok := w.brain.(AsyncBrain); ok {
+		for _, a := range ab.Arrivals() {
+			if i := w.villagerByName(a.Name); i >= 0 && !w.villagers[i].Dead {
+				evs, _ := w.applyDecision(i, a.Decision)
+				events = append(events, evs...)
+			}
+		}
+	}
 	n := len(w.villagers)
 	asks := make([]int, n)
 	pos := make([][2]int, n)
@@ -172,6 +184,12 @@ func (w *World) Tick() []Event {
 // applied eat, gather, plant or harvest ends instantly (no walk), so it chains
 // into another ask (the action ended, GOAL.md L27); everything else waits for
 // the next event. The ask count is bounded by MaxAsksPerTick.
+//
+// With an AsyncBrain (M5, GOAL.md "Model requests") the ask runs in the
+// background: Decide returns immediately with an empty Decision, a villager
+// whose reply is already in flight is not asked again, and nothing is
+// recorded while the villager waits — it keeps its current action until the
+// reply lands (Tick applies arrivals at the tick they arrive).
 func (w *World) askMany(i int, asks *[]int) []Event {
 	var out []Event
 	for {
@@ -182,40 +200,73 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 		v := &w.villagers[i]
 		d := Decision{Action: "idle", Reason: "no brain"}
 		if w.brain != nil {
-			if got, err := w.brain.Decide(w.view(i)); err == nil && got.Action != "" {
+			if ab, ok := w.brain.(AsyncBrain); ok {
+				if ab.Waiting(v.Name) {
+					return out // reply in flight: keep the current action
+				}
+				got, err := ab.Decide(w.view(i))
+				if err != nil || got.Action == "" {
+					return out // pending: the background ask is in flight
+				}
+				d = got
+			} else if got, err := w.brain.Decide(w.view(i)); err == nil && got.Action != "" {
 				d = got
 			}
 		}
-		applied := w.execute(i, d)
-		// M4c: a refused gather says why on the feed — "bush empty" is the
-		// failure outcome 4's comparison counts (GOAL.md: gathers that fail
-		// on an empty bush). The saved decision keeps the brain's reason.
-		reason := d.Reason
-		if !applied && d.Action == "gather" {
-			reason += w.gatherRefusal(i)
-		}
-		ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: reason, Source: d.Source}
-		w.feed = append(w.feed, ev)
-		if len(w.feed) > 50 {
-			w.feed = w.feed[len(w.feed)-50:]
-		}
-		// Every decision with its tick goes into the save (GOAL.md L32: a
-		// replay never needs the model).
-		w.decisions = append(w.decisions, SaveDecision{
-			Tick: w.tick, Villager: v.Name, Action: d.Action,
-			Target: d.Target, Say: d.Say, Reason: d.Reason, Source: d.Source,
-		})
-		v.recent = append(v.recent, RecentDecision{Tick: w.tick, Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason})
-		if len(v.recent) > 10 {
-			v.recent = v.recent[len(v.recent)-10:]
-		}
-		w.dayActions[d.Action]++ // the metrics count every decided action
-		out = append(out, ev)
+		evs, applied := w.applyDecision(i, d)
+		out = append(out, evs...)
 		if !applied || (d.Action != "eat" && d.Action != "gather" &&
 			d.Action != "plant" && d.Action != "harvest") {
 			return out
 		}
 	}
+}
+
+// applyDecision carries one decided action out: the engine checks it
+// (execute), the feed and the save record it at the current tick with its
+// source, and the metrics count the source (M5, GOAL outcome 5). It reports
+// the feed event and whether the action was possible. Both askMany (a
+// synchronous reply) and Tick (a landed background reply) go through here,
+// so a decision is recorded exactly the same way wherever it came from.
+func (w *World) applyDecision(i int, d Decision) ([]Event, bool) {
+	v := &w.villagers[i]
+	applied := w.execute(i, d)
+	// M4c: a refused gather says why on the feed — "bush empty" is the
+	// failure outcome 4's comparison counts (GOAL.md: gathers that fail
+	// on an empty bush). The saved decision keeps the brain's reason.
+	reason := d.Reason
+	if !applied && d.Action == "gather" {
+		reason += w.gatherRefusal(i)
+	}
+	ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: reason, Source: d.Source}
+	w.feed = append(w.feed, ev)
+	if len(w.feed) > 50 {
+		w.feed = w.feed[len(w.feed)-50:]
+	}
+	// Every decision with its tick goes into the save (GOAL.md L32: a
+	// replay never needs the model).
+	w.decisions = append(w.decisions, SaveDecision{
+		Tick: w.tick, Villager: v.Name, Action: d.Action,
+		Target: d.Target, Say: d.Say, Reason: d.Reason, Source: d.Source,
+	})
+	v.recent = append(v.recent, RecentDecision{Tick: w.tick, Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason})
+	if len(v.recent) > 10 {
+		v.recent = v.recent[len(v.recent)-10:]
+	}
+	w.dayActions[d.Action]++ // the metrics count every decided action
+	w.countSource(d.Source)
+	return []Event{ev}, applied
+}
+
+// villagerByName finds a villager's index by its (unique) spawn name; -1
+// when no villager carries it.
+func (w *World) villagerByName(name string) int {
+	for i := range w.villagers {
+		if w.villagers[i].Name == name {
+			return i
+		}
+	}
+	return -1
 }
 
 // execute applies a decision and reports whether it was possible. The engine
