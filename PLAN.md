@@ -104,7 +104,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   build -o /tmp/opencode/oe-m1a1 ./cmd/openemergence && test -s web/vendor/pixi.min.js && test -s
   web/vendor/LICENSE && grep -q "vendor/pixi.min.js" web/index.html && printf 'test "$(curl -sf
   "$OE_PROBE_URL/vendor/pixi.min.js" | wc -c)" -gt 100000\n/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox --screenshot=/tmp/opencode/oe-m1a1.png --window-size=1280,800 "$OE_PROBE_URL/" >/dev/null 2>&1\npython3 -c "from PIL import Image; im=Image.open('\''/tmp/opencode/oe-m1a1.png'\'').convert('\''RGB'\''); assert len(set(im.getdata()))>50, '\''map not drawn'\''"\n' >/tmp/opencode/oe-m1a1.sh && tools/oe-probe /tmp/opencode/oe-m1a1 serve --seed 1 --port 8901 -- /tmp/opencode/oe-m1a1.sh)
-- [ ] M1a Walking skeleton, rung 1, second half — real PixiJS draws the world (thinnest end-to-end
+- [x] M1a Walking skeleton, rung 1, second half — real PixiJS draws the world (thinnest end-to-end
   path through every ARCHITECTURE.md module: `cmd` serves the embedded `web/`, `sim` supplies the
   map, `llm` stub drives it, `web/` renders it, `version.go` reports it): rewrite `web/app.js` to
   build a `PIXI.Application` and draw the 64×64 tile map with `PIXI.Graphics`; delete the `<canvas>`
