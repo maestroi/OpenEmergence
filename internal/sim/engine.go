@@ -14,9 +14,14 @@ import (
 // Order: needs move (hunger +1; energy -1 awake / +3 asleep; health -1 above
 // hunger 90 or below energy 10 else +1 up to 100; death at 0 leaves a grave),
 // bushes regrow 1 berry per 36 ticks, walkers take one step (an arrival ends
-// the action -> ask), then the event asks: 06:00/22:00, hunger passing 70,
-// energy dropping below 20, and new adjacencies. At most MaxAsksPerTick asks
-// per villager per tick bounds instant-action chains.
+// the action -> ask), then the event asks: world start, 06:00/22:00, hunger
+// passing 70, energy dropping below 20, and new adjacencies. The world spawns
+// at 00:00 — inside GOAL.md L23's night — so its start is an event for
+// everyone: the stub's night rule (GOAL.md L30) puts the village to sleep
+// instead of leaving it idle with draining energy. A need (hunger >= 70,
+// energy < 20) that outlives its action asks again while the villager is
+// awake and idle, so nobody is stranded at energy 0 between events. At most
+// MaxAsksPerTick asks per villager per tick bounds instant-action chains.
 func (w *World) Tick() []Event {
 	w.tick++
 	var events []Event
@@ -82,11 +87,12 @@ func (w *World) Tick() []Event {
 	}
 	tod := w.tick % DayTicks
 	timeEvent := tod == 36 || tod == 132 // 06:00 and 22:00
+	spawnEvent := w.tick == 1            // the world just spawned: 00:00, night
 	for i := range w.villagers {
 		if w.villagers[i].Dead || asks[i] > 0 {
 			continue
 		}
-		if timeEvent || hungerCross[i] || energyCross[i] {
+		if timeEvent || spawnEvent || hungerCross[i] || energyCross[i] {
 			events = append(events, w.askMany(i, &asks)...)
 		}
 	}
@@ -101,6 +107,22 @@ func (w *World) Tick() []Event {
 			}
 			events = append(events, w.askMany(i, &asks)...)
 			events = append(events, w.askMany(j, &asks)...)
+		}
+	}
+	// A need that outlives its action: hunger >= 70 or energy < 20 while the
+	// villager is awake, has no action under way (no path) and was not asked
+	// this tick — the action ended or was refused, so ask again (GOAL.md L27
+	// "when its current action ends or fails"; the stub resolves it by eating
+	// or sleeping, L29-30). Without this the one-shot edges strand a villager
+	// at hunger 100 / energy 0 losing health between events and it dies —
+	// GOAL.md #2 needs the village to survive on its own.
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Dead || v.Sleeping || len(v.path) > 0 || asks[i] > 0 {
+			continue
+		}
+		if v.Hunger >= HungerEventAt || v.Energy < EnergyEventAt {
+			events = append(events, w.askMany(i, &asks)...)
 		}
 	}
 	if w.tick%DayTicks == 0 { // the day just ended: freeze its metrics row

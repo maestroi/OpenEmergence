@@ -61,13 +61,15 @@ func TestHungerPassing70AsksBrainOnce(t *testing.T) {
 		w.Tick() // every villager's hunger goes 20 -> 70 after 50 ticks
 	}
 	// GOAL.md L27 makes 06:00 (tick 36) an event too: one ask per villager
-	// there, plus one per villager when hunger passes 70 (tick 50).
-	if b.asked != 20 {
-		t.Fatalf("brain must be asked once per villager at 06:00 and when hunger passes 70, asked %d times", b.asked)
+	// there, plus one per villager when hunger passes 70 (tick 50). The world
+	// spawns at 00:00 — night — so its start (tick 1) is an event as well:
+	// 10 spawn + 10 at 06:00 + 10 at hunger 70.
+	if b.asked != 30 {
+		t.Fatalf("brain must be asked once per villager at world start, 06:00 and when hunger passes 70, asked %d times", b.asked)
 	}
 	feed := w.Feed()
-	if len(feed) != 20 {
-		t.Fatalf("feed must carry the 20 decision events, got %+v", feed)
+	if len(feed) != 30 {
+		t.Fatalf("feed must carry the 30 decision events, got %+v", feed)
 	}
 	atHunger := 0
 	for _, e := range feed {

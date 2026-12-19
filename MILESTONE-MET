@@ -1,6 +1,6 @@
-sh checks/M3.sh → M3.sh: PASS (all checks), exit 0
-PASS: pacing: 1x runs ~2 ticks/s (6 in 3s)
-PASS: speed: 16x accepted, ticks advance faster (52 in 2s)
-PASS: over a day: villagers sleep at night / walk/gather/eat / moved
-negative control: sabotaged pace 500ms→5s → FAIL: 1x pacing not ~2 ticks/s (1 ticks in 3s)
-./verify.sh → verify: OK
+fix: villagers sleep through the night the world spawns in
+$ go test ./internal/llm -run 'TestSpawnNight|TestNeedState' -count=1
+ok  	openemergence/internal/llm	0.009s
+$ <PLAN L116 item check verbatim>  (serve --seed 42, sample at 00:40)
+time: "time":"00:40"  sleep lines: 20  energies: [88]   item check exit: 0
+(old engine, same check: exit 1 — 0 sleep lines, energies [76])

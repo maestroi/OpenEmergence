@@ -63,7 +63,11 @@ func TestM2AVillagersWalkAvoidingWaterAndTrees(t *testing.T) {
 func TestM2AEatingLowersHungerAndConsumesCarry(t *testing.T) {
 	w := NewWorld(1)
 	w.SetBrain(eatBrain{})
-	for i := 0; i < 80; i++ {
+	// The world start is an event, so the eat decision lands at tick 1: a
+	// short run shows its effect (carry spent, hunger far below the 20 it
+	// started at). Over 80 ticks hunger would climb back up once the carry
+	// is gone — that is the food economy, not this test's subject.
+	for i := 0; i < 10; i++ {
 		w.Tick()
 	}
 	for _, v := range w.Villagers() {
