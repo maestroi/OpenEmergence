@@ -119,12 +119,12 @@ The checks below pin these observable shapes; internals may vary, these may not.
   (devops 1/3 ruling) (check: sh checks/M2.sh)
 - [ ] M3a Lakes and river: `serve --seed 1` shows connected water patches and a river running edge to
   opposite edge with grass fords — 2–4 lakes (connected patches of 12–40 water tiles), one river 1–2
-  tiles wide with ≥2 grass fords, no lone water tiles — holding for seeds 1–20 (check: go test ./internal/sim -run 'TerrainLakes|TerrainRiver|TerrainNoLoneWater' -count=1)
+  tiles wide with ≥2 grass fords, no lone water tiles — holding for seeds 1–20, wiki [[Checks yardstick]] (check: go test ./internal/sim -run 'TerrainLakes|TerrainRiver|TerrainNoLoneWater' -count=1)
 - [ ] M3b Forests, bushes and reachability: 3–6 connected forest patches (15–60 tree tiles each), the
   20 berry bushes on grass next to a forest, the 16-tile field and villager starts near the middle on
-  grass, and every grass tile reachable from every other — for seeds 1–20 (check: go test ./internal/sim -run 'TerrainForests|TerrainBushes|TerrainReachable' -count=1)
+  grass, and every grass tile reachable from every other — for seeds 1–20, wiki [[Checks yardstick]] (check: go test ./internal/sim -run 'TerrainForests|TerrainBushes|TerrainReachable' -count=1)
 - [ ] M3 Lakes river forests — completes M3: `run --seed 1 --ticks 0 --metrics m.json` reports the
-  terrain counts and a check script runs every Terrain rule for seeds 1–20 (check: sh checks/M3.sh)
+  terrain counts and a check script runs every Terrain rule for seeds 1–20, wiki [[Checks yardstick]] (check: sh checks/M3.sh)
 - [ ] [ux] A full session as a person (after the M2–M3 group): a tester, blind to the author's notes,
   plays on a phone viewport (390×844) and a desktop one (1280×800) — the map fills the phone width,
   the control row is reachable by thumb, tapping selects and empty-ground tapping clears, the real
@@ -160,7 +160,8 @@ The checks below pin these observable shapes; internals may vary, these may not.
 - [ ] M6 Exact replay preserved: a save from `serve` (real or fake model) replays with `openemergence
   replay FILE` to the same state hash without calling a model; saves, metrics and the hash cover
   memories and relationship scores; `serve --load FILE` continues that world (goal 1 saves need not
-  load). Red today as designed: `sh checks/M6.sh` fails with "save lacks memories" (the yardstick's
+  load). Red today as designed: `sh checks/M6.sh` fails with "save does not cover
+memories/relations/source/hashes" (the yardstick's
   reference keys `memories`/`relations`/`decisions[].source`/`hashes` are the work); re-add the
   `sh checks/M6.sh` step to ci.yml when closing (devops 1/3 ruling) (check: sh checks/M6.sh)
 - [ ] M7 CI release README done — completes M7: CI runs goal 1's CI plus the seeds 1–20 terrain check
@@ -170,7 +171,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   llama-server; no binaries/saves/metrics committed; `./verify.sh` passes (check: sh checks/M7.sh)
 - [ ] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
   this goal's section for a version newer than the last release, ARCHITECTURE.md and TRY-IT.md match
-  the code (check: grep -q "^## $(cat VERSION)" CHANGELOG.md)
+  the code (check: grep -q "^## $(cat VERSION)" CHANGELOG.md && grep -qiE "phone|mobile" README.md && grep -qi "memor" README.md && grep -qi "relation" README.md && grep -qw "give" README.md && grep -q -- "--llm-parallel" README.md && grep -q -- "--llm-timeout" README.md && grep -qi "llama" README.md)
 - [ ] M8 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the way
   the README says and uses it like a first-time person (plays it), and judges whether it is what such
   a person expects (no check: the play is the check)
