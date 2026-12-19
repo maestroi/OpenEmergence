@@ -67,6 +67,9 @@ The checks below pin these observable shapes; internals may vary, these may not:
   above forbids committing, so M3's check `sh checks/M3.sh` could never pass as written. GOAL.md
   L51's vendoring is thereby overridden for the yardstick too; delivering M3 rewrites those two
   assertions to the hand-written-canvas premise and keeps the rest. The check stays `sh checks/M3.sh`.
+  The `grep -q PIXI` line is retired with them (2026-12-19 review: `web/app.js` has zero `PIXI`
+  occurrences and the ruling forbids adding one, so that assertion could never pass either); the
+  `Graphics`/`Text`/`api/state` asserts stay as the page-premise proof.
 
 ## The ladder
 
@@ -100,9 +103,11 @@ The checks below pin these observable shapes; internals may vary, these may not:
   day, a Pause/Play button and a speed selector (1×, 4×, 16×); the server runs 2 ticks per second at
   1×; over a day the villagers walk, gather, eat, sleep at night and talk when they meet. Ruling:
   `checks/M3.sh`'s `web/vendor/pixi.min.js`/`LICENSE` assertions pin the retired vendored-PixiJS
-  premise and can never pass under the no-downloaded-library ruling above — delivering M3 rewrites
-  those two assertions to the ruling's page (hand-written canvas JS served, no `web/vendor/`, no
-  `http` in the served files) and keeps every other assertion
+  premise and can never pass under the no-downloaded-library ruling above, and its `grep -q PIXI`
+  line can never pass either (app.js contains zero `PIXI` — the ruling forbids adding one);
+  delivering M3 rewrites those three to the ruling's page (hand-written canvas JS with the
+  `Graphics`/`Text` helpers served, no `web/vendor/`, no `http` in the served files) and keeps
+  every other assertion
   (check: sh checks/M3.sh)
 - [ ] [ux] First real play (right after M3, the first milestone that gives a person something to use
   as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like a
