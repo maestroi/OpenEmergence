@@ -73,7 +73,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   pass against the current build now — the yardstick is proven by the known-good milestone, not
   just by existing
   (check: for m in 1 2 3 4 5 6 7 8; do test -f checks/M$m.sh && sh -n checks/M$m.sh || exit 1; done && sh checks/M1.sh)
-- [ ] [code] Wire the version manifest before the delivery plumbing needs it (attempt 1 on the item
+- [x] [code] Wire the version manifest before the delivery plumbing needs it (attempt 1 on the item
   below was rejected because DevOps may not change sources, and `--version` was not wired up):
   create the root `VERSION` file containing `0.1.0` and add `--version` handling to `main()` in
   `cmd/openemergence/main.go` so the binary prints the VERSION file's content alone (the manifest of
