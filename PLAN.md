@@ -159,13 +159,21 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   step and notes it in the feed, and asks again when a step fails or the plan is done; metrics gain
   `classes` and `asks` (Contract); `run --seed 1 --ticks 1440 --metrics m.json` exits 0 with
   plan-step actions counted (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1a.json | grep -q "^survivors:" && jq -e '.classes.plan_step > 0 and .asks.total > 0' /tmp/opencode/g3-m1a.json >/dev/null && go test ./internal/sim -run TestPlanSteps -count=1 -v | grep -q '^--- PASS')
-- [ ] M1b Walking skeleton, rung 2 — routine and the ask budget: routine actions happen without the
-  model (eat when hunger > 70 and food is carried; sleep 22:00–06:00 or energy < 15; then back to
-  the current plan step) and are marked `(routine)` in the feed; the ask rules gate every ask (day
-  plan at 06:00/waking, decision on a failed step, a finished plan, meeting a friend/rival/unmet
-  villager, hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager
-  except a failed step); metrics count `plan step`/`routine`/`decision`/`fallback` and the ask
-  average stays ≤ 80 per game day (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1b.json | grep -q "^survivors:" && jq -e '.asks.per_day <= 80 and .classes.routine > 0' /tmp/opencode/g3-m1b.json >/dev/null && go test ./internal/sim -run 'TestAskRules|TestRoutineRules' -count=1 -v | grep -q '^--- PASS')
+- [ ] M1b-1 Walking skeleton, rung 2a — routine actions without the model: rebuild the engine
+  pieces the dropped attempt-1 handoff proved (spawn-event tick-1 restore, askMany/planPending,
+  stranded-villager loop; redo from the last green commit, no zz_probe files left behind) and add
+  the routine rules: eat when hunger > 70 and food is carried; sleep 22:00–06:00 or energy < 15;
+  then back to the current plan step — each marked `(routine)` in the feed and counted as `routine`
+  in metrics, so a stub run shows routine actions with no model anywhere (check: go build -o
+  /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440
+  --metrics /tmp/opencode/g3-m1b1.json | grep -q "^survivors:" && jq -e '.classes.routine > 0'
+  /tmp/opencode/g3-m1b1.json >/dev/null && go test ./internal/sim -run TestRoutineRules -count=1
+  -v | grep -q '^--- PASS')
+- [ ] M1b-2 Walking skeleton, rung 2b — the ask budget: the ask rules gate every ask (day plan at
+  06:00/waking, decision on a failed step, a finished plan, meeting a friend/rival/unmet villager,
+  hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager except a
+  failed step); metrics count `plan step`/`routine`/`decision`/`fallback` and the ask average stays
+  ≤ 80 per game day (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1b2.json | grep -q "^survivors:" && jq -e '.asks.per_day <= 80 and .classes.routine > 0' /tmp/opencode/g3-m1b2.json >/dev/null && go test ./internal/sim -run 'TestAskRules|TestRoutineRules' -count=1 -v | grep -q '^--- PASS')
 - [ ] M1 Headless stub planning — completes M1: `run --seed 1 --ticks 10000` ends with all 10 alive,
   most daytime actions are plan steps or routines, the ask rules and routine rules are pinned by sim
   unit tests that pass with no model anywhere (check: sh checks/G3M1.sh)
