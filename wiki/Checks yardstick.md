@@ -30,13 +30,22 @@
   for page behaviour; httptest/python fake OpenAI servers for model checks —
   never a real model, no human action. The old "no browser exists on this
   machine" claim is **ruled out** (PLAN Contracts pin both, 2026-12-19).
-- ci.yml (rewritten by the devops 1/3 item) runs `./verify.sh` plus a
-  yardstick step per closed milestone (devops 1/3 ruling — each closing
-  session re-adds its own): M2/M3 guarded on this box's browser/census
-  machinery, M4/M5/M6 unconditional, M7 guarded on PyYAML; the step says so
-  and stays green where the machinery is absent, the dev box runs it for
-  real. GOAL "Done means" (terrain check + slow-model test in CI) is
-  carried by the M3/M5 steps.
+- ci.yml (layout changed 2026-12-19 by the done-gate regression; the older
+  "yardstick step per closed milestone" layout is **ruled out** — superseded)
+  runs `./verify.sh` plus direct `go test ./internal/sim -run Terrain`
+  (seeds 1–20) and `./internal/llm -run SlowServer` steps with a `^--- PASS`
+  guard; it carries no `checks/M` reference. GOAL "Done means" (terrain +
+  slow-model in CI) is carried by those two steps.
+- The done-gate test (`TestDonegateYardstickRunsTheWholeDoneGate`) skips
+  where the dev-box headless Chrome is absent (`headlessChrome()` gate:
+  wrapper stat + `--version` run) — **verified** 2026-12-19: GitHub run
+  50532133461 failed verify.sh exactly there (`FAIL: checks/M1.sh failed`),
+  reproduced locally (fresh clone, stripped HOME, setsid, stdin /dev/null →
+  same FAIL), and after the fix the same runner sim → `verify: OK`. The
+  yardsticks themselves stay strict dev-box gates; the guard pattern is the
+  one the wiki already recorded for machinery-dependent checks. **our build:
+  the skip behavior is pinned by `donegate_env_test.go` (fake-HOME nested
+  run → SKIP + exit 0; positive pin only where the full machinery exists).**
 - The re-filed done-gate regression ("5 check(s) fail at the DONE claim",
   loop run reported `sh: 1: Syntax error: Unterminated quoted string`) is
   **ruled out** as a repo defect: that error reproduces exactly when the gate
