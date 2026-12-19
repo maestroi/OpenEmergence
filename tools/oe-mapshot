@@ -12,6 +12,10 @@
 //   --reply <url> <json> resolve POSTs to <url> with <json> (default {})
 //   --width <px>         window.innerWidth the page sees (default 1280)
 //   --height <px>        window.innerHeight the page sees (default 800)
+//   --page-width <px>    document.documentElement.clientWidth the page sees
+//                        (default = --width). Set it below --width to model
+//                        the phone-emulation quirk measured 2026-12-19:
+//                        innerWidth 600 while the layout viewport is 390.
 // The summary adds "texts" (id -> textContent, non-empty) and "posts"
 // (every non-/api/state fetch: url, method, body), plus "canvas" (the #map
 // element's width/height after the page sized it — M2 map-area sizing) and
@@ -26,6 +30,7 @@ const vm = require('vm');
 
 const args = process.argv.slice(2);
 let winW = 1280, winH = 800; // --width/--height: the page window the app sizes its canvas to
+let pageW = 0;               // --page-width: layout-viewport width (0 = same as winW)
 const pos = [];
 const acts = []; // {kind:'click',id} | {kind:'select',id,value}
 const replies = [];  // {url, json} — canned POST replies (--reply)
@@ -37,6 +42,7 @@ for (let i = 0; i < args.length; i++) {
   if (args[i] === '--reply') { replies.push({ url: args[++i], json: JSON.parse(args[++i]) }); continue; }
   if (args[i] === '--width') { winW = Number(args[++i]); continue; }
   if (args[i] === '--height') { winH = Number(args[++i]); continue; }
+  if (args[i] === '--page-width') { pageW = Number(args[++i]); continue; }
   pos.push(args[i]);
 }
 const [appPath, statePath] = pos;
@@ -44,6 +50,7 @@ if (!appPath || !statePath) {
   console.error('usage: oe-mapshot <app.js> <state.json> [--click id] [--select id value]');
   process.exit(2);
 }
+if (!pageW) pageW = winW;
 const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
 
 const rects = {}, arcs = {};
@@ -191,7 +198,10 @@ const sandbox = {
     devicePixelRatio: 1, innerWidth: winW, innerHeight: winH,
     addEventListener: () => { /* the page's resize listener is a no-op here */ },
   },
-  document: { getElementById: id => makeEl(id), createElement: () => makeEl(null) },
+  document: {
+    getElementById: id => makeEl(id), createElement: () => makeEl(null),
+    documentElement: { clientWidth: pageW }, // layout-viewport width (--page-width)
+  },
   requestAnimationFrame: cb => { rafQ.push(cb); },
   performance: { now: () => now },
   fetch: (url, opt) => {

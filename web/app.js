@@ -104,9 +104,17 @@ let mapScale = 1;
 
 function layoutMap() {
   if (!app || !app.renderer) return;
-  const phone = window.innerWidth < 700; // GOAL: a page narrower than 700 CSS px
-  const side = phone ? window.innerWidth
-    : Math.min(window.innerWidth - 200, window.innerHeight); // 200: panel + margins
+  // fix item (measured 2026-12-19): size to the page's own layout width, not
+  // window.innerWidth — under phone mobile emulation (390×844, dsf 2) active
+  // at load, chromium reported innerWidth 600 while documentElement.clientWidth
+  // and visualViewport.width were 390; a 600px canvas grew #mapwrap (the
+  // container is align-items: flex-start, so it fits its content) and the page
+  // gained horizontal scroll. clientWidth is the page width GOAL's "map fills
+  // the page width" means; in ordinary browsers it equals innerWidth.
+  const vw = (document.documentElement && document.documentElement.clientWidth) || window.innerWidth;
+  const phone = vw < 700; // GOAL: a page narrower than 700 CSS px
+  const side = phone ? vw
+    : Math.min(vw - 200, window.innerHeight); // 200: panel + margins
   app.renderer.resize(side, side);
   mapScale = side / MAP_PX;
   app.stage.scale.set(mapScale);

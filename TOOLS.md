@@ -53,7 +53,9 @@
   coordinates, topmost `eventMode`-set object wins — a villager's one-tile `hitArea` Rectangle is
   honoured — the `pointertap` bubbles to ancestors) so PLAN M1b's villager selection and
   empty-ground clear are driven headlessly); `--width/--height` set the shim window the page sizes
-  its canvas from (`innerWidth`), and `canvas{w,h}`/`stageScale` report the M2 map-area sizing;
+  its canvas from (`documentElement.clientWidth`, fallback `innerWidth`), `--page-width <px>` sets
+  clientWidth independently of `--width` (models the measured phone-emulation quirk: innerWidth 600
+  while the layout viewport is 390), and `canvas{w,h}`/`stageScale` report the M2 map-area sizing;
   `rects`/
   `arcs`/`fillTexts` are fed by whichever API the page draws through. The driver args fire the
   page's recorded click/change handlers (`--clickat` passes `offsetX/offsetY`). The headless proxy

@@ -18,6 +18,7 @@ canvas { display: block; margin: 0; }
 #controls { display: contents; }
 @media (max-width: 699px) {
   #layout { flex-direction: column; } /* map fills the width at top */
+  #mapwrap { align-self: stretch; } /* map area = page width whatever the canvas */
   #panel { width: auto; align-self: stretch; box-sizing: border-box; }
   #controls { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; align-items: center; }
   #controls br { display: none; }

@@ -25,5 +25,13 @@ under it, then selected villager, then feed; no sideways scrolling; buttons ≥4
 - The tap math in checks/M2.sh (`tile = canvas.width/64`) only lands on the right tile when the
   canvas is exactly the map — a square canvas the size of the map area is what makes phone taps
   work; that is why the canvas is not the full viewport.
+- **verified (our build, 2026-12-19)**: phone-emulation quirk — with `Emulation.setDeviceMetricsOverride`
+  {390×844, dsf 2, mobile} set before navigate, headless chromium intermittently reported
+  `window.innerWidth` **600** while the page's own `documentElement.clientWidth`/`visualViewport.width`
+  were 390; the canvas sized from innerWidth overflowed (`#mapwrap` fits its content under
+  `align-items: flex-start` → scrollWidth 600 > 390, sideways scroll). Fix: `layoutMap` sizes from
+  `document.documentElement.clientWidth` (fallback innerWidth) and the phone media query adds
+  `#mapwrap{align-self:stretch}`. Item check rc 0; `TestFixPhoneMapFitsPageWidth` (oe-mapshot
+  `--page-width`) red-before/green-after; post-fix CDP: docSW 390, canvas 390 CSS px @dpr 2.
 
 Related: [[Map render]], [[Event feed and selection]], [[Checks yardstick]].

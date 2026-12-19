@@ -1,4 +1,4 @@
-fix: refresh prebuilt ./openemergence — check verbatim (PLAN L150-152):
-(./openemergence serve --port 8975 >/dev/null 2>&1 & sleep 1.5; curl -sf http://localhost:8975/vendor/pixi.min.js -o /dev/null && ./openemergence --version | grep -qx "$(cat VERSION)"; rc=$?; kill $! 2>/dev/null; exit $rc)
-check rc=0 (2026-12-19, after `go build -o openemergence ./cmd/openemergence`; stale binary had printed 0.1.0)
-verify.sh → "verify: OK"; oe-probe page: vendor script + viewport meta + /vendor/pixi.min.js 200, port closed after SIGTERM (curl rc 7)
+fix: phone layout keeps the map inside the viewport on a real phone — check verbatim (PLAN L153):
+(./openemergence serve --port 8979 … chrome-headless-shell --remote-debugging-port=9226 … Emulation.setDeviceMetricsOverride {width:390,height:844,deviceScaleFactor:2,mobile:true} → Page.navigate → scrollWidth<=clientWidth)
+check rc=0 (2026-12-19, after `go build -o openemergence ./cmd/openemergence`; red rc=1 before the fix)
+CDP measure after fix: docSW 390, mapwrap 390, canvas 390 CSS px (780 backing @dpr 2); TestFixPhoneMapFitsPageWidth red-before/green-after; ./verify.sh → "verify: OK"
