@@ -142,7 +142,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   checkout, setup-go (`go-version-file: go.mod`), a Go build cache, and `./verify.sh` (gofmt, vet,
   build, test) — the only steps green on this tree; goal-1's red `checks/M2.sh`/`M6.sh` steps stay out
   until the session closing M2/M6 re-adds its own (check: python3 -c "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" .github/workflows/ci.yml && grep -q "push" .github/workflows/ci.yml && grep -q "pull_request" .github/workflows/ci.yml && grep -q "setup-go" .github/workflows/ci.yml && grep -q "verify.sh" .github/workflows/ci.yml && ! grep -q "checks/M" .github/workflows/ci.yml)
-- [ ] [devops] Delivery plumbing 2/3 — release proven locally, never by a tag push (ruling: pushing a
+- [x] [devops] Delivery plumbing 2/3 — release proven locally, never by a tag push (ruling: pushing a
   v* tag is a human act, so release.yml is proved by running its steps on this tree): it parses, its
   tag-vs-VERSION gate accepts `v$(cat VERSION)` and rejects `v9.9.9`, the `GOOS=linux GOARCH=amd64
   go build -trimpath` of ./cmd/openemergence prints the manifest version, and CHANGELOG.md's
