@@ -130,7 +130,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   selects a villager with a click and a tap, uses Pause/Play and the speed selector, and reports
   whether this is what a person expects from a village simulation, listing what feels wrong (no
   check: the play is the check)
-- [ ] [checks] The yardstick before the work: rewrite `checks/M1.sh`…`checks/M7.sh`, one small
+- [x] [checks] The yardstick before the work: rewrite `checks/M1.sh`…`checks/M7.sh`, one small
   script per goal-2 ACCEPTANCE milestone, each encoding that milestone's acceptance check headlessly
   (headless-Chrome screenshot census and playwright taps for page behaviour, httptest fake servers
   for the model — never a real model, no human action, artifacts under /tmp/opencode, report to
