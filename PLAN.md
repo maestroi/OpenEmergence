@@ -147,7 +147,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
 - [x] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
   this goal's section for a version newer than the last release, ARCHITECTURE.md and TRY-IT.md match
   the code (check: grep -q "^## $(cat VERSION)" CHANGELOG.md && grep -qiE "phone|mobile" README.md && grep -qi "memor" README.md && grep -qi "relation" README.md && grep -qw "give" README.md && grep -q -- "--llm-parallel" README.md && grep -q -- "--llm-timeout" README.md && grep -qi "llama" README.md)
-- [ ] fix: refresh the prebuilt `./openemergence` in the repo root so running it is the 0.2.0 product:
+- [x] fix: refresh the prebuilt `./openemergence` in the repo root so running it is the 0.2.0 product:
   `--version` prints the VERSION file and the served page is the PixiJS page with `web/vendor` served
   (check: `(./openemergence serve --port 8975 >/dev/null 2>&1 & sleep 1.5; curl -sf http://localhost:8975/vendor/pixi.min.js -o /dev/null && ./openemergence --version | grep -qx "$(cat VERSION)"; rc=$?; kill $! 2>/dev/null; exit $rc)`)
 - [ ] M8 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the way
