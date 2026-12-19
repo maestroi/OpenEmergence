@@ -41,3 +41,7 @@
   port to close, and exits 0 only when the assertions exit 0 (usage errors exit 2).
   Example: `tools/oe-probe ./openemergence serve --seed 1 --port 8940 -- my-check.sh`
   where `my-check.sh` may `curl -sf "$OE_PROBE_URL/api/state"` and read `"$OE_PROBE_LOG"`.
+- `tools/oe-mapshot <app.js> <state.json>` — runs a page script headlessly (node `vm` +
+  recording DOM shim, fixed `/api/state`, 3 pumped rAF frames) and prints a JSON draw-op
+  summary `{rects, arcs, fillTexts, drawImages, clears}` — the headless proxy LESSONS.md
+  demands for render claims ("greps can't see rendering"). Used by `TestM3BAppJSDrawsMapHeadless`.

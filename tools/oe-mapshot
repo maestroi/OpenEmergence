@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// oe-mapshot — run a page script (web/app.js) headlessly against a recording
+// DOM shim with a fixed /api/state, then print a JSON summary of the draw ops
+// it issued. LESSONS.md: greps can't see rendering; render claims need draw
+// ops (tile rects, bush circles, ...), which is what QA reopened M3b for.
+// usage: node tools/oe-mapshot <app.js> <state.json>
+'use strict';
+const fs = require('fs');
+const vm = require('vm');
+
+const [, , appPath, statePath] = process.argv;
+if (!appPath || !statePath) {
+  console.error('usage: oe-mapshot <app.js> <state.json>');
+  process.exit(2);
+}
+const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+
+const rects = {}, arcs = {};
+let fillTexts = 0, drawImages = 0, clears = 0;
+
+function makeCtx() {
+  const ctx = { fillStyle: '#000', font: '' };
+  ctx.clearRect = () => { clears++; };
+  ctx.fillRect = () => { rects[ctx.fillStyle] = (rects[ctx.fillStyle] || 0) + 1; };
+  ctx.beginPath = () => {};
+  ctx.arc = () => { arcs[ctx.fillStyle] = (arcs[ctx.fillStyle] || 0) + 1; };
+  ctx.fill = () => {};
+  ctx.fillText = () => { fillTexts++; };
+  ctx.drawImage = () => { drawImages++; };
+  return ctx;
+}
+function makeCanvas() {
+  return { width: 512, height: 512, getContext: () => makeCtx() };
+}
+
+let rafQ = [], now = 0;
+const sandbox = {
+  document: { getElementById: () => makeCanvas(), createElement: () => makeCanvas() },
+  requestAnimationFrame: cb => { rafQ.push(cb); },
+  performance: { now: () => now },
+  fetch: url => url === '/api/state'
+    ? Promise.resolve({ json: () => Promise.resolve(state) })
+    : Promise.reject(new Error('unexpected fetch: ' + url)),
+  setTimeout: () => 0, // one poll is enough; the driver pumps frames itself
+  console,
+};
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(appPath, 'utf8'), sandbox, { filename: appPath });
+
+(async () => {
+  await new Promise(r => setImmediate(r)); // let the fetch chain resolve
+  await new Promise(r => setImmediate(r));
+  for (let f = 0; f < 3; f++) { // pump 3 frames so lerped villagers draw too
+    now += 200;
+    const q = rafQ; rafQ = [];
+    for (const cb of q) cb(now);
+  }
+  console.log(JSON.stringify({ rects, arcs, fillTexts, drawImages, clears }));
+})().catch(e => { console.error(String((e && e.stack) || e)); process.exit(1); });

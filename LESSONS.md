@@ -37,7 +37,7 @@
 - Wrong test expectation ≠ broken code: all 10 villagers cross hunger 70 on the same tick (engine asks each once per event); hungry + no food + awake → idle per GOAL.
 - `w.bushAt[j] >= 0` on a missing map key reads zero-value 0 → infinite villager-start loop; use the `isBush` existence check.
 - A yardstick control that seds BOTH the flag and the expectation (`seed 43` everywhere) passes vacuously — break one side only.
-- Greps can't see rendering: M3b's item check grepped identifiers and state JSON and passed while the map drew nothing (QA reopened it). Render claims need a headless proxy asserting draw ops/pixels (run app.js against a DOM shim, count tile-rect/bush draws), not `grep Graphics`; "file exists"/"exit 0" are weak checks. No browser exists on this machine.
+- Greps can't see rendering: M3b's item check grepped identifiers and state JSON and passed while the map drew nothing (`drawMap` defined, never called — QA reopened it). Render claims need a headless proxy asserting draw ops/pixels (run app.js against a DOM shim, count tile-rect/bush draws), not `grep Graphics`; "file exists"/"exit 0" are weak checks. No browser exists on this machine. Landed as `tools/oe-mapshot` + `TestM3BAppJSDrawsMapHeadless` (exact op counts from a known state).
 - `World.feed` trims to the last 50 events — per-day metrics must accumulate inside `Tick` (`DayStat`/`DayStats`), never derived from the feed afterwards.
 - The sim has no farm field yet (no field/plant/harvest in internal/sim) — `web/app.js`'s `s.field` branch draws nothing until M5; don't claim field behaviour.
 - Stale serves squat ports: a rejected attempt's old binary once served the wrong app.js on 8904; find the PID (exe deleted in `/proc/<pid>`) and kill by exact PID before re-probing.

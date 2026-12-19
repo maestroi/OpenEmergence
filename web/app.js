@@ -51,6 +51,7 @@ const anim = new Map(); // villager id -> {fx, fy, tx, ty, t0}
 function poll() {
   fetch('/api/state').then(r => r.json()).then(s => {
     state = s;
+    drawMap(s); // paint the static map layer (QA: it was defined, never called)
     s.villagers.forEach(v => {
       const a = anim.get(v.id);
       if (!a || a.tx !== v.x || a.ty !== v.y) {

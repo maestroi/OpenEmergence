@@ -9,12 +9,17 @@ M3b: the page draws the world — the 64×64 map and the named villagers — fro
   (`cmd/openemergence/server.go`; sim's `Bushes()` already existed).
   `TestM3BStateCarriesBushes` red (`bushes: want 20, got 0`) → green;
   `TestM3BAppJSUsesGraphicsTextHelpers` red (`Graphics` missing) → green.
-- **verified (our build)**: `web/app.js` draws with hand-written `Graphics`
-  and `Text` helper classes (PLAN Rulings: the item's Graphics/Text greps are
-  satisfied by helpers of those names — no vendored PixiJS). The static map
-  (tiles + bushes) is cached on an offscreen canvas, redrawn only when the
-  tick changes; villager positions lerp between polls (rAF, 450ms) so they
-  glide between tiles; the page polls every 500ms.
+- **ruled out (QA headless drive, 2026-12-19)**: the first M3b pass claimed the
+  map was drawn, but `drawMap` was defined and never called — the recording
+  DOM shim's op log had zero tile rects (villagers only) and rasterized
+  frames were pure background. Greps and state JSON could not see this
+  (LESSONS.md: greps can't see rendering).
+- **verified (our build)**: fixed by calling `drawMap(s)` in `poll()`;
+  `TestM3BAppJSDrawsMapHeadless` (`tools/oe-mapshot`) asserts exact draw ops
+  against a known state: 4096 tile rects (1366/1365/1365), 20 bush circles,
+  16 berry circles, map blit, 10 names. The static map is cached on an
+  offscreen canvas, redrawn only when the tick changes; villager positions
+  lerp between polls (rAF, 450ms); the page polls every 500ms.
 - **verified (repo grep)**: the sim has **no farm field** — no field, plant
   or harvest code exists in `internal/sim` (only the action *names*). The
   page's field branch reads `s.field`, which the state never emits, so no
