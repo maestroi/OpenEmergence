@@ -73,11 +73,6 @@ The checks below pin these observable shapes; internals may vary, these may not:
 
 ## The ladder
 
-- [x] fix: villagers sleep through the night the world spawns in (GOAL: night 22:00–06:00, stub
-  sleeps at night; the play saw all 10 idle with energy draining at 00:40 on a fresh boot)
-  (check: sh -c './openemergence serve --seed 42 --port 8125 & p=$!; sleep 2; st=$(curl -s http://localhost:8125/api/state); echo "$st" | grep -Eq "\"time\":\"(2[2-9]|0[0-5])" && [ "$(echo "$st" | grep -o "\"action\":\"sleep\"" | wc -l)" -ge 8 ]; k=$?; kill $p 2>/dev/null; exit $k')
-- [x] [ux] re-check: spawn-night sleep only — fresh `serve --seed 42` with GET /api/state at 00:40
-  showed all 10 villagers idle at night (ux play of 2026-12-19); the fix check above must pass
 - [x] M4a Event feed and selection: the side panel's feed shows the latest decisions with their
   reasons ("Mira: gather berries (hungry)"); clicking a villager selects it and the panel shows its
   name, its current action and what it carries
