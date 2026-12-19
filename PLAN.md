@@ -150,3 +150,9 @@ The checks below pin these observable shapes; internals may vary, these may not.
 - [ ] M8 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the way
   the README says and uses it like a first-time person (plays it), and judges whether it is what such
   a person expects (no check: the play is the check)
+- [ ] fix: refresh the prebuilt `./openemergence` in the repo root so running it is the 0.2.0 product:
+  `--version` prints the VERSION file and the served page is the PixiJS page with `web/vendor` served
+  (check: `(./openemergence serve --port 8975 >/dev/null 2>&1 & sleep 1.5; curl -sf http://localhost:8975/vendor/pixi.min.js -o /dev/null && ./openemergence --version | grep -qx "$(cat VERSION)"; rc=$?; kill $! 2>/dev/null; exit $rc)`)
+- [ ] [ux] re-check: stale root binary — the M8 play steps that showed it: `./openemergence --version`
+  (printed 0.1.0 while VERSION is 0.2.0) and serve from the repo root then `curl /vendor/pixi.min.js`
+  (404) plus a page with no viewport meta and no PIXI script.
