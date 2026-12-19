@@ -45,4 +45,16 @@
   command → "gate: every acceptance check passes" rc 0 and all 5 listed checks
   exit 0 on the current tree. **verified** (commands run in-tree 2026-12-19;
   the loop's commits since the green touched only notes/playbook).
+- `checks/donegate.sh` (2026-12-19, PLAN `[checks]` item) re-runs the whole
+  done-gate set in one backtick-free entry — M1; M1–M8 syntax-then-run ladder
+  + M1; M8; M1–M7 ladder + M1 + M2; ci.yml YAML + push/pull_request/setup-go/
+  verify.sh greps, no `checks/M` — first failing assertion fails it; report
+  `.git/openloop-evidence/donegate.txt`. **verified** (in-tree run → rc 0,
+  five PASS rungs; /tmp copy with `checks/M8.sh` deleted → `FAIL:
+  checks/M8.sh missing` rc 1; TDD test red before the script existed). The
+  item's literal rung-4 `! sh checks/M2.sh` demand is **ruled out**: M2 is
+  green on this tree (`sh checks/M2.sh` → rc 0, GOAL "Success looks like" 2)
+  and CHECKS.md retires that entry "superseded by M2 yardstick script", so
+  the rung runs M2 green — contradiction handled per the regression rule,
+  NOTES.md records it.
 - Related: [[Walking skeleton]], [[Serve probe]].

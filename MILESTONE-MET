@@ -1,5 +1,5 @@
-regression [done-gate] — 5 checks pass:
-$ openloop gate 'M1 yardstick script' 'plan [checks] The yardstick before the work: write `checks/M1.sh`' 'plan M8 CI, Docker and docs — completes M8: `ci.yml` gains the he' 'plan [checks] The yardstick before the work: rewrite `checks/M1.s' 'plan [devops] Delivery plumbing 1/3 — CI on push + pull_request: '
-gate: every acceptance check passes   (rc 0; was 5 FAIL — M8.sh revived, ci.yml layout changed, 1 retirement; NOTES.md)
+[checks] done-gate set in one yardstick — checks/donegate.sh green:
+$ sh checks/donegate.sh
+PASS: sh checks/M1.sh; PASS: M1–M8 syntax ladder + sh checks/M1.sh; PASS: sh checks/M8.sh; PASS: M1–M7 syntax ladder + sh checks/M1.sh && sh checks/M2.sh; PASS: ci.yml: YAML + push/pull_request/setup-go/verify.sh, no checks/M → "donegate.sh: PASS (all checks)" (rc 0; report .git/openloop-evidence/donegate.txt; seen failing: /tmp copy M8.sh deleted → "FAIL: checks/M8.sh missing" rc 1; TDD test red first)
 $ ./verify.sh
 verify: OK
