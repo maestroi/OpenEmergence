@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# oe-probe — the serve-probe job sessions keep doing by hand, in one script:
+# start BIN, poll its port until it accepts connections (no guessed sleeps),
+# export OE_PROBE_URL / OE_PROBE_LOG / OE_PROBE_PID, run ASSERTIONS.sh with sh,
+# kill BIN (SIGTERM, the Ctrl+C proxy) and exit 0 only when the assertions exit 0.
+#
+# usage: tools/oe-probe BIN [args...] -- ASSERTIONS.sh [args...]
+set -u
+
+die() { echo "oe-probe: $*" >&2; exit 2; }
+
+[ $# -ge 2 ] || die "usage: tools/oe-probe BIN [args...] -- ASSERTIONS.sh"
+
+bin=$1; shift
+binargs=()
+assertargs=()
+sep=0
+for a in "$@"; do
+  if [ "$sep" -eq 0 ] && [ "$a" = "--" ]; then sep=1; continue; fi
+  if [ "$sep" -eq 0 ]; then binargs+=("$a"); else assertargs+=("$a"); fi
+done
+[ "$sep" -eq 1 ] || die "missing -- separator before ASSERTIONS.sh"
+[ ${#assertargs[@]} -ge 1 ] || die "no ASSERTIONS.sh after --"
+assert=${assertargs[0]}
+[ -f "$assert" ] || die "assertion script not found: $assert"
+[ -x "$bin" ] || die "binary not found or not executable: $bin"
+
+# Port: --port P or --port=P among BIN args; default 8080 (serve's default).
+port=8080
+i=0
+while [ $i -lt ${#binargs[@]} ]; do
+  a=${binargs[$i]}
+  case $a in
+    --port=*) port=${a#--port=} ;;
+    --port)
+      i=$((i + 1))
+      [ $i -lt ${#binargs[@]} ] || die "--port needs a value"
+      port=${binargs[$i]}
+      ;;
+  esac
+  i=$((i + 1))
+done
+
+mkdir -p /tmp/opencode
+log=$(mktemp /tmp/opencode/oe-probe-XXXXXX.log)
+
+"$bin" "${binargs[@]}" >"$log" 2>&1 &
+pid=$!
+cleanup() { kill "$pid" 2>/dev/null || true; }
+trap cleanup EXIT
+
+# Poll the port until it accepts connections; fail fast if BIN dies first.
+ready=0
+for _ in $(seq 1 100); do
+  if ! kill -0 "$pid" 2>/dev/null; then
+    echo "oe-probe: $bin died before the port opened; log:" >&2
+    cat "$log" >&2
+    exit 1
+  fi
+  if (exec >/dev/tcp/127.0.0.1/"$port") 2>/dev/null; then
+    ready=1
+    break
+  fi
+  sleep 0.1
+done
+if [ "$ready" -ne 1 ]; then
+  echo "oe-probe: port $port not open after 10s; log:" >&2
+  cat "$log" >&2
+  exit 1
+fi
+
+url="http://localhost:$port"
+export OE_PROBE_URL="$url"
+export OE_PROBE_LOG="$log"
+export OE_PROBE_PID="$pid"
+
+sh "${assertargs[@]}"
+rc=$?
+
+kill "$pid" 2>/dev/null
+wait "$pid" 2>/dev/null
+# Best effort: let the port close so the next probe can reuse it.
+for _ in $(seq 1 50); do
+  (exec >/dev/tcp/127.0.0.1/"$port") 2>/dev/null || break
+  sleep 0.1
+done
+
+exit $rc

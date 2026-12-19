@@ -1,0 +1,65 @@
+# DONE — OpenEmergence goal met (2026-12-19)
+
+PLAN.md has no unchecked and no blocked items; every check passes; every GOAL.md
+success criterion and done-means item has real-output evidence below (commands run at
+this review + the loop's recorded check results + QA-PASS play reports in NOTES.md).
+
+## Ran at this review
+- `./verify.sh` → `verify: OK`, rc 0 (gofmt → vet → build → test; real lines:
+  `ok openemergence/cmd/openemergence 5.209s`, `ok openemergence/internal/llm`,
+  `ok openemergence/internal/sim`) — ACCEPTANCE M1's check and M7's `go test ./...`
+  (httptest fake OpenAI server, never a real model).
+
+## Loop-recorded checks (25 pass; all CHECKS.md bullets, every yardstick green)
+- `sh checks/M1.sh` … `sh checks/M8.sh` → all PASS (one yardstick per ACCEPTANCE milestone).
+- `go test ./internal/llm -count=1` → PASS (M7a: fake-OpenAI-server request shape,
+  reply application, fallback on unreachable/timeout/invalid JSON/disallowed action).
+- `sh checks/M2.sh` → PASS (`run --seed 1 --ticks 10000 --metrics` → all 10 alive,
+  per-game-day population/food/all eight action counts; same seed twice → identical hash).
+- `sh checks/M3.sh`, `sh checks/M4.sh` + render/panel/feed headless gates → PASS
+  (map drawn, 10 named villagers, selection bars + last-10 reasons, 2 ticks/s at 1×, 16× speed-up).
+- `sh checks/M5.sh` → PASS (outcome 3: `--rain-at 0` harvests 121 > dry 107 from
+  `--metrics`; POST /api/rain → `state.rain` true; save/--load round trip).
+- `sh checks/M6.sh` → PASS (run --save → replay prints the run's own `state:` hash +
+  `replay ok` exit 0; `decisions[0].tick += 1` → `tick N differs` exit 1).
+- `sh checks/M7.sh` → PASS (fake-server run exits 0, world ticks to the end, feed
+  carries the model's reason, model-run save replays to the same hash with `replay ok`,
+  dead server exits 0 with the fallback in the feed).
+- `sh checks/M8.sh` → PASS (ci.yml + release.yml parse and carry gofmt/vet/test +
+  headless outcome-2/4 steps; `--version` == VERSION manifest; Dockerfile runs serve;
+  README/TRY-IT present; CHANGELOG `## 0.1.0`; `git status` clean after runs).
+
+## GOAL.md "Success looks like"
+1. **It runs and you can watch it** — M3/M4 yardsticks PASS; M9 release play QA-PASS
+   over real headless Chromium (CDP): real click selects Mira with hunger/energy/health
+   bars + last 10 decisions with reasons; Pause froze the clock, Play resumed;
+   1× = 1.997 ticks/s, 16× = 31.95; Rain droplets drawn; Save → `saved: <path>`;
+   `serve --load` resumed at Day 8 (NOTES.md M9 + QA entries).
+2. **Villagers survive on their own** — checks/M2.sh PASS: `survivors: 10` at 10000
+   ticks, per-day population/food/action-count metrics.
+3. **Rain matters** — checks/M5.sh PASS: rain run harvests 121 > dry 107 crops; page
+   rain visible and field grows faster (M5a unit gate pins 144 vs 288 ripen ticks).
+4. **Saves and replays are exact** — checks/M6.sh PASS: identical state hash +
+   `replay ok`; tampered save prints the first differing tick; a model-run save replays
+   without calling the model (checks/M7.sh); `serve --load` continues where it stopped.
+5. **A real model works, and a broken one doesn't crash it** — per GOAL L19 the check
+   is a fake OpenAI-compatible HTTP server in the tests, not a real model: M7a gate +
+   checks/M7.sh PASS; unreachable/timeout/invalid-JSON/disallowed-action all trigger the
+   L29 fallback, the feed says so, the world never stops.
+
+## Done means
+- **CI**: `.github/workflows/ci.yml` (push + PR → verify.sh, checks/M2.sh,
+  checks/M6.sh) parses; every step run locally on this tree, all green (NOTES release-prep re-run).
+- **Release** — local proof per the standing ruling (tags/releases/merges are human
+  acts): release.yml parses; tag-vs-VERSION `match: OK (v0.1.0)`;
+  `GOOS=linux GOARCH=amd64 go build -trimpath` → ELF x86-64; `--version` → `0.1.0`;
+  CHANGELOG `## 0.1.0` section (28 non-empty lines) extracted as notes. Suggested tag
+  `v0.1.0` recorded in NOTES.md — not pushed; publishing waits for a human.
+- **Dockerfile** builds and runs `openemergence serve` (M8 yardstick proves the shape;
+  docker daemon unavailable on this box — recorded).
+- **README**: how to run, page controls, llama-server pointing, headless commands and
+  the game rules (QA-verified against the shipped tree; TRY-IT.md + ARCHITECTURE.md
+  match the code).
+
+Evidence reports: `.git/openloop-evidence/*.txt`; play reports and QA verdicts:
+NOTES.md (QA-PASS entries for the M7 play, [devops] release prep and the M9 release play).

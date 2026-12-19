@@ -1,0 +1,21 @@
+# GOAL.md "Done means": a Dockerfile that builds and runs `openemergence serve`.
+# Two stages: build the static binary (stdlib-only, CGO off; the web page is
+# embedded via assets.go, so the runtime stage carries nothing but the binary),
+# then run `serve` on a slim base.
+FROM golang:1.22-alpine AS build
+WORKDIR /src
+# go.mod + the root package's embed sources (VERSION, version.go, assets.go)
+# + the embedded web/ tree + the packages cmd imports.
+COPY go.mod VERSION version.go assets.go ./
+COPY cmd ./cmd
+COPY internal ./internal
+COPY web ./web
+RUN CGO_ENABLED=0 go build -trimpath -o /openemergence ./cmd/openemergence
+
+FROM alpine:3.20
+COPY --from=build /openemergence /usr/local/bin/openemergence
+EXPOSE 8080
+# `docker run --rm -p 8080:8080 openemergence` runs `openemergence serve`;
+# pass flags after the image name: `... openemergence serve --seed 1`.
+ENTRYPOINT ["openemergence"]
+CMD ["serve"]

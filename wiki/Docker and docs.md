@@ -1,0 +1,30 @@
+# Docker and docs
+
+- M8 delivered 2026-12-19: `Dockerfile` — two stages (golang:1.22-alpine builds
+  the CGO-off static binary from `go.mod` + `VERSION`/`version.go`/`assets.go` +
+  `cmd`/`internal`/`web` — the embed sources; alpine:3.20 runtime with
+  `ENTRYPOINT ["openemergence"]` + `CMD ["serve"]`, EXPOSE 8080). README covers
+  how to run, the page's controls, pointing at llama-server
+  (`--llm http://HOST:PORT/v1 --model NAME`), the headless `run`/`replay`
+  commands and the game rules; TRY-IT.md is the quickstart. **verified**
+  (`sh checks/M8.sh` → exit 0: workflows parse with gofmt/vet/test/replay
+  steps, `--version` == VERSION, Dockerfile runs serve, README carries llama +
+  headless, TRY-IT.md exists, tree clean).
+- Docker daemon is NOT available on this machine (`timeout 15 docker info` →
+  fails), so the image build itself was never run here — only the Dockerfile's
+  shape is proven. **verified** (command run; output in NOTES.md).
+- ci.yml already ran the headless outcome-2 (`checks/M2.sh`) and outcome-4
+  (`checks/M6.sh`) steps before this increment, so GOAL.md L41's CI list needs
+  no addition (verify.sh = gofmt/vet/build/test incl. the httptest fake-server
+  tests). **verified** (read `.github/workflows/ci.yml`).
+- README notes the two bookkeeping gaps the [ux] plays found: `--help` is an
+  unknown command (exit 2; usage only on bare no-args) and the root
+  `./openemergence` is a gitignored local build that can go stale.
+  **verified** (earlier play reports in NOTES.md).
+- 2026-12-19 fix: ARCHITECTURE.md L2 claimed "No code exists yet; this is the
+  target layout" while the tree shipped 0.1.0 — rewritten to describe the real
+  tree; TOOLS.md Toolchain's bootstrap-state lines fixed the same way; its
+  module list re-checked against internal/sim exports (all present).
+  **verified** (`sed -n 1,5p ARCHITECTURE.md`; grep of the sim exports;
+  `./verify.sh` → `verify: OK`).
+- Related: [[Checks yardstick]], [[Walking skeleton]], [[Version manifest]].

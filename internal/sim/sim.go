@@ -1,0 +1,404 @@
+// Package sim holds the world: map, villagers, needs, actions and the tick
+// loop. Pure and deterministic; no network or file I/O.
+package sim
+
+import (
+	"fmt"
+	"hash"
+	"hash/fnv"
+	"math/rand"
+)
+
+const (
+	MapSize  = 64
+	DayTicks = 144 // 10 game minutes per tick (GOAL.md L23)
+)
+
+// Tile kinds.
+const (
+	Grass = iota
+	Tree
+	Water
+)
+
+// GOAL.md numbers (L24-L25).
+const (
+	BushCount       = 20
+	BushCapacity    = 5
+	BushRegrowEvery = 36  // one berry per bush per 36 ticks
+	CarryCap        = 10  // a villager can carry 10 items
+	EatRelief       = 30  // eating lowers hunger by 30
+	HungerEventAt   = 70  // hunger passes 70 -> event
+	EnergyEventAt   = 20  // energy drops below 20 -> event
+	HealthHungerAt  = 90  // health falls above hunger 90
+	HealthEnergyAt  = 10  // health falls below energy 10
+	MaxAsksPerTick  = 3   // bounds action-end/failure ask chains
+	CropRipeTicks   = 288 // a planted field tile ripens in 288 ticks dry (144
+	// while it rains: crops grow twice as fast, L9/L25)
+	HarvestFood = 2 // a ripe tile gives 2 food when harvested (L25)
+)
+
+// The farm field: FieldSize x FieldSize = 16 tiles (GOAL.md L25) at a fixed
+// spot near the map's centre, carved out of the terrain.
+const (
+	FieldSize = 4
+	FieldX0   = 30
+	FieldY0   = 30
+)
+
+// VillagerView is what a Brain sees of one villager.
+type VillagerView struct {
+	Name   string
+	Hunger int
+	Energy int
+	Health int
+	Carry  int
+	Night  bool
+	X, Y   int
+	// AdjacentBush reports a berry bush orthogonally adjacent that holds
+	// berries.
+	AdjacentBush bool
+	// NearestBushX/Y is the nearest reachable tile from which a bush holding
+	// berries can be gathered; -1,-1 when none is reachable.
+	NearestBushX, NearestBushY int
+	// OnField reports the villager stands on a farm field tile; FieldPlanted/
+	// FieldRipe describe the tile underfoot (GOAL.md L25: bare until planted,
+	// ripe crops give 2 food on harvest).
+	OnField      bool
+	FieldPlanted bool
+	FieldRipe    bool
+	// NearestFieldX/Y is the nearest reachable farm field tile a villager can
+	// act on — ripe first (harvest), else bare (plant); -1,-1 when the whole
+	// field is growing or nothing is reachable.
+	NearestFieldX, NearestFieldY int
+	// AdjacentVillager is the ID of an orthogonally adjacent villager, -1
+	// when there is none.
+	AdjacentVillager int
+	// M7 (GOAL.md L28): what the model's user message needs beyond the
+	// action view — the personality line, the game clock, nearby terrain and
+	// the villager's recent decisions.
+	Personality   string
+	Time          string           // game clock HH:MM at the ask
+	TileUnder     string           // "grass"/"tree"/"water"/"field"
+	AdjacentTiles []string         // the four orthogonal neighbours' kinds
+	AdjacentName  string           // an adjacent villager's name, "" when none
+	Recent        []RecentDecision // this villager's last decisions, oldest first
+}
+
+// Decision is what a Brain answers.
+type Decision struct{ Action, Target, Say, Reason string }
+
+// Brain decides at events only; sim never calls it every tick.
+type Brain interface {
+	Decide(v VillagerView) (Decision, error)
+}
+
+// RecentDecision is one decided action kept in the villager's history for
+// the panel's last-decisions list (GOAL.md L8: its last 10 decisions with
+// the reason it gave).
+type RecentDecision struct {
+	Tick   int
+	Action string
+	Target string
+	Say    string
+	Reason string
+}
+
+type Villager struct {
+	ID          int
+	Name        string
+	Personality string
+	X, Y        int
+	Hunger      int
+	Energy      int
+	Health      int
+	Carry       int
+	Action      string
+	Dead        bool
+	Sleeping    bool
+	path        [][2]int
+	recent      []RecentDecision // last decisions, oldest first, capped at 10
+}
+
+// Bush is one berry bush on the map (GOAL.md L25).
+type Bush struct{ X, Y, Berries int }
+
+// FieldTile is one of the 16 farm field tiles (GOAL.md L25): bare until a
+// villager plants it, then it grows one tick per tick — twice as fast while
+// it rains — and ripens at CropRipeTicks.
+type FieldTile struct {
+	X, Y    int
+	Planted bool
+	Growth  int
+}
+
+// Ripe reports whether the tile holds a ripe crop.
+func (f FieldTile) Ripe() bool { return f.Planted && f.Growth >= CropRipeTicks }
+
+// Event is one feed line: a villager's decision at a tick.
+type Event struct {
+	Tick     int
+	Villager string
+	Action   string
+	Reason   string
+}
+
+// ActionNames are the eight actions a villager can take (GOAL.md L26). The
+// metrics report counts every one of them each day, zero included.
+var ActionNames = []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle"}
+
+// DayStat is one game day of the metrics report (GOAL.md L16): the
+// population and the food stored (berries on the map's bushes) at the day's
+// end, and the count of each action taken that day.
+type DayStat struct {
+	Day        int
+	Population int
+	Food       int
+	Actions    map[string]int
+}
+
+type World struct {
+	seed       int64
+	tick       int
+	tiles      []int
+	bushAt     map[int]int // tile index -> bush index
+	villagers  []Villager
+	bushes     []Bush
+	field      []FieldTile // the 16 farm field tiles (GOAL.md L25)
+	rainUntil  int         // last tick on which it rains; 0 = never/dry
+	rng        *rand.Rand
+	brain      Brain
+	feed       []Event
+	decisions  []SaveDecision // every decision with its tick (GOAL.md L32)
+	godLog     []SaveGod      // every god action with its tick (GOAL.md L32)
+	hashes     []uint64       // StateHash after each tick (M6 replay diffs)
+	dayStats   []DayStat      // completed game days, in order
+	dayActions map[string]int // actions decided in the current day
+}
+
+var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
+
+var traits = []string{
+	"curious about the field", "loves berries", "sleeps early",
+	"chatters to anyone", "watches the rain", "quiet and steady",
+	"first to harvest", "naps in the sun", "counts every bush", "hums while walking",
+}
+
+// personalityFor derives a villager's one-line personality from the seed
+// (GOAL.md L31: names and traits come from a fixed list generated from the
+// seed). It hashes instead of drawing from the world rng, so the seeded
+// tile/bush/spawn sequence stays exactly as before.
+func personalityFor(seed int64, name string) string {
+	h := fnv.New64a()
+	_, _ = fmt.Fprintf(h, "%d:%s", seed, name)
+	return traits[h.Sum64()%uint64(len(traits))]
+}
+
+// NewWorld builds a seeded 64x64 map with 20 berry bushes and 10 named
+// villagers at GOAL.md L25's start: hunger 20, energy 80, health 100,
+// 3 berries.
+func NewWorld(seed int64) *World {
+	rng := rand.New(rand.NewSource(seed))
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), bushAt: map[int]int{}, dayActions: map[string]int{}}
+	for i := range w.tiles {
+		switch r := rng.Intn(100); {
+		case r < 8:
+			w.tiles[i] = Tree
+		case r < 12:
+			w.tiles[i] = Water
+		default:
+			w.tiles[i] = Grass
+		}
+	}
+	// Carve the 16-tile farm field (GOAL.md L25) out of the terrain: a fixed
+	// 4x4 block near the centre, always grass so villagers can reach it.
+	for fy := 0; fy < FieldSize; fy++ {
+		for fx := 0; fx < FieldSize; fx++ {
+			w.tiles[(FieldY0+fy)*MapSize+(FieldX0+fx)] = Grass
+			w.field = append(w.field, FieldTile{X: FieldX0 + fx, Y: FieldY0 + fy})
+		}
+	}
+	for len(w.bushes) < BushCount {
+		x, y := rng.Intn(MapSize), rng.Intn(MapSize)
+		i := y*MapSize + x
+		if w.tiles[i] != Grass || w.isField(i) {
+			continue
+		}
+		w.bushAt[i] = len(w.bushes)
+		w.bushes = append(w.bushes, Bush{X: x, Y: y, Berries: BushCapacity})
+	}
+	for i, name := range names {
+		x, y := rng.Intn(MapSize), rng.Intn(MapSize)
+		for j := y*MapSize + x; w.tiles[j] != Grass || w.isBush(j); j = y*MapSize + x {
+			x, y = rng.Intn(MapSize), rng.Intn(MapSize)
+		}
+		w.villagers = append(w.villagers, Villager{
+			ID: i, Name: name, Personality: personalityFor(seed, name), X: x, Y: y,
+			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle",
+		})
+	}
+	return w
+}
+
+// SetBrain wires the decision maker (cmd does this at startup).
+func (w *World) SetBrain(b Brain) { w.brain = b }
+
+func (w *World) Seed() int64      { return w.seed }
+func (w *World) CurrentTick() int { return w.tick }
+
+func (w *World) Tiles() []int {
+	out := make([]int, len(w.tiles))
+	copy(out, w.tiles)
+	return out
+}
+
+func (w *World) Villagers() []Villager {
+	out := make([]Villager, len(w.villagers))
+	copy(out, w.villagers)
+	return out
+}
+
+func (w *World) Bushes() []Bush {
+	out := make([]Bush, len(w.bushes))
+	copy(out, w.bushes)
+	return out
+}
+
+// Field returns the 16 farm field tiles (GOAL.md L25).
+func (w *World) Field() []FieldTile {
+	out := make([]FieldTile, len(w.field))
+	copy(out, w.field)
+	return out
+}
+
+// Rain is the god action (GOAL.md L9): it rains for one game day — ticks
+// w.tick+1 .. w.tick+DayTicks — and crops grow twice as fast while it lasts.
+// Every god action is recorded with its tick (GOAL.md L32).
+func (w *World) Rain() {
+	w.rainUntil = w.tick + DayTicks
+	w.godLog = append(w.godLog, SaveGod{Tick: w.tick, Action: "rain"})
+}
+
+// IsRaining reports whether it is raining now.
+func (w *World) IsRaining() bool { return w.rainUntil > 0 && w.tick <= w.rainUntil }
+
+// isField reports whether tile index i is one of the farm field tiles.
+func (w *World) isField(i int) bool {
+	x, y := i%MapSize, i/MapSize
+	return x >= FieldX0 && x < FieldX0+FieldSize && y >= FieldY0 && y < FieldY0+FieldSize
+}
+
+// fieldAt returns the index of the field tile at (x,y), or -1.
+func (w *World) fieldAt(x, y int) int {
+	for i := range w.field {
+		if w.field[i].X == x && w.field[i].Y == y {
+			return i
+		}
+	}
+	return -1
+}
+
+func (w *World) Feed() []Event {
+	out := make([]Event, len(w.feed))
+	copy(out, w.feed)
+	return out
+}
+
+// Recent returns villager i's last decisions, oldest first, capped at 10
+// (GOAL.md L8: the panel shows the last 10 decisions with their reasons).
+func (w *World) Recent(i int) []RecentDecision {
+	out := make([]RecentDecision, len(w.villagers[i].recent))
+	copy(out, w.villagers[i].recent)
+	return out
+}
+
+// Survivors counts the villagers still alive (GOAL.md L24: death at 0
+// health leaves a grave on the map).
+func (w *World) Survivors() int {
+	n := 0
+	for _, v := range w.villagers {
+		if !v.Dead {
+			n++
+		}
+	}
+	return n
+}
+
+// IsNight reports game time 22:00-06:00 (GOAL.md L23).
+func (w *World) IsNight() bool {
+	min := (w.tick % DayTicks) * 10
+	return min >= 1320 || min < 360
+}
+
+// DayStats returns one row per game day: every completed day, then the
+// current (possibly partial) day from the counters so far (GOAL.md L16).
+func (w *World) DayStats() []DayStat {
+	out := make([]DayStat, 0, len(w.dayStats)+1)
+	out = append(out, w.dayStats...)
+	if w.tick%DayTicks != 0 { // a partial day is under way
+		out = append(out, w.daySnapshot(w.tick/DayTicks))
+	}
+	return out
+}
+
+// daySnapshot freezes the current world into one metrics row.
+func (w *World) daySnapshot(day int) DayStat {
+	food := 0
+	for _, b := range w.bushes {
+		food += b.Berries
+	}
+	actions := make(map[string]int, len(ActionNames))
+	for _, a := range ActionNames {
+		actions[a] = w.dayActions[a]
+	}
+	return DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions}
+}
+
+// StateHash covers every villager's needs, position and inventory and every
+// bush (GOAL.md L32), so determinism and replay compare the world itself.
+func (w *World) StateHash() uint64 {
+	h := fnv.New64a()
+	putInt(h, w.seed)
+	putInt(h, int64(w.tick))
+	for _, v := range w.villagers {
+		putInt(h, int64(v.ID))
+		putInt(h, int64(v.X))
+		putInt(h, int64(v.Y))
+		putInt(h, int64(v.Hunger))
+		putInt(h, int64(v.Energy))
+		putInt(h, int64(v.Health))
+		putInt(h, int64(v.Carry))
+		putByte(h, b2(v.Dead))
+		putInt(h, int64(len(v.Action)))
+		h.Write([]byte(v.Action))
+	}
+	for _, b := range w.bushes {
+		putInt(h, int64(b.X))
+		putInt(h, int64(b.Y))
+		putInt(h, int64(b.Berries))
+	}
+	for _, f := range w.field { // GOAL.md L32: every bush and field
+		putInt(h, int64(f.X))
+		putInt(h, int64(f.Y))
+		putByte(h, b2(f.Planted))
+		putInt(h, int64(f.Growth))
+	}
+	return h.Sum64()
+}
+
+func putInt(h hash.Hash64, x int64) {
+	var buf [8]byte
+	for i := 0; i < 8; i++ {
+		buf[i] = byte(x >> (8 * i))
+	}
+	h.Write(buf[:])
+}
+
+func putByte(h hash.Hash64, b byte) { h.Write([]byte{b}) }
+
+func b2(b bool) byte {
+	if b {
+		return 1
+	}
+	return 0
+}

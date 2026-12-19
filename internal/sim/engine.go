@@ -1,0 +1,547 @@
+package sim
+
+// The tick loop: GOAL.md L24 needs, L25 food, L26 actions the engine checks,
+// L27 the events at which a Brain is asked, and movement one tile a tick
+// along a path avoiding water and trees.
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+// Tick advances one tick and returns the feed events it produced.
+//
+// Order: needs move (hunger +1; energy -1 awake / +3 asleep; health -1 above
+// hunger 90 or below energy 10 else +1 up to 100; death at 0 leaves a grave),
+// bushes regrow 1 berry per 36 ticks, walkers take one step (an arrival ends
+// the action -> ask), then the event asks: world start, 06:00/22:00, hunger
+// passing 70, energy dropping below 20, and new adjacencies. The world spawns
+// at 00:00 — inside GOAL.md L23's night — so its start is an event for
+// everyone: the stub's night rule (GOAL.md L30) puts the village to sleep
+// instead of leaving it idle with draining energy. A need (hunger >= 70,
+// energy < 20) that outlives its action asks again while the villager is
+// awake and idle, so nobody is stranded at energy 0 between events. At most
+// MaxAsksPerTick asks per villager per tick bounds instant-action chains.
+func (w *World) Tick() []Event {
+	w.tick++
+	var events []Event
+	n := len(w.villagers)
+	asks := make([]int, n)
+	pos := make([][2]int, n)
+	hungerCross := make([]bool, n)
+	energyCross := make([]bool, n)
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		pos[i] = [2]int{v.X, v.Y}
+		if v.Dead {
+			continue
+		}
+		wasH, wasE := v.Hunger, v.Energy
+		if v.Hunger < 100 {
+			v.Hunger++
+		}
+		if v.Sleeping {
+			if v.Energy < 100 {
+				v.Energy += 3
+				if v.Energy > 100 {
+					v.Energy = 100
+				}
+			}
+		} else if v.Energy > 0 {
+			v.Energy--
+		}
+		if v.Hunger > HealthHungerAt || v.Energy < HealthEnergyAt {
+			v.Health--
+		} else if v.Health < 100 {
+			v.Health++
+		}
+		if v.Health <= 0 {
+			v.Health = 0
+			v.Dead = true
+			v.Action = "grave"
+			v.path = nil
+			continue
+		}
+		hungerCross[i] = wasH < HungerEventAt && v.Hunger >= HungerEventAt
+		energyCross[i] = wasE >= EnergyEventAt && v.Energy < EnergyEventAt
+	}
+	if w.tick%BushRegrowEvery == 0 {
+		for b := range w.bushes {
+			if w.bushes[b].Berries < BushCapacity {
+				w.bushes[b].Berries++
+			}
+		}
+	}
+	// Crops grow one tick per tick, twice as fast while it rains (GOAL.md
+	// L9/L25: ripe in 288 dry ticks, 144 while it rains).
+	for f := range w.field {
+		tile := &w.field[f]
+		if !tile.Planted || tile.Ripe() {
+			continue
+		}
+		tile.Growth++
+		if w.IsRaining() {
+			tile.Growth++
+		}
+		if tile.Growth > CropRipeTicks {
+			tile.Growth = CropRipeTicks
+		}
+	}
+	// Walkers take one step; arriving ends the move_to action -> ask.
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Dead || len(v.path) == 0 {
+			continue
+		}
+		step := v.path[0]
+		v.path = v.path[1:]
+		v.X, v.Y = step[0], step[1]
+		if len(v.path) == 0 {
+			events = append(events, w.askMany(i, &asks)...)
+		}
+	}
+	tod := w.tick % DayTicks
+	timeEvent := tod == 36 || tod == 132 // 06:00 and 22:00
+	spawnEvent := w.tick == 1            // the world just spawned: 00:00, night
+	for i := range w.villagers {
+		if w.villagers[i].Dead || asks[i] > 0 {
+			continue
+		}
+		if timeEvent || spawnEvent || hungerCross[i] || energyCross[i] {
+			events = append(events, w.askMany(i, &asks)...)
+		}
+	}
+	// Another villager coming adjacent is an event for both (GOAL.md L27).
+	for i := range w.villagers {
+		for j := i + 1; j < n; j++ {
+			if w.villagers[i].Dead || w.villagers[j].Dead || asks[i] > 0 || asks[j] > 0 {
+				continue
+			}
+			if !w.adjacent(i, j) || wasAdjacent(pos, i, j) {
+				continue
+			}
+			events = append(events, w.askMany(i, &asks)...)
+			events = append(events, w.askMany(j, &asks)...)
+		}
+	}
+	// A need that outlives its action: hunger >= 70 or energy < 20 while the
+	// villager is awake, has no action under way (no path) and was not asked
+	// this tick — the action ended or was refused, so ask again (GOAL.md L27
+	// "when its current action ends or fails"; the stub resolves it by eating
+	// or sleeping, L29-30). Without this the one-shot edges strand a villager
+	// at hunger 100 / energy 0 losing health between events and it dies —
+	// GOAL.md #2 needs the village to survive on its own.
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Dead || v.Sleeping || len(v.path) > 0 || asks[i] > 0 {
+			continue
+		}
+		if v.Hunger >= HungerEventAt || v.Energy < EnergyEventAt {
+			events = append(events, w.askMany(i, &asks)...)
+		}
+	}
+	if w.tick%DayTicks == 0 { // the day just ended: freeze its metrics row
+		w.dayStats = append(w.dayStats, w.daySnapshot(w.tick/DayTicks-1))
+		w.dayActions = make(map[string]int)
+	}
+	// M6: the per-tick state hash goes into the save, so a replay can report
+	// the first tick where the state differs (GOAL.md L12/L18).
+	w.hashes = append(w.hashes, w.StateHash())
+	return events
+}
+
+// askMany asks the Brain for villager i and carries the decision out. An
+// applied eat, gather, plant or harvest ends instantly (no walk), so it chains
+// into another ask (the action ended, GOAL.md L27); everything else waits for
+// the next event. The ask count is bounded by MaxAsksPerTick.
+func (w *World) askMany(i int, asks *[]int) []Event {
+	var out []Event
+	for {
+		if (*asks)[i] >= MaxAsksPerTick {
+			return out
+		}
+		(*asks)[i]++
+		v := &w.villagers[i]
+		d := Decision{Action: "idle", Reason: "no brain"}
+		if w.brain != nil {
+			if got, err := w.brain.Decide(w.view(i)); err == nil && got.Action != "" {
+				d = got
+			}
+		}
+		applied := w.execute(i, d)
+		ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: d.Reason}
+		w.feed = append(w.feed, ev)
+		if len(w.feed) > 50 {
+			w.feed = w.feed[len(w.feed)-50:]
+		}
+		// Every decision with its tick goes into the save (GOAL.md L32: a
+		// replay never needs the model).
+		w.decisions = append(w.decisions, SaveDecision{
+			Tick: w.tick, Villager: v.Name, Action: d.Action,
+			Target: d.Target, Say: d.Say, Reason: d.Reason,
+		})
+		v.recent = append(v.recent, RecentDecision{Tick: w.tick, Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason})
+		if len(v.recent) > 10 {
+			v.recent = v.recent[len(v.recent)-10:]
+		}
+		w.dayActions[d.Action]++ // the metrics count every decided action
+		out = append(out, ev)
+		if !applied || (d.Action != "eat" && d.Action != "gather" &&
+			d.Action != "plant" && d.Action != "harvest") {
+			return out
+		}
+	}
+}
+
+// execute applies a decision and reports whether it was possible. The engine
+// refuses impossible actions (GOAL.md L26: gathering from an empty bush,
+// eating with nothing carried); a refusal leaves the villager idle.
+func (w *World) execute(i int, d Decision) bool {
+	v := &w.villagers[i]
+	if d.Action != "move_to" {
+		v.path = nil
+	}
+	switch d.Action {
+	case "eat":
+		if v.Carry <= 0 {
+			v.Action = "idle"
+			return false
+		}
+		v.Carry--
+		v.Hunger -= EatRelief
+		if v.Hunger < 0 {
+			v.Hunger = 0
+		}
+		v.Action = "eat"
+		v.Sleeping = false
+		return true
+	case "gather":
+		bi := w.adjacentBush(i)
+		if bi < 0 {
+			v.Action = "idle"
+			return false
+		}
+		w.bushes[bi].Berries--
+		if v.Carry < CarryCap {
+			v.Carry++
+		}
+		v.Action = "gather"
+		v.Sleeping = false
+		return true
+	case "sleep":
+		v.Sleeping = true
+		v.Action = "sleep"
+		return true
+	case "talk":
+		if w.adjacentVillager(i) < 0 {
+			v.Action = "idle"
+			return false
+		}
+		v.Action = "talk"
+		v.Sleeping = false
+		return true
+	case "plant":
+		fi := w.fieldAt(v.X, v.Y)
+		if fi < 0 || w.field[fi].Planted {
+			v.Action = "idle" // not on the field, or the tile is taken
+			return false
+		}
+		w.field[fi].Planted = true
+		w.field[fi].Growth = 0
+		v.Action = "plant"
+		v.Sleeping = false
+		return true
+	case "harvest":
+		fi := w.fieldAt(v.X, v.Y)
+		if fi < 0 || !w.field[fi].Ripe() || v.Carry >= CarryCap {
+			v.Action = "idle" // not ripe, not on the field, or hands full
+			return false
+		}
+		add := HarvestFood
+		if v.Carry+add > CarryCap {
+			add = CarryCap - v.Carry
+		}
+		v.Carry += add
+		w.field[fi].Planted = false // the tile is bare again
+		w.field[fi].Growth = 0
+		v.Action = "harvest"
+		v.Sleeping = false
+		return true
+	case "move_to":
+		x, y, ok := parsePoint(d.Target)
+		if !ok {
+			v.Action = "idle"
+			return false
+		}
+		path := w.pathTo(v.X, v.Y, x, y)
+		if len(path) == 0 {
+			v.Action = "idle" // already there or unreachable: refuse
+			return false
+		}
+		v.path = path
+		v.Action = "move_to"
+		v.Sleeping = false
+		return true
+	default: // idle and anything unknown
+		v.Action = "idle"
+		v.Sleeping = false
+		return false
+	}
+}
+
+func (w *World) view(i int) VillagerView {
+	v := &w.villagers[i]
+	nx, ny := w.nearestGatherTile(v.X, v.Y)
+	fi := w.fieldAt(v.X, v.Y)
+	onField := fi >= 0
+	planted, ripe := false, false
+	if onField {
+		planted, ripe = w.field[fi].Planted, w.field[fi].Ripe()
+	}
+	nfx, nfy := w.nearestFieldTile(v.X, v.Y)
+	var adjTiles []string
+	for _, d := range dirs {
+		x, y := v.X+d[0], v.Y+d[1]
+		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+			adjTiles = append(adjTiles, "edge")
+			continue
+		}
+		adjTiles = append(adjTiles, w.tileName(y*MapSize+x))
+	}
+	adjName := ""
+	if w.adjacentVillager(i) >= 0 {
+		adjName = w.villagers[w.adjacentVillager(i)].Name
+	}
+	return VillagerView{
+		Name: v.Name, Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
+		Carry: v.Carry, Night: w.IsNight(), X: v.X, Y: v.Y,
+		AdjacentBush: w.adjacentBush(i) >= 0,
+		NearestBushX: nx, NearestBushY: ny,
+		OnField:          onField,
+		FieldPlanted:     planted,
+		FieldRipe:        ripe,
+		NearestFieldX:    nfx,
+		NearestFieldY:    nfy,
+		AdjacentVillager: w.adjacentVillager(i),
+		Personality:      v.Personality,
+		Time:             w.clockString(w.tick),
+		TileUnder:        w.tileName(v.Y*MapSize + v.X),
+		AdjacentTiles:    adjTiles,
+		AdjacentName:     adjName,
+		Recent:           append([]RecentDecision(nil), v.recent...),
+	}
+}
+
+// tileName names a tile for the model's user message (GOAL.md L28: nearby
+// tiles): the farm field reads as "field", else its terrain kind.
+func (w *World) tileName(i int) string {
+	if w.isField(i) {
+		return "field"
+	}
+	switch w.tiles[i] {
+	case Tree:
+		return "tree"
+	case Water:
+		return "water"
+	default:
+		return "grass"
+	}
+}
+
+// clockString renders a tick as the game clock HH:MM (10 game minutes a
+// tick, GOAL.md L23).
+func (w *World) clockString(tick int) string {
+	min := (tick % DayTicks) * 10
+	return fmt.Sprintf("%02d:%02d", min/60, min%60)
+}
+
+var dirs = [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+
+// isBush reports whether a bush stands on tile i (a missing map key is not
+// a bush — the zero value would read as one).
+func (w *World) isBush(i int) bool {
+	_, ok := w.bushAt[i]
+	return ok
+}
+
+// passable reports whether a villager can stand on (x,y): grass, water and
+// trees block (GOAL.md L26: paths avoid water and trees).
+func (w *World) passable(x, y int) bool {
+	if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+		return false
+	}
+	return w.tiles[y*MapSize+x] == Grass
+}
+
+// adjacentBush returns the index of an orthogonally adjacent bush holding
+// berries, or -1.
+func (w *World) adjacentBush(i int) int {
+	v := &w.villagers[i]
+	for _, d := range dirs {
+		x, y := v.X+d[0], v.Y+d[1]
+		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+			continue
+		}
+		if bi, ok := w.bushAt[y*MapSize+x]; ok && w.bushes[bi].Berries > 0 {
+			return bi
+		}
+	}
+	return -1
+}
+
+// gatherable reports whether a bush holding berries stands orthogonally
+// adjacent to (x,y).
+func (w *World) gatherable(x, y int) bool {
+	for _, d := range dirs {
+		nx, ny := x+d[0], y+d[1]
+		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+			continue
+		}
+		if bi, ok := w.bushAt[ny*MapSize+nx]; ok && w.bushes[bi].Berries > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// nearestGatherTile breadth-first searches passable tiles for the nearest
+// one adjacent to a bush holding berries; -1,-1 when none is reachable.
+func (w *World) nearestGatherTile(x0, y0 int) (int, int) {
+	type pt struct{ x, y int }
+	seen := map[pt]bool{{x0, y0}: true}
+	queue := []pt{{x0, y0}}
+	for len(queue) > 0 {
+		p := queue[0]
+		queue = queue[1:]
+		for _, d := range dirs {
+			q := pt{p.x + d[0], p.y + d[1]}
+			if seen[q] || !w.passable(q.x, q.y) {
+				continue
+			}
+			seen[q] = true
+			if w.gatherable(q.x, q.y) {
+				return q.x, q.y
+			}
+			queue = append(queue, q)
+		}
+	}
+	return -1, -1
+}
+
+// nearestFieldTile breadth-first searches passable tiles for the nearest farm
+// field tile a villager can act on — a ripe one first (harvest), else a bare
+// one (plant); -1,-1 when the whole field is growing or nothing is reachable.
+func (w *World) nearestFieldTile(x0, y0 int) (int, int) {
+	if x, y, ok := w.nearestFieldTileMatching(x0, y0, func(f FieldTile) bool { return f.Ripe() }); ok {
+		return x, y
+	}
+	x, y, _ := w.nearestFieldTileMatching(x0, y0, func(f FieldTile) bool { return !f.Planted })
+	return x, y
+}
+
+// nearestFieldTileMatching breadth-first searches passable tiles for the
+// nearest farm field tile matching; -1,-1,false when none is reachable.
+func (w *World) nearestFieldTileMatching(x0, y0 int, match func(FieldTile) bool) (int, int, bool) {
+	type pt struct{ x, y int }
+	seen := map[pt]bool{{x0, y0}: true}
+	queue := []pt{{x0, y0}}
+	for len(queue) > 0 {
+		p := queue[0]
+		queue = queue[1:]
+		for _, d := range dirs {
+			q := pt{p.x + d[0], p.y + d[1]}
+			if seen[q] || !w.passable(q.x, q.y) {
+				continue
+			}
+			seen[q] = true
+			if fi := w.fieldAt(q.x, q.y); fi >= 0 && match(w.field[fi]) {
+				return q.x, q.y, true
+			}
+			queue = append(queue, q)
+		}
+	}
+	return -1, -1, false
+}
+
+// pathTo returns the steps from (x0,y0) to (x1,y1), one tile each, avoiding
+// water and trees; empty when the target is impassable or unreachable.
+func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
+	if !w.passable(x1, y1) {
+		return nil
+	}
+	type pt struct{ x, y int }
+	start := pt{x0, y0}
+	prev := map[pt]pt{}
+	seen := map[pt]bool{start: true}
+	queue := []pt{start}
+	for len(queue) > 0 {
+		p := queue[0]
+		queue = queue[1:]
+		if p.x == x1 && p.y == y1 {
+			var steps [][2]int
+			cur := pt{x1, y1}
+			for cur != start {
+				steps = append(steps, [2]int{cur.x, cur.y})
+				cur = prev[cur]
+			}
+			for i, j := 0, len(steps)-1; i < j; i, j = i+1, j-1 {
+				steps[i], steps[j] = steps[j], steps[i]
+			}
+			return steps
+		}
+		for _, d := range dirs {
+			q := pt{p.x + d[0], p.y + d[1]}
+			if seen[q] || !w.passable(q.x, q.y) {
+				continue
+			}
+			seen[q] = true
+			prev[q] = p
+			queue = append(queue, q)
+		}
+	}
+	return nil
+}
+
+func (w *World) adjacent(i, j int) bool {
+	a, b := &w.villagers[i], &w.villagers[j]
+	return abs(a.X-b.X)+abs(a.Y-b.Y) == 1
+}
+
+func wasAdjacent(pos [][2]int, i, j int) bool {
+	return abs(pos[i][0]-pos[j][0])+abs(pos[i][1]-pos[j][1]) == 1
+}
+
+func adjacentVillagerAt(w *World, i int) int {
+	for j := range w.villagers {
+		if j != i && !w.villagers[j].Dead && w.adjacent(i, j) {
+			return w.villagers[j].ID
+		}
+	}
+	return -1
+}
+
+func (w *World) adjacentVillager(i int) int { return adjacentVillagerAt(w, i) }
+
+func parsePoint(s string) (int, int, bool) {
+	parts := strings.Split(s, ",")
+	if len(parts) != 2 {
+		return 0, 0, false
+	}
+	x, err1 := strconv.Atoi(strings.TrimSpace(parts[0]))
+	y, err2 := strconv.Atoi(strings.TrimSpace(parts[1]))
+	if err1 != nil || err2 != nil {
+		return 0, 0, false
+	}
+	if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+		return 0, 0, false
+	}
+	return x, y, true
+}
+
+func abs(x int) int {
+	if x < 0 {
+		return -x
+	}
+	return x
+}

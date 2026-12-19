@@ -1,0 +1,93 @@
+# PLAN — OpenEmergence
+
+## How to read this ladder
+
+- Items are `- [ ]` checkboxes in ACCEPTANCE.md milestone order. An item carries the label of the
+  ACCEPTANCE milestone it delivers (`M4` completes ACCEPTANCE M4); a step on the way to a milestone
+  a later item completes carries that milestone plus a letter (`M3a`, `M3b`, then `M3`). Items that
+  serve no single milestone (`[checks]`, `[devops]`, `[ux]`) carry no M label, except the final
+  release play, which is its own milestone `M9`, numbered after the last ACCEPTANCE milestone.
+- Each item is one thing a person can see or run, about an hour of work; a session works on an item
+  until its `(check: ...)` passes and may take several sessions. Never slice a milestone into
+  internal steps nobody can see.
+- Small `- [ ] fix: ...` items are added only for one failing or weak check after a milestone
+  closed; none are planned up front.
+- Checks are headless and need no human action: artifacts (logs, saves, metrics, clones) go under
+  `/tmp/opencode`, never in the repo. `openloop gate` runs every check.
+- `[ux]` comes after each group of milestones once a person can really use the product: after M3
+  (first usable), after the M4–M6 group, after M7. The last group (M8 + release prep) takes its
+  user check in the final M9 release play — a separate `[ux]` there would do the same work.
+
+## Contracts the checks rely on
+
+The checks below pin these observable shapes; internals may vary, these may not:
+
+- CLI: `openemergence serve [--seed N] [--port P] [--load FILE]` prints `seed N` on its first line,
+  then `open http://localhost:P`. `openemergence run [--seed N] --ticks T [--llm ...] [--model NAME]
+  [--rain-at TICK] [--save FILE] [--metrics FILE]` prints `seed N`, then feed lines
+  `Name: action (reason)`, then `survivors: N`, then `state: <hex>`, exits 0.
+  `openemergence replay FILE` prints `state: <hex>` and `replay ok` (exit 0), or `tick N differs`
+  (exit 1). `openemergence --version` prints the VERSION file's content alone.
+- HTTP JSON: `GET /api/state` → `{seed, tick, day, time, rain, tiles[4096], villagers[{id, name, x,
+  y, hunger, energy, health, carry, action, last[{tick, action, target, say, reason}]}], feed[]}`;
+  `POST /api/pause`, `POST /api/play`, `POST /api/speed` (1|4|16), `POST /api/rain`,
+  `POST /api/save` (→ `{"path": ...}`). The server paces the world itself: 2 ticks/s at 1×, 32 at
+  16×. Embedded page at `/` (`index.html`, `app.js`, `vendor/pixi.min.js`).
+- Save JSON: `{seed, tick, rng, tiles, bushes, field, villagers, decisions[{tick, villager, ...}],
+  god[{tick, action}]}` — replay never calls the model. Metrics JSON: `{days:[{day, population,
+  food, actions{move_to, gather, plant, harvest, eat, sleep, talk, idle}}]}`.
+- `internal/sim` unit tests are grouped by name (`Needs*`, `Food*`, `Rain*`, ...) so `-run` filters
+  work. Stopping `serve` is proxied by SIGTERM (as Ctrl+C) plus the port refusing connections.
+
+## Rulings
+
+- **Tags, releases, merges are human acts** and wait for this goal to be met. Every such ask is
+  rewritten to a local proof: the release workflow exists and parses, a local build prints the
+  manifest's version, the CHANGELOG has the section. No check pushes a tag, merges a PR or publishes
+  a release. ACCEPTANCE M8 already says "checked locally only (no push)"; CHECKS.md exists and holds
+  no tag/release/merge check, so there is nothing to retire.
+- **"The manifest's version" is the root `VERSION` file** (0.1.0), the single source for
+  `--version`, the release workflow, the Dockerfile and the CHANGELOG section.
+- **No GUI/headless browser exists on this machine.** Page milestones are proven by headless proxies
+  (served assets, state API, tick pacing, control endpoints); the `[ux]` items after them are the
+  real play: the tester uses the closest real-user path available (a real browser if one ever
+  exists, otherwise driving the page exactly as a browser would — every asset it loads, its polling
+  and controls — against the live server) and reports.
+
+- **No downloaded library or script may be committed** — QA rejected M3a attempt 1 because
+  `web/vendor/pixi.min.js` (fetched from the REFERENCES.md cdn.jsdelivr.net URL) was committed;
+  adding downloaded executables/libs/scripts to the repo is prohibited. GOAL.md L51's "commit
+  PixiJS's prebuilt file under `web/vendor/`" is thereby overridden: the page is hand-written
+  plain JavaScript on a native `<canvas>` (what `web/index.html` already is), embedded via
+  `assets.go`; no vendored file, no CDN, no bundler, no Node toolchain.
+  `TestIndexServedAtRoot`'s `<canvas>` assertion stays untouched, and M3b's `Graphics`/`Text`
+  greps are satisfied by hand-written helpers of those names.
+- **`checks/M3.sh`'s vendor assertions are retired (2026-12-19 review):** they demand
+  `web/vendor/pixi.min.js` (>100KB) + `web/vendor/LICENSE`, which the no-downloaded-library ruling
+  above forbids committing, so M3's check `sh checks/M3.sh` could never pass as written. GOAL.md
+  L51's vendoring is thereby overridden for the yardstick too; delivering M3 rewrites those two
+  assertions to the hand-written-canvas premise and keeps the rest. The check stays `sh checks/M3.sh`.
+  The `grep -q PIXI` line is retired with them (2026-12-19 review: `web/app.js` has zero `PIXI`
+  occurrences and the ruling forbids adding one, so that assertion could never pass either); the
+  `Graphics`/`Text`/`api/state` asserts stay as the page-premise proof.
+
+## The ladder
+
+- [x] [ux] Model-driven play (after the M7 group): a tester, blind to the author's notes, runs the
+  product against a local fake OpenAI-compatible server and then against a dead one, watching
+  villagers act on the model's replies with stated reasons in the feed and panel, and the safe
+  fallback take over without the world ever stopping; reports whether that is the experience a
+  person expects, listing what feels wrong (no check: the play is the check)
+- [x] M8 CI, Docker and docs — completes M8: `ci.yml` gains the headless outcome-2 and outcome-4
+  replay steps; a Dockerfile builds and runs `openemergence serve`; the README documents how to run
+  it, the page's controls, pointing at llama-server, the headless commands and the game rules, plus
+  a TRY-IT.md quickstart; `git status` stays clean after runs (build output, binaries, saves and
+  metrics never committed)
+  (check: sh checks/M8.sh)
+- [x] fix: what QA found checking the release docs; make the product (or, if only the docs are wrong, the docs) match GOAL.md: en http://localhost:8951`, `GET /` → 200, `/api/state` → valid JSON ticking 0→4, SIGTERM → curl rc 7; README covers GOAL.md's user-facing surface (serve flags, page controls, selection panel, rain, save/--load, --llm/llama-server/fallback, headless run/replay, --version, Docker, rules) with no stale "walking skeleton" text; no `v*` tags; diffstat is CHANGELOG.md+NOTES.md only; `git status --porcelain` clean in repo and clone. Bookkeeping note (not a reject reason): NOTES claims the awk extraction yields "30 non-empty lines"; my reproduction gives 28 non-empty lines starting `## 0.1.0`.
+- [x] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
+  this goal's section for a version newer than the last release, ARCHITECTURE.md and TRY-IT.md match
+  the code (check: grep -q "^## $(cat VERSION)" CHANGELOG.md)
+- [x] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
+  way the README says and uses it like a first-time person (plays it), and judges whether it is what
+  such a person expects (no check: the play is the check)
