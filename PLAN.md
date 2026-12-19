@@ -54,6 +54,15 @@ The checks below pin these observable shapes; internals may vary, these may not:
   exists, otherwise driving the page exactly as a browser would — every asset it loads, its polling
   and controls — against the live server) and reports.
 
+- **No downloaded library or script may be committed** — QA rejected M3a attempt 1 because
+  `web/vendor/pixi.min.js` (fetched from the REFERENCES.md cdn.jsdelivr.net URL) was committed;
+  adding downloaded executables/libs/scripts to the repo is prohibited. GOAL.md L51's "commit
+  PixiJS's prebuilt file under `web/vendor/`" is thereby overridden: the page is hand-written
+  plain JavaScript on a native `<canvas>` (what `web/index.html` already is), embedded via
+  `assets.go`; no vendored file, no CDN, no bundler, no Node toolchain.
+  `TestIndexServedAtRoot`'s `<canvas>` assertion stays untouched, and M3b's `Graphics`/`Text`
+  greps are satisfied by hand-written helpers of those names.
+
 ## The ladder
 
 - [x] M2a Headless `run` steps the world: `run --seed/--ticks` drives the stub brain at event ticks
@@ -82,11 +91,19 @@ The checks below pin these observable shapes; internals may vary, these may not:
   population, the food stored and the count of each action; the stub is deterministic from the seed
   (same seed twice → identical state hash) and gives short reasons like a model
   (check: sh checks/M2.sh)
-- [ ] M3a One file, one page: `web/` (index.html + app.js) embedded via `embed` and served by the
-  single binary; PixiJS v8 prebuilt file + MIT licence committed under `web/vendor/` from the
-  REFERENCES.md URLs; `GET /api/state` serves tiles + villagers JSON; no CDN, no bundler, no Node
-  toolchain at runtime
-  (check: go build -o /tmp/opencode/oe-m3a ./cmd/openemergence && test -f web/vendor/pixi.min.js && test -f web/vendor/LICENSE && (/tmp/opencode/oe-m3a serve --seed 1 --port 8903 >/tmp/opencode/oe-m3a.log 2>&1 & echo $! >/tmp/opencode/oe-m3a.pid) && sleep 2 && curl -sf http://localhost:8903/ | grep -qi canvas && curl -sf http://localhost:8903/app.js | grep -q PIXI && [ "$(curl -sf http://localhost:8903/vendor/pixi.min.js | wc -c)" -gt 100000 ] && curl -sf http://localhost:8903/api/state | grep -q villagers && ! grep -qE "(src|href)=\"https?://" web/index.html && kill "$(cat /tmp/opencode/oe-m3a.pid)")
+- [ ] M3a One file, one page — hand-written `web/app.js`: move the inline script out of
+  `web/index.html` into `web/app.js` (plain JS on a native `<canvas>` — nothing downloaded, no
+  library, per the ruling above), served at `/app.js` by the single binary (already embedded by
+  `assets.go`'s `//go:embed all:web/*` through `newHandler`'s FileServerFS); index.html loads only
+  same-origin `/app.js` — neither served file contains `http`, no `web/vendor/`, no bundler, no
+  Node toolchain at runtime; the page still draws map + villager dots from `/api/state`
+  (check: go build -o /tmp/opencode/oe-m3a1 ./cmd/openemergence && printf 'curl -sf "$OE_PROBE_URL/" | grep -qi "<canvas"\ncurl -sf "$OE_PROBE_URL/" | grep -q "app.js"\ncurl -sf "$OE_PROBE_URL/app.js" | grep -q "getContext"\ncurl -sf "$OE_PROBE_URL/app.js" | grep -q "api/state"\n! curl -sf "$OE_PROBE_URL/" | grep -q "http"\n! curl -sf "$OE_PROBE_URL/app.js" | grep -q "http"\n' >/tmp/opencode/oe-m3a1.sh && tools/oe-probe /tmp/opencode/oe-m3a1 serve --seed 1 --port 8903 -- /tmp/opencode/oe-m3a1.sh && go test ./cmd/openemergence -run TestIndexServedAtRoot -count=1)
+- [ ] M3a A living world behind `GET /api/state`: `serve` in `cmd/openemergence/main.go` steps the
+  world itself (2 ticks/s, the contract above — today the world is frozen while served) so the
+  endpoint's full JSON — seed, tick, tiles[4096], villagers (id, name, x, y, hunger, energy,
+  health, carry, action, last), feed[] — advances with no client action, and the embedded page's
+  polling shows it move
+  (check: go build -o /tmp/opencode/oe-m3a2 ./cmd/openemergence && printf 's=$(curl -sf "$OE_PROBE_URL/api/state")\nfor k in seed tick tiles villagers id name x y hunger energy health carry action last feed; do echo "$s" | grep -q "$k" || exit 1; done\na=$(echo "$s" | grep -o "tick[^,]*" | head -1)\nsleep 2\nb=$(curl -sf "$OE_PROBE_URL/api/state" | grep -o "tick[^,]*" | head -1)\n[ "$a" != "$b" ]\ncurl -sf "$OE_PROBE_URL/app.js" | grep -q "api/state"\n' >/tmp/opencode/oe-m3a2.sh && tools/oe-probe /tmp/opencode/oe-m3a2 serve --seed 1 --port 8913 -- /tmp/opencode/oe-m3a2.sh)
 - [ ] M3b The map and villagers on screen: the 64×64 tile map drawn with PixiJS as simple coloured
   shapes (grass, trees, water, berry bushes, farm field), villagers as coloured circles with their
   names above, moving smoothly between tiles, the page polling `/api/state`
