@@ -74,3 +74,4 @@
         0.1.0
 
 - LESSONS.md "Mistakes and dead ends" gains the `go build ./...`-discards-output trap so no future item-check repeats it. Manifest stays `VERSION` 0.1.0 (M7 bumps to 0.2.0); CHANGELOG `## 0.1.0` matches; suggested tag remains **v0.1.0** (pushing it is a human act).
+- [openloop] attempt 1 on "[devops] Delivery plumbing near the start: `.github/workflows/ci.yml` (push + pull_request:" failed (its changes are saved in /home/openloop/openloop-projects/openemergence/.git/openloop-attempt-20261219-160320.608938939.patch): 2 sessions kept progress on this item without meeting its check
