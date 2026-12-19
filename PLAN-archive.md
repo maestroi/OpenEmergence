@@ -1,0 +1,40 @@
+# Plan archive (finished increments moved out of PLAN.md)
+
+## The ladder
+
+- [x] M1a Walking skeleton, rung 1, first half — vendored PixiJS loads on the page: download the
+  prebuilt `pixi.min.js` from `https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js` (NOTES pins
+  this exact byte-identical download: 919,821 bytes, sha256 `f049bd1a…`; REFERENCES.md retired the
+  link, so the URL lives here) and the package's MIT LICENSE
+  (`https://cdn.jsdelivr.net/npm/pixi.js@8/LICENSE`), commit both under `web/vendor/`; make
+  `web/index.html` load `/vendor/pixi.min.js` ahead of `/app.js`; the hand-written look-alikes keep
+  drawing the map unchanged for now; `serve` still prints `seed N` then the open line (check: go
+  build -o /tmp/opencode/oe-m1a1 ./cmd/openemergence && test -s web/vendor/pixi.min.js && test -s
+  web/vendor/LICENSE && grep -q "vendor/pixi.min.js" web/index.html && printf 'test "$(curl -sf
+  "$OE_PROBE_URL/vendor/pixi.min.js" | wc -c)" -gt 100000\n/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox --screenshot=/tmp/opencode/oe-m1a1.png --window-size=1280,800 "$OE_PROBE_URL/" >/dev/null 2>&1\npython3 -c "from PIL import Image; im=Image.open('\''/tmp/opencode/oe-m1a1.png'\'').convert('\''RGB'\''); assert len(set(im.getdata()))>50, '\''map not drawn'\''"\n' >/tmp/opencode/oe-m1a1.sh && tools/oe-probe /tmp/opencode/oe-m1a1 serve --seed 1 --port 8901 -- /tmp/opencode/oe-m1a1.sh)
+- [x] M1a Walking skeleton, rung 1, second half — real PixiJS draws the world (thinnest end-to-end
+  path through every ARCHITECTURE.md module: `cmd` serves the embedded `web/`, `sim` supplies the
+  map, `llm` stub drives it, `web/` renders it, `version.go` reports it): rewrite `web/app.js` to
+  build a `PIXI.Application` and draw the 64×64 tile map with `PIXI.Graphics`; delete the `<canvas>`
+  `getContext('2d')` drawing and the hand-written `Graphics`/`Text` look-alikes so the vendored
+  library is the only renderer; `serve` still prints `seed N` then the open line; the page shows the
+  tile map (check: go build -o /tmp/opencode/oe-m1a2 ./cmd/openemergence && grep -q
+  "PIXI.Application" web/app.js && grep -q "PIXI.Graphics" web/app.js && ! grep -rq getContext
+  web/index.html web/app.js && printf 'curl -sf "$OE_PROBE_URL/" | grep -q "vendor/pixi.min.js"\n/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox --screenshot=/tmp/opencode/oe-m1a2.png --window-size=1280,800 "$OE_PROBE_URL/" >/dev/null 2>&1\npython3 -c "from PIL import Image; im=Image.open('\''/tmp/opencode/oe-m1a2.png'\'').convert('\''RGB'\''); assert len(set(im.getdata()))>50, '\''map not drawn'\''"\n' >/tmp/opencode/oe-m1a2.sh && tools/oe-probe /tmp/opencode/oe-m1a2 serve --seed 1 --port 8905 -- /tmp/opencode/oe-m1a2.sh)
+- [x] M1b Walking skeleton, rung 2 — the village lives and responds: villagers as `PIXI.Container`
+  sprites with `PIXI.Text` names over them, rain drawn while `state.rain`, `eventMode = 'static'` +
+  `pointertap` so a mouse click and a finger tap both select a villager (tapping empty ground clears
+  it), the canvas `resizeTo` the window and text renders at the device pixel ratio; the goal-1
+  desktop layout is unchanged (map left, side panel right with clock, Pause/Play, speed, Rain, Save,
+  selection, feed) (check: go build -o /tmp/opencode/oe-m1b ./cmd/openemergence && grep -q "pointertap" web/app.js && grep -q "eventMode" web/app.js && grep -q "resizeTo" web/app.js && printf 'curl -sf "$OE_PROBE_URL/api/state" | grep -q villagers\n/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox --screenshot=/tmp/opencode/oe-m1b.png --window-size=1280,800 "$OE_PROBE_URL/" >/dev/null 2>&1\npython3 -c "from PIL import Image; im=Image.open('\''/tmp/opencode/oe-m1b.png'\'').convert('\''RGB'\''); px=list(im.getdata()); assert len(set(px))>200 and sum(1 for p in px if p!=px[0])>5000, '\''village not drawn'\''"\n' >/tmp/opencode/oe-m1b.sh && tools/oe-probe /tmp/opencode/oe-m1b serve --seed 1 --port 8902 -- /tmp/opencode/oe-m1b.sh)
+- [x] M1 Real PixiJS village — MVP, completes M1: the headless page shows the map and 10 named
+  villagers drawn with PixiJS objects; prebuilt `pixi.min.js` + MIT LICENSE committed under
+  `web/vendor/`; goal 1's plain-canvas drawing and look-alike classes gone; no `package.json`, no
+  runtime CDN URL (check: go build -o /tmp/opencode/oe-m1 ./cmd/openemergence && test -f web/vendor/pixi.min.js && test -f web/vendor/LICENSE && ! test -f package.json && ! grep -rq getContext web/index.html web/app.js && grep -rq PIXI web/app.js && ! grep -rqE "cdn|unpkg|jsdelivr|https?://" web/index.html web/app.js && printf 'curl -sf "$OE_PROBE_URL/api/state" | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['\''villagers'\''])==10 and all(v['\''name'\''] for v in d['\''villagers'\''])"\n/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox --screenshot=/tmp/opencode/oe-m1.png --window-size=1280,800 "$OE_PROBE_URL/" >/dev/null 2>&1\npython3 -c "from PIL import Image; im=Image.open('\''/tmp/opencode/oe-m1.png'\'').convert('\''RGB'\''); assert len(set(im.getdata()))>200, '\''map/villagers not drawn'\''"\n' >/tmp/opencode/oe-m1.sh && tools/oe-probe /tmp/opencode/oe-m1 serve --seed 1 --port 8903 -- /tmp/opencode/oe-m1.sh)
+- [x] [ux] First real play (right after M1, the first milestone that gives a person something to use
+  as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like a
+  person in the real browser (headless Chromium over CDP against the live server — every asset it
+  loads, its polling and its controls), watches the PixiJS village — map, villagers, names, rain —
+  selects a villager with a click and a tap, uses Pause/Play and the speed selector, and reports
+  whether this is what a person expects from a village simulation, listing what feels wrong (no
+  check: the play is the check)
