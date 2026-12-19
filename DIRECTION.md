@@ -1,19 +1,13 @@
 # DIRECTION — OpenEmergence
 
-**Focus:** the `tools/oe-probe` serve-probe helper, proven by its check (positive probe against the
-real `serve` passes, wrong-seed control fails); then the M2b Needs ladder
-(`go test ./internal/sim -run Needs -count=1 && oe run --seed 1 --ticks 3000 | grep -q "^survivors: 10$"`),
-then M2c/M2 — the engine ladder the MVP (M3) depends on.
+**Focus:** M3a→M3b→M3 — the MVP: one binary serves the embedded PixiJS page (web/vendor + licence,
+`/api/state`) and draws map + villagers; the milestone proof is `sh checks/M3.sh`.
 
-**Parked:** M4+ page details, M7 model work, M8 docs/CI polish and release prep — they sit behind
-the MVP (M3: map and villagers render, a person can use it) and the M2 engine ladder that MVP
-depends on (a page with dead villagers is not the MVP). No real model is ever used; fake HTTP
-servers only. No tag/release/merge asks — local proofs only (see Rulings).
+**Parked:** M4+ panel details, M5/M6 save-replay, M7 model work, M8 docs/CI/release prep — behind the
+MVP. No real model ever (fake HTTP only); no tag/release/merge asks — local proofs only (Rulings).
 
-**Watch:** no failure pattern — `verify: OK`, the four recorded checks green, M2a QA-passed. The
-serve+sleep+curl+parse job was hand-run across 5 sessions (the tool item attacks it); keep the
-standing rule that a grep-only check never passes for "renders" — the `[ux]` plays are the render
-proof.
+**Watch:** no failure pattern — `verify: OK`, six recorded checks green, M2 ladder closed. oe-probe is
+in use (23 calls/3 sessions): keep driving serves with it; grep-only checks never prove "renders".
 
 **Rulings:**
 
@@ -32,9 +26,6 @@ proof.
 - **No separate wiring increment added (2026-12-19):** the CLI wires `serve` end to end and the only
   unwired GOAL entry point, headless `run`, is exactly what unchecked item M2a builds and wires
   (file `cmd/openemergence`, command named in its check); a top wiring item would duplicate M2a.
-- **`[checks]` item strengthened in place, not by a new item (2026-12-19):** its old check proved
-  only existence + `sh -n`; it now also requires `sh checks/M1.sh` to pass against the green M1
-  build (known-good reference). A separate strengthening item would duplicate the same work.
 - **Evidence naming (2026-12-19):** M1 produced only /tmp logs whose verbatim result lives in
   MILESTONE-MET/NOTES, so no rename increment was added (it would be a second fix-kind item while
   unchecked `[ux]` items exist); instead the `[checks]` item now requires each script's report at
@@ -50,3 +41,9 @@ proof.
   (exact seed lines, pacing ranges, determinism, rain-vs-dry harvest comparison, tamper detection),
   not existence; the grep-only item checks (M3a/M3b/M4a) are mid-ladder proxies whose milestone is
   covered by its yardstick plus the `[ux]` play per the browser ruling — no strengthening item added.
+- **No new tool item (2026-12-19 review):** the counted `tools/oe-probe` 23 calls/3 sessions are the
+  tool in use, not the hand serve+sleep+curl job returning, and the 6 `!` calls are negative
+  controls inside checks; oe-probe already does the job (TOOLS.md), so sessions keep using it.
+- **PLAN.md untouched (2026-12-19 review):** `verify: OK` plus the six recorded checks pass, no
+  failing check, no wiring gap (only `replay` remains, = M6), no duplicates, dependency order holds —
+  the next unchecked item M3a stands as the focus.
