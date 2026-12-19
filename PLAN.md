@@ -126,6 +126,6 @@ The checks below pin these observable shapes; internals may vary, these may not:
 - [x] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
   this goal's section for a version newer than the last release, ARCHITECTURE.md and TRY-IT.md match
   the code (check: grep -q "^## $(cat VERSION)" CHANGELOG.md)
-- [ ] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
+- [x] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
   way the README says and uses it like a first-time person (plays it), and judges whether it is what
   such a person expects (no check: the play is the check)
