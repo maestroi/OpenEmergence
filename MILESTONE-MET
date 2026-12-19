@@ -1,4 +1,0 @@
-grep -q "^## $(cat VERSION)" CHANGELOG.md → exit 0 (PASS)
-./verify.sh → verify: OK (rc 0)
-sed -n '2p' ARCHITECTURE.md → "One Go module `openemergence` ... This describes the shipped" (stale "No code exists yet" gone; grep for it → no match)
-release.yml awk on CHANGELOG.md | grep -c . → 28 non-empty lines, first "## 0.1.0"
