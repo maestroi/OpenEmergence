@@ -1,0 +1,26 @@
+# DONE — OpenEmergence goal 2, "a living village"
+
+Evidence (lead session, 2026-12-19):
+
+- Loop registry: 45 recorded checks pass, 0 fail. The single never-run entry
+  (`plan regression [ci]` → `/home/openloop/.local/bin/openloop ci`) ran fresh
+  once → `ci: green` rc 0.
+- Recorded greens (the DONE gate re-runs them; not re-run by hand):
+  `sh checks/donegate.sh` → `donegate.sh: PASS (all checks)` rc 0;
+  `./verify.sh` → `verify: OK` rc 0; QA fresh-eyes gate verbatim 5/5.
+- ACCEPTANCE M1–M8 yardsticks green (CHECKS.md, each exits 0):
+  `sh checks/M1.sh` … `sh checks/M7.sh`, `sh checks/M8.sh`; text reports under
+  `.git/openloop-evidence/M<m>.txt` and `donegate.txt`.
+- GOAL "Success looks like" 1–6 covered by M1–M6: real PixiJS village (M1),
+  phone layout 390×844 (M2), landscape seeds 1–20 (M3), memory/relationships/
+  `give` seed-1 10000 ticks (M4), slow-model never stalls the world (M5),
+  exact replay (M6).
+- GOAL "Done means": ci.yml carries goal-1 CI + Terrain seeds 1–20 +
+  SlowServer (donegate rung 5; `openloop ci` green on the pushed branch);
+  README covers phone/memory/relationships/give/`--llm-parallel`/
+  `--llm-timeout`/llama-server (M7/M8 green); release on tag `v0.2.0` is a
+  human act (PLAN Rulings) — local proof complete: VERSION 0.2.0, release.yml
+  parses, local linux build prints 0.2.0, CHANGELOG `## 0.2.0` section
+  extracts (M7 green).
+- PLAN.md: 5/5 items `[x]`, no unchecked or blocked items; every check passes
+  → PLAN.md unchanged.
