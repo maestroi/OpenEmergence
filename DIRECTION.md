@@ -1,16 +1,16 @@
 # DIRECTION — OpenEmergence
 
-**Focus:** M3 — the MVP: side panel (day/time, Pause/Play, speed 1×/4×/16×) on the hand-written
-canvas page; delivering it rewrites checks/M3.sh's three retired assertions (vendor×2 + PIXI grep);
-proof `sh checks/M3.sh` exits 0, then the first `[ux]` play.
+**Focus:** the `[ux]` First real play (next unchecked item): a blind tester drives the served page
+(seed 1, a full game day, Pause/Play + speed) exactly as a browser would and reports what feels
+wrong — the play is the check. Then M4a; M4 closes with `sh checks/M4.sh`.
 
-**Parked:** M4+, M5/M6, M7 (fake HTTP only), M8 (local proofs only, no tag/merge). No new tool item:
-oe-probe does the serve+wait+curl job, oe-mapshot does render claims — sessions use them, not
-hand-rolled serve/sleep/curl.
+**Parked:** M5+ (rain/save), M6 replay, M7 model (fake HTTP only), M8/[devops]/M9 (local proofs
+only, no tag/merge). No new tool items — oe-probe/oe-mapshot do the job.
 
-**Watch:** M3's own yardstick carried retired-premise assertions that can never pass — when a
-milestone check is red, first confirm the check matches current rulings, then fix the feature; render
-claims go through oe-mapshot, never grep.
+**Watch:** all recorded checks green (11/11 + verify.sh OK). The cycle's one reopen (M3b: drawMap
+defined but never called) was caught by oe-mapshot's pixel census, not the grep-only item check —
+render claims stay on oe-mapshot. wiki/Checks yardstick.md's "M2–M8 exit 1 today" is stale for
+M2/M3 (their yardsticks pass now); CHECKS.md supersedes.
 
 **Rulings:**
 
