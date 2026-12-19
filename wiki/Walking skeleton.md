@@ -69,3 +69,13 @@ feed → /api/state → embedded web page.
   the pre-M1b tree (`eventMode`/`resizeTo` missing; shim counted 0 containers)
   → green; `./verify.sh` → `verify: OK`. oe-mapshot gained `--tap` hit-testing.
   See [[Event feed and selection]].
+- **verified (our build, M1 MVP complete 2026-12-19)**: the item check passes
+  verbatim (printf quoting bug fixed in place to the rung-1 pattern, assertions
+  identical) → `item check exit: 0`; census 1227 colors / 225,986 grass px —
+  map + 10 named villagers drawn with PixiJS objects, vendor pixi.min.js +
+  MIT LICENSE committed, no package.json, no runtime CDN URL, no getContext in
+  the hand-written files. New gate `cmd/openemergence/m1_mvp_test.go`
+  (TestM1MvpVillage: no package.json, no CDN URL in served pages, 10 uniquely
+  named villagers); negative control — stray package.json → FAIL; census
+  negative control — uniform image → `AssertionError: map/villagers not
+  drawn`. `./verify.sh` → `verify: OK`.

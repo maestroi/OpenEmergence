@@ -1,4 +1,4 @@
-M1b Walking skeleton, rung 2 — villagers as PIXI.Container sprites
-check: go build -o /tmp/opencode/oe-m1b ./cmd/openemergence && grep -q pointertap/eventMode/resizeTo web/app.js && tools/oe-probe ... serve --seed 1 --port 8902 -- (state carries villagers; 1280x800 census >200 colors and >5000 differing px)
-real output: item check exit: 0; census colors 1227, diff-px 798014; negative control (uniform image) -> AssertionError: village not drawn
-./verify.sh -> verify: OK; go test ./cmd/openemergence -run TestM1b -> ok (red on the old tree first)
+M1 Real PixiJS village — MVP complete: map + 10 named villagers, PixiJS-only page
+check: PLAN.md L125 item check verbatim (printf quoting bug fixed in place, assertions identical): build + vendor files + no package.json + no getContext/CDN in web/index.html+app.js + PIXI in app.js, then oe-probe serve --seed 1 --port 8903: /api/state has 10 named villagers, 1280x800 census >200 colors
+real output: item check exit: 0; census 1227 colors, 225,986 grass px (#3a7d2c); negative control (uniform image) -> AssertionError: map/villagers not drawn
+go test ./cmd/openemergence -run TestM1MvpVillage -count=1 -> PASS (negative control: stray package.json -> FAIL); ./verify.sh -> verify: OK
