@@ -121,14 +121,16 @@ The checks below pin these observable shapes; internals may vary, these may not.
   {"type":"json_object"}` and only `content` is parsed (`reasoning_content` ignored); a prose reply
   counts as failed and triggers the fallback; in headless `run` the world waits for each reply
   (check: go test ./internal/llm -run 'JsonObject|Reasoning|Prose|Fallback' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Thinking|SourceMark' -count=1 -v | grep -q '^--- PASS')
-- [ ] M5 Slow model never stalls — completes M5 and re-opens the false-green M5a (its `[x]` is
-  unearned: tick 4e77410 touched only PLAN.md; `--llm-parallel`/`--llm-timeout` match no `*.go`
-  file; its gate passed on goal-1 tests): build the flags (default 2 / 30s) and background the
-  asks so the clock keeps 2 ticks/s against the 3 s fake server with ≤N requests open and waiters
-  keeping their action; then over 600 ticks most decisions come from the model, the metrics count
-  `model`/`stub`/`fallback` sources, and a reply is applied at its arrival tick and the save
-  records that tick. `sh checks/M5.sh`'s literal-name gates (TestParallel/TestSlowServer in llm +
-  cmd) cannot pass vacuously (check: sh checks/M5.sh)
+- [ ] M5 Slow model never stalls — reworks the background-model-requests area as a whole (the paced
+  serve loop in `cmd/openemergence` around `stepWorldPaced`, plus `internal/llm`'s HTTP client;
+  subsumes the false-green M5a, whose `[x]` is unearned — tick 4e77410 touched only PLAN.md and its
+  gate passed on goal-1 tests): backgrounded, bounded-parallel asks gated by `--llm-parallel N`
+  (default 2) and `--llm-timeout D` (default 30s) so the clock keeps 2 ticks/s against the 3 s fake
+  server, never more than N requests are open at once, waiters keep their current action, each reply
+  is applied at its arrival tick and the save records that tick, the metrics count `model`/`stub`/
+  `fallback` sources, and over 600 ticks most decisions come from the model; `sh checks/M5.sh`'s
+  literal-name gates (TestParallel/TestSlowServer in llm + cmd) cannot pass vacuously
+  (check: sh checks/M5.sh)
 - [ ] M6 Exact replay preserved: a save from `serve` (real or fake model) replays with `openemergence
   replay FILE` to the same state hash without calling a model; saves, metrics and the hash cover
   memories and relationship scores; `serve --load FILE` continues that world (goal 1 saves need not
