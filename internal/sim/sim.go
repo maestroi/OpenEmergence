@@ -3,6 +3,7 @@
 package sim
 
 import (
+	"fmt"
 	"hash"
 	"hash/fnv"
 	"math/rand"
@@ -73,6 +74,15 @@ type VillagerView struct {
 	// AdjacentVillager is the ID of an orthogonally adjacent villager, -1
 	// when there is none.
 	AdjacentVillager int
+	// M7 (GOAL.md L28): what the model's user message needs beyond the
+	// action view — the personality line, the game clock, nearby terrain and
+	// the villager's recent decisions.
+	Personality   string
+	Time          string           // game clock HH:MM at the ask
+	TileUnder     string           // "grass"/"tree"/"water"/"field"
+	AdjacentTiles []string         // the four orthogonal neighbours' kinds
+	AdjacentName  string           // an adjacent villager's name, "" when none
+	Recent        []RecentDecision // this villager's last decisions, oldest first
 }
 
 // Decision is what a Brain answers.
@@ -95,18 +105,19 @@ type RecentDecision struct {
 }
 
 type Villager struct {
-	ID       int
-	Name     string
-	X, Y     int
-	Hunger   int
-	Energy   int
-	Health   int
-	Carry    int
-	Action   string
-	Dead     bool
-	Sleeping bool
-	path     [][2]int
-	recent   []RecentDecision // last decisions, oldest first, capped at 10
+	ID          int
+	Name        string
+	Personality string
+	X, Y        int
+	Hunger      int
+	Energy      int
+	Health      int
+	Carry       int
+	Action      string
+	Dead        bool
+	Sleeping    bool
+	path        [][2]int
+	recent      []RecentDecision // last decisions, oldest first, capped at 10
 }
 
 // Bush is one berry bush on the map (GOAL.md L25).
@@ -167,6 +178,22 @@ type World struct {
 
 var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
 
+var traits = []string{
+	"curious about the field", "loves berries", "sleeps early",
+	"chatters to anyone", "watches the rain", "quiet and steady",
+	"first to harvest", "naps in the sun", "counts every bush", "hums while walking",
+}
+
+// personalityFor derives a villager's one-line personality from the seed
+// (GOAL.md L31: names and traits come from a fixed list generated from the
+// seed). It hashes instead of drawing from the world rng, so the seeded
+// tile/bush/spawn sequence stays exactly as before.
+func personalityFor(seed int64, name string) string {
+	h := fnv.New64a()
+	_, _ = fmt.Fprintf(h, "%d:%s", seed, name)
+	return traits[h.Sum64()%uint64(len(traits))]
+}
+
 // NewWorld builds a seeded 64x64 map with 20 berry bushes and 10 named
 // villagers at GOAL.md L25's start: hunger 20, energy 80, health 100,
 // 3 berries.
@@ -206,7 +233,7 @@ func NewWorld(seed int64) *World {
 			x, y = rng.Intn(MapSize), rng.Intn(MapSize)
 		}
 		w.villagers = append(w.villagers, Villager{
-			ID: i, Name: name, X: x, Y: y,
+			ID: i, Name: name, Personality: personalityFor(seed, name), X: x, Y: y,
 			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle",
 		})
 	}

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -20,7 +21,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] | run [--seed N] --ticks T [--rain-at TICK] [--metrics FILE] [--save FILE] | replay FILE")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--metrics FILE] [--save FILE] | replay FILE")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -39,19 +40,43 @@ func main() {
 	}
 }
 
+// newBrain wires --llm/--model (GOAL.md L11): "stub" (the default) is the
+// built-in stand-in; an http(s) URL is the OpenAI chat-completions client.
+func newBrain(spec, model string, seed int64) (sim.Brain, error) {
+	switch {
+	case spec == "" || spec == "stub":
+		return llm.NewStub(seed), nil
+	case strings.HasPrefix(spec, "http://"), strings.HasPrefix(spec, "https://"):
+		if model == "" {
+			return nil, errors.New("--llm URL needs --model NAME")
+		}
+		return llm.NewHTTP(spec, model), nil
+	default:
+		return nil, fmt.Errorf("unknown --llm %q: use stub or an http(s) URL ending /v1", spec)
+	}
+}
+
 // run steps the world headlessly (GOAL.md L12): seed line, feed lines,
-// survivors, state hash. The stub brain is the default; --llm lands with M7.
+// survivors, state hash. The stub brain is the default; --llm URL --model
+// NAME speaks chat completions (M7).
 func run(args []string) int {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	seed := fs.Int64("seed", 1, "world seed")
 	ticks := fs.Int("ticks", 0, "ticks to step")
 	rainAt := fs.Int("rain-at", -1, "tick at which the god action Rain() fires")
+	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
+	modelName := fs.String("model", "", "model name for an --llm URL")
 	metricsPath := fs.String("metrics", "", "write per-day metrics JSON to FILE")
 	savePath := fs.String("save", "", "write the world's save JSON to FILE")
 	fs.Parse(args)
 
 	w := sim.NewWorld(*seed)
-	w.SetBrain(llm.NewStub(*seed))
+	brain, err := newBrain(*llmSpec, *modelName, *seed)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	w.SetBrain(brain)
 
 	fmt.Printf("seed %d\n", *seed)
 	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
@@ -95,6 +120,8 @@ func serve(args []string) int {
 	seed := fs.Int64("seed", time.Now().UnixNano(), "world seed")
 	port := fs.Int("port", 8080, "port to listen on")
 	loadPath := fs.String("load", "", "continue the saved world in FILE")
+	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
+	modelName := fs.String("model", "", "model name for an --llm URL")
 	fs.Parse(args)
 
 	// --load continues a saved world where it stopped (GOAL.md L5); its file
@@ -116,7 +143,12 @@ func serve(args []string) int {
 	} else {
 		w = sim.NewWorld(*seed)
 	}
-	w.SetBrain(llm.NewStub(w.Seed()))
+	brain, err := newBrain(*llmSpec, *modelName, w.Seed())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	w.SetBrain(brain)
 
 	fmt.Printf("seed %d\n", w.Seed())
 	fmt.Printf("open http://localhost:%d\n", *port)

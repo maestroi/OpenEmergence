@@ -5,6 +5,7 @@ package sim
 // along a path avoiding water and trees.
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -299,6 +300,19 @@ func (w *World) view(i int) VillagerView {
 		planted, ripe = w.field[fi].Planted, w.field[fi].Ripe()
 	}
 	nfx, nfy := w.nearestFieldTile(v.X, v.Y)
+	var adjTiles []string
+	for _, d := range dirs {
+		x, y := v.X+d[0], v.Y+d[1]
+		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+			adjTiles = append(adjTiles, "edge")
+			continue
+		}
+		adjTiles = append(adjTiles, w.tileName(y*MapSize+x))
+	}
+	adjName := ""
+	if w.adjacentVillager(i) >= 0 {
+		adjName = w.villagers[w.adjacentVillager(i)].Name
+	}
 	return VillagerView{
 		Name: v.Name, Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 		Carry: v.Carry, Night: w.IsNight(), X: v.X, Y: v.Y,
@@ -310,7 +324,36 @@ func (w *World) view(i int) VillagerView {
 		NearestFieldX:    nfx,
 		NearestFieldY:    nfy,
 		AdjacentVillager: w.adjacentVillager(i),
+		Personality:      v.Personality,
+		Time:             w.clockString(w.tick),
+		TileUnder:        w.tileName(v.Y*MapSize + v.X),
+		AdjacentTiles:    adjTiles,
+		AdjacentName:     adjName,
+		Recent:           append([]RecentDecision(nil), v.recent...),
 	}
+}
+
+// tileName names a tile for the model's user message (GOAL.md L28: nearby
+// tiles): the farm field reads as "field", else its terrain kind.
+func (w *World) tileName(i int) string {
+	if w.isField(i) {
+		return "field"
+	}
+	switch w.tiles[i] {
+	case Tree:
+		return "tree"
+	case Water:
+		return "water"
+	default:
+		return "grass"
+	}
+}
+
+// clockString renders a tick as the game clock HH:MM (10 game minutes a
+// tick, GOAL.md L23).
+func (w *World) clockString(tick int) string {
+	min := (tick % DayTicks) * 10
+	return fmt.Sprintf("%02d:%02d", min/60, min%60)
 }
 
 var dirs = [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
