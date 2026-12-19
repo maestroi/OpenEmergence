@@ -72,6 +72,21 @@ func (w *World) Tick() []Event {
 			}
 		}
 	}
+	// Crops grow one tick per tick, twice as fast while it rains (GOAL.md
+	// L9/L25: ripe in 288 dry ticks, 144 while it rains).
+	for f := range w.field {
+		tile := &w.field[f]
+		if !tile.Planted || tile.Ripe() {
+			continue
+		}
+		tile.Growth++
+		if w.IsRaining() {
+			tile.Growth++
+		}
+		if tile.Growth > CropRipeTicks {
+			tile.Growth = CropRipeTicks
+		}
+	}
 	// Walkers take one step; arriving ends the move_to action -> ask.
 	for i := range w.villagers {
 		v := &w.villagers[i]
@@ -213,6 +228,33 @@ func (w *World) execute(i int, d Decision) bool {
 			return false
 		}
 		v.Action = "talk"
+		v.Sleeping = false
+		return true
+	case "plant":
+		fi := w.fieldAt(v.X, v.Y)
+		if fi < 0 || w.field[fi].Planted {
+			v.Action = "idle" // not on the field, or the tile is taken
+			return false
+		}
+		w.field[fi].Planted = true
+		w.field[fi].Growth = 0
+		v.Action = "plant"
+		v.Sleeping = false
+		return true
+	case "harvest":
+		fi := w.fieldAt(v.X, v.Y)
+		if fi < 0 || !w.field[fi].Ripe() || v.Carry >= CarryCap {
+			v.Action = "idle" // not ripe, not on the field, or hands full
+			return false
+		}
+		add := HarvestFood
+		if v.Carry+add > CarryCap {
+			add = CarryCap - v.Carry
+		}
+		v.Carry += add
+		w.field[fi].Planted = false // the tile is bare again
+		w.field[fi].Growth = 0
+		v.Action = "harvest"
 		v.Sleeping = false
 		return true
 	case "move_to":

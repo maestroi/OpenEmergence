@@ -24,14 +24,25 @@ const (
 const (
 	BushCount       = 20
 	BushCapacity    = 5
-	BushRegrowEvery = 36 // one berry per bush per 36 ticks
-	CarryCap        = 10 // a villager can carry 10 items
-	EatRelief       = 30 // eating lowers hunger by 30
-	HungerEventAt   = 70 // hunger passes 70 -> event
-	EnergyEventAt   = 20 // energy drops below 20 -> event
-	HealthHungerAt  = 90 // health falls above hunger 90
-	HealthEnergyAt  = 10 // health falls below energy 10
-	MaxAsksPerTick  = 3  // bounds action-end/failure ask chains
+	BushRegrowEvery = 36  // one berry per bush per 36 ticks
+	CarryCap        = 10  // a villager can carry 10 items
+	EatRelief       = 30  // eating lowers hunger by 30
+	HungerEventAt   = 70  // hunger passes 70 -> event
+	EnergyEventAt   = 20  // energy drops below 20 -> event
+	HealthHungerAt  = 90  // health falls above hunger 90
+	HealthEnergyAt  = 10  // health falls below energy 10
+	MaxAsksPerTick  = 3   // bounds action-end/failure ask chains
+	CropRipeTicks   = 288 // a planted field tile ripens in 288 ticks dry (144
+	// while it rains: crops grow twice as fast, L9/L25)
+	HarvestFood = 2 // a ripe tile gives 2 food when harvested (L25)
+)
+
+// The farm field: FieldSize x FieldSize = 16 tiles (GOAL.md L25) at a fixed
+// spot near the map's centre, carved out of the terrain.
+const (
+	FieldSize = 4
+	fieldX0   = 30
+	fieldY0   = 30
 )
 
 // VillagerView is what a Brain sees of one villager.
@@ -91,6 +102,18 @@ type Villager struct {
 // Bush is one berry bush on the map (GOAL.md L25).
 type Bush struct{ X, Y, Berries int }
 
+// FieldTile is one of the 16 farm field tiles (GOAL.md L25): bare until a
+// villager plants it, then it grows one tick per tick — twice as fast while
+// it rains — and ripens at CropRipeTicks.
+type FieldTile struct {
+	X, Y    int
+	Planted bool
+	Growth  int
+}
+
+// Ripe reports whether the tile holds a ripe crop.
+func (f FieldTile) Ripe() bool { return f.Planted && f.Growth >= CropRipeTicks }
+
 // Event is one feed line: a villager's decision at a tick.
 type Event struct {
 	Tick     int
@@ -120,6 +143,8 @@ type World struct {
 	bushAt     map[int]int // tile index -> bush index
 	villagers  []Villager
 	bushes     []Bush
+	field      []FieldTile // the 16 farm field tiles (GOAL.md L25)
+	rainUntil  int         // last tick on which it rains; 0 = never/dry
 	rng        *rand.Rand
 	brain      Brain
 	feed       []Event
@@ -145,10 +170,18 @@ func NewWorld(seed int64) *World {
 			w.tiles[i] = Grass
 		}
 	}
+	// Carve the 16-tile farm field (GOAL.md L25) out of the terrain: a fixed
+	// 4x4 block near the centre, always grass so villagers can reach it.
+	for fy := 0; fy < FieldSize; fy++ {
+		for fx := 0; fx < FieldSize; fx++ {
+			w.tiles[(fieldY0+fy)*MapSize+(fieldX0+fx)] = Grass
+			w.field = append(w.field, FieldTile{X: fieldX0 + fx, Y: fieldY0 + fy})
+		}
+	}
 	for len(w.bushes) < BushCount {
 		x, y := rng.Intn(MapSize), rng.Intn(MapSize)
 		i := y*MapSize + x
-		if w.tiles[i] != Grass {
+		if w.tiles[i] != Grass || w.isField(i) {
 			continue
 		}
 		w.bushAt[i] = len(w.bushes)
@@ -189,6 +222,36 @@ func (w *World) Bushes() []Bush {
 	out := make([]Bush, len(w.bushes))
 	copy(out, w.bushes)
 	return out
+}
+
+// Field returns the 16 farm field tiles (GOAL.md L25).
+func (w *World) Field() []FieldTile {
+	out := make([]FieldTile, len(w.field))
+	copy(out, w.field)
+	return out
+}
+
+// Rain is the god action (GOAL.md L9): it rains for one game day — ticks
+// w.tick+1 .. w.tick+DayTicks — and crops grow twice as fast while it lasts.
+func (w *World) Rain() { w.rainUntil = w.tick + DayTicks }
+
+// IsRaining reports whether it is raining now.
+func (w *World) IsRaining() bool { return w.rainUntil > 0 && w.tick <= w.rainUntil }
+
+// isField reports whether tile index i is one of the farm field tiles.
+func (w *World) isField(i int) bool {
+	x, y := i%MapSize, i/MapSize
+	return x >= fieldX0 && x < fieldX0+FieldSize && y >= fieldY0 && y < fieldY0+FieldSize
+}
+
+// fieldAt returns the index of the field tile at (x,y), or -1.
+func (w *World) fieldAt(x, y int) int {
+	for i := range w.field {
+		if w.field[i].X == x && w.field[i].Y == y {
+			return i
+		}
+	}
+	return -1
 }
 
 func (w *World) Feed() []Event {
@@ -269,6 +332,12 @@ func (w *World) StateHash() uint64 {
 		putInt(h, int64(b.X))
 		putInt(h, int64(b.Y))
 		putInt(h, int64(b.Berries))
+	}
+	for _, f := range w.field { // GOAL.md L32: every bush and field
+		putInt(h, int64(f.X))
+		putInt(h, int64(f.Y))
+		putByte(h, b2(f.Planted))
+		putInt(h, int64(f.Growth))
 	}
 	return h.Sum64()
 }
