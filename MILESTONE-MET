@@ -1,6 +1,6 @@
-sh checks/M7.sh
-PASS: go test ./internal/llm: client tested against an httptest fake server
-PASS: live model: run exits 0, world ticks to the end, feed carries the model's reason
-PASS: model-run save replays: 'replay ok', the model is never called
-PASS: dead server: run exits 0, world keeps ticking, fallback in the feed
-M7.sh: PASS (all checks)  (exit 0)
+sh checks/M8.sh
+PASS: ci.yml + release.yml exist, parse, and run gofmt/vet/test/replay
+PASS: --version prints the VERSION manifest
+PASS: Dockerfile, README (llama-server + headless), TRY-IT.md, CHANGELOG section
+PASS: git tree clean after runs
+M8.sh: PASS (all checks)  — exit 0
