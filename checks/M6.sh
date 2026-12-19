@@ -103,6 +103,15 @@ PY
 ok "save covers memories, relations, decision sources, per-tick hashes"
 
 # Replay of the serve save: same state, and the model is never called.
+# The window must measure replay alone: serve's own required background
+# traffic (GOAL outcome 5) grows the fake's counter through it, so pause
+# serve first (its clock freezes) and let in-flight asks land — the request
+# count in the window is then attributable to the replay process alone
+# (PLAN M6 ruling: repair the window in place keeping its intent; the
+# assertion still dies if replay calls the model).
+curl -sf -X POST "http://localhost:$PORT/api/pause" >/dev/null 2>&1 \
+	|| die "POST /api/pause failed"
+sleep 1
 n0=$(curl -sf "http://localhost:$FAKE/")
 "$BIN" replay "$saved" >/tmp/opencode/oe-m6-g2-replay.log 2>&1 \
 	|| die "replay of the serve save exited non-zero"
