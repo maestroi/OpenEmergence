@@ -121,3 +121,43 @@
 - [x] M4 Memory relationships give — completes M4: `run --seed 1 --ticks 10000 --metrics m.json`
   (stub) ends with all 10 alive, at least one pair of friends (score ≥30) and at least one `give`
   action, and gathers that fail on an empty bush are fewer than with `--no-memory` (check: sh checks/M4.sh)
+
+## The ladder
+
+- [x] M5a Background model requests: `--llm-parallel N` (default 2) and `--llm-timeout D` (default
+  30s) gate how many requests are open at once; against a fake server answering every request after 3
+  s the clock still advances 2 ticks/s at 1×, never more than N requests are open, and a villager
+  waiting keeps its current action (check: go test ./internal/llm -run 'Parallel|Timeout|SlowServer' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Paced|Parallel' -count=1 -v | grep -q '^--- PASS')
+- [x] M5b Model surface and safety: while a villager waits its panel says `thinking…`; the feed marks
+  each decision's source (`(model)`, `(stub)`, `(fallback: timeout)`); requests send `response_format:
+  {"type":"json_object"}` and only `content` is parsed (`reasoning_content` ignored); a prose reply
+  counts as failed and triggers the fallback; in headless `run` the world waits for each reply
+  (check: go test ./internal/llm -run 'JsonObject|Reasoning|Prose|Fallback' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Thinking|SourceMark' -count=1 -v | grep -q '^--- PASS')
+- [x] M5 Slow model never stalls — reworks the background-model-requests area as a whole (the paced
+  serve loop in `cmd/openemergence` around `stepWorldPaced`, plus `internal/llm`'s HTTP client;
+  subsumes the false-green M5a, whose `[x]` is unearned — tick 4e77410 touched only PLAN.md and its
+  gate passed on goal-1 tests): backgrounded, bounded-parallel asks gated by `--llm-parallel N`
+  (default 2) and `--llm-timeout D` (default 30s) so the clock keeps 2 ticks/s against the 3 s fake
+  server, never more than N requests are open at once, waiters keep their current action, each reply
+  is applied at its arrival tick and the save records that tick, the metrics count `model`/`stub`/
+  `fallback` sources, and over 600 ticks most decisions come from the model; `sh checks/M5.sh`'s
+  literal-name gates (TestParallel/TestSlowServer in llm + cmd) cannot pass vacuously
+  (check: sh checks/M5.sh)
+- [x] M6 Exact replay preserved — reworks the replay/save area as a whole (`replay` in
+  `cmd/openemergence/replay.go` + `internal/sim/replay.go`, the save/hash contract in
+  `internal/sim/save.go` + `StateHash`, and `checks/M6.sh`'s request-count window): recorded
+  2026-12-19 and re-verified twice (same-duration bisection), the named defect does not exist —
+  replay is decision-only since a8f66de (no HTTP in the replay path; with serve paused the fake's
+  requests stay flat and `replay ok` prints the save's last hash); what cannot pass on a correct
+  product is the yardstick's measurement: its `[ n0 = n1 ]` window counts serve's own required
+  background traffic (serve ticks 16× and is killed only after the assertion), and the tamper
+  probe replays clean because `StateHash` covers world state, not the decision log, over the
+  fake's all-idle replies. Behaviour it must have: `replay FILE` re-applies the save's recorded
+  decisions with zero model calls, proven with the requests attributable to the replay process
+  alone — repair M6.sh's window in place keeping its intent, per LESSONS' rule that
+  mechanically-broken checks may be repaired in place (the assertion measures replay, never
+  relaxed); the hash covers the decision log so a tampered decision prints `tick N differs` and
+  exits 1; `serve --load FILE` continues the saved world (tick >= saved); goal 1 saves need not
+  load; the save, metrics and hash keep covering memories, relations, `decisions[].source` and
+  per-tick hashes; re-add the `sh checks/M6.sh` step to ci.yml when closing (devops 1/3 ruling)
+  (check: sh checks/M6.sh)
