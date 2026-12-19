@@ -18,7 +18,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] | run [--seed N] --ticks T")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] | run [--seed N] --ticks T [--metrics FILE]")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -41,6 +41,7 @@ func run(args []string) int {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	seed := fs.Int64("seed", 1, "world seed")
 	ticks := fs.Int("ticks", 0, "ticks to step")
+	metricsPath := fs.String("metrics", "", "write per-day metrics JSON to FILE")
 	fs.Parse(args)
 
 	w := sim.NewWorld(*seed)
@@ -54,6 +55,12 @@ func run(args []string) int {
 	}
 	fmt.Printf("survivors: %d\n", w.Survivors())
 	fmt.Printf("state: %016x\n", w.StateHash())
+	if *metricsPath != "" {
+		if err := writeMetrics(*metricsPath, w.DayStats()); err != nil {
+			fmt.Fprintf(os.Stderr, "metrics: %v\n", err)
+			return 1
+		}
+	}
 	return 0
 }
 

@@ -18,7 +18,9 @@ func NewWorld(seed int64) *World
 func (w *World) Tick() []Event   // advance one tick; returned feed events
 func (w *World) Rain()           // god action at current tick
 func (w *World) StateHash() uint64
+func (w *World) DayStats() []DayStat // per-game-day metrics rows (GOAL L16)
 type Decision struct{ Action, Target, Say, Reason string }
+type DayStat struct{ Day, Population, Food int; Actions map[string]int } // metrics row per game day
 type Brain interface{ Decide(v VillagerView) (Decision, error) } // sim calls only at events
 // cmd wires a Brain into sim; llm imports sim only for VillagerView; sim imports neither.
 ```

@@ -103,6 +103,10 @@ func (w *World) Tick() []Event {
 			events = append(events, w.askMany(j, &asks)...)
 		}
 	}
+	if w.tick%DayTicks == 0 { // the day just ended: freeze its metrics row
+		w.dayStats = append(w.dayStats, w.daySnapshot(w.tick/DayTicks-1))
+		w.dayActions = make(map[string]int)
+	}
 	return events
 }
 
@@ -130,6 +134,7 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 		if len(w.feed) > 50 {
 			w.feed = w.feed[len(w.feed)-50:]
 		}
+		w.dayActions[d.Action]++ // the metrics count every decided action
 		out = append(out, ev)
 		if !applied || (d.Action != "eat" && d.Action != "gather") {
 			return out

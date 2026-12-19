@@ -32,6 +32,19 @@ M2a: `openemergence run --seed N --ticks T` steps the world headlessly and print
   action, per-bush pos/berries (GOAL.md L32). Field joins it at M2c.
   **verified** (our build: same seed twice -> identical `state:` line).
 
+## M2 metrics (GOAL L16)
+
+- `run --metrics FILE` writes `{days:[{day, population, food, actions{eight
+  keys}}]}`. One row per game day: completed days freeze at the day boundary
+  (tick%144==0) with end-of-day population and food; the current partial day
+  comes from live counters. `food` = berries on the 20 bushes summed; every
+  one of the eight action keys is always present (zero included); counts match
+  the feed lines one-for-one. **verified** (our build:
+  `go test ./cmd/openemergence -run TestRunMetrics` — 300 ticks → 3 rows,
+  day 0 = pop 10, food 99, eat 33/sleep 23/idle 26/move_to 17/talk 12/
+  gather 3, sums == feed lines; same seed twice → identical metrics and
+  state hash; `sh checks/M2.sh` → PASS on 10000 ticks).
+
 ## Dead ends
 
 - The first build hung every test: `w.bushAt[j] >= 0` on a missing map key reads
@@ -42,3 +55,4 @@ M2a: `openemergence run --seed N --ticks T` steps the world headlessly and print
   init statement, a missing `hash` import, gofmt alignment.
 
 Related: [[Walking skeleton]], [[Checks yardstick]].
+

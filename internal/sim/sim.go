@@ -87,16 +87,32 @@ type Event struct {
 	Reason   string
 }
 
+// ActionNames are the eight actions a villager can take (GOAL.md L26). The
+// metrics report counts every one of them each day, zero included.
+var ActionNames = []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle"}
+
+// DayStat is one game day of the metrics report (GOAL.md L16): the
+// population and the food stored (berries on the map's bushes) at the day's
+// end, and the count of each action taken that day.
+type DayStat struct {
+	Day        int
+	Population int
+	Food       int
+	Actions    map[string]int
+}
+
 type World struct {
-	seed      int64
-	tick      int
-	tiles     []int
-	bushAt    map[int]int // tile index -> bush index
-	villagers []Villager
-	bushes    []Bush
-	rng       *rand.Rand
-	brain     Brain
-	feed      []Event
+	seed       int64
+	tick       int
+	tiles      []int
+	bushAt     map[int]int // tile index -> bush index
+	villagers  []Villager
+	bushes     []Bush
+	rng        *rand.Rand
+	brain      Brain
+	feed       []Event
+	dayStats   []DayStat      // completed game days, in order
+	dayActions map[string]int // actions decided in the current day
 }
 
 var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
@@ -106,7 +122,7 @@ var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "R
 // 3 berries.
 func NewWorld(seed int64) *World {
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), bushAt: map[int]int{}}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), bushAt: map[int]int{}, dayActions: map[string]int{}}
 	for i := range w.tiles {
 		switch r := rng.Intn(100); {
 		case r < 8:
@@ -185,6 +201,30 @@ func (w *World) Survivors() int {
 func (w *World) IsNight() bool {
 	min := (w.tick % DayTicks) * 10
 	return min >= 1320 || min < 360
+}
+
+// DayStats returns one row per game day: every completed day, then the
+// current (possibly partial) day from the counters so far (GOAL.md L16).
+func (w *World) DayStats() []DayStat {
+	out := make([]DayStat, 0, len(w.dayStats)+1)
+	out = append(out, w.dayStats...)
+	if w.tick%DayTicks != 0 { // a partial day is under way
+		out = append(out, w.daySnapshot(w.tick/DayTicks))
+	}
+	return out
+}
+
+// daySnapshot freezes the current world into one metrics row.
+func (w *World) daySnapshot(day int) DayStat {
+	food := 0
+	for _, b := range w.bushes {
+		food += b.Berries
+	}
+	actions := make(map[string]int, len(ActionNames))
+	for _, a := range ActionNames {
+		actions[a] = w.dayActions[a]
+	}
+	return DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions}
 }
 
 // StateHash covers every villager's needs, position and inventory and every

@@ -1,5 +1,6 @@
-tools/oe-probe /tmp/opencode/oe-probe-bin serve --seed 1 --port 8940 -- /tmp/opencode/oe-probe-ok.sh && ! tools/oe-probe /tmp/opencode/oe-probe-bin serve --seed 1 --port 8941 -- /tmp/opencode/oe-probe-bad.sh
-→ exit 0: positive probe (log `seed 1`, /api/state has villagers) passes; bad-assertion
-  probe (`seed 999` expected) exits 1, negated by `!`. Controls: `/bin/true` as BIN →
-  exit 1 ("died before the port opened"); same port probed twice → exit 0; ./verify.sh → verify: OK.
-Red first: tool missing → exit 127. Report: .git/openloop-evidence/oe-probe.txt
+sh checks/M2.sh
+→ PASS: run: survivors 10, feed lines with reasons, state hash printed
+→ PASS: metrics: per game day population, food stored, all eight action counts
+→ PASS: determinism: same seed twice -> identical state hash
+→ M2.sh: PASS (all checks), exit 0. ./verify.sh → verify: OK. Red first on the old
+  tree: `FAIL: run --seed 1 --ticks 10000 exited non-zero` (no --metrics flag).
