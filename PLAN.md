@@ -98,7 +98,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   decision with its tick and every god action with its tick, so the state hash covers every
   villager's needs, position and inventory and every bush and field
   (check: sh checks/M6.sh)
-- [ ] [ux] A full session as a person (after the M4–M6 group): a tester, blind to the author's
+- [x] [ux] A full session as a person (after the M4–M6 group): a tester, blind to the author's
   notes, plays a whole session — watches the village, selects a villager and reads its bars and
   last decisions, presses Rain and watches the field grow faster, presses Save and notes the path
   shown, stops the server and continues the world with `serve --load` — and reports whether the
