@@ -120,7 +120,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   30s) gate how many requests are open at once; against a fake server answering every request after 3
   s the clock still advances 2 ticks/s at 1×, never more than N requests are open, and a villager
   waiting keeps its current action (check: go test ./internal/llm -run 'Parallel|Timeout|SlowServer' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Paced|Parallel' -count=1 -v | grep -q '^--- PASS')
-- [ ] M5b Model surface and safety: while a villager waits its panel says `thinking…`; the feed marks
+- [x] M5b Model surface and safety: while a villager waits its panel says `thinking…`; the feed marks
   each decision's source (`(model)`, `(stub)`, `(fallback: timeout)`); requests send `response_format:
   {"type":"json_object"}` and only `content` is parsed (`reasoning_content` ignored); a prose reply
   counts as failed and triggers the fallback; in headless `run` the world waits for each reply
