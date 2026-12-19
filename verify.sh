@@ -1,0 +1,39 @@
+#!/bin/sh
+# verify.sh — the gate every increment must pass.
+# Runs only what the repo's own code contains: gofmt, go vet, go build, go test.
+# Acceptance checks (headless run outcomes, `replay ok`, browser checks) live in
+# the plan items and `openloop gate`, never here.
+set -e
+
+cd "$(dirname "$0")"
+
+# Bootstrap state: no Go sources yet, so there is nothing to build or test.
+if [ -z "$(find . -path ./.git -prune -o -name '*.go' -print -quit)" ]; then
+	echo "verify: no Go sources yet; nothing to build or test"
+	exit 0
+fi
+
+if ! command -v go >/dev/null 2>&1; then
+	echo "verify: go toolchain not found in PATH" >&2
+	exit 1
+fi
+echo "verify: $(go version)"
+
+echo "==> gofmt"
+unformatted="$(gofmt -l .)"
+if [ -n "$unformatted" ]; then
+	echo "verify: these files need gofmt:" >&2
+	echo "$unformatted" >&2
+	exit 1
+fi
+
+echo "==> go vet"
+go vet ./...
+
+echo "==> go build"
+go build ./...
+
+echo "==> go test"
+go test ./...
+
+echo "verify: OK"
