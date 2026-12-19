@@ -116,7 +116,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   (check: sh -c './openemergence serve --seed 42 --port 8125 & p=$!; sleep 2; st=$(curl -s http://localhost:8125/api/state); echo "$st" | grep -Eq "\"time\":\"(2[2-9]|0[0-5])" && [ "$(echo "$st" | grep -o "\"action\":\"sleep\"" | wc -l)" -ge 8 ]; k=$?; kill $p 2>/dev/null; exit $k')
 - [x] [ux] re-check: spawn-night sleep only — fresh `serve --seed 42` with GET /api/state at 00:40
   showed all 10 villagers idle at night (ux play of 2026-12-19); the fix check above must pass
-- [ ] M4a Event feed and selection: the side panel's feed shows the latest decisions with their
+- [x] M4a Event feed and selection: the side panel's feed shows the latest decisions with their
   reasons ("Mira: gather berries (hungry)"); clicking a villager selects it and the panel shows its
   name, its current action and what it carries
   (check: go build -o /tmp/opencode/oe-m4a ./cmd/openemergence && (/tmp/opencode/oe-m4a serve --seed 1 --port 8905 >/tmp/opencode/oe-m4a.log 2>&1 & echo $! >/tmp/opencode/oe-m4a.pid) && sleep 5 && curl -sf http://localhost:8905/api/state | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['feed'] and all('(' in e and ')' in e for e in d['feed']); assert all('reason' in x and 'action' in x for v in d['villagers'] for x in v['last'])" && curl -sf http://localhost:8905/app.js | grep -q click && kill "$(cat /tmp/opencode/oe-m4a.pid)")
