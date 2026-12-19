@@ -98,9 +98,10 @@ func TestM4aLastDecisionsCarryReason(t *testing.T) {
 
 // TestM4aPanelFeedAndSelectHeadless drives the real web/app.js through
 // tools/oe-mapshot with a known state: the panel's feed shows the latest
-// decisions with reasons, and clicking the villager at tile (10,10) —
-// canvas point (84,84) — selects it and shows its name, current action and
-// carry in the panel (GOAL.md L8, M4a).
+// decisions with reasons, and a pointertap on the villager at tile (10,10)
+// — pixel (84,84) — selects it and shows its name, current action and
+// carry in the panel (GOAL.md L8, M4a; M1b wires selection through
+// eventMode 'static' + pointertap on the villager's PIXI.Container).
 func TestM4aPanelFeedAndSelectHeadless(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -127,7 +128,7 @@ func TestM4aPanelFeedAndSelectHeadless(t *testing.T) {
 	root := filepath.Join("..", "..")
 	cmd := exec.Command(node, filepath.Join(root, "tools", "oe-mapshot"),
 		filepath.Join(root, "web", "app.js"), statePath,
-		"--clickat", "map", "84", "84")
+		"--tap", "84", "84")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("oe-mapshot: %v\n%s", err, out)

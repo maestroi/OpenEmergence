@@ -73,11 +73,13 @@ const VILLAGER_COLORS = ['#e8c34a', '#e07a5f', '#81b29a', '#f2cc8f', '#9a8ec7',
 const RAIN_COLOR = '#85c1e9', RAIN_DROPS = 96;
 
 // PixiJS layers (GOAL.md Success 1: PIXI.Application + PIXI.Graphics +
-// PIXI.Text): mapG is the static tile layer, redrawn only when the tick
-// changes; liveG the villagers + rain, redrawn every frame; each villager's
-// name is a PIXI.Text moved with it.
-let mapG = null, liveG = null;
-const nameTexts = new Map(); // villager id -> PIXI.Text
+// PIXI.Text + PIXI.Container): mapG the static tile layer, redrawn only
+// when the tick changes; groundG the full-map empty-ground tap target
+// (eventMode 'static'); villagersL the villager sprites — one
+// PIXI.Container per villager holding its body + PIXI.Text name; rainG
+// the rain streaks, redrawn every frame while state.rain.
+let mapG = null, groundG = null, villagersL = null, rainG = null;
+const views = new Map(); // villager id -> { c: PIXI.Container, name: PIXI.Text }
 let state = null, mapTick = -1;
 
 function drawMap(s) {
@@ -109,53 +111,70 @@ function drawMap(s) {
   });
 }
 
-// Clicking a villager selects it (GOAL.md L8): the nearest villager whose
-// tile centre lies within 1.5 tiles of the click point. (M1b replaces this
-// canvas-level click with per-villager pointertap targets.)
-function onMapClick(ev) {
-  if (!state) return;
-  const ox = ev.offsetX || 0, oy = ev.offsetY || 0;
-  let best = null, bd = TILE * 1.5 * (TILE * 1.5);
-  state.villagers.forEach(v => {
-    const dx = v.x * TILE + TILE / 2 - ox, dy = v.y * TILE + TILE / 2 - oy;
-    const d2 = dx * dx + dy * dy;
-    if (d2 < bd) { bd = d2; best = v; }
-  });
-  selected = best ? best.id : null;
-  renderSel(state);
+// Selection (GOAL.md L8, PLAN M1b): tapping a villager selects it — every
+// villager sprite is a PIXI.Container with eventMode 'static' and a
+// pointertap listener, so a mouse click and a finger tap both select;
+// tapping empty ground (the full-map groundG target) clears the selection.
+function select(id) {
+  selected = id;
+  if (state) renderSel(state);
+}
+
+// A villager sprite: a PIXI.Container with the coloured body and the
+// PIXI.Text name over it (GOAL.md Success 1: villagers as PIXI.Container
+// sprites with PIXI.Text names over them).
+function villagerSprite(v) {
+  const c = new PIXI.Container();
+  const body = new PIXI.Graphics();
+  body.beginFill(VILLAGER_COLORS[v.id % VILLAGER_COLORS.length]);
+  body.circle(0, 0, TILE * 0.45);
+  body.endFill();
+  const name = new PIXI.Text(v.name, { fontFamily: 'sans-serif', fontSize: 9, fill: '#ffffff' });
+  name.x = -9;
+  name.y = -TILE * 1.1; // the name sits over the villager
+  c.addChild(body);
+  c.addChild(name);
+  c.eventMode = 'static'; // mouse click and finger tap both select (GOAL L8)
+  c.addEventListener('pointertap', () => select(v.id));
+  return { c, name };
 }
 
 // Villagers glide between tiles: each poll sets a new target and the frame
-// loop lerps from the last drawn position (GOAL.md L6: move smoothly).
+// loop lerps the sprite's position from the last drawn spot (GOAL.md L6:
+// move smoothly). The sprites themselves are created by syncSprites when
+// the state first reports a villager.
 const anim = new Map(); // villager id -> {fx, fy, tx, ty, t0}
 let frameNo = 0;
 
+function syncSprites(s) {
+  if (!villagersL) return;
+  s.villagers.forEach(v => {
+    if (views.has(v.id)) return;
+    const view = villagerSprite(v);
+    view.c.x = v.x * TILE + TILE / 2;
+    view.c.y = v.y * TILE + TILE / 2;
+    views.set(v.id, view);
+    villagersL.addChild(view.c);
+  });
+}
+
 function frame(now) {
   frameNo++;
-  if (liveG && state) {
-    liveG.clear();
+  if (state && villagersL && rainG) {
     state.villagers.forEach(v => {
+      const view = views.get(v.id);
+      if (!view) return;
       const a = anim.get(v.id) || { fx: v.x, fy: v.y, tx: v.x, ty: v.y, t0: now };
       const k = Math.min(1, (now - a.t0) / 450);
-      const x = (a.fx + (a.tx - a.fx) * k) * TILE + TILE / 2;
-      const y = (a.fy + (a.ty - a.fy) * k) * TILE + TILE / 2;
-      liveG.beginFill(VILLAGER_COLORS[v.id % VILLAGER_COLORS.length]);
-      liveG.circle(x, y, TILE * 0.35);
-      liveG.endFill();
-      let t = nameTexts.get(v.id);
-      if (!t) {
-        t = new PIXI.Text(v.name, { fontFamily: 'sans-serif', fontSize: 9, fill: '#ffffff' });
-        nameTexts.set(v.id, t);
-        app.stage.addChild(t);
-      }
-      t.x = x - 9;
-      t.y = y - TILE * 0.55;
+      view.c.x = (a.fx + (a.tx - a.fx) * k) * TILE + TILE / 2;
+      view.c.y = (a.fy + (a.ty - a.fy) * k) * TILE + TILE / 2;
     });
-    if (state.rain) {
+    rainG.clear();
+    if (state.rain) { // GOAL.md: rain drawn while the state reports rain
       for (let i = 0; i < RAIN_DROPS; i++) {
-        liveG.beginFill(RAIN_COLOR);
-        liveG.rect((i * 53 + frameNo * 29) % (N * TILE - 4), (i * 97 + frameNo * 17) % (N * TILE - 8), 2, 6);
-        liveG.endFill();
+        rainG.beginFill(RAIN_COLOR);
+        rainG.rect((i * 53 + frameNo * 29) % (N * TILE - 4), (i * 97 + frameNo * 17) % (N * TILE - 8), 2, 6);
+        rainG.endFill();
       }
     }
   }
@@ -169,6 +188,7 @@ function poll() {
     renderFeed(s); // GOAL.md L7: event feed of latest decisions with reasons
     renderSel(s);  // selection follows the villager across polls
     drawMap(s);    // paint the static tile layer
+    syncSprites(s); // one PIXI.Container sprite per villager
     s.villagers.forEach(v => {
       const a = anim.get(v.id);
       if (!a || a.tx !== v.x || a.ty !== v.y) {
@@ -183,16 +203,34 @@ function poll() {
 // Boot: the vendored PixiJS v8 Application is the renderer — it creates the
 // canvas the map draws into (the page no longer carries a hand-made one).
 // v8's init() resolves with a boolean, so the app is referenced via closure.
+// resizeTo + autoDensity/resolution: the canvas resizes with the page and
+// text renders at the device pixel ratio (GOAL.md Conventions).
 const app = new PIXI.Application();
-app.init({ width: N * TILE, height: N * TILE, background: '#222222', antialias: false })
+app.init({
+  resizeTo: window,
+  autoDensity: true,
+  resolution: window.devicePixelRatio || 1,
+  background: '#222222', antialias: false,
+})
   .then(() => {
     mapG = new PIXI.Graphics();
-    liveG = new PIXI.Graphics();
+    groundG = new PIXI.Graphics();
+    villagersL = new PIXI.Container();
+    rainG = new PIXI.Graphics();
+    // Empty-ground tap target (GOAL.md L8): a full-map hit area under the
+    // villager sprites whose pointertap clears the selection. The fill is
+    // invisible (alpha 0) — PixiJS hit-testing is geometric.
+    groundG.beginFill('#222222', 0);
+    groundG.rect(0, 0, N * TILE, N * TILE);
+    groundG.endFill();
+    groundG.eventMode = 'static';
+    groundG.addEventListener('pointertap', () => select(null));
     app.stage.addChild(mapG);
-    app.stage.addChild(liveG);
-    document.getElementById('layout').insertBefore(app.canvas, document.getElementById('panel'));
-    app.canvas.addEventListener('click', onMapClick);
-    if (state) drawMap(state); // state may have arrived before init resolved
+    app.stage.addChild(groundG);
+    app.stage.addChild(villagersL);
+    app.stage.addChild(rainG);
+    document.getElementById('mapwrap').appendChild(app.canvas);
+    if (state) { drawMap(state); syncSprites(state); } // state may have arrived before init resolved
   })
   .catch(err => { console.error('pixi init failed:', err); });
 

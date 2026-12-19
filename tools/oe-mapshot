@@ -5,6 +5,9 @@
 // first poll resolves:
 //   --click <id>         fire the recorded 'click' handler of element <id>
 //   --clickat <id> <x> <y>  fire <id>'s click handler with offsetX/offsetY
+//   --tap <x> <y>        fire the pointertap of the topmost interactive
+//                       (eventMode-set) Pixi object under (x,y), bubbling
+//                       up its ancestors (PLAN M1b pointer events)
 //   --select <id> <val>  set <id>'s value and fire its 'change' handler
 //   --reply <url> <json> resolve POSTs to <url> with <json> (default {})
 // The summary adds "texts" (id -> textContent, non-empty) and "posts"
@@ -24,6 +27,7 @@ const replies = [];  // {url, json} — canned POST replies (--reply)
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--click') { acts.push({ kind: 'click', id: args[++i] }); continue; }
   if (args[i] === '--clickat') { acts.push({ kind: 'clickat', id: args[++i], x: Number(args[++i]), y: Number(args[++i]) }); continue; }
+  if (args[i] === '--tap') { acts.push({ kind: 'tap', x: Number(args[++i]), y: Number(args[++i]) }); continue; }
   if (args[i] === '--select') { acts.push({ kind: 'select', id: args[++i], value: args[++i] }); continue; }
   if (args[i] === '--reply') { replies.push({ url: args[++i], json: JSON.parse(args[++i]) }); continue; }
   pos.push(args[i]);
@@ -67,27 +71,49 @@ function makeEl(id) {
 }
 
 // PIXI shim (PLAN M1a rung-1 second half: the page draws through the vendored
-// PixiJS): records the library's draw API into the same rects/arcs/fillTexts
-// counters the canvas shim used, plus per-object counts. The Application's
-// canvas registers as #map so --clickat drives the page's click selection.
-const pixi = { graphics: 0, texts: 0, stageChildren: 0 };
-class PixiGraphics {
-  constructor() { pixi.graphics++; this.fill = '#000000'; }
+// PixiJS; PLAN M1b: villagers are PIXI.Container sprites with eventMode
+// 'static' + pointertap): records the library's draw API into the same
+// rects/arcs/fillTexts counters the canvas shim used, plus per-object counts
+// (containers, pointertap registrations, texts inside containers) and the
+// object tree --tap hit-tests. The Application's canvas registers as #map so
+// --clickat still drives DOM-level clicks.
+const pixi = {
+  graphics: 0, texts: 0, stageChildren: 0,
+  containers: 0, evented: 0, pointertaps: 0, textsInContainers: 0,
+};
+let rootStage = null;
+class PixiObj {
+  constructor() {
+    this.x = 0; this.y = 0; this.eventMode = null; this.parent = null;
+    this._handlers = {}; this._shapes = [];
+  }
+  addEventListener(type, cb) {
+    (this._handlers[type] || (this._handlers[type] = [])).push(cb);
+    if (type === 'pointertap') pixi.pointertaps++;
+  }
+}
+class PixiGraphics extends PixiObj {
+  constructor() { super(); pixi.graphics++; this.fill = '#000000'; }
   clear() { this.fill = '#000000'; return this; }
   beginFill(c) { this.fill = String(c); return this; }
   endFill() { return this; }
-  rect() { rects[this.fill] = (rects[this.fill] || 0) + 1; return this; }
-  circle() { arcs[this.fill] = (arcs[this.fill] || 0) + 1; return this; }
+  rect(x, y, w, h) { this._shapes.push(['r', x, y, w, h]); rects[this.fill] = (rects[this.fill] || 0) + 1; return this; }
+  circle(cx, cy, r) { this._shapes.push(['c', cx, cy, r]); arcs[this.fill] = (arcs[this.fill] || 0) + 1; return this; }
 }
-class PixiText {
-  constructor() { pixi.texts++; fillTexts++; this.x = 0; this.y = 0; }
+class PixiText extends PixiObj {
+  constructor(text, style) {
+    super(); pixi.texts++; fillTexts++;
+    this.text = String(text);
+    const fs = (style && style.fontSize) || 12;
+    this._shapes.push(['r', 0, 0, this.text.length * fs * 0.6, fs]);
+  }
 }
-class PixiContainer {
-  constructor() { this.children = []; }
-  addChild(c) { this.children.push(c); pixi.stageChildren++; return c; }
+class PixiContainer extends PixiObj {
+  constructor() { super(); this.children = []; pixi.containers++; }
+  addChild(c) { c.parent = this; this.children.push(c); pixi.stageChildren++; if (c instanceof PixiText) pixi.textsInContainers++; return c; }
 }
 class PixiApplication {
-  constructor() { this.stage = new PixiContainer(); this.canvas = null; }
+  constructor() { this.stage = new PixiContainer(); this.canvas = null; rootStage = this.stage; }
   init() { this.canvas = makeEl('map'); return Promise.resolve(this); }
 }
 const PIXI = {
@@ -95,9 +121,47 @@ const PIXI = {
   Text: PixiText, Container: PixiContainer,
 };
 
+// --tap hit-testing: shapes in world coordinates (this app uses translation
+// only), topmost interactive object wins, the event bubbles to ancestors.
+function collectShapes(obj, wx, wy, out) { // wx,wy = world position of obj's origin
+  for (const s of obj._shapes || []) {
+    if (s[0] === 'r') out.push([wx + s[1], wy + s[2], wx + s[1] + s[3], wy + s[2] + s[4]]);
+    else out.push([wx + s[1] - s[3], wy + s[2] - s[3], wx + s[1] + s[3], wy + s[2] + s[3]]);
+  }
+  for (const ch of obj.children || []) collectShapes(ch, wx + (ch.x || 0), wy + (ch.y || 0), out);
+}
+function hitAt(x, y) {
+  if (!rootStage) return null;
+  const walk = (obj, wx, wy) => { // wx,wy = world position of obj's origin
+    const kids = obj.children || [];
+    for (let i = kids.length - 1; i >= 0; i--) {
+      const ch = kids[i];
+      const cx = wx + (ch.x || 0), cy = wy + (ch.y || 0);
+      if (ch.eventMode) {
+        const out = [];
+        collectShapes(ch, cx, cy, out);
+        if (out.some(r => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3])) return ch;
+      }
+      const hit = walk(ch, cx, cy);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return walk(rootStage, rootStage.x || 0, rootStage.y || 0);
+}
+function tapAt(x, y) {
+  let hit = hitAt(x, y);
+  const ev = { global: { x, y }, target: hit, stopPropagation() { this._stopped = true; } };
+  while (hit && !ev._stopped) {
+    for (const cb of (hit._handlers && hit._handlers.pointertap) || []) cb(ev);
+    hit = hit.parent;
+  }
+}
+
 let rafQ = [], now = 0;
 const sandbox = {
   PIXI,
+  window: { devicePixelRatio: 1 }, // resizeTo/autoDensity read the page window
   document: { getElementById: id => makeEl(id), createElement: () => makeEl(null) },
   requestAnimationFrame: cb => { rafQ.push(cb); },
   performance: { now: () => now },
@@ -125,6 +189,11 @@ vm.runInContext(fs.readFileSync(appPath, 'utf8'), sandbox, { filename: appPath }
   await new Promise(r => setImmediate(r)); // let the fetch chain resolve
   await new Promise(r => setImmediate(r));
   for (const a of acts) {
+    if (a.kind === 'tap') {
+      tapAt(a.x, a.y);
+      await new Promise(r => setImmediate(r)); // let any handler's fetch resolve
+      continue;
+    }
     const el = els[a.id];
     const cb = handlers[a.id + ':' + (a.kind === 'select' ? 'change' : 'click')];
     if (!el || !cb) {
@@ -143,5 +212,11 @@ vm.runInContext(fs.readFileSync(appPath, 'utf8'), sandbox, { filename: appPath }
   }
   const texts = {};
   for (const id of Object.keys(els)) if (els[id].textContent) texts[id] = els[id].textContent;
+  let evented = 0; // objects carrying eventMode (PLAN M1b: 'static' selectors)
+  if (rootStage) {
+    const walk = o => { if (o.eventMode) evented++; (o.children || []).forEach(walk); };
+    walk(rootStage);
+  }
+  pixi.evented = evented;
   console.log(JSON.stringify({ rects, arcs, fillTexts, drawImages, clears, pixi, texts, posts }));
 })().catch(e => { console.error(String((e && e.stack) || e)); process.exit(1); });

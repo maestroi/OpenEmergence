@@ -52,7 +52,7 @@ func m4SelText(t *testing.T, statePath string) string {
 	root := filepath.Join("..", "..")
 	cmd := exec.Command(node, filepath.Join(root, "tools", "oe-mapshot"),
 		filepath.Join(root, "web", "app.js"), statePath,
-		"--clickat", "map", "84", "84")
+		"--tap", "84", "84")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("oe-mapshot: %v\n%s", err, out)
