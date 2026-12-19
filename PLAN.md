@@ -44,8 +44,8 @@ The checks below pin these observable shapes; internals may vary, these may not:
 - **Tags, releases, merges are human acts** and wait for this goal to be met. Every such ask is
   rewritten to a local proof: the release workflow exists and parses, a local build prints the
   manifest's version, the CHANGELOG has the section. No check pushes a tag, merges a PR or publishes
-  a release. ACCEPTANCE M8 already says "checked locally only (no push)"; CHECKS.md does not exist
-  yet, so there is no old check to retire.
+  a release. ACCEPTANCE M8 already says "checked locally only (no push)"; CHECKS.md exists and holds
+  no tag/release/merge check, so there is nothing to retire.
 - **"The manifest's version" is the root `VERSION` file** (0.1.0), the single source for
   `--version`, the release workflow, the Dockerfile and the CHANGELOG section.
 - **No GUI/headless browser exists on this machine.** Page milestones are proven by headless proxies
