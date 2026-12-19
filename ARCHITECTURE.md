@@ -6,6 +6,9 @@ One Go module `openemergence` (go.mod at root, stdlib-only server). No code exis
 - `internal/sim` — the world: map, villagers, needs, actions, tick loop, model events, state hash. Pure and deterministic; no network/file I/O.
 - `internal/llm` — `Brain` implementations: seeded stub, OpenAI-compatible HTTP client, fallback rule.
 - `web/` — plain JS modules + PixiJS v8 vendored (`web/vendor/` + licence); embedded into the binary via `embed`.
+- root `version.go` (package `openemergence`) — embeds the root `VERSION` manifest for `--version`
+  (added by the version-manifest increment: `//go:embed` cannot reach above a package directory, so
+  the manifest lives at the root and `cmd/openemergence` imports it).
 
 ## Interfaces between them
 ```go

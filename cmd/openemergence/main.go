@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"openemergence"
 	"openemergence/internal/llm"
 	"openemergence/internal/sim"
 )
@@ -21,6 +22,9 @@ func main() {
 		os.Exit(2)
 	}
 	switch os.Args[1] {
+	case "--version":
+		fmt.Print(openemergence.Version) // the VERSION file's content alone
+		return
 	case "serve":
 		os.Exit(serve(os.Args[2:]))
 	default:
