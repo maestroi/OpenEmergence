@@ -5,12 +5,20 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"sync"
+	"time"
 
 	"openemergence"
 	"openemergence/internal/sim"
 )
 
-func newHandler(w *sim.World) http.Handler {
+// newHandler serves the embedded page and /api/state over w. World access is
+// unguarded (tests, single-threaded use); serve uses newHandlerLocked.
+func newHandler(w *sim.World) http.Handler { return newHandlerLocked(w, nil) }
+
+// newHandlerLocked guards world reads with mu when non-nil, so the pacing
+// loop in serve can step the world between requests without a torn read.
+func newHandlerLocked(w *sim.World, mu *sync.Mutex) http.Handler {
 	web, err := fs.Sub(openemergence.Web, "web")
 	if err != nil {
 		panic(err)
@@ -18,10 +26,32 @@ func newHandler(w *sim.World) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServerFS(web))
 	mux.HandleFunc("/api/state", func(rw http.ResponseWriter, r *http.Request) {
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
 		rw.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(rw).Encode(stateOf(w))
 	})
 	return mux
+}
+
+// stepWorld steps the world every interval until stop is closed — serve's
+// own pace (GOAL.md L23: 2 ticks a second at 1×, so 500ms). mu serialises
+// each step against handler reads so the world is never read mid-tick.
+func stepWorld(mu *sync.Mutex, w *sim.World, interval time.Duration, stop <-chan struct{}) {
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+			mu.Lock()
+			w.Tick()
+			mu.Unlock()
+		}
+	}
 }
 
 type villagerJSON struct {

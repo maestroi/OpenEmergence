@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -76,9 +77,14 @@ func serve(args []string) int {
 	fmt.Printf("seed %d\n", *seed)
 	fmt.Printf("open http://localhost:%d\n", *port)
 
-	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandler(w)}
+	// The server paces the world itself: 2 ticks/s at 1× (GOAL.md L23), so
+	// /api/state advances with no client action.
+	mu := &sync.Mutex{}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go stepWorld(mu, w, 500*time.Millisecond, ctx.Done())
+
+	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerLocked(w, mu)}
 	go func() {
 		<-ctx.Done() // Ctrl+C / SIGTERM stops the server
 		shCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
