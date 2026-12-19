@@ -144,7 +144,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   local build with the manifest's version prints it — no tag is pushed); README covers the phone
   layout, memory, relationships, `give`, `--llm-parallel`/`--llm-timeout` and pointing `serve` at
   llama-server; no binaries/saves/metrics committed; `./verify.sh` passes (check: sh checks/M7.sh)
-- [ ] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
+- [x] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
   this goal's section for a version newer than the last release, ARCHITECTURE.md and TRY-IT.md match
   the code (check: grep -q "^## $(cat VERSION)" CHANGELOG.md && grep -qiE "phone|mobile" README.md && grep -qi "memor" README.md && grep -qi "relation" README.md && grep -qw "give" README.md && grep -q -- "--llm-parallel" README.md && grep -q -- "--llm-timeout" README.md && grep -qi "llama" README.md)
 - [ ] M8 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the way
