@@ -1,5 +1,8 @@
 # ARCHITECTURE — OpenEmergence
-One Go module `openemergence` (go.mod at root, stdlib-only server). No code exists yet; this is the target layout.
+One Go module `openemergence` (go.mod at root, stdlib-only server). This describes the shipped
+0.1.0 tree as it stands: every module below exists, and the interfaces and HTTP contracts here were
+checked against the code (internal/sim exports `NewWorld`/`Tick`/`Rain`/`StateHash`/`ReplaySave`/
+`DayStats`/`Brain`/`Decision`/`DayStat`/`VillagerView` exactly as listed).
 
 ## Modules (one job each)
 - `cmd/openemergence` — CLI `serve|run|replay`: flags, save/metrics JSON I/O, HTTP server serving embedded `web/`.

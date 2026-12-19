@@ -21,4 +21,10 @@
   unknown command (exit 2; usage only on bare no-args) and the root
   `./openemergence` is a gitignored local build that can go stale.
   **verified** (earlier play reports in NOTES.md).
+- 2026-12-19 fix: ARCHITECTURE.md L2 claimed "No code exists yet; this is the
+  target layout" while the tree shipped 0.1.0 — rewritten to describe the real
+  tree; TOOLS.md Toolchain's bootstrap-state lines fixed the same way; its
+  module list re-checked against internal/sim exports (all present).
+  **verified** (`sed -n 1,5p ARCHITECTURE.md`; grep of the sim exports;
+  `./verify.sh` → `verify: OK`).
 - Related: [[Checks yardstick]], [[Walking skeleton]], [[Version manifest]].

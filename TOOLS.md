@@ -7,15 +7,16 @@
 - `/home/openloop/.local/bin/openloop gate`: runs every acceptance check (CHECKS.md and each finished item's check) and lists each that fails; slow, so run it once in the background.
 <!-- /openloop:loop-tools -->
 
-## Toolchain (detected 2026-12-19, bootstrap state: no code yet)
+## Toolchain (detected 2026-12-19; updated once the tree shipped 0.1.0)
 
 - Language: Go. GOAL.md requires Go 1.22+, server standard-library only (no web framework, no database).
   Installed: `go version go1.27.0 linux/amd64` at `/usr/local/go/bin/go`; `gofmt` ships with it.
   `go env`: GOPROXY=https://proxy.golang.org,direct, GOPATH=/home/openloop/go, GOCACHE=~/.cache/go-build.
-- Intended layout (GOAL.md conventions): `cmd/openemergence` (binary, subcommands serve/run/replay),
-  `internal/` (simulation, no network or file I/O), `web/` (plain JS modules + PixiJS v8 vendored under
-  `web/vendor/` — no Node toolchain, no bundler, no CDN at runtime). Saves/metrics are JSON.
-- Build: `go build ./...`. No go.mod exists yet — the first code commit adds it (module path TBD, e.g. `openemergence`).
+- Layout (shipped): `cmd/openemergence` (binary, subcommands serve/run/replay),
+  `internal/` (simulation, no network or file I/O), `web/` (hand-written plain-JS canvas page —
+  no vendored library per the no-downloaded-library ruling, no Node toolchain, no CDN at runtime).
+  Saves/metrics are JSON. go.mod: module `openemergence`, go 1.22, stdlib only.
+- Build: `go build ./...` (go.mod exists at the root).
 - Lint/format: `go vet ./...` and `gofmt -l .` (GOAL.md "Done means" requires gofmt + go vet + go test in CI).
 - Tests: `go test ./...` (includes the fake OpenAI-compatible HTTP server; never a real model).
 - Gate: `./verify.sh` (sh, set -e) runs gofmt → go vet → go build → go test, exits non-zero on any failure.
@@ -26,8 +27,8 @@
     verify.sh guards on the presence of .go files for exactly this reason.
   - Determinism is a hard goal: same seed → identical world. Tests must not use wall-clock/real entropy;
     use seeded RNG and localhost fakes only.
-  - Never commit build output, binaries, saves or metrics files (.gitignore already lists common patterns;
-    add Go-specific ignores like `/openemergence` and `*.json` saves when they appear).
+  - Never commit build output, binaries, saves or metrics files (.gitignore lists the common
+    patterns plus `/openemergence` and `world-save.json`; extend it if new artifacts appear).
   - GOFLAGS is empty; stdlib-only code needs no downloads, but a stray dependency would hit the proxy.
 
 ## Project tools
