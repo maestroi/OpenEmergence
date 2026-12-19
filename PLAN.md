@@ -91,6 +91,14 @@ The checks below pin these observable shapes; internals may vary, these may not.
   `checks/M1.sh`…`checks/M7.sh` for goal 2's milestones and retires `checks/M8.sh` (goal 1 is
   archived in git history and `goals/01-…/`); CHECKS.md is rewritten to match. Nothing tests PLAN.md
   or the loop's own files.
+- **M5a's `[x]` is a false green; its work is folded into the M5 item (2026-12-19 lead).** The tick
+  commit 4e77410 changed only PLAN.md; `--llm-parallel`/`--llm-timeout` match no `*.go` file (wiki
+  [[Background model requests]]: `serve --llm-parallel 2` → "flag provided but not defined"), and
+  M5a's gate passed on goal-1 tests matching its regex (`Timeout`→`TestM7ClientTimeoutFallsBack`,
+  `Paced`→`TestPacedHandlerAdvances`) — the `^--- PASS` guard only requires ≥1 PASS. No re-verify
+  item: the one-per-run rule blocks fix/re-verify/[ux] items while M8's `[ux]` is unchecked, and
+  M5.sh's literal-name gates (TestParallel/TestSlowServer…) are the real gate — they cannot pass
+  vacuously, so the M5 item carries the flags + background asks and stays red until they land.
 
 ## The ladder
 
@@ -113,15 +121,23 @@ The checks below pin these observable shapes; internals may vary, these may not.
   {"type":"json_object"}` and only `content` is parsed (`reasoning_content` ignored); a prose reply
   counts as failed and triggers the fallback; in headless `run` the world waits for each reply
   (check: go test ./internal/llm -run 'JsonObject|Reasoning|Prose|Fallback' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Thinking|SourceMark' -count=1 -v | grep -q '^--- PASS')
-- [ ] M5 Slow model never stalls — completes M5: over 600 ticks against the 3 s fake server most
-  decisions come from the model, the metrics count `model`/`stub`/`fallback` sources, and a reply is
-  applied at its arrival tick and the save records that tick (check: sh checks/M5.sh)
+- [ ] M5 Slow model never stalls — completes M5 and re-opens the false-green M5a (its `[x]` is
+  unearned: tick 4e77410 touched only PLAN.md; `--llm-parallel`/`--llm-timeout` match no `*.go`
+  file; its gate passed on goal-1 tests): build the flags (default 2 / 30s) and background the
+  asks so the clock keeps 2 ticks/s against the 3 s fake server with ≤N requests open and waiters
+  keeping their action; then over 600 ticks most decisions come from the model, the metrics count
+  `model`/`stub`/`fallback` sources, and a reply is applied at its arrival tick and the save
+  records that tick. `sh checks/M5.sh`'s literal-name gates (TestParallel/TestSlowServer in llm +
+  cmd) cannot pass vacuously (check: sh checks/M5.sh)
 - [ ] M6 Exact replay preserved: a save from `serve` (real or fake model) replays with `openemergence
   replay FILE` to the same state hash without calling a model; saves, metrics and the hash cover
   memories and relationship scores; `serve --load FILE` continues that world (goal 1 saves need not
-  load). Red today as designed: `sh checks/M6.sh` fails with "save does not cover
-memories/relations/source/hashes" (the yardstick's
-  reference keys `memories`/`relations`/`decisions[].source`/`hashes` are the work); re-add the
+  load). Red today as designed: recorded 2026-12-19 `sh checks/M6.sh` fails with "replay called the
+  model (requests 500 -> 650)" — the save keys (memories/relations/decisions[].source/per-tick
+  hashes) are covered and the replayed hash matches the save's last, but replay re-asks the fake
+  model (deterministic replies hide it in the hash) instead of re-applying the recorded decisions;
+  the work is decision-only replay (GOAL: "without calling a model") plus the yardstick's
+  remaining tamper (`tick N differs` exit 1) and `--load` continuity assertions; re-add the
   `sh checks/M6.sh` step to ci.yml when closing (devops 1/3 ruling) (check: sh checks/M6.sh)
 - [ ] M7 CI release README done — completes M7: CI runs goal 1's CI plus the seeds 1–20 terrain check
   and the slow-model test; `VERSION` says 0.2.0; the release workflow's steps are proven locally (a
