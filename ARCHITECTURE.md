@@ -5,7 +5,9 @@ One Go module `openemergence` (go.mod at root, stdlib-only server). No code exis
 - `cmd/openemergence` — CLI `serve|run|replay`: flags, save/metrics JSON I/O, HTTP server serving embedded `web/`.
 - `internal/sim` — the world: map, villagers, needs, actions, tick loop, model events, state hash. Pure and deterministic; no network/file I/O.
 - `internal/llm` — `Brain` implementations: seeded stub, OpenAI-compatible HTTP client, fallback rule.
-- `web/` — plain JS modules + PixiJS v8 vendored (`web/vendor/` + licence); embedded into the binary via `embed`.
+- `web/` — hand-written plain-JS page on a native `<canvas>` (no vendored library, per the
+  no-downloaded-library ruling; the earlier "PixiJS v8 vendored under `web/vendor/`" line is
+  retired); embedded into the binary via `embed`.
 - root `version.go` (package `openemergence`) — embeds the root `VERSION` manifest for `--version`
   (added by the version-manifest increment: `//go:embed` cannot reach above a package directory, so
   the manifest lives at the root and `cmd/openemergence` imports it).
@@ -24,6 +26,8 @@ type DayStat struct{ Day, Population, Food int; Actions map[string]int } // metr
 type Brain interface{ Decide(v VillagerView) (Decision, error) } // sim calls only at events
 // cmd wires a Brain into sim; llm imports sim only for VillagerView; sim imports neither.
 ```
+
+`GET /api/state` JSON (cmd): `{seed, tick, day, time, rain, tiles[4096], bushes[{x,y,berries}], villagers[{id, name, x, y, hunger, energy, health, carry, action, last}], feed[]}` — `bushes` added by M3b so the page can draw berry bushes on the map (sim already exposed `Bushes()`; GOAL.md L6/L25).
 
 ## Dependencies
 cmd → sim, llm, web(embed). llm → sim (view types only). sim → nothing. web → nothing (speaks HTTP JSON to cmd). Core logic never depends on the frontend.

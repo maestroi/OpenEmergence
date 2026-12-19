@@ -6,3 +6,4 @@
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
 - [[Serve probe]] — tools/oe-probe, OE_PROBE_URL/LOG/PID, port polling, SIGTERM kill, serve-probe job
 - [[Living world serve]] — M3a, serve paces 2 ticks/s, stepWorld, newHandlerLocked, /app.js was missing
+- [[Map render]] — M3b, app.js Graphics/Text helpers, tiles, bushes, villager circles, smooth motion, no farm field in sim
