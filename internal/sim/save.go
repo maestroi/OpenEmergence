@@ -228,6 +228,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	w.godLog = append([]SaveGod(nil), doc.God...)
 	w.hashes = append([]uint64(nil), doc.Hashes...)
 	w.dayActions = map[string]int{}
+	// M5's sourceCounts must exist on a loaded world too: serve --load wires a
+	// brain and the first applied decision tallies into it (nil map = panic).
+	w.sourceCounts = map[string]int{}
 	return w, nil
 }
 
