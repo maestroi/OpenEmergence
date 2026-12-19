@@ -1,23 +1,18 @@
 # DIRECTION — OpenEmergence
 
-**Focus:** M5b Save and load (next unchecked item): Save button + `POST /api/save`,
-`serve --load FILE` continuing the saved world, `run --save FILE` — the item's own check
-proves it (serve → save → file with seed/tick → `--load` continues). Then M5 closes with
-`sh checks/M5.sh`: its remaining red is outcome 3 — the stub must plant/harvest so the
-`--rain-at 0` run harvests more than the dry run (wiki/Rain and field: engine actions and
-the 16-tile field are ready, the stub never plants yet); M5's item text already says this,
-so no plan edit.
+**Focus:** M6 Saves replay exactly (next unchecked item): `openemergence replay FILE` re-applies the
+save's recorded decisions and god actions from the seed, printing `state: <hex>` + `replay ok`
+(exit 0) — and `tick N differs` (exit 1) for a differing save; proof: `sh checks/M6.sh`. Per
+wiki/Save and load the document already holds everything (decisions + god with tick, rng = seed):
+M6 adds only the replayer and the diff report, and must tolerate `god: null` (QA note).
 
-**Parked:** M6 replay, M7 model (fake HTTP only), M8/[devops]/M9 (local proofs, no tag/merge).
-No new tool items (oe-probe/oe-mapshot do the jobs) and no new fix:/re-verify:/[ux] items while
-the two unchecked `[ux]` plays exist — the weak M7a/[devops] gates stay deferred per the ruling
-below.
+**Parked:** M7a/M7 model work (fake HTTP only), M8/[devops]/M9 local proofs, and the [ux] plays
+stay where the ladder puts them; no new fix:/re-verify:/[ux] items while the two unchecked `[ux]`
+plays exist, and the M7a/[devops] weak-gate strengthening stays deferred per the ruling below.
 
-**Watch:** steady green cycle — fix spawn-sleep, M4a, M4, M5a all green with QA passes;
-verify.sh re-run once this review → `verify: OK`; M2/M3/M4 yardsticks re-pass after M5a's
-field carve. No area failing repeatedly. Bookkeeping only: root `./openemergence` is a stale
-pre-M5a binary (gitignored; every check builds its own) and `--help` is an unknown command —
-a docs note for M8.
+**Watch:** steady green — M5b and M5 closed with QA passes; verify.sh and the M2–M5 yardsticks
+recorded OK; no area failing repeatedly. Bookkeeping for M8: the root `./openemergence` is a stale
+gitignored binary and `--help` is an unknown command — a docs note there.
 
 **Rulings:**
 
@@ -57,16 +52,12 @@ a docs note for M8.
 - **CHECKS.md exists now (2026-12-19 review 2):** the tags ruling's "CHECKS.md does not exist yet"
   tail is moot — it holds 17 bullets and none asks for a tag/release/merge, so there is still
   nothing to retire.
-- **M5a builds the farm field (2026-12-19 review 2):** wiki/Map render verified the sim has no
-  field/plant/harvest today, and M5's rain-vs-dry comparison needs it — M5a's item text already
-  says "field crops ripen", so no plan edit; sessions read wiki/Map render before starting M5a.
-- **No plan edit this review (2026-12-19 review 3):** all 18 recorded checks pass and verify.sh was
-  re-run once → `verify: OK`; no failing or blocked item, ladder dependency order holds, and the
-  never-run plan checks (M2b/M2c/M3a archived, fix-sleep/M4a green, M5a's item check recorded in
-  MILESTONE-MET with QA verbatim exit 0) need no re-run. M5a is `- [x]` (loop archive a74c8b1);
-  next unchecked item is M5b.
-- **M5's remaining work is the stub's plant/harvest (2026-12-19 review 3):** wiki/Rain and field
-  verified the sim's plant/harvest actions and field are ready and the stub never plants — that
-  wiring is what makes checks/M5.sh's outcome-3 comparison (`--rain-at 0` harvests > dry)
-  possible; M5's item text and check already name it, so no plan edit, and M5b stays above it
-  because M5's item includes the Save/--load round trip.
+- **No plan edit this review (2026-12-19 review 4):** all 21 recorded checks pass (verify.sh and
+  the M2–M5 yardsticks recorded OK at the tail); nothing fails, blocks, or contradicts a `- [x]`,
+  and the ladder's dependency order holds. `replay` stays M6's milestone (wiring rulings above);
+  no tool item — the counted curl/python3/sleep runs are the closed M5a/M5b item checks' own
+  machinery and QA verbatim re-runs, tar = git-archive negative controls, and oe-probe/oe-mapshot/
+  checks/M*.sh do the jobs; no fix/re-verify/[ux] additions — the two unchecked `[ux]` plays gate
+  them. CHECKS.md now holds 21 bullets (the review-2 count is stale), all milestone-tagged, none
+  asking for a tag/release/merge; the weak M7a/[devops] gates stay noted with strengthening
+  deferred.
