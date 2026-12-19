@@ -93,7 +93,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   bars, what it carries, its current action and its last 10 decisions with the reason it gave; needs
   visibly change over time (after ≥1 game day a selected villager's bars differ from 20/80/100)
   (check: sh checks/M4.sh)
-- [ ] M5a Rain: `World.Rain()` god action, `--rain-at TICK` on `run`, a Rain button + `/api/rain`
+- [x] M5a Rain: `World.Rain()` god action, `--rain-at TICK` on `run`, a Rain button + `/api/rain`
   on the page, rain drawn on the map, and field crops ripen in 144 ticks while it rains vs 288 dry
   (`Rain*` unit tests)
   (check: go test ./internal/sim -run Rain -count=1 && go build -o /tmp/opencode/oe-m5a ./cmd/openemergence && (/tmp/opencode/oe-m5a serve --seed 1 --port 8906 >/tmp/opencode/oe-m5a.log 2>&1 & echo $! >/tmp/opencode/oe-m5a.pid) && sleep 2 && curl -sf -X POST http://localhost:8906/api/rain >/dev/null && curl -sf http://localhost:8906/api/state | python3 -c "import json,sys; assert json.load(sys.stdin)['rain']" && curl -sf http://localhost:8906/app.js | grep -qi rain && kill "$(cat /tmp/opencode/oe-m5a.pid)")
