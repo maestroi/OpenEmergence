@@ -1,8 +1,8 @@
 name: CI
 
-# Runs the repo's own gate on every push and pull request. Only steps that
-# pass on the tree today live here; steps for features a later milestone
-# delivers (e.g. the M8 replay steps) are added by the session that closes it.
+# Runs the repo's own gate on every push and pull request. Outcome 2 (M2) and
+# outcome 4's replay check (M6, GOAL.md "Done means") run headless here; steps
+# for later milestones are added by the session that closes them.
 on:
   push:
   pull_request:
@@ -32,3 +32,5 @@ jobs:
         run: ./verify.sh
       - name: Headless outcome 2 (M2 metrics, survival, determinism)
         run: sh checks/M2.sh
+      - name: Headless outcome 4 (M6 save replay)
+        run: sh checks/M6.sh

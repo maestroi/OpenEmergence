@@ -20,7 +20,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] | run [--seed N] --ticks T [--rain-at TICK] [--metrics FILE] [--save FILE]")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] | run [--seed N] --ticks T [--rain-at TICK] [--metrics FILE] [--save FILE] | replay FILE")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -31,6 +31,8 @@ func main() {
 		os.Exit(serve(os.Args[2:]))
 	case "run":
 		os.Exit(run(os.Args[2:]))
+	case "replay":
+		os.Exit(replay(os.Args[2:], os.Stdout))
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", os.Args[1])
 		os.Exit(2)

@@ -1,5 +1,5 @@
-M5 Rain and save controls — check: sh checks/M5.sh
+M6 Saves replay exactly — check: sh checks/M6.sh
 
-Real output (2026-12-19): "rain harvest 121 > dry harvest 107" / "PASS: outcome 3: --rain-at 0 run harvests more crops than the dry run" / "PASS: page: /api/rain sets rain, app.js draws it" / "PASS: save/--load: file written, path reported, world continues where it stopped" / "M5.sh: PASS (all checks)"
-Unit gate: go test ./internal/llm -run 'TestM5' -count=1 → ok (red first: "stub never planted: 0 plant actions over 800 ticks", "rain run harvested nothing").
-Survival re-check after the stub change: sh checks/M2.sh → "M2.sh: PASS (all checks)" (survivors 10, deterministic). ./verify.sh → verify: OK.
+Real output (2026-12-19): "PASS: save holds seed, every decision with its tick, god actions" / "PASS: replay: same state hash + 'replay ok'" / "PASS: tampered save: first differing tick reported, non-zero exit" / "M6.sh: PASS (all checks)" — exit 0 (replay hash == run hash d637285ec6d5d056).
+Unit gate: go test ./internal/sim -run M6 -count=1 && go test ./cmd/openemergence -run M6 -count=1 → ok (red first: "undefined: ReplaySave" / "undefined: replay").
+./verify.sh → "verify: OK"; sh checks/M2.sh and sh checks/M5.sh re-PASS after the Tick() change (rain harvest 121 > dry 107 unchanged).

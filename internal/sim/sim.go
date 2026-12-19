@@ -160,6 +160,7 @@ type World struct {
 	feed       []Event
 	decisions  []SaveDecision // every decision with its tick (GOAL.md L32)
 	godLog     []SaveGod      // every god action with its tick (GOAL.md L32)
+	hashes     []uint64       // StateHash after each tick (M6 replay diffs)
 	dayStats   []DayStat      // completed game days, in order
 	dayActions map[string]int // actions decided in the current day
 }

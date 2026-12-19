@@ -144,6 +144,9 @@ func (w *World) Tick() []Event {
 		w.dayStats = append(w.dayStats, w.daySnapshot(w.tick/DayTicks-1))
 		w.dayActions = make(map[string]int)
 	}
+	// M6: the per-tick state hash goes into the save, so a replay can report
+	// the first tick where the state differs (GOAL.md L12/L18).
+	w.hashes = append(w.hashes, w.StateHash())
 	return events
 }
 

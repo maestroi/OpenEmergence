@@ -64,6 +64,9 @@ type SaveVillager struct {
 // SaveDoc is the whole save file's shape. RNG records the seed the world's
 // RNG was built from — math/rand is deterministic from its seed, so the
 // seed is the state (the engine never draws from it after world creation).
+// Hashes carries the StateHash after each tick (M6): a replay compares the
+// world it rebuilds against them tick by tick and reports the first tick
+// where the state differs (GOAL.md L12/L18).
 type SaveDoc struct {
 	Seed      int64          `json:"seed"`
 	Tick      int            `json:"tick"`
@@ -75,6 +78,7 @@ type SaveDoc struct {
 	Villagers []SaveVillager `json:"villagers"`
 	Decisions []SaveDecision `json:"decisions"`
 	God       []SaveGod      `json:"god"`
+	Hashes    []uint64       `json:"hashes,omitempty"`
 }
 
 // Snapshot freezes the world into the save document.
@@ -109,6 +113,7 @@ func (w *World) Snapshot() SaveDoc {
 	}
 	doc.Decisions = append([]SaveDecision(nil), w.decisions...)
 	doc.God = append([]SaveGod(nil), w.godLog...)
+	doc.Hashes = append([]uint64(nil), w.hashes...)
 	return doc
 }
 
@@ -153,6 +158,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	}
 	w.decisions = append([]SaveDecision(nil), doc.Decisions...)
 	w.godLog = append([]SaveGod(nil), doc.God...)
+	w.hashes = append([]uint64(nil), doc.Hashes...)
 	w.dayActions = map[string]int{}
 	return w, nil
 }
