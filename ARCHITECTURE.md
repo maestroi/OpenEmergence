@@ -2,14 +2,14 @@
 One Go module `openemergence` (go.mod at root, stdlib-only server). This describes the shipped
 0.2.0 tree as it stands: every module below exists, and the interfaces and HTTP contracts here were
 checked against the code (internal/sim exports `NewWorld`/`Tick`/`Rain`/`StateHash`/`ReplaySave`/
-`DayStats`/`TerrainCounts`/`Memories`/`Relation`/`Friends`/`Rivals`/`SetMemory`/`Brain`/`Decision`/`DayStat`/
-`VillagerView`/`Memory` exactly
+`DayStats`/`TerrainCounts`/`Memories`/`Relation`/`Friends`/`Rivals`/`SetMemory`/`Brain`/`Plan`/`PlanStep`/
+`Planner`/`Classes`/`AskCounts`/`Decision`/`DayStat`/`VillagerView`/`Memory` exactly
 as listed).
 
 ## Modules (one job each)
-- `cmd/openemergence` — CLI `serve|run|replay`: flags (`--llm-parallel`/`--llm-timeout` on serve and run, M5), save/metrics JSON I/O (metrics carry `sources:{model,stub,fallback}` — GOAL outcome 5), HTTP server serving embedded `web/`; `background.go` holds `asyncBrain` (serve's backgrounded asks).
-- `internal/sim` — the world: map, villagers, needs, actions, tick loop, model events, state hash. Pure and deterministic; no network/file I/O.
-- `internal/llm` — `Brain` implementations: seeded stub, OpenAI-compatible HTTP client (requests send `response_format {"type":"json_object"}`, GOAL.md L46; only `content` is parsed; `Parallel` bounds how many requests are open at once — M5's `--llm-parallel`), fallback rule, and `SourceMark` (the feed's source mark, M5b).
+- `cmd/openemergence` — CLI `serve|run|replay`: flags (`--llm-parallel`/`--llm-timeout` on serve and run, M5), save/metrics JSON I/O (metrics carry `sources:{model,stub,fallback}` — GOAL outcome 5 — and from M1a `classes:{plan_step,routine,decision,fallback}` and `asks:{decision,plan,total,per_day}` — GOAL outcomes 1/2), HTTP server serving embedded `web/`; `background.go` holds `asyncBrain` (serve's backgrounded asks).
+- `internal/sim` — the world: map, villagers, needs, actions, tick loop, day plans (M1a), model events, state hash. Pure and deterministic; no network/file I/O.
+- `internal/llm` — `Brain` implementations: seeded stub, OpenAI-compatible HTTP client (requests send `response_format {"type":"json_object"}`, GOAL.md L46; only `content` is parsed; `Parallel` bounds how many requests are open at once — M5's `--llm-parallel`), fallback rule, `SourceMark` (the feed's source mark, M5b), and `Stub.Plan` (M1a: decide()'s priorities as a day plan — a goal and 3-6 steps).
 - `web/` — plain-JS page drawn with the vendored PixiJS v8 (`web/vendor/pixi.min.js` + MIT
   `LICENSE`, committed per GOAL.md's Constraint; PLAN.md's M1a ruling reinstates vendoring and
   retires goal 1's no-downloaded-library line). `web/app.js` builds a `PIXI.Application`, draws
@@ -43,6 +43,12 @@ type Brain interface{ Decide(v VillagerView) (Decision, error) } // sim calls on
 type AsyncBrain interface { Brain; Arrivals() []Arrival; Waiting(name string) bool } // M5: background asks — Decide returns pending (empty Decision), landed replies queue for the next tick to apply at the tick they arrive (GOAL "Model requests")
 type Arrival struct { Name string; Decision Decision } // one landed reply
 func (w *World) SourceCounts() map[string]int // M5: recorded decisions by source (model/stub/fallback — GOAL outcome 5's metrics)
+type PlanStep struct{ Action, Target, Why string } // M1a: one step of a day plan (GOAL "Day plan reply": action/target/why)
+type Plan struct { Goal string; Steps []PlanStep; Source string } // M1a: a day plan — a goal and 3-6 steps (GOAL "Day plan")
+type Planner interface { Brain; Plan(v VillagerView) (Plan, error) } // M1a: a Brain that answers day plans; non-Planners keep goal 2's single-decision path
+func (w *World) Plan(i int) (Plan, int) // M1a: villager i's plan + the index of the step being run (-1 when none)
+func (w *World) Classes() map[string]int // M1a: run totals of plan_step/routine/decision/fallback (GOAL outcome 2)
+func (w *World) AskCounts() map[string]int // M1a: ask totals decision/plan (GOAL outcome 1)
 // VillagerView.Memories (M4a) carries the 8 newest memories plus every
 // memory about the villagers next to it; World.Memories(i) lists one
 // villager's memories newest first (≤20, oldest dropped first).
@@ -67,6 +73,27 @@ func (w *World) SourceCounts() map[string]int // M5: recorded decisions by sourc
 // food in hand; seed 1 @10000 ends 10/10. Every Brain marks its decisions
 // Source ("stub"/"model"/"fallback") and the save's decisions carry it.
 ```
+
+**Day plans (M1a, GOAL "Day plan").** The engine holds each villager's plan:
+`askMany` runs the plan's current step — one recorded decision, one ask slot —
+instead of asking for a fresh decision; a refused step is skipped and noted in
+the feed (`Name: skipped <action> (refused by the engine)`), and the chain ends
+on a refusal, as in goal 2. A finished plan is cleared and the ask ends there:
+a replay hands the recorded decisions to the engine one ask at a time, so a
+finished plan that chained into a new one inside the same ask would record more
+decisions than the replay consumes (seen as `tick N differs`; M6 replay parity
+pins it). A villager with no plan asks a `Planner`; the plan ask is free (no
+recorded decision, no slot), and an invalid plan (not 3-6 steps of allowed
+actions, GOAL "Day plan reply") triggers a decision instead. Re-plan clears
+keep a plan from carrying a villager past its own need: 06:00/22:00, spawn,
+hunger/energy crossings, a walk's arrival, a new adjacency (both villagers),
+and a need that outlives its action. Night plans are sleeps, so evening
+meetings leave sleepers asleep until the 06:00 re-plan. `Stub.Plan` mirrors
+`decide()`'s priorities (eat/sleep first, gather when food is low, farm when
+the field is ready, visit a friend) padded with local steps, patrol last.
+Metrics gain `classes:{plan_step,routine,decision,fallback}` (all four keys
+always present) and `asks:{decision,plan,total,per_day}` (`per_day` = total /
+game days); the feed's plan asks render `Name plans: <goal> (mark)`.
 
 `GET /api/state` JSON (cmd): `{seed, tick, day, time, rain, tiles[4096], bushes[{x,y,berries}], field[{x,y,ripe}], villagers[{id, name, x, y, hunger, energy, health, carry, action, last}], feed[]}` — `bushes` added by M3b so the page can draw berry bushes on the map (sim already exposed `Bushes()`; GOAL.md L6/L25). M5a added `field` (the 16 farm field tiles with ripeness, GOAL.md L25 — the page's existing `s.field` branch could never fire before; sim's field + `World.Rain()`/`IsRaining()` back it, GOAL.md L9) and made `rain` real (`stateOf` sets it from `IsRaining()`; `POST /api/rain` fires the god action under the world mutex). M4a reshaped two entries: `feed[]` is now strings `Name: action (reason)` (GOAL.md L7's "Mira: gather berries (hungry)" lines, the same shape the headless `run` prints — the item check requires `(`/`)` inside every entry, which object entries cannot satisfy), and `last[]` is populated from the sim's new per-villager `Recent(i)` history (`{tick, action, target, say, reason}`, capped at 10, GOAL.md L8) instead of being always empty. M4a added, per villager, `memories[]` — `{tick, kind, text}` newest-first, ≤20, oldest dropped first (GOAL.md L9's "memories (newest first)" and the PLAN contract) — recorded by the engine at meals, meetings, speech, empty-bush finds (with the tile), rain starting, food received (the give action wires it in M4c), last berries taken from a bush walked to and witnessed deaths; the selected villager's panel (`renderSel`) shows them and the model's user message lists them (llm). M4b added, per villager, `relations[]` — `{name, score, kind}` where kind is `friend` (score ≥30) or `rival` (score ≤−30) (GOAL.md L9's "friends and rivals with their scores" and the PLAN contract; sim's `Friends`/`Rivals` behind it) — and the model's user message lists the scores of the adjacent villagers (`VillagerView.AdjacentRelations`, GOAL.md "Relationships"). M4 landed the save-contract keys `checks/M4.sh` asserts: the save document now covers `memories`, `relations` and `decisions[].source` (below); `StateHash` coverage of memories/relations and the replay/`--load` continuity stay M6's yardstick work. M5b (GOAL.md L10) added, per villager, `thinking` — true while a model reply is in flight, from cmd's `askTracker`/`trackedBrain` wrapping the HTTP brain in `serve` (the panel's `renderSel` says `thinking…` for it) — and every `feed[]` entry now ends with its source mark `(model)`/`(stub)`/`(fallback: timeout)` (`llm.SourceMark` over the sim `Event.Source` that `askMany` records). Requests send `response_format {"type":"json_object"}` (GOAL.md L46's measured Qwen-35B behaviour; the fields live in the system message), only `content` is parsed, and a prose reply triggers the fallback. M5 closed the live gap: `serve` wraps the HTTP brain in cmd's `asyncBrain` (`background.go`) — asks run in goroutines bounded by the llm client's `--llm-parallel` gate, `--llm-timeout` (default 30s) decides when a reply counts as failed, landed replies apply at the tick they arrive (sim `AsyncBrain`), the clock keeps its 2 ticks/s while a model thinks and `/api/state` is reachable mid-request (`thinking…` is live, GOAL outcome 5); headless `run` still waits for each reply (GOAL.md L12).
 
