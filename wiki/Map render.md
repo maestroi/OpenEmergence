@@ -20,11 +20,12 @@ M3b: the page draws the world — the 64×64 map and the named villagers — fro
   16 berry circles, map blit, 10 names. The static map is cached on an
   offscreen canvas, redrawn only when the tick changes; villager positions
   lerp between polls (rAF, 450ms); the page polls every 500ms.
-- **verified (repo grep)**: the sim has **no farm field** — no field, plant
-  or harvest code exists in `internal/sim` (only the action *names*). The
-  page's field branch reads `s.field`, which the state never emits, so no
-  field is drawn today. M2c's checkmark claimed a ripening field the code
-  never had; the field is needed for M5's rain-vs-dry comparison.
+- **ruled out → superseded (M5a, 2026-12-19)**: at M3b time the sim had **no
+  farm field** (no field/plant/harvest code) and the page's `s.field` branch
+  drew nothing. M5a built the field in the sim (16 tiles, `FieldTile`,
+  plant/harvest) and `/api/state` now emits `field`, so the branch fires —
+  see [[Rain and field]]. M2c's old checkmark still claimed a ripening field
+  the code never had at the time.
 - **note**: a stale `oe-m3b serve --port 8904` from the rejected 10:44
   attempt (pid 3876050, exe deleted) squatted the item check's port and
   served the old app.js — the first verbatim run failed at `grep Graphics`;
