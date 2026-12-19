@@ -118,7 +118,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   <700-CSS-pixel layout — map fills the width at top, one row of Pause/Play + speed + Rain + Save
   under it, then the selected villager, then the event feed; no zooming or sideways scrolling; every
   button ≥44 CSS px; at 1280×800 the desktop layout is unchanged (check: go build -o /tmp/opencode/oe-m2a ./cmd/openemergence && grep -q "viewport" web/index.html && printf '%s\n' "node -e 'const {chromium}=require(\"/tmp/opencode/uitest/node_modules/playwright-core\");(async()=>{const b=await chromium.launch({executablePath:\"/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome\",args:[\"--no-sandbox\"]});const p=await b.newPage({viewport:{width:390,height:844}});await p.goto(process.env.OE_PROBE_URL+\"/\");const r=await p.evaluate(()=>({sw:document.documentElement.scrollWidth,iw:window.innerWidth,btn:[...document.querySelectorAll(\"button\")].every(x=>x.getBoundingClientRect().height>=44)}));await b.close();if(!(r.sw<=r.iw&&r.btn))process.exit(1)})()'" >/tmp/opencode/oe-m2a.sh && tools/oe-probe /tmp/opencode/oe-m2a serve --seed 1 --port 8904 -- /tmp/opencode/oe-m2a.sh)
-- [ ] M2 Phone layout works — completes M2: at 390×844 the whole map is visible with no horizontal
+- [x] M2 Phone layout works — completes M2: at 390×844 the whole map is visible with no horizontal
   scroll and names readable; tapping a villager (within one tile) selects it and tapping empty ground
   clears the selection; at 1280×800 the desktop layout shows. Root cause already known (wiki
   [[Phone layout]], NOTES): the canvas `resizeTo: window` spans the full viewport, so checks/M2.sh's
