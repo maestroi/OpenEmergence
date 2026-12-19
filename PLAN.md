@@ -98,7 +98,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   same-origin `/app.js` — neither served file contains `http`, no `web/vendor/`, no bundler, no
   Node toolchain at runtime; the page still draws map + villager dots from `/api/state`
   (check: go build -o /tmp/opencode/oe-m3a1 ./cmd/openemergence && printf 'curl -sf "$OE_PROBE_URL/" | grep -qi "<canvas"\ncurl -sf "$OE_PROBE_URL/" | grep -q "app.js"\ncurl -sf "$OE_PROBE_URL/app.js" | grep -q "getContext"\ncurl -sf "$OE_PROBE_URL/app.js" | grep -q "api/state"\n! curl -sf "$OE_PROBE_URL/" | grep -q "http"\n! curl -sf "$OE_PROBE_URL/app.js" | grep -q "http"\n' >/tmp/opencode/oe-m3a1.sh && tools/oe-probe /tmp/opencode/oe-m3a1 serve --seed 1 --port 8903 -- /tmp/opencode/oe-m3a1.sh && go test ./cmd/openemergence -run TestIndexServedAtRoot -count=1)
-- [ ] M3a A living world behind `GET /api/state`: `serve` in `cmd/openemergence/main.go` steps the
+- [x] M3a A living world behind `GET /api/state`: `serve` in `cmd/openemergence/main.go` steps the
   world itself (2 ticks/s, the contract above — today the world is frozen while served) so the
   endpoint's full JSON — seed, tick, tiles[4096], villagers (id, name, x, y, hunger, energy,
   health, carry, action, last), feed[] — advances with no client action, and the embedded page's
