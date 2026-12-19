@@ -1,4 +1,5 @@
-fix: phone layout keeps the map inside the viewport on a real phone — check verbatim (PLAN L153):
-(./openemergence serve --port 8979 … chrome-headless-shell --remote-debugging-port=9226 … Emulation.setDeviceMetricsOverride {width:390,height:844,deviceScaleFactor:2,mobile:true} → Page.navigate → scrollWidth<=clientWidth)
-check rc=0 (2026-12-19, after `go build -o openemergence ./cmd/openemergence`; red rc=1 before the fix)
-CDP measure after fix: docSW 390, mapwrap 390, canvas 390 CSS px (780 backing @dpr 2); TestFixPhoneMapFitsPageWidth red-before/green-after; ./verify.sh → "verify: OK"
+regression [done-gate] — 5 checks pass:
+$ openloop gate 'M1 yardstick script' 'plan [checks] The yardstick before the work: write `checks/M1.sh`' 'plan M8 CI, Docker and docs — completes M8: `ci.yml` gains the he' 'plan [checks] The yardstick before the work: rewrite `checks/M1.s' 'plan [devops] Delivery plumbing 1/3 — CI on push + pull_request: '
+gate: every acceptance check passes   (rc 0; was 5 FAIL — M8.sh revived, ci.yml layout changed, 1 retirement; NOTES.md)
+$ ./verify.sh
+verify: OK
