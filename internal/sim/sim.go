@@ -158,22 +158,25 @@ type DayStat struct {
 }
 
 type World struct {
-	seed       int64
-	tick       int
-	tiles      []int
-	bushAt     map[int]int // tile index -> bush index
-	villagers  []Villager
-	bushes     []Bush
-	field      []FieldTile // the 16 farm field tiles (GOAL.md L25)
-	rainUntil  int         // last tick on which it rains; 0 = never/dry
-	rng        *rand.Rand
-	brain      Brain
-	feed       []Event
-	decisions  []SaveDecision // every decision with its tick (GOAL.md L32)
-	godLog     []SaveGod      // every god action with its tick (GOAL.md L32)
-	hashes     []uint64       // StateHash after each tick (M6 replay diffs)
-	dayStats   []DayStat      // completed game days, in order
-	dayActions map[string]int // actions decided in the current day
+	seed          int64
+	tick          int
+	tiles         []int
+	river         []riverRow   // the river's band rows, edge to opposite edge
+	riverVertical bool         // true: rows span x; false: columns span y
+	fordAt        map[int]bool // ford tiles (grass across the river)
+	bushAt        map[int]int  // tile index -> bush index
+	villagers     []Villager
+	bushes        []Bush
+	field         []FieldTile // the 16 farm field tiles (GOAL.md L25)
+	rainUntil     int         // last tick on which it rains; 0 = never/dry
+	rng           *rand.Rand
+	brain         Brain
+	feed          []Event
+	decisions     []SaveDecision // every decision with its tick (GOAL.md L32)
+	godLog        []SaveGod      // every god action with its tick (GOAL.md L32)
+	hashes        []uint64       // StateHash after each tick (M6 replay diffs)
+	dayStats      []DayStat      // completed game days, in order
+	dayActions    map[string]int // actions decided in the current day
 }
 
 var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
@@ -194,22 +197,18 @@ func personalityFor(seed int64, name string) string {
 	return traits[h.Sum64()%uint64(len(traits))]
 }
 
-// NewWorld builds a seeded 64x64 map with 20 berry bushes and 10 named
-// villagers at GOAL.md L25's start: hunger 20, energy 80, health 100,
-// 3 berries.
+// NewWorld builds a seeded 64x64 map with GOAL.md "Terrain"'s landscape
+// (lakes, the river, forests), 20 berry bushes on grass next to a forest and
+// 10 named villagers starting near the middle on grass at GOAL.md L25's
+// start: hunger 20, energy 80, health 100, 3 berries.
 func NewWorld(seed int64) *World {
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), bushAt: map[int]int{}, dayActions: map[string]int{}}
-	for i := range w.tiles {
-		switch r := rng.Intn(100); {
-		case r < 8:
-			w.tiles[i] = Tree
-		case r < 12:
-			w.tiles[i] = Water
-		default:
-			w.tiles[i] = Grass
-		}
-	}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}}
+	// The landscape first (terrain.go); the field carve below then keeps the
+	// 16 field tiles grass, and features never enter the field's margin.
+	w.generateRiver()
+	w.generateLakes()
+	w.generateForests()
 	// Carve the 16-tile farm field (GOAL.md L25) out of the terrain: a fixed
 	// 4x4 block near the centre, always grass so villagers can reach it.
 	for fy := 0; fy < FieldSize; fy++ {
@@ -218,22 +217,43 @@ func NewWorld(seed int64) *World {
 			w.field = append(w.field, FieldTile{X: FieldX0 + fx, Y: FieldY0 + fy})
 		}
 	}
-	for len(w.bushes) < BushCount {
-		x, y := rng.Intn(MapSize), rng.Intn(MapSize)
-		i := y*MapSize + x
-		if w.tiles[i] != Grass || w.isField(i) {
-			continue
+	// The 20 berry bushes stand on grass next to a forest (GOAL.md L29), so
+	// the forests grow until that many candidates exist, then 20 are drawn.
+	w.growForestsForBushes(BushCount + 4)
+	cands := w.bushCandidates()
+	w.rng.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
+	for _, i := range cands {
+		if len(w.bushes) >= BushCount {
+			break
 		}
 		w.bushAt[i] = len(w.bushes)
-		w.bushes = append(w.bushes, Bush{X: x, Y: y, Berries: BushCapacity})
+		w.bushes = append(w.bushes, Bush{X: i % MapSize, Y: i / MapSize, Berries: BushCapacity})
 	}
-	for i, name := range names {
-		x, y := rng.Intn(MapSize), rng.Intn(MapSize)
-		for j := y*MapSize + x; w.tiles[j] != Grass || w.isBush(j); j = y*MapSize + x {
-			x, y = rng.Intn(MapSize), rng.Intn(MapSize)
+	// Villager starts: near the middle on grass (GOAL.md L29: the field and
+	// the starts are near the middle), distinct, off the field and bushes.
+	c := MapSize / 2
+	var starts []int
+	for y := c - 8; y <= c+8; y++ {
+		for x := c - 8; x <= c+8; x++ {
+			i := y*MapSize + x
+			if w.tiles[i] != Grass || w.isField(i) || w.isBush(i) {
+				continue
+			}
+			starts = append(starts, i)
 		}
+	}
+	if len(starts) < len(names) { // defensive: widen to the whole map
+		for i, tl := range w.tiles {
+			if tl == Grass && !w.isField(i) && !w.isBush(i) {
+				starts = append(starts, i)
+			}
+		}
+	}
+	w.rng.Shuffle(len(starts), func(i, j int) { starts[i], starts[j] = starts[j], starts[i] })
+	for i, name := range names {
+		j := starts[i]
 		w.villagers = append(w.villagers, Villager{
-			ID: i, Name: name, Personality: personalityFor(seed, name), X: x, Y: y,
+			ID: i, Name: name, Personality: personalityFor(seed, name), X: j % MapSize, Y: j / MapSize,
 			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle",
 		})
 	}

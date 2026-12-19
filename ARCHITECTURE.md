@@ -2,7 +2,7 @@
 One Go module `openemergence` (go.mod at root, stdlib-only server). This describes the shipped
 0.1.0 tree as it stands: every module below exists, and the interfaces and HTTP contracts here were
 checked against the code (internal/sim exports `NewWorld`/`Tick`/`Rain`/`StateHash`/`ReplaySave`/
-`DayStats`/`Brain`/`Decision`/`DayStat`/`VillagerView` exactly as listed).
+`DayStats`/`TerrainCounts`/`Brain`/`Decision`/`DayStat`/`VillagerView` exactly as listed).
 
 ## Modules (one job each)
 - `cmd/openemergence` — CLI `serve|run|replay`: flags, save/metrics JSON I/O, HTTP server serving embedded `web/`.
@@ -28,6 +28,7 @@ func (w *World) Rain()           // god action at current tick
 func (w *World) StateHash() uint64
 func ReplaySave(doc SaveDoc) ReplayResult // M6: rebuild from seed+decisions+god, per-tick hash diff (pure)
 func (w *World) DayStats() []DayStat // per-game-day metrics rows (GOAL L16)
+func (w *World) TerrainCounts() map[string]int // tile-kind counts for run --metrics (GOAL outcome 3, M3)
 type Decision struct{ Action, Target, Say, Reason string }
 type DayStat struct{ Day, Population, Food int; Actions map[string]int } // metrics row per game day
 type Brain interface{ Decide(v VillagerView) (Decision, error) } // sim calls only at events

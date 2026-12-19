@@ -91,7 +91,7 @@ func run(args []string) int {
 		}
 	}
 	if *metricsPath != "" {
-		if err := writeMetrics(*metricsPath, w.DayStats()); err != nil {
+		if err := writeMetrics(*metricsPath, w.DayStats(), w.TerrainCounts()); err != nil {
 			fmt.Fprintf(os.Stderr, "metrics: %v\n", err)
 			return 1
 		}
