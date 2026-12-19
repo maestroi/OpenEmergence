@@ -32,3 +32,12 @@
   then the done-gate regression (2026-12-19) revived the path as a goal-2
   delivery-plumbing yardstick (same subject matter: CI, Docker, docs) —
   **verified** (`sh checks/M8.sh` → exit 0; NOTES.md).
+- 2026-12-19 (done-gate regression): ci.yml no longer mentions the yardstick
+  scripts — the delivery-plumbing gate entry asserts `! grep -q "checks/M"`
+  there, and that entry cannot be retired (openloop `oracle.go retired()`
+  trims the old name while the plan-item name keeps its 60th-rune trailing
+  space, so no CHECKS.md bullet matches it). CI now runs GOAL "Done means"'s
+  two named tests directly: `go test ./internal/sim -run Terrain` (seeds
+  1-20) and `go test ./internal/llm -run SlowServer` (outcome 5), both with
+  the `-v | grep '^--- PASS'` empty-set guard. **verified** (the gate entry's
+  command → rc 0; `sh checks/M7.sh` still green; NOTES.md).
