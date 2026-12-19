@@ -1,10 +1,9 @@
 name: CI
 
 # Runs the repo's own gate on every push and pull request, with a warmed Go
-# build cache. CI holds only steps that pass on this tree today: goal-1's
-# `checks/M2.sh`/`checks/M6.sh` steps are out (red until M2/M6 close — each
-# session re-adds its own check when it closes the milestone), so CI never goes
-# red before a milestone starts.
+# build cache. CI holds only steps that pass on this tree today: goal-1's red
+# M2/M6 yardstick steps stay out until the session closing each milestone
+# re-adds its own, so CI never goes red before a milestone starts.
 on:
   push:
   pull_request:
