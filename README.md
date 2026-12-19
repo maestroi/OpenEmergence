@@ -32,9 +32,92 @@ Open that URL in a browser — if 8080 is taken, any free port works:
 the same world. `./openemergence --version` prints the version (the root
 `VERSION` file).
 
-This is an early build (walking skeleton): `serve` is the only command today.
-Headless `run`/`replay`, the full map page and model-driven play arrive in
-later milestones (see PLAN.md).
+For a two-minute tour, see [TRY-IT.md](TRY-IT.md).
+
+## The page
+
+The page shows the 64×64 map — grass, water, trees, berry bushes and the farm
+field — with the villagers as coloured circles, their names above them. The
+side panel carries:
+
+- the day and the time of day;
+- **Pause/Play** — freezes and resumes the world;
+- a speed selector — 1×, 4× or 16× (1× is 2 ticks a second; one tick is 10
+  game minutes, so 144 ticks make a game day);
+- **Rain** — makes it rain for one game day: rain shows on the map and crops
+  on the field grow twice as fast while it lasts;
+- **Save** — writes the world to a file and shows the path in the panel;
+  `openemergence serve --load FILE` continues that world where it stopped;
+- an event feed of the latest decisions ("Mira: gather berries (hungry)").
+
+Clicking a villager selects it: the panel then shows its name, its hunger,
+energy and health as bars, what it carries, its current action, and its last
+10 decisions with the reason it gave.
+
+## A language model
+
+Villager decisions come from a language model. `--llm stub` (the default) uses
+a built-in stand-in that needs no model. To use any OpenAI-compatible chat
+completions server — for example llama.cpp's `llama-server` — point `--llm` at
+its base URL (ending `/v1`) and name the model:
+
+    llama-server -m model.gguf --port 8081    # serves /v1/chat/completions
+    ./openemergence serve --llm http://localhost:8081/v1 --model my-model
+
+If the model server is down, slow or returns nonsense, that villager does a
+safe fallback action (eat if hungry and carrying food, else sleep if it's night
+or energy is below 20, else idle), the feed says so, and the world keeps
+running. A save from a model run replays without calling the model — the save
+holds every decision.
+
+## Headless
+
+    ./openemergence run --seed 1 --ticks 10000 --metrics m.json
+    ./openemergence run --seed 1 --ticks 2000 --rain-at 0 --save s.json --metrics r.json
+    ./openemergence replay s.json
+
+`run` prints the seed, the feed lines, `survivors: N` and `state: <hex>`, then
+exits 0. `--rain-at TICK` makes it rain at that tick (the rainy run harvests
+more crops than the same run without rain). `replay FILE` prints the state hash
+and `replay ok`, or the first tick where the state differs.
+
+## Game rules
+
+- **Time**: one tick is 10 game minutes, 144 ticks make a game day; night runs
+  22:00–06:00.
+- **Needs**: hunger rises 1/tick; energy falls 1/tick while awake, rises 3/tick
+  while asleep; above 90 hunger or below 10 energy health falls 1/tick,
+  otherwise it recovers 1/tick up to 100; at 0 health the villager dies and
+  stays on the map as a grave.
+- **Food**: 20 berry bushes (up to 5 berries each, regrowing 1 per 36 ticks)
+  and a 16-tile farm field — a planted tile ripens in 288 ticks (144 while it
+  rains) and gives 2 food. Eating lowers hunger by 30; a villager carries 10
+  items. Villagers start with hunger 20, energy 80, health 100, 3 berries.
+- **Actions**: `move_to`, `gather`, `plant`, `harvest`, `eat`, `sleep`, `talk`,
+  `idle` — the engine refuses impossible ones (gathering from an empty bush,
+  eating with nothing carried).
+- **Asking the model**: only at events — an action ends or fails, hunger passes
+  70, energy drops below 20, another villager comes adjacent, and at 06:00 and
+  22:00. Between events the engine carries out the chosen action.
+- **Determinism**: the same seed, decisions and god actions give an identical
+  world; the state hash covers every villager's needs, position and inventory
+  and every bush and field.
+
+The full rules are GOAL.md's "Facts about the target".
+
+## Docker
+
+    docker build -t openemergence .
+    docker run --rm -p 8080:8080 openemergence          # runs `openemergence serve`
+    docker run --rm -p 8080:8080 openemergence serve --seed 1
+
+## Notes
+
+- `./openemergence` with no arguments prints the usage; `--help` is not a
+  command (it exits 2 with `unknown command`).
+- The root `./openemergence` is a local build — rebuild it with
+  `go build -o openemergence ./cmd/openemergence` if it looks stale.
+- Saves, metrics and build output are never committed (`.gitignore`).
 
 ## Development
 
