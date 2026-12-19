@@ -67,6 +67,14 @@ type villagerJSON struct {
 	Last   []any  `json:"last"`
 }
 
+// bushJSON is one berry bush's position and berries (GOAL.md L25), so the
+// page can draw bushes on the map (M3b).
+type bushJSON struct {
+	X       int `json:"x"`
+	Y       int `json:"y"`
+	Berries int `json:"berries"`
+}
+
 type feedJSON struct {
 	Tick     int    `json:"tick"`
 	Villager string `json:"villager"`
@@ -81,6 +89,7 @@ type stateJSON struct {
 	Time      string         `json:"time"`
 	Rain      bool           `json:"rain"`
 	Tiles     []int          `json:"tiles"`
+	Bushes    []bushJSON     `json:"bushes"`
 	Villagers []villagerJSON `json:"villagers"`
 	Feed      []feedJSON     `json:"feed"`
 }
@@ -95,6 +104,9 @@ func stateOf(w *sim.World) stateJSON {
 		Time:  fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
 		Tiles: w.Tiles(),
 		Feed:  []feedJSON{},
+	}
+	for _, b := range w.Bushes() {
+		st.Bushes = append(st.Bushes, bushJSON{X: b.X, Y: b.Y, Berries: b.Berries})
 	}
 	for _, v := range w.Villagers() {
 		st.Villagers = append(st.Villagers, villagerJSON{

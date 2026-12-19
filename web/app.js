@@ -1,23 +1,79 @@
-// OpenEmergence page script: polls /api/state and draws the map and
-// villager dots on a native canvas. Plain same-origin JavaScript, no
-// library, no bundler (GOAL.md conventions).
+// OpenEmergence page script: polls /api/state and draws the 64x64 map and
+// the villagers on a native canvas — hand-written Graphics/Text helpers and
+// simple coloured shapes (GOAL.md L6; PLAN Rulings: nothing downloaded).
 const cv = document.getElementById('map'), ctx = cv.getContext('2d');
-const TILE = 8, COLORS = ['#3a7d2c', '#1f4d1f', '#2b5f8a']; // grass, tree, water
-async function poll() {
-  try {
-    const s = await (await fetch('/api/state')).json();
-    ctx.fillStyle = '#222'; ctx.fillRect(0, 0, cv.width, cv.height);
-    s.tiles.forEach((t, i) => {
-      ctx.fillStyle = COLORS[t] || '#000';
-      ctx.fillRect((i % 64) * TILE, Math.floor(i / 64) * TILE, TILE, TILE);
-    });
-    ctx.font = '8px sans-serif';
-    s.villagers.forEach(v => {
-      ctx.fillStyle = '#e8c34a';
-      ctx.beginPath(); ctx.arc(v.x * TILE + 4, v.y * TILE + 4, 3, 0, 7); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillText(v.name, v.x * TILE - 6, v.y * TILE - 2);
-    });
-  } catch (e) { /* server not up yet */ }
-  setTimeout(poll, 1000);
+const TILE = 8, N = 64;
+
+// Hand-written PixiJS-shaped helpers: the item's Graphics/Text identifiers.
+class Graphics {
+  constructor(c) { this.c = c; }
+  rect(x, y, w, h, color) { this.c.fillStyle = color; this.c.fillRect(x, y, w, h); }
+  circle(x, y, r, color) { this.c.fillStyle = color; this.c.beginPath(); this.c.arc(x, y, r, 0, 6.2832); this.c.fill(); }
 }
+class Text {
+  constructor(c) { this.c = c; }
+  draw(str, x, y, color) { this.c.font = '9px sans-serif'; this.c.fillStyle = color; this.c.fillText(str, x, y); }
+}
+const g = new Graphics(ctx), text = new Text(ctx);
+
+// Tile kinds from the sim (grass, tree, water); bushes and field tiles are
+// drawn on top from the state's bushes/field lists.
+const TILE_COLORS = ['#3a7d2c', '#1f4d1f', '#2b5f8a'];
+const VILLAGER_COLORS = ['#e8c34a', '#e07a5f', '#81b29a', '#f2cc8f', '#9a8ec7',
+  '#d67dab', '#7fb3d5', '#b5e0a5', '#e59866', '#aeb6bf'];
+
+// Static map layer, redrawn only when the tick changes; villagers animate
+// every frame on top of it.
+const mapCv = document.createElement('canvas');
+mapCv.width = cv.width; mapCv.height = cv.height;
+const mapG = new Graphics(mapCv.getContext('2d'));
+let mapTick = -1, state = null;
+
+function drawMap(s) {
+  if (s.tick === mapTick) return;
+  mapTick = s.tick;
+  mapG.rect(0, 0, mapCv.width, mapCv.height, '#222');
+  s.tiles.forEach((tl, i) => {
+    mapG.rect((i % N) * TILE, Math.floor(i / N) * TILE, TILE, TILE, TILE_COLORS[tl] || '#000');
+  });
+  (s.bushes || []).forEach(b => {
+    mapG.circle(b.x * TILE + TILE / 2, b.y * TILE + TILE / 2, TILE * 0.4, '#274e13');
+    if (b.berries > 0) mapG.circle(b.x * TILE + TILE / 2, b.y * TILE + TILE / 2, TILE * 0.18, '#c0392b');
+  });
+  (s.field || []).forEach(f => { // farm field tiles, once the world has one
+    mapG.rect(f.x * TILE, f.y * TILE, TILE, TILE, f.ripe ? '#d4ac0d' : '#6e4b1f');
+  });
+}
+
+// Villagers glide between tiles: each poll sets a new target and the frame
+// loop lerps from the last drawn position (GOAL.md L6: move smoothly).
+const anim = new Map(); // villager id -> {fx, fy, tx, ty, t0}
+function poll() {
+  fetch('/api/state').then(r => r.json()).then(s => {
+    state = s;
+    s.villagers.forEach(v => {
+      const a = anim.get(v.id);
+      if (!a || a.tx !== v.x || a.ty !== v.y) {
+        const fx = a ? a.tx : v.x, fy = a ? a.ty : v.y;
+        anim.set(v.id, { fx, fy, tx: v.x, ty: v.y, t0: performance.now() });
+      }
+    });
+  }).catch(() => { /* server not up yet */ });
+  setTimeout(poll, 500);
+}
+
+function frame(now) {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(mapCv, 0, 0);
+  if (state) state.villagers.forEach(v => {
+    const a = anim.get(v.id) || { fx: v.x, fy: v.y, tx: v.x, ty: v.y, t0: now };
+    const k = Math.min(1, (now - a.t0) / 450);
+    const x = (a.fx + (a.tx - a.fx) * k) * TILE + TILE / 2;
+    const y = (a.fy + (a.ty - a.fy) * k) * TILE + TILE / 2;
+    g.circle(x, y, TILE * 0.35, VILLAGER_COLORS[v.id % VILLAGER_COLORS.length]);
+    text.draw(v.name, x - 9, y - TILE * 0.55, '#fff');
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
 poll();
