@@ -1,28 +1,27 @@
 # DIRECTION — OpenEmergence
 
-**Focus:** the [ux] Model-driven play (top unchecked item): a blind tester runs the product against
-a local fake OpenAI-compatible server and then a dead one — villagers act on the model's replies
-with the reasons in the feed/panel, the fallback takes over, the world never stops — and reports.
-The play is the check; the next command-proven milestone is M8, `sh checks/M8.sh` (red today only
-on the missing Dockerfile — its ci.yml/release.yml parse and --version parts already pass).
+**Focus:** nothing left to build — the goal is met and `DONE` holds the evidence
+(`./verify.sh` → `verify: OK`; 25 loop-recorded checks green; GOAL outcomes 1–5 and
+done-means all proven). If the loop ever reopens the plan, the first due work is the
+[devops] weak-gate strengthening (docs-coverage assertion beside `sh checks/M8.sh`).
 
-**Parked:** M8/[devops]/M9 build work until the play closes (ladder order; the play may surface
-docs gaps M8 should cover). No fix:/re-verify: items while the [ux] play is unchecked; the
-[devops] weak-gate strengthening stays deferred. The M7-1219 polish gaps (tight villager click
-hit-area, no rain-remaining indicator) wait for M9's play.
+**Parked:** the M9 play's four ranked polish gaps (spawn name-label overlap, checkerboard
+empty-bar cells, dead margins at 1280×800, `--help` exiting 2 instead of printing usage):
+polish, not GOAL criteria, no fix item filed — do not start them unless a person asks.
+Tagging `v0.1.0` and publishing the release stay human acts (tag suggested in NOTES.md).
 
-**Watch:** M7's rough patch closed — two failed attempts, a retracted false `[x]` claim, the
-unpassable `survivors: 10` check rewritten per ruling, then a clean QA PASS; verify: OK, no area
-failing repeatedly. Bookkeeping: root `./openemergence` is a stale gitignored binary (rebuild
-before use) and `--help` is an unknown command — M8 docs notes.
+**Watch:** no area failing repeatedly: verify OK, all 25 recorded checks green, two
+QA-PASS plays (one over real headless Chromium via CDP). Bookkeeping: root
+`./openemergence` is a stale gitignored binary (rebuild before use); port 8080 is the
+OpenLoop harness (use 8901+).
 
 **Rulings:**
 
 - **Tags, releases, merges are human acts** and wait for this goal to be met. Every such ask is
   rewritten to a local proof: the release workflow exists and parses, a local build prints the
   manifest's version, the CHANGELOG has the section. No check pushes a tag, merges a PR or publishes
-  a release. ACCEPTANCE M8 already says "checked locally only (no push)"; CHECKS.md does not exist
-  yet, so there is no old check to retire.
+  a release. ACCEPTANCE M8 already says "checked locally only (no push)"; CHECKS.md exists and holds
+  no tag/release/merge check, so there is nothing to retire.
 - **"The manifest's version" is the root `VERSION` file** (0.1.0), the single source for
   `--version`, the release workflow, the Dockerfile and the CHANGELOG section.
 - **No GUI/headless browser exists on this machine.** Page milestones are proven by headless proxies
@@ -48,9 +47,6 @@ before use) and `--help` is an unknown command — M8 docs notes.
   strengthening `- [ ] fix:` items are deferred: none may be added while the two unchecked `[ux]`
   plays exist — finish those first. (The earlier "no weak-check strengthening needed" ruling is
   superseded by this one.)
-- **checks/M8.sh red by design (2026-12-19):** its Dockerfile assertion fails (no Dockerfile yet);
-  the ci.yml/release.yml parse and `--version` parts pass. The M8 item is the equivalent unchecked
-  line, so no fix item; the [ux] play stays above it per the ladder.
 - **A real headless Chromium over CDP exists (2026-12-19):** the M7-1219 play used it, so the [ux]
   testers take that real path; the headless proxies remain the milestone-check proofs (the browser
   ruling's fallback clause).
@@ -60,3 +56,9 @@ before use) and `--help` is an unknown command — M8 docs notes.
 - **No new tool item (2026-12-19, this review):** the counted curl/sleep/./openemergence/python3/
   func runs are QA verbatim re-runs and oe-probe/oe-mapshot use, not a returning hand job; the two
   tools do the jobs (TOOLS.md) — sessions keep using them.
+- **Goal met — DONE created (2026-12-19, this review):** `./verify.sh` → `verify: OK` re-run,
+  all 25 recorded checks green, GOAL outcomes 1–5 + done-means proven (outcome 5 per GOAL L19 is
+  the httptest fake-server tests, which pass). The [devops] weak CHANGELOG-grep stays flagged in
+  CHECKS.md; its milestone is also covered by the stronger M8 yardstick and QA-verified docs, so
+  no strengthening increment is due — first candidate if the plan reopens. The "M8 red by design"
+  ruling is dropped: M8 closed green. M9's four ranked gaps are polish, not GOAL criteria.
