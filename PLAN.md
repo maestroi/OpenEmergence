@@ -93,7 +93,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
   twice as fast while it lasts (288→144 ticks); Save/--load round-trips; headless outcome 3: with
   `--rain-at 0` the run harvests more crops than the same run without rain
   (check: sh checks/M5.sh)
-- [ ] M6 Saves replay exactly: `replay SAVE` prints the run's state hash plus `replay ok`; a save
+- [x] M6 Saves replay exactly: `replay SAVE` prints the run's state hash plus `replay ok`; a save
   whose state differs prints the first tick where it differs; the save holds the seed, every
   decision with its tick and every god action with its tick, so the state hash covers every
   villager's needs, position and inventory and every bush and field
