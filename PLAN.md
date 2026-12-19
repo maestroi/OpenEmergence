@@ -56,7 +56,7 @@ The checks below pin these observable shapes; internals may vary, these may not:
 
 ## The ladder
 
-- [ ] M1 Walking skeleton — the thinnest path through every ARCHITECTURE.md module, input to what
+- [x] M1 Walking skeleton — the thinnest path through every ARCHITECTURE.md module, input to what
   the user sees: go.mod (module `openemergence`, Go ≥1.22, stdlib-only server),
   `cmd/openemergence serve` (--seed/--port), `internal/sim` NewWorld/Tick (seeded 64×64 map, 10
   named villagers, ticks advance), `internal/llm` seeded stub Brain (fallback-rule core), `web/`
