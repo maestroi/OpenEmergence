@@ -138,7 +138,7 @@ The checks below pin these observable shapes; internals may vary, these may not.
   nothing tests PLAN.md or loop files). M1 is already green, so `checks/M1.sh` must pass against the
   current build now — the yardstick is proven by the known-good milestone, not just by existing;
   M2–M7 stay red until their milestone closes and then gate it (check: for m in 1 2 3 4 5 6 7; do test -f checks/M$m.sh && sh -n checks/M$m.sh || exit 1; done && sh checks/M1.sh && ! sh checks/M2.sh)
-- [ ] [devops] Delivery plumbing 1/3 — CI on push + pull_request: `.github/workflows/ci.yml` runs
+- [x] [devops] Delivery plumbing 1/3 — CI on push + pull_request: `.github/workflows/ci.yml` runs
   checkout, setup-go (`go-version-file: go.mod`), a Go build cache, and `./verify.sh` (gofmt, vet,
   build, test) — the only steps green on this tree; goal-1's red `checks/M2.sh`/`M6.sh` steps stay out
   until the session closing M2/M6 re-adds its own (check: python3 -c "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" .github/workflows/ci.yml && grep -q "push" .github/workflows/ci.yml && grep -q "pull_request" .github/workflows/ci.yml && grep -q "setup-go" .github/workflows/ci.yml && grep -q "verify.sh" .github/workflows/ci.yml && ! grep -q "checks/M" .github/workflows/ci.yml)
