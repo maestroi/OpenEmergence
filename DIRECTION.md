@@ -1,18 +1,20 @@
 # DIRECTION — OpenEmergence
 
-**Focus:** M6 Saves replay exactly (next unchecked item): `openemergence replay FILE` re-applies the
-save's recorded decisions and god actions from the seed, printing `state: <hex>` + `replay ok`
-(exit 0) — and `tick N differs` (exit 1) for a differing save; proof: `sh checks/M6.sh`. Per
-wiki/Save and load the document already holds everything (decisions + god with tick, rng = seed):
-M6 adds only the replayer and the diff report, and must tolerate `god: null` (QA note).
+**Focus:** the [ux] Model-driven play (top unchecked item): a blind tester runs the product against
+a local fake OpenAI-compatible server and then a dead one — villagers act on the model's replies
+with the reasons in the feed/panel, the fallback takes over, the world never stops — and reports.
+The play is the check; the next command-proven milestone is M8, `sh checks/M8.sh` (red today only
+on the missing Dockerfile — its ci.yml/release.yml parse and --version parts already pass).
 
-**Parked:** M7a/M7 model work (fake HTTP only), M8/[devops]/M9 local proofs, and the [ux] plays
-stay where the ladder puts them; no new fix:/re-verify:/[ux] items while the two unchecked `[ux]`
-plays exist, and the M7a/[devops] weak-gate strengthening stays deferred per the ruling below.
+**Parked:** M8/[devops]/M9 build work until the play closes (ladder order; the play may surface
+docs gaps M8 should cover). No fix:/re-verify: items while the [ux] play is unchecked; the
+[devops] weak-gate strengthening stays deferred. The M7-1219 polish gaps (tight villager click
+hit-area, no rain-remaining indicator) wait for M9's play.
 
-**Watch:** steady green — M5b and M5 closed with QA passes; verify.sh and the M2–M5 yardsticks
-recorded OK; no area failing repeatedly. Bookkeeping for M8: the root `./openemergence` is a stale
-gitignored binary and `--help` is an unknown command — a docs note there.
+**Watch:** M7's rough patch closed — two failed attempts, a retracted false `[x]` claim, the
+unpassable `survivors: 10` check rewritten per ruling, then a clean QA PASS; verify: OK, no area
+failing repeatedly. Bookkeeping: root `./openemergence` is a stale gitignored binary (rebuild
+before use) and `--help` is an unknown command — M8 docs notes.
 
 **Rulings:**
 
@@ -46,18 +48,15 @@ gitignored binary and `--help` is an unknown command — a docs note there.
   strengthening `- [ ] fix:` items are deferred: none may be added while the two unchecked `[ux]`
   plays exist — finish those first. (The earlier "no weak-check strengthening needed" ruling is
   superseded by this one.)
-- **Wiring, extended (2026-12-19 review 2):** `--load` (M5b), `--rain-at` (M5a) and `--llm http`
-  (M7a) are likewise unchecked milestones themselves; a top wiring item would duplicate them, so
-  none added (same ruling as the replay one above).
-- **CHECKS.md exists now (2026-12-19 review 2):** the tags ruling's "CHECKS.md does not exist yet"
-  tail is moot — it holds 17 bullets and none asks for a tag/release/merge, so there is still
-  nothing to retire.
-- **No plan edit this review (2026-12-19 review 4):** all 21 recorded checks pass (verify.sh and
-  the M2–M5 yardsticks recorded OK at the tail); nothing fails, blocks, or contradicts a `- [x]`,
-  and the ladder's dependency order holds. `replay` stays M6's milestone (wiring rulings above);
-  no tool item — the counted curl/python3/sleep runs are the closed M5a/M5b item checks' own
-  machinery and QA verbatim re-runs, tar = git-archive negative controls, and oe-probe/oe-mapshot/
-  checks/M*.sh do the jobs; no fix/re-verify/[ux] additions — the two unchecked `[ux]` plays gate
-  them. CHECKS.md now holds 21 bullets (the review-2 count is stale), all milestone-tagged, none
-  asking for a tag/release/merge; the weak M7a/[devops] gates stay noted with strengthening
-  deferred.
+- **checks/M8.sh red by design (2026-12-19):** its Dockerfile assertion fails (no Dockerfile yet);
+  the ci.yml/release.yml parse and `--version` parts pass. The M8 item is the equivalent unchecked
+  line, so no fix item; the [ux] play stays above it per the ladder.
+- **A real headless Chromium over CDP exists (2026-12-19):** the M7-1219 play used it, so the [ux]
+  testers take that real path; the headless proxies remain the milestone-check proofs (the browser
+  ruling's fallback clause).
+- **M7a's gate is no longer weak (2026-12-19):** M7's httptest fake-server tests are in
+  internal/llm (CHECKS.md's M7a bullet says so); only [devops]'s gate stays weak and its
+  strengthening stays deferred while the [ux] play is unchecked. CHECKS.md holds 24 bullets.
+- **No new tool item (2026-12-19, this review):** the counted curl/sleep/./openemergence/python3/
+  func runs are QA verbatim re-runs and oe-probe/oe-mapshot use, not a returning hand job; the two
+  tools do the jobs (TOOLS.md) — sessions keep using them.
