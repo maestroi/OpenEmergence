@@ -159,6 +159,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   step and notes it in the feed, and asks again when a step fails or the plan is done; metrics gain
   `classes` and `asks` (Contract); `run --seed 1 --ticks 1440 --metrics m.json` exits 0 with
   plan-step actions counted (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1a.json | grep -q "^survivors:" && jq -e '.classes.plan_step > 0 and .asks.total > 0' /tmp/opencode/g3-m1a.json >/dev/null && go test ./internal/sim -run TestPlanSteps -count=1 -v | grep -q '^--- PASS')
+- [ ] regression [ci]: GitHub CI fails on the pushed branch: workflow "CI" failure (https://github.com/maestroi/OpenEmergence/actions/runs/50550064785): failed job "verify" step "verify (gofmt, go vet, go build, go test)". The failed steps' log is in .git/openloop-ci-failed.log (if present): read it first. Read the workflow file, then reproduce the failing step locally the way the runner runs it (a fresh clone in a temp dir, no terminal: stdin from /dev/null, `setsid`, no TERM; only the tools the workflow installs) and fix the cause in the code or tests; never weaken or skip the check in the workflow. (check: `/home/openloop/.local/bin/openloop ci`)
 - [ ] M1b-1 Walking skeleton, rung 2a — routine actions without the model: rebuild the engine
   pieces the dropped attempt-1 handoff proved (spawn-event tick-1 restore, askMany/planPending,
   stranded-villager loop; redo from the last green commit, no zz_probe files left behind) and add
