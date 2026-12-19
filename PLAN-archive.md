@@ -102,3 +102,10 @@
   from a bush it walked to, a death it saw — and the selected villager's panel shows its memories
   newest-first; the model gets the 8 newest memories plus every memory about adjacent villagers
   (check: go test ./internal/sim -run 'Memory' -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run 'Memory' -count=1 -v | grep -q '^--- PASS')
+
+## The ladder
+
+- [x] M4b Relationships: every pair has a one-sided score −100..100 from 0; talking +5 both, `give`
+  +15 for the receiver's score of the giver, berries stolen from a bush one walked to −10; ≥30 is a
+  friend, ≤−30 a rival; the panel lists a villager's friends and rivals with their scores and the
+  model gets the scores of adjacent villagers (check: go test ./internal/sim -run 'Relation' -count=1 -v | grep -q '^--- PASS')

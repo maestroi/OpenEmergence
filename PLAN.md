@@ -102,10 +102,6 @@ The checks below pin these observable shapes; internals may vary, these may not.
 
 ## The ladder
 
-- [x] M4b Relationships: every pair has a one-sided score −100..100 from 0; talking +5 both, `give`
-  +15 for the receiver's score of the giver, berries stolen from a bush one walked to −10; ≥30 is a
-  friend, ≤−30 a rival; the panel lists a villager's friends and rivals with their scores and the
-  model gets the scores of adjacent villagers (check: go test ./internal/sim -run 'Relation' -count=1 -v | grep -q '^--- PASS')
 - [x] M4c `give` and stub memory rules: new `give` action hands 1 carried food/berry to an adjacent
   villager; the stub gives when an adjacent friend has hunger >70 and it carries ≥3; the stub skips a
   bush it found empty in the last 36 ticks; `--no-memory` turns memory off (check: go test ./internal/sim -run 'Give|StubMemory' -count=1 -v | grep -q '^--- PASS' && go build -o /tmp/opencode/oe-m4c ./cmd/openemergence && /tmp/opencode/oe-m4c run --seed 1 --ticks 200 --no-memory | grep -q "^survivors:")
