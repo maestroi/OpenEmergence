@@ -1,17 +1,17 @@
 # DIRECTION — OpenEmergence goal 3, "villagers who plan their day"
 
-**Focus:** the headless stub village completes M1 — `sh checks/G3M1.sh` green (seed-1 10000 ticks,
-all 10 alive, asks ≤80/day, routine marks) — starting with the queued CI regression (gofmt
-`internal/sim/sim.go`; check `/home/openloop/.local/bin/openloop ci`), then M1b-1 (routine + engine
-rebuild from the handoff), M1b-2 (ask budget), M1 (gather-failure, carry 0, is the known blocker).
+**Focus:** M1b-2 — the ask budget: gate every ask by the GOAL rules (06:00/waking plan, failed-step/
+finished-plan/meeting/need decisions, 6-tick spacing) so seed-1 @1440 asks ≤80/day (now 132.2) with
+replay parity intact; then M1 closes the skeleton with `sh checks/G3M1.sh` (≤80/day, 10/10 @10000,
+plan+routine majority, TestAskRules/TestRoutineRules green).
 
-**Parked:** browser and model-server work (M2a/M2, M3–M9) and every `[ux]` play stay parked until
-`sh checks/G3M1.sh` is green — M1 is headless and the ask budget/survival are still open.
+**Parked:** browser and model-server work (M2a/M2, M3–M9) and every `[ux]` play until
+`sh checks/G3M1.sh` is green — M1 is headless and the ask budget is still open.
 
-**Watch:** the single M1b item died on 3 context compactions; the split plus M1b-1's scope guard
-keep rungs small — lean on the handoff and the wiki's ruled-out list, never re-explore a ruled-out
-approach. CI's red rode in on a commit after a green QA — re-run `./verify.sh` before claiming any
-source commit green.
+**Watch:** the single M1b item died on 3 context compactions; the split rungs landed green — keep
+rungs small and lean on the wiki's ruled-out list ([[Stub day plans]]), never re-explore. The loop's
+check cache can lag the tree (M6): compare a recorded failure's time against the fix commit and
+evidence mtimes before queuing a fix; re-run `./verify.sh` before claiming a source commit green.
 
 **Rulings:**
 
@@ -41,10 +41,6 @@ source commit green.
 - **A real headless browser exists** on this box (verified above), so page milestones are proven by
   headless proxies (served assets, `/api/state`, `oe-mapshot`, playwright geometry) and the `[ux]`
   items are the real blind plays.
-- **Recorded results stand; nothing was re-run (2026-12-19 lead):** the loop recorded 46 checks
-  green and the session recorded verbatim rc-0 item checks for the three goal-3 `[x]` items
-  ([devops] plumbing, [checks] yardsticks, M1a skeleton — NOTES.md); no check fails, so PLAN.md is
-  unchanged this run and the never-run item checks are left to the DONE gate, which re-runs them.
 - **G3M1–G3M8 red is by design, not a regression:** each yardstick gates a future milestone and
   was seen red on the pre-goal-3 tree for its missing feature (CHECKS.md, NOTES 2026-12-19); no
   `fix:` item is added for them — the ladder's own work greens them (M1b/M1 green G3M1, and so on).
@@ -53,11 +49,15 @@ source commit green.
   re-plan alone, and StockCap=5 stocking — M1b works the ask rules (6-tick spacing, meeting/need
   asks) and routine eating/sleeping; a finished plan must still RETURN out of askMany or replay
   breaks (`tick N differs`).
-- **CI red (run 50550064785) is a one-line gofmt failure** — `.git/openloop-ci-failed.log`:
-  `verify: these files need gofmt: internal/sim/sim.go`; the queued `regression [ci]` item at the
-  top of the ladder fixes it without weakening the workflow (check: `openloop ci`). The dropped
-  M1b attempt's measurements stand (NOTES handoff): seed-1 @1440 gives asks 34.3/day ≤80 and
-  routine 325 but only 7/10 alive — gathering fails (51 attempts, carry stays 0, bush berries
-  ~85–100), not supply; M1b-1/M1b-2 redo the proven engine+routine+ask work from the last green
-  commit, the gather-failure fix rides M1's yardstick (G3M1: 10/10 @10000), and the ruled-out list
-  above is not re-explored.
+- **No new item from the recorded results (2026-12-19 lead):** the loop's `M6 yardstick script`
+  FAIL ("replay of the serve save exited non-zero", 14m ago) is the M1b-1 guard run *before* the
+  replay-parity fix 975edf8 — `sh checks/M6.sh` re-run once on the committed tree → "M6.sh: PASS
+  (all checks)" rc 0 (evidence `.git/openloop-evidence/M6.txt`, 23:33) — so no fix item, and the
+  never-run item checks ([devops] plumbing, [checks] yardsticks, M1a) stay with the DONE gate as
+  ruled before (M1b-1's check was loop-run green 23:35). No `tool:` item: the hand-run counts
+  (jq/func/oe-g3) are ordinary metrics inspection and the program itself; the yardsticks and the
+  item checks' embedded jq/oe-probe already do those jobs.
+- **Gather-failure is not M1's blocker on the current tree:** it belonged to the dropped attempt's
+  excluded full engine rebuild (M4 7/10 there); M1b-1's minimal layer keeps goal-2 M4 10/10 @10000
+  green, so M1's open gap is the ask budget (per_day 132.2 → ≤80), rung M1b-2 then
+  `sh checks/G3M1.sh`.
