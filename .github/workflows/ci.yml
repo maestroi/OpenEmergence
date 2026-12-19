@@ -1,0 +1,32 @@
+name: CI
+
+# Runs the repo's own gate on every push and pull request. Only steps that
+# pass on the tree today live here; steps for features a later milestone
+# delivers (e.g. the M8 replay steps) are added by the session that closes it.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Cache the Go build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/*.go', 'go.mod', 'verify.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+      - name: verify (gofmt, go vet, go build, go test)
+        run: ./verify.sh
