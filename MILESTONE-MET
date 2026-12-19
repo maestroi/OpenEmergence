@@ -1,4 +1,5 @@
-[checks] M2a Phone layout structure — viewport meta + <700px layout
-check: PLAN.md M2a verbatim (extracted, sh -n clean): `go build -o /tmp/opencode/oe-m2a ./cmd/openemergence && grep -q "viewport" web/index.html && printf ... node -e ... >/tmp/opencode/oe-m2a.sh && tools/oe-probe /tmp/opencode/oe-m2a serve --seed 1 --port 8904 -- /tmp/opencode/oe-m2a.sh`
-real output: `item check exit: 0` (first run exited 1: scrollWidth 398 > 390 from `#panel{width:100%}` + 8px margin; fixed with `align-self: stretch` — buttons then measured 44px, sw 390)
-TDD: `go test ./cmd/openemergence -run TestM2APhoneLayoutStructure -count=1` red on old code (`page lacks the viewport meta`, `lacks the phone media query`), green after; `./verify.sh` → `verify: OK`; `sh checks/M1.sh` → `M1.sh: PASS (all checks)`; desktop 1280×800 screenshot pixel-identical to HEAD (PIL diff bbox None).
+M2 Phone layout works — item check green (2026-12-19)
+$ sh checks/M2.sh
+PASS: viewport meta present
+PASS: 390x844 phone layout + taps; 1280x800 desktop layout
+M2.sh: PASS (all checks)    # rc 0; report: $(git rev-parse --git-dir)/openloop-evidence/M2.txt

@@ -15,4 +15,4 @@
 - [[Save and load]] — M5b, M6, POST /api/save, save JSON contract, serve --load, run --save, replay, Save button path in panel
 - [[Model client and fallback]] — M7, --llm/--model, OpenAI chat completions, L29 fallback rule, starvation math (idle dies ~170, fallback ~260), checks/M7.sh rewritten per ruling (exit 0 + ticks to end + reason/fallback in feed + model-run save replays), HTTPClient built and httptest-verified
 - [[Docker and docs]] — M8, Dockerfile multi-stage golang→alpine serve, README controls/llama-server/headless/rules, TRY-IT.md quickstart, docker daemon unavailable on this box
-- [[Phone layout]] — M2a, viewport meta, 699px media query, controls row, 44px buttons, desktop unchanged, M2 canvas-sizing theory
+- [[Phone layout]] — M2/M2a, viewport meta, 699px media query, controls row, 44px buttons, layoutMap map-area canvas, one-tile hitArea, M2 green
