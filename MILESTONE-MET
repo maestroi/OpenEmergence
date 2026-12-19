@@ -1,5 +1,0 @@
-M6 Saves replay exactly — check: sh checks/M6.sh
-
-Real output (2026-12-19): "PASS: save holds seed, every decision with its tick, god actions" / "PASS: replay: same state hash + 'replay ok'" / "PASS: tampered save: first differing tick reported, non-zero exit" / "M6.sh: PASS (all checks)" — exit 0 (replay hash == run hash d637285ec6d5d056).
-Unit gate: go test ./internal/sim -run M6 -count=1 && go test ./cmd/openemergence -run M6 -count=1 → ok (red first: "undefined: ReplaySave" / "undefined: replay").
-./verify.sh → "verify: OK"; sh checks/M2.sh and sh checks/M5.sh re-PASS after the Tick() change (rain harvest 121 > dry 107 unchanged).
