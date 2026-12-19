@@ -1,16 +1,30 @@
 # Checks yardstick
 
-- `checks/M1.sh`…`checks/M8.sh` exist — one headless script per ACCEPTANCE milestone, each report
-  at `.git/openloop-evidence/M<m>.txt`, artifacts under /tmp/opencode, M7 uses a fake OpenAI HTTP
-  server (never a real model). **verified** (all eight pass `sh -n`).
-- M1.sh passes against the current build: `sh checks/M1.sh` → exit 0, ends
-  `M1.sh: PASS (all checks)`; it can fail — a copy expecting `seed 43` against the `seed 42` log
-  exits 1 (`FAIL: first log line is not 'seed 42'`). **verified** (ran both).
-- M2–M8 all pass today (`sh checks/M2.sh`…`sh checks/M8.sh` → exit 0, reports in
-  `.git/openloop-evidence/`); M8 closed 2026-12-19 (Dockerfile + README + TRY-IT.md;
-  ci.yml already ran the outcome-2/4 steps). **verified** (ran each; M8 was red first
-  on the missing Dockerfile — `FAIL: Dockerfile missing or does not run serve` exit 1).
-- No browser exists on this machine, so M3/M4 lean on headless proxies (served assets, state API,
-  tick pacing, control endpoints) per the DIRECTION.md ruling; the `[ux]` plays are the real render
-  proof. **theory** (DIRECTION.md ruling, not yet exercised).
-- Related: [[Walking skeleton]].
+- Goal-2 yardsticks: `checks/M1.sh`…`checks/M7.sh`, one per ACCEPTANCE
+  milestone; goal 1's `checks/M1–M8.sh` retired by the PLAN `[checks]`
+  ruling (M8 deleted, CHECKS.md rewritten). Reports at
+  `.git/openloop-evidence/M<m>.txt`, artifacts under /tmp/opencode.
+  **verified** (all seven pass `sh -n`; `sh checks/M1.sh` → exit 0 on the
+  current build; M2–M7 each exit 1 on the current tree for their missing
+  feature — the red-until-closed property).
+- M1.sh proves the closed milestone with tile-pixel census (grass/tree/water
+  counts, not a colour count — LESSONS) + vendored-file/static greps + serve
+  lines + SIGTERM port close. It can fail: sabotaged copy (no `PIXI.Application`
+  in app.js) → exit 1; uniform-image census → `FAIL: census: map not drawn`.
+  **verified** (both controls run).
+- M2–M7 compare against GOAL.md/ACCEPTANCE.md reference values (Terrain rule
+  tests named by M3a/M3b, save-contract keys `memories`/`relations`/
+  `decisions[].source`/`hashes`, feed source marks, `VERSION` 0.2.0, README
+  coverage) — never against this program's own output. **theory** (they turn
+  green only when their milestone lands; the assertions are written against
+  the goal text now).
+- Machinery: headless-Chrome screenshots (`chrome-headless-shell` + PIL
+  census) and playwright-core taps (`/tmp/opencode/uitest`, chromium-1260)
+  for page behaviour; httptest/python fake OpenAI servers for model checks —
+  never a real model, no human action. The old "no browser exists on this
+  machine" claim is **ruled out** (PLAN Contracts pin both, 2026-12-19).
+- Known follow-up: `.github/workflows/ci.yml` still runs goal 1's
+  `checks/M2.sh`/`checks/M6.sh` steps, which are red until M2/M6 close;
+  the `[devops]` item owns the ci.yml rewrite (GOAL "Done means": terrain +
+  slow-model steps land with M7).
+- Related: [[Walking skeleton]], [[Serve probe]].
