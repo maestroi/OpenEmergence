@@ -60,13 +60,44 @@ function makeEl(id) {
     getContext: () => makeCtx(),
     textContent: '', value: '',
     addEventListener: (type, cb) => { handlers[id + ':' + type] = cb; },
+    appendChild: c => c, insertBefore: c => c, // DOM no-ops for the Pixi canvas
   };
   if (id) els[id] = el;
   return el;
 }
 
+// PIXI shim (PLAN M1a rung-1 second half: the page draws through the vendored
+// PixiJS): records the library's draw API into the same rects/arcs/fillTexts
+// counters the canvas shim used, plus per-object counts. The Application's
+// canvas registers as #map so --clickat drives the page's click selection.
+const pixi = { graphics: 0, texts: 0, stageChildren: 0 };
+class PixiGraphics {
+  constructor() { pixi.graphics++; this.fill = '#000000'; }
+  clear() { this.fill = '#000000'; return this; }
+  beginFill(c) { this.fill = String(c); return this; }
+  endFill() { return this; }
+  rect() { rects[this.fill] = (rects[this.fill] || 0) + 1; return this; }
+  circle() { arcs[this.fill] = (arcs[this.fill] || 0) + 1; return this; }
+}
+class PixiText {
+  constructor() { pixi.texts++; fillTexts++; this.x = 0; this.y = 0; }
+}
+class PixiContainer {
+  constructor() { this.children = []; }
+  addChild(c) { this.children.push(c); pixi.stageChildren++; return c; }
+}
+class PixiApplication {
+  constructor() { this.stage = new PixiContainer(); this.canvas = null; }
+  init() { this.canvas = makeEl('map'); return Promise.resolve(this); }
+}
+const PIXI = {
+  Application: PixiApplication, Graphics: PixiGraphics,
+  Text: PixiText, Container: PixiContainer,
+};
+
 let rafQ = [], now = 0;
 const sandbox = {
+  PIXI,
   document: { getElementById: id => makeEl(id), createElement: () => makeEl(null) },
   requestAnimationFrame: cb => { rafQ.push(cb); },
   performance: { now: () => now },
@@ -112,5 +143,5 @@ vm.runInContext(fs.readFileSync(appPath, 'utf8'), sandbox, { filename: appPath }
   }
   const texts = {};
   for (const id of Object.keys(els)) if (els[id].textContent) texts[id] = els[id].textContent;
-  console.log(JSON.stringify({ rects, arcs, fillTexts, drawImages, clears, texts, posts }));
+  console.log(JSON.stringify({ rects, arcs, fillTexts, drawImages, clears, pixi, texts, posts }));
 })().catch(e => { console.error(String((e && e.stack) || e)); process.exit(1); });

@@ -8,9 +8,12 @@ checked against the code (internal/sim exports `NewWorld`/`Tick`/`Rain`/`StateHa
 - `cmd/openemergence` — CLI `serve|run|replay`: flags, save/metrics JSON I/O, HTTP server serving embedded `web/`.
 - `internal/sim` — the world: map, villagers, needs, actions, tick loop, model events, state hash. Pure and deterministic; no network/file I/O.
 - `internal/llm` — `Brain` implementations: seeded stub, OpenAI-compatible HTTP client, fallback rule.
-- `web/` — hand-written plain-JS page on a native `<canvas>` (no vendored library, per the
-  no-downloaded-library ruling; the earlier "PixiJS v8 vendored under `web/vendor/`" line is
-  retired); embedded into the binary via `embed`.
+- `web/` — plain-JS page drawn with the vendored PixiJS v8 (`web/vendor/pixi.min.js` + MIT
+  `LICENSE`, committed per GOAL.md's Constraint; PLAN.md's M1a ruling reinstates vendoring and
+  retires goal 1's no-downloaded-library line). `web/app.js` builds a `PIXI.Application`, draws
+  the 64×64 tile map with `PIXI.Graphics` and villager names with `PIXI.Text`; the hand-written
+  canvas look-alikes are gone and the page carries no hand-made `<canvas>` (PixiJS creates it).
+  Embedded into the binary via `embed`.
 - root `version.go` (package `openemergence`) — embeds the root `VERSION` manifest for `--version`
   (added by the version-manifest increment: `//go:embed` cannot reach above a package directory, so
   the manifest lives at the root and `cmd/openemergence` imports it).

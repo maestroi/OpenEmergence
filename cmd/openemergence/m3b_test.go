@@ -47,9 +47,10 @@ func TestM3BStateCarriesBushes(t *testing.T) {
 }
 
 // TestM3BAppJSUsesGraphicsTextHelpers: the map and villagers are drawn with
-// hand-written Graphics/Text helpers (PLAN Rulings: M3b's Graphics/Text
-// greps are satisfied by hand-written helpers of those names) while the
-// page polls /api/state.
+// Graphics/Text objects while the page polls /api/state. Since M1a rung-1
+// second half those identifiers are the vendored PixiJS's real
+// PIXI.Graphics/PIXI.Text (PLAN Rulings: the hand-written look-alikes are
+// gone); the greps below are satisfied by the real library's names.
 func TestM3BAppJSUsesGraphicsTextHelpers(t *testing.T) {
 	w := sim.NewWorld(1)
 	srv := httptest.NewServer(newHandler(w))

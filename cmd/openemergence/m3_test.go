@@ -100,10 +100,16 @@ func TestM3PanelMarkupServed(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	s := string(body)
 	for _, want := range []string{`id="clock"`, `id="pause"`, `id="speed"`,
-		`value="1"`, `value="4"`, `value="16"`, "<canvas"} {
+		`value="1"`, `value="4"`, `value="16"`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("served index.html must contain %q (GOAL.md L7 side panel)", want)
 		}
+	}
+	// The map canvas is no longer hand-made markup: since M1a rung-1 second
+	// half the page draws through the vendored PixiJS, which creates its own
+	// canvas at runtime (GOAL.md Success 1).
+	if strings.Contains(s, "<canvas") {
+		t.Error("index.html must not carry a hand-made <canvas> (PixiJS creates it)")
 	}
 }
 

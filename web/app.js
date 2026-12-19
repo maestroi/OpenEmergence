@@ -1,29 +1,16 @@
-// OpenEmergence page script: polls /api/state and draws the 64x64 map and
-// the villagers on a native canvas — hand-written Graphics/Text helpers and
-// simple coloured shapes (GOAL.md L6; PLAN Rulings: nothing downloaded).
-const cv = document.getElementById('map'), ctx = cv.getContext('2d');
+// OpenEmergence page script: polls /api/state and draws the world with the
+// vendored PixiJS — the only renderer (GOAL.md Success 1; PLAN M1a rung-1
+// ruling: the hand-written canvas look-alikes are gone).
 const TILE = 8, N = 64;
 
-// Hand-written PixiJS-shaped helpers: the item's Graphics/Text identifiers.
-class Graphics {
-  constructor(c) { this.c = c; }
-  rect(x, y, w, h, color) { this.c.fillStyle = color; this.c.fillRect(x, y, w, h); }
-  circle(x, y, r, color) { this.c.fillStyle = color; this.c.beginPath(); this.c.arc(x, y, r, 0, 6.2832); this.c.fill(); }
-}
-class Text {
-  constructor(c) { this.c = c; }
-  draw(str, x, y, color) { this.c.font = '9px sans-serif'; this.c.fillStyle = color; this.c.fillText(str, x, y); }
-}
-const g = new Graphics(ctx), text = new Text(ctx);
-
-// Side panel (GOAL.md L7): day + time of day, Pause/Play, speed selector.
+// Side panel (goal 1's desktop layout, unchanged): clock, Pause/Play, speed,
+// Rain, Save, selection and feed.
 const clock = document.getElementById('clock');
 const pauseBtn = document.getElementById('pause');
 const speedSel = document.getElementById('speed');
-// M4a (GOAL.md L7-8): the event feed of latest decisions with reasons, and
-// the selected villager's name, current action and carry.
 const feedEl = document.getElementById('feed');
 const selEl = document.getElementById('sel');
+const savedEl = document.getElementById('saved');
 let selected = null; // selected villager id, kept across polls
 let paused = false;
 
@@ -52,21 +39,6 @@ function renderSel(s) {
   selEl.textContent = lines.join('\n');
 }
 
-// Clicking a villager selects it (GOAL.md L8): the nearest villager whose
-// tile centre lies within 1.5 tiles of the click point.
-cv.addEventListener('click', ev => {
-  if (!state) return;
-  const ox = ev.offsetX || 0, oy = ev.offsetY || 0;
-  let best = null, bd = TILE * 1.5 * (TILE * 1.5);
-  state.villagers.forEach(v => {
-    const dx = v.x * TILE + TILE / 2 - ox, dy = v.y * TILE + TILE / 2 - oy;
-    const d2 = dx * dx + dy * dy;
-    if (d2 < bd) { bd = d2; best = v; }
-  });
-  selected = best ? best.id : null;
-  renderSel(state);
-});
-
 pauseBtn.addEventListener('click', () => {
   fetch(paused ? '/api/play' : '/api/pause', { method: 'POST' }).then(() => {
     paused = !paused;
@@ -83,10 +55,8 @@ document.getElementById('rain').addEventListener('click', () => {
   fetch('/api/rain', { method: 'POST' })
     .catch(() => { /* server not up yet */ });
 });
-
 // M5b (GOAL.md L10): the Save button writes the world to a file and shows
 // the file's path in the panel.
-const savedEl = document.getElementById('saved');
 document.getElementById('save').addEventListener('click', () => {
   fetch('/api/save', { method: 'POST' }).then(r => r.json()).then(d => {
     savedEl.textContent = 'saved: ' + (d.path || '');
@@ -98,40 +68,107 @@ document.getElementById('save').addEventListener('click', () => {
 const TILE_COLORS = ['#3a7d2c', '#1f4d1f', '#2b5f8a'];
 const VILLAGER_COLORS = ['#e8c34a', '#e07a5f', '#81b29a', '#f2cc8f', '#9a8ec7',
   '#d67dab', '#7fb3d5', '#b5e0a5', '#e59866', '#aeb6bf'];
+// Rain on the map (GOAL.md L9): 96 droplet streaks per frame while the state
+// reports rain — fixed count so the headless draw proof can assert it.
+const RAIN_COLOR = '#85c1e9', RAIN_DROPS = 96;
 
-// Static map layer, redrawn only when the tick changes; villagers animate
-// every frame on top of it.
-const mapCv = document.createElement('canvas');
-mapCv.width = cv.width; mapCv.height = cv.height;
-const mapG = new Graphics(mapCv.getContext('2d'));
-let mapTick = -1, state = null;
+// PixiJS layers (GOAL.md Success 1: PIXI.Application + PIXI.Graphics +
+// PIXI.Text): mapG is the static tile layer, redrawn only when the tick
+// changes; liveG the villagers + rain, redrawn every frame; each villager's
+// name is a PIXI.Text moved with it.
+let mapG = null, liveG = null;
+const nameTexts = new Map(); // villager id -> PIXI.Text
+let state = null, mapTick = -1;
 
 function drawMap(s) {
-  if (s.tick === mapTick) return;
+  if (!mapG || s.tick === mapTick) return;
   mapTick = s.tick;
-  mapG.rect(0, 0, mapCv.width, mapCv.height, '#222');
+  mapG.clear();
+  mapG.beginFill('#222');
+  mapG.rect(0, 0, N * TILE, N * TILE);
+  mapG.endFill();
   s.tiles.forEach((tl, i) => {
-    mapG.rect((i % N) * TILE, Math.floor(i / N) * TILE, TILE, TILE, TILE_COLORS[tl] || '#000');
+    mapG.beginFill(TILE_COLORS[tl] || '#000');
+    mapG.rect((i % N) * TILE, Math.floor(i / N) * TILE, TILE, TILE);
+    mapG.endFill();
   });
   (s.bushes || []).forEach(b => {
-    mapG.circle(b.x * TILE + TILE / 2, b.y * TILE + TILE / 2, TILE * 0.4, '#274e13');
-    if (b.berries > 0) mapG.circle(b.x * TILE + TILE / 2, b.y * TILE + TILE / 2, TILE * 0.18, '#c0392b');
+    mapG.beginFill('#274e13');
+    mapG.circle(b.x * TILE + TILE / 2, b.y * TILE + TILE / 2, TILE * 0.4);
+    mapG.endFill();
+    if (b.berries > 0) {
+      mapG.beginFill('#c0392b');
+      mapG.circle(b.x * TILE + TILE / 2, b.y * TILE + TILE / 2, TILE * 0.18);
+      mapG.endFill();
+    }
   });
   (s.field || []).forEach(f => { // farm field tiles, once the world has one
-    mapG.rect(f.x * TILE, f.y * TILE, TILE, TILE, f.ripe ? '#d4ac0d' : '#6e4b1f');
+    mapG.beginFill(f.ripe ? '#d4ac0d' : '#6e4b1f');
+    mapG.rect(f.x * TILE, f.y * TILE, TILE, TILE);
+    mapG.endFill();
   });
+}
+
+// Clicking a villager selects it (GOAL.md L8): the nearest villager whose
+// tile centre lies within 1.5 tiles of the click point. (M1b replaces this
+// canvas-level click with per-villager pointertap targets.)
+function onMapClick(ev) {
+  if (!state) return;
+  const ox = ev.offsetX || 0, oy = ev.offsetY || 0;
+  let best = null, bd = TILE * 1.5 * (TILE * 1.5);
+  state.villagers.forEach(v => {
+    const dx = v.x * TILE + TILE / 2 - ox, dy = v.y * TILE + TILE / 2 - oy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < bd) { bd = d2; best = v; }
+  });
+  selected = best ? best.id : null;
+  renderSel(state);
 }
 
 // Villagers glide between tiles: each poll sets a new target and the frame
 // loop lerps from the last drawn position (GOAL.md L6: move smoothly).
 const anim = new Map(); // villager id -> {fx, fy, tx, ty, t0}
+let frameNo = 0;
+
+function frame(now) {
+  frameNo++;
+  if (liveG && state) {
+    liveG.clear();
+    state.villagers.forEach(v => {
+      const a = anim.get(v.id) || { fx: v.x, fy: v.y, tx: v.x, ty: v.y, t0: now };
+      const k = Math.min(1, (now - a.t0) / 450);
+      const x = (a.fx + (a.tx - a.fx) * k) * TILE + TILE / 2;
+      const y = (a.fy + (a.ty - a.fy) * k) * TILE + TILE / 2;
+      liveG.beginFill(VILLAGER_COLORS[v.id % VILLAGER_COLORS.length]);
+      liveG.circle(x, y, TILE * 0.35);
+      liveG.endFill();
+      let t = nameTexts.get(v.id);
+      if (!t) {
+        t = new PIXI.Text(v.name, { fontFamily: 'sans-serif', fontSize: 9, fill: '#ffffff' });
+        nameTexts.set(v.id, t);
+        app.stage.addChild(t);
+      }
+      t.x = x - 9;
+      t.y = y - TILE * 0.55;
+    });
+    if (state.rain) {
+      for (let i = 0; i < RAIN_DROPS; i++) {
+        liveG.beginFill(RAIN_COLOR);
+        liveG.rect((i * 53 + frameNo * 29) % (N * TILE - 4), (i * 97 + frameNo * 17) % (N * TILE - 8), 2, 6);
+        liveG.endFill();
+      }
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
 function poll() {
   fetch('/api/state').then(r => r.json()).then(s => {
     state = s;
     clock.textContent = 'Day ' + s.day + ' — ' + s.time; // GOAL.md L7: day + time of day
     renderFeed(s); // GOAL.md L7: event feed of latest decisions with reasons
     renderSel(s);  // selection follows the villager across polls
-    drawMap(s); // paint the static map layer (QA: it was defined, never called)
+    drawMap(s);    // paint the static tile layer
     s.villagers.forEach(v => {
       const a = anim.get(v.id);
       if (!a || a.tx !== v.x || a.ty !== v.y) {
@@ -143,32 +180,21 @@ function poll() {
   setTimeout(poll, 500);
 }
 
-// Rain on the map (GOAL.md L9: "Rain shows on the map"): 96 droplet streaks
-// per frame while the state reports rain — fixed count so the headless draw
-// proof can assert it.
-const RAIN_COLOR = '#85c1e9', RAIN_DROPS = 96;
-let frameNo = 0;
+// Boot: the vendored PixiJS v8 Application is the renderer — it creates the
+// canvas the map draws into (the page no longer carries a hand-made one).
+// v8's init() resolves with a boolean, so the app is referenced via closure.
+const app = new PIXI.Application();
+app.init({ width: N * TILE, height: N * TILE, background: '#222222', antialias: false })
+  .then(() => {
+    mapG = new PIXI.Graphics();
+    liveG = new PIXI.Graphics();
+    app.stage.addChild(mapG);
+    app.stage.addChild(liveG);
+    document.getElementById('layout').insertBefore(app.canvas, document.getElementById('panel'));
+    app.canvas.addEventListener('click', onMapClick);
+    if (state) drawMap(state); // state may have arrived before init resolved
+  })
+  .catch(err => { console.error('pixi init failed:', err); });
 
-function drawRain() {
-  for (let i = 0; i < RAIN_DROPS; i++) {
-    g.rect((i * 53 + frameNo * 29) % (cv.width - 4), (i * 97 + frameNo * 17) % (cv.height - 8), 2, 6, RAIN_COLOR);
-  }
-}
-
-function frame(now) {
-  frameNo++;
-  ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.drawImage(mapCv, 0, 0);
-  if (state) state.villagers.forEach(v => {
-    const a = anim.get(v.id) || { fx: v.x, fy: v.y, tx: v.x, ty: v.y, t0: now };
-    const k = Math.min(1, (now - a.t0) / 450);
-    const x = (a.fx + (a.tx - a.fx) * k) * TILE + TILE / 2;
-    const y = (a.fy + (a.ty - a.fy) * k) * TILE + TILE / 2;
-    g.circle(x, y, TILE * 0.35, VILLAGER_COLORS[v.id % VILLAGER_COLORS.length]);
-    text.draw(v.name, x - 9, y - TILE * 0.55, '#fff');
-  });
-  if (state && state.rain) drawRain();
-  requestAnimationFrame(frame);
-}
 requestAnimationFrame(frame);
 poll();

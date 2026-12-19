@@ -17,9 +17,20 @@ M3b: the page draws the world — the 64×64 map and the named villagers — fro
 - **verified (our build)**: fixed by calling `drawMap(s)` in `poll()`;
   `TestM3BAppJSDrawsMapHeadless` (`tools/oe-mapshot`) asserts exact draw ops
   against a known state: 4096 tile rects (1366/1365/1365), 20 bush circles,
-  16 berry circles, map blit, 10 names. The static map is cached on an
-  offscreen canvas, redrawn only when the tick changes; villager positions
-  lerp between polls (rAF, 450ms); the page polls every 500ms.
+  16 berry circles, 10 names. Villager positions lerp between polls (rAF,
+  450ms); the page polls every 500ms.
+- **superseded → verified (our build, M1a rung-1 second half, 2026-12-19)**:
+  the renderer is now the vendored PixiJS — `app.js` builds a
+  `PIXI.Application`, draws the static tile layer and the live villagers/rain
+  as `PIXI.Graphics`, names as `PIXI.Text`; the offscreen-canvas cache and
+  its blit are gone (the compositing claim became "≥2 layer children on the
+  PixiJS stage"). `oe-mapshot` grew a PIXI recording shim (`pixi:
+  {graphics,texts,stageChildren}`); the hand-made `<canvas>` left
+  `index.html`. Headless proof: item check rc 0 and its 1280×800 screenshot
+  carries 226,094 grass pixels (census 1,143 colors). Dead end: Pixi v8
+  `init()` resolves with a boolean, not the app — `.then(a => app = a)`
+  made `app.stage` undefined (console: `Cannot read properties of undefined
+  (reading 'stage')`); reference `app` via closure instead.
 - **ruled out → superseded (M5a, 2026-12-19)**: at M3b time the sim had **no
   farm field** (no field/plant/harvest code) and the page's `s.field` branch
   drew nothing. M5a built the field in the sim (16 tiles, `FieldTile`,

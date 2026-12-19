@@ -46,3 +46,12 @@ feed → /api/state → embedded web page.
   image (`AssertionError: map not drawn`). Learning: the PLAN.md item check text had a
   quoting bug (`\'` inside a single-quoted printf format → `)` syntax error in dash and
   bash); fixed in place to `'\''`, every assertion kept identical.
+- **verified (our build, M1a rung-1 second half done 2026-12-19)**: the vendored PixiJS is
+  the only renderer — `web/app.js` builds a `PIXI.Application` and draws the 64×64 map with
+  `PIXI.Graphics` (names `PIXI.Text`); the canvas `getContext('2d')` drawing and the
+  hand-written look-alikes are gone; `serve` still prints `seed N` + the open line.
+  TDD: `cmd/openemergence/m1a2_pixi_test.go` red on the old tree (`PIXI.Application`
+  missing; shim counted 0 PIXI objects) → green. Item check verbatim (quoting bug fixed
+  in place like rung 1) → `item check exit: 0`, screenshot census 1,143 colors with
+  226,094 grass pixels; `./verify.sh` → `verify: OK`. ARCHITECTURE/TOOLS/LESSONS updated
+  for the new web/ boundary (vendored library, per the PLAN ruling). See [[Map render]].

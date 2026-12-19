@@ -1,5 +1,5 @@
-check: sh /tmp/opencode/oe-m1a1-check.sh   # M1a rung-1 first half, extracted verbatim from PLAN.md
-output: (no stdout) → CHECK-RC=0
-negative control: uniform-image census → AssertionError: map not drawn (check can fail)
-./verify.sh → verify: OK
-serve --seed 1 --port 8917 → "seed 1" / "open http://localhost:8917", SIGTERM clean
+M1a rung-1 second half — real PixiJS draws the world
+check: go build -o /tmp/opencode/oe-m1a2 ./cmd/openemergence && grep -q "PIXI.Application" web/app.js && grep -q "PIXI.Graphics" web/app.js && ! grep -rq getContext web/index.html web/app.js && <oe-probe serve --seed 1 --port 8905 screenshot census>
+real output: item check exit: 0
+shot census: colors 1143, grass pixels 226094 (map drawn; pre-fix run had 0 grass px)
+./verify.sh -> verify: OK; go test ./cmd/openemergence -run TestM1a2 -> ok (red on the old tree first)
