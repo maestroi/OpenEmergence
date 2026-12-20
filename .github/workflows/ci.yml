@@ -46,3 +46,13 @@ jobs:
       # OpenAI server answering after 3 s — never a real model).
       - name: Slow fake-model test (outcome 5)
         run: go test ./internal/llm -run SlowServer -count=1 -v | grep -q '^--- PASS'
+      # GOAL "Done means" + outcome 6: a careless model can't starve the
+      # village — the engine fulfils a model gather with no usable target
+      # (the walk and the pick are one decision) and deaths stay listed in
+      # the state and feed. Literal test names (the delivery gate forbids
+      # yardstick-script paths here); the count guard fails on a renamed or
+      # missing test as well as on any failure.
+      - name: Careless-model survival gates (outcome 6)
+        run: |
+          go test ./internal/sim -run 'TestCarelessModelGatherEmptyTargetWalksToBush|TestCarelessGatherCompletesOnArrival|TestStubGatherEmptyTargetStillRefused' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^3$'
+          go test ./cmd/openemergence -run TestDeathsListedInStateAndFeed -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
