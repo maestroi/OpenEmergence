@@ -173,7 +173,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   --metrics /tmp/opencode/g3-m1b1.json | grep -q "^survivors:" && jq -e '.classes.routine > 0'
   /tmp/opencode/g3-m1b1.json >/dev/null && go test ./internal/sim -run TestRoutineRules -count=1
   -v | grep -q '^--- PASS')
-- [ ] M1b-2 Walking skeleton, rung 2b — the ask budget: the ask rules gate every ask (day plan at
+- [!] M1b-2 Walking skeleton, rung 2b — the ask budget: the ask rules gate every ask (day plan at
   06:00/waking, decision on a failed step, a finished plan, meeting a friend/rival/unmet villager,
   hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager except a
   failed step); metrics count `plan step`/`routine`/`decision`/`fallback` and the ask average stays
