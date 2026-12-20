@@ -76,13 +76,22 @@ func TestAutoTune(t *testing.T) {
 	stop := make(chan struct{})
 	defer close(stop)
 	go autoTuneLoop(ctrl, fake, 20*time.Millisecond, stop)
-	if !pollFor(t, 3*time.Second, func() bool { return ctrl.paceOf().DaySeconds == 90 }) {
-		t.Errorf("auto loop with a slow window: pace stayed %v, want 90s", ctrl.paceOf())
+	// The loop lengthens the day on the slow window (the exact 72→90 step is
+	// pinned by the pure tuneDayLen legs above); poll >= 90 because further
+	// slow windows may fire before the first sample under suite load.
+	if !pollFor(t, 3*time.Second, func() bool { return ctrl.paceOf().DaySeconds >= 90 }) {
+		t.Errorf("auto loop with a slow window: pace stayed %v, want lengthened past 90s", ctrl.paceOf())
 	}
+	// A neutral window never moves the pace — measured from wherever the
+	// loop stands when the neutral window lands (the 20ms loop keeps
+	// applying the slow window until the set takes effect, so the length
+	// at that point is load-dependent, not 90 by contract).
 	fake.set(neutral)
 	time.Sleep(100 * time.Millisecond)
-	if p := ctrl.paceOf(); p.DaySeconds != 90 {
-		t.Errorf("neutral window moved the pace to %v, want held at 90s", p)
+	held := ctrl.paceOf().DaySeconds
+	time.Sleep(200 * time.Millisecond)
+	if p := ctrl.paceOf(); p.DaySeconds != held {
+		t.Errorf("neutral window moved the pace from %v to %v, want held", held, p)
 	}
 	fake.set(calm)
 	if !pollFor(t, 3*time.Second, func() bool { return ctrl.paceOf().DaySeconds == 72 }) {
