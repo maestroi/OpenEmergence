@@ -5,3 +5,4 @@ rc=0
 --- PASS: TestPlanSurface (0.49s)
 PASS
 sh checks/G3M2.sh: PASS (all checks) — sh checks/G3M1.sh PASS; sh checks/donegate.sh PASS (all checks); ./verify.sh → verify: OK
+sh checks/M5.sh: PASS (all checks) — decisions arrive from the model and are marked (model); concurrency <= 2 and response_format json_object
