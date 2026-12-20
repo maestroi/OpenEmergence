@@ -30,7 +30,16 @@ and the panel shows the current pace (`1 day = 4 min (auto)`).
   503 count; ci.yml carries the literal `TestAutoTune` gate.
 
 - G3M6's slow-fake share clause (`shares.model > 90`) is **ruled out** as
-  unreachable on a correct product (measured ceiling ~51%, 2026-12-20): the
+  unreachable on a correct product — arithmetic, not just measurement
+  (2026-12-20, re-confirmed): `ModelShares` = floor(100·model /
+  (model+routine+fallback)); routine ≥ 10/day (spawn 00:00 night → ten
+  night sleeps, GOAL L34, `routineAction` → `dayRoutines++`) and model ≤
+  80/day (outcome 1's ask cap, measured 55.4) → best case with zero
+  fallback 80/90 = 88.9% < 90 (integer `-gt 90` needs ≥102 model
+  decisions); GOAL's own panel example (L11 `model 82%`) already sits
+  below the clause, and outcome 5 says a 5s fake *drops* model share —
+  outcome 7's >90% is internally inconsistent. Also measured (prior
+  session, 2026-12-20): the
   5s fake has no `/props` → 2 slots (GOAL outcome 3 pins "using 2") → 0.4
   replies/s; the check's share window ends ~71 s after serve start (first
   10s tune window + 60s polling), when day 1 is still under way and the
@@ -42,7 +51,8 @@ and the panel shows the current pace (`1 day = 4 min (auto)`).
   G3M4's slow leg (documented slow-fake days {26,73,0}→100, {87,0,12}→87,
   both ≥ 70 while G3M4 needs minm < 70). The 90% figure traces to GOAL's
   96-slot llama-server measurement, not this 2-slot scenario. **verified**
-  (our build: `sh checks/G3M6.sh` → "FAIL: model share 39 <= 90"; serve
-  probes polling `/api/state` every 10s).
+  (our build: `sh checks/G3M6.sh` re-run on 7d4bc36 → day lengthened,
+  "FAIL: model share 50 <= 90"; prior run 39; serve probes polling
+  `/api/state` every 10s; arithmetic from sim.go/engine.go above).
 
 Related: [[M3 MVP panel]], [[Model panel]], [[Serve probe]], [[Checks yardstick]].
