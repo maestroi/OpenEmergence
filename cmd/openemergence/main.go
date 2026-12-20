@@ -30,7 +30,7 @@ const llmTimeoutDefault = 10 * time.Second
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -186,6 +186,8 @@ func serve(args []string) int {
 	daySpec := fs.String("day", "72s", "real-time length of a game day at 1×: auto or a duration (GOAL.md L6)")
 	dayMin := fs.Duration("day-min", defaultDayMin, "auto pace floor: the shortest game day")
 	dayMax := fs.Duration("day-max", defaultDayMax, "auto pace ceiling: the longest game day")
+	autosaveFlag := fs.String("autosave", "", "directory of 06:00 autosaves (default: autosave/ next to the start dir; the newest 7 are kept)")
+	resumeFlag := fs.String("resume", "", "continue from the newest autosave in DIR")
 	fs.Parse(args)
 	auto, dayLen, err := parseDaySpec(*daySpec, *dayMin)
 	if err != nil {
@@ -197,11 +199,31 @@ func serve(args []string) int {
 		return 2
 	}
 
-	// --load continues a saved world where it stopped (GOAL.md L5); its file
-	// is also where a later Save writes, so the round trip stays one file.
+	// --resume continues the newest autosave of a DIR (M7a, GOAL.md L7);
+	// --load continues one saved file — the two are alternative sources.
+	if *loadPath != "" && *resumeFlag != "" {
+		fmt.Fprintln(os.Stderr, "use --load or --resume, not both")
+		return 2
+	}
+	autosaveDir := *autosaveFlag
+	if autosaveDir == "" {
+		autosaveDir = defaultAutosaveDir() // GOAL.md L7: autosave/ next to the start dir
+	}
 	var w *sim.World
 	savePath := ""
-	if *loadPath != "" {
+	if *resumeFlag != "" {
+		newest, err := newestAutosave(*resumeFlag)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "resume: %v\n", err)
+			return 1
+		}
+		loaded, err := loadSaveFile(newest)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "resume: %v\n", err)
+			return 1
+		}
+		w = loaded
+	} else if *loadPath != "" {
 		loaded, err := loadSaveFile(*loadPath)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "load: %v\n", err)
@@ -258,6 +280,7 @@ func serve(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go stepWorldPaced(mu, w, 500*time.Millisecond, ctx.Done(), ctrl)
+	go autosaveLoop(mu, newAutosaver(mu, w, autosaveDir), ctx.Done()) // M7a: whole-world save at 06:00 every game day
 	if auto && tuneSrc != nil {
 		// M6b (GOAL.md L40): every 10 real seconds the auto day length is
 		// retuned from the model requests. The stub never tunes — auto runs

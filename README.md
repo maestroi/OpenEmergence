@@ -48,6 +48,10 @@ coloured circles, their names above them. The side panel carries:
   on the field grow twice as fast while it lasts;
 - **Save** — writes the world to a file and shows the path in the panel;
   `openemergence serve --load FILE` continues that world where it stopped;
+- **Autosave** — `serve` writes the whole world at 06:00 every game day into
+  `autosave/` next to the start dir (`--autosave DIR` to choose it), keeping
+  the newest 7; `serve --resume DIR` continues from the newest one, so a
+  village left running survives a restart;
 - an event feed of the latest decisions ("Mira: gather berries (hungry)").
 
 Clicking a villager selects it: the panel then shows its name, its hunger,
