@@ -1,5 +1,5 @@
-M5 — a careless model can't starve the village — check PASS
+T1 — load-test knobs `--villagers N` / `--resource-scale F` — check PASS
 
-$ sh checks/G3M5.sh   (x3 consecutive runs on the committed tree)
-PASS: 3 game days against the never-eat fake: 10/10 alive, deaths[] listed
-G3M5.sh: PASS (all checks)   (rc 0 each; ./verify.sh -> verify: OK)
+$ go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --villagers 25 --resource-scale 2 --metrics /tmp/opencode/oe-g3-t1.json | grep -q "^survivors: 25" && go test ./internal/sim -run TestLoadKnobs -count=1 -v | grep -q '^--- PASS'
+CHECK-PASS   (item check verbatim, committed tree 04328e7; ./verify.sh -> verify: OK)
+Negative control: bush count back to 20·F -> "survivors: 24" + TestLoadKnobs FAIL
