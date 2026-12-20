@@ -228,6 +228,7 @@ func serve(args []string) int {
 	// The stub never waits and needs none of it.
 	tracker := newAskTracker()
 	var slotsLine string
+	var tuneSrc waitObserver // M6b: the HTTP client's request window, nil for the stub
 	if c, ok := brain.(*llm.HTTPClient); ok {
 		// M3a (GOAL outcome 3): ask the server's slots at GET /props on
 		// the server root unless --llm-parallel was given; print one line
@@ -240,6 +241,7 @@ func serve(args []string) int {
 		}
 		tracker.setModel() // M2a: the model panel shows shares, not stub
 		brain = newAsyncBrain(c, tracker)
+		tuneSrc = c // M6b: the auto tuner reads this client's request window
 	}
 	w.SetBrain(brain)
 	if slotsLine != "" {
@@ -252,10 +254,16 @@ func serve(args []string) int {
 	// The server paces the world itself: 2 ticks/s at 1× (GOAL.md L23), so
 	// /api/state advances with no client action.
 	mu := &sync.Mutex{}
-	ctrl := &paceCtrl{speed: 1, auto: auto, fixedLen: dayLen, dayLen: dayLen, dayMin: *dayMin}
+	ctrl := &paceCtrl{speed: 1, auto: auto, fixedLen: dayLen, dayLen: dayLen, dayMin: *dayMin, dayMax: *dayMax}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go stepWorldPaced(mu, w, 500*time.Millisecond, ctx.Done(), ctrl)
+	if auto && tuneSrc != nil {
+		// M6b (GOAL.md L40): every 10 real seconds the auto day length is
+		// retuned from the model requests. The stub never tunes — auto runs
+		// at --day-min (rung 1).
+		go autoTuneLoop(ctrl, tuneSrc, autoTuneInterval, ctx.Done())
+	}
 
 	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerLocked(w, mu, ctrl, savePath, tracker)}
 	go func() {

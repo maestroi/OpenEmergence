@@ -35,12 +35,59 @@ type paceCtrl struct {
 	fixedLen time.Duration // the fixed mode's 1× day length (serve's --day)
 	dayLen   time.Duration // the current 1× day length; ≤0 → the 72s default
 	dayMin   time.Duration // the auto floor (--day-min)
+	dayMax   time.Duration // the auto ceiling (--day-max)
 }
 
 func (c *paceCtrl) current() (bool, int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.paused, c.speed
+}
+
+// isAuto reports whether the game is choosing the day length (M6b: only then
+// does the tuner retune it).
+func (c *paceCtrl) isAuto() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.auto
+}
+
+// autoLen is the current auto day length (the floor when unset).
+func (c *paceCtrl) autoLen() time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	d := c.dayLen
+	if d <= 0 {
+		d = c.dayMin
+	}
+	if d <= 0 {
+		d = defaultDayMin
+	}
+	return d
+}
+
+// autoBounds reports the tuner's floor and ceiling (unset → the defaults).
+func (c *paceCtrl) autoBounds() (time.Duration, time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	lo, hi := c.dayMin, c.dayMax
+	if lo <= 0 {
+		lo = defaultDayMin
+	}
+	if hi <= 0 {
+		hi = defaultDayMax
+	}
+	return lo, hi
+}
+
+// setAutoLen sets the auto day length from the tuner (M6b); it does nothing
+// outside auto mode, so a fixed pace is never retuned.
+func (c *paceCtrl) setAutoLen(d time.Duration) {
+	c.mu.Lock()
+	if c.auto {
+		c.dayLen = d
+	}
+	c.mu.Unlock()
 }
 
 func (c *paceCtrl) setPaused(p bool) {

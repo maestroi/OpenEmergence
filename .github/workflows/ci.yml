@@ -61,3 +61,10 @@ jobs:
       # beside 1×/4×/16×). Literal name; the count guard fails a rename too.
       - name: Auto pace gate (outcome 7, stub day-min)
         run: go test ./cmd/openemergence -run TestAutoPace -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" + outcome 7 (M6b rung 2): the auto day length is
+      # retuned from the model requests (waits > 3s or waiting > slots → +25%
+      # to --day-max; none waited and < half busy → −25% to --day-min) and a
+      # slow-but-in-timeout server never falls back for slowness. Literal
+      # name; the count guard fails a rename too.
+      - name: Auto tune gate (outcome 7, request-window tuning)
+        run: go test ./cmd/openemergence -run TestAutoTune -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'

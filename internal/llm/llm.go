@@ -192,6 +192,43 @@ type HTTPClient struct {
 	used     int
 	highWait int   // decision asks waiting for a slot (they go before plans)
 	noSlot   int64 // HTTP 503 replies: no free slot, not a failed model
+	// M6b (GOAL.md L40) auto-speed window counters, under mu: the longest a
+	// request waited for a free slot and the 503 count since the last
+	// TakeWindow, plus the live waiting/open counts.
+	winMaxWait time.Duration
+	winNoSlot  int64
+	waitingNow int
+	openNow    int
+}
+
+// WaitWindow is one window of request stats for the auto-speed tuner (M6b,
+// GOAL.md L40): MaxWait is the longest a request waited for a free slot and
+// NoSlot the HTTP 503 replies since the last window; Waiting and Open are
+// the live counts of requests waiting for a slot and open at the model;
+// Slots is the gate's slot count (--llm-parallel, default from /props).
+type WaitWindow struct {
+	MaxWait time.Duration
+	Waiting int
+	Open    int
+	Slots   int
+	NoSlot  int64
+}
+
+// TakeWindow reports the auto tuner's window and resets its counters (M6b:
+// the game looks at the model requests every 10 real seconds).
+func (c *HTTPClient) TakeWindow() WaitWindow {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	w := WaitWindow{
+		MaxWait: c.winMaxWait,
+		Waiting: c.waitingNow,
+		Open:    c.openNow,
+		Slots:   c.Parallel,
+		NoSlot:  c.winNoSlot,
+	}
+	c.winMaxWait = 0
+	c.winNoSlot = 0
+	return w
 }
 
 // ErrNoFreeSlot marks a reply the model server refused with HTTP 503
@@ -246,8 +283,13 @@ func (c *HTTPClient) acquire(priority bool) func() {
 	if priority {
 		c.highWait++
 	}
+	waited := time.Now()
 	for c.used >= c.Parallel || (!priority && c.highWait > 0) {
 		c.cond.Wait()
+	}
+	// M6b (GOAL.md L40): the tuner reads the longest slot wait per window.
+	if w := time.Since(waited); w > c.winMaxWait {
+		c.winMaxWait = w
 	}
 	if priority {
 		c.highWait--
@@ -351,18 +393,38 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (st
 	if c.Reporter != nil && c.Parallel > 0 {
 		c.Reporter.Waiting(1)
 	}
+	if c.Parallel > 0 {
+		c.mu.Lock()
+		c.waitingNow++
+		c.mu.Unlock()
+	}
 	release := c.acquire(priority)
+	if c.Parallel > 0 {
+		c.mu.Lock()
+		c.waitingNow--
+		c.mu.Unlock()
+	}
 	if c.Reporter != nil {
 		if c.Parallel > 0 {
 			c.Reporter.Waiting(-1)
 		}
 		c.Reporter.Open(1)
 	}
+	if c.Parallel > 0 {
+		c.mu.Lock()
+		c.openNow++
+		c.mu.Unlock()
+	}
 	started := time.Now()
 	defer func() {
 		if c.Reporter != nil {
 			c.Reporter.Open(-1)
 			c.Reporter.Replied(time.Since(started))
+		}
+		if c.Parallel > 0 {
+			c.mu.Lock()
+			c.openNow--
+			c.mu.Unlock()
 		}
 	}()
 	defer release()
@@ -376,6 +438,9 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (st
 		// slots are taken — counted as "no free slot" for auto speed,
 		// not as a failed model.
 		atomic.AddInt64(&c.noSlot, 1)
+		c.mu.Lock()
+		c.winNoSlot++
+		c.mu.Unlock()
 		return "", fmt.Errorf("%w (HTTP 503)", ErrNoFreeSlot)
 	}
 	if resp.StatusCode != http.StatusOK {
