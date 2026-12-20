@@ -174,7 +174,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   llama-server with `-np 8` and `-c 32768`; the constraints hold (Go ≥ 1.22, stdlib-only server,
   plain JS + vendored PixiJS v8 with no Node/bundler/CDN, no real model in tests, no
   build output/binaries/saves/metrics committed) (check: sh checks/G3M8.sh)
-- [ ] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
+- [x] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
   this goal's section for a version newer than the last release, ARCHITECTURE.md and TRY-IT.md match
   the code (check: v=$(cat VERSION) && grep -q "^## $v" CHANGELOG.md && grep -qi "plan" README.md && grep -qi "routine" README.md && grep -qi "model panel" README.md && grep -qiE "auto" README.md && grep -qi "autosave" README.md && grep -qi "resume" README.md && grep -q -- "--day" README.md && grep -q -- "--llm-think" README.md && grep -q -- "--llm-max-tokens" README.md && grep -q -- "--llm-parallel" README.md && grep -q -- "-np 8" README.md && grep -q -- "32768" README.md && grep -qi "plan" TRY-IT.md && grep -qi "autosave" TRY-IT.md && grep -qi "plan" ARCHITECTURE.md && grep -qi "autosave" ARCHITECTURE.md)
 - [ ] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
