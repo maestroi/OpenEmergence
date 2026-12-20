@@ -157,10 +157,13 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [x] M4a Model panel, rung 1: the panel shows requests open and waiting, the average reply time and
   the last game day's shares (`model 82% · routine 12% · fallback 6%`), updates with the rest of
   the page and works in the phone layout (check: go test ./cmd/openemergence -run TestModelPanel -count=1 -v | grep -q '^--- PASS')
-- [ ] M4b Model-first ask cadence: when the day plan is unusable or a step is finished the game
-  asks the model for the next action instead of letting routine rules fill the day, so against the
-  0.5 s fake at 1× the panel's model share is above 70% and the feed marks those acts `(model)`
-  (check: go test ./cmd/openemergence -run TestFastFakeShare -count=1 -v | grep -q '^--- PASS')
+- [ ] M4b-1 Finished step asks the model without crashing: when a model-backed villager finishes
+  its day plan, `internal/sim/engine.go` clears the plan and asks the model for the next action
+  instead of panicking on `v.plan.Source` or letting routine rules fill the day, and the feed
+  marks that act `(model)` (check: go test ./internal/sim -run TestFinishedPlanAsksModel -count=1 -v | grep -q '^--- PASS')
+- [ ] M4b-2 Model-first day cadence: when the day plan is unusable the game asks the model for the
+  next action instead of routine rules filling the day, so against the 0.5 s fake at 1× the panel's
+  model share is above 70% and the feed marks those acts `(model)` (check: go test ./cmd/openemergence -run TestFastFakeShare -count=1 -v | grep -q '^--- PASS')
 - [ ] M4c Slow fake and honest panel: against the 5 s fake at 1× the panel's model share drops from
   the fast run and the fallback share rises, timed-out asks are marked `(fallback: timeout)`, and
   the whole M4 yardstick passes at 390×844 (check: sh checks/G3M4.sh)
