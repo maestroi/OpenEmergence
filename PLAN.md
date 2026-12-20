@@ -179,6 +179,12 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   non-move clears without losing the in-flight walk, and after 3 game days all 10 villagers are
   alive with `deaths[]` always an array — no walk-only flakiness, no multi-run variance
   (check: sh checks/G3M5.sh && sh checks/G3M5.sh)
+- [ ] (T1) Load-test knobs: `--villagers N` and `--resource-scale F` on `run` and `serve`
+  (defaults 10 and 1); the scale multiplies every resource source — today bush count, bush
+  regrowth and field tiles — so a load test measures the model, not a shortage (check: go
+  build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks
+  1440 --villagers 25 --resource-scale 2 --metrics /tmp/opencode/oe-g3-t1.json | grep -q
+  "^survivors: 25" && go test ./internal/sim -run TestLoadKnobs -count=1 -v | grep -q '^--- PASS')
 - [ ] M6a Auto day length, rung 1: the speed selector gains an **auto** choice beside 1×/4×/16× and
   the panel shows the current pace (e.g. `1 day = 4 min (auto)`); with the stub, `--day auto` runs
   at `--day-min` (check: go test ./cmd/openemergence -run TestAutoPace -count=1 -v | grep -q '^--- PASS')
@@ -191,6 +197,11 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [ ] M6 Auto day length — completes M6: speed changes never change the world (same decisions at the
   same ticks at any pace), and plans, routine actions and asks are part of the save, the metrics
   and the state hash (check: sh checks/G3M6.sh)
+- [ ] (T1) Load test at M6 speeds: with the stub, 25 villagers on the stock map run short of food
+  while the scaled map keeps everyone supplied with no model delay, and fixed vs auto day length
+  are compared on the supplied map; README states supply per game day against per-villager demand
+  for every resource (check: go test ./cmd/openemergence -run TestLoadTestSpeeds -count=1 -v |
+  grep -q '^--- PASS' && grep -q -- "--resource-scale" README.md && grep -qi "supply" README.md)
 - [ ] M7a Autosave and resume, rung 1: `serve --autosave DIR` writes the whole world at 06:00 every
   game day and keeps the newest 7; `serve --resume DIR` continues from the newest one — same day,
   villagers, needs, memories and relationships, never replaying history (check: go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v | grep -q '^--- PASS')

@@ -1,8 +1,16 @@
 # DIRECTION — OpenEmergence goal 3, "villagers who plan their day"
 
-**Focus:** the M4c rework item is closed check-wise (G3M4 ×2 PASS, MILESTONE-MET, evidence 12:18; QA confirms and the loop greens it — do not redo it); next real work is goal-3 M5: a careless model can't starve the village, proven by `sh checks/G3M5.sh` green (today red by design: `FAIL: villagers starved against the careless model`); then M6a (`TestAutoPace`) → M6b → M6 → M7a → M7.
-**Parked:** M6–M9 and both `[ux]` plays until M5–M7 close (G3M5–G3M8 red by design); the `- [!]` M1b-2 marker is stale bookkeeping — never restate it; the never-run `plan ...` gate entries stay with the DONE gate; no new tool item (see Rulings).
-**Watch:** loop cache lag, fourth confirmation — M5 03:04 / M6 23:22 / done-gate 09:08 FAIL records vs fresh evidence PASS (M5.txt 04:01, M6.txt 10:49, donegate.txt 12:06, all after every engine change); `sh checks/M5.sh` re-run by hand on HEAD 0298dba → PASS rc 0, closing the only post-change gap (its 04:01 evidence predated M4b cadence + 10 s timeout). Before ruling a recorded FAIL, compare evidence mtimes against the record and re-run only when engine changes landed after the last evidence. Share/timing assertions must keep the accumulated bounded-polling pattern (NOTES M4c rework) — single-sample flakiness cost three attempts.
+**Focus:** the M5 rework item — make `sh checks/G3M5.sh && sh checks/G3M5.sh` pass; the lead run
+confirmed it red twice on HEAD 8538e4d (14:30 evidence + my run, both "villagers starved against
+the careless model") with no engine commit since 3dbedb6, so the arrival-pick fix is unstable as
+built and the rework's no-multi-run-variance mandate is live. Then (T1) load-test knobs, then M6a.
+**Parked:** M6–M9, T1b and the remaining `[ux]` plays until M5 closes (T1b also until M6b); the
+`- [!]` M1b-2 marker is stale bookkeeping — never restate it; never-run `plan ...` gate entries stay
+with the DONE gate; no new tool item (see Rulings).
+**Watch:** G3M5 evidence contradiction — the closing session's "×3 PASS" vs two FAILs on the same
+tree; keep the accumulated bounded-polling pattern (NOTES M4c rework) so single-sample flakiness
+cannot recur. Fifth confirmation of stale FAIL records: M5 03:05 / M6 23:22 / done-gate 09:08 vs
+fresh M5.sh + M6.sh PASS on HEAD post-engine-change and donegate.txt 14:26 PASS.
 
 **Rulings:**
 
@@ -30,9 +38,10 @@
 - **A real headless browser exists** on this box (verified above), so page milestones are proven by
   headless proxies (served assets, `/api/state`, `oe-mapshot`, playwright geometry) and the `[ux]`
   items are the real blind plays.
-- **G3M4–G3M8 red is by design, not a regression:** each yardstick gates a future milestone
-  (G3M4 share gate = M4b-2/M4c, G3M5–G3M8 = the missing-test gates of M5/M6a/M7a/M8, seen red on
-  the pre-goal-3 tree); no `fix:` item is added for them — the ladder's own work greens them.
+- **G3M5–G3M8 red is by design, not a regression:** each yardstick gates future work (G3M5 = the
+  open M5 rework's stability gate, its unit gate already green; G3M6–G3M8 = the missing-test gates
+  of M6a/M7a/M8); G3M4 closed green with the M4c rework. No `fix:` item is added for them — the
+  ladder's own work greens them.
 - **M6 replay parity is restored (2026-12-20):** the re-verify item closed 09:22 — the save doc
   gains `plans[{tick,villager,ok,goal,steps,source}]` and `replayBrain` re-runs the engine's
   plan-arrival handler (NOTES "re-verify goal-2 M6"); `M6.txt` 09:41 PASS on the clean HEAD, so
@@ -52,3 +61,15 @@
   (sessions drive serve via `tools/oe-probe`, not by hand); the 4-minute G3M4 double run stays —
   two consecutive runs are the stability proof the M4c QA-FAIL demanded, not a slow-check fix
   candidate.
+- **Stale goal-2 FAIL records confirmed stale (fifth confirmation, 2026-12-20 lead run):** their
+  fresh PASS evidence (M5.txt 12:27, M6.txt 10:49) predated the 14:21 M5 engine change, so M5.sh
+  and M6.sh were re-run on HEAD 8538e4d → both "PASS (all checks)" rc 0, closing the gap;
+  done-gate needs no re-run — donegate.txt 14:26:42 postdates every engine change and says PASS.
+  `./verify.sh` → "verify: OK". The loop's 03:05/23:22/09:08 FAIL records need no fix items.
+- **G3M5's red is the rework item's work, not a fix-item target (2026-12-20 lead run):** two
+  consecutive FAILs on the same tree (14:30 evidence + lead run, both "villagers starved against
+  the careless model") contradict the closing session's "×3 PASS"; no engine commit since 3dbedb6,
+  so the arrival-pick fix is unstable as built — the open M5 rework item (check: G3M5 ×2) already
+  covers it, so no new fix item per the one-failing-check rule. T1 (normal, filed): knobs go ahead
+  of M6a, the load test after M6 (it needs M6b's auto tuning); goal-4 births ruling recorded until
+  then — the load test turns births off or records population over time (TICKETS T1's own note).
