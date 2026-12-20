@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"openemergence/internal/sim"
 )
 
 // m1bFixture writes a known state for the headless page drive: tiles cycle
@@ -49,8 +51,9 @@ func m1bFixture(t *testing.T, rain bool) string {
 }
 
 type m1bSummary struct {
-	Rects map[string]int `json:"rects"`
-	Pixi  struct {
+	Sprites map[string]int `json:"sprites"`
+	Rects   map[string]int `json:"rects"`
+	Pixi    struct {
 		Graphics          int `json:"graphics"`
 		Texts             int `json:"texts"`
 		StageChildren     int `json:"stageChildren"`
@@ -151,5 +154,27 @@ func TestM1bRainDrawnWhileStateRain(t *testing.T) {
 	}
 	if got := m1bRun(t, m1bFixture(t, false)).Rects["#85c1e9"]; got != 0 {
 		t.Errorf("no rain streaks when dry: want 0, got %d", got)
+	}
+}
+
+func TestVillageSeedSix(t *testing.T) {
+	snapshot := stateOf(sim.NewWorld(6), newAskTracker())
+	data, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	sprites := m1bRun(t, path).Sprites
+	// Each ford spans two tiles, including the offset northern banks.
+	for kind, want := range map[string]int{"bridge": 4, "bare": 16, "berries": 20, "villager": 10} {
+		if sprites[kind] != want {
+			t.Errorf("%s sprites = %d, want %d", kind, sprites[kind], want)
+		}
+	}
+	if sprites["trail"] == 0 || sprites["tree"] == 0 {
+		t.Error("missing trail or canopy")
 	}
 }

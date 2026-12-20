@@ -128,11 +128,15 @@ func TestM5aPageRainHeadless(t *testing.T) {
 			t.Fatalf("oe-mapshot: %v\n%s", err, out)
 		}
 		var sum struct {
-			Rects map[string]int   `json:"rects"`
-			Posts []map[string]any `json:"posts"`
+			Rects   map[string]int   `json:"rects"`
+			Sprites map[string]int   `json:"sprites"`
+			Posts   []map[string]any `json:"posts"`
 		}
 		if err := json.Unmarshal(out, &sum); err != nil {
 			t.Fatalf("bad oe-mapshot output %q: %v", out, err)
+		}
+		for k, v := range sum.Sprites {
+			sum.Rects[k] = v
 		}
 		return sum.Rects, sum.Posts
 	}
@@ -141,8 +145,8 @@ func TestM5aPageRainHeadless(t *testing.T) {
 	if rects["#85c1e9"] < 96 {
 		t.Errorf("rain must show on the map (GOAL.md L9): droplet rects %d, want >= 96", rects["#85c1e9"])
 	}
-	if rects["#d4ac0d"] < 8 || rects["#6e4b1f"] < 8 {
-		t.Errorf("the 16 field tiles must draw (8 ripe gold, 8 bare): %v / %v", rects["#d4ac0d"], rects["#6e4b1f"])
+	if rects["ripe"] < 8 || rects["bare"] < 8 {
+		t.Errorf("the 16 field tiles must draw (8 ripe gold, 8 bare): %v / %v", rects["ripe"], rects["bare"])
 	}
 	rainPost := false
 	for _, p := range posts {
