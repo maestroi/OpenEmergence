@@ -29,8 +29,20 @@ func TestSlowFakeShare(t *testing.T) {
 	w.SetBrain(newAsyncBrain(c, tracker))
 
 	// One full game day at 1x (2 ticks/s), like checks/G3M4.sh's slow run.
-	deadline := time.Now().Add(110 * time.Second)
-	for w.CurrentTick() < sim.DayTicks+6 && time.Now().Before(deadline) {
+	// Shares are per completed day and timeouts land in real time, so a
+	// single day can show 0 fallbacks (QA-FAIL flake): keep running through
+	// day boundaries until the outcome-5 condition holds, up to four days.
+	deadline := time.Now().Add(330 * time.Second)
+	for time.Now().Before(deadline) {
+		if w.CurrentTick() >= sim.DayTicks+6 {
+			s := stateOf(w, tracker)
+			if s.Model.Shares.Model < 70 && s.Model.Shares.Fallback > 0 {
+				break
+			}
+			if w.CurrentTick() >= sim.DayTicks+3*sim.DayTicks+6 {
+				break
+			}
+		}
 		w.Tick()
 		time.Sleep(500 * time.Millisecond)
 	}

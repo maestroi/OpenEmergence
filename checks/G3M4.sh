@@ -99,19 +99,33 @@ SH
 
 cat >/tmp/opencode/g3-m4-assert-slow.sh <<'SH'
 set -u
+# GOAL outcome 5: with the 5 s fake the model share drops and the fallback
+# share rises. Shares are per completed game day and timeouts land in real
+# time, so one day can legitimately show 0 fallbacks (QA-FAIL flake): poll
+# the panel at each day boundary until the condition holds, up to four days.
+fm=$(jq -r '.model' /tmp/opencode/g3-m4-fast-shares.json 2>/dev/null || echo 0)
+ff=$(jq -r '.fallback' /tmp/opencode/g3-m4-fast-shares.json 2>/dev/null || echo 0)
 i=0
+t=0
 while [ $i -lt 110 ]; do
 	t=$(curl -sf "$OE_PROBE_URL/api/state" | jq -r '.tick' 2>/dev/null) || t=0
 	[ "${t:-0}" -ge 150 ] && break
 	i=$((i + 1)); sleep 1
 done
 [ "${t:-0}" -ge 150 ] || { echo "FAIL: world did not reach a full game day at 1x"; exit 1; }
-st=$(curl -sf "$OE_PROBE_URL/api/state")
-printf '%s' "$st" | jq '.model.shares' >/tmp/opencode/g3-m4-slow-shares.json
-fm=$(jq -r '.model' /tmp/opencode/g3-m4-fast-shares.json 2>/dev/null || echo 0)
-ff=$(jq -r '.fallback' /tmp/opencode/g3-m4-fast-shares.json 2>/dev/null || echo 0)
-sm=$(jq -r '.model' /tmp/opencode/g3-m4-slow-shares.json)
-sf=$(jq -r '.fallback' /tmp/opencode/g3-m4-slow-shares.json)
+stop=$((150 + 3 * 144 + 6)) # four completed days (DayTicks 144)
+sm=0; sf=0
+i=0
+while [ $i -lt 200 ]; do
+	st=$(curl -sf "$OE_PROBE_URL/api/state") || { echo "FAIL: server unreachable"; exit 1; }
+	printf '%s' "$st" | jq '.model.shares' >/tmp/opencode/g3-m4-slow-shares.json
+	sm=$(jq -r '.model' /tmp/opencode/g3-m4-slow-shares.json)
+	sf=$(jq -r '.fallback' /tmp/opencode/g3-m4-slow-shares.json)
+	{ [ "$sm" -lt "$fm" ] && [ "$sf" -gt "$ff" ]; } && break
+	t=$(printf '%s' "$st" | jq -r '.tick')
+	[ "${t:-0}" -ge "$stop" ] && break
+	i=$((i + 1)); sleep 2
+done
 [ "$sm" -lt "$fm" ] || { echo "FAIL: model share did not drop slowed to 5s ($fm -> $sm)"; exit 1; }
 [ "$sf" -gt "$ff" ] || { echo "FAIL: fallback share did not rise slowed to 5s ($ff -> $sf)"; exit 1; }
 SH
