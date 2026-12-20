@@ -240,6 +240,43 @@ type villagerJSON struct {
 	Last      []any          `json:"last"`
 	Memories  []memoryJSON   `json:"memories"`  // M4a: newest first, ≤20 (GOAL.md L9)
 	Relations []relationJSON `json:"relations"` // M4b: friends/rivals with scores (GOAL.md L9, PLAN contract)
+	Plan      planJSON       `json:"plan"`      // M2a: today's day plan with the current step (GOAL "Day plan")
+}
+
+// planStepJSON is one step of a villager's day plan (M2a, GOAL "Day plan
+// reply"): an allowed action, its target and why.
+type planStepJSON struct {
+	Action string `json:"action"`
+	Target string `json:"target"`
+	Why    string `json:"why"`
+}
+
+// planJSON is a villager's day plan (M2a, PLAN contract): the goal, the
+// 3-6 steps and the index of the step being run (−1 when none).
+type planJSON struct {
+	Goal    string         `json:"goal"`
+	Steps   []planStepJSON `json:"steps"`
+	Current int            `json:"current"`
+}
+
+// sharesJSON is the last game day's decision shares (M2a/M4, GOAL "The
+// model panel is honest": `model 82% · routine 12% · fallback 6%`).
+type sharesJSON struct {
+	Model    int `json:"model"`
+	Routine  int `json:"routine"`
+	Fallback int `json:"fallback"`
+}
+
+// modelJSON is the model panel's state (M2a/M4, PLAN contract): `mode` is
+// "stub" with no model URL (the panel then says `stub`), else "model";
+// open/waiting/avg_reply_ms are the live request numbers and shares are the
+// last game day's decision shares.
+type modelJSON struct {
+	Mode       string     `json:"mode"`
+	Open       int        `json:"open"`
+	Waiting    int        `json:"waiting"`
+	AvgReplyMS float64    `json:"avg_reply_ms"`
+	Shares     sharesJSON `json:"shares"`
 }
 
 // relationJSON is one side of a pair's score (M4b): the other villager's
@@ -284,6 +321,7 @@ type stateJSON struct {
 	Field     []fieldJSON    `json:"field"`
 	Villagers []villagerJSON `json:"villagers"`
 	Feed      []string       `json:"feed"`
+	Model     modelJSON      `json:"model"` // M2a: the model panel's state
 }
 
 func stateOf(w *sim.World, tracker *askTracker) stateJSON {
@@ -304,6 +342,17 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	for _, f := range w.Field() { // the 16 farm field tiles (GOAL.md L25)
 		st.Field = append(st.Field, fieldJSON{X: f.X, Y: f.Y, Ripe: f.Ripe()})
 	}
+	shares := w.ModelShares()
+	st.Model = modelJSON{
+		Mode:   "stub",
+		Shares: sharesJSON{Model: shares["model"], Routine: shares["routine"], Fallback: shares["fallback"]},
+	}
+	if tracker != nil {
+		if tracker.isModel() {
+			st.Model.Mode = "model"
+		}
+		st.Model.Open, st.Model.Waiting, st.Model.AvgReplyMS = tracker.snapshot()
+	}
 	for i, v := range w.Villagers() {
 		last := []any{}
 		for _, r := range w.Recent(i) {
@@ -312,6 +361,13 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 				"say": r.Say, "reason": r.Reason,
 			})
 		}
+		plan := planJSON{Steps: []planStepJSON{}, Current: -1}
+		if p, cur := w.Plan(i); cur >= 0 {
+			plan.Goal, plan.Current = p.Goal, cur
+			for _, s := range p.Steps {
+				plan.Steps = append(plan.Steps, planStepJSON{Action: s.Action, Target: s.Target, Why: s.Why})
+			}
+		}
 		st.Villagers = append(st.Villagers, villagerJSON{
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
@@ -319,6 +375,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Thinking:  tracker != nil && tracker.waiting(v.Name),
 			Memories:  memoriesOf(w, i),
 			Relations: relationsOf(w, i),
+			Plan:      plan,
 		})
 	}
 	for _, e := range w.Feed() {

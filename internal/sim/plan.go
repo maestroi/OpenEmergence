@@ -1,5 +1,7 @@
 package sim
 
+import "errors"
+
 // M1a (GOAL "Day plan"): a villager's day plan — a goal and 3 to 6 steps —
 // and the engine's counters for the metrics classes (GOAL outcome 2) and
 // asks (GOAL outcome 1). The engine holds the plan and runs its steps; the
@@ -25,6 +27,28 @@ type Plan struct {
 type Planner interface {
 	Brain
 	Plan(v VillagerView) (Plan, error)
+}
+
+// PlanArrival is one landed day-plan reply from a backgrounded plan ask
+// (serve's async brain, M2a). OK is false when the plan ask failed or was
+// invalid — the engine then asks a decision instead (GOAL "Day plan reply").
+type PlanArrival struct {
+	Name string
+	Plan Plan
+	OK   bool
+}
+
+// ErrPlanPending reports a plan ask that is still in flight: the engine
+// keeps the villager's current action, records nothing and waits for the
+// PlanArrival at a later tick (GOAL: the clock keeps going while the model
+// thinks; a villager waiting for the model keeps its current action).
+var ErrPlanPending = errors.New("plan ask pending")
+
+// planAsyncBrain is the optional interface of an AsyncBrain whose plan asks
+// also run in the background (serve's asyncBrain): the engine collects the
+// landed plans at the start of its next Tick.
+type planAsyncBrain interface {
+	PlanArrivals() []PlanArrival
 }
 
 // isPlanner reports whether b answers day plans. A non-Planner brain (a

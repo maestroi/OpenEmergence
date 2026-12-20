@@ -215,16 +215,45 @@ func (c *HTTPClient) Decide(v sim.VillagerView) (sim.Decision, error) {
 
 // complete performs one chat-completions request and parses the reply.
 func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
+	content, err := c.chat(systemPrompt(), userPrompt(v), DecisionMaxTokens)
+	if err != nil {
+		return sim.Decision{}, err
+	}
+	var reply struct {
+		Action string          `json:"action"`
+		Target json.RawMessage `json:"target"`
+		Say    string          `json:"say"`
+		Reason string          `json:"reason"`
+	}
+	if err := json.Unmarshal([]byte(content), &reply); err != nil {
+		return sim.Decision{}, fmt.Errorf("invalid JSON reply")
+	}
+	if !allowedAction(reply.Action) {
+		return sim.Decision{}, fmt.Errorf("disallowed action %q", reply.Action)
+	}
+	target, err := parseTarget(reply.Target)
+	if err != nil {
+		return sim.Decision{}, err
+	}
+	return sim.Decision{Action: reply.Action, Target: target, Say: reply.Say, Reason: reply.Reason}, nil
+}
+
+// chat performs one chat-completions request and returns the reply's
+// content. Every request carries max_tokens (GOAL "How a person uses it":
+// 300 for a decision, 600 for a day plan) so a thinking model cannot run
+// away; response_format is json_object (GOAL.md L46).
+func (c *HTTPClient) chat(system, user string, maxTokens int) (string, error) {
 	body, err := json.Marshal(map[string]any{
 		"model": c.Model,
 		"messages": []map[string]string{
-			{"role": "system", "content": systemPrompt()},
-			{"role": "user", "content": userPrompt(v)},
+			{"role": "system", "content": system},
+			{"role": "user", "content": user},
 		},
 		"response_format": responseFormat(),
+		"max_tokens":      maxTokens,
 	})
 	if err != nil {
-		return sim.Decision{}, err
+		return "", err
 	}
 	timeout := c.Timeout
 	if timeout <= 0 {
@@ -235,7 +264,7 @@ func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		strings.TrimRight(c.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
-		return sim.Decision{}, err
+		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	// M5 (GOAL outcome 5): never more than Parallel requests open at once —
@@ -247,11 +276,11 @@ func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return sim.Decision{}, err
+		return "", err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return sim.Decision{}, fmt.Errorf("HTTP %d", resp.StatusCode)
+		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	var env struct {
 		Choices []struct {
@@ -261,24 +290,12 @@ func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
 		} `json:"choices"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&env); err != nil {
-		return sim.Decision{}, err
+		return "", err
 	}
 	if len(env.Choices) == 0 {
-		return sim.Decision{}, fmt.Errorf("no choices in reply")
+		return "", fmt.Errorf("no choices in reply")
 	}
-	var reply struct {
-		Action string `json:"action"`
-		Target string `json:"target"`
-		Say    string `json:"say"`
-		Reason string `json:"reason"`
-	}
-	if err := json.Unmarshal([]byte(env.Choices[0].Message.Content), &reply); err != nil {
-		return sim.Decision{}, fmt.Errorf("invalid JSON reply")
-	}
-	if !allowedAction(reply.Action) {
-		return sim.Decision{}, fmt.Errorf("disallowed action %q", reply.Action)
-	}
-	return sim.Decision{Action: reply.Action, Target: reply.Target, Say: reply.Say, Reason: reply.Reason}, nil
+	return env.Choices[0].Message.Content, nil
 }
 
 func allowedAction(a string) bool {
@@ -298,7 +315,23 @@ func systemPrompt() string {
 		"above hunger 90 or below energy 10 health falls, and at 0 health a villager dies. " +
 		"Berry bushes hold 5 berries and regrow; planted field crops ripen in 288 ticks. " +
 		"Allowed actions: " + strings.Join(sim.ActionNames, ", ") + ". " +
+		"A target is a villager's name, a place name (field, bush 31,18) or a tile \"x,y\". " +
 		`Reply with JSON only: {"action": ..., "target": ..., "say": ..., "reason": ...}.`
+}
+
+// planSystemPrompt asks for a day plan (GOAL "Day plan reply"): a goal and
+// 3 to 6 steps, each an allowed action with a target and a why. The target
+// forms are the same as a decision's (GOAL "What the model is told").
+func planSystemPrompt() string {
+	return "You are a villager in OpenEmergence, a village simulation. " +
+		"World rules: one tick is 10 game minutes and 144 ticks make a day; " +
+		"hunger rises 1 a tick and eating lowers it 30; energy falls while awake and rises while asleep; " +
+		"above hunger 90 or below energy 10 health falls, and at 0 health a villager dies. " +
+		"Berry bushes hold 5 berries and regrow; planted field crops ripen in 288 ticks. " +
+		"Allowed actions: " + strings.Join(sim.ActionNames, ", ") + ". " +
+		"A target is a villager's name, a place name (field, bush 31,18) or a tile \"x,y\". " +
+		`Reply with JSON only: {"goal": "what the day is for", "steps": [{"action": ..., "target": ..., "why": ...}, ...]}` +
+		" with 3 to 6 steps, each one of the allowed actions."
 }
 
 // userPrompt is the villager's state (GOAL.md L28): name, personality line,
@@ -310,8 +343,11 @@ func userPrompt(v sim.VillagerView) string {
 	if v.Night {
 		day = "night"
 	}
-	fmt.Fprintf(&b, "Time %s (%s). Hunger: %d, energy: %d, health: %d. Carry: %d items.\n",
-		v.Time, day, v.Hunger, v.Energy, v.Health, v.Carry)
+	fmt.Fprintf(&b, "Time %s (%s). Hunger: %d, energy: %d, health: %d.\n",
+		v.Time, day, v.Hunger, v.Energy, v.Health)
+	// GOAL "What the model is told": carried items are named with what
+	// eating one does, not just counted.
+	fmt.Fprintf(&b, "Carry: %d berries and food (eating one lowers hunger by 30).\n", v.Carry)
 	fmt.Fprintf(&b, "Underfoot: %s. Neighbours: %s.\n", v.TileUnder, strings.Join(v.AdjacentTiles, ", "))
 	if v.AdjacentName != "" {
 		fmt.Fprintf(&b, "Adjacent villager: %s.\n", v.AdjacentName)

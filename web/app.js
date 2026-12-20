@@ -10,12 +10,25 @@ const pauseBtn = document.getElementById('pause');
 const speedSel = document.getElementById('speed');
 const feedEl = document.getElementById('feed');
 const selEl = document.getElementById('sel');
+const modelEl = document.getElementById('model');
 const savedEl = document.getElementById('saved');
 let selected = null; // selected villager id, kept across polls
 let paused = false;
 
 function renderFeed(s) {
   feedEl.textContent = (s.feed || []).slice(-8).join('\n');
+}
+
+// M2a (GOAL "How a person uses it"): the model panel — `stub` with no model
+// URL, else the last game day's decision shares and the live request numbers
+// (open/waiting/average reply time). Updates with the rest of the page.
+function renderModel(s) {
+  const m = s.model || {};
+  if (m.mode === 'stub' || !m.mode) { modelEl.textContent = 'stub'; return; }
+  const sh = m.shares || {};
+  modelEl.textContent = 'model ' + (sh.model || 0) + '% · routine ' + (sh.routine || 0) +
+    '% · fallback ' + (sh.fallback || 0) + '% · open ' + (m.open || 0) +
+    ' · waiting ' + (m.waiting || 0) + ' · ' + Math.round(m.avg_reply_ms || 0) + ' ms';
 }
 
 // M4 (GOAL.md L8): hunger/energy/health as bars — 10 cells, filled =
@@ -35,6 +48,17 @@ function renderSel(s) {
   lines.push('Hunger ' + needBar(v.hunger));
   lines.push('Energy ' + needBar(v.energy));
   lines.push('Health ' + needBar(v.health));
+  // M2a (GOAL "Day plan"): the selected villager's today plan — the goal
+  // line and its 3-6 steps, with the current step marked `>`.
+  if (v.plan && v.plan.goal) {
+    lines.push('Plan: ' + v.plan.goal);
+    (v.plan.steps || []).forEach((st, i) => {
+      const mark = i === v.plan.current ? '> ' : '  ';
+      lines.push(mark + (i + 1) + '. ' + st.action +
+        (st.target ? ' ' + st.target : '') +
+        (st.why ? ' — ' + st.why : ''));
+    });
+  }
   (v.last || []).slice(-10).forEach(d => {
     lines.push('  t' + d.tick + ' ' + d.action + (d.reason ? ' (' + d.reason + ')' : ''));
   });
@@ -238,6 +262,7 @@ function poll() {
     state = s;
     clock.textContent = 'Day ' + s.day + ' — ' + s.time; // GOAL.md L7: day + time of day
     renderFeed(s); // GOAL.md L7: event feed of latest decisions with reasons
+    renderModel(s); // M2a: the model panel (stub or the day's shares)
     renderSel(s);  // selection follows the villager across polls
     drawMap(s);    // paint the static tile layer
     syncSprites(s); // one PIXI.Container sprite per villager

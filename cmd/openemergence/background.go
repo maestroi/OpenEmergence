@@ -16,17 +16,59 @@ package main
 // fast the model is."
 
 import (
+	"errors"
 	"sync"
 
 	"openemergence/internal/sim"
 )
 
 type asyncBrain struct {
-	inner    sim.Brain
-	tracker  *askTracker
-	mu       sync.Mutex
-	arrived  []sim.Arrival
-	inflight int
+	inner        sim.Brain
+	tracker      *askTracker
+	mu           sync.Mutex
+	arrived      []sim.Arrival
+	plans        []sim.PlanArrival // M2a: landed day plans (the plan ask is backgrounded too)
+	inflight     int
+	planInflight int
+}
+
+// Plan backgrounds a day-plan ask for serve (M2a): the engine gets
+// ErrPlanPending and keeps the villager's current action, the clock keeps
+// running, and the landed plan (or the failure, OK=false) queues for the
+// engine's next Tick. A non-Planner inner brain errors: the engine then
+// asks a decision instead (GOAL "Day plan reply").
+func (b *asyncBrain) Plan(v sim.VillagerView) (sim.Plan, error) {
+	pl, ok := b.inner.(sim.Planner)
+	if !ok {
+		return sim.Plan{}, errors.New("no planner")
+	}
+	b.mu.Lock()
+	b.planInflight++
+	b.mu.Unlock()
+	b.tracker.begin(v.Name) // mark the villager thinking while its plan is in flight
+	go func() {
+		defer b.tracker.end(v.Name)
+		got, err := pl.Plan(v)
+		b.mu.Lock()
+		b.planInflight--
+		if err == nil && got.Goal != "" {
+			b.plans = append(b.plans, sim.PlanArrival{Name: v.Name, Plan: got, OK: true})
+		} else {
+			b.plans = append(b.plans, sim.PlanArrival{Name: v.Name, OK: false})
+		}
+		b.mu.Unlock()
+	}()
+	return sim.Plan{}, sim.ErrPlanPending
+}
+
+// PlanArrivals hands the engine the day plans that landed since the last
+// call (M2a).
+func (b *asyncBrain) PlanArrivals() []sim.PlanArrival {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := b.plans
+	b.plans = nil
+	return out
 }
 
 func newAsyncBrain(inner sim.Brain, tracker *askTracker) *asyncBrain {
@@ -77,5 +119,5 @@ func (b *asyncBrain) Waiting(name string) bool {
 func (b *asyncBrain) settled() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.inflight == 0 && len(b.arrived) == 0
+	return b.inflight == 0 && len(b.arrived) == 0 && b.planInflight == 0 && len(b.plans) == 0
 }

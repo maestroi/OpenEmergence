@@ -250,6 +250,10 @@ type World struct {
 	dayActions    map[string]int // actions decided in the current day
 	relations     [][]int        // M4b: relations[i][j] is i's one-sided score of j, −100..100 from 0
 	sourceCounts  map[string]int // M5: recorded decisions by source (GOAL outcome 5's metrics)
+	daySources    map[string]int // M2a: recorded decisions by source in the current day
+	lastDaySrc    map[string]int // M2a: the last completed game day's sources (the model panel's shares)
+	dayRoutines   int            // M2a: routine actions in the current day
+	lastDayRouts  int            // M2a: routine actions in the last completed game day
 	classCounts   map[string]int // M1a: run totals of the four action classes (GOAL outcome 2)
 	askCounts     map[string]int // M1a: asks by kind (GOAL outcome 1)
 	lastAsk       []int          // M1b-2: tick of each villager's last model ask (the 6-tick spacing)
@@ -281,7 +285,7 @@ func personalityFor(seed int64, name string) string {
 // start: hunger 20, energy 80, health 100, 3 berries.
 func NewWorld(seed int64) *World {
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// 16 field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
@@ -502,6 +506,36 @@ func (w *World) countSource(s string) {
 		return
 	}
 	w.sourceCounts[s]++
+	if w.daySources == nil {
+		w.daySources = map[string]int{}
+	}
+	w.daySources[s]++
+}
+
+// ModelShares reports the last game day's decision shares for the model
+// panel (GOAL "The model panel is honest"): model-sourced decisions,
+// routine actions and fallback decisions as whole percentages of that
+// day's recorded actions. Before the first day completes it reports the
+// day under way. The three keys are always present.
+func (w *World) ModelShares() map[string]int {
+	src, routines := w.daySources, w.dayRoutines
+	if w.tick >= DayTicks {
+		src, routines = w.lastDaySrc, w.lastDayRouts
+	}
+	if src == nil {
+		src = map[string]int{}
+	}
+	model := src["model"]
+	fallback := src["fallback"]
+	total := model + fallback + routines
+	out := map[string]int{"model": 0, "routine": 0, "fallback": 0}
+	if total == 0 {
+		return out
+	}
+	out["model"] = model * 100 / total
+	out["routine"] = routines * 100 / total
+	out["fallback"] = fallback * 100 / total
+	return out
 }
 
 // daySnapshot freezes the current world into one metrics row.

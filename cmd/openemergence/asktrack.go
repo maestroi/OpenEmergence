@@ -8,6 +8,11 @@ package main
 // touched, so nothing races with it. Villagers are keyed by name (the ten
 // spawn names are unique, sim's fixed list).
 //
+// M2a (GOAL "How a person uses it" + "The model panel is honest"): the
+// tracker also carries the model panel's live numbers — whether a model URL
+// is wired (`mode` model/stub), how many requests are open and waiting, and
+// the average reply time — measured around every tracked ask.
+//
 // Note the boundary M5 landed: serve's asks run in the background (cmd's
 // asyncBrain — GOAL.md "Model requests": the clock keeps running and
 // /api/state is reachable mid-request); the tracker marks the in-flight asks
@@ -15,27 +20,50 @@ package main
 
 import (
 	"sync"
+	"time"
 
 	"openemergence/internal/sim"
 )
 
 type askTracker struct {
-	mu sync.Mutex
-	in map[string]bool
+	mu      sync.Mutex
+	in      map[string]time.Time
+	model   bool // true when serve has a model URL (the panel shows shares, not stub)
+	replies int
+	totalMS float64
 }
 
 func newAskTracker() *askTracker {
-	return &askTracker{in: map[string]bool{}}
+	return &askTracker{in: map[string]time.Time{}}
+}
+
+// setModel marks the tracker as wired to a model URL (serve sets it when the
+// brain is the HTTP client): /api/state's model panel then reports mode
+// "model" and the day's shares instead of `stub`.
+func (t *askTracker) setModel() {
+	t.mu.Lock()
+	t.model = true
+	t.mu.Unlock()
+}
+
+func (t *askTracker) isModel() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.model
 }
 
 func (t *askTracker) begin(name string) {
 	t.mu.Lock()
-	t.in[name] = true
+	t.in[name] = time.Now()
 	t.mu.Unlock()
 }
 
 func (t *askTracker) end(name string) {
 	t.mu.Lock()
+	if started, ok := t.in[name]; ok {
+		t.totalMS += float64(time.Since(started).Microseconds()) / 1000.0
+		t.replies++
+	}
 	delete(t.in, name)
 	t.mu.Unlock()
 }
@@ -43,7 +71,21 @@ func (t *askTracker) end(name string) {
 func (t *askTracker) waiting(name string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.in[name]
+	_, ok := t.in[name]
+	return ok
+}
+
+// snapshot reports the model panel's live numbers: requests open (in
+// flight), waiting (villagers asking) and the average reply time in ms.
+func (t *askTracker) snapshot() (open, waiting int, avgReplyMS float64) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	n := len(t.in)
+	open, waiting = n, n
+	if t.replies > 0 {
+		avgReplyMS = t.totalMS / float64(t.replies)
+	}
+	return
 }
 
 // trackedBrain wraps a Brain so every Decide marks its villager waiting

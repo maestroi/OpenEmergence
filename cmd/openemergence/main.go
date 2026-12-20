@@ -179,6 +179,7 @@ func serve(args []string) int {
 	if c, ok := brain.(*llm.HTTPClient); ok {
 		c.Parallel = *parallel
 		c.Timeout = *timeout
+		tracker.setModel() // M2a: the model panel shows shares, not stub
 		brain = newAsyncBrain(c, tracker)
 	}
 	w.SetBrain(brain)

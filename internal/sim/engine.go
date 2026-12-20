@@ -28,6 +28,8 @@ func (w *World) Tick() []Event {
 	// M6: decisions recorded during this tick (mixed into its state hash).
 	n0 := len(w.decisions)
 	var events []Event
+	n := len(w.villagers)
+	asks := make([]int, n)
 	// M5 (GOAL.md "Model requests"): replies that landed while the world was
 	// between ticks are applied here, at the tick they arrive, before the
 	// tick's own needs and asks — the save records that tick, so replay stays
@@ -40,8 +42,32 @@ func (w *World) Tick() []Event {
 			}
 		}
 	}
-	n := len(w.villagers)
-	asks := make([]int, n)
+	// M2a (GOAL "How a person uses it"): a day plan that landed in the
+	// background is held and announced at the tick it arrives, then its
+	// steps run like any other plan; an invalid or failed plan ask triggers
+	// a decision instead (GOAL "Day plan reply").
+	if pb, ok := w.brain.(planAsyncBrain); ok {
+		for _, a := range pb.PlanArrivals() {
+			i := w.villagerByName(a.Name)
+			if i < 0 || w.villagers[i].Dead {
+				continue
+			}
+			if a.OK && validPlan(a.Plan) {
+				p := a.Plan
+				if p.Source == "" {
+					p.Source = "stub"
+				}
+				w.villagers[i].plan, w.villagers[i].planIdx = &p, 0
+				ev := Event{Tick: w.tick, Villager: w.villagers[i].Name, Action: "plans", Reason: p.Goal, Source: p.Source}
+				w.pushFeed(ev)
+				events = append(events, ev)
+				events = append(events, w.askMany(i, &asks, false)...)
+			} else if asks[i] == 0 {
+				evs, _, _ := w.askDecision(i, &asks)
+				events = append(events, evs...)
+			}
+		}
+	}
 	pos := make([][2]int, n)
 	wasSleeping := make([]bool, n) // M1b-2: a wake after 06:00 earns a day plan
 	for i := range w.villagers {
@@ -249,6 +275,14 @@ func (w *World) Tick() []Event {
 	if w.tick%DayTicks == 0 { // the day just ended: freeze its metrics row
 		w.dayStats = append(w.dayStats, w.daySnapshot(w.tick/DayTicks-1))
 		w.dayActions = make(map[string]int)
+		// M2a: the day's source shares become the model panel's last-day
+		// shares, and the counters start fresh for the new day.
+		w.lastDaySrc = make(map[string]int, len(w.daySources))
+		for k, v := range w.daySources {
+			w.lastDaySrc[k] = v
+		}
+		w.daySources = make(map[string]int)
+		w.lastDayRouts, w.dayRoutines = w.dayRoutines, 0
 		for i := range w.metToday { // M1b-2: "met today" resets at the day's end
 			for j := range w.metToday[i] {
 				w.metToday[i][j] = false
@@ -336,12 +370,23 @@ func (w *World) askMany(i int, asks *[]int, wantDecision bool) []Event {
 			w.askCounts["plan"]++
 			w.lastAsk[i] = w.tick
 			got, err := p.Plan(w.view(i))
+			if err == ErrPlanPending {
+				// M2a: the plan ask runs in the background (serve);
+				// record nothing and keep the current action until the
+				// PlanArrival lands. The pending ask owns the villager
+				// this tick (its ask slot), so the routine layer does
+				// not turn a waiting villager into a routine action.
+				(*asks)[i]++
+				return out
+			}
 			if err == nil && validPlan(got) {
 				if got.Source == "" {
 					got.Source = "stub"
 				}
 				v.plan, v.planIdx = &got, 0
-				w.pushFeed(Event{Tick: w.tick, Villager: v.Name, Action: "plans", Reason: got.Goal, Source: got.Source})
+				ev := Event{Tick: w.tick, Villager: v.Name, Action: "plans", Reason: got.Goal, Source: got.Source}
+				w.pushFeed(ev)
+				out = append(out, ev) // the feed prints the morning plan line (GOAL: `Mira plans: ...`)
 				continue
 			}
 			// An empty or invalid plan triggers a decision instead (GOAL).
@@ -449,6 +494,7 @@ func (w *World) routineAction(i int, d Decision) []Event {
 	ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: d.Reason, Source: "routine"}
 	w.pushFeed(ev)
 	w.dayActions[d.Action]++
+	w.dayRoutines++
 	w.classCounts["routine"]++
 	return []Event{ev}
 }

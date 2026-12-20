@@ -231,6 +231,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	// M5's sourceCounts must exist on a loaded world too: serve --load wires a
 	// brain and the first applied decision tallies into it (nil map = panic).
 	w.sourceCounts = map[string]int{}
+	w.daySources = map[string]int{}
+	w.lastDaySrc = map[string]int{}
+	w.dayRoutines, w.lastDayRouts = 0, 0
 	// M1a's class/ask counters likewise (LESSONS: a map added to NewWorld must
 	// be initialised in LoadSave).
 	w.classCounts = map[string]int{}
