@@ -1,6 +1,7 @@
-M1b-2 Walking skeleton, rung 2b — the ask budget
-$ go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1b2.json | grep -q "^survivors:" && jq -e '.asks.per_day <= 80 and .classes.routine > 0' /tmp/opencode/g3-m1b2.json >/dev/null && go test ./internal/sim -run 'TestAskRules|TestRoutineRules' -count=1 -v | grep -q '^--- PASS'
+M2a MVP, rung 1 — plans reach the page: `/api/state` carries each villager's plan (goal/steps/current), the feed shows the morning plans line and routine marks, the selected panel shows the plan with the current step marked, and the model panel says stub.
+
+check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && go test ./cmd/openemergence -run TestPlanSurface -count=1 -v | grep -q '^--- PASS'
 rc=0
-run 1440: survivors: 10; asks {"decision":320,"plan":234,"total":554,"per_day":55.4}; classes {"decision":320,"fallback":0,"plan_step":612,"routine":599}
-run 10000: survivors: 10
-sh checks/G3M1.sh: PASS (all checks)
+--- PASS: TestPlanSurface (0.49s)
+PASS
+sh checks/G3M2.sh: PASS (all checks) — sh checks/G3M1.sh PASS; sh checks/donegate.sh PASS (all checks); ./verify.sh → verify: OK
