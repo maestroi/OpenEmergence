@@ -19,6 +19,7 @@ import (
 	"errors"
 	"sync"
 
+	"openemergence/internal/llm"
 	"openemergence/internal/sim"
 )
 
@@ -82,6 +83,12 @@ func (b *asyncBrain) PlanArrivals() []sim.PlanArrival {
 }
 
 func newAsyncBrain(inner sim.Brain, tracker *askTracker) *asyncBrain {
+	// M4a: an HTTP model client reports its live counts (requests waiting
+	// for a slot, requests open at the model, reply times) to the panel.
+	if s, ok := inner.(interface{ SetReporter(llm.Reporter) }); ok {
+		s.SetReporter(tracker)
+		tracker.useReporter()
+	}
 	return &asyncBrain{inner: inner, tracker: tracker}
 }
 

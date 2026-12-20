@@ -184,17 +184,33 @@ type HTTPClient struct {
 	// MaxTokens is the decision limit (--llm-max-tokens); 0 uses the
 	// default 300 for a decision and 600 (twice that) for a day plan.
 	MaxTokens int
-	mu        sync.Mutex
-	cond      *sync.Cond
-	used      int
-	highWait  int   // decision asks waiting for a slot (they go before plans)
-	noSlot    int64 // HTTP 503 replies: no free slot, not a failed model
+	// Reporter receives the model panel's live counts (M4a): requests
+	// waiting for a free slot, requests open at the model, and reply times.
+	Reporter Reporter
+	mu       sync.Mutex
+	cond     *sync.Cond
+	used     int
+	highWait int   // decision asks waiting for a slot (they go before plans)
+	noSlot   int64 // HTTP 503 replies: no free slot, not a failed model
 }
 
 // ErrNoFreeSlot marks a reply the model server refused with HTTP 503
 // (GOAL "Model server": a 503 counts as "no free slot" for auto speed, not
 // as a failed model). The engine still falls back to its safe action.
 var ErrNoFreeSlot = errors.New("no free slot")
+
+// Reporter observes requests for the model panel (M4a, GOAL "The model
+// panel is honest"): Waiting counts requests waiting for a free slot, Open
+// counts requests currently open at the model, and Replied records how long
+// the reply took after the request was sent. A nil Reporter observes nothing.
+type Reporter interface {
+	Waiting(delta int)
+	Open(delta int)
+	Replied(d time.Duration)
+}
+
+// SetReporter wires the model panel's live counts (M4a).
+func (c *HTTPClient) SetReporter(r Reporter) { c.Reporter = r }
 
 // NoSlotCount is how many replies were HTTP 503 since the client started
 // (GOAL "Model server"): auto speed counts them as slot contention.
@@ -323,8 +339,26 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (st
 	// M5 (GOAL outcome 5): never more than Parallel requests open at once —
 	// callers that need a decision while the gate is full wait here (their
 	// villager keeps its current action meanwhile). M2a: a decision ask is
-	// priority over queued day-plan asks.
+	// priority over queued day-plan asks. M4a: the model panel counts the
+	// wait for a slot separately from the requests open at the model, and
+	// measures the reply time from send to reply.
+	if c.Reporter != nil && c.Parallel > 0 {
+		c.Reporter.Waiting(1)
+	}
 	release := c.acquire(priority)
+	if c.Reporter != nil {
+		if c.Parallel > 0 {
+			c.Reporter.Waiting(-1)
+		}
+		c.Reporter.Open(1)
+	}
+	started := time.Now()
+	defer func() {
+		if c.Reporter != nil {
+			c.Reporter.Open(-1)
+			c.Reporter.Replied(time.Since(started))
+		}
+	}()
 	defer release()
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

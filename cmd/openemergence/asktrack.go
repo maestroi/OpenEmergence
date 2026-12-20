@@ -26,11 +26,14 @@ import (
 )
 
 type askTracker struct {
-	mu      sync.Mutex
-	in      map[string]time.Time
-	model   bool // true when serve has a model URL (the panel shows shares, not stub)
-	replies int
-	totalMS float64
+	mu          sync.Mutex
+	in          map[string]time.Time
+	model       bool // true when serve has a model URL (the panel shows shares, not stub)
+	replies     int
+	totalMS     float64
+	gateOpen    int  // requests open at the model (sent, waiting its reply)
+	gateWaiting int  // requests waiting for a free slot (the llm client's gate)
+	hasReporter bool // the HTTP client reports open/waiting/reply times (M4a)
 }
 
 func newAskTracker() *askTracker {
@@ -60,11 +63,47 @@ func (t *askTracker) begin(name string) {
 
 func (t *askTracker) end(name string) {
 	t.mu.Lock()
-	if started, ok := t.in[name]; ok {
+	// With an HTTP model client the reporter measures reply time from send
+	// to reply (M4a); a synchronous brain without one measures the ask.
+	if started, ok := t.in[name]; ok && !t.hasReporter {
 		t.totalMS += float64(time.Since(started).Microseconds()) / 1000.0
 		t.replies++
 	}
 	delete(t.in, name)
+	t.mu.Unlock()
+}
+
+// useReporter marks that an HTTPClient attaches its live counts (M4a): the
+// panel then reports open/waiting from the request gate and measures the
+// reply time from send to reply.
+func (t *askTracker) useReporter() {
+	t.mu.Lock()
+	t.hasReporter = true
+	t.mu.Unlock()
+}
+
+// Waiting implements llm.Reporter (M4a, GOAL "The model panel is honest"):
+// delta requests enter or leave the wait for a free slot.
+func (t *askTracker) Waiting(delta int) {
+	t.mu.Lock()
+	t.gateWaiting += delta
+	t.mu.Unlock()
+}
+
+// Open implements llm.Reporter: delta requests are sent to the model or
+// their replies have been read.
+func (t *askTracker) Open(delta int) {
+	t.mu.Lock()
+	t.gateOpen += delta
+	t.mu.Unlock()
+}
+
+// Replied implements llm.Reporter: one request's reply time, measured from
+// when the request was sent to when its reply was read.
+func (t *askTracker) Replied(d time.Duration) {
+	t.mu.Lock()
+	t.totalMS += float64(d.Microseconds()) / 1000.0
+	t.replies++
 	t.mu.Unlock()
 }
 
@@ -75,13 +114,18 @@ func (t *askTracker) waiting(name string) bool {
 	return ok
 }
 
-// snapshot reports the model panel's live numbers: requests open (in
-// flight), waiting (villagers asking) and the average reply time in ms.
+// snapshot reports the model panel's live numbers (M4a): requests open at
+// the model, requests waiting for a free slot, and the average reply time
+// in ms from send to reply. A synchronous brain with no HTTP gate reports
+// its in-flight asks as open and nothing waiting.
 func (t *askTracker) snapshot() (open, waiting int, avgReplyMS float64) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	n := len(t.in)
-	open, waiting = n, n
+	if t.hasReporter {
+		open, waiting = t.gateOpen, t.gateWaiting
+	} else {
+		open = len(t.in)
+	}
 	if t.replies > 0 {
 		avgReplyMS = t.totalMS / float64(t.replies)
 	}
