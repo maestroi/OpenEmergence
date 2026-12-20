@@ -142,15 +142,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager except a
   failed step); metrics count `plan step`/`routine`/`decision`/`fallback` and the ask average stays
   ≤ 80 per game day (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1b2.json | grep -q "^survivors:" && jq -e '.asks.per_day <= 80 and .classes.routine > 0' /tmp/opencode/g3-m1b2.json >/dev/null && go test ./internal/sim -run 'TestAskRules|TestRoutineRules' -count=1 -v | grep -q '^--- PASS')
-- [x] [ux] re-check: the panel controls stay put on a fresh `serve --seed 1` page: pause, read #pause's x, click Save, read it again (1102 -> 873 today); fixed when the button moves <=1 px and a click at its old position still toggles Play/Pause, and long feed/Save lines wrap without widening the panel.
-- [x] M3a Slots: `serve` with a model URL asks the server's slots at `GET /props` (`total_slots`,
-  server root), prints `model server: 8 slots`, and never has more requests open than the server
-  has slots (check: go test ./cmd/openemergence -run TestSlotsLine -count=1 -v | grep -q '^--- PASS')
-- [x] M3b Request fields: every request carries `max_tokens` (300 decision / 600 plan) and
-  `"chat_template_kwargs": {"enable_thinking": false}` unless `--llm-think on`, servers ignoring
-  either still work, an HTTP 503 counts as "no free slot" (not a failed model), and against a fake
-  without `/props` the game prints `model server: slot count unknown, using 2` and uses 2 (check:
-  go test ./internal/llm -run TestRequestFields -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run TestNoPropsSlots -count=1 -v | grep -q '^--- PASS')
 - [x] M3 Slots and request fields — completes M3: at 4× speed against the 0.5 s fake most decisions
   and plans come from the model, the fake never sees more than 8 requests at once, and the
   startup line, fields, no-`/props` default and 503 rule all hold together (check: sh checks/G3M3.sh)
