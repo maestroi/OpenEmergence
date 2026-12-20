@@ -179,7 +179,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   (down to `--day-min`); with the slow (5 s) fake the day lengthens and more than 90% of decisions
   and plans still come from the model — no fallback for slowness, only on a timeout or an invalid
   reply (check: go test ./cmd/openemergence -run TestAutoTune -count=1 -v | grep -q '^--- PASS')
-- [ ] M6 closeout rework (M6 Auto day length — completes M6): per NOTES.md the engine legs are done
+- [x] M6 closeout rework (M6 Auto day length — completes M6): per NOTES.md the engine legs are done
   and QA-passed (M6a/M6b), but `checks/G3M6.sh`'s share clause (>90% model decisions against the
   5s fake) is structurally unreachable — GOAL-internal arithmetic caps best case at 80/(80+10) =
   88.9% (NOTES 2026-12-20, confirmed twice). Rework the M6 closing as a whole, not a patch: keep
