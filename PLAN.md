@@ -194,7 +194,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   are compared on the supplied map; README states supply per game day against per-villager demand
   for every resource (check: go test ./cmd/openemergence -run TestLoadTestSpeeds -count=1 -v |
   grep -q '^--- PASS' && grep -q -- "--resource-scale" README.md && grep -qi "supply" README.md)
-- [ ] M7a Autosave and resume, rung 1: `serve --autosave DIR` writes the whole world at 06:00 every
+- [x] M7a Autosave and resume, rung 1: `serve --autosave DIR` writes the whole world at 06:00 every
   game day and keeps the newest 7; `serve --resume DIR` continues from the newest one — same day,
   villagers, needs, memories and relationships, never replaying history (check: go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v | grep -q '^--- PASS')
 - [ ] M7 Autosave and resume — completes M7: the autosave holds the full world state plus the
