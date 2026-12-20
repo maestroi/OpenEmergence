@@ -32,11 +32,28 @@ const (
 func (c *HTTPClient) Plan(v sim.VillagerView) (sim.Plan, error) {
 	content, err := c.chat(planSystemPrompt(),
 		userPrompt(v)+"\nPlan your day: reply with the JSON goal and 3 to 6 steps.",
-		PlanMaxTokens, false)
+		c.planMaxTokens(), false)
 	if err != nil {
 		return sim.Plan{}, err
 	}
 	return parsePlan(content)
+}
+
+// decisionMaxTokens is the decision's max_tokens (--llm-max-tokens, or the
+// default 300); planMaxTokens is twice that (default 600) — GOAL "How a
+// person uses it".
+func (c *HTTPClient) decisionMaxTokens() int {
+	if c.MaxTokens > 0 {
+		return c.MaxTokens
+	}
+	return DecisionMaxTokens
+}
+
+func (c *HTTPClient) planMaxTokens() int {
+	if c.MaxTokens > 0 {
+		return 2 * c.MaxTokens
+	}
+	return PlanMaxTokens
 }
 
 // parsePlan parses a day-plan reply and validates it (a goal, 3 to 6 steps,

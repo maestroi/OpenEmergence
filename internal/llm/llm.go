@@ -7,11 +7,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"openemergence/internal/sim"
@@ -174,11 +176,29 @@ type HTTPClient struct {
 	// cmd sets it from the flag; the gate is created lazily because
 	// callers set the field after NewHTTP.
 	Parallel int
-	mu       sync.Mutex
-	cond     *sync.Cond
-	used     int
-	highWait int // decision asks waiting for a slot (they go before plans)
+	// Think sends thinking on: when false (default, --llm-think off) every
+	// request carries chat_template_kwargs {"enable_thinking": false} so a
+	// thinking model does not run away (GOAL "Model server"); when true the
+	// request omits the field, leaving the server's default thinking on.
+	Think bool
+	// MaxTokens is the decision limit (--llm-max-tokens); 0 uses the
+	// default 300 for a decision and 600 (twice that) for a day plan.
+	MaxTokens int
+	mu        sync.Mutex
+	cond      *sync.Cond
+	used      int
+	highWait  int   // decision asks waiting for a slot (they go before plans)
+	noSlot    int64 // HTTP 503 replies: no free slot, not a failed model
 }
+
+// ErrNoFreeSlot marks a reply the model server refused with HTTP 503
+// (GOAL "Model server": a 503 counts as "no free slot" for auto speed, not
+// as a failed model). The engine still falls back to its safe action.
+var ErrNoFreeSlot = errors.New("no free slot")
+
+// NoSlotCount is how many replies were HTTP 503 since the client started
+// (GOAL "Model server"): auto speed counts them as slot contention.
+func (c *HTTPClient) NoSlotCount() int64 { return atomic.LoadInt64(&c.noSlot) }
 
 func NewHTTP(baseURL, model string) *HTTPClient {
 	return &HTTPClient{BaseURL: baseURL, Model: model, Timeout: 10 * time.Second}
@@ -227,7 +247,11 @@ func (c *HTTPClient) Decide(v sim.VillagerView) (sim.Decision, error) {
 	d, err := c.complete(v)
 	if err != nil {
 		fb := Fallback(v)
-		fb.Reason = "model failed (" + err.Error() + "), fallback: " + fb.Reason
+		if errors.Is(err, ErrNoFreeSlot) {
+			fb.Reason = "no free slot, fallback: " + fb.Reason
+		} else {
+			fb.Reason = "model failed (" + err.Error() + "), fallback: " + fb.Reason
+		}
 		fb.Source = "fallback"
 		return fb, nil
 	}
@@ -237,7 +261,7 @@ func (c *HTTPClient) Decide(v sim.VillagerView) (sim.Decision, error) {
 
 // complete performs one chat-completions request and parses the reply.
 func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
-	content, err := c.chat(systemPrompt(), userPrompt(v), DecisionMaxTokens, true)
+	content, err := c.chat(systemPrompt(), userPrompt(v), c.decisionMaxTokens(), true)
 	if err != nil {
 		return sim.Decision{}, err
 	}
@@ -265,7 +289,7 @@ func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
 // 300 for a decision, 600 for a day plan) so a thinking model cannot run
 // away; response_format is json_object (GOAL.md L46).
 func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (string, error) {
-	body, err := json.Marshal(map[string]any{
+	reqBody := map[string]any{
 		"model": c.Model,
 		"messages": []map[string]string{
 			{"role": "system", "content": system},
@@ -273,7 +297,14 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (st
 		},
 		"response_format": responseFormat(),
 		"max_tokens":      maxTokens,
-	})
+	}
+	// M3b (GOAL "Model server"): thinking off by default — a thinking
+	// model's reasoning is cut off with chat_template_kwargs
+	// {"enable_thinking": false}; --llm-think on leaves it to the server.
+	if !c.Think {
+		reqBody["chat_template_kwargs"] = map[string]any{"enable_thinking": false}
+	}
+	body, err := json.Marshal(reqBody)
 	if err != nil {
 		return "", err
 	}
@@ -300,6 +331,13 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (st
 		return "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusServiceUnavailable {
+		// M3b (GOAL "Model server"): a 503 is the server saying its
+		// slots are taken — counted as "no free slot" for auto speed,
+		// not as a failed model.
+		atomic.AddInt64(&c.noSlot, 1)
+		return "", fmt.Errorf("%w (HTTP 503)", ErrNoFreeSlot)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
 	}

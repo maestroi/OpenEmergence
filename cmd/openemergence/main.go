@@ -21,7 +21,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -59,6 +59,24 @@ func newBrain(spec, model string, seed int64) (sim.Brain, error) {
 // run steps the world headlessly (GOAL.md L12): seed line, feed lines,
 // survivors, state hash. The stub brain is the default; --llm URL --model
 // NAME speaks chat completions (M7).
+// applyRequestFieldFlags wires M3b's request flags (GOAL "How a person uses
+// it"): --llm-think off|on and --llm-max-tokens N (0 keeps 300/600).
+func applyRequestFieldFlags(c *llm.HTTPClient, think string, maxTokens int) error {
+	switch think {
+	case "off":
+		c.Think = false
+	case "on":
+		c.Think = true
+	default:
+		return fmt.Errorf("--llm-think must be off or on, got %q", think)
+	}
+	if maxTokens < 0 {
+		return fmt.Errorf("--llm-max-tokens must be positive, got %d", maxTokens)
+	}
+	c.MaxTokens = maxTokens
+	return nil
+}
+
 func run(args []string) int {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	seed := fs.Int64("seed", 1, "world seed")
@@ -68,6 +86,8 @@ func run(args []string) int {
 	modelName := fs.String("model", "", "model name for an --llm URL")
 	parallel := fs.Int("llm-parallel", 2, "how many model requests may be open at once (GOAL outcome 5)")
 	timeout := fs.Duration("llm-timeout", 30*time.Second, "model request timeout; a timed-out reply counts as failed")
+	think := fs.String("llm-think", "off", "model thinking: off (default, enables no reasoning) or on")
+	maxTokens := fs.Int("llm-max-tokens", 0, "max_tokens per model request: a decision uses N, a day plan 2N (default 300 / 600)")
 	metricsPath := fs.String("metrics", "", "write per-day metrics JSON to FILE")
 	savePath := fs.String("save", "", "write the world's save JSON to FILE")
 	noMemory := fs.Bool("no-memory", false, "turn memory off (GOAL outcome 4's comparison)")
@@ -88,6 +108,10 @@ func run(args []string) int {
 	if c, ok := brain.(*llm.HTTPClient); ok {
 		c.Parallel = *parallel
 		c.Timeout = *timeout
+		if err := applyRequestFieldFlags(c, *think, *maxTokens); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
 	}
 	w.SetBrain(brain)
 
@@ -144,6 +168,8 @@ func serve(args []string) int {
 	modelName := fs.String("model", "", "model name for an --llm URL")
 	parallel := fs.Int("llm-parallel", 0, "how many model requests may be open at once (GOAL outcome 5); 0 asks the server's /props")
 	timeout := fs.Duration("llm-timeout", 30*time.Second, "model request timeout; a timed-out reply counts as failed")
+	think := fs.String("llm-think", "off", "model thinking: off (default, enables no reasoning) or on")
+	maxTokens := fs.Int("llm-max-tokens", 0, "max_tokens per model request: a decision uses N, a day plan 2N (default 300 / 600)")
 	fs.Parse(args)
 
 	// --load continues a saved world where it stopped (GOAL.md L5); its file
@@ -183,6 +209,10 @@ func serve(args []string) int {
 		// about the model server at startup.
 		slotsLine = wireModelSlots(c, *llmSpec, *parallel, modelProbeTimeout)
 		c.Timeout = *timeout
+		if err := applyRequestFieldFlags(c, *think, *maxTokens); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
 		tracker.setModel() // M2a: the model panel shows shares, not stub
 		brain = newAsyncBrain(c, tracker)
 	}
