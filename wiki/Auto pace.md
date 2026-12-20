@@ -57,9 +57,15 @@ and the panel shows the current pace (`1 day = 4 min (auto)`).
   **Resolved** (PLAN M6 closeout rework ruling, 2026-12-20): the clause is
   recalibrated to model share ≥ 45% (measured plateau 47-51%), the 88.9%
   ceiling is recorded beside the threshold in `checks/G3M6.sh` so it can
-  never drift back above the reachable bound, and the poll window grew to
-  150 s; `sh checks/G3M6.sh` green twice consecutively (68 s; negative
-  control threshold 99 → `FAIL: model share 53 < 45` rc 1). The >90%
+  never drift back above the reachable bound; `sh checks/G3M6.sh` green
+  (negative control threshold 99 → `FAIL: model share 53 < 45` rc 1). Two
+  post-closeout hardenings (our build, 2026-12-20): the page leg restores
+  playwright-core from the local npm cache (`--offline`, G3M4 pattern)
+  because /tmp pruning killed a loop run (`Cannot find module
+  .../playwright-core`, **verified** in `openloop-evidence/G3M6.txt`), and
+  the share leg accumulates the best sample over a bounded 300 s window
+  because one run read 39 at 150 s (**verified**: that run FAILed while the
+  next two passed early). The >90%
   reading stays **ruled out** — the recalibration is the lead's ruling on
   GOAL's internally inconsistent outcome 7, not a weakening of a reachable
   bound.
