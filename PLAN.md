@@ -163,7 +163,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [x] M4b-2 Model-first day cadence: when the day plan is unusable the game asks the model for the
   next action instead of routine rules filling the day, so against the 0.5 s fake at 1× the panel's
   model share is above 70% and the feed marks those acts `(model)` (check: go test ./cmd/openemergence -run TestFastFakeShare -count=1 -v | grep -q '^--- PASS')
-- [ ] M4c rework — deterministic slow-fake gate as a whole: rebuild the M4c yardstick (the slow-fake
+- [x] M4c rework — deterministic slow-fake gate as a whole: rebuild the M4c yardstick (the slow-fake
   half of `checks/G3M4.sh` and the serve-shaped `cmd/openemergence/m4c_slowfake_test.go`) so one run
   passes stably instead of by luck: against the 5 s fake at 1× the model share drops from the fast
   run, the fallback share rises, timed-out asks are marked `(fallback: timeout)`, and the 390×844 M4
