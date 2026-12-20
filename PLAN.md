@@ -183,7 +183,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   a decision then the fallback; prompts name carried items with effects and targets as a name, place
   name or `"x,y"` tile, and the engine accepts `[31, 18]` and `{"x": 31, "y": 18}`; the page shows
   the plan, the feed's plan/routine lines and the `stub` model panel (check: sh checks/G3M2.sh)
-- [ ] [ux] First real play (right after M2, the first milestone that gives a person something to use
+- [x] [ux] First real play (right after M2, the first milestone that gives a person something to use
   as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like a
   person in the real browser — clicks a villager, reads its day plan (goal line + 3–6 steps, current
   step marked), watches the feed's morning plan lines and `(routine)` marks, sees the model panel
