@@ -100,8 +100,16 @@ type SaveVillager struct {
 	Path     [][2]int `json:"path"`
 	// GatherIntent is M5's walk-fulfilled model gather: the save holds the
 	// whole world state, so a resumed walker keeps finishing its gather.
-	GatherIntent bool           `json:"gatherIntent,omitempty"`
-	Recent       []SaveDecision `json:"recent"`
+	GatherIntent bool `json:"gatherIntent,omitempty"`
+	// The active day plan (M7, GOAL L42: villagers saved with "needs, carry,
+	// plans, memories and relationships"): goal, steps and the index of the
+	// step being run, so a resumed villager keeps running its plan. PlanIdx
+	// is -1 when the villager holds no plan.
+	PlanGoal   string         `json:"planGoal,omitempty"`
+	PlanSource string         `json:"planSource,omitempty"`
+	PlanSteps  []PlanStep     `json:"planSteps,omitempty"`
+	PlanIdx    int            `json:"planIdx"`
+	Recent     []SaveDecision `json:"recent"`
 }
 
 // SaveDoc is the whole save file's shape. RNG records the seed the world's
@@ -156,6 +164,13 @@ func (w *World) Snapshot() SaveDoc {
 			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Path:         append([][2]int(nil), v.path...),
 			GatherIntent: v.gatherIntent,
+			PlanIdx:      -1,
+		}
+		if v.plan != nil {
+			sv.PlanGoal = v.plan.Goal
+			sv.PlanSource = v.plan.Source
+			sv.PlanSteps = v.plan.Steps
+			sv.PlanIdx = v.planIdx
 		}
 		for _, r := range v.recent {
 			sv.Recent = append(sv.Recent, SaveDecision{
@@ -287,6 +302,12 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,
+		}
+		if sv.PlanGoal != "" || len(sv.PlanSteps) > 0 {
+			v.plan = &Plan{Goal: sv.PlanGoal, Steps: sv.PlanSteps, Source: sv.PlanSource}
+			v.planIdx = sv.PlanIdx
+		} else {
+			v.planIdx = -1
 		}
 		for _, r := range sv.Recent {
 			v.recent = append(v.recent, RecentDecision{

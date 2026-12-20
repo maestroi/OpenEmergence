@@ -1,4 +1,8 @@
-$ go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v | grep -q '^--- PASS' && echo CHECK-PASS
-CHECK-PASS
-$ ./verify.sh
-verify: OK
+M7 Autosave and resume — check: `sh checks/G3M7.sh`
+
+PASS: unit gate: cmd TestAutosaveResume
+PASS: 3 game days at 16x: 3 autosave files in DIR
+PASS: autosave doc: whole-world keys, newest-7, all < 1 MB (stopped at tick 353, latest autosave tick 325)
+PASS: resume: day 2, tick 325 (>= autosave 325), 10 villagers, memories/relations kept, world running
+PASS: replay of the newest autosave: replay ok (never calls a model)
+G3M7.sh: PASS (all checks)

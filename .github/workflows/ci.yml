@@ -68,3 +68,12 @@ jobs:
       # name; the count guard fails a rename too.
       - name: Auto tune gate (outcome 7, request-window tuning)
         run: go test ./cmd/openemergence -run TestAutoTune -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" + outcome 8: a village that keeps going — autosave
+      # at 06:00 every game day, resume from the newest, the windowed save
+      # (decisions since the previous autosave) and the active plan riding
+      # the save. Literal names; the count guard fails a rename too.
+      - name: Autosave and resume gates (outcome 8)
+        run: |
+          go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+          go test ./cmd/openemergence -run TestAutosaveWindow -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+          go test ./internal/sim -run TestSaveCarriesActivePlan -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
