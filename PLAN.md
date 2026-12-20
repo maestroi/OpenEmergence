@@ -202,7 +202,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   the village has run; replay works from any autosave onward; goal 2's exact replay still holds —
   the save records every plan and decision with its tick, so a replay never calls a model (check:
   sh checks/G3M7.sh)
-- [ ] [ux] A village that keeps going (after the M5–M7 group): a tester, blind to the author's
+- [x] [ux] A village that keeps going (after the M5–M7 group): a tester, blind to the author's
   notes, runs a village for several game days at 16× with `--day auto` and `--autosave DIR`, stops
   the server (Ctrl+C) mid-run and starts `serve --resume DIR`; watches the auto pace adapt, the
   village continue from the same day/needs/memories/relationships, and plans, routine actions and
