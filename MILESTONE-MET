@@ -1,8 +1,6 @@
-M2a MVP, rung 1 — plans reach the page: `/api/state` carries each villager's plan (goal/steps/current), the feed shows the morning plans line and routine marks, the selected panel shows the plan with the current step marked, and the model panel says stub.
-
-check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && go test ./cmd/openemergence -run TestPlanSurface -count=1 -v | grep -q '^--- PASS'
-rc=0
---- PASS: TestPlanSurface (0.49s)
-PASS
-sh checks/G3M2.sh: PASS (all checks) — sh checks/G3M1.sh PASS; sh checks/donegate.sh PASS (all checks); ./verify.sh → verify: OK
-sh checks/M5.sh: PASS (all checks) — decisions arrive from the model and are marked (model); concurrency <= 2 and response_format json_object
+M3b Request fields — check passed:
+$ go test ./internal/llm -run TestRequestFields -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run TestNoPropsSlots -count=1 -v | grep -q '^--- PASS'
+--- PASS: TestRequestFields (0.00s)
+--- PASS: TestNoPropsSlots (0.15s)
+$ sh checks/G3M3.sh
+G3M3.sh: PASS (all checks)
