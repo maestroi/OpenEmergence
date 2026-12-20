@@ -176,10 +176,15 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   moving across the day — the feed's `(model)` marks, `thinking…` in the villager panel, the pace
   display — and reports whether a person can see the model really steering the village, listing
   what feels wrong (no check: the play is the check)
-- [ ] M5 A careless model can't starve the village: against a fake that never answers `eat` (always
-  `gather` or `move_to`), after 3 game days all 10 villagers are alive because routine eating does
-  not depend on the model; any deaths show in the feed as `Ana died: starved` and stay listed in
-  the panel (check: sh checks/G3M5.sh)
+- [ ] M5 rework — careless-model survival as a whole: rebuild the starvation area (`internal/sim`'s
+  `gatherIntent`/`nearestGatherTileFor` walk-to-nearest-bush path, the routine eat rules, the
+  `Death{Name,Tick,Cause}`/`deaths[]` surface in `/api/state` and the panel) together with its
+  yardstick (`checks/G3M5.sh` and its serve-shaped test) so one run passes stably, not by luck:
+  against the never-eat fake (always `gather`/`move_to`) the model's empty-target gather walks to
+  the nearest bush and picks on arrival within the same decision, survives meeting/plan asks and
+  non-move clears without losing the in-flight walk, and after 3 game days all 10 villagers are
+  alive with `deaths[]` always an array — no walk-only flakiness, no multi-run variance
+  (check: sh checks/G3M5.sh && sh checks/G3M5.sh)
 - [ ] M6a Auto day length, rung 1: the speed selector gains an **auto** choice beside 1×/4×/16× and
   the panel shows the current pace (e.g. `1 day = 4 min (auto)`); with the stub, `--day auto` runs
   at `--day-min` (check: go test ./cmd/openemergence -run TestAutoPace -count=1 -v | grep -q '^--- PASS')
