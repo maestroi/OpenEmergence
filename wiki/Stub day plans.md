@@ -52,6 +52,18 @@ m.json` exits 0 with plan-step actions counted.
   that's M1b's gate). Item check rc 0: survivors 10, plan_step 2400,
   asks.total 1509 at 1440 ticks. `./verify.sh` → verify: OK; seed 1 @10000
   stub plans: 10/10 alive, best relation 100, 34 gives, harvests 526.
+- **model-first cadence (goal-3 M4b-1)** (our build: verified, TDD red-first
+  — `TestFinishedPlanAsksModel` failed pre-fix with the routine sleeping the
+  walk arrival, green post-fix): a brain implementing `ModelBacked() bool`
+  makes its villagers model-first — an unusable day plan or a finished MODEL
+  plan (source read BEFORE the plan is cleared; the nil deref that killed the
+  first attempt) sets `modelFirst`, and before the routine layer the engine
+  asks the model for the next decision (6-tick spaced, async-in-flight not
+  re-asked, replay consumes the recorded decision at its tick via the `rec`
+  path without owning the ask slot); an `idle` reply never wakes a sleeper.
+  The stub is not model-backed — seed-1 metrics/goldens unchanged. HTTPClient/
+  asyncBrain do not implement ModelBacked yet (M4b-2 adds it with the
+  fast-fake share gate).
 - **ruled out** (measured): exhaustion→continue in askMany (parity risk,
   7/10 at best in A/B); gather×3 on the hungry walk (8/10, chaotic);
   arrival re-plan alone without the meeting/need clears (8/10 — villagers
