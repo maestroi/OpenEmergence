@@ -28,3 +28,4 @@
 - [[Model server slots]] — goal-3 M3a, GET /props total_slots on server root, --llm-parallel default asks slots, startup line `model server: N slots` / `slot count unknown, using 2`, ProbeSlots, wireModelSlots, TestSlotsLine
 - [[Model panel]] — goal-3 M4a, model panel, requests open/waiting, avg reply time, last-day shares, phone layout
 - [[Careless model starvation]] — goal-3 M5 / outcome 6, empty-target model gather fulfilled by the engine (walk + arrival pick, one decision), deaths[] surface, G3M5 green
+- [[Load-test knobs]] — T1, --villagers/--resource-scale on run+serve, NewWorldScaled, bush count F^2 (contention binds, not supply), walker death sentence ruled-out fixes
