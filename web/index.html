@@ -9,7 +9,12 @@ body { margin: 0; background: #111; color: #eee; font: 14px sans-serif; }
 #layout { display: flex; align-items: flex-start; }
 #mapwrap { flex: 1 1 auto; overflow: hidden; min-width: 0; }
 canvas { display: block; margin: 0; }
-#panel { margin: 8px; min-width: 170px; }
+/* The panel keeps one width on desktop so the Pause/Play, speed, Rain and
+   Save controls never jump: without this, a long feed line or the `saved:`
+   path set the flex item's max-content width and squeezed #mapwrap
+   (measured Pause x=1102 -> 873 after Save, 229 px). Long lines wrap
+   inside the panel instead. */
+#panel { margin: 8px; width: 170px; flex: 0 0 170px; overflow-wrap: anywhere; }
 #clock { font-size: 18px; margin: 8px 0; }
 #panel button, #panel select { font: inherit; margin: 4px 0; padding: 4px 8px; }
 /* Desktop: #controls vanishes from layout so the buttons/br flow exactly as
@@ -19,7 +24,7 @@ canvas { display: block; margin: 0; }
 @media (max-width: 699px) {
   #layout { flex-direction: column; } /* map fills the width at top */
   #mapwrap { align-self: stretch; } /* map area = page width whatever the canvas */
-  #panel { width: auto; align-self: stretch; box-sizing: border-box; }
+  #panel { width: auto; flex: none; align-self: stretch; box-sizing: border-box; }
   #controls { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; align-items: center; }
   #controls br { display: none; }
   #panel button, #panel select { min-height: 44px; }
