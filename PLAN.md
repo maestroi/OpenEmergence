@@ -178,7 +178,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   (`goal`/`steps`/`current`), the feed shows `Mira plans: stock up berries for Ana (model)` each
   morning and marks routine actions `(routine)`, the selected villager's panel shows today's plan
   with the current step marked, and with no model the model panel says `stub` (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && go test ./cmd/openemergence -run TestPlanSurface -count=1 -v | grep -q '^--- PASS')
-- [ ] M2 Plans in the browser — completes M2 (the MVP): plan replies parse as
+- [x] M2 Plans in the browser — completes M2 (the MVP): plan replies parse as
   `{"goal","steps":[{action,target,why}]}` with 3–6 allowed actions, an empty/invalid plan triggers
   a decision then the fallback; prompts name carried items with effects and targets as a name, place
   name or `"x,y"` tile, and the engine accepts `[31, 18]` and `{"x": 31, "y": 18}`; the page shows
