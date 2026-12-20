@@ -1,8 +1,3 @@
-M7 Autosave and resume — check: `sh checks/G3M7.sh`
-
-PASS: unit gate: cmd TestAutosaveResume
-PASS: 3 game days at 16x: 3 autosave files in DIR
-PASS: autosave doc: whole-world keys, newest-7, all < 1 MB (stopped at tick 351, latest autosave tick 325)
-PASS: resume: day 2, tick 327 (>= autosave 325), 10 villagers, memories/relations kept, world running
-PASS: replay of the newest autosave: replay ok (never calls a model)
-G3M7.sh: PASS (all checks)
+M8a Villager names never draw on top of each other (check PASS):
+- `go test ./cmd/openemergence -run TestM8aNameBoxes -count=1 -v | grep -q '^--- PASS'` → PASS (1.6s): real Chromium 390×844, serve --seed 1, window.__nameBoxes ≥10 boxes, all in-viewport, pairwise non-overlapping.
+- Item check verbatim (oe-probe + playwright) → rc 0; negative control (up-shift disabled, /tmp worktree) → rc 1 on real overlaps.

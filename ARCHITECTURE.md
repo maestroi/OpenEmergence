@@ -15,7 +15,10 @@ as listed).
   retires goal 1's no-downloaded-library line). `web/app.js` builds a `PIXI.Application`, draws
   the 64×64 tile map with `PIXI.Graphics` and villager names with `PIXI.Text`; the hand-written
   canvas look-alikes are gone and the page carries no hand-made `<canvas>` (PixiJS creates it).
-  Embedded into the binary via `embed`.
+  `layoutNames` (M8a, GOAL "Villager names never draw on top of each other") resolves the name
+  layout every frame — a name that would overlap an already-placed one moves up until clear — and
+  records the laid-out boxes on `window.__nameBoxes` (`{x,y,w,h}` CSS px, viewport coords, the PLAN
+  contract the overlap check reads). Embedded into the binary via `embed`.
 - root `version.go` (package `openemergence`) — embeds the root `VERSION` manifest for `--version`
   (added by the version-manifest increment: `//go:embed` cannot reach above a package directory, so
   the manifest lives at the root and `cmd/openemergence` imports it).
