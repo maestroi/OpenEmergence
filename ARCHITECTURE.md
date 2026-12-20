@@ -26,6 +26,7 @@ as listed).
 type World struct{ /* tiles, villagers, rng, tick, rain */ }
 func NewWorld(seed int64) *World
 func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World // T1 load-test knobs: population and every resource source (bush count xF^2 — measured: contention binds under load, not total supply; bush capacity xF; regrowth 36/F; field tiles ceil(sqrt(16F)); defaults 10/1 are the stock world, hash unchanged)
+func NewSupplyLedger(villagers int, f float64) SupplyLedger // T1 M6-speed load test: one game day of every resource source (berries 80·F^3, field ceil(sqrt(16F)) food) against demand (villagers·144/30 food); counts derived from a real NewWorldScaled
 func (w *World) Tick() []Event   // advance one tick; returned feed events
 func (w *World) Rain()           // god action at current tick
 func (w *World) StateHash() uint64 // world state + every memory + every relation score (GOAL L32/L52)

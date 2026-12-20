@@ -1,6 +1,3 @@
-$ sh checks/G3M6.sh   # tree 291e533, /tmp/opencode/uitest pruned beforehand so the offline restore path ran
-PASS: unit gates: cmd TestAutoPace TestAutoTune
-PASS: stub --day auto: pace.mode auto, day_seconds 72 (--day-min)
-PASS: page 390x844: auto choice beside 1x/4x/16x, panel shows (auto), no h-scroll
-PASS: 5s fake --day auto: day lengthened past 72s, model share >= 45% (ceiling 88.9%)
-G3M6.sh: PASS (all checks)
+go test ./cmd/openemergence -run TestLoadTestSpeeds -count=1 -v | grep -q '^--- PASS' && grep -q -- "--resource-scale" README.md && grep -qi "supply" README.md
+--- PASS: TestLoadTestSpeeds (7.8s)   (item check: CHECK-PASS, tree 694c5eb)
+stock map 25 villagers: survivors 17 < 25; scaled F=2: survivors 25; fixed vs auto day length: identical per-tick hashes over 2 game days
