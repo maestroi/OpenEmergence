@@ -170,7 +170,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   moving across the day — the feed's `(model)` marks, `thinking…` in the villager panel, the pace
   display — and reports whether a person can see the model really steering the village, listing
   what feels wrong (no check: the play is the check)
-- [ ] M5 rework — careless-model survival as a whole: rebuild the starvation area (`internal/sim`'s
+- [x] M5 rework — careless-model survival as a whole: rebuild the starvation area (`internal/sim`'s
   `gatherIntent`/`nearestGatherTileFor` walk-to-nearest-bush path, the routine eat rules, the
   `Death{Name,Tick,Cause}`/`deaths[]` surface in `/api/state` and the panel) together with its
   yardstick (`checks/G3M5.sh` and its serve-shaped test) so one run passes stably, not by luck:
