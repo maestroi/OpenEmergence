@@ -25,3 +25,4 @@
 - [[Plans on the page]] — goal-3 M2a, /api/state plan{goal,steps,current}, model panel stub/shares, feed plans line + (routine), renderSel plan current step, HTTPClient.Plan max_tokens 600, target forms [31,18] {"x":31,"y":18}, PlanArrival/ErrPlanPending, TestPlanSurface
 - [[Ask budget]] — goal-3 M1b-2, ask rules (06:00/wake plan, failed step/finished plan/meeting/need decision, 6-tick spacing), nap wake EnergyWakeAt=30, shared-bush avoidance, live-brain one ask vs replay drain, seed-1 per_day 55.4 @1440 and 10/10 @10000
 - [[Panel width and wrapping]] — side panel fixed 170px desktop width, overflow-wrap anywhere, Pause/Play speed Rain Save don't drift, saved/feed wrap, phone flex:none
+- [[Model server slots]] — goal-3 M3a, GET /props total_slots on server root, --llm-parallel default asks slots, startup line `model server: N slots` / `slot count unknown, using 2`, ProbeSlots, wireModelSlots, TestSlotsLine
