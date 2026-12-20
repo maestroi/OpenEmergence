@@ -56,13 +56,12 @@ func TestFinishedPlanAsksModel(t *testing.T) {
 	}
 	mira := &w.villagers[0]
 	target := ""
-	pathLen := 0
-	for y := 0; y < MapSize && target == ""; y++ {
+	pathLen := MapSize * MapSize
+	for y := 0; y < MapSize; y++ {
 		for x := 0; x < MapSize; x++ {
-			if p := w.pathTo(mira.X, mira.Y, x, y); len(p) >= 8 {
+			if p := w.pathTo(mira.X, mira.Y, x, y); len(p) >= 8 && len(p) < pathLen {
 				target = fmt.Sprintf("%d,%d", x, y)
 				pathLen = len(p)
-				break
 			}
 		}
 	}

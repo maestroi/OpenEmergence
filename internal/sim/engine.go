@@ -67,11 +67,16 @@ func (w *World) Tick() []Event {
 					p.Source = "stub"
 				}
 				w.villagers[i].plan, w.villagers[i].planIdx = &p, 0
+				w.villagers[i].modelFirst = false // a usable plan takes over the day again (M4b)
 				ev := Event{Tick: w.tick, Villager: w.villagers[i].Name, Action: "plans", Reason: p.Goal, Source: p.Source}
 				w.pushFeed(ev)
 				events = append(events, ev)
 				events = append(events, w.askMany(i, &asks, false)...)
 			} else if asks[i] == 0 {
+				// The day plan is unusable (M4b): a model brain's villager
+				// stays model-first — the engine asks it for the next action
+				// instead of letting the routine rules fill the day.
+				w.villagers[i].modelFirst = w.modelBacked()
 				evs, _, _ := w.askDecision(i, &asks)
 				events = append(events, evs...)
 			}
@@ -219,6 +224,36 @@ func (w *World) Tick() []Event {
 			}
 		}
 	}
+	// M4b (GOAL outcome 5, "When the model is asked"): model-first ask
+	// cadence — when a model brain's day plan was unusable or finished, the
+	// villager holds no plan and the game asks the model for the next action
+	// (a decision) instead of letting the routine rules fill the day. The
+	// 6-tick spacing gates a live ask (askReady) like every trigger; a reply
+	// still in flight is not asked again (async: the villager keeps its
+	// action). A replay consumes its recorded model-first decision at the
+	// tick it was recorded (M6 replay parity) — the recorded decision stands
+	// in for the arrival the live run applied at that tick, so it does not
+	// own the tick's ask slot.
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		rec := w.brainHasRecordedFor(v.Name)
+		if !v.modelFirst && !rec {
+			continue
+		}
+		if v.Dead || v.Sleeping || v.plan != nil || len(v.path) > 0 || asks[i] > 0 {
+			continue
+		}
+		if ab, ok := w.brain.(AsyncBrain); ok && ab.Waiting(v.Name) {
+			continue
+		}
+		if !w.askReady(i) && !rec {
+			continue
+		}
+		events = append(events, w.askMany(i, &asks, true)...)
+		if rec && !v.modelFirst {
+			asks[i] = 0
+		}
+	}
 	// M1b-1 (GOAL "Routine"): eating and sleeping happen without the model —
 	// eat when hunger is above 70 and food is carried, sleep from 22:00
 	// until 06:00 or when energy is below 15; afterwards the villager goes
@@ -362,7 +397,12 @@ func (w *World) askMany(i int, asks *[]int, wantDecision bool) []Event {
 				// next — GOAL "When the model is asked": the plan is finished,
 				// a decision. It does not chain into a fresh plan (a replay
 				// hands the recorded decisions one ask at a time; M6 parity).
+				// A step is finished (M4b): only a model brain's plan hands
+				// the day over to decisions — read the source BEFORE clearing
+				// the plan (nil deref otherwise).
+				src := v.plan.Source
 				v.plan, v.planIdx = nil, -1
+				v.modelFirst = w.modelBacked() && src == "model"
 				evs, _, _ := w.askDecision(i, asks)
 				return append(out, evs...)
 			}
@@ -393,12 +433,16 @@ func (w *World) askMany(i int, asks *[]int, wantDecision bool) []Event {
 					got.Source = "stub"
 				}
 				v.plan, v.planIdx = &got, 0
+				v.modelFirst = false // a usable plan takes over the day again (M4b)
 				ev := Event{Tick: w.tick, Villager: v.Name, Action: "plans", Reason: got.Goal, Source: got.Source}
 				w.pushFeed(ev)
 				out = append(out, ev) // the feed prints the morning plan line (GOAL: `Mira plans: ...`)
 				continue
 			}
 			// An empty or invalid plan triggers a decision instead (GOAL).
+			// M4b: a model brain's villager stays model-first until a usable
+			// plan lands — the model, not routine, gets the next asks.
+			v.modelFirst = w.modelBacked()
 		}
 		// No plan and no Planner (a replay, or a serve brain): a replay
 		// drains the recorded run's plan flow in order — one decision per
@@ -481,6 +525,15 @@ func (w *World) askDecision(i int, asks *[]int) ([]Event, bool, bool) {
 func (w *World) brainHasRecordedFor(name string) bool {
 	ra, ok := w.brain.(recordedAnswers)
 	return ok && ra.hasRecordedFor(name)
+}
+
+// modelBacked reports whether the world's brain asks the model (M4b): a
+// model-first villager (unusable or finished day plan) keeps the model — not
+// the routine rules — on the next asks. The stub is not model-backed, so its
+// ≤80 asks/day budget is untouched.
+func (w *World) modelBacked() bool {
+	mb, ok := w.brain.(interface{ ModelBacked() bool })
+	return ok && mb.ModelBacked()
 }
 
 // brainIsRecorded reports whether the world's brain holds recorded decisions
@@ -700,6 +753,12 @@ func (w *World) execute(i int, d Decision) bool {
 		v.Sleeping = false
 		return true
 	default: // idle and anything unknown
+		if d.Action == "idle" && v.Sleeping {
+			// M4b (GOAL "When the model is asked": a decision may mean "carry
+			// on"): an idle reply never wakes a sleeping villager — the sleep
+			// routine holds until 06:00 or the energy wake.
+			return false
+		}
 		v.Action = "idle"
 		v.Sleeping = false
 		return false

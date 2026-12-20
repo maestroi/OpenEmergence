@@ -186,6 +186,7 @@ type Villager struct {
 	memories    []Memory         // M4a: remembered events, oldest first, capped at 20
 	plan        *Plan            // M1a: the villager's day plan, nil when none
 	planIdx     int              // M1a: index of the step being run, -1 when no plan
+	modelFirst  bool             // M4b: a model brain's plan is unusable or finished — the model, not routine, gets the next ask
 }
 
 // Bush is one berry bush on the map (GOAL.md L25).
