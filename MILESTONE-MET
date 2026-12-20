@@ -1,5 +1,7 @@
-T1 — load-test knobs `--villagers N` / `--resource-scale F` — check PASS
+M6a rung 1 check (PLAN.md): go test ./cmd/openemergence -run TestAutoPace -count=1 -v | grep -q '^--- PASS'
 
-$ go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --villagers 25 --resource-scale 2 --metrics /tmp/opencode/oe-g3-t1.json | grep -q "^survivors: 25" && go test ./internal/sim -run TestLoadKnobs -count=1 -v | grep -q '^--- PASS'
-CHECK-PASS   (item check verbatim, committed tree 04328e7; ./verify.sh -> verify: OK)
-Negative control: bush count back to 20·F -> "survivors: 24" + TestLoadKnobs FAIL
+=== RUN   TestAutoPace
+--- PASS: TestAutoPace (0.15s)
+PASS
+item check: PASS  (also: ./verify.sh → "verify: OK" on committed tree 760c240;
+negative control defaultDayMin=80s → "default --day-min = 1m20s, want 72s" rc 1)

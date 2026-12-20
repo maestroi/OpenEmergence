@@ -29,3 +29,4 @@
 - [[Model panel]] — goal-3 M4a, model panel, requests open/waiting, avg reply time, last-day shares, phone layout
 - [[Careless model starvation]] — goal-3 M5 / outcome 6, empty-target model gather fulfilled by the engine (walk + arrival pick, one decision), deaths[] surface, G3M5 green
 - [[Load-test knobs]] — T1, --villagers/--resource-scale on run+serve, NewWorldScaled, bush count F^2 (contention binds, not supply), walker death sentence ruled-out fixes
+- [[Auto pace]] — M6a, --day/--day-min/--day-max, speed selector auto choice, /api/state pace:{mode,day_seconds,text}, panel `1 day = 4 min (auto)`, stub auto = day-min (rung 1); M6b tuning theory
