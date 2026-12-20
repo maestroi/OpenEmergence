@@ -197,7 +197,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [x] M7a Autosave and resume, rung 1: `serve --autosave DIR` writes the whole world at 06:00 every
   game day and keeps the newest 7; `serve --resume DIR` continues from the newest one — same day,
   villagers, needs, memories and relationships, never replaying history (check: go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v | grep -q '^--- PASS')
-- [ ] M7 Autosave and resume — completes M7: the autosave holds the full world state plus the
+- [x] M7 Autosave and resume — completes M7: the autosave holds the full world state plus the
   decisions since the previous autosave and stays under 1 MB for 10 villagers no matter how long
   the village has run; replay works from any autosave onward; goal 2's exact replay still holds —
   the save records every plan and decision with its tick, so a replay never calls a model (check:
