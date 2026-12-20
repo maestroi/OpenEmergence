@@ -185,7 +185,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks
   1440 --villagers 25 --resource-scale 2 --metrics /tmp/opencode/oe-g3-t1.json | grep -q
   "^survivors: 25" && go test ./internal/sim -run TestLoadKnobs -count=1 -v | grep -q '^--- PASS')
-- [ ] M6a Auto day length, rung 1: the speed selector gains an **auto** choice beside 1×/4×/16× and
+- [x] M6a Auto day length, rung 1: the speed selector gains an **auto** choice beside 1×/4×/16× and
   the panel shows the current pace (e.g. `1 day = 4 min (auto)`); with the stub, `--day auto` runs
   at `--day-min` (check: go test ./cmd/openemergence -run TestAutoPace -count=1 -v | grep -q '^--- PASS')
 - [ ] M6b Auto day length, rung 2: every 10 real seconds the game looks at the model requests —
