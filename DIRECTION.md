@@ -1,16 +1,21 @@
 # DIRECTION — OpenEmergence goal 3, "villagers who plan their day"
 
-**Focus:** the M5 rework item — make `sh checks/G3M5.sh && sh checks/G3M5.sh` pass; the lead run
-confirmed it red twice on HEAD 8538e4d (14:30 evidence + my run, both "villagers starved against
-the careless model") with no engine commit since 3dbedb6, so the arrival-pick fix is unstable as
-built and the rework's no-multi-run-variance mandate is live. Then (T1) load-test knobs, then M6a.
-**Parked:** M6–M9, T1b and the remaining `[ux]` plays until M5 closes (T1b also until M6b); the
-`- [!]` M1b-2 marker is stale bookkeeping — never restate it; never-run `plan ...` gate entries stay
-with the DONE gate; no new tool item (see Rulings).
-**Watch:** G3M5 evidence contradiction — the closing session's "×3 PASS" vs two FAILs on the same
-tree; keep the accumulated bounded-polling pattern (NOTES M4c rework) so single-sample flakiness
-cannot recur. Fifth confirmation of stale FAIL records: M5 03:05 / M6 23:22 / done-gate 09:08 vs
-fresh M5.sh + M6.sh PASS on HEAD post-engine-change and donegate.txt 14:26 PASS.
+**Focus:** M6b — the auto-tuning rung: every 10 real seconds, waits >3 s for a
+slot or more waiting than slots → +25% to `--day-max`; none waited and <half
+busy → −25% to `--day-min`; auto villagers never fall back for slowness. Check:
+`go test ./cmd/openemergence -run TestAutoTune -count=1 -v | grep -q '^--- PASS'`.
+Then M6 (`sh checks/G3M6.sh`), then the T1 load test.
+**Parked:** M7a/M7, M8a/M8, release prep, M9, both `[ux]` plays and T1's second
+increment (it needs M6b's tuning) until the ladder reaches them; never restate
+the `- [!]` M1b-2 marker; never-run `plan ...` gate entries stay with the DONE
+gate; no new tool item — the curl/sleep calls are serve/fake probes that
+`tools/oe-probe` + bounded polling already cover, so sessions drive serve via
+oe-probe, not hand curl.
+**Watch:** stale-FAIL-registry pattern, sixth confirmation — the loop's registry
+keeps old FAIL timestamps after a lead re-run passed them; trust DIRECTION's
+rulings plus fresh evidence, and re-run once after any engine commit (done for
+T1/M6a this round). Keep the bounded-polling share accumulation (NOTES M4c
+rework) so single-sample flakiness cannot recur.
 
 **Rulings:**
 
@@ -50,26 +55,14 @@ fresh M5.sh + M6.sh PASS on HEAD post-engine-change and donegate.txt 14:26 PASS.
   attempt 2 landed the ask budget (per_day 55.4, G3M1 green 09:05, QA-PASS, M1 completed and
   archived); per the loop rules the marker stays `- [!]` — never restate it as a fix, and the
   ladder's next unchecked work is M4c.
-- **M5 re-verified on HEAD 0298dba (2026-12-20, lead run):** `sh checks/M5.sh` → "M5.sh: PASS
-  (all checks)" rc 0 — goal 2's M5 yardstick survives the M4b-1/2 model-first cadence and the
-  10 s `--llm-timeout` default; this supersedes the "M5 03:04 record stale" ruling with the
-  stronger evidence it needed (the 04:01 evidence predated those changes). `./verify.sh` re-run
-  the same HEAD → "verify: OK" (cmd 270 s). No fix item; the stale M6 (10:49) and done-gate
-  (12:06) PASS records need no re-runs either.
 - **No tool item and no slow-check item this review:** the 22 `sleep` calls are wall-clock waits
   inherent to the share yardsticks, now scripted as bounded polling inside `checks/G3M4.sh`
   (sessions drive serve via `tools/oe-probe`, not by hand); the 4-minute G3M4 double run stays —
   two consecutive runs are the stability proof the M4c QA-FAIL demanded, not a slow-check fix
   candidate.
-- **Stale goal-2 FAIL records confirmed stale (fifth confirmation, 2026-12-20 lead run):** their
-  fresh PASS evidence (M5.txt 12:27, M6.txt 10:49) predated the 14:21 M5 engine change, so M5.sh
-  and M6.sh were re-run on HEAD 8538e4d → both "PASS (all checks)" rc 0, closing the gap;
-  done-gate needs no re-run — donegate.txt 14:26:42 postdates every engine change and says PASS.
-  `./verify.sh` → "verify: OK". The loop's 03:05/23:22/09:08 FAIL records need no fix items.
-- **G3M5's red is the rework item's work, not a fix-item target (2026-12-20 lead run):** two
-  consecutive FAILs on the same tree (14:30 evidence + lead run, both "villagers starved against
-  the careless model") contradict the closing session's "×3 PASS"; no engine commit since 3dbedb6,
-  so the arrival-pick fix is unstable as built — the open M5 rework item (check: G3M5 ×2) already
-  covers it, so no new fix item per the one-failing-check rule. T1 (normal, filed): knobs go ahead
-  of M6a, the load test after M6 (it needs M6b's auto tuning); goal-4 births ruling recorded until
-  then — the load test turns births off or records population over time (TICKETS T1's own note).
+- **Stale goal-2 FAIL records confirmed stale a sixth time (2026-12-20 lead run, HEAD 6b5f353,
+  after the T1/M6a engine commits):** `sh checks/M5.sh`, `sh checks/M6.sh` and
+  `sh checks/donegate.sh` re-run fresh → all "PASS (all checks)" rc 0; the loop's 03:05/23:22/09:08
+  FAIL entries are registry staleness, not regressions, and need no fix items. G3M5 turned green
+  with the M5 rework close (CHECKS.md), so the prior ruling's G3M5 clause is spent — G3M6–G3M8 stay
+  red-by-design gates for M6b/M7a/M8. Next unchecked work: M6b, then M6, then the T1 load test.
