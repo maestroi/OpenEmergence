@@ -46,10 +46,17 @@ with no usable target (the walk and the pick are one decision, completing on
 arrival) and deaths land in `/api/state` `deaths[]` + the feed. G3M6 turned
 green with the M6 closeout (2026-12-20): the slow-fake share clause was
 recalibrated from >90% (structurally unreachable — ceiling 80/(80+10) =
-88.9%) to ≥ 45%, ceiling recorded beside the threshold in the script.
-Goal 2's `checks/M1..M8.sh` + `donegate.sh` stay green and untouched
-(ACCEPTANCE: "goal 3 must keep passing them"); nothing tests PLAN.md or the
-loop's own files.
+88.9%) to ≥ 45%, ceiling recorded beside the threshold in the script. G3M8
+turned green with M8 (2026-12-20): ci.yml carries the literal outcome gates
+(TestPlanSteps/TestAskRules/TestRoutineRules, TestRequestFields,
+TestModelPanel, TestAutoPace, TestAutoTune, TestAutosaveResume) beside
+verify/Terrain/SlowServer, VERSION is 0.3.0 with the CHANGELOG's `## 0.3.0`
+section, the release steps are reproduced locally (GOOS=linux build prints
+0.3.0, no tag pushed) and README covers plans/routine/model panel/auto/
+autosave/resume, the new flags and llama-server `-np 8` / `-c 32768`.
+Goal 2's `checks/M1..M8.sh` + `donegate.sh` stay green (M7.sh's version pin
+re-recorded 0.2.0→0.3.0 in the same increment, as GOAL M8 settles the bump);
+nothing tests PLAN.md or the loop's own files.
 
 - **M1 yardstick script** (M1): `sh checks/M1.sh` (exit 0 = pass. Vendored `web/vendor/pixi.min.js` + MIT LICENSE, no `package.json`, no `getContext`/CDN URL in the hand-written `web/index.html`/`web/app.js`, `PIXI.Application/Graphics/Text/Container` in `app.js`; `serve --seed 1` prints `seed 1` + the open line, `/api/state` carries 10 named villagers; headless-Chrome census counts grass/tree/water tile pixels — a colour count alone cannot see the map; SIGTERM closes the port)
 - **M2 yardstick script** (M2): `sh checks/M2.sh` (exit 0 = pass — M2 closed, green on this tree 2026-12-19. `viewport` meta; playwright-core at 390×844: no horizontal scroll, every button ≥44 CSS px, map fills the width, order map/controls/selected/feed, touch tap selects a villager and empty-ground tap clears; at 1280×800 map-left/panel-right. Seen to fail on the pre-M2 tree: `tap on Mira did not select it (sel: "")` — the full-viewport canvas put the tap math off-tile. ci.yml re-runs it wherever the playwright machinery exists)
