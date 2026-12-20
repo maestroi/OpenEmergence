@@ -35,10 +35,17 @@ Topic: the model panel's live numbers and the honest share rule (GOAL
   fallback 0%). Red-first `TestSlowFakeShare` (cmd): at 30 s `fallback share
   0% ... (model 26%, tick 150)`, at 10 s PASS with ` (fallback: timeout)`
   feed marks.
-- **verified (our build, QA-FAIL fix 2026-12-20):** the slow leg was flaky —
-  a single tick-150 sample read `fallback 0 -> 0` once because shares are per
-  completed day and timeouts land in real time. G3M4's slow assert and
-  TestSlowFakeShare now poll at each day boundary up to four days until the
-  condition holds: two consecutive `sh checks/G3M4.sh` runs PASS (model 72% →
-  18% and → 19%, fallback rises), and the same assert fails (rc 1) against
-  the 0.5s fake, so it is not vacuous.
+- **verified (our build, QA-FAIL fix 2026-12-20, corrected same day):** the
+  slow leg was flaky because shares are per completed day and no single day
+  reliably carries both GOAL changes (measured day 1 {model 26, routine 73,
+  fallback 0} vs day 2 {model 87, routine 0, fallback 12}); the idle fake also
+  starves the village by ~tick 450, so later days read all-zero shares (one
+  four-day poll run ended on zeros). G3M4's slow assert and TestSlowFakeShare
+  now accumulate the best model-drop/fallback-rise over completed days with
+  decisions (zero-decision days skipped, never a vacuous pass) plus the
+  `(fallback: timeout)` feed mark, bounded to three days; two consecutive
+  `sh checks/G3M4.sh` runs PASS (72% → 19% and → 26%, fallback rises 0% → 18%
+  and → 12%), TestSlowFakeShare PASS (144 s). The yardstick's legs run in
+  parallel and playwright is restored offline from the npm cache when /tmp is
+  pruned (a pruned `/tmp/opencode/uitest` had made the phone leg die with
+  MODULE_NOT_FOUND).
