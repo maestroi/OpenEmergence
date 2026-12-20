@@ -52,6 +52,15 @@ func (w *World) Tick() []Event {
 			if i < 0 || w.villagers[i].Dead {
 				continue
 			}
+			// goal-3 GOAL outcome 9: every landed plan with its tick goes
+			// into the save, invalid ones too — the replay re-runs this
+			// handler, and the ask the invalid plan triggers holds the
+			// same ask slot the live run held (M6 replay parity).
+			sp := SavePlan{Tick: w.tick, Villager: a.Name, OK: a.OK}
+			if a.OK {
+				sp.Goal, sp.Steps, sp.Source = a.Plan.Goal, a.Plan.Steps, a.Plan.Source
+			}
+			w.planLog = append(w.planLog, sp)
 			if a.OK && validPlan(a.Plan) {
 				p := a.Plan
 				if p.Source == "" {

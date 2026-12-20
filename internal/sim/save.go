@@ -46,6 +46,21 @@ type SaveRelation struct {
 	Score    int    `json:"score"`
 }
 
+// SavePlan is one landed day-plan arrival with its tick (goal-3 GOAL outcome
+// 9: "a save records every plan and decision with its tick, so a replay never
+// calls a model"). OK is false when the plan ask failed or was invalid — the
+// replay re-runs the engine's arrival handler, which asks a decision instead,
+// holding the same ask slot the live run held (M6 replay parity under plan
+// asks).
+type SavePlan struct {
+	Tick     int        `json:"tick"`
+	Villager string     `json:"villager"`
+	OK       bool       `json:"ok"`
+	Goal     string     `json:"goal,omitempty"`
+	Steps    []PlanStep `json:"steps,omitempty"`
+	Source   string     `json:"source,omitempty"`
+}
+
 // SaveGod is one recorded god action with its tick (GOAL.md L32).
 type SaveGod struct {
 	Tick   int    `json:"tick"`
@@ -103,6 +118,7 @@ type SaveDoc struct {
 	Memories  []SaveMemory   `json:"memories"`
 	Relations []SaveRelation `json:"relations"`
 	Decisions []SaveDecision `json:"decisions"`
+	Plans     []SavePlan     `json:"plans,omitempty"`
 	God       []SaveGod      `json:"god"`
 	Hashes    []uint64       `json:"hashes,omitempty"`
 }
@@ -158,6 +174,7 @@ func (w *World) Snapshot() SaveDoc {
 		}
 	}
 	doc.Decisions = append([]SaveDecision(nil), w.decisions...)
+	doc.Plans = append([]SavePlan(nil), w.planLog...)
 	doc.God = append([]SaveGod(nil), w.godLog...)
 	doc.Hashes = append([]uint64(nil), w.hashes...)
 	return doc
@@ -225,6 +242,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		}
 	}
 	w.decisions = append([]SaveDecision(nil), doc.Decisions...)
+	w.planLog = append([]SavePlan(nil), doc.Plans...)
 	w.godLog = append([]SaveGod(nil), doc.God...)
 	w.hashes = append([]uint64(nil), doc.Hashes...)
 	w.dayActions = map[string]int{}

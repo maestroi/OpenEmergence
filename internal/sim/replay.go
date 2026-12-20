@@ -40,12 +40,24 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 	for _, d := range doc.Decisions {
 		byTick[d.Tick] = append(byTick[d.Tick], d)
 	}
+	// goal-3 GOAL outcome 9: the save records every landed plan with its
+	// tick, so the replay re-runs the engine's plan-arrival handler (a valid
+	// plan is held and its steps run; an invalid one asks a decision, holding
+	// the ask slot the live run held) instead of letting the routine layer
+	// fill the gap (M6 replay parity under plan asks).
+	plansByTick := map[int][]PlanArrival{}
+	for _, p := range doc.Plans {
+		plansByTick[p.Tick] = append(plansByTick[p.Tick], PlanArrival{
+			Name: p.Villager, OK: p.OK,
+			Plan: Plan{Goal: p.Goal, Steps: p.Steps, Source: p.Source},
+		})
+	}
 	hashes := doc.Hashes
 	for t := 1; t <= doc.Tick; t++ {
 		if god[t-1] { // recorded at world tick t-1, fires before that tick's step
 			p.Rain()
 		}
-		p.SetBrain(&replayBrain{queue: byTick[t]})
+		p.SetBrain(&replayBrain{queue: byTick[t], plans: plansByTick[t]})
 		p.Tick()
 		// The save's per-tick hash covers the world state and the tick's
 		// recorded decisions (PLAN M6 item), so the replay mixes the same
@@ -73,9 +85,15 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 // tick, so an applied idle fallback would reset the action one tick early).
 type replayBrain struct {
 	queue  []SaveDecision
+	plans  []PlanArrival // the plans the save recorded for this tick (outcome 9)
 	byName map[string][]SaveDecision
 	next   map[string]int
 }
+
+// PlanArrivals hands the engine the plans the save recorded for this tick, so
+// the engine's plan-arrival handler re-runs exactly as the live run ran it
+// (a valid plan is held and its steps run; an invalid one asks a decision).
+func (b *replayBrain) PlanArrivals() []PlanArrival { return b.plans }
 
 func (b *replayBrain) Decide(v VillagerView) (Decision, error) {
 	b.ensure()

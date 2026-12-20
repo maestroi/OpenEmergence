@@ -244,6 +244,7 @@ type World struct {
 	brain         Brain
 	feed          []Event
 	decisions     []SaveDecision // every decision with its tick (GOAL.md L32)
+	planLog       []SavePlan     // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
 	godLog        []SaveGod      // every god action with its tick (GOAL.md L32)
 	hashes        []uint64       // StateHash after each tick (M6 replay diffs)
 	dayStats      []DayStat      // completed game days, in order
