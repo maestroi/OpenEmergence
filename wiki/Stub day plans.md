@@ -61,9 +61,13 @@ m.json` exits 0 with plan-step actions counted.
   asks the model for the next decision (6-tick spaced, async-in-flight not
   re-asked, replay consumes the recorded decision at its tick via the `rec`
   path without owning the ask slot); an `idle` reply never wakes a sleeper.
-  The stub is not model-backed — seed-1 metrics/goldens unchanged. HTTPClient/
-  asyncBrain do not implement ModelBacked yet (M4b-2 adds it with the
-  fast-fake share gate).
+  The stub is not model-backed — seed-1 metrics/goldens unchanged.
+  **verified** (M4b-2, our build: TDD red-first — `TestFastFakeShare`
+  measured model 33% vs routine 66% on the routine-filled day): the serve
+  wiring now carries the mark through — `llm.HTTPClient.ModelBacked()` is
+  true, `asyncBrain`/`trackingBrain` forward the inner brain's — so against
+  the 0.5 s fake at 1× the model share is >70% and the feed marks the acts
+  `(model)` (GOAL outcome 5's fast gate; G3M4's full yardstick stays M4c).
 - **ruled out** (measured): exhaustion→continue in askMany (parity risk,
   7/10 at best in A/B); gather×3 on the hungry walk (8/10, chaotic);
   arrival re-plan alone without the meeting/need clears (8/10 — villagers

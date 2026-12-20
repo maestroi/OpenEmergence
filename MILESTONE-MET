@@ -1,4 +1,4 @@
-M4b-1 Finished step asks the model without crashing — check passed:
-$ go test ./internal/sim -run TestFinishedPlanAsksModel -count=1 -v | grep -q '^--- PASS'
---- PASS: TestFinishedPlanAsksModel (2.90s)
-$ ./verify.sh  ->  verify: OK
+M4b-2 Model-first day cadence — check PASS
+
+$ go test ./cmd/openemergence -run TestFastFakeShare -count=1 -v | grep -q '^--- PASS'
+--- PASS: TestFastFakeShare (75.35s)  (rc 0; red pre-fix: model share 33% routine 66%)
