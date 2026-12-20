@@ -30,7 +30,7 @@ const llmTimeoutDefault = 10 * time.Second
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -183,7 +183,19 @@ func serve(args []string) int {
 	timeout := fs.Duration("llm-timeout", llmTimeoutDefault, "model request timeout; a timed-out reply counts as failed")
 	think := fs.String("llm-think", "off", "model thinking: off (default, enables no reasoning) or on")
 	maxTokens := fs.Int("llm-max-tokens", 0, "max_tokens per model request: a decision uses N, a day plan 2N (default 300 / 600)")
+	daySpec := fs.String("day", "72s", "real-time length of a game day at 1×: auto or a duration (GOAL.md L6)")
+	dayMin := fs.Duration("day-min", defaultDayMin, "auto pace floor: the shortest game day")
+	dayMax := fs.Duration("day-max", defaultDayMax, "auto pace ceiling: the longest game day")
 	fs.Parse(args)
+	auto, dayLen, err := parseDaySpec(*daySpec, *dayMin)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	if *dayMin > *dayMax {
+		fmt.Fprintln(os.Stderr, "--day-min must not exceed --day-max")
+		return 2
+	}
 
 	// --load continues a saved world where it stopped (GOAL.md L5); its file
 	// is also where a later Save writes, so the round trip stays one file.
@@ -240,7 +252,7 @@ func serve(args []string) int {
 	// The server paces the world itself: 2 ticks/s at 1× (GOAL.md L23), so
 	// /api/state advances with no client action.
 	mu := &sync.Mutex{}
-	ctrl := &paceCtrl{speed: 1}
+	ctrl := &paceCtrl{speed: 1, auto: auto, fixedLen: dayLen, dayLen: dayLen, dayMin: *dayMin}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go stepWorldPaced(mu, w, 500*time.Millisecond, ctx.Done(), ctrl)

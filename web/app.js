@@ -6,6 +6,7 @@ const TILE = 8, N = 64;
 // Side panel (goal 1's desktop layout, unchanged): clock, Pause/Play, speed,
 // Rain, Save, selection and feed.
 const clock = document.getElementById('clock');
+const paceEl = document.getElementById('pace'); // M6a (GOAL.md L6): the current pace
 const pauseBtn = document.getElementById('pause');
 const speedSel = document.getElementById('speed');
 const feedEl = document.getElementById('feed');
@@ -269,6 +270,9 @@ function poll() {
   fetch('/api/state').then(r => r.json()).then(s => {
     state = s;
     clock.textContent = 'Day ' + s.day + ' — ' + s.time; // GOAL.md L7: day + time of day
+    // M6a (GOAL.md L6): the panel shows the current pace, e.g. `1 day = 4 min (auto)`.
+    paceEl.textContent = (s.pace && s.pace.text) || '';
+    if (s.pace && s.pace.mode === 'auto' && speedSel.value !== 'auto') speedSel.value = 'auto';
     renderFeed(s); // GOAL.md L7: event feed of latest decisions with reasons
     renderModel(s); // M2a: the model panel (stub or the day's shares)
     renderDeaths(s); // M5: deaths stay listed in the panel

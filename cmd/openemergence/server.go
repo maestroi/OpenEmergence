@@ -28,9 +28,13 @@ func newHandler(w *sim.World) http.Handler {
 // pacing loop; its own mutex guards the two flags so the pace goroutine and
 // the HTTP handlers never race on them.
 type paceCtrl struct {
-	mu     sync.Mutex
-	paused bool
-	speed  int // 1, 4 or 16
+	mu       sync.Mutex
+	paused   bool
+	speed    int           // 1, 4 or 16
+	auto     bool          // M6a (GOAL.md L6): the game chooses the day length
+	fixedLen time.Duration // the fixed mode's 1× day length (serve's --day)
+	dayLen   time.Duration // the current 1× day length; ≤0 → the 72s default
+	dayMin   time.Duration // the auto floor (--day-min)
 }
 
 func (c *paceCtrl) current() (bool, int) {
@@ -47,8 +51,50 @@ func (c *paceCtrl) setPaused(p bool) {
 
 func (c *paceCtrl) setSpeed(s int) {
 	c.mu.Lock()
+	c.auto = false
+	c.dayLen = c.fixedLen
 	c.speed = s
 	c.mu.Unlock()
+}
+
+// setAuto switches to the auto day length (M6a rung 1: the stub runs at
+// --day-min; M6b tunes it against the model). The selector's auto choice
+// replaces the 1×/4×/16× multiplier.
+func (c *paceCtrl) setAuto() {
+	c.mu.Lock()
+	c.auto = true
+	min := c.dayMin
+	if min <= 0 {
+		min = defaultDayMin
+	}
+	c.dayLen = min
+	c.speed = 1
+	c.mu.Unlock()
+}
+
+// paceOf reports the current pace for /api/state (M6a, GOAL.md L6: the
+// panel shows it, e.g. `1 day = 4 min (auto)`).
+func (c *paceCtrl) paceOf() paceJSON {
+	c.mu.Lock()
+	d, auto := c.dayLen, c.auto
+	c.mu.Unlock()
+	if d <= 0 {
+		d = defaultDayLen
+	}
+	secs := int(d.Seconds())
+	return paceJSON{Mode: map[bool]string{true: "auto", false: "fixed"}[auto], DaySeconds: secs, Text: formatPace(secs, auto)}
+}
+
+// tickBase is the per-tick interval at 1× from the day length (GOAL.md L6:
+// a 72s day is 2 ticks/s, so 72s/144 = 500ms); 0 → use the caller's base.
+func (c *paceCtrl) tickBase() time.Duration {
+	c.mu.Lock()
+	d := c.dayLen
+	c.mu.Unlock()
+	if d <= 0 {
+		return 0
+	}
+	return d / time.Duration(sim.DayTicks)
 }
 
 // newHandlerLocked guards world reads with mu when non-nil, so the pacing
@@ -67,8 +113,10 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			mu.Lock()
 			defer mu.Unlock()
 		}
+		st := stateOf(w, tracker)
+		st.Pace = paceOfCtrl(ctrl) // M6a (GOAL.md L6): the panel shows the pace
 		rw.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(rw).Encode(stateOf(w, tracker))
+		json.NewEncoder(rw).Encode(st)
 	})
 	// Page controls (GOAL.md L7, PLAN contract): pause the world, resume it,
 	// or pick its speed. The speed body may be JSON {"speed":N}, a form field
@@ -125,40 +173,58 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
 			return
 		}
-		s, err := parseSpeed(r)
+		tok, err := parseSpeedToken(r)
+		if err != nil {
+			http.Error(rw, "speed must be 1, 4, 16 or auto", http.StatusBadRequest)
+			return
+		}
+		if tok == "auto" { // M6a (GOAL.md L6): the auto day-length choice
+			ctrl.setAuto()
+			writeJSON(rw, map[string]any{"speed": "auto", "pace": ctrl.paceOf()})
+			return
+		}
+		s, err := strconv.Atoi(tok)
 		if err != nil || (s != 1 && s != 4 && s != 16) {
-			http.Error(rw, "speed must be 1, 4 or 16", http.StatusBadRequest)
+			http.Error(rw, "speed must be 1, 4, 16 or auto", http.StatusBadRequest)
 			return
 		}
 		ctrl.setSpeed(s)
-		writeJSON(rw, map[string]any{"speed": s})
+		writeJSON(rw, map[string]any{"speed": s, "pace": ctrl.paceOf()})
 	})
 	return mux
 }
 
-// parseSpeed reads the speed out of the request body in any of the three
-// encodings the contract allows: JSON {"speed":N}, form speed=N, bare N.
-func parseSpeed(r *http.Request) (int, error) {
+// parseSpeedToken reads the speed out of the request body in any of the
+// three encodings the contract allows: JSON {"speed":N|"auto"}, a form
+// field speed=N|auto or a bare N|auto (checks/M3.sh tries them in that
+// order); M6a adds the "auto" token beside the 1/4/16 multipliers.
+func parseSpeedToken(r *http.Request) (string, error) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<10))
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 	trimmed := strings.TrimSpace(string(body))
 	if strings.HasPrefix(trimmed, "{") {
 		var v struct {
-			Speed int `json:"speed"`
+			Speed any `json:"speed"`
 		}
 		if err := json.Unmarshal(body, &v); err != nil {
-			return 0, err
+			return "", err
 		}
-		return v.Speed, nil
+		switch s := v.Speed.(type) {
+		case string:
+			return s, nil
+		case float64:
+			return strconv.Itoa(int(s)), nil
+		}
+		return "", fmt.Errorf("no speed")
 	}
 	if vals, perr := url.ParseQuery(trimmed); perr == nil {
 		if v := vals.Get("speed"); v != "" {
-			return strconv.Atoi(v)
+			return v, nil
 		}
 	}
-	return strconv.Atoi(trimmed)
+	return trimmed, nil
 }
 
 func writeJSON(rw http.ResponseWriter, v any) {
@@ -185,7 +251,7 @@ func defaultSavePath() string {
 func stepWorldPaced(mu *sync.Mutex, w *sim.World, base time.Duration, stop <-chan struct{}, ctrl *paceCtrl) {
 	t := time.NewTicker(base)
 	defer t.Stop()
-	lastSpeed := 1
+	lastInterval := base
 	for {
 		select {
 		case <-stop:
@@ -196,9 +262,16 @@ func stepWorldPaced(mu *sync.Mutex, w *sim.World, base time.Duration, stop <-cha
 				if paused {
 					continue
 				}
-				if speed != lastSpeed && speed > 0 {
-					lastSpeed = speed
-					t.Reset(base / time.Duration(speed))
+				interval := base
+				if b := ctrl.tickBase(); b > 0 { // M6a: the day length sets 1×
+					interval = b
+				}
+				if speed > 0 {
+					interval /= time.Duration(speed)
+				}
+				if interval != lastInterval && interval > 0 {
+					lastInterval = interval
+					t.Reset(interval)
 				}
 			}
 			mu.Lock()
@@ -323,6 +396,15 @@ type stateJSON struct {
 	Deaths    []deathJSON    `json:"deaths"` // M5 (GOAL outcome 6): deaths stay listed; empty while nobody died
 	Feed      []string       `json:"feed"`
 	Model     modelJSON      `json:"model"` // M2a: the model panel's state
+	Pace      paceJSON       `json:"pace"`  // M6a (GOAL.md L6): the current day-length pace
+}
+
+// paceOfCtrl reports ctrl's pace, defaulting to the fixed 72s day.
+func paceOfCtrl(ctrl *paceCtrl) paceJSON {
+	if ctrl == nil {
+		return paceJSON{Mode: "fixed", DaySeconds: int(defaultDayLen.Seconds()), Text: formatPace(int(defaultDayLen.Seconds()), false)}
+	}
+	return ctrl.paceOf()
 }
 
 // deathJSON is one listed death (M5, GOAL outcome 6).

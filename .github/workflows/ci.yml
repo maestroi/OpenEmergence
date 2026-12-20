@@ -56,3 +56,8 @@ jobs:
         run: |
           go test ./internal/sim -run 'TestCarelessModelGatherEmptyTargetWalksToBush|TestCarelessGatherCompletesOnArrival|TestStubGatherEmptyTargetStillRefused' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^3$'
           go test ./cmd/openemergence -run TestDeathsListedInStateAndFeed -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" + outcome 7 (M6a rung 1): with the stub, --day auto
+      # runs at --day-min and the panel carries the pace (the auto choice
+      # beside 1×/4×/16×). Literal name; the count guard fails a rename too.
+      - name: Auto pace gate (outcome 7, stub day-min)
+        run: go test ./cmd/openemergence -run TestAutoPace -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'

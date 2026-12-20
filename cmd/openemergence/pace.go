@@ -1,0 +1,53 @@
+package main
+
+import (
+	"fmt"
+	"time"
+)
+
+// Auto day length (M6a, GOAL.md L6): `--day D` sets how long a game day
+// lasts in real time at 1× (default 72s = goal 1's 2 ticks a second);
+// `--day auto` lets the game choose between --day-min and --day-max.
+const (
+	defaultDayLen = 72 * time.Second
+	defaultDayMin = 72 * time.Second
+	defaultDayMax = 30 * time.Minute
+)
+
+// parseDaySpec resolves the --day flag: "auto" lets the game choose the day
+// length (rung 1: the stub runs at --day-min; M6b tunes it against the
+// model's request waits), a positive duration sets it at 1×.
+func parseDaySpec(spec string, dayMin time.Duration) (auto bool, d time.Duration, err error) {
+	if spec == "auto" {
+		return true, dayMin, nil
+	}
+	d, err = time.ParseDuration(spec)
+	if err != nil || d <= 0 {
+		return false, 0, fmt.Errorf("--day must be auto or a positive duration, got %q", spec)
+	}
+	return false, d, nil
+}
+
+// formatPace renders the panel's pace line (GOAL.md L6: `1 day = 4 min
+// (auto)`); whole minutes read as "N min", anything else as "N s".
+func formatPace(daySeconds int, auto bool) string {
+	s := "1 day = "
+	if daySeconds >= 60 && daySeconds%60 == 0 {
+		s += fmt.Sprintf("%d min", daySeconds/60)
+	} else {
+		s += fmt.Sprintf("%d s", daySeconds)
+	}
+	if auto {
+		s += " (auto)"
+	}
+	return s
+}
+
+// paceJSON is the panel's pace (M6a, GOAL.md L6 + checks/G3M6.sh contract):
+// mode is "auto" while the game chooses the day length, else "fixed";
+// day_seconds is the current 1× day length; text is the rendered line.
+type paceJSON struct {
+	Mode       string `json:"mode"`
+	DaySeconds int    `json:"day_seconds"`
+	Text       string `json:"text"`
+}
