@@ -162,3 +162,17 @@ func TestAskRulesMeeting(t *testing.T) {
 		t.Errorf("meeting a friend must ask a decision for both, asked %d at tick 15, want 14", b.asked)
 	}
 }
+
+// TestAskRules runs every ask-rule pin under the literal name PLAN's
+// Contracts gate looks for (TestAskRules); each subtest builds its own
+// world and scripted brain, so no state crosses between them.
+func TestAskRules(t *testing.T) {
+	t.Run("Spacing", TestAskRulesSpacing)
+	t.Run("Need", TestAskRulesNeed)
+	t.Run("FailedStep", TestAskRulesFailedStep)
+	t.Run("FinishedPlan", TestAskRulesFinishedPlan)
+	t.Run("Clock", TestAskRulesClock)
+	t.Run("Meeting", TestAskRulesMeeting)
+	t.Run("Wake", TestAskRulesWake)
+	t.Run("OwnBush", TestAskRulesOwnBush)
+}

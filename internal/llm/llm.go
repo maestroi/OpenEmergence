@@ -107,6 +107,19 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	if v.Carry >= 3 && v.AdjacentFriendHunger > 70 {
 		return sim.Decision{Action: "give", Reason: "sharing food with a hungry friend"}
 	}
+	// A meeting (GOAL "When the model is asked": next to a friend, a rival
+	// or an unmet villager — a decision: talk, give or carry on): talk to
+	// the adjacent villager while not hungry. It comes before the local
+	// bush/field work: a meeting is the one moment two villagers can talk,
+	// and field work always has a tile to walk to (the ask rules ask far
+	// less often, so the old lower rank left the village silent).
+	if v.AdjacentVillager >= 0 && v.AdjacentName != "" {
+		return sim.Decision{
+			Action: "talk",
+			Say:    greetings[s.rng.Intn(len(greetings))],
+			Reason: "good company",
+		}
+	}
 	// M4 foraging robustness: an awake villager beside a bush holding
 	// berries stocks its carry while not hungry — hunger 70 then usually
 	// finds food in hand instead of a panic walk to the nearest bush.
@@ -128,13 +141,6 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 			Action: "move_to",
 			Target: fmt.Sprintf("%d,%d", v.NearestFieldX, v.NearestFieldY),
 			Reason: "tending the field",
-		}
-	}
-	if v.AdjacentVillager >= 0 {
-		return sim.Decision{
-			Action: "talk",
-			Say:    greetings[s.rng.Intn(len(greetings))],
-			Reason: "good company",
 		}
 	}
 	// The whole field is growing (nothing to act on): walk its rows. Arriving

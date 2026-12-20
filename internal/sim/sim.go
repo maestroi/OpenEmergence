@@ -36,6 +36,7 @@ const (
 	// answers it).
 	HungerRoutineAt = 70
 	EnergyRoutineAt = 15
+	EnergyWakeAt    = 30 // a daytime nap ends when energy recovers (GOAL: when a villager wakes)
 	HealthHungerAt  = 90 // health falls above hunger 90
 	HealthEnergyAt  = 10 // health falls below energy 10
 	MaxAsksPerTick  = 3  // bounds action-end/failure ask chains

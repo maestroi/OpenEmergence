@@ -14,23 +14,25 @@ m.json` exits 0 with plan-step actions counted.
   `Planner`, `validPlan` = goal + 3–6 steps of allowed actions, `Plan(i)`,
   `Classes()`, `AskCounts()`; `engine.go` askMany: a held plan runs its
   current step — one recorded decision, one ask slot; a refused step feeds
-  `Name: skipped <action> (refused by the engine)` and ends the chain, as in
-  goal 2; a finished plan clears and the ask ends; a planner answers a free
+  `Name: skipped <action> (refused by the engine)` then asks one decision;
+  a finished plan clears and asks one decision; a planner answers a free
   ask — no decision, no slot — and an invalid plan triggers a decision
-  instead). Re-plan clears keep a plan from carrying a villager past its own
-  need: 06:00/22:00, spawn, hunger/energy crossings, a walk's arrival, a new
-  adjacency (both villagers), a need that outlives its action.
-- **replay parity is the hard rule** (measured, not assumed): a replay hands
-  recorded decisions to the engine one ask at a time, so a finished plan must
-  RETURN out of askMany — chaining into a fresh plan inside the same ask
-  records more decisions than the replay consumes and replay says `tick N
-  differs`. The earlier "sleep guard" (hold non-sleep steps while sleeping +
-  hungry) broke parity the same way (a held ask records no decision while the
-  replay consumes the next one); replaced by `[sleep,sleep,sleep]` night
-  plans — evening meetings leave sleepers asleep, the 06:00 re-plan wakes
-  them. Instant steps (eat/gather/plant/harvest) still chain; move_to/sleep/
-  talk/give end the ask.
-- **Stub.Plan** (`internal/llm/plan.go`, llm.go untouched): mirrors
+  instead — M1b-2's ask rules, [[Ask budget]]; `engine.go` M1a/M1b-2).
+  Re-plan clears: the 06:00
+  clock and spawn ask day plans, a day wake after 06:00 asks again, and a
+  nap ends when energy recovers (`EnergyWakeAt=30`); 22:00 is not an ask —
+  the routine sleeps the night.
+- **replay parity is the hard rule** (measured, not assumed): a replay
+  hands recorded decisions to the engine one ask at a time; `brainIsRecorded`
+  lets a replay drain every recorded decision in order while a live brain
+  ends the ask on a non-instant action. A finished plan must NOT chain into
+  a fresh plan inside one ask (it records more decisions than the replay
+  consumes: `tick N differs`). The earlier "sleep guard" broke parity the
+  same way; replaced by `[sleep,sleep,sleep]` night plans. Instant steps
+  (eat/gather/plant/harvest) still chain; move_to/sleep/talk/give end the
+  ask for a live brain.
+- **Stub.Plan** (`internal/llm/plan.go`; M1b-2 moved stub `decide()`'s talk
+  on a meeting above the local bush/field work so friends form): mirrors
   `decide()`'s priority as the head step — eat, sleep (night head =
   `[sleep,sleep,sleep]`), gather when food is low (walk to the nearest
   berry bush, gather twice — carry stocked to CarryCap=10, not StockCap=5),

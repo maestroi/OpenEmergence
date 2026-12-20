@@ -205,6 +205,13 @@ func (w *World) Tick() []Event {
 		if v.Hunger > HungerRoutineAt && v.Carry > 0 {
 			events = append(events, w.routineAction(i, Decision{Action: "eat", Reason: "hunger above 70 with food carried"})...)
 		}
+		if v.Sleeping && !night && v.Energy >= EnergyWakeAt {
+			// A daytime nap ends when energy has recovered (GOAL "When
+			// the model is asked": "or when a villager wakes after 06:00:
+			// a day plan"). A night's sleep holds until 06:00.
+			v.Sleeping = false
+			v.Action = "idle"
+		}
 		if !v.Sleeping && len(v.path) == 0 && (night || v.Energy < EnergyRoutineAt) {
 			events = append(events, w.routineAction(i, Decision{Action: "sleep", Reason: "night or energy below 15"})...)
 		}
@@ -229,7 +236,7 @@ func (w *World) Tick() []Event {
 	// (never twice within 6 ticks); the routine covers everything else.
 	for i := range w.villagers {
 		v := &w.villagers[i]
-		if v.Dead || v.Sleeping || asks[i] > 0 {
+		if v.Dead || v.Sleeping || asks[i] > 0 || len(v.path) > 0 {
 			continue
 		}
 		if !w.askReady(i) {
@@ -339,17 +346,26 @@ func (w *World) askMany(i int, asks *[]int, wantDecision bool) []Event {
 			}
 			// An empty or invalid plan triggers a decision instead (GOAL).
 		}
-		// No plan and no Planner (a replay, or a serve brain): ask decisions
-		// until the brain withholds (nothing recorded this tick) or the tick's
-		// ask cap is reached. The recorded run's plan flow recorded one
-		// decision per step it ran plus the finished/refused-step decision, so
-		// consuming every recorded decision in order reproduces the run exactly
-		// (M6 replay parity). A terminal ask (need, meeting, finished plan)
-		// asks once.
+		// No plan and no Planner (a replay, or a serve brain): a replay
+		// drains the recorded run's plan flow in order — one decision per
+		// step it ran plus the finished/refused-step decision — until its
+		// brain withholds (nothing recorded this tick), reproducing the
+		// run exactly (M6 replay parity). A live brain answers one action
+		// per trigger (GOAL: a decision is one action), so its answer ends
+		// the ask unless the action was instant (goal 2's rhythm: the
+		// action ended, ask again; M5's blockingDelta test pins one ask).
+		recorded := w.brainIsRecorded()
+		limit := MaxAsksPerTick
+		if recorded {
+			limit = PlanStepsMax + 2
+		}
 		for {
-			evs, got, _ := w.askDecision(i, asks)
+			evs, got, instant := w.askDecision(i, asks)
 			out = append(out, evs...)
-			if !got || (*asks)[i] >= MaxAsksPerTick {
+			if !got || (*asks)[i] >= limit {
+				return out
+			}
+			if !instant && !recorded {
 				return out
 			}
 		}
@@ -411,6 +427,14 @@ func (w *World) askDecision(i int, asks *[]int) ([]Event, bool, bool) {
 func (w *World) brainHasRecordedFor(name string) bool {
 	ra, ok := w.brain.(recordedAnswers)
 	return ok && ra.hasRecordedFor(name)
+}
+
+// brainIsRecorded reports whether the world's brain holds recorded decisions
+// (a replay's), whose plan flow the no-plan ask path drains in order (M6
+// parity). A live brain asks one action per trigger.
+func (w *World) brainIsRecorded() bool {
+	_, ok := w.brain.(recordedAnswers)
+	return ok
 }
 
 // routineAction carries one routine action out (M1b-1, GOAL "Routine"): the
@@ -629,14 +653,14 @@ func (w *World) execute(i int, d Decision) bool {
 
 func (w *World) view(i int) VillagerView {
 	v := &w.villagers[i]
-	nx, ny := w.nearestGatherTile(v.X, v.Y)
+	nx, ny := w.nearestGatherTileFor(i)
 	fi := w.fieldAt(v.X, v.Y)
 	onField := fi >= 0
 	planted, ripe := false, false
 	if onField {
 		planted, ripe = w.field[fi].Planted, w.field[fi].Ripe()
 	}
-	nfx, nfy := w.nearestFieldTile(v.X, v.Y)
+	nfx, nfy := w.nearestFieldTileFor(i)
 	var adjTiles []string
 	for _, d := range dirs {
 		x, y := v.X+d[0], v.Y+d[1]
@@ -680,7 +704,7 @@ func (w *World) view(i int) VillagerView {
 	return VillagerView{
 		Name: v.Name, Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 		Carry: v.Carry, Night: w.IsNight(), X: v.X, Y: v.Y,
-		AdjacentBush: w.adjacentBush(i) >= 0,
+		AdjacentBush: w.adjacentBushFor(i) >= 0,
 		NearestBushX: nx, NearestBushY: ny,
 		OnField:           onField,
 		FieldPlanted:      planted,
@@ -791,6 +815,61 @@ func (w *World) adjacentBush(i int) int {
 	return -1
 }
 
+// adjacentBushFor is villager i's own adjacent bush: a neighbour bush
+// holding berries that no other living villager stands beside. Two
+// villagers sharing one bush eat it down faster than it regrows (four
+// berries a game day), so one of them must find its own; a villager with
+// no unshared bush beside it is not "beside a bush".
+func (w *World) adjacentBushFor(i int) int {
+	v := &w.villagers[i]
+	for _, d := range dirs {
+		x, y := v.X+d[0], v.Y+d[1]
+		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+			continue
+		}
+		bi, ok := w.bushAt[y*MapSize+x]
+		if !ok || w.bushes[bi].Berries <= 0 {
+			continue
+		}
+		if !w.bushShared(i, x, y) {
+			return bi
+		}
+	}
+	return -1
+}
+
+// bushShared reports whether another living villager stands orthogonally
+// beside the bush on tile (bx,by).
+func (w *World) bushShared(i, bx, by int) bool {
+	for j := range w.villagers {
+		if j == i || w.villagers[j].Dead {
+			continue
+		}
+		if w.villagers[j].X == bx && w.villagers[j].Y == by {
+			continue
+		}
+		if abs(w.villagers[j].X-bx)+abs(w.villagers[j].Y-by) == 1 {
+			return true
+		}
+	}
+	return false
+}
+
+// gatherableFor is gatherable for villager i: a bush holding berries not
+// shared with another villager stands adjacent to (x,y).
+func (w *World) gatherableFor(i, x, y int) bool {
+	for _, d := range dirs {
+		nx, ny := x+d[0], y+d[1]
+		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+			continue
+		}
+		if bi, ok := w.bushAt[ny*MapSize+nx]; ok && w.bushes[bi].Berries > 0 && !w.bushShared(i, nx, ny) {
+			return true
+		}
+	}
+	return false
+}
+
 // gatherable reports whether a bush holding berries stands orthogonally
 // adjacent to (x,y).
 func (w *World) gatherable(x, y int) bool {
@@ -828,6 +907,89 @@ func (w *World) nearestGatherTile(x0, y0 int) (int, int) {
 		}
 	}
 	return -1, -1
+}
+
+// nearestGatherTileFor breadth-first searches passable tiles for villager i's
+// nearest tile beside a bush holding berries that no other villager is
+// already walking to (villagers waking together would otherwise all walk to
+// the same nearest bush and strip it, leaving the late ones without food).
+// It falls back to the nearest own bush tile when every such bush is
+// claimed; -1,-1 when none is reachable.
+func (w *World) nearestGatherTileFor(i int) (int, int) {
+	v := &w.villagers[i]
+	claimed := map[[2]int]bool{}
+	for j := range w.villagers {
+		if j == i || w.villagers[j].Dead {
+			continue
+		}
+		if p := w.villagers[j].path; len(p) > 0 {
+			claimed[p[len(p)-1]] = true
+		}
+	}
+	if x, y, ok := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
+		return w.gatherableFor(i, x, y) && !claimed[[2]int{x, y}]
+	}); ok {
+		return x, y
+	}
+	if x, y, ok := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
+		return w.gatherableFor(i, x, y)
+	}); ok {
+		return x, y
+	}
+	return w.nearestGatherTile(v.X, v.Y)
+}
+
+// gatherTileMatching breadth-first searches passable tiles from (x0,y0) for
+// the nearest one matching; -1,-1,false when none is reachable.
+func (w *World) gatherTileMatching(x0, y0 int, match func(x, y int) bool) (int, int, bool) {
+	type pt struct{ x, y int }
+	seen := map[pt]bool{{x0, y0}: true}
+	queue := []pt{{x0, y0}}
+	for len(queue) > 0 {
+		p := queue[0]
+		queue = queue[1:]
+		for _, d := range dirs {
+			q := pt{p.x + d[0], p.y + d[1]}
+			if seen[q] || !w.passable(q.x, q.y) {
+				continue
+			}
+			seen[q] = true
+			if match(q.x, q.y) {
+				return q.x, q.y, true
+			}
+			queue = append(queue, q)
+		}
+	}
+	return -1, -1, false
+}
+
+// nearestFieldTileFor is the view's nearest actionable field tile for
+// villager i: the nearest one no other villager is already walking to
+// (villagers waking together would otherwise all stand on the same tile,
+// and two villagers on one tile are not neighbours), falling back to the
+// plain nearest; -1,-1 when the whole field is growing or unreachable.
+func (w *World) nearestFieldTileFor(i int) (int, int) {
+	v := &w.villagers[i]
+	claimed := map[[2]int]bool{}
+	for j := range w.villagers {
+		if j == i || w.villagers[j].Dead {
+			continue
+		}
+		if p := w.villagers[j].path; len(p) > 0 {
+			claimed[p[len(p)-1]] = true
+		}
+	}
+	if x, y, ok := w.nearestFieldTileMatching(v.X, v.Y, func(f FieldTile) bool {
+		return f.Ripe() && !claimed[[2]int{f.X, f.Y}]
+	}); ok {
+		return x, y
+	}
+	if x, y, ok := w.nearestFieldTileMatching(v.X, v.Y, func(f FieldTile) bool {
+		return !f.Planted && !claimed[[2]int{f.X, f.Y}]
+	}); ok {
+		return x, y
+	}
+	return w.nearestFieldTile(v.X, v.Y)
 }
 
 // nearestFieldTile breadth-first searches passable tiles for the nearest farm
