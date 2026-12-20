@@ -179,7 +179,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   non-move clears without losing the in-flight walk, and after 3 game days all 10 villagers are
   alive with `deaths[]` always an array — no walk-only flakiness, no multi-run variance
   (check: sh checks/G3M5.sh && sh checks/G3M5.sh)
-- [ ] (T1) Load-test knobs: `--villagers N` and `--resource-scale F` on `run` and `serve`
+- [x] (T1) Load-test knobs: `--villagers N` and `--resource-scale F` on `run` and `serve`
   (defaults 10 and 1); the scale multiplies every resource source — today bush count, bush
   regrowth and field tiles — so a load test measures the model, not a shortage (check: go
   build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks
