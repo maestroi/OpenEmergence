@@ -131,15 +131,20 @@ done
 # model share tops out at 80/(80+10) = 88.9% < 90 (NOTES 2026-12-20
 # arithmetic); measured plateau against this 2-slot 5s fake is 47-51%.
 # Threshold: model share >= 45, ceiling 88.9 recorded here so the clause
-# can never drift back above the reachable bound.
-i=0
-while [ $i -lt 150 ]; do
+# can never drift back above the reachable bound. Share is per completed
+# game day and rises as the tuned day drains the queue, so accumulate the
+# best sample over a bounded 300 s window (NOTES M4c / DIRECTION Watch:
+# bounded-polling accumulation, single-sample flakiness cannot recur —
+# one run read 39 at 150 s while later runs cleared 45 early).
+i=0; best=0
+while [ $i -lt 300 ]; do
 	m=$(st | jq -r '.model.shares.model // 0' 2>/dev/null) || m=0
-	[ "${m:-0}" -ge 45 ] && break
+	[ "${m:-0}" -gt "$best" ] && best=$m
+	[ "$best" -ge 45 ] && break
 	i=$((i + 1)); sleep 1
 done
-[ "${m:-0}" -ge 45 ] || { echo "FAIL: model share ${m:-0} < 45 against the slow fake (ceiling 88.9, plateau 47-51; fallback for slowness?)"; exit 1; }
-echo "auto day lengthened to ${ds}s; model share ${m}% (>= 45, ceiling 88.9)"
+[ "$best" -ge 45 ] || { echo "FAIL: model share ${best:-0} < 45 against the slow fake (ceiling 88.9, plateau 47-51; fallback for slowness?)"; exit 1; }
+echo "auto day lengthened to ${ds}s; model share best ${best}% (>= 45, ceiling 88.9)"
 SH
 
 python3 /tmp/opencode/g3-m6-fake.py "$SLOW" >/dev/null 2>&1 & F1=$!
