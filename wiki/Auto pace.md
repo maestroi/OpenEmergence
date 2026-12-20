@@ -29,4 +29,20 @@ and the panel shows the current pace (`1 day = 4 min (auto)`).
   TakeWindow()` measures the longest slot wait, live waiting/open, slots,
   503 count; ci.yml carries the literal `TestAutoTune` gate.
 
-Related: [[M3 MVP panel]], [[Model panel]], [[Serve probe]].
+- G3M6's slow-fake share clause (`shares.model > 90`) is **ruled out** as
+  unreachable on a correct product (measured ceiling ~51%, 2026-12-20): the
+  5s fake has no `/props` → 2 slots (GOAL outcome 3 pins "using 2") → 0.4
+  replies/s; the check's share window ends ~71 s after serve start (first
+  10s tune window + 60s polling), when day 1 is still under way and the
+  routine floor (night sleeps + naps, GOAL routine rules) already exceeds
+  the reply budget. Live probes (our build): shares plateau {model 47-51,
+  routine 29-34, fallback 17-19} even with the day lengthened to 1686 s;
+  the check's own report FAILs at 39. A decisions-only denominator
+  (routine excluded) also caps ~73% (fallback 18% measured) and would break
+  G3M4's slow leg (documented slow-fake days {26,73,0}→100, {87,0,12}→87,
+  both ≥ 70 while G3M4 needs minm < 70). The 90% figure traces to GOAL's
+  96-slot llama-server measurement, not this 2-slot scenario. **verified**
+  (our build: `sh checks/G3M6.sh` → "FAIL: model share 39 <= 90"; serve
+  probes polling `/api/state` every 10s).
+
+Related: [[M3 MVP panel]], [[Model panel]], [[Serve probe]], [[Checks yardstick]].
