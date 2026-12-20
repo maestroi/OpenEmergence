@@ -178,7 +178,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager except a
   failed step); metrics count `plan step`/`routine`/`decision`/`fallback` and the ask average stays
   ≤ 80 per game day (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1b2.json | grep -q "^survivors:" && jq -e '.asks.per_day <= 80 and .classes.routine > 0' /tmp/opencode/g3-m1b2.json >/dev/null && go test ./internal/sim -run 'TestAskRules|TestRoutineRules' -count=1 -v | grep -q '^--- PASS')
-- [ ] M1 Headless stub planning — completes M1: `run --seed 1 --ticks 10000` ends with all 10 alive,
+- [x] M1 Headless stub planning — completes M1: `run --seed 1 --ticks 10000` ends with all 10 alive,
   most daytime actions are plan steps or routines, the ask rules and routine rules are pinned by sim
   unit tests that pass with no model anywhere (check: sh checks/G3M1.sh)
 - [ ] M2a MVP, rung 1 — plans reach the page: `/api/state` carries each villager's plan
