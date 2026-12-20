@@ -39,6 +39,10 @@ const (
 	HealthHungerAt  = 90 // health falls above hunger 90
 	HealthEnergyAt  = 10 // health falls below energy 10
 	MaxAsksPerTick  = 3  // bounds action-end/failure ask chains
+	// M1b-2 (GOAL "When the model is asked"): the ask rules gate every ask.
+	AskSpacingTicks = 6  // never twice within 6 ticks for one villager, except a failed step
+	NeedHungerAt    = 90 // hunger above 90 -> a decision
+	NeedHealthAt    = 30 // health below 30 with no food carried -> a decision
 	PlanStepsMin    = 3  // a day plan carries 3-6 steps (GOAL "Day plan reply")
 	PlanStepsMax    = 6
 	CropRipeTicks   = 288 // a planted field tile ripens in 288 ticks dry (144
@@ -118,6 +122,18 @@ type Decision struct{ Action, Target, Say, Reason, Source string }
 // Brain decides at events only; sim never calls it every tick.
 type Brain interface {
 	Decide(v VillagerView) (Decision, error)
+}
+
+// recordedAnswers is a Brain that holds decisions recorded for the current
+// tick (a replay's). The recorded run's plan flow ran a step when a villager
+// arrived, so a replay consumes that step at the arrival — an arrival is not
+// otherwise an ask event (GOAL "When the model is asked"), and a brain that
+// does not implement this (a live stub, a serve reply in flight) is never
+// asked on arrival.
+type recordedAnswers interface {
+	// hasRecordedFor reports whether the brain holds an unanswered recorded
+	// decision for that villager at the current tick.
+	hasRecordedFor(name string) bool
 }
 
 // AsyncBrain (M5, GOAL.md "Model requests") is a Brain that answers in the
@@ -235,6 +251,8 @@ type World struct {
 	sourceCounts  map[string]int // M5: recorded decisions by source (GOAL outcome 5's metrics)
 	classCounts   map[string]int // M1a: run totals of the four action classes (GOAL outcome 2)
 	askCounts     map[string]int // M1a: asks by kind (GOAL outcome 1)
+	lastAsk       []int          // M1b-2: tick of each villager's last model ask (the 6-tick spacing)
+	metToday      [][]bool       // M1b-2: met[i][j] — i came next to j today (the meeting rule)
 	memoryOff     bool           // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
 }
 
@@ -317,7 +335,39 @@ func NewWorld(seed int64) *World {
 		})
 	}
 	w.initRelations() // M4b: every pair starts at 0
+	w.initAskState()  // M1b-2: the spacing clock and the met-today pairs start fresh
 	return w
+}
+
+// initAskState sets up M1b-2's ask-rule state: the per-villager spacing clock
+// (-1 = never asked) and the met-today pairs. NewWorld and LoadSave both call
+// it (LESSONS: state NewWorld sets up, LoadSave must too).
+func (w *World) initAskState() {
+	w.lastAsk = make([]int, len(w.villagers))
+	for i := range w.lastAsk {
+		w.lastAsk[i] = -1
+	}
+	w.metToday = make([][]bool, len(w.villagers))
+	for i := range w.metToday {
+		w.metToday[i] = make([]bool, len(w.villagers))
+	}
+}
+
+// askReady reports whether villager i may be asked: GOAL "When the model is
+// asked" — never twice within AskSpacingTicks ticks, the first ask always.
+func (w *World) askReady(i int) bool {
+	return w.lastAsk[i] < 0 || w.tick-w.lastAsk[i] >= AskSpacingTicks
+}
+
+// meetingWorth reports whether coming next to j is an ask for i (GOAL: a
+// friend, a rival, or a villager i hasn't met today). met is whether i has
+// already met j today; a friend or rival asks whatever, a stranger only once.
+func (w *World) meetingWorth(i, j int, met bool) bool {
+	if !met {
+		return true
+	}
+	s := w.relations[i][j]
+	return s >= FriendAt || s <= RivalAt
 }
 
 // SetBrain wires the decision maker (cmd does this at startup).

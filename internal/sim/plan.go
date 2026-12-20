@@ -27,6 +27,15 @@ type Planner interface {
 	Plan(v VillagerView) (Plan, error)
 }
 
+// isPlanner reports whether b answers day plans. A non-Planner brain (a
+// replay's, a serve's) holds no plan, so the engine's plan-flow never runs for
+// it — the ask paths that would re-plan instead consume the recorded decisions
+// (M6 replay parity) without inventing a fresh plan.
+func isPlanner(b Brain) bool {
+	_, ok := b.(Planner)
+	return ok
+}
+
 // validPlan reports whether p is a day plan the engine can run: a goal and
 // 3-6 steps, each an allowed action (GOAL "Day plan reply"). An empty or
 // invalid plan triggers a decision instead.

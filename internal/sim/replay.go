@@ -78,13 +78,7 @@ type replayBrain struct {
 }
 
 func (b *replayBrain) Decide(v VillagerView) (Decision, error) {
-	if b.byName == nil {
-		b.byName = map[string][]SaveDecision{}
-		b.next = map[string]int{}
-		for _, d := range b.queue {
-			b.byName[d.Villager] = append(b.byName[d.Villager], d)
-		}
-	}
+	b.ensure()
 	list := b.byName[v.Name]
 	i := b.next[v.Name]
 	if i >= len(list) {
@@ -93,4 +87,23 @@ func (b *replayBrain) Decide(v VillagerView) (Decision, error) {
 	b.next[v.Name] = i + 1
 	d := list[i]
 	return Decision{Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason, Source: d.Source}, nil
+}
+
+// ensure builds the per-villager decision lists once.
+func (b *replayBrain) ensure() {
+	if b.byName == nil {
+		b.byName = map[string][]SaveDecision{}
+		b.next = map[string]int{}
+		for _, d := range b.queue {
+			b.byName[d.Villager] = append(b.byName[d.Villager], d)
+		}
+	}
+}
+
+// hasRecordedFor reports whether an unanswered recorded decision is queued for
+// this villager at the current tick (the engine consumes it at the arrival the
+// recorded run's plan flow ran a step — M6 replay parity).
+func (b *replayBrain) hasRecordedFor(name string) bool {
+	b.ensure()
+	return b.next[name] < len(b.byName[name])
 }

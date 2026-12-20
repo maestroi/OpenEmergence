@@ -235,6 +235,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	// be initialised in LoadSave).
 	w.classCounts = map[string]int{}
 	w.askCounts = map[string]int{}
+	w.initAskState() // M1b-2: the spacing clock and met-today pairs start fresh on a load
 	return w, nil
 }
 

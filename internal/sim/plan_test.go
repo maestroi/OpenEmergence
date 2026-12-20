@@ -125,11 +125,11 @@ func TestPlanSteps(t *testing.T) {
 		t.Errorf("a refused step must advance past it: current %d, want 1", cur)
 	}
 
-	// (c) a finished plan is asked again: three short walks finish the first
-	// plan, and the hunger event (tick 50 — hunger 20 + 50 crosses 70) asks
-	// for the next one. Sampled at tick 54, while the second plan's first
-	// walk is under way (a finished plan is cleared, so a late sample could
-	// catch the idle between plans).
+	// (c) a finished plan is cleared and answered by a decision (GOAL M1b-2:
+	// the plan is finished, a decision — not a fresh plan); the next plan
+	// arrives at 06:00. Three short walks finish the first plan (a decision is
+	// recorded); at tick 40 (past the 06:00 re-plan) every villager has been
+	// re-planned.
 	w3 := NewWorld(1)
 	b3 := &planScriptBrain{plans: []Plan{
 		{Goal: "first", Steps: []PlanStep{
@@ -140,20 +140,14 @@ func TestPlanSteps(t *testing.T) {
 		}},
 	}}
 	w3.SetBrain(b3)
-	for i := 0; i < 54; i++ {
+	for i := 0; i < 40; i++ {
 		w3.Tick()
 	}
-	if b3.called < 12 {
-		t.Errorf("a finished plan must be asked again: %d plan asks over 54 ticks, want >= 12", b3.called)
+	if w3.AskCounts()["decision"] == 0 {
+		t.Error("a finished plan must be answered by a decision (GOAL M1b-2)")
 	}
-	second := 0
-	for i := range w3.Villagers() {
-		if p, _ := w3.Plan(i); p.Goal == "second" {
-			second++
-		}
-	}
-	if second < 5 {
-		t.Errorf("after the first plan finishes the next one must be held: %d villagers on the second plan, want >= 5", second)
+	if b3.called < 20 {
+		t.Errorf("06:00 must re-plan every villager: %d plan asks over 40 ticks, want >= 20", b3.called)
 	}
 
 	// (d) an invalid plan (too few steps) triggers a decision instead, and a

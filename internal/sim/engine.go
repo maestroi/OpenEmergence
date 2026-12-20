@@ -43,15 +43,14 @@ func (w *World) Tick() []Event {
 	n := len(w.villagers)
 	asks := make([]int, n)
 	pos := make([][2]int, n)
-	hungerCross := make([]bool, n)
-	energyCross := make([]bool, n)
+	wasSleeping := make([]bool, n) // M1b-2: a wake after 06:00 earns a day plan
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		pos[i] = [2]int{v.X, v.Y}
+		wasSleeping[i] = v.Sleeping
 		if v.Dead {
 			continue
 		}
-		wasH, wasE := v.Hunger, v.Energy
 		if v.Hunger < 100 {
 			v.Hunger++
 		}
@@ -87,8 +86,6 @@ func (w *World) Tick() []Event {
 			}
 			continue
 		}
-		hungerCross[i] = wasH < HungerEventAt && v.Hunger >= HungerEventAt
-		energyCross[i] = wasE >= EnergyEventAt && v.Energy < EnergyEventAt
 	}
 	if w.tick%BushRegrowEvery == 0 {
 		for b := range w.bushes {
@@ -112,7 +109,11 @@ func (w *World) Tick() []Event {
 			tile.Growth = CropRipeTicks
 		}
 	}
-	// Walkers take one step; arriving ends the move_to action -> ask.
+	tod := w.tick % DayTicks
+	night := tod >= 132 || tod < 36      // 22:00 until 06:00 (GOAL "Routine")
+	spawnEvent := w.tick == 1            // the world just spawned: 00:00, night
+	planEvent := spawnEvent || tod == 36 // 06:00 (and the spawn): a day plan
+	// Walkers take one step; arriving ends the move_to action.
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		if v.Dead || len(v.path) == 0 {
@@ -123,34 +124,46 @@ func (w *World) Tick() []Event {
 		v.X, v.Y = step[0], step[1]
 		if len(v.path) == 0 {
 			w.noteEmptyBush(i) // M4a: arriving next to an empty bush notes it
-			// The walk ended: the plan's next step was made for the walk's
-			// start — a fresh plan from the arrived view keeps the plan
-			// honest (GOAL.md L27: the action ended, ask again). The plan
-			// ask is free, so replay parity holds.
-			v.plan, v.planIdx = nil, -1
-			events = append(events, w.askMany(i, &asks)...)
+			// The walk ended: a held plan goes back to its current step (an
+			// arrival is not an ask event — GOAL "When the model is asked").
+			// On a plan-event tick the clock re-plans below, so the old plan
+			// is not continued into the new day. A brain that holds recorded
+			// decisions (a replay) had the recorded run's plan flow run a step
+			// at this arrival — consume that decision here so the replay stays
+			// in order (M6); a live brain is never asked on arrival.
+			if !planEvent && (v.plan != nil || w.brainHasRecordedFor(v.Name)) {
+				events = append(events, w.askMany(i, &asks, false)...)
+			}
 		}
 	}
-	tod := w.tick % DayTicks
-	night := tod >= 132 || tod < 36      // 22:00 until 06:00 (GOAL "Routine")
-	timeEvent := tod == 36 || tod == 132 // 06:00 and 22:00
-	spawnEvent := w.tick == 1            // the world just spawned: 00:00, night
+	// M1b-2 (GOAL "When the model is asked"): 06:00 wakes the sleepers and
+	// asks a day plan; 22:00 is not an ask — the routine sleeps the night.
+	if tod == 36 {
+		for i := range w.villagers {
+			if !w.villagers[i].Dead && w.villagers[i].Sleeping {
+				w.villagers[i].Sleeping = false
+				w.villagers[i].Action = "idle"
+			}
+		}
+	}
 	for i := range w.villagers {
 		if w.villagers[i].Dead || asks[i] > 0 {
 			continue
 		}
-		if timeEvent || spawnEvent || hungerCross[i] || energyCross[i] {
-			// The plan answered the last ask; a new need or the clock earns
-			// a fresh plan (GOAL.md L28: a day plan at 06:00/when a villager
-			// wakes; L34: the needs — eat above 70, sleep at night — come
-			// first and the plan resumes after them). A held plan must not
-			// carry a villager past its own need.
+		if planEvent {
+			// A day plan at 06:00 (GOAL: at 06:00, or when a villager wakes
+			// after it): the morning anchor — not spaced out (the spacing
+			// rule governs the discretionary need/meeting asks, which are
+			// gated from this plan's tick). A fresh plan from the new view,
+			// the plan ask free.
 			w.villagers[i].plan, w.villagers[i].planIdx = nil, -1
-			events = append(events, w.askMany(i, &asks)...)
+			events = append(events, w.askMany(i, &asks, false)...)
 		}
 	}
-	// Another villager coming adjacent is an event for both (GOAL.md L27),
-	// and a meeting for both memories (M4a: "which villager it met").
+	// Another villager coming adjacent is a meeting (GOAL: next to a friend, a
+	// rival, or a villager it hasn't met today — a decision), and a meeting for
+	// both memories (M4a: "which villager it met"). A villager met today is not
+	// asked again the same day; a friend or rival is.
 	for i := range w.villagers {
 		for j := i + 1; j < n; j++ {
 			if w.villagers[i].Dead || w.villagers[j].Dead {
@@ -161,16 +174,14 @@ func (w *World) Tick() []Event {
 			}
 			w.remember(i, Memory{Tick: w.tick, Kind: MemMet, Text: "met " + w.villagers[j].Name, Other: w.villagers[j].Name, BushX: -1, BushY: -1})
 			w.remember(j, Memory{Tick: w.tick, Kind: MemMet, Text: "met " + w.villagers[i].Name, Other: w.villagers[i].Name, BushX: -1, BushY: -1})
-			if asks[i] > 0 || asks[j] > 0 {
-				continue
+			met := w.metToday[i][j]
+			w.metToday[i][j], w.metToday[j][i] = true, true
+			if w.meetingWorth(i, j, met) && w.askReady(i) && asks[i] == 0 {
+				events = append(events, w.askMany(i, &asks, true)...)
 			}
-			// A meeting re-answers the ask (GOAL.md L30: next to a friend,
-			// a rival or an unmet villager — a decision): a fresh plan from
-			// the met view, the plan ask free for replay parity.
-			w.villagers[i].plan, w.villagers[i].planIdx = nil, -1
-			w.villagers[j].plan, w.villagers[j].planIdx = nil, -1
-			events = append(events, w.askMany(i, &asks)...)
-			events = append(events, w.askMany(j, &asks)...)
+			if w.meetingWorth(j, i, met) && w.askReady(j) && asks[j] == 0 {
+				events = append(events, w.askMany(j, &asks, true)...)
+			}
 		}
 	}
 	// M1b-1 (GOAL "Routine"): eating and sleeping happen without the model —
@@ -188,10 +199,6 @@ func (w *World) Tick() []Event {
 		if v.Dead {
 			continue
 		}
-		if v.Sleeping && tod == 36 {
-			v.Sleeping = false
-			v.Action = "idle"
-		}
 		if asks[i] > 0 {
 			continue // this tick's ask owns the villager
 		}
@@ -202,28 +209,44 @@ func (w *World) Tick() []Event {
 			events = append(events, w.routineAction(i, Decision{Action: "sleep", Reason: "night or energy below 15"})...)
 		}
 	}
-	// A need that outlives its action: hunger >= 70 or energy < 20 while the
-	// villager is awake, has no action under way (no path) and was not asked
-	// this tick — the action ended or was refused, so ask again (GOAL.md L27
-	// "when its current action ends or fails"; the stub resolves it by eating
-	// or sleeping, L29-30). Without this the one-shot edges strand a villager
-	// at hunger 100 / energy 0 losing health between events and it dies —
-	// GOAL.md #2 needs the village to survive on its own.
+	// M1b-2 (GOAL L28): a villager that wakes after 06:00 — a day nap ended by
+	// a routine meal or an applied action — earns a fresh day plan, the same as
+	// the 06:00 clock ask. The 06:00 wake itself is the clock ask (planEvent)
+	// and the night's sleep ends there, so this is the day wake only. A villager
+	// already asked this tick keeps that ask (the 6-tick spacing governs).
+	if tod > 36 && tod < 132 {
+		for i := range w.villagers {
+			v := &w.villagers[i]
+			if v.Dead || !wasSleeping[i] || v.Sleeping || asks[i] > 0 {
+				continue
+			}
+			v.plan, v.planIdx = nil, -1
+			events = append(events, w.askMany(i, &asks, false)...)
+		}
+	}
+	// M1b-2 (GOAL "When the model is asked"): a need earns a decision — hunger
+	// above 90, or health below 30 with no food carried. The ask rules gate it
+	// (never twice within 6 ticks); the routine covers everything else.
 	for i := range w.villagers {
 		v := &w.villagers[i]
-		if v.Dead || v.Sleeping || len(v.path) > 0 || asks[i] > 0 {
+		if v.Dead || v.Sleeping || asks[i] > 0 {
 			continue
 		}
-		if v.Hunger >= HungerEventAt || v.Energy < EnergyEventAt {
-			// A need that outlives its action gets a fresh plan too — a held
-			// talk or walk must not carry the villager past its hunger.
-			v.plan, v.planIdx = nil, -1
-			events = append(events, w.askMany(i, &asks)...)
+		if !w.askReady(i) {
+			continue
+		}
+		if v.Hunger > NeedHungerAt || (v.Health < NeedHealthAt && v.Carry <= 0) {
+			events = append(events, w.askMany(i, &asks, true)...)
 		}
 	}
 	if w.tick%DayTicks == 0 { // the day just ended: freeze its metrics row
 		w.dayStats = append(w.dayStats, w.daySnapshot(w.tick/DayTicks-1))
 		w.dayActions = make(map[string]int)
+		for i := range w.metToday { // M1b-2: "met today" resets at the day's end
+			for j := range w.metToday[i] {
+				w.metToday[i][j] = false
+			}
+		}
 	}
 	// M6: the per-tick state hash goes into the save, so a replay can report
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
@@ -233,25 +256,32 @@ func (w *World) Tick() []Event {
 	return events
 }
 
-// askMany asks the Brain for villager i and carries the decision out. An
-// applied eat, gather, plant or harvest ends instantly (no walk), so it chains
-// into another ask (the action ended, GOAL.md L27); everything else waits for
-// the next event. The ask count is bounded by MaxAsksPerTick.
-//
-// M1a (GOAL "Day plan"): a villager that holds a plan runs its current step
-// instead of a fresh decision — steps consume ask slots (a recorded decision
-// is one Decide in a replay, so replay parity holds), a refused step is
-// skipped and noted in the feed, a finished plan is asked again, and a
+// askMany runs villager i's plan flow (wantDecision false) or asks one
+// decision (true). The plan flow: a villager that holds a plan runs its
+// current step (steps consume ask slots — a recorded decision is one Decide
+// in a replay, so replay parity holds); a refused step is skipped, noted in
+// the feed and answered by a decision at once (the one exception to the
+// 6-tick spacing); a finished plan is cleared and answered by a decision; a
 // villager with no plan asks a Planner for one (a plan ask records no
 // decision and consumes no slot — its steps do). An invalid plan triggers a
-// decision instead (GOAL "Day plan reply").
+// decision instead (GOAL "Day plan reply"). An applied eat, gather, plant or
+// harvest ends instantly, so it chains into the next step; everything else
+// waits for the next event. The ask count is bounded by MaxAsksPerTick.
 //
 // With an AsyncBrain (M5, GOAL.md "Model requests") the ask runs in the
 // background: Decide returns immediately with an empty Decision, a villager
 // whose reply is already in flight is not asked again, and nothing is
 // recorded while the villager waits — it keeps its current action until the
 // reply lands (Tick applies arrivals at the tick they arrive).
-func (w *World) askMany(i int, asks *[]int) []Event {
+func (w *World) askMany(i int, asks *[]int, wantDecision bool) []Event {
+	if wantDecision {
+		// A need, meeting, finished-plan or failed-step decision: one action
+		// (GOAL L29/L31). It does not chain — chaining over-harvests the bush
+		// and still ends in a walk, and a single decision per trigger is what
+		// the 6-tick spacing governs.
+		evs, _, _ := w.askDecision(i, asks)
+		return evs
+	}
 	var out []Event
 	for {
 		if (*asks)[i] >= MaxAsksPerTick {
@@ -268,22 +298,23 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 			v.planIdx++
 			if !applied {
 				// The step is refused: skipped and noted in the feed (GOAL
-				// "Day plan reply"); the chain ends on a refusal, as in goal 2.
+				// "Day plan reply"), then a decision at once — a failed step
+				// is the one exception to the 6-tick spacing (GOAL).
 				w.pushFeed(Event{Tick: w.tick, Villager: v.Name, Action: "skipped " + step.Action, Reason: "refused by the engine", Source: v.plan.Source})
 				if v.planIdx >= len(v.plan.Steps) {
 					v.plan, v.planIdx = nil, -1
 				}
-				return out
+				evs, _, _ := w.askDecision(i, asks)
+				return append(out, evs...)
 			}
 			if v.planIdx >= len(v.plan.Steps) {
-				// The plan is finished: cleared, and this ask ends — the
-				// next event asks for a new plan. It does not chain into
-				// one inside this ask: a replay hands the recorded
-				// decisions to the engine one ask at a time, and a chained
-				// ask would record more decisions than the replay consumes
-				// (M6 replay parity).
+				// The plan is finished: cleared, and a decision (one action)
+				// next — GOAL "When the model is asked": the plan is finished,
+				// a decision. It does not chain into a fresh plan (a replay
+				// hands the recorded decisions one ask at a time; M6 parity).
 				v.plan, v.planIdx = nil, -1
-				return out
+				evs, _, _ := w.askDecision(i, asks)
+				return append(out, evs...)
 			}
 			if d.Action != "eat" && d.Action != "gather" &&
 				d.Action != "plant" && d.Action != "harvest" {
@@ -292,10 +323,11 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 			continue // an instant step chains into the next one
 		}
 		// No plan: a Planner answers one (GOAL: a day plan at 06:00 or when
-		// the villager wakes — M1b pins the full ask rules). The plan ask is
-		// free: it records no decision and consumes no slot.
+		// the villager wakes). The plan ask is free: it records no decision
+		// and consumes no slot.
 		if p, ok := w.brain.(Planner); ok {
 			w.askCounts["plan"]++
+			w.lastAsk[i] = w.tick
 			got, err := p.Plan(w.view(i))
 			if err == nil && validPlan(got) {
 				if got.Source == "" {
@@ -307,40 +339,78 @@ func (w *World) askMany(i int, asks *[]int) []Event {
 			}
 			// An empty or invalid plan triggers a decision instead (GOAL).
 		}
-		(*asks)[i]++
-		w.askCounts["decision"]++
-		d := Decision{Action: "idle", Reason: "no brain"}
-		if w.brain != nil {
-			if ab, ok := w.brain.(AsyncBrain); ok {
-				if ab.Waiting(v.Name) {
-					return out // reply in flight: keep the current action
-				}
-				got, err := ab.Decide(w.view(i))
-				if err != nil || got.Action == "" {
-					return out // pending: the background ask is in flight
-				}
-				d = got
-			} else {
-				got, err := w.brain.Decide(w.view(i))
-				if err != nil {
-					// A withheld answer (the replay brain: nothing recorded
-					// for this villager this tick) keeps the current action,
-					// exactly the pending async ask above — M6 serve-save
-					// parity.
-					return out
-				}
-				if got.Action != "" {
-					d = got
-				}
+		// No plan and no Planner (a replay, or a serve brain): ask decisions
+		// until the brain withholds (nothing recorded this tick) or the tick's
+		// ask cap is reached. The recorded run's plan flow recorded one
+		// decision per step it ran plus the finished/refused-step decision, so
+		// consuming every recorded decision in order reproduces the run exactly
+		// (M6 replay parity). A terminal ask (need, meeting, finished plan)
+		// asks once.
+		for {
+			evs, got, _ := w.askDecision(i, asks)
+			out = append(out, evs...)
+			if !got || (*asks)[i] >= MaxAsksPerTick {
+				return out
 			}
 		}
-		evs, applied := w.applyDecision(i, d, "decision")
-		out = append(out, evs...)
-		if !applied || (d.Action != "eat" && d.Action != "gather" &&
-			d.Action != "plant" && d.Action != "harvest") {
-			return out
+	}
+}
+
+// askDecision asks the Brain for one action and records it (GOAL: a decision
+// is one action, as in goal 2). It is the ask behind a meeting, a need, a
+// failed step, a finished plan or an invalid plan; the trigger-level asks are
+// spaced 6 ticks apart (askReady), this plan-flow consequence is not. It
+// reports whether a decision was obtained (false when the answer is withheld —
+// the replay brain withholds, an async reply is pending — so the villager
+// keeps its current action) and whether an instant action (eat, gather, plant,
+// harvest) was applied. The no-plan/no-Planner path chains while a decision
+// comes, consuming every recorded decision in order (M6 replay parity); the
+// need/meeting/finished path chains while an instant action lands (goal 2's
+// rhythm: the action ended, ask again), so a decision resolves a need in one
+// trigger instead of stranding the villager until the next 6-tick window.
+func (w *World) askDecision(i int, asks *[]int) ([]Event, bool, bool) {
+	v := &w.villagers[i]
+	(*asks)[i]++
+	w.askCounts["decision"]++
+	w.lastAsk[i] = w.tick
+	d := Decision{Action: "idle", Reason: "no brain"}
+	if w.brain != nil {
+		if ab, ok := w.brain.(AsyncBrain); ok {
+			if ab.Waiting(v.Name) {
+				return nil, false, false // reply in flight: keep the current action
+			}
+			got, err := ab.Decide(w.view(i))
+			if err != nil || got.Action == "" {
+				return nil, false, false // pending: the background ask is in flight
+			}
+			d = got
+		} else {
+			got, err := w.brain.Decide(w.view(i))
+			if err != nil {
+				// A withheld answer (the replay brain: nothing recorded
+				// for this villager this tick) keeps the current action,
+				// exactly the pending async ask above — M6 serve-save
+				// parity.
+				return nil, false, false
+			}
+			if got.Action != "" {
+				d = got
+			}
 		}
 	}
+	evs, applied := w.applyDecision(i, d, "decision")
+	instant := applied && (d.Action == "eat" || d.Action == "gather" ||
+		d.Action == "plant" || d.Action == "harvest")
+	return evs, true, instant
+}
+
+// brainHasRecordedFor reports whether the world's brain holds an unanswered
+// recorded decision for that villager (a replay's). Only such a brain is asked
+// at an arrival — the recorded run's plan flow ran a step there, and the
+// arrival consumes it (M6); GOAL's ask events never include a bare arrival.
+func (w *World) brainHasRecordedFor(name string) bool {
+	ra, ok := w.brain.(recordedAnswers)
+	return ok && ra.hasRecordedFor(name)
 }
 
 // routineAction carries one routine action out (M1b-1, GOAL "Routine"): the

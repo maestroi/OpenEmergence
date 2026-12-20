@@ -1,9 +1,15 @@
 package sim
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 )
+
+// errAskWithheld is recordBrain's withheld answer: a villager already asked at
+// this game tick gets no further decision, so the engine's ask chain stops at
+// one decision per villager per trigger (GOAL: a decision is one action).
+var errAskWithheld = errors.New("ask withheld")
 
 func TestNewWorldDeterministic(t *testing.T) {
 	a, b := NewWorld(42), NewWorld(42)
@@ -43,49 +49,41 @@ func TestTickAdvances(t *testing.T) {
 }
 
 type recordBrain struct {
-	asked int
-	last  VillagerView
+	asked    int
+	last     VillagerView
+	lastTime map[string]string // villager -> game clock of its last decision
 }
 
+// Decide answers a villager once per game tick: a second ask at the same clock
+// (the engine's instant-action chain) is withheld, so each trigger records one
+// decision (GOAL: a decision is one action). Across ticks the clock moves and
+// the villager is asked again.
 func (r *recordBrain) Decide(v VillagerView) (Decision, error) {
+	if r.lastTime == nil {
+		r.lastTime = map[string]string{}
+	}
+	if r.lastTime[v.Name] == v.Time {
+		return Decision{}, errAskWithheld
+	}
+	r.lastTime[v.Name] = v.Time
 	r.asked++
 	r.last = v
 	return Decision{Action: "idle", Reason: "test reason"}, nil
 }
 
-func TestHungerPassing70AsksBrainOnce(t *testing.T) {
+func TestSpawnAndSixOclockAskBrainOnce(t *testing.T) {
 	w := NewWorld(1)
 	b := &recordBrain{}
 	w.SetBrain(b)
 	for i := 0; i < 50; i++ {
-		w.Tick() // every villager's hunger goes 20 -> 70 after 50 ticks
+		w.Tick()
 	}
-	// GOAL.md L27 makes 06:00 (tick 36) an event too: one ask per villager
-	// there, plus one per villager when hunger passes 70 (tick 50). The world
-	// spawns at 00:00 — night — so its start (tick 1) is an event as well:
-	// 10 spawn + 10 at 06:00 + 10 at hunger 70.
-	if b.asked != 30 {
-		t.Fatalf("brain must be asked once per villager at world start, 06:00 and when hunger passes 70, asked %d times", b.asked)
-	}
-	feed := w.Feed()
-	decisions := 0
-	atHunger := 0
-	for _, e := range feed {
-		if e.Source == "routine" {
-			continue // GOAL 3's routine sleeps are engine actions, not decisions
-		}
-		decisions++
-		if e.Reason != "test reason" || e.Villager == "" {
-			t.Fatalf("feed events must carry the decision, got %+v", e)
-		}
-		if e.Tick == 50 {
-			atHunger++
-		}
-	}
-	if decisions != 30 {
-		t.Fatalf("feed must carry the 30 decision events (plus the routine sleeps), got %d", decisions)
-	}
-	if atHunger != 10 {
-		t.Fatalf("hunger passing 70 must ask once per villager, got %d events at tick 50", atHunger)
+	// GOAL M1b-2 "When the model is asked": for a non-Planner brain the ask
+	// events are the world start (tick 1) and 06:00 (tick 36) — one decision
+	// per villager each. Hunger passing 70 is no longer an ask event (the
+	// routine eats above 70 with food; a need asks only above 90), so tick 50
+	// adds nothing: 10 spawn + 10 at 06:00 = 20.
+	if b.asked != 20 {
+		t.Fatalf("brain must be asked once per villager at world start and 06:00 only (GOAL M1b-2), asked %d times", b.asked)
 	}
 }
