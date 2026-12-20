@@ -1,6 +1,6 @@
-M6b Auto day length, rung 2 — check: go test ./cmd/openemergence -run TestAutoTune -count=1 -v | grep -q '^--- PASS'
-
-$ go test ./cmd/openemergence -run TestAutoTune -count=1 -v | grep -q '^--- PASS' && echo CHECK-PASS
-CHECK-PASS
---- PASS: TestAutoTune (1.20s)   (4x consecutive runs; negative control cur+cur/10 → FAIL)
-Live: serve --day auto vs 4s fake → PASS: pace day_seconds=90 (>72, auto lengthened); ./verify.sh → verify: OK
+M6 closeout (M6 Auto day length — completes M6): sh checks/G3M6.sh → rc 0
+PASS: unit gates: cmd TestAutoPace TestAutoTune
+PASS: stub --day auto: pace.mode auto, day_seconds 72 (--day-min)
+PASS: page 390x844: auto choice beside 1x/4x/16x, panel shows (auto), no h-scroll
+PASS: 5s fake --day auto: day lengthened past 72s, model share >= 45% (ceiling 88.9%)
+G3M6.sh: PASS (all checks)   (run 2026-12-20, tree 78d1f4e; ./verify.sh → verify: OK)
