@@ -1,8 +1,8 @@
 # DIRECTION — OpenEmergence goal 3, "villagers who plan their day"
 
-**Focus:** M2a — plans reach the page (`/api/state` `plan:{goal,steps,current}`, morning `Mira plans: … (model)` feed line, `(routine)` marks, selected-panel plan with its current step, stub model panel) via `go test ./cmd/openemergence -run TestPlanSurface -count=1 -v | grep -q '^--- PASS'`; then M2 closes the MVP via `sh checks/G3M2.sh`.
-**Parked:** M3–M8 model-server/auto-speed/survival/autosave/docs work, M8a name overlap and every `[ux]` play until `sh checks/G3M2.sh` is green.
-**Watch:** keep rungs small (M1b-2 died twice on compactions holding the whole ask budget; the M1a/M1b-1 split landed); the loop cache lags the tree — recorded `checks/M6.sh` FAIL is stale (`M6.txt` re-passed 01:58:50), so check evidence mtimes before queuing a fix; lean on wiki [[Stub day plans]].
+**Focus:** M3b — request fields: every request carries `max_tokens` (300 decision / 600 plan) and `"chat_template_kwargs": {"enable_thinking": false}` unless `--llm-think on`, servers ignoring either still work, an HTTP 503 counts as "no free slot" (not a failed model), and a fake without `/props` prints `model server: slot count unknown, using 2` and uses 2 — via `go test ./internal/llm -run TestRequestFields -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run TestNoPropsSlots -count=1 -v | grep -q '^--- PASS'`; then M3 closes via `sh checks/G3M3.sh`.
+**Parked:** M4–M8 model-panel/auto-speed/survival/autosave/docs work, M8a name overlap and every `[ux]` play until `sh checks/G3M3.sh` is green.
+**Watch:** keep rungs small (M1b-2 died twice on compactions holding the whole ask budget; the M1a/M1b-1 split landed); the loop cache lags the tree — recorded `checks/M6.sh` FAIL is stale (`M6.txt` re-passed 01:58:50), so check evidence mtimes before queuing a fix; G3M4–G3M8 fail at the missing-test gates of the next unchecked items (M3b/M4/M5/M6a/M7a/M8) — red by design, no fix items; lean on wiki [[Stub day plans]], [[Model server slots]], [[Model client and fallback]].
 
 **Rulings:**
 
@@ -52,3 +52,9 @@
   classes plan_step 612 + routine 599 > decision 320, survivors 10/10 at 10000 ticks,
   TestPlanSteps/TestAskRules/TestRoutineRules PASS — and goal 2's M1–M8 + donegate stay green;
   the next increments are M2a then M2 (`sh checks/G3M2.sh`), not the parked M3–M9.
+- **Review 2026-12-20 (after M3a):** `./verify.sh` → `verify: OK`; `sh checks/G3M3.sh` → `FAIL: go test
+  llm: TestRequestFields missing or not passing`; `TestRequestFields`/`TestNoPropsSlots` both "no tests
+  to run"; G3M4–G3M8 fail at `TestModelPanel missing`, `careless model: villagers starved`,
+  `TestAutoPace missing`, `TestAutosaveResume missing`, `ci.yml lacks the outcome gate TestPlanSteps` —
+  each is the gate of an existing unchecked item (M3b, M4, M5, M6a, M7a, M8), so no new item and no
+  plan change: M3b stays the top unchecked item.
