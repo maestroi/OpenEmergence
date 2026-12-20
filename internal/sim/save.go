@@ -115,7 +115,7 @@ type SaveDoc struct {
 	Tick          int            `json:"tick"`
 	RNG           int64          `json:"rng"`
 	RainUntil     int            `json:"rainUntil"`
-	BaseTick      int            `json:"baseTick,omitempty"` // M7: decisions/plans/hashes cover only ticks > this (0 = full history)
+	BaseTick      int            `json:"baseTick,omitempty"`      // M7: decisions/plans/hashes cover only ticks > this (0 = full history)
 	VillagerCount int            `json:"villagerCount,omitempty"` // T1: --villagers N (0 = stock 10)
 	ResourceScale float64        `json:"resourceScale,omitempty"` // T1: --resource-scale F (0 = stock 1)
 	Tiles         []int          `json:"tiles"`

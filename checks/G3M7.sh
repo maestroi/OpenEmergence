@@ -134,8 +134,17 @@ posttick=$(printf '%s' "$post" | jq -r '.tick'); postday=$(printf '%s' "$post" |
 [ "$posttick" -ge "$autotick" ] || die "resume restarted history (tick $posttick < autosave tick $autotick)"
 [ "$postday" -ge "$preday" ] || die "resume lost days ($preday -> $postday)"
 printf '%s' "$post" | jq -e '.villagers | length == 10' >/dev/null || die "resume lost villagers"
-printf '%s' "$post" | jq -e '[.villagers[] | select(.health <= 0)] | length == 0' >/dev/null \
-	|| die "resume lost villagers' needs (a villager is at 0 health)"
+# "Needs kept" pins the dead set against the autosave itself: under this
+# check's always-idle fake the village starves before the stop (all 10 died
+# at tick 260 — hunger +1/tick, 3 berries at spawn, idle-only model; GOAL
+# outcome 6 makes that the correct behaviour, verified live 2026-12-20), so
+# "everybody alive" is unreachable on a correct product. What resume must
+# not do is kill or revive anyone the autosave did not: the dead set and
+# the villagers it holds must match the document exactly.
+printf '%s' "$post" | jq -e --slurpfile doc "$latest" '
+	([.villagers[] | select(.health <= 0) | .name] | sort) ==
+	($doc[0].villagers | map(select(.health <= 0) | .name) | sort)' >/dev/null \
+	|| die "resume lost villagers' needs (the dead set differs from the autosave)"
 printf '%s' "$post" | jq -e '[.villagers[] | has("memories") and has("relations")] | all' >/dev/null \
 	|| die "resume lost memories/relationships"
 sleep 3
