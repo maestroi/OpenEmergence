@@ -150,3 +150,10 @@ func (b trackingBrain) Decide(v sim.VillagerView) (sim.Decision, error) {
 	defer b.t.end(v.Name)
 	return b.Brain.Decide(v)
 }
+
+// ModelBacked forwards through the wrapper (M4b: the engine's model-first
+// cadence must see the inner brain's mark).
+func (b trackingBrain) ModelBacked() bool {
+	mb, ok := b.Brain.(interface{ ModelBacked() bool })
+	return ok && mb.ModelBacked()
+}

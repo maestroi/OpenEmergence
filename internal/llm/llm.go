@@ -212,6 +212,12 @@ type Reporter interface {
 // SetReporter wires the model panel's live counts (M4a).
 func (c *HTTPClient) SetReporter(r Reporter) { c.Reporter = r }
 
+// ModelBacked reports that this brain asks a real model server (M4b): the
+// sim engine's model-first cadence keys off it — an unusable or finished day
+// plan hands the day to decisions instead of the routine rules. The stub is
+// not model-backed (GOAL: its ask budget and seed-1 metrics stay).
+func (c *HTTPClient) ModelBacked() bool { return true }
+
 // NoSlotCount is how many replies were HTTP 503 since the client started
 // (GOAL "Model server"): auto speed counts them as slot contention.
 func (c *HTTPClient) NoSlotCount() int64 { return atomic.LoadInt64(&c.noSlot) }

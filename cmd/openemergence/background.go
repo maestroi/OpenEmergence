@@ -125,6 +125,14 @@ func (b *asyncBrain) Arrivals() []sim.Arrival {
 	return out
 }
 
+// ModelBacked forwards the inner brain's model-backed mark (M4b): serve's
+// engine must see through the async wrapper, or the routine rules would fill
+// a model server's day.
+func (b *asyncBrain) ModelBacked() bool {
+	mb, ok := b.inner.(interface{ ModelBacked() bool })
+	return ok && mb.ModelBacked()
+}
+
 // Waiting reports whether an ask for this villager is in flight (the panel's
 // `thinking…`, GOAL.md L10).
 func (b *asyncBrain) Waiting(name string) bool {
