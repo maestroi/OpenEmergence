@@ -189,7 +189,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   to the documented ceiling: model share ≥ 45% (measured plateau 47–51%) with the arithmetic
   ceiling recorded beside the threshold in `checks/G3M6.sh` so it can never drift back above the
   reachable bound (check: sh checks/G3M6.sh)
-- [ ] (T1) Load test at M6 speeds: with the stub, 25 villagers on the stock map run short of food
+- [x] (T1) Load test at M6 speeds: with the stub, 25 villagers on the stock map run short of food
   while the scaled map keeps everyone supplied with no model delay, and fixed vs auto day length
   are compared on the supplied map; README states supply per game day against per-villager demand
   for every resource (check: go test ./cmd/openemergence -run TestLoadTestSpeeds -count=1 -v |
