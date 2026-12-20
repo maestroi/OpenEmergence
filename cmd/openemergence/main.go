@@ -142,7 +142,7 @@ func serve(args []string) int {
 	loadPath := fs.String("load", "", "continue the saved world in FILE")
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")
-	parallel := fs.Int("llm-parallel", 2, "how many model requests may be open at once (GOAL outcome 5)")
+	parallel := fs.Int("llm-parallel", 0, "how many model requests may be open at once (GOAL outcome 5); 0 asks the server's /props")
 	timeout := fs.Duration("llm-timeout", 30*time.Second, "model request timeout; a timed-out reply counts as failed")
 	fs.Parse(args)
 
@@ -176,13 +176,20 @@ func serve(args []string) int {
 	// M5b's tracker marks the waiting villagers `thinking…` on the panel.
 	// The stub never waits and needs none of it.
 	tracker := newAskTracker()
+	var slotsLine string
 	if c, ok := brain.(*llm.HTTPClient); ok {
-		c.Parallel = *parallel
+		// M3a (GOAL outcome 3): ask the server's slots at GET /props on
+		// the server root unless --llm-parallel was given; print one line
+		// about the model server at startup.
+		slotsLine = wireModelSlots(c, *llmSpec, *parallel, modelProbeTimeout)
 		c.Timeout = *timeout
 		tracker.setModel() // M2a: the model panel shows shares, not stub
 		brain = newAsyncBrain(c, tracker)
 	}
 	w.SetBrain(brain)
+	if slotsLine != "" {
+		fmt.Println(slotsLine)
+	}
 
 	fmt.Printf("seed %d\n", w.Seed())
 	fmt.Printf("open http://localhost:%d\n", *port)
