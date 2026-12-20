@@ -35,3 +35,10 @@ Topic: the model panel's live numbers and the honest share rule (GOAL
   fallback 0%). Red-first `TestSlowFakeShare` (cmd): at 30 s `fallback share
   0% ... (model 26%, tick 150)`, at 10 s PASS with ` (fallback: timeout)`
   feed marks.
+- **verified (our build, QA-FAIL fix 2026-12-20):** the slow leg was flaky —
+  a single tick-150 sample read `fallback 0 -> 0` once because shares are per
+  completed day and timeouts land in real time. G3M4's slow assert and
+  TestSlowFakeShare now poll at each day boundary up to four days until the
+  condition holds: two consecutive `sh checks/G3M4.sh` runs PASS (model 72% →
+  18% and → 19%, fallback rises), and the same assert fails (rc 1) against
+  the 0.5s fake, so it is not vacuous.

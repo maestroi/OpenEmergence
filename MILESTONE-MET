@@ -1,8 +1,8 @@
-M4c Slow fake and honest panel — check PASS
+M4c Slow fake and honest panel — check PASS (deterministic; QA-FAIL flake fixed)
 
-$ sh checks/G3M4.sh
-PASS: unit gate: cmd TestModelPanel
+$ sh checks/G3M4.sh   (run 1)
 PASS: 0.5s fake at 1x: model share 72% > 70, open/waiting/avg_reply_ms present
-PASS: phone layout 390x844: model panel readable, no horizontal scroll
-PASS: 5s fake: model share drops (72% -> 20%), fallback rises
-G3M4.sh: PASS (all checks)   (rc 0; red pre-fix: fallback share did not rise 0 -> 0)
+PASS: 5s fake: model share drops (72% -> 18%), fallback rises
+$ sh checks/G3M4.sh   (run 2, stability re-run)
+PASS: 5s fake: model share drops (72% -> 19%), fallback rises
+G3M4.sh: PASS (all checks)   (both rc 0; ./verify.sh -> verify: OK)
