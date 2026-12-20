@@ -83,4 +83,11 @@
   missing feature (FAIL lines in NOTES.md 2026-12-19); goal-2's `M1..M8.sh` +
   `donegate.sh` untouched and green. CHECKS.md documents them as prose (red
   yardsticks are not gate bullets until they close).
+- ci.yml literal-name gates must anchor `-run` regexes with `$`
+  (`TestPlanSteps$|TestAskRules$|...`): **verified** 2026-12-20, `go test -run`
+  is unanchored, so bare `TestAskRules` matched 9 more sim tests → 11 PASS
+  lines against the `^3$` count guard (CI run 50690118956 red); anchored →
+  exactly 3 (our build, measured). The same fix added the outcome-3 gate
+  (`TestSlotsLine$|TestNoPropsSlots$` vs `^2$`) that GOAL outcome 3 lacked.
+  Proof is the real runner: `openloop ci` → `ci: green` (2026-12-20).
 - Related: [[Walking skeleton]], [[Serve probe]].

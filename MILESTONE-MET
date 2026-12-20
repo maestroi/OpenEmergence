@@ -1,3 +1,7 @@
-M8 Gates, docs, release proof (check PASS):
-- `sh checks/G3M8.sh` → "G3M8.sh: PASS (all checks)" rc 0: ci.yml carries the literal outcome gates (TestPlanSteps/TestAskRules/TestRoutineRules, TestRequestFields, TestModelPanel, TestAutoPace, TestAutoTune, TestAutosaveResume) beside verify/Terrain/SlowServer; VERSION 0.3.0 + CHANGELOG ## 0.3.0; GOOS=linux build prints 0.3.0 (no tag pushed); README covers plans/routine/model panel/auto/autosave/resume, --day/--llm-think/--llm-max-tokens, -np 8 / 32768; 390×844 name boxes pass.
-- `./verify.sh` → "verify: OK" rc 0 on the clean tree (cmd 209s incl. the done-gate; version goldens re-recorded 0.2.0→0.3.0 in m7_version_test.go and checks/M7.sh, red-then-green seen).
+# MILESTONE-MET
+
+- regression [ci] (2026-12-20, tree 0f32d1f):
+  `/home/openloop/.local/bin/openloop ci` → `ci: green` rc 0.
+  ci.yml: outcome-1 `-run` regex anchored (`TestPlanSteps$|TestAskRules$|TestRoutineRules$`, 3 PASS
+  lines vs `^3$`); outcome-3 gate added (`TestSlotsLine$|TestNoPropsSlots$` vs `^2$`).
+  Negative control: wrong name → rc 1. `./verify.sh` → `verify: OK`.
