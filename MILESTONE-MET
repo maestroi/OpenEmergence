@@ -1,7 +1,6 @@
-M6a rung 1 check (PLAN.md): go test ./cmd/openemergence -run TestAutoPace -count=1 -v | grep -q '^--- PASS'
+M6b Auto day length, rung 2 — check: go test ./cmd/openemergence -run TestAutoTune -count=1 -v | grep -q '^--- PASS'
 
-=== RUN   TestAutoPace
---- PASS: TestAutoPace (0.15s)
-PASS
-item check: PASS  (also: ./verify.sh → "verify: OK" on committed tree 760c240;
-negative control defaultDayMin=80s → "default --day-min = 1m20s, want 72s" rc 1)
+$ go test ./cmd/openemergence -run TestAutoTune -count=1 -v | grep -q '^--- PASS' && echo CHECK-PASS
+CHECK-PASS
+--- PASS: TestAutoTune (1.20s)   (4x consecutive runs; negative control cur+cur/10 → FAIL)
+Live: serve --day auto vs 4s fake → PASS: pace day_seconds=90 (>72, auto lengthened); ./verify.sh → verify: OK

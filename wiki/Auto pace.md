@@ -16,9 +16,17 @@ and the panel shows the current pace (`1 day = 4 min (auto)`).
   `--day bogus` → exit 2).
 - Rung 1 (M6a): with the stub, auto runs at `--day-min` (72s). **verified**
   (our build: `serve --day auto` → `pace {auto, 72}`; `TestAutoPace`).
-- Rung 2 (M6b, open): every 10 real seconds, waits >3s for a slot or more
-  waiting than slots → +25% to `--day-max`; none waited and <half busy →
-  −25% to `--day-min`; auto villagers never fall back for slowness.
-  **theory** (GOAL.md L40 rules; `TestAutoTune` + G3M6 slow leg gate it).
+- Rung 2 (M6b): every 10 real seconds, waits >3s for a slot or more
+  waiting than slots (a 503 counts as "no free slot") → +25% to `--day-max`;
+  none waited and <half busy → −25% to `--day-min`; auto villagers never
+  fall back for slowness. **verified** (our build: `TestAutoTune` pins the
+  GOAL L40 values — 72s→90s→…→30m cap and →72s floor, exact-3s/all-busy
+  unchanged — and a 300ms server inside a 5s timeout answers every ask
+  `(model)`, `TakeWindow` records the slot waits and resets; live probe
+  2026-12-20: `serve --day auto` against a 4s fake → `pace.day_seconds`
+  72→90 in the first 10s window; the slow-fake share leg stays G3M6's).
+  `cmd/autotune.go` `autoTuneLoop`+`tuneDayLen`; `llm.HTTPClient.
+  TakeWindow()` measures the longest slot wait, live waiting/open, slots,
+  503 count; ci.yml carries the literal `TestAutoTune` gate.
 
 Related: [[M3 MVP panel]], [[Model panel]], [[Serve probe]].
