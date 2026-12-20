@@ -142,12 +142,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager except a
   failed step); metrics count `plan step`/`routine`/`decision`/`fallback` and the ask average stays
   ≤ 80 per game day (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1b2.json | grep -q "^survivors:" && jq -e '.asks.per_day <= 80 and .classes.routine > 0' /tmp/opencode/g3-m1b2.json >/dev/null && go test ./internal/sim -run 'TestAskRules|TestRoutineRules' -count=1 -v | grep -q '^--- PASS')
-- [x] M3 Slots and request fields — completes M3: at 4× speed against the 0.5 s fake most decisions
-  and plans come from the model, the fake never sees more than 8 requests at once, and the
-  startup line, fields, no-`/props` default and 503 rule all hold together (check: sh checks/G3M3.sh)
-- [x] M4a Model panel, rung 1: the panel shows requests open and waiting, the average reply time and
-  the last game day's shares (`model 82% · routine 12% · fallback 6%`), updates with the rest of
-  the page and works in the phone layout (check: go test ./cmd/openemergence -run TestModelPanel -count=1 -v | grep -q '^--- PASS')
 - [x] re-verify: goal-2 M6 "Exact replay preserved" (goals/02-openemergence-goal-2-a-living/PLAN.md;
   CHECKS.md "M6 yardstick script" closed 2026-12-19 "all PASS rc 0") - `sh checks/M6.sh` fails on the
   committed tree: "FAIL: replay of the serve save exited non-zero" (evidence .git/openloop-evidence/M6.txt
