@@ -1,8 +1,8 @@
 # DIRECTION — OpenEmergence goal 3, "villagers who plan their day"
 
-**Focus:** the new re-verify item above M4b-1 — `sh checks/M6.sh` back to green (goal-2 replay yardstick, red since 06:30 on the committed tree: serve-save replay exits non-zero after the plan-save changes); then M4b-1 via `go test ./internal/sim -run TestFinishedPlanAsksModel -count=1 -v | grep -q '^--- PASS'`.
-**Parked:** M4b-2/M4c, M5–M9 and every `[ux]` until M6 is green — goal-2 yardsticks are goal 3's floor (ACCEPTANCE), and M7's autosave/resume/replay builds on the same parity machinery.
-**Watch:** the loop cache lags the tree both ways — recorded M5 FAIL (03:04) is stale (M5.txt re-passed 04:01 after the plan-priority/no-pileup fix), while M6's recorded FAIL was stale last night but is real now (evidence 06:30) — compare evidence mtimes before ruling; two M4b attempts were rejected (deleted MILESTONE-MET; nil `v.plan.Source` after clearing a finished plan — patch saved at `.git/openloop-attempt-20261220-084407.357009517.patch`); the never-run `plan ...` gate entries stay with the DONE gate.
+**Focus:** M4c — `sh checks/G3M4.sh` green (completes ACCEPTANCE M4): the fast-fake share half is already fixed by M4b-2 (evidence 06:49 predates it; TestFastFakeShare green 09:43); what remains is the 5 s slow-fake half — model share drops vs the fast run, fallback share rises, timed-out asks marked `(fallback: timeout)` — and the 390×844 gate (wiki [[Model panel]]).
+**Parked:** M5–M9, both `[ux]` plays and M8a until M4c closes (G3M5–G3M8 red by design); the `- [!]` M1b-2 marker is stale bookkeeping (work landed, QA-passed, G3M1 green, M1 archived) — never restate it; next unchecked item is M4c.
+**Watch:** loop cache lags the tree — third straight stale FAIL record (M5 03:04, M6 23:22, done-gate 09:08 vs evidence PASS 04:01 / 09:41 / 09:37 on clean HEAD); compare evidence mtimes against the record before ruling; never-run `plan ...` gate entries stay with the DONE gate.
 
 **Rulings:**
 
@@ -33,22 +33,18 @@
 - **G3M4–G3M8 red is by design, not a regression:** each yardstick gates a future milestone
   (G3M4 share gate = M4b-2/M4c, G3M5–G3M8 = the missing-test gates of M5/M6a/M7a/M8, seen red on
   the pre-goal-3 tree); no `fix:` item is added for them — the ladder's own work greens them.
-- **M1b attacks the ask budget, not the plan loop, and keeps replay parity:** wiki [[Stub day
-  plans]] ruled out by measurement exhaustion→continue, gather×3 on the hungry walk, arrival
-  re-plan alone, and StockCap=5 stocking — M1b works the ask rules (6-tick spacing, meeting/need
-  asks) and routine eating/sleeping; a finished plan must still RETURN out of askMany or replay
-  breaks (`tick N differs`).
 - **M5's recorded FAIL (2026-12-20 03:04) is stale:** evidence `M5.txt` re-passed 04:01 after the
   plan-priority/no-pileup fix (CHECKS.md "M2a plan priority + no-pileup unit gate", green) — no
   fix item; the loop cache lags the tree (the Watch pattern, second occurrence).
-- **M6's FAIL is real (2026-12-20 lead):** evidence `M6.txt` 06:30 "FAIL: replay of the serve save
-  exited non-zero" on the committed tree (no code commit since; M6 passed 01:58:50 before the
-  M2a/M2/M3/M4a plan-save changes) — last night's "M6 is stale" ruling does not apply to this
-  record. Goal-2 ground truth outranks feature work, so the `- [ ] re-verify: goal-2 M6 Exact
-  replay preserved ...` item sits above M4b-1; the matching 23:21 loop record is corroboration,
-  not staleness, this time.
-- **M4b-1 stands after the two reviewer rejections:** the nil-pointer diagnosis is real (`engine.go`
-  must not read `v.plan.Source` after clearing a finished plan; the failed attempt's test only used
-  a fake whose plans are invalid, so verify.sh missed it), the patch is preserved at
-  `.git/openloop-attempt-20261220-084407.357009517.patch`, and the re-added M4b-1 item (with its
-  valid-plans test) is the top feature work after the M6 re-verify.
+- **M6 replay parity is restored (2026-12-20):** the re-verify item closed 09:22 — the save doc
+  gains `plans[{tick,villager,ok,goal,steps,source}]` and `replayBrain` re-runs the engine's
+  plan-arrival handler (NOTES "re-verify goal-2 M6"); `M6.txt` 09:41 PASS on the clean HEAD, so
+  the loop's 23:22 FAIL record and the 06:30 evidence are stale cache, not an open regression.
+- **The done-gate 09:08 FAIL record is stale:** that failure was the dirty tree (untracked
+  `internal/sim/m4b_finished_test.go` left by the rejected M4b attempt, committed as d7dc480 →
+  red test), fixed by 8ac63ae's model-first cadence (NOTES "[guard resolved]"); `donegate.txt`
+  09:37 PASS on clean HEAD 7c31e8f — no fix item (the Watch pattern, third occurrence).
+- **M1b-2's `- [!]` marker is stale bookkeeping:** attempt 1 timed out (01:27 blocked marker),
+  attempt 2 landed the ask budget (per_day 55.4, G3M1 green 09:05, QA-PASS, M1 completed and
+  archived); per the loop rules the marker stays `- [!]` — never restate it as a fix, and the
+  ladder's next unchecked work is M4c.
