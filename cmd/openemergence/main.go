@@ -90,6 +90,8 @@ func run(args []string) int {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	seed := fs.Int64("seed", 1, "world seed")
 	ticks := fs.Int("ticks", 0, "ticks to step")
+	villagers := fs.Int("villagers", 10, "villagers to spawn (T1 load-test knob)")
+	resScale := fs.Float64("resource-scale", 1, "multiply every resource source: bush count, regrowth, field tiles (T1 load-test knob)")
 	rainAt := fs.Int("rain-at", -1, "tick at which the god action Rain() fires")
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")
@@ -102,7 +104,7 @@ func run(args []string) int {
 	noMemory := fs.Bool("no-memory", false, "turn memory off (GOAL outcome 4's comparison)")
 	fs.Parse(args)
 
-	w := sim.NewWorld(*seed)
+	w := sim.NewWorldScaled(*seed, *villagers, *resScale)
 	if *noMemory {
 		w.SetMemory(false) // GOAL.md "Memory": --no-memory turns memory off
 	}
@@ -173,6 +175,8 @@ func serve(args []string) int {
 	seed := fs.Int64("seed", time.Now().UnixNano(), "world seed")
 	port := fs.Int("port", 8080, "port to listen on")
 	loadPath := fs.String("load", "", "continue the saved world in FILE")
+	villagers := fs.Int("villagers", 10, "villagers to spawn (T1 load-test knob)")
+	resScale := fs.Float64("resource-scale", 1, "multiply every resource source: bush count, regrowth, field tiles (T1 load-test knob)")
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")
 	parallel := fs.Int("llm-parallel", 0, "how many model requests may be open at once (GOAL outcome 5); 0 asks the server's /props")
@@ -198,7 +202,7 @@ func serve(args []string) int {
 		}
 		savePath = ap
 	} else {
-		w = sim.NewWorld(*seed)
+		w = sim.NewWorldScaled(*seed, *villagers, *resScale)
 	}
 	brain, err := newBrain(*llmSpec, *modelName, w.Seed())
 	if err != nil {

@@ -2,6 +2,7 @@ package sim
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 )
 
@@ -110,30 +111,36 @@ type SaveVillager struct {
 // world it rebuilds against them tick by tick and reports the first tick
 // where the state differs (GOAL.md L12/L18).
 type SaveDoc struct {
-	Seed      int64          `json:"seed"`
-	Tick      int            `json:"tick"`
-	RNG       int64          `json:"rng"`
-	RainUntil int            `json:"rainUntil"`
-	Tiles     []int          `json:"tiles"`
-	Bushes    []SaveBush     `json:"bushes"`
-	Field     []SaveField    `json:"field"`
-	Villagers []SaveVillager `json:"villagers"`
-	Memories  []SaveMemory   `json:"memories"`
-	Relations []SaveRelation `json:"relations"`
-	Decisions []SaveDecision `json:"decisions"`
-	Plans     []SavePlan     `json:"plans,omitempty"`
-	God       []SaveGod      `json:"god"`
-	Hashes    []uint64       `json:"hashes,omitempty"`
+	Seed          int64          `json:"seed"`
+	Tick          int            `json:"tick"`
+	RNG           int64          `json:"rng"`
+	RainUntil     int            `json:"rainUntil"`
+	VillagerCount int            `json:"villagerCount,omitempty"` // T1: --villagers N (0 = stock 10)
+	ResourceScale float64        `json:"resourceScale,omitempty"` // T1: --resource-scale F (0 = stock 1)
+	Tiles         []int          `json:"tiles"`
+	Bushes        []SaveBush     `json:"bushes"`
+	Field         []SaveField    `json:"field"`
+	Villagers     []SaveVillager `json:"villagers"`
+	Memories      []SaveMemory   `json:"memories"`
+	Relations     []SaveRelation `json:"relations"`
+	Decisions     []SaveDecision `json:"decisions"`
+	Plans         []SavePlan     `json:"plans,omitempty"`
+	God           []SaveGod      `json:"god"`
+	Hashes        []uint64       `json:"hashes,omitempty"`
 }
 
 // Snapshot freezes the world into the save document.
 func (w *World) Snapshot() SaveDoc {
 	doc := SaveDoc{
-		Seed:      w.seed,
-		Tick:      w.tick,
-		RNG:       w.seed,
-		RainUntil: w.rainUntil,
-		Tiles:     append([]int(nil), w.tiles...),
+		Seed:          w.seed,
+		Tick:          w.tick,
+		RNG:           w.seed,
+		RainUntil:     w.rainUntil,
+		VillagerCount: len(w.villagers),
+		Tiles:         append([]int(nil), w.tiles...),
+	}
+	if w.resScale > 0 {
+		doc.ResourceScale = w.resScale
 	}
 	for _, b := range w.bushes {
 		doc.Bushes = append(doc.Bushes, SaveBush{X: b.X, Y: b.Y, Berries: b.Berries})
@@ -200,6 +207,26 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		tiles:     append([]int(nil), doc.Tiles...),
 		bushAt:    map[int]int{},
 		rainUntil: doc.RainUntil,
+		resScale:  1,
+	}
+	if doc.ResourceScale > 0 {
+		w.resScale = doc.ResourceScale
+	}
+	w.regrowEvery = int(BushRegrowEvery / w.resScale)
+	if w.regrowEvery < 1 {
+		w.regrowEvery = 1
+	}
+	w.bushCap = int(BushCapacity * w.resScale)
+	if w.bushCap < 1 {
+		w.bushCap = 1
+	}
+	// The field side comes back from the saved tiles (a scaled world saved
+	// more than the stock 16); a stock document keeps 4.
+	if n := len(doc.Field); n > 0 {
+		w.fieldSize = int(math.Round(math.Sqrt(float64(n))))
+	}
+	if w.fieldSize < 1 {
+		w.fieldSize = FieldSize
 	}
 	for _, b := range doc.Bushes {
 		i := b.Y*MapSize + b.X

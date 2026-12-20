@@ -29,7 +29,7 @@ type ReplayResult struct {
 // that tick; the first mismatch is the first differing tick. With no
 // per-tick hashes the final state is compared against the save's own world.
 func ReplaySave(doc SaveDoc) ReplayResult {
-	p := NewWorld(doc.Seed)
+	p := NewWorldScaled(doc.Seed, doc.VillagerCount, doc.ResourceScale)
 	god := map[int]bool{}
 	for _, g := range doc.God {
 		if g.Action == "rain" {

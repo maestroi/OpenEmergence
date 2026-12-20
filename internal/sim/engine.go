@@ -138,9 +138,13 @@ func (w *World) Tick() []Event {
 			continue
 		}
 	}
-	if w.tick%BushRegrowEvery == 0 {
+	if w.tick%w.regrowEvery == 0 {
+		cap := w.bushCap
+		if cap <= 0 {
+			cap = BushCapacity
+		}
 		for b := range w.bushes {
-			if w.bushes[b].Berries < BushCapacity {
+			if w.bushes[b].Berries < cap {
 				w.bushes[b].Berries++
 			}
 		}

@@ -95,7 +95,11 @@ func (w *World) generateRiver() {
 // (features never touch the field's neighbourhood).
 func (w *World) fieldMargin(i int) bool {
 	x, y := i%MapSize, i/MapSize
-	return x >= FieldX0-2 && x < FieldX0+FieldSize+2 && y >= FieldY0-2 && y < FieldY0+FieldSize+2
+	side := w.fieldSize
+	if side <= 0 {
+		side = FieldSize
+	}
+	return x >= FieldX0-2 && x < FieldX0+side+2 && y >= FieldY0-2 && y < FieldY0+side+2
 }
 
 // nextToFord reports whether tile i touches a ford tile orthogonally (the
