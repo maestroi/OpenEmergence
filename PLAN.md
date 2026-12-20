@@ -173,7 +173,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [x] M6a Auto day length, rung 1: the speed selector gains an **auto** choice beside 1×/4×/16× and
   the panel shows the current pace (e.g. `1 day = 4 min (auto)`); with the stub, `--day auto` runs
   at `--day-min` (check: go test ./cmd/openemergence -run TestAutoPace -count=1 -v | grep -q '^--- PASS')
-- [ ] M6b Auto day length, rung 2: every 10 real seconds the game looks at the model requests —
+- [x] M6b Auto day length, rung 2: every 10 real seconds the game looks at the model requests —
   any request waited > 3 s for a slot or more requests wait than there are slots → the day gets
   25% longer (up to `--day-max`); none waited and fewer than half the slots busy → 25% shorter
   (down to `--day-min`); with the slow (5 s) fake the day lengthens and more than 90% of decisions
