@@ -165,7 +165,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   withholding machinery (wiki [[Save and load]] § Replay) predates plan asks, and a finished plan must not
   chain inside one ask or replay breaks (wiki [[Stub day plans]]); goal-2's yardsticks are goal 3's floor
   (ACCEPTANCE), so this gates the M4b work below (check: sh checks/M6.sh)
-- [ ] M4b-1 Finished step asks the model without crashing: when a model-backed villager finishes
+- [x] M4b-1 Finished step asks the model without crashing: when a model-backed villager finishes
   its day plan, `internal/sim/engine.go` clears the plan and asks the model for the next action
   instead of panicking on `v.plan.Source` or letting routine rules fill the day, and the feed
   marks that act `(model)` (check: go test ./internal/sim -run TestFinishedPlanAsksModel -count=1 -v | grep -q '^--- PASS')
