@@ -1,17 +1,8 @@
 # DIRECTION — OpenEmergence goal 3, "villagers who plan their day"
 
-**Focus:** M1b-2 — the ask budget: gate every ask by the GOAL rules (06:00/waking plan, failed-step/
-finished-plan/meeting/need decisions, 6-tick spacing) so seed-1 @1440 asks ≤80/day (now 132.2) with
-replay parity intact; then M1 closes the skeleton with `sh checks/G3M1.sh` (≤80/day, 10/10 @10000,
-plan+routine majority, TestAskRules/TestRoutineRules green).
-
-**Parked:** browser and model-server work (M2a/M2, M3–M9) and every `[ux]` play until
-`sh checks/G3M1.sh` is green — M1 is headless and the ask budget is still open.
-
-**Watch:** the single M1b item died on 3 context compactions; the split rungs landed green — keep
-rungs small and lean on the wiki's ruled-out list ([[Stub day plans]]), never re-explore. The loop's
-check cache can lag the tree (M6): compare a recorded failure's time against the fix commit and
-evidence mtimes before queuing a fix; re-run `./verify.sh` before claiming a source commit green.
+**Focus:** M2a — plans reach the page (`/api/state` `plan:{goal,steps,current}`, morning `Mira plans: … (model)` feed line, `(routine)` marks, selected-panel plan with its current step, stub model panel) via `go test ./cmd/openemergence -run TestPlanSurface -count=1 -v | grep -q '^--- PASS'`; then M2 closes the MVP via `sh checks/G3M2.sh`.
+**Parked:** M3–M8 model-server/auto-speed/survival/autosave/docs work, M8a name overlap and every `[ux]` play until `sh checks/G3M2.sh` is green.
+**Watch:** keep rungs small (M1b-2 died twice on compactions holding the whole ask budget; the M1a/M1b-1 split landed); the loop cache lags the tree — recorded `checks/M6.sh` FAIL is stale (`M6.txt` re-passed 01:58:50), so check evidence mtimes before queuing a fix; lean on wiki [[Stub day plans]].
 
 **Rulings:**
 
@@ -57,7 +48,7 @@ evidence mtimes before queuing a fix; re-run `./verify.sh` before claiming a sou
   ruled before (M1b-1's check was loop-run green 23:35). No `tool:` item: the hand-run counts
   (jq/func/oe-g3) are ordinary metrics inspection and the program itself; the yardsticks and the
   item checks' embedded jq/oe-probe already do those jobs.
-- **Gather-failure is not M1's blocker on the current tree:** it belonged to the dropped attempt's
-  excluded full engine rebuild (M4 7/10 there); M1b-1's minimal layer keeps goal-2 M4 10/10 @10000
-  green, so M1's open gap is the ask budget (per_day 132.2 → ≤80), rung M1b-2 then
-  `sh checks/G3M1.sh`.
+- **M1 is closed green (2026-12-20):** `sh checks/G3M1.sh` PASS — asks `per_day` 55.4 ≤ 80,
+  classes plan_step 612 + routine 599 > decision 320, survivors 10/10 at 10000 ticks,
+  TestPlanSteps/TestAskRules/TestRoutineRules PASS — and goal 2's M1–M8 + donegate stay green;
+  the next increments are M2a then M2 (`sh checks/G3M2.sh`), not the parked M3–M9.
