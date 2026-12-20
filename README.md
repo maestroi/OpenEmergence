@@ -138,6 +138,23 @@ and `replay ok`, or the first tick where the state differs.
 
 The full rules are GOAL.md's "Facts about the target".
 
+## Supply and load
+
+`run` and `serve` take `--villagers N` (default 10) and `--resource-scale F`
+(default 1) so a load test measures the model, not a shortage. One game day is
+144 ticks and every villager needs 4.8 food per game day (hunger +1/tick, one
+food item relieves 30). Per game day the stock map (F = 1) supplies 80 berries
+from its 20 bushes (each regrows one berry every 36 ticks) plus 16 food from
+its 16-tile field (a ripe tile gives 2 food, ripening in 288 dry ticks) — 96
+food in supply against 48 demand for 10 villagers, but the same 96 supply
+against the 120 that 25 villagers demand, so the stock map runs short under
+load (seed 1, 1440 ticks: 17 of 25 survive). Scaling multiplies the supply
+side: bushes 20·F², berry capacity 5·F with regrowth every 36/F ticks, field
+tiles ceil(sqrt(16·F)) — at F = 2 the map supplies 640 berries + 36 food = 676
+against 120 demand, and all 25 villagers are supplied with no model delay
+(the stub needs no server). Fixed and auto day lengths give the same world at
+any pace; `--day auto` runs the stub at `--day-min`.
+
 ## Docker
 
     docker build -t openemergence .

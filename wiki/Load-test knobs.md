@@ -32,4 +32,21 @@ fixes (measured): need-ask for walkers — 25/25 in the load world but harvest
 rain>dry; mid-walk plan-step invalidation ("the bush is empty" → decision) —
 24/25 and TestM4FullMilestone fails; cap/regrow-only F² scalings — 24.
 
+## Supply ledger and the M6-speed load test
+
+`sim.NewSupplyLedger(villagers, F)` books one game day of every resource
+source against demand, from a real `NewWorldScaled`: bush supply
+`bushes·144/regrow` (= 80·F³ berries), field supply `tiles·2·144/288`
+(= ceil(sqrt(16·F)) food), demand `villagers·144/30` food — **verified**
+(our build, TestLoadTestSpeeds): stock F=1 96 vs 48 for 10 (fed), 96 vs 120
+for 25 (short — measured 17/25 survivors); F=2 676 vs 120 (fed, 25/25).
+README "Supply and load" states these numbers. Fixed vs auto day length on
+the supplied map give identical per-tick state hashes (`SaveDoc.Hashes`
+prefix over 2 game days at fixed 4× vs auto/--day-min) — **verified** (our
+build). Dead end found here: comparing final `StateHash` after a wall-clock
+paced run is flaky — `stepWorldPaced`'s stop can overshoot the target tick by
+one under CPU load, so the worlds end at different tick counts; compare the
+per-tick hash prefix over the common tick count instead (5/5 stable under a
+concurrent full-suite load).
+
 Related: [[Ask budget]], [[Stub day plans]], [[Checks yardstick]]
