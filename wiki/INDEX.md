@@ -27,3 +27,4 @@
 - [[Panel width and wrapping]] — side panel fixed 170px desktop width, overflow-wrap anywhere, Pause/Play speed Rain Save don't drift, saved/feed wrap, phone flex:none
 - [[Model server slots]] — goal-3 M3a, GET /props total_slots on server root, --llm-parallel default asks slots, startup line `model server: N slots` / `slot count unknown, using 2`, ProbeSlots, wireModelSlots, TestSlotsLine
 - [[Model panel]] — goal-3 M4a, model panel, requests open/waiting, avg reply time, last-day shares, phone layout
+- [[Careless model starvation]] — goal-3 M5 / outcome 6, G3M5 fake issues no actionable action, carry-3 max survival ~tick 260 < 440, premise false as written, deaths[] missing
