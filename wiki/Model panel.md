@@ -24,9 +24,14 @@ Topic: the model panel's live numbers and the honest share rule (GOAL
   waiting 2 · 250 ms`; on a live `serve` the panel text changes on the
   next poll when the tracker's waiting count changes, at 390×844 with no
   horizontal scroll.
-- **our build (open, M4 completion):** `checks/G3M4.sh` now fails at the
-  fast-fake share (`model 27 <= 70`, `routine 72`) because its fake
-  answers every request with a decision (day plans are invalid → decisions
-  → `idle`), so model decisions are only ~3 per villager a day while
-  routine sleep/eat repeats. Shares semantics / the 5 s slow-fake drop
-  belong to the M4 item, not this rung.
+- **verified (our build, M4 closed 2026-12-20):** `checks/G3M4.sh` → "PASS
+  (all checks)": unit gate TestModelPanel; 0.5 s fake at 1× model share 72%
+  >70 with open/waiting/avg_reply_ms; phone layout 390×844 readable; 5 s fake
+  model share drops (72% → 20%) and fallback rises. The slow half needed the
+  `--llm-timeout` default 30 s → 10 s (`llmTimeoutDefault`, cmd main.go): the
+  gate queue caps at 10 one-per-villager asks (max wait ~22.5 s at 2 slots),
+  so a 30 s deadline could never fire against the 5 s fake and the fallback
+  share could never rise (measured: 32 requests/day, max gate wait < 25 s,
+  fallback 0%). Red-first `TestSlowFakeShare` (cmd): at 30 s `fallback share
+  0% ... (model 26%, tick 150)`, at 10 s PASS with ` (fallback: timeout)`
+  feed marks.
