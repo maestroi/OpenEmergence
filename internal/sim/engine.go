@@ -175,6 +175,17 @@ func (w *World) Tick() []Event {
 		v.X, v.Y = step[0], step[1]
 		if len(v.path) == 0 {
 			w.noteEmptyBush(i) // M4a: arriving next to an empty bush notes it
+			if v.gatherIntent && w.adjacentBush(i) >= 0 {
+				// M5 (GOAL outcome 6): the model's careless gather is one
+				// decision — recorded at the ask, and the walk and the
+				// picking belong to it: a walk ending beside a bush
+				// holding berries completes the gather here, so a walk is
+				// never a wasted cycle while the village hungers.
+				w.execute(i, Decision{Action: "gather", Source: "model", Reason: "the model's gather"})
+				de := Event{Tick: w.tick, Villager: v.Name, Action: "gather", Reason: "the model's gather, on arrival", Source: "model"}
+				w.pushFeed(de)
+				events = append(events, de)
+			}
 			// The walk ended: a held plan goes back to its current step (an
 			// arrival is not an ask event — GOAL "When the model is asked").
 			// On a plan-event tick the clock re-plans below, so the old plan
@@ -650,6 +661,9 @@ func (w *World) execute(i int, d Decision) bool {
 	if d.Action != "move_to" {
 		v.path = nil
 	}
+	if d.Action != "gather" {
+		v.gatherIntent = false // a new decision supersedes a walk's gather intent
+	}
 	switch d.Action {
 	case "eat":
 		if v.Carry <= 0 {
@@ -680,17 +694,20 @@ func (w *World) execute(i int, d Decision) bool {
 				if x, y := w.nearestGatherTileFor(i); x >= 0 {
 					if path := w.pathTo(v.X, v.Y, x, y); len(path) > 0 {
 						v.path = path
+						v.gatherIntent = true
 						v.Action = "move_to"
 						v.Sleeping = false
 						return true
 					}
 				}
 			}
+			v.gatherIntent = false
 			w.noteEmptyBush(i) // M4a: the bush it reached for is empty
 			v.Action = "idle"
 			return false
 		}
 		w.bushes[bi].Berries--
+		v.gatherIntent = false
 		if v.Carry < CarryCap {
 			v.Carry++
 		}

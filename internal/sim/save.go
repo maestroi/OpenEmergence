@@ -85,19 +85,22 @@ type SaveField struct {
 // SaveVillager is one villager's full state, so a loaded world continues
 // exactly where the saved one stopped.
 type SaveVillager struct {
-	ID       int            `json:"id"`
-	Name     string         `json:"name"`
-	X        int            `json:"x"`
-	Y        int            `json:"y"`
-	Hunger   int            `json:"hunger"`
-	Energy   int            `json:"energy"`
-	Health   int            `json:"health"`
-	Carry    int            `json:"carry"`
-	Action   string         `json:"action"`
-	Dead     bool           `json:"dead"`
-	Sleeping bool           `json:"sleeping"`
-	Path     [][2]int       `json:"path"`
-	Recent   []SaveDecision `json:"recent"`
+	ID       int      `json:"id"`
+	Name     string   `json:"name"`
+	X        int      `json:"x"`
+	Y        int      `json:"y"`
+	Hunger   int      `json:"hunger"`
+	Energy   int      `json:"energy"`
+	Health   int      `json:"health"`
+	Carry    int      `json:"carry"`
+	Action   string   `json:"action"`
+	Dead     bool     `json:"dead"`
+	Sleeping bool     `json:"sleeping"`
+	Path     [][2]int `json:"path"`
+	// GatherIntent is M5's walk-fulfilled model gather: the save holds the
+	// whole world state, so a resumed walker keeps finishing its gather.
+	GatherIntent bool           `json:"gatherIntent,omitempty"`
+	Recent       []SaveDecision `json:"recent"`
 }
 
 // SaveDoc is the whole save file's shape. RNG records the seed the world's
@@ -143,7 +146,8 @@ func (w *World) Snapshot() SaveDoc {
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health, Carry: v.Carry,
 			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
-			Path: append([][2]int(nil), v.path...),
+			Path:         append([][2]int(nil), v.path...),
+			GatherIntent: v.gatherIntent,
 		}
 		for _, r := range v.recent {
 			sv.Recent = append(sv.Recent, SaveDecision{
@@ -210,7 +214,8 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			ID: sv.ID, Name: sv.Name, X: sv.X, Y: sv.Y,
 			Hunger: sv.Hunger, Energy: sv.Energy, Health: sv.Health, Carry: sv.Carry,
 			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
-			path: append([][2]int(nil), sv.Path...),
+			path:         append([][2]int(nil), sv.Path...),
+			gatherIntent: sv.GatherIntent,
 		}
 		for _, r := range sv.Recent {
 			v.recent = append(v.recent, RecentDecision{

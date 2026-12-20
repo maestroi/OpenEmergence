@@ -170,23 +170,24 @@ type RecentDecision struct {
 }
 
 type Villager struct {
-	ID          int
-	Name        string
-	Personality string
-	X, Y        int
-	Hunger      int
-	Energy      int
-	Health      int
-	Carry       int
-	Action      string
-	Dead        bool
-	Sleeping    bool
-	path        [][2]int
-	recent      []RecentDecision // last decisions, oldest first, capped at 10
-	memories    []Memory         // M4a: remembered events, oldest first, capped at 20
-	plan        *Plan            // M1a: the villager's day plan, nil when none
-	planIdx     int              // M1a: index of the step being run, -1 when no plan
-	modelFirst  bool             // M4b: a model brain's plan is unusable or finished — the model, not routine, gets the next ask
+	ID           int
+	Name         string
+	Personality  string
+	X, Y         int
+	Hunger       int
+	Energy       int
+	Health       int
+	Carry        int
+	Action       string
+	Dead         bool
+	Sleeping     bool
+	path         [][2]int
+	recent       []RecentDecision // last decisions, oldest first, capped at 10
+	memories     []Memory         // M4a: remembered events, oldest first, capped at 20
+	plan         *Plan            // M1a: the villager's day plan, nil when none
+	planIdx      int              // M1a: index of the step being run, -1 when no plan
+	modelFirst   bool             // M4b: a model brain's plan is unusable or finished — the model, not routine, gets the next ask
+	gatherIntent bool             // M5: this villager is walking to fulfill a model gather with no usable target — the gather completes on arrival
 }
 
 // Bush is one berry bush on the map (GOAL.md L25).
