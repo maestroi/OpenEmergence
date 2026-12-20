@@ -1,8 +1,8 @@
 # DIRECTION — OpenEmergence goal 3, "villagers who plan their day"
 
-**Focus:** M4c — `sh checks/G3M4.sh` green (completes ACCEPTANCE M4): the fast-fake share half is already fixed by M4b-2 (evidence 06:49 predates it; TestFastFakeShare green 09:43); what remains is the 5 s slow-fake half — model share drops vs the fast run, fallback share rises, timed-out asks marked `(fallback: timeout)` — and the 390×844 gate (wiki [[Model panel]]).
-**Parked:** M5–M9, both `[ux]` plays and M8a until M4c closes (G3M5–G3M8 red by design); the `- [!]` M1b-2 marker is stale bookkeeping (work landed, QA-passed, G3M1 green, M1 archived) — never restate it; next unchecked item is M4c.
-**Watch:** loop cache lags the tree — third straight stale FAIL record (M5 03:04, M6 23:22, done-gate 09:08 vs evidence PASS 04:01 / 09:41 / 09:37 on clean HEAD); compare evidence mtimes against the record before ruling; never-run `plan ...` gate entries stay with the DONE gate.
+**Focus:** the M4c rework item is closed check-wise (G3M4 ×2 PASS, MILESTONE-MET, evidence 12:18; QA confirms and the loop greens it — do not redo it); next real work is goal-3 M5: a careless model can't starve the village, proven by `sh checks/G3M5.sh` green (today red by design: `FAIL: villagers starved against the careless model`); then M6a (`TestAutoPace`) → M6b → M6 → M7a → M7.
+**Parked:** M6–M9 and both `[ux]` plays until M5–M7 close (G3M5–G3M8 red by design); the `- [!]` M1b-2 marker is stale bookkeeping — never restate it; the never-run `plan ...` gate entries stay with the DONE gate; no new tool item (see Rulings).
+**Watch:** loop cache lag, fourth confirmation — M5 03:04 / M6 23:22 / done-gate 09:08 FAIL records vs fresh evidence PASS (M5.txt 04:01, M6.txt 10:49, donegate.txt 12:06, all after every engine change); `sh checks/M5.sh` re-run by hand on HEAD 0298dba → PASS rc 0, closing the only post-change gap (its 04:01 evidence predated M4b cadence + 10 s timeout). Before ruling a recorded FAIL, compare evidence mtimes against the record and re-run only when engine changes landed after the last evidence. Share/timing assertions must keep the accumulated bounded-polling pattern (NOTES M4c rework) — single-sample flakiness cost three attempts.
 
 **Rulings:**
 
@@ -33,18 +33,22 @@
 - **G3M4–G3M8 red is by design, not a regression:** each yardstick gates a future milestone
   (G3M4 share gate = M4b-2/M4c, G3M5–G3M8 = the missing-test gates of M5/M6a/M7a/M8, seen red on
   the pre-goal-3 tree); no `fix:` item is added for them — the ladder's own work greens them.
-- **M5's recorded FAIL (2026-12-20 03:04) is stale:** evidence `M5.txt` re-passed 04:01 after the
-  plan-priority/no-pileup fix (CHECKS.md "M2a plan priority + no-pileup unit gate", green) — no
-  fix item; the loop cache lags the tree (the Watch pattern, second occurrence).
 - **M6 replay parity is restored (2026-12-20):** the re-verify item closed 09:22 — the save doc
   gains `plans[{tick,villager,ok,goal,steps,source}]` and `replayBrain` re-runs the engine's
   plan-arrival handler (NOTES "re-verify goal-2 M6"); `M6.txt` 09:41 PASS on the clean HEAD, so
   the loop's 23:22 FAIL record and the 06:30 evidence are stale cache, not an open regression.
-- **The done-gate 09:08 FAIL record is stale:** that failure was the dirty tree (untracked
-  `internal/sim/m4b_finished_test.go` left by the rejected M4b attempt, committed as d7dc480 →
-  red test), fixed by 8ac63ae's model-first cadence (NOTES "[guard resolved]"); `donegate.txt`
-  09:37 PASS on clean HEAD 7c31e8f — no fix item (the Watch pattern, third occurrence).
 - **M1b-2's `- [!]` marker is stale bookkeeping:** attempt 1 timed out (01:27 blocked marker),
   attempt 2 landed the ask budget (per_day 55.4, G3M1 green 09:05, QA-PASS, M1 completed and
   archived); per the loop rules the marker stays `- [!]` — never restate it as a fix, and the
   ladder's next unchecked work is M4c.
+- **M5 re-verified on HEAD 0298dba (2026-12-20, lead run):** `sh checks/M5.sh` → "M5.sh: PASS
+  (all checks)" rc 0 — goal 2's M5 yardstick survives the M4b-1/2 model-first cadence and the
+  10 s `--llm-timeout` default; this supersedes the "M5 03:04 record stale" ruling with the
+  stronger evidence it needed (the 04:01 evidence predated those changes). `./verify.sh` re-run
+  the same HEAD → "verify: OK" (cmd 270 s). No fix item; the stale M6 (10:49) and done-gate
+  (12:06) PASS records need no re-runs either.
+- **No tool item and no slow-check item this review:** the 22 `sleep` calls are wall-clock waits
+  inherent to the share yardsticks, now scripted as bounded polling inside `checks/G3M4.sh`
+  (sessions drive serve via `tools/oe-probe`, not by hand); the 4-minute G3M4 double run stays —
+  two consecutive runs are the stability proof the M4c QA-FAIL demanded, not a slow-check fix
+  candidate.
