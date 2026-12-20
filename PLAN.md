@@ -163,9 +163,13 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [x] M4b-2 Model-first day cadence: when the day plan is unusable the game asks the model for the
   next action instead of routine rules filling the day, so against the 0.5 s fake at 1× the panel's
   model share is above 70% and the feed marks those acts `(model)` (check: go test ./cmd/openemergence -run TestFastFakeShare -count=1 -v | grep -q '^--- PASS')
-- [ ] M4c Slow fake and honest panel: against the 5 s fake at 1× the panel's model share drops from
-  the fast run and the fallback share rises, timed-out asks are marked `(fallback: timeout)`, and
-  the whole M4 yardstick passes at 390×844 (check: sh checks/G3M4.sh)
+- [ ] M4c rework — deterministic slow-fake gate as a whole: rebuild the M4c yardstick (the slow-fake
+  half of `checks/G3M4.sh` and the serve-shaped `cmd/openemergence/m4c_slowfake_test.go`) so one run
+  passes stably instead of by luck: against the 5 s fake at 1× the model share drops from the fast
+  run, the fallback share rises, timed-out asks are marked `(fallback: timeout)`, and the 390×844 M4
+  yardstick passes, with the share assertions free of wall-clock sampling at tick 150 (bounded
+  polling across completed days / controlled fake latency — no multi-run flakiness)
+  (check: sh checks/G3M4.sh && sh checks/G3M4.sh)
 - [ ] [ux] Model steering as a person (after the M3–M4 group): a tester, blind to the author's
   notes, runs `serve` against an OpenAI-compatible server (their choice of fake or small real
   model), watches the model panel live — requests open and waiting, average reply time, shares
