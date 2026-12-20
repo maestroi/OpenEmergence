@@ -115,6 +115,7 @@ type SaveDoc struct {
 	Tick          int            `json:"tick"`
 	RNG           int64          `json:"rng"`
 	RainUntil     int            `json:"rainUntil"`
+	BaseTick      int            `json:"baseTick,omitempty"` // M7: decisions/plans/hashes cover only ticks > this (0 = full history)
 	VillagerCount int            `json:"villagerCount,omitempty"` // T1: --villagers N (0 = stock 10)
 	ResourceScale float64        `json:"resourceScale,omitempty"` // T1: --resource-scale F (0 = stock 1)
 	Tiles         []int          `json:"tiles"`
@@ -184,11 +185,54 @@ func (w *World) Snapshot() SaveDoc {
 			})
 		}
 	}
-	doc.Decisions = append([]SaveDecision(nil), w.decisions...)
-	doc.Plans = append([]SavePlan(nil), w.planLog...)
+	// M7 (GOAL.md L42): the save document holds the decisions, plans and
+	// per-tick hashes since the world's base tick — 0 for a fresh run (the
+	// full history, so a replay rebuilds from the seed), the last autosave's
+	// tick for a windowed autosave ("the decisions since the previous
+	// autosave"), so a document stays small however long the village ran.
+	doc.BaseTick = w.decisionBase
+	doc.Decisions = nil
+	for _, d := range w.decisions {
+		if d.Tick > w.decisionBase {
+			doc.Decisions = append(doc.Decisions, d)
+		}
+	}
+	doc.Plans = nil
+	for _, p := range w.planLog {
+		if p.Tick > w.decisionBase {
+			doc.Plans = append(doc.Plans, p)
+		}
+	}
 	doc.God = append([]SaveGod(nil), w.godLog...)
-	doc.Hashes = append([]uint64(nil), w.hashes...)
+	if w.decisionBase < len(w.hashes) {
+		doc.Hashes = append([]uint64(nil), w.hashes[w.decisionBase:]...)
+	}
 	return doc
+}
+
+// TrimLogs drops the recorded decisions, plans and per-tick hashes up to and
+// including tick and sets the world's base to it (M7: the autosave just
+// wrote them), so a village that runs for days keeps its save documents —
+// and its memory — bounded however long the village ran.
+func (w *World) TrimLogs(tick int) {
+	w.decisionBase = tick
+	ds := w.decisions[:0]
+	for _, d := range w.decisions {
+		if d.Tick > tick {
+			ds = append(ds, d)
+		}
+	}
+	w.decisions = ds
+	ps := w.planLog[:0]
+	for _, p := range w.planLog {
+		if p.Tick > tick {
+			ps = append(ps, p)
+		}
+	}
+	w.planLog = ps
+	if tick < len(w.hashes) {
+		w.hashes = w.hashes[tick:]
+	}
 }
 
 // LoadSave rebuilds a world from a save document; a document that cannot
@@ -274,6 +318,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		}
 	}
 	w.decisions = append([]SaveDecision(nil), doc.Decisions...)
+	w.decisionBase = doc.BaseTick // M7: a windowed save keeps its window
 	w.planLog = append([]SavePlan(nil), doc.Plans...)
 	w.godLog = append([]SaveGod(nil), doc.God...)
 	w.hashes = append([]uint64(nil), doc.Hashes...)

@@ -67,6 +67,11 @@ func (a *autosaver) afterTick(tick int) {
 		fmt.Fprintf(os.Stderr, "autosave: %v\n", err)
 		return
 	}
+	// M7 (GOAL.md L42): the document just written holds the decisions since
+	// the previous autosave; the world drops them so the next one stays a
+	// window and both file and memory stay bounded however long the village
+	// ran.
+	a.w.TrimLogs(tick)
 	a.lastDay = day
 	pruneAutosaves(a.dir, autosaveKeep)
 }

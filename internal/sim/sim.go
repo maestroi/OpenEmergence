@@ -261,6 +261,7 @@ type World struct {
 	feed          []Event
 	deaths        []Death        // M5 (GOAL outcome 6): every villager that died, in order
 	decisions     []SaveDecision // every decision with its tick (GOAL.md L32)
+	decisionBase  int            // M7: ticks <= this are not in the log (autosave windowing)
 	planLog       []SavePlan     // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
 	godLog        []SaveGod      // every god action with its tick (GOAL.md L32)
 	hashes        []uint64       // StateHash after each tick (M6 replay diffs)

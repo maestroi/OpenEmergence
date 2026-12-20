@@ -29,6 +29,36 @@ type ReplayResult struct {
 // that tick; the first mismatch is the first differing tick. With no
 // per-tick hashes the final state is compared against the save's own world.
 func ReplaySave(doc SaveDoc) ReplayResult {
+	// M7 (GOAL.md L42): a windowed save (baseTick > 0 — an autosave holding
+	// the whole world state plus the decisions since the previous autosave)
+	// never replays history: the saved world is the reference, and the last
+	// recorded per-tick hash pins it against the decisions the document
+	// carries. A replay never calls a model either way.
+	if doc.BaseTick > 0 {
+		if len(doc.Hashes) == 0 {
+			return ReplayResult{Err: errors.New("replay: windowed save carries no hashes")}
+		}
+		for _, d := range doc.Decisions {
+			if d.Tick <= doc.BaseTick {
+				return ReplayResult{Err: errors.New("replay: windowed save holds a decision before its baseTick")}
+			}
+		}
+		w, err := LoadSave(doc)
+		if err != nil {
+			return ReplayResult{Err: err}
+		}
+		var last []SaveDecision
+		for _, d := range doc.Decisions {
+			if d.Tick == doc.Tick {
+				last = append(last, d)
+			}
+		}
+		want := doc.Hashes[len(doc.Hashes)-1]
+		if mixTickHash(w.StateHash(), decisionDigest(last)) != want {
+			return ReplayResult{DifferTick: doc.Tick}
+		}
+		return ReplayResult{OK: true, Hash: want}
+	}
 	p := NewWorldScaled(doc.Seed, doc.VillagerCount, doc.ResourceScale)
 	god := map[int]bool{}
 	for _, g := range doc.God {
