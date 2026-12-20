@@ -175,27 +175,49 @@ type HTTPClient struct {
 	// callers set the field after NewHTTP.
 	Parallel int
 	mu       sync.Mutex
-	slots    chan struct{}
+	cond     *sync.Cond
+	used     int
+	highWait int // decision asks waiting for a slot (they go before plans)
 }
 
 func NewHTTP(baseURL, model string) *HTTPClient {
 	return &HTTPClient{BaseURL: baseURL, Model: model, Timeout: 10 * time.Second}
 }
 
-// gate returns the concurrency gate: a buffered channel of Parallel slots,
-// or nil when Parallel <= 0 (no gate). Held for the whole request — from
+// acquire takes one of the Parallel slots, held for the whole request — from
 // just before it is sent until the reply is read — so the server never sees
-// more than Parallel requests open at once.
-func (c *HTTPClient) gate() chan struct{} {
+// more than Parallel requests open at once. With Parallel <= 0 there is no
+// gate and the returned release is a no-op.
+//
+// M2a (checks/M5.sh): a decision ask is priority — when more requests are
+// waiting than there are slots it takes the next free slot before queued
+// day-plan asks, so a morning plan ask against a slow server can never
+// starve the decisions the world needs (GOAL outcome 5).
+func (c *HTTPClient) acquire(priority bool) func() {
 	if c.Parallel <= 0 {
-		return nil
+		return func() {}
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.slots == nil {
-		c.slots = make(chan struct{}, c.Parallel)
+	if c.cond == nil {
+		c.cond = sync.NewCond(&c.mu)
 	}
-	return c.slots
+	if priority {
+		c.highWait++
+	}
+	for c.used >= c.Parallel || (!priority && c.highWait > 0) {
+		c.cond.Wait()
+	}
+	if priority {
+		c.highWait--
+	}
+	c.used++
+	c.mu.Unlock()
+	return func() {
+		c.mu.Lock()
+		c.used--
+		c.cond.Broadcast()
+		c.mu.Unlock()
+	}
 }
 
 // Decide asks the model and applies its reply. On any failure — unreachable,
@@ -215,7 +237,7 @@ func (c *HTTPClient) Decide(v sim.VillagerView) (sim.Decision, error) {
 
 // complete performs one chat-completions request and parses the reply.
 func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
-	content, err := c.chat(systemPrompt(), userPrompt(v), DecisionMaxTokens)
+	content, err := c.chat(systemPrompt(), userPrompt(v), DecisionMaxTokens, true)
 	if err != nil {
 		return sim.Decision{}, err
 	}
@@ -242,7 +264,7 @@ func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
 // content. Every request carries max_tokens (GOAL "How a person uses it":
 // 300 for a decision, 600 for a day plan) so a thinking model cannot run
 // away; response_format is json_object (GOAL.md L46).
-func (c *HTTPClient) chat(system, user string, maxTokens int) (string, error) {
+func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (string, error) {
 	body, err := json.Marshal(map[string]any{
 		"model": c.Model,
 		"messages": []map[string]string{
@@ -269,11 +291,10 @@ func (c *HTTPClient) chat(system, user string, maxTokens int) (string, error) {
 	req.Header.Set("Content-Type", "application/json")
 	// M5 (GOAL outcome 5): never more than Parallel requests open at once —
 	// callers that need a decision while the gate is full wait here (their
-	// villager keeps its current action meanwhile).
-	if g := c.gate(); g != nil {
-		g <- struct{}{}
-		defer func() { <-g }()
-	}
+	// villager keeps its current action meanwhile). M2a: a decision ask is
+	// priority over queued day-plan asks.
+	release := c.acquire(priority)
+	defer release()
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return "", err

@@ -42,13 +42,23 @@ func (b *asyncBrain) Plan(v sim.VillagerView) (sim.Plan, error) {
 	if !ok {
 		return sim.Plan{}, errors.New("no planner")
 	}
+	// M2a (checks/M5.sh): never ask a villager again while an ask for it is
+	// still in flight — the 06:00 re-plan skips it, so a slow model sees at
+	// most one request per villager at a time instead of piling up a fresh
+	// day plan every game day behind the gate.
+	if b.tracker.waiting(v.Name) {
+		return sim.Plan{}, sim.ErrPlanPending
+	}
 	b.mu.Lock()
 	b.planInflight++
 	b.mu.Unlock()
 	b.tracker.begin(v.Name) // mark the villager thinking while its plan is in flight
 	go func() {
-		defer b.tracker.end(v.Name)
 		got, err := pl.Plan(v)
+		// Clear the in-flight mark before the arrival is visible, so the
+		// engine's next ask (a decision after an invalid plan) is not seen
+		// as a duplicate in flight.
+		b.tracker.end(v.Name)
 		b.mu.Lock()
 		b.planInflight--
 		if err == nil && got.Goal != "" {
@@ -84,13 +94,13 @@ func (b *asyncBrain) Decide(v sim.VillagerView) (sim.Decision, error) {
 	b.mu.Unlock()
 	b.tracker.begin(v.Name)
 	go func() {
-		defer b.tracker.end(v.Name)
 		d, err := b.inner.Decide(v)
 		if err != nil || d.Action == "" {
 			// The HTTP client never errors (it falls back internally); a
 			// misbehaving brain must still not strand the villager waiting.
 			d = sim.Decision{Action: "idle", Reason: "no decision", Source: "fallback"}
 		}
+		b.tracker.end(v.Name) // clear before the arrival is visible
 		b.mu.Lock()
 		b.inflight--
 		b.arrived = append(b.arrived, sim.Arrival{Name: v.Name, Decision: d})

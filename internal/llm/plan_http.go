@@ -32,7 +32,7 @@ const (
 func (c *HTTPClient) Plan(v sim.VillagerView) (sim.Plan, error) {
 	content, err := c.chat(planSystemPrompt(),
 		userPrompt(v)+"\nPlan your day: reply with the JSON goal and 3 to 6 steps.",
-		PlanMaxTokens)
+		PlanMaxTokens, false)
 	if err != nil {
 		return sim.Plan{}, err
 	}
