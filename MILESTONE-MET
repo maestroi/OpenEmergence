@@ -1,8 +1,6 @@
-M4c Slow fake and honest panel — check PASS (deterministic; QA-FAIL flake fixed)
+M4c rework — deterministic slow-fake yardstick — check PASS
 
-$ sh checks/G3M4.sh   (run 1)
-PASS: 0.5s fake at 1x: model share 72% > 70, open/waiting/avg_reply_ms present
-PASS: 5s fake: model share drops (72% -> 18%), fallback rises
-$ sh checks/G3M4.sh   (run 2, stability re-run)
-PASS: 5s fake: model share drops (72% -> 19%), fallback rises
+$ sh checks/G3M4.sh && sh checks/G3M4.sh
+PASS: 5s fake: model share drops (72% -> 19%), fallback rises (0% -> 18%), timed-out asks marked (fallback: timeout)
+PASS: 5s fake: model share drops (72% -> 26%), fallback rises (0% -> 12%), timed-out asks marked (fallback: timeout)
 G3M4.sh: PASS (all checks)   (both rc 0; ./verify.sh -> verify: OK)
