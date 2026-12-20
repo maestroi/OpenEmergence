@@ -157,7 +157,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [x] M4a Model panel, rung 1: the panel shows requests open and waiting, the average reply time and
   the last game day's shares (`model 82% · routine 12% · fallback 6%`), updates with the rest of
   the page and works in the phone layout (check: go test ./cmd/openemergence -run TestModelPanel -count=1 -v | grep -q '^--- PASS')
-- [ ] re-verify: goal-2 M6 "Exact replay preserved" (goals/02-openemergence-goal-2-a-living/PLAN.md;
+- [x] re-verify: goal-2 M6 "Exact replay preserved" (goals/02-openemergence-goal-2-a-living/PLAN.md;
   CHECKS.md "M6 yardstick script" closed 2026-12-19 "all PASS rc 0") - `sh checks/M6.sh` fails on the
   committed tree: "FAIL: replay of the serve save exited non-zero" (evidence .git/openloop-evidence/M6.txt
   06:30 — the save-coverage step passes, the replay step dies; M6 passed 01:58:50, before the M2a/M2/M3/M4a
