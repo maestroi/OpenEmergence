@@ -30,7 +30,11 @@ m.json` exits 0 with plan-step actions counted.
   consumes: `tick N differs`). The earlier "sleep guard" broke parity the
   same way; replaced by `[sleep,sleep,sleep]` night plans. Instant steps
   (eat/gather/plant/harvest) still chain; move_to/sleep/talk/give end the
-  ask for a live brain.
+  ask for a live brain. Since the M6 re-verify (2026-12-20) the save also
+  records every landed plan arrival (`plans[]`, invalid ones too) and
+  `replayBrain` re-runs the engine's arrival handler from it — without it an
+  invalid plan ask's pending decision slot diverged at tick 2 (routine slept
+  the replay's villager; [[Save and load]] § Replay).
 - **Stub.Plan** (`internal/llm/plan.go`; M1b-2 moved stub `decide()`'s talk
   on a meeting above the local bush/field work so friends form): mirrors
   `decide()`'s priority as the head step — eat, sleep (night head =

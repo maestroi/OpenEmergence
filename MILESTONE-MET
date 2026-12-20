@@ -1,10 +1,7 @@
-M4a Model panel, rung 1 — check passed:
-$ go test ./cmd/openemergence -run TestModelPanel -count=1 -v | grep -q '^--- PASS'
-=== RUN   TestModelPanel
---- PASS: TestModelPanel (1.20s)
-    --- PASS: TestModelPanel/requests_open_and_waiting_are_honest_at_the_slot_gate (0.11s)
-    --- PASS: TestModelPanel/page_shows_shares_and_live_counts,_updates_on_poll_at_390x844 (1.09s)
-PASS
-ok  	openemergence/cmd/openemergence	1.201s
-$ ./verify.sh
-verify: OK
+re-verify goal-2 M6 "Exact replay preserved" — check passed:
+$ sh checks/M6.sh
+PASS: save covers memories, relations, decision sources, per-tick hashes
+PASS: replay: 'replay ok', hash matches the save, no model call during replay
+PASS: serve --load continues the saved world (tick >= 95)
+PASS: tampered save: 'tick N differs', exit 1
+M6.sh: PASS (all checks)   (rc 0)
