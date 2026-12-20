@@ -72,8 +72,8 @@
   `tools/oe-probe`, page geometry via playwright-core (390×844), fake python
   OpenAI servers only (ports 8961-8969, 8981-8992). Each pins GOAL/ACCEPTANCE
   reference values (≤80 asks/game day, `/props` total_slots 8 cap, max_tokens
-  300/600, share thresholds 70%/90% (the 90% in G3M6's slow-fake leg is
-  **ruled out** unreachable — measured ceiling ~51%, see [[Auto pace]]),
+  300/600, share thresholds 70%/45% (G3M6's slow-fake leg recalibrated from
+  90% — >90 unreachable, ceiling 88.9%, plateau 47-51%, see [[Auto pace]]),
   3 game days, <1 MB autosaves,
   `window.__nameBoxes` non-overlap), never this program's own output; unit
   gates use the literal-name `^--- PASS` pattern (TestPlanSteps,

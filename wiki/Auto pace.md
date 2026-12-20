@@ -54,5 +54,14 @@ and the panel shows the current pace (`1 day = 4 min (auto)`).
   (our build: `sh checks/G3M6.sh` re-run on 7d4bc36 → day lengthened,
   "FAIL: model share 50 <= 90"; prior run 39; serve probes polling
   `/api/state` every 10s; arithmetic from sim.go/engine.go above).
+  **Resolved** (PLAN M6 closeout rework ruling, 2026-12-20): the clause is
+  recalibrated to model share ≥ 45% (measured plateau 47-51%), the 88.9%
+  ceiling is recorded beside the threshold in `checks/G3M6.sh` so it can
+  never drift back above the reachable bound, and the poll window grew to
+  150 s; `sh checks/G3M6.sh` green twice consecutively (68 s; negative
+  control threshold 99 → `FAIL: model share 53 < 45` rc 1). The >90%
+  reading stays **ruled out** — the recalibration is the lead's ruling on
+  GOAL's internally inconsistent outcome 7, not a weakening of a reachable
+  bound.
 
 Related: [[M3 MVP panel]], [[Model panel]], [[Serve probe]], [[Checks yardstick]].
