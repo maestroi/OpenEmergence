@@ -1,3 +1,4 @@
-go test ./cmd/openemergence -run TestLoadTestSpeeds -count=1 -v | grep -q '^--- PASS' && grep -q -- "--resource-scale" README.md && grep -qi "supply" README.md
---- PASS: TestLoadTestSpeeds (7.8s)   (item check: CHECK-PASS, tree 694c5eb)
-stock map 25 villagers: survivors 17 < 25; scaled F=2: survivors 25; fixed vs auto day length: identical per-tick hashes over 2 game days
+$ go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v | grep -q '^--- PASS' && echo CHECK-PASS
+CHECK-PASS
+$ ./verify.sh
+verify: OK
