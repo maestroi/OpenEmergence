@@ -174,7 +174,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [x] M1 Headless stub planning — completes M1: `run --seed 1 --ticks 10000` ends with all 10 alive,
   most daytime actions are plan steps or routines, the ask rules and routine rules are pinned by sim
   unit tests that pass with no model anywhere (check: sh checks/G3M1.sh)
-- [ ] M2a MVP, rung 1 — plans reach the page: `/api/state` carries each villager's plan
+- [x] M2a MVP, rung 1 — plans reach the page: `/api/state` carries each villager's plan
   (`goal`/`steps`/`current`), the feed shows `Mira plans: stock up berries for Ana (model)` each
   morning and marks routine actions `(routine)`, the selected villager's panel shows today's plan
   with the current step marked, and with no model the model panel says `stub` (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && go test ./cmd/openemergence -run TestPlanSurface -count=1 -v | grep -q '^--- PASS')
