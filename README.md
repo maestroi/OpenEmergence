@@ -84,7 +84,7 @@ holds every decision.
 
 While the model thinks, the world keeps running: requests go out in the
 background, at most `--llm-parallel N` at once (default 2), each bounded by
-`--llm-timeout D` (default 30s, e.g. `--llm-timeout 10s`). Waiting villagers
+`--llm-timeout D` (default 10s, e.g. `--llm-timeout 30s`). Waiting villagers
 keep their current action; each reply is applied at the tick it arrives:
 
     ./openemergence serve --llm http://localhost:8081/v1 --model my-model \

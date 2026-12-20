@@ -19,6 +19,15 @@ import (
 	"openemergence/internal/sim"
 )
 
+// llmTimeoutDefault is the --llm-timeout default on serve and run: a reply
+// (including the wait for a free slot) that has not arrived by then counts
+// as failed — the feed says `(fallback: timeout)`. M4c (GOAL outcome 5):
+// with 2 slots and one ask in flight per villager the gate queue caps at
+// 10, so a 30 s default could never fire against the 5 s fake and the
+// fallback share could never rise; 10 s sits above the 0.5 s fake's worst
+// gate wait (~3 s at 2 slots) and below the 5 s fake's (~15-22 s).
+const llmTimeoutDefault = 10 * time.Second
+
 func main() {
 	if len(os.Args) < 2 {
 		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
@@ -85,7 +94,7 @@ func run(args []string) int {
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")
 	parallel := fs.Int("llm-parallel", 2, "how many model requests may be open at once (GOAL outcome 5)")
-	timeout := fs.Duration("llm-timeout", 30*time.Second, "model request timeout; a timed-out reply counts as failed")
+	timeout := fs.Duration("llm-timeout", llmTimeoutDefault, "model request timeout; a timed-out reply counts as failed")
 	think := fs.String("llm-think", "off", "model thinking: off (default, enables no reasoning) or on")
 	maxTokens := fs.Int("llm-max-tokens", 0, "max_tokens per model request: a decision uses N, a day plan 2N (default 300 / 600)")
 	metricsPath := fs.String("metrics", "", "write per-day metrics JSON to FILE")
@@ -167,7 +176,7 @@ func serve(args []string) int {
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")
 	parallel := fs.Int("llm-parallel", 0, "how many model requests may be open at once (GOAL outcome 5); 0 asks the server's /props")
-	timeout := fs.Duration("llm-timeout", 30*time.Second, "model request timeout; a timed-out reply counts as failed")
+	timeout := fs.Duration("llm-timeout", llmTimeoutDefault, "model request timeout; a timed-out reply counts as failed")
 	think := fs.String("llm-think", "off", "model thinking: off (default, enables no reasoning) or on")
 	maxTokens := fs.Int("llm-max-tokens", 0, "max_tokens per model request: a decision uses N, a day plan 2N (default 300 / 600)")
 	fs.Parse(args)
