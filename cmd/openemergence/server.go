@@ -425,9 +425,11 @@ type bushJSON struct {
 }
 
 type fieldJSON struct {
-	X    int  `json:"x"`
-	Y    int  `json:"y"`
-	Ripe bool `json:"ripe"`
+	Planted bool `json:"planted"`
+	Growing bool `json:"growing"`
+	X       int  `json:"x"`
+	Y       int  `json:"y"`
+	Ripe    bool `json:"ripe"`
 }
 
 type stateJSON struct {
@@ -481,7 +483,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		st.Bushes = append(st.Bushes, bushJSON{X: b.X, Y: b.Y, Berries: b.Berries})
 	}
 	for _, f := range w.Field() { // the 16 farm field tiles (GOAL.md L25)
-		st.Field = append(st.Field, fieldJSON{X: f.X, Y: f.Y, Ripe: f.Ripe()})
+		st.Field = append(st.Field, fieldJSON{X: f.X, Y: f.Y, Planted: f.Planted, Growing: f.Planted && f.Growth >= sim.CropRipeTicks/3 && !f.Ripe(), Ripe: f.Ripe()})
 	}
 	shares := w.ModelShares()
 	st.Model = modelJSON{

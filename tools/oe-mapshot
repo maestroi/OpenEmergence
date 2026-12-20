@@ -124,6 +124,8 @@ class PixiGraphics extends PixiObj {
   endFill() { return this; }
   rect(x, y, w, h) { this._shapes.push(['r', x, y, w, h]); rects[this.color] = (rects[this.color] || 0) + 1; return this; }
   ellipse() { return this; }
+  roundRect() { return this; }
+  stroke() { return this; }
   fill() { return this; }
   circle(cx, cy, r) { this._shapes.push(['c', cx, cy, r]); arcs[this.color] = (arcs[this.color] || 0) + 1; return this; }
 }

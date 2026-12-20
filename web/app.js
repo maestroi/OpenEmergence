@@ -98,10 +98,10 @@ function renderModel(s) {
 }
 
 // M5 (GOAL outcome 6): deaths stay listed in the panel — "Ana died:
-// starved (tick 261)", oldest first. Blank while nobody died.
+// starved (Day 1 19:30)", oldest first. Blank while nobody died.
 function renderDeaths(s) {
   const ds = s.deaths || [];
-  deathsEl.textContent = ds.map(d => d.name + ' died: ' + d.cause + ' (tick ' + d.tick + ')').join('\n');
+  deathsEl.textContent = ds.map(d => d.name + ' died: ' + d.cause + ' (' + gameTime(d.tick,s.day) + ')').join('\n');
 }
 
 // M4 (GOAL.md L8): hunger/energy/health as bars — 10 cells, filled =
@@ -112,9 +112,53 @@ function needBar(value) {
   return '█'.repeat(n) + '░'.repeat(10 - n) + ' ' + (value || 0);
 }
 
+// The server clock advances ten game minutes per tick, starting on day 0.
+function gameTime(tick, day) {
+  const date = Math.floor(tick/144);
+  const hh = String(Math.floor(tick/6)%24).padStart(2,'0');
+  return (date===day ? '' : 'Day '+date+' ') + hh + ':' + (tick%6) + '0';
+}
+
+function describe(action, target, s, v) {
+  if (action !== 'move_to') return action + (target ? ' '+target : '');
+  if (!target) return 'walking';
+  const point = /^(?:bush )?(\d+),\s*(\d+)$/.exec(target);
+  if (!point) return 'walk to ' + (target==='field' ? 'the field' : target);
+  const x = Number(point[1]), y = Number(point[2]);
+  const here = p => p.x===x && p.y===y;
+  // Gathering targets often name the walkable tile beside the bush.
+  const adjacent = p => Math.abs(p.x-x)+Math.abs(p.y-y)===1;
+  const place = s.field?.some(here) ? 'the field' :
+    s.bushes?.some(p => here(p) || adjacent(p)) ? 'the berry bushes' :
+    s.field?.some(adjacent) ? 'the field' : s.villagers.find(here)?.name;
+
+  const dx=x-v.x, dy=y-v.y;
+  const direction = Math.abs(dx)>Math.abs(dy) ? (dx<0?'west':'east') : (dy<0?'north':'south');
+  if (!place) return dx || dy ? 'walk '+direction+' to ('+x+', '+y+')' : 'arrive at ('+x+', '+y+')';
+  return 'walk to ' + place + (dx || dy ? ' ('+direction+')' : '');
+}
+
+// Newest occurrence sets the time and position. Never collapse across days.
+function groupedHistory(items, day, format) {
+  const groups = new Map();
+  for (const item of items) {
+    const text = format(item), date = Math.floor(item.tick/144);
+    const key = date + ':' + text;
+    if (!groups.has(key)) groups.set(key,{tick:item.tick,text,date,count:0});
+    groups.get(key).count++;
+  }
+  return [...groups.values()].map(({tick,text,date,count}) =>
+    gameTime(tick,day)+' '+text+(count>1 ? ' ×'+count+(date===day?' today':'') : ''));
+}
+
 function renderSel(s) {
   const v = (s.villagers || []).find(x => x.id === selected);
-  if (!v) { selEl.textContent = ''; return; }
+  if (!v) {
+    selEl.textContent = '';
+    if (following) follow(false);
+    byId('follow').hidden = true;
+    return;
+  }
 
   const portrait = element('span', '', 'portrait');
   const p = art.people;
@@ -128,13 +172,18 @@ function renderSel(s) {
   const title = element('div', '', 'title');
   title.appendChild(portrait);
   const identity = element('div', v.name, '');
-  const action = v.thinking ? 'thinking…' : v.action === 'move_to' ? 'walking' : v.action;
-  identity.appendChild(element('span', action + ' · carry ' + v.carry, 'action'));
+  const latest = v.last?.at(-1);
+  const action = describe(v.action || 'idle', v.action==='move_to' && latest?.action===v.action ? latest.target : '', s, v);
+  identity.appendChild(element('span', 'Now · ' + action + (v.thinking ? ' · thinking…' : ''), 'action'));
+  const step = v.plan?.steps?.[v.plan.current];
+  if (step) identity.appendChild(element('span', 'Plan step ' + (v.plan.current+1) + ' · ' +
+    describe(step.action,step.target,s,v), 'action'));
+  identity.appendChild(element('span', 'Food · carry ' + v.carry, 'action'));
   title.appendChild(identity);
   const nodes = [title];
-  for (const label of ['Hunger','Energy','Health']) {
+  for (const label of ['Fullness','Energy','Health']) {
     const row = element('div', label + ' ', 'need');
-    row.appendChild(element('span', needBar(v[label.toLowerCase()]), 'bar'));
+    row.appendChild(element('span', needBar(label==='Fullness' ? 100-v.hunger : v[label.toLowerCase()]), 'bar'));
     nodes.push(row);
   }
   const heading = text => nodes.push(element('div', text, 'heading'));
@@ -143,17 +192,15 @@ function renderSel(s) {
     heading('Plan: ' + v.plan.goal);
     (v.plan.steps || []).forEach((st,i) => {
       const mark = i === v.plan.current ? '> ' : '  ';
-      entry(mark + (i+1) + '. ' + st.action + (st.target ? ' ' + st.target : '') +
+      entry(mark + (i+1) + '. ' + describe(st.action,st.target,s,v) +
         (st.why ? ' — ' + st.why : ''));
     });
   }
   if (v.last?.length) heading('Recent activity');
-  for (const d of (v.last || []).slice(-10).reverse()) {
-    const activity = d.action === 'move_to' ? 'walking' : d.action;
-    entry('t' + d.tick + '  ' + activity + (d.reason ? ' · ' + d.reason : ''));
-  }
+  groupedHistory((v.last || []).slice(-10).reverse(), s.day, d =>
+    describe(d.action,d.action==='move_to' ? d.target : '',s,v) + (d.reason ? ' · ' + d.reason : '')).forEach(entry);
   if (v.memories?.length) heading('Memories');
-  for (const m of v.memories || []) entry('t' + m.tick + ' ' + m.text);
+  groupedHistory(v.memories || [],s.day,m => m.text).forEach(entry);
   if (v.relations?.length) heading('Relationships');
   for (const r of v.relations || []) {
     entry(r.kind + ' ' + r.name + ' ' + (r.score >= 0 ? '+' : '') + r.score);
@@ -189,9 +236,10 @@ document.getElementById('save').addEventListener('click', () => {
 const RAIN_COLOR = '#85c1e9', RAIN_DROPS = 96;
 const MAP_PX = N * TILE;
 const views = new Map();
+let overlay;
 let state, mapG, groundG, villagersL, rainG, night, fieldL;
 let landscape, harvest;
-const ripples = [];
+const ripples = [], landmarks = [];
 // The viewport is in CSS pixels. The camera focus stays in world pixels
 // across drawer changes and resizes, even when an axis is temporarily clamped.
 let zoom = document.documentElement.clientWidth < 700 ? 1 : 2;
@@ -218,14 +266,21 @@ function layoutMap() {
   positionCamera();
   // Refresh Pixi's hit-test transforms before the next pointer event.
   app.render();
-  byId('level').textContent = Math.round(mapScale * 100) + '%';
+
   byId('fit').setAttribute('aria-pressed', String(!zoom));
 }
 window.addEventListener('resize', layoutMap);
-let drag;
+let drag, following = false;
+function follow(enabled) {
+  following = enabled;
+  byId('follow').textContent = enabled ? 'Stop following' : 'Follow';
+  byId('follow').setAttribute('aria-pressed', String(enabled));
+}
+byId('follow').addEventListener('click', () => follow(!following));
 function cameraControls(canvas) {
   function change(z, x = width/2, y = height/2) {
     z = Math.max(0, Math.min(4, z));
+    follow(false);
     if (zoom === z) return;
     const focus = (pos, size, offset) => (pos-offset)/mapScale + (size/2-pos)/z;
     centerX = z ? focus(x,width,app.stage.x) : MAP_PX/2;
@@ -253,6 +308,7 @@ function cameraControls(canvas) {
     const dx = drag.x - e.clientX, dy = drag.y - e.clientY;
     if (Math.hypot(dx,dy) > 4) drag.moved = true;
     if (!drag.moved) return;
+    if (following) follow(false);
     if (width < MAP_PX*mapScale) centerX = drag.cx + dx/mapScale;
     if (height < MAP_PX*mapScale) centerY = drag.cy + dy/mapScale;
     positionCamera();
@@ -326,6 +382,41 @@ function crossings(tiles) {
   return bridges;
 }
 
+// Look for clear footprints around the generated field. Only decorative
+// paths avoid the footprints. The simulation still sees ordinary grass.
+function village(s, roads, bridges) {
+  const buildings = [], occupied = new Set();
+  if (!s.field?.length) return {buildings, occupied};
+  const bounds = axis => s.field.map(f => f[axis]);
+  const xs = bounds('x'), ys = bounds('y');
+  const west = Math.min(...xs), east = Math.max(...xs);
+  const north = Math.min(...ys), south = Math.max(...ys);
+  const reserved = new Set([...roads, ...bridges.keys(), ...s.field.map(at), ...(s.bushes || []).map(at)]);
+  function cottage(goalX, goalY, frame) {
+    // The target position is the doorstep. Search nearby in expanding rings.
+    for (let r=0; r<=5; r++) for (let dx=-r; dx<=r; dx++) for (let dy=-r; dy<=r; dy++) {
+      if (Math.abs(dx)+Math.abs(dy)!==r) continue;
+      const x=goalX+dx, y=goalY+dy;
+      const plot = [];
+      for (let u=x-2; u<=x+2; u++) for (let v=y-4; v<=y; v++) plot.push(cell(u,v));
+      if (plot.some(i => s.tiles[i]!==0 || occupied.has(i) || reserved.has(i))) continue;
+      const door=cell(x,y);
+      buildings.push({door, frame});
+      for (const i of plot) {
+        reserved.add(i);
+        if (Math.floor(i/N)<y && Math.abs(i%N-x)<2) occupied.add(i);
+      }
+      return;
+    }
+  }
+  const {houses,pantry} = art.cottages;
+  cottage(Math.round((west+east)/2),north-2,pantry);
+  cottage(west-5,north-2,houses[0]);
+  cottage(east+5,north-1,houses[1]);
+  cottage(west-5,south+8,houses[2]);
+  return {buildings, occupied};
+}
+
 function trails(s) {
   const roads = new Set(), bridges = crossings(s.tiles), crops = new Set(s.field?.map(at));
   const open = i => s.tiles[i] === 0 && !crops.has(i);
@@ -333,19 +424,26 @@ function trails(s) {
     if (!open(i)) return;
     if ([1,-1,N,-N,N-1,N+1,-N-1,-N+1].some(d => crops.has(i+d))) roads.add(i);
   });
+  const {buildings,occupied} = village(s,roads,bridges);
   // Flood out from the farm once, then trace the shortest approaches.
   const queue = [...roads], parent = new Map();
   for (let k=0; k<queue.length; k++) {
     const i=queue[k], x=i%N, y=Math.floor(i/N);
     for (const j of [cell(x-1,y),cell(x+1,y),cell(x,y-1),cell(x,y+1)]) {
-      if (!open(j) || roads.has(j) || parent.has(j)) continue;
+      if (!open(j) || occupied.has(j) || roads.has(j) || parent.has(j)) continue;
       parent.set(j,i);
       queue.push(j);
     }
   }
+  function connect(i) {
+    for (let j=i; parent.has(j) && !roads.has(j); j=parent.get(j)) roads.add(j);
+  }
+  for (const house of buildings) connect(house.door);
+  const bushes = new Set((s.bushes || []).map(at).filter(i => parent.has(i)));
+  for (const i of queue.filter(i => bushes.has(i)).slice(0,3)) connect(i);
   for (const [i,frame] of bridges) {
     const step = frame === art.meadow.across ? 1 : N;
-    for (let j=i; parent.has(j); j=parent.get(j)) roads.add(j);
+    connect(i);
     for (const sign of [-1,1]) {
       for (let d=1; d<=3; d++) {
         const j = i+d*step*sign;
@@ -354,7 +452,7 @@ function trails(s) {
       }
     }
   }
-  return {roads,bridges};
+  return {roads,bridges,buildings};
 }
 
 function variation(i) {
@@ -365,13 +463,38 @@ function variation(i) {
 function terrain(s) {
   ripples.length = 0;
   const {meadow,grove,edges,details} = art;
-  const {roads,bridges} = trails(s);
+  const {roads,bridges,buildings} = trails(s);
+  for (const house of landmarks) house.lights.destroy();
+  landmarks.length = 0;
+  for (const {door,frame} of buildings) {
+    const kind = frame===art.cottages.pantry ? 'pantry' : 'house';
+    const house = place(villagersL,art.cottages,frame,px(door),foot(door)-TILE,kind);
+    const lights = new PIXI.Graphics();
+    for (const [x,y] of art.cottages.windows) {
+      lights.ellipse(x,y,10,9).fill({color:0xffb637,alpha:.14});
+      for (const dx of [-3,1]) for (const dy of [-3,1])
+        lights.rect(x+dx,y+dy,3,3).fill(0xffda73);
+    }
+    lights.x = house.x;
+    lights.y = house.y;
+    overlay.addChild(lights);
+    house.lights = lights;
+    landmarks.push(house);
+  }
+  const bushes = new Set(s.bushes?.map(at));
   s.tiles.forEach((t,i) => {
     // Stable visual variation, independent of the world's RNG.
     const n = variation(i);
     const g = meadow.grass;
     place(mapG,meadow,g[n%100 < 6 ? 9+n%2 : n%9],px(i),foot(i),['grass','forest','river'][t]);
-    if (t===1) place(villagersL,grove,grove.trees[n%grove.trees.length],px(i)+n%5-2,foot(i),'tree');
+    if (t===1) {
+      const tree = place(villagersL,grove,grove.trees[n%grove.trees.length],px(i)+n%5-2,foot(i),'tree');
+      // Keep the berry patch visible through the front row of canopies.
+      const x = i%N, y = Math.floor(i/N);
+      const nearBush = row => [-1,0,1].some(dx => bushes.has(cell(x+dx,row)));
+      if (nearBush(y-1)) tree.scale.set(.58,.47);
+      else if (nearBush(y-2)) tree.scale.set(.86,.78);
+    }
   });
   // Shift the transition grid by half a cell. All four neighbouring
   // centres contribute to a single rounded corner, including diagonals.
@@ -408,27 +531,28 @@ function drawMap(s) {
   if (!mapG) return;
   const hour = parseInt(s.time,10);
   byId('time').className = hour>=22 || hour<6 ? 'night' : '';
-  night.alpha = hour>=22 || hour<6 ? .34 : hour===21 || hour===6 ? .15 : 0;
-  const key = JSON.stringify([s.seed,s.tiles,s.field?.map(at)]);
+  night.alpha = hour>=22 || hour<6 ? .56 : hour===21 || hour===6 ? .21 : 0;
+  const key = JSON.stringify([s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at)]);
   if (key !== landscape) {
     landscape = key;
     harvest = null;
     mapG.removeChildren().forEach(o => o.destroy());
-    villagersL.children.slice().filter(o => o.label==='tree').forEach(o => o.destroy());
+    villagersL.children.slice().filter(o => o.label==='tree' || landmarks.includes(o)).forEach(o => o.destroy());
     terrain(s);
   }
-  const status = JSON.stringify([s.field,s.bushes]);
+  const status = JSON.stringify([s.field,s.bushes,s.rain]);
   if (harvest === status) return;
   harvest = status;
   villagersL.children.slice().filter(o => o.label==='berries' || o.label==='bush').forEach(o => o.destroy());
   fieldL.removeChildren().forEach(o => o.destroy());
   for (const f of s.field || []) {
-    const kind = f.ripe ? 'ripe' : 'bare';
-    place(fieldL,art.meadow,art.meadow[kind],px(at(f)),foot(at(f)),kind);
+    const kind = f.ripe ? 'ripe' : f.growing ? 'growing' : f.planted ? 'planted' : 'bare';
+    const patch = place(fieldL,art.crops,art.crops[kind],px(at(f)),foot(at(f)),kind);
+    patch.tint = s.rain ? 0xb9ccef : 0xffe6bc;
   }
   for (const b of s.bushes || []) {
     const kind = b.berries ? 'berries' : 'bush';
-    place(villagersL,art.grove,art.grove[kind],px(at(b)),foot(at(b)),kind);
+    place(villagersL,art.shrubs,art.shrubs[kind],px(at(b)),foot(at(b)),kind);
   }
 }
 
@@ -438,7 +562,9 @@ function drawMap(s) {
 // tapping empty ground (the full-map groundG target) clears the selection.
 function select(id) {
   if (drag?.moved) return;
+  if (id !== selected) follow(false);
   selected = id;
+  byId('follow').hidden = id === null;
   if (id !== null) {
     inspector(true, 'person');
     byId('person').scrollTop = 0;
@@ -454,19 +580,31 @@ function villagerSprite(v) {
   shadow.ellipse(0,-1,7,2).fill({color:0x303443,alpha:.35});
   c.addChild(shadow);
   const body = place(c,p,base+p.down,0,0,'villager');
-  const name = new PIXI.Text({text:v.name, style:{fontFamily:'sans-serif',fontSize:10,
-    fill:'#fff6ce',stroke:{color:'#362639',width:3}}});
-  name.anchor.set(.5,1);
-  name.y = -p.anchor[1];
-  name.visible = false;
-  c.addChild(name);
+  // HUD lives above scenery and night tint. Its local units are CSS pixels.
+  const badge = new PIXI.Container();
+  overlay.addChild(badge);
+  const pill = new PIXI.Graphics();
+  const labelWidth = Math.max(50, v.name.length*9+16);
+  pill.roundRect(-labelWidth/2,-24,labelWidth,24,10).fill(0x162431);
+  badge.addChild(pill);
+  const name = new PIXI.Text({text:v.name, style:{fontFamily:'sans-serif',fontWeight:'bold',
+    fontSize:14,fill:'#fff6ce'}});
+  name.anchor.set(.5,.5);
+  name.y = -12;
+  badge.addChild(name);
+  const icon = place(badge,art.actions,art.actions.idle,0,0,'action');
+  icon.scale.set(1.25,1.25);
+  const marker = new PIXI.Graphics();
+  marker.ellipse(0,-1,10,4).stroke({color:0x302339,width:3});
+  marker.ellipse(0,-1,10,4).stroke({color:0xffe468,width:1.5});
+  overlay.addChild(marker);
   c.eventMode = 'static';
   c.cursor = 'pointer';
   c.hitArea = new PIXI.Rectangle(-TILE/2,-p.anchor[1],TILE,p.anchor[1]);
   c.addEventListener('pointertap', () => select(v.id));
   c.addEventListener('pointerover', () => { c.hovered = true; });
   c.addEventListener('pointerout', () => { c.hovered = false; });
-  return {c,body,name,base,direction:p.down};
+  return {c,body,name,base,badge,pill,marker,icon,labelWidth,direction:p.down};
 }
 
 // Villagers glide between tiles: each poll sets a new target and the frame
@@ -480,6 +618,8 @@ function syncSprites(s) {
   if (!villagersL) return;
   for (const [id,view] of views) {
     if (!s.villagers.some(v => v.id === id)) {
+      view.badge.destroy({children:true});
+      view.marker.destroy();
       view.c.destroy({children:true});
       views.delete(id);
       anim.delete(id);
@@ -493,6 +633,55 @@ function syncSprites(s) {
     views.set(v.id, view);
     villagersL.addChild(view.c);
   });
+}
+
+// Lay out the selected name first, then the hovered name, then action
+// symbols. Crowded symbols yield to names and faces.
+function badges(s) {
+  const occupied = [];
+  const visible = [];
+  for (const v of s.villagers) {
+    const view = views.get(v.id);
+    if (!view) continue;
+    const {badge,marker,c} = view;
+    marker.visible = selected===v.id;
+    marker.x = c.x;
+    marker.y = c.y;
+    badge.visible = false;
+    const x = app.stage.x + c.x*mapScale, y = app.stage.y + c.y*mapScale;
+    if (x<0 || x>width || y<0 || y>height+TILE*mapScale) continue;
+    const priority = marker.visible ? 2 : c.hovered ? 1 : 0;
+    visible.push({v,view,x,y,priority});
+    occupied.push({x,y:y-12*mapScale,w:12*mapScale,h:20*mapScale});
+  }
+  visible.sort((a,b) => b.priority-a.priority);
+  for (const {v,view,x,y,priority} of visible) {
+    const {badge,pill,name,icon,labelWidth} = view;
+    if (!priority && mapScale<.75) continue;
+    const w = priority ? labelWidth+24 : 20, h = priority ? 24 : 20;
+    const cx = Math.round(Math.max(w/2,Math.min(width-w/2,x)));
+    let bottom = Math.round(y-art.people.anchor[1]*mapScale-3);
+    const collides = () => occupied.some(r => Math.abs(r.x-cx)<(r.w+w)/2 &&
+      Math.abs(r.y-bottom+h/2)<(r.h+h)/2);
+    const limit = priority ? 2 : 1;
+    let attempts = 0;
+    while (attempts<limit && collides()) { bottom -= h+2; attempts++; }
+    if (bottom<h || collides()) {
+      if (!priority) continue;
+      bottom = Math.min(height,y+h+6);
+      if (priority===1 && collides()) continue;
+    }
+    occupied.push({x:cx,y:bottom-h/2,w,h});
+    badge.visible = true;
+    badge.scale.set(1/mapScale,1/mapScale);
+    badge.x = (cx-app.stage.x)/mapScale;
+    badge.y = (bottom-app.stage.y)/mapScale;
+    pill.visible = name.visible = !!priority;
+    pill.x = name.x = priority ? 12 : 0;
+    icon.x = priority ? -labelWidth/2 : 0;
+    icon.y = priority ? -2 : 0;
+    icon.texture = art.actions.frames[art.actions[v.action] ?? art.actions.idle];
+  }
 }
 
 function frame(now) {
@@ -513,9 +702,19 @@ function frame(now) {
       const frames = walking ? p.walk : p.idle;
       const phase = walking ? k*frames.length : now/650+v.id*.37;
       view.body.texture = p.frames[view.base+view.direction+frames[Math.floor(phase)%frames.length]];
-      view.name.visible = selected===v.id || view.c.hovered;
-      view.name.scale.set(1/mapScale);
+      if (following && selected===v.id) {
+        centerX = view.c.x;
+        centerY = view.c.y-TILE/2;
+        positionCamera();
+      }
     });
+    badges(state);
+    const actors = [...views.values()];
+    for (const house of landmarks) {
+      house.alpha = actors.some(({c}) =>
+        Math.abs(c.x-house.x)<29 && c.y<house.y && c.y>house.y-52) ? .5 : 1;
+      house.lights.alpha = house.alpha === 1 ? night.alpha*1.6 : 0;
+    }
     const waves = art.details.waves;
     ripples.forEach((sprite,i) => {
       sprite.texture = art.details.frames[waves[Math.floor(now/580+i)%waves.length]];
@@ -577,7 +776,7 @@ app.init({
     mapG = new PIXI.Container();
     fieldL = new PIXI.Container();
     night = new PIXI.Graphics();
-    night.rect(0,0,MAP_PX,MAP_PX).fill(0x282858);
+    night.rect(0,0,MAP_PX,MAP_PX).fill(0x101947);
     groundG = new PIXI.Graphics();
     villagersL = new PIXI.Container();
     villagersL.sortableChildren = true;
@@ -596,6 +795,9 @@ app.init({
     app.stage.addChild(villagersL);
     app.stage.addChild(rainG);
     app.stage.addChild(night);
+    overlay = new PIXI.Container();
+    overlay.eventMode = 'none';
+    app.stage.addChild(overlay);
     cameraControls(app.canvas);
     mapWrap.appendChild(app.canvas);
     layoutMap(); // size the canvas to the map area before the first draw
