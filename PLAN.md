@@ -159,7 +159,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [x] M3a Slots: `serve` with a model URL asks the server's slots at `GET /props` (`total_slots`,
   server root), prints `model server: 8 slots`, and never has more requests open than the server
   has slots (check: go test ./cmd/openemergence -run TestSlotsLine -count=1 -v | grep -q '^--- PASS')
-- [ ] M3b Request fields: every request carries `max_tokens` (300 decision / 600 plan) and
+- [x] M3b Request fields: every request carries `max_tokens` (300 decision / 600 plan) and
   `"chat_template_kwargs": {"enable_thinking": false}` unless `--llm-think on`, servers ignoring
   either still work, an HTTP 503 counts as "no free slot" (not a failed model), and against a fake
   without `/props` the game prints `model server: slot count unknown, using 2` and uses 2 (check:
