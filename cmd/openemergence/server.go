@@ -320,21 +320,33 @@ type stateJSON struct {
 	Bushes    []bushJSON     `json:"bushes"`
 	Field     []fieldJSON    `json:"field"`
 	Villagers []villagerJSON `json:"villagers"`
+	Deaths    []deathJSON    `json:"deaths"` // M5 (GOAL outcome 6): deaths stay listed; empty while nobody died
 	Feed      []string       `json:"feed"`
 	Model     modelJSON      `json:"model"` // M2a: the model panel's state
+}
+
+// deathJSON is one listed death (M5, GOAL outcome 6).
+type deathJSON struct {
+	Name  string `json:"name"`
+	Tick  int    `json:"tick"`
+	Cause string `json:"cause"`
 }
 
 func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	tick := w.CurrentTick()
 	minutes := (tick % sim.DayTicks) * 10
 	st := stateJSON{
-		Seed:  w.Seed(),
-		Tick:  tick,
-		Day:   tick / sim.DayTicks,
-		Time:  fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
-		Rain:  w.IsRaining(), // GOAL.md L9: the page shows when it rains
-		Tiles: w.Tiles(),
-		Feed:  []string{},
+		Seed:   w.Seed(),
+		Tick:   tick,
+		Day:    tick / sim.DayTicks,
+		Time:   fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
+		Rain:   w.IsRaining(), // GOAL.md L9: the page shows when it rains
+		Tiles:  w.Tiles(),
+		Feed:   []string{},
+		Deaths: []deathJSON{}, // M5: the deaths[] list is always there, empty while nobody died
+	}
+	for _, d := range w.Deaths() { // M5 (GOAL outcome 6): deaths stay listed
+		st.Deaths = append(st.Deaths, deathJSON{Name: d.Name, Tick: d.Tick, Cause: d.Cause})
 	}
 	for _, b := range w.Bushes() {
 		st.Bushes = append(st.Bushes, bushJSON{X: b.X, Y: b.Y, Berries: b.Berries})
@@ -385,6 +397,11 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		// "Day plan"): a plan ask prints `Mira plans: <goal> (mark)`.
 		if e.Action == "plans" {
 			st.Feed = append(st.Feed, fmt.Sprintf("%s plans: %s%s", e.Villager, e.Reason, llm.SourceMark(e.Source, e.Reason)))
+			continue
+		}
+		if e.Action == "died" {
+			// M5 (GOAL outcome 6): the feed says "Ana died: starved".
+			st.Feed = append(st.Feed, fmt.Sprintf("%s died: %s", e.Villager, e.Reason))
 			continue
 		}
 		st.Feed = append(st.Feed, fmt.Sprintf("%s: %s (%s)%s", e.Villager, e.Action, e.Reason, llm.SourceMark(e.Source, e.Reason)))

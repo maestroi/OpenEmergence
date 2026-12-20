@@ -114,6 +114,17 @@ func (w *World) Tick() []Event {
 			v.Dead = true
 			v.Action = "grave"
 			v.path = nil
+			// M5 (GOAL outcome 6): a death stays listed — the record goes
+			// into /api/state's deaths[] (the panel's death list) and the
+			// feed says "Ana died: starved".
+			cause := "exhausted"
+			if v.Hunger > HealthHungerAt {
+				cause = "starved"
+			}
+			w.deaths = append(w.deaths, Death{Name: v.Name, Tick: w.tick, Cause: cause})
+			de := Event{Tick: w.tick, Villager: v.Name, Action: "died", Reason: cause}
+			w.pushFeed(de)
+			events = append(events, de)
 			// M4a: a death it saw — every living villager next to the dead
 			// one remembers it.
 			for j := range w.villagers {
@@ -658,6 +669,23 @@ func (w *World) execute(i int, d Decision) bool {
 	case "gather":
 		bi := w.adjacentBush(i)
 		if bi < 0 {
+			// M5 (GOAL outcome 6): a careless model says gather without a
+			// usable target — routine eating does not depend on the model,
+			// but it needs food, and food only comes from gathering, so the
+			// game fulfils the intent: walk to the nearest tile beside a
+			// bush holding berries (the next gather ask picks them up).
+			// The stub keeps goal-2's refusal — its empty-bush probe is
+			// outcome 4's comparison.
+			if d.Target == "" && d.Source == "model" {
+				if x, y := w.nearestGatherTileFor(i); x >= 0 {
+					if path := w.pathTo(v.X, v.Y, x, y); len(path) > 0 {
+						v.path = path
+						v.Action = "move_to"
+						v.Sleeping = false
+						return true
+					}
+				}
+			}
 			w.noteEmptyBush(i) // M4a: the bush it reached for is empty
 			v.Action = "idle"
 			return false

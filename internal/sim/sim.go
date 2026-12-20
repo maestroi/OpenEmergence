@@ -192,6 +192,15 @@ type Villager struct {
 // Bush is one berry bush on the map (GOAL.md L25).
 type Bush struct{ X, Y, Berries int }
 
+// Death is a villager that died (M5, GOAL outcome 6): the name, the tick
+// and the cause ("starved" above hunger 90, "exhausted" below energy 10).
+// Deaths stay listed — /api/state carries them in deaths[].
+type Death struct {
+	Name  string
+	Tick  int
+	Cause string
+}
+
 // FieldTile is one of the 16 farm field tiles (GOAL.md L25): bare until a
 // villager plants it, then it grows one tick per tick — twice as fast while
 // it rains — and ripens at CropRipeTicks.
@@ -244,6 +253,7 @@ type World struct {
 	rng           *rand.Rand
 	brain         Brain
 	feed          []Event
+	deaths        []Death        // M5 (GOAL outcome 6): every villager that died, in order
 	decisions     []SaveDecision // every decision with its tick (GOAL.md L32)
 	planLog       []SavePlan     // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
 	godLog        []SaveGod      // every god action with its tick (GOAL.md L32)
@@ -450,6 +460,14 @@ func (w *World) fieldAt(x, y int) int {
 func (w *World) Feed() []Event {
 	out := make([]Event, len(w.feed))
 	copy(out, w.feed)
+	return out
+}
+
+// Deaths lists every villager that died, oldest first (M5, GOAL outcome 6:
+// deaths stay listed in the panel). Unlike the feed it is never trimmed.
+func (w *World) Deaths() []Death {
+	out := make([]Death, len(w.deaths))
+	copy(out, w.deaths)
 	return out
 }
 

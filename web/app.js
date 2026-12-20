@@ -11,6 +11,7 @@ const speedSel = document.getElementById('speed');
 const feedEl = document.getElementById('feed');
 const selEl = document.getElementById('sel');
 const modelEl = document.getElementById('model');
+const deathsEl = document.getElementById('deaths');
 const savedEl = document.getElementById('saved');
 let selected = null; // selected villager id, kept across polls
 let paused = false;
@@ -29,6 +30,13 @@ function renderModel(s) {
   modelEl.textContent = 'model ' + (sh.model || 0) + '% · routine ' + (sh.routine || 0) +
     '% · fallback ' + (sh.fallback || 0) + '% · open ' + (m.open || 0) +
     ' · waiting ' + (m.waiting || 0) + ' · ' + Math.round(m.avg_reply_ms || 0) + ' ms';
+}
+
+// M5 (GOAL outcome 6): deaths stay listed in the panel — "Ana died:
+// starved (tick 261)", oldest first. Blank while nobody died.
+function renderDeaths(s) {
+  const ds = s.deaths || [];
+  deathsEl.textContent = ds.map(d => d.name + ' died: ' + d.cause + ' (tick ' + d.tick + ')').join('\n');
 }
 
 // M4 (GOAL.md L8): hunger/energy/health as bars — 10 cells, filled =
@@ -263,6 +271,7 @@ function poll() {
     clock.textContent = 'Day ' + s.day + ' — ' + s.time; // GOAL.md L7: day + time of day
     renderFeed(s); // GOAL.md L7: event feed of latest decisions with reasons
     renderModel(s); // M2a: the model panel (stub or the day's shares)
+    renderDeaths(s); // M5: deaths stay listed in the panel
     renderSel(s);  // selection follows the villager across polls
     drawMap(s);    // paint the static tile layer
     syncSprites(s); // one PIXI.Container sprite per villager
