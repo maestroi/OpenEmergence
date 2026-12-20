@@ -157,9 +157,13 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [x] M4a Model panel, rung 1: the panel shows requests open and waiting, the average reply time and
   the last game day's shares (`model 82% · routine 12% · fallback 6%`), updates with the rest of
   the page and works in the phone layout (check: go test ./cmd/openemergence -run TestModelPanel -count=1 -v | grep -q '^--- PASS')
-- [ ] M4 Honest model panel — completes M4: with the fake at 0.5 s/reply the model share is above
-  70% at 1×; slowed to 5 s the model share drops and the fallback share rises; the panel tells the
-  truth a person can read (check: sh checks/G3M4.sh)
+- [ ] M4b Model-first ask cadence: when the day plan is unusable or a step is finished the game
+  asks the model for the next action instead of letting routine rules fill the day, so against the
+  0.5 s fake at 1× the panel's model share is above 70% and the feed marks those acts `(model)`
+  (check: go test ./cmd/openemergence -run TestFastFakeShare -count=1 -v | grep -q '^--- PASS')
+- [ ] M4c Slow fake and honest panel: against the 5 s fake at 1× the panel's model share drops from
+  the fast run and the fallback share rises, timed-out asks are marked `(fallback: timeout)`, and
+  the whole M4 yardstick passes at 390×844 (check: sh checks/G3M4.sh)
 - [ ] [ux] Model steering as a person (after the M3–M4 group): a tester, blind to the author's
   notes, runs `serve` against an OpenAI-compatible server (their choice of fake or small real
   model), watches the model panel live — requests open and waiting, average reply time, shares
