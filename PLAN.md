@@ -157,6 +157,14 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [x] M4a Model panel, rung 1: the panel shows requests open and waiting, the average reply time and
   the last game day's shares (`model 82% · routine 12% · fallback 6%`), updates with the rest of
   the page and works in the phone layout (check: go test ./cmd/openemergence -run TestModelPanel -count=1 -v | grep -q '^--- PASS')
+- [ ] re-verify: goal-2 M6 "Exact replay preserved" (goals/02-openemergence-goal-2-a-living/PLAN.md;
+  CHECKS.md "M6 yardstick script" closed 2026-12-19 "all PASS rc 0") - `sh checks/M6.sh` fails on the
+  committed tree: "FAIL: replay of the serve save exited non-zero" (evidence .git/openloop-evidence/M6.txt
+  06:30 — the save-coverage step passes, the replay step dies; M6 passed 01:58:50, before the M2a/M2/M3/M4a
+  plan-save changes) — restore replay parity for serve saves under goal-3's plan asks: the replayBrain
+  withholding machinery (wiki [[Save and load]] § Replay) predates plan asks, and a finished plan must not
+  chain inside one ask or replay breaks (wiki [[Stub day plans]]); goal-2's yardsticks are goal 3's floor
+  (ACCEPTANCE), so this gates the M4b work below (check: sh checks/M6.sh)
 - [ ] M4b-1 Finished step asks the model without crashing: when a model-backed villager finishes
   its day plan, `internal/sim/engine.go` clears the plan and asks the model for the next action
   instead of panicking on `v.plan.Source` or letting routine rules fill the day, and the feed
