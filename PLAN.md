@@ -164,7 +164,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   either still work, an HTTP 503 counts as "no free slot" (not a failed model), and against a fake
   without `/props` the game prints `model server: slot count unknown, using 2` and uses 2 (check:
   go test ./internal/llm -run TestRequestFields -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run TestNoPropsSlots -count=1 -v | grep -q '^--- PASS')
-- [ ] M3 Slots and request fields — completes M3: at 4× speed against the 0.5 s fake most decisions
+- [x] M3 Slots and request fields — completes M3: at 4× speed against the 0.5 s fake most decisions
   and plans come from the model, the fake never sees more than 8 requests at once, and the
   startup line, fields, no-`/props` default and 503 rule all hold together (check: sh checks/G3M3.sh)
 - [ ] M4a Model panel, rung 1: the panel shows requests open and waiting, the average reply time and
