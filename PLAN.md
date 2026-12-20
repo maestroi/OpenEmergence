@@ -170,7 +170,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   yardstick passes, with the share assertions free of wall-clock sampling at tick 150 (bounded
   polling across completed days / controlled fake latency — no multi-run flakiness)
   (check: sh checks/G3M4.sh && sh checks/G3M4.sh)
-- [ ] [ux] Model steering as a person (after the M3–M4 group): a tester, blind to the author's
+- [x] [ux] Model steering as a person (after the M3–M4 group): a tester, blind to the author's
   notes, runs `serve` against an OpenAI-compatible server (their choice of fake or small real
   model), watches the model panel live — requests open and waiting, average reply time, shares
   moving across the day — the feed's `(model)` marks, `thinking…` in the villager panel, the pace
