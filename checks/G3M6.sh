@@ -39,6 +39,23 @@ for port in "$PORT" "$SPORT" "$SLOW"; do
 	fi
 done
 
+# Playwright lives in prunable /tmp (LESSONS): resolve from known locations,
+# restore from the local npm cache when missing (--offline, no web); Chrome
+# under ~/.cache must exist. Same pattern as checks/G3M4.sh.
+PWDIR=""
+for d in /tmp/opencode/uitest/node_modules /tmp/opencode/node_modules; do
+	[ -d "$d/playwright-core" ] && { PWDIR="$d"; break; }
+done
+if [ -z "$PWDIR" ] && command -v npm >/dev/null 2>&1; then
+	npm install --prefix /tmp/opencode/uitest --offline --no-audit --no-fund \
+		playwright-core >/dev/null 2>&1 || true
+	[ -d /tmp/opencode/uitest/node_modules/playwright-core ] && \
+		PWDIR=/tmp/opencode/uitest/node_modules
+fi
+CHROME=/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome
+[ -n "$PWDIR" ] || die "playwright-core not found and offline npm install failed"
+[ -x "$CHROME" ] || die "chrome missing at $CHROME"
+
 cat >/tmp/opencode/g3-m6-fake.py <<'PY'
 import json, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -75,7 +92,7 @@ printf '%s' "$st" | jq -e '.pace.mode == "auto" and .pace.day_seconds == 72' >/d
 SH
 
 cat >/tmp/opencode/g3-m6-page.js <<'JS'
-const {chromium} = require('/tmp/opencode/uitest/node_modules/playwright-core');
+const {chromium} = require(process.env.OE_PWDIR);
 (async () => {
   const b = await chromium.launch({executablePath: '/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome', args: ['--no-sandbox']});
   const p = await b.newPage({viewport: {width: 390, height: 844}});
@@ -94,7 +111,7 @@ const {chromium} = require('/tmp/opencode/uitest/node_modules/playwright-core');
   if (!ok || !scroll) { console.error('FAIL: auto pace control/panel unreadable at 390x844 (auto: ' + ok + ', no h-scroll: ' + scroll + ')'); process.exit(1); }
 })().catch(e => { console.error('FAIL: ' + e.message); process.exit(1); });
 JS
-printf '%s\n' "node /tmp/opencode/g3-m6-page.js" >/tmp/opencode/g3-m6-page.sh
+printf '%s\n' "OE_PWDIR='$PWDIR/playwright-core' node /tmp/opencode/g3-m6-page.js" >/tmp/opencode/g3-m6-page.sh
 
 cat >/tmp/opencode/g3-m6-assert-slow.sh <<'SH'
 set -u
