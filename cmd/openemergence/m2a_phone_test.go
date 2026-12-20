@@ -10,13 +10,7 @@ import (
 	"openemergence/internal/sim"
 )
 
-// TestM2APhoneLayoutStructure: GOAL.md "How a person uses it" — on a page
-// narrower than 700 CSS pixels the map fills the width at top, the controls
-// (Pause/Play, speed, Rain, Save) sit in one row under it, then the selected
-// villager, then the event feed; no zooming or sideways scrolling; every
-// button at least 44 CSS pixels tall; the page carries a viewport meta
-// (width=device-width, initial-scale=1). Reference data: GOAL.md (this
-// project's spec), pinned as exact strings below.
+// The phone toolbar sits above the map and the inspector opens below it.
 func TestM2APhoneLayoutStructure(t *testing.T) {
 	w := sim.NewWorld(1)
 	srv := httptest.NewServer(newHandler(w))
@@ -49,9 +43,9 @@ func TestM2APhoneLayoutStructure(t *testing.T) {
 	}
 	css := page[i:] // through the rest of <style>, which holds the query's rules
 	for _, want := range []string{
-		"flex-direction: column", // map above the panel: map fills the width at top
+		"flex-direction: column", // drawer below the map
 		"#controls",              // the controls wrapped for one row
-		"flex-direction: row",    // Pause/Play + speed + Rain + Save in one row
+		"flex-direction: row",    // playback and zoom row
 		"min-height: 44px",       // GOAL: every button at least 44 CSS px tall
 	} {
 		if !strings.Contains(css, want) {
@@ -59,22 +53,26 @@ func TestM2APhoneLayoutStructure(t *testing.T) {
 		}
 	}
 
-	// GOAL order: map at top, controls row under it, then the selected
-	// villager, then the event feed.
 	controls := strings.Index(page, `<div id="controls">`)
-	if controls < 0 {
-		t.Fatal("controls are not wrapped in <div id=\"controls\"> (one row on phone)")
+	menu := strings.Index(page, `<details id="more">`)
+	mapAt := strings.Index(page, `<div id="mapwrap">`)
+	panel := strings.Index(page, `<aside id="panel"`)
+	if !(0 <= controls && controls < menu && menu < mapAt && mapAt < panel) {
+		t.Fatal("expected toolbar with secondary menu above map, followed by inspector")
 	}
-	controlsEnd := controls + strings.Index(page[controls:], "</div>")
-	for _, id := range []string{`id="pause"`, `id="speed"`, `id="rain"`, `id="save"`} {
-		if !strings.Contains(page[controls:controlsEnd], id) {
-			t.Errorf("%s is not inside <div id=\"controls\">", id)
+	for _, id := range []string{"pause", "speed", "fit", "zoomIn", "zoomOut"} {
+		if !strings.Contains(page[controls:menu], `id="`+id+`"`) {
+			t.Errorf("missing toolbar control %s", id)
 		}
 	}
-	mapAt := strings.Index(page, `<div id="mapwrap">`)
-	selAt := strings.Index(page, `id="sel"`)
-	feedAt := strings.Index(page, `id="feed"`)
-	if !(mapAt < controls && controls < selAt && selAt < feedAt) {
-		t.Errorf("phone order wrong: map@%d controls@%d sel@%d feed@%d", mapAt, controls, selAt, feedAt)
+	for _, id := range []string{"rain", "save"} {
+		if !strings.Contains(page[menu:mapAt], `id="`+id+`"`) {
+			t.Errorf("missing secondary action %s", id)
+		}
+	}
+	for _, id := range []string{"sel", "feed", "eventsTab", "personTab", "close"} {
+		if !strings.Contains(page[panel:], `id="`+id+`"`) {
+			t.Errorf("missing inspector element %s", id)
+		}
 	}
 }

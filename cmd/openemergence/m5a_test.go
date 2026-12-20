@@ -69,8 +69,8 @@ func TestM5aStateRainAndField(t *testing.T) {
 	}
 	for i, f := range field {
 		m, ok := f.(map[string]any)
-		if !ok || m["x"] == nil || m["y"] == nil || m["ripe"] == nil {
-			t.Fatalf("field tile %d must carry x, y and ripe: %v", i, f)
+		if !ok || m["x"] == nil || m["y"] == nil || m["ripe"] == nil || m["planted"] != false || m["growing"] != false {
+			t.Fatalf("field tile %d must carry x, y and start unplanted: %v", i, f)
 		}
 	}
 	resp, err := http.Post(srv.URL+"/api/rain", "text/plain", nil)
@@ -98,7 +98,7 @@ func TestM5aPageRainHeadless(t *testing.T) {
 	root := filepath.Join("..", "..")
 	field := make([]any, 0, 16)
 	for i := 0; i < 16; i++ {
-		field = append(field, map[string]any{"x": 30 + i%4, "y": 30 + i/4, "ripe": i%2 == 0})
+		field = append(field, map[string]any{"x": 30 + i%4, "y": 30 + i/4, "planted": i%4 != 0, "growing": i%4 == 2, "ripe": i%4 == 3})
 	}
 	writeState := func(t *testing.T, rain bool) string {
 		t.Helper()
@@ -128,11 +128,15 @@ func TestM5aPageRainHeadless(t *testing.T) {
 			t.Fatalf("oe-mapshot: %v\n%s", err, out)
 		}
 		var sum struct {
-			Rects map[string]int   `json:"rects"`
-			Posts []map[string]any `json:"posts"`
+			Rects   map[string]int   `json:"rects"`
+			Sprites map[string]int   `json:"sprites"`
+			Posts   []map[string]any `json:"posts"`
 		}
 		if err := json.Unmarshal(out, &sum); err != nil {
 			t.Fatalf("bad oe-mapshot output %q: %v", out, err)
+		}
+		for k, v := range sum.Sprites {
+			sum.Rects[k] = v
 		}
 		return sum.Rects, sum.Posts
 	}
@@ -141,8 +145,10 @@ func TestM5aPageRainHeadless(t *testing.T) {
 	if rects["#85c1e9"] < 96 {
 		t.Errorf("rain must show on the map (GOAL.md L9): droplet rects %d, want >= 96", rects["#85c1e9"])
 	}
-	if rects["#d4ac0d"] < 8 || rects["#6e4b1f"] < 8 {
-		t.Errorf("the 16 field tiles must draw (8 ripe gold, 8 bare): %v / %v", rects["#d4ac0d"], rects["#6e4b1f"])
+	for _, stage := range []string{"bare", "planted", "growing", "ripe"} {
+		if rects[stage] != 4 {
+			t.Errorf("want four %s plots, got %d", stage, rects[stage])
+		}
 	}
 	rainPost := false
 	for _, p := range posts {

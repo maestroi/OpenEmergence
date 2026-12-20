@@ -54,7 +54,7 @@ func TestM1a2AppJSUsesRealPixi(t *testing.T) {
 // TestM1a2MapDrawnThroughPixi drives the real web/app.js through
 // tools/oe-mapshot (whose DOM shim now records the vendored PixiJS draw API)
 // against a known state and asserts the map is drawn THROUGH PIXI objects:
-// the exact tile-rect counts and bush/berry circle counts from the known
+// the exact terrain sprite counts and bush/berry sprite counts from the known
 // state (GOAL.md L6/L25 reference data, the same fixture values as
 // TestM3BAppJSDrawsMapHeadless), plus PIXI.Graphics layers on the stage and
 // one PIXI.Text name per villager. Red on the pre-migration tree: the
@@ -99,9 +99,8 @@ func TestM1a2MapDrawnThroughPixi(t *testing.T) {
 		t.Fatalf("oe-mapshot: %v\n%s", err, out)
 	}
 	var sum struct {
-		Rects map[string]int `json:"rects"`
-		Arcs  map[string]int `json:"arcs"`
-		Pixi  struct {
+		Sprites map[string]int `json:"sprites"`
+		Pixi    struct {
 			Graphics      int `json:"graphics"`
 			Texts         int `json:"texts"`
 			StageChildren int `json:"stageChildren"`
@@ -119,25 +118,14 @@ func TestM1a2MapDrawnThroughPixi(t *testing.T) {
 	if sum.Pixi.Texts < 10 {
 		t.Errorf("villager names must be PIXI.Text objects: want >= 10, got %d", sum.Pixi.Texts)
 	}
-	// Exact tile-rect counts for the known state: i%3 over 4096 tiles.
-	want := map[string]int{"#3a7d2c": 1366, "#1f4d1f": 1365, "#2b5f8a": 1365}
-	total := 0
-	for c, w := range want {
-		total += w
-		if sum.Rects[c] != w {
-			t.Errorf("tile rects %s: want %d, got %d", c, w, sum.Rects[c])
+	// Exact terrain sprite counts for the known state: i%3 over 4096 tiles.
+	want := map[string]int{"grass": 1366, "forest": 1365, "tree": 1365, "river": 1365, "bush": 20 - wantBerries, "berries": wantBerries, "villager": 10}
+	for kind, count := range want {
+		if sum.Sprites[kind] != count {
+			t.Errorf("%s sprites: want %d, got %d", kind, count, sum.Sprites[kind])
 		}
 	}
-	if got := sum.Rects["#3a7d2c"] + sum.Rects["#1f4d1f"] + sum.Rects["#2b5f8a"]; got != total {
-		t.Errorf("tile rects total: want %d, got %d", total, got)
-	}
-	if sum.Rects["#222"] < 1 {
-		t.Errorf("map background rect: want >= 1, got %d", sum.Rects["#222"])
-	}
-	if sum.Arcs["#274e13"] != 20 {
-		t.Errorf("bush circles: want 20, got %d", sum.Arcs["#274e13"])
-	}
-	if sum.Arcs["#c0392b"] != wantBerries {
-		t.Errorf("berry circles: want %d, got %d", wantBerries, sum.Arcs["#c0392b"])
+	if sum.Sprites["bank"] == 0 {
+		t.Error("missing water transitions")
 	}
 }
