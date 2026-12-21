@@ -1,8 +1,8 @@
 # DIRECTION — OpenEmergence goal 3, "villagers who plan their day"
 
-**Focus:** the two fresh reds in order: CI regression — anchor the outcome-1 `-run` regex and add the outcome-3 `TestSlotsLine` gate in ci.yml, proof `/home/openloop/.local/bin/openloop ci` exits 0; then the G3M6 share leg — re-run `sh checks/G3M6.sh` clean, and if share stays <45 attack the engine's share path, never the 45/88.9 numbers. Then M8 (already green but reopened for these CI defects), release prep, M9.
-**Parked:** M8/devops/M9 until CI is green; never restate the `- [!]` M1b-2 marker; no tool item (sessions drive serve via oe-probe; sleep/curl are in-check polling waits); no slow-check item — the slowest check (M6, 5m) is the one under investigation, speeding it up would hide the signal.
-**Watch:** stale-FAIL-registry pattern, seventh confirmation — the M5/M6/donegate FAIL entries all have PASS evidence files; only G3M6 (43<45, 22:42) and CI (outcome-1) are fresh reds. QA reopened M8 on CI content G3M8's literal-name greps can't see — the proof is the real runner, not more greps.
+**Focus:** the one open item — the M6 tamper regression: a serve save with `decisions[0].tick += 1` replays `replay ok` instead of `tick N differs` exit 1; restore per-tick verification on plain (baseTick 0) saves without weakening G3M7's autosave-replay leg, proof `sh checks/M6.sh` exits 0. Then re-run the DONE gate's set and create DONE with fresh evidence.
+**Parked:** the DONE file until M6 passes (GOAL outcome 9 rides on it); no tool item (sleep/curl are in-check polling waits, sessions drive serve via oe-probe); no slow-check item — M6.sh is the check under investigation, speeding it up would hide the signal; no re-verify item — the goal-2 M6 item is archived and the fix item already carries the fresh-run evidence.
+**Watch:** stale-FAIL-registry, eighth confirmation — M5 and donegate registry FAILs are stale (fresh PASSes), but M6's was NOT: its tamper clause broke silently after a milestone close (M7 replay change, no gate re-ran M6.sh in between). Fresh runs of recorded-FAIL checks are the only truth; a green milestone does not protect an earlier goal's yardstick.
 
 **Rulings:**
 
@@ -19,6 +19,8 @@
   (ACCEPTANCE: "goal 3 must keep passing them"). Reports go to `openloop-evidence/G3M<m>.txt` so
   goal 2's evidence is not clobbered. The `G3` prefix also keeps ci.yml's done-gate
   `! grep "checks/M"` assertion green — never write the literal `checks/M` into ci.yml.
+- **M1 is the walking skeleton, M2 the MVP** — ACCEPTANCE's first two milestones, delivered in
+  order, no pre-work. The first `[ux]` follows M2 because M1 is headless-only.
 - **CI (M8) runs literal-name go test gates** for outcomes 1, 3, 4, 6, 7, 8 (fake servers only)
   beside goal 2's verify/Terrain/SlowServer steps; Chrome-dependent yardsticks stay out of ci.yml
   (GitHub runners lack `chrome-headless-shell` — NOTES, 2026-12-19 CI fix). README/CHANGELOG/
@@ -30,8 +32,6 @@
 - **A real headless browser exists** on this box (verified above), so page milestones are proven by
   headless proxies (served assets, `/api/state`, `oe-mapshot`, playwright geometry) and the `[ux]`
   items are the real blind plays.
-- **G3M5–G3M8 red is by design, not a regression** — spent: G3M5, M6, M7 and M8's yardstick all
-  closed green (2026-12-20); the ladder's own work turned them green, so no fix items were added.
 - **M6 replay parity is restored (2026-12-20):** the re-verify item closed 09:22 — the save doc
   gains `plans[{tick,villager,ok,goal,steps,source}]` and `replayBrain` re-runs the engine's
   plan-arrival handler (NOTES "re-verify goal-2 M6"); `M6.txt` 09:41 PASS on the clean HEAD, so
@@ -54,3 +54,9 @@
   because CI's outcome-1 guard counts 11 PASS lines against `^3$` and outcome 3 has no gate —
   G3M8's literal-name greps cannot see that; the fix is the workflow (anchor + add gate, never
   weaken), and its proof is the real runner, `openloop ci` exiting 0.
+- **M6 tamper red is fresh, not stale (2026-12-21 lead run):** fresh runs of the three registry
+  FAILs — M5 PASS (after killing stale QA serves on ports 8974/8978 by exact PID), donegate PASS
+  (stale-registry, eighth confirmation), M6 FAIL `tampered save replayed clean` — a serve save
+  with `decisions[0].tick += 1` replays clean; the clause last passed Dec 20 16:02, before M7's
+  windowed-save replay change (1056f2d, `internal/sim/replay.go`+`save.go`). One fix item atop the
+  ladder; no DONE until `sh checks/M6.sh` passes.

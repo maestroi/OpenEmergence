@@ -137,6 +137,15 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
+- [ ] fix: regression [M6 tamper clause]: fresh `sh checks/M6.sh` (2026-12-21 lead run, after
+  freeing stale QA ports 8974/8978 by exact PID) FAILs `tampered save replayed clean` — a serve
+  save with `decisions[0].tick += 1` replays `replay ok` (state 552f526b…) instead of `tick N
+  differs` exit 1; the clause last passed Dec 20 16:02, before M7's windowed-save replay change
+  (1056f2d, `internal/sim/replay.go` + `save.go`), so plain serve saves (baseTick 0) apparently
+  lost per-tick verification against the decision log. Fix the replay path so a shifted decision
+  tick is caught on plain saves too — keep G3M7's autosave-replay leg and M6's other clauses
+  green (GOAL outcome 9: exact replay, tampered save caught, replay never calls a model).
+  (check: sh checks/M6.sh)
 - [x] M1b-2 Walking skeleton, rung 2b — the ask budget: the ask rules gate every ask (day plan at
   06:00/waking, decision on a failed step, a finished plan, meeting a friend/rival/unmet villager,
   hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager except a
