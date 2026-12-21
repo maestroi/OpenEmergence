@@ -105,6 +105,31 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	if hungry && v.OnField && v.FieldRipe {
 		return sim.Decision{Action: "harvest", Reason: "hungry, field ripe"}
 	}
+	// M1 economy rework (GOAL "Buildings"): a ready site is raised by whoever
+	// stands beside it — the engine's build rule has no hunger condition (1
+	// work a tick) and the house's beds are what the village sleeps outside
+	// for, so a hungry villager under the health line banks build ticks before
+	// the hunger errand takes over; at or past HealthHungerAt the villager
+	// keeps its food errand (self-preservation above the village work). The
+	// food-bound stock village never satisfies Hunger < 70 by the site's turn,
+	// so the old gate left the house site at 1 work tick in 30 days (measured).
+	if hungry && !v.Night && v.Hunger < sim.HealthHungerAt && v.OpenSites > 0 && v.SiteAdjacent && v.SiteReady {
+		return sim.Decision{Action: "build", Reason: "raising the site"}
+	}
+	// M1 economy rework (GOAL "Buildings"): the same short-walk rule on the
+	// decision path — a hungry villager within reach of a ready site under
+	// the health line walks to raise it (the plan side carries the build
+	// steps; the arrival's plan ask finds them beside the site). Day-gated
+	// like the errand (the plan side's measurement: ungated it pulled the
+	// crunch foraging off the day-0 farm plot).
+	if hungry && !v.Night && v.Day >= 6 && v.Hunger < sim.HealthHungerAt && v.OpenSites > 0 && v.SiteReady && !v.SiteAdjacent &&
+		v.SiteX >= 0 && manhattan(v.X, v.Y, v.SiteX, v.SiteY) <= 8 && v.Hunger+manhattan(v.X, v.Y, v.SiteX, v.SiteY) < sim.HealthHungerAt {
+		return sim.Decision{
+			Action: "move_to",
+			Target: fmt.Sprintf("%d,%d", v.SiteX, v.SiteY),
+			Reason: "raising the site",
+		}
+	}
 	if hungry && v.NearestBushX >= 0 {
 		return sim.Decision{
 			Action: "move_to",

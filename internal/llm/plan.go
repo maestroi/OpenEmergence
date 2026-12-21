@@ -73,6 +73,26 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 	// abandoned for berries mid-build. This is the one haul that outranks
 	// hunger, and it is what lets a house rise in a village that is always
 	// short of food (GOAL "Buildings").
+	// M1 economy rework (GOAL "Buildings"): a ready site within a short walk
+	// draws the hungry errand in — adjacency alone banked 5 work ticks in the
+	// run's last two days (measured), because a standing villager is asked
+	// only at meetings and wakes, and the need ask fires past the health line.
+	// The walk arrives under the health line (hunger + distance < 90), chains
+	// the build steps on arrival, and never pulls a villager onto a long walk
+	// (the errand that collapsed the run walked 16 tiles to the field). It
+	// waits for a settled village (day 6, the errand gate): ungated, it pulled
+	// hungry hands off the crunch foraging while the day-0 farm-plot site was
+	// ready (measured: pop 17→16, the house site slipped a day).
+	case v.OpenSites > 0 && v.Day >= 6 && v.Hunger < sim.HealthHungerAt && v.SiteReady && !v.SiteAdjacent && v.SiteX >= 0 &&
+		v.X >= 0 && manhattan(v.X, v.Y, v.SiteX, v.SiteY) <= 8 && v.Hunger+manhattan(v.X, v.Y, v.SiteX, v.SiteY) < sim.HealthHungerAt:
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.SiteX, v.SiteY), Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+		}, "raise the site"
 	case v.Job == "farmer" && v.Hunger < 90 && len(rSteps) > 0:
 		// M1 economy rework (GOAL "Fish"/"Storehouse"): the farmer's field
 		// cycle outranks the hungry forage — a farmer eats the harvest in hand
@@ -88,9 +108,14 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		}, "deliver to the site"
 	// M1c: a site whose materials are all there is raised by whoever stands
 	// beside it and is fed enough to work — self-preservation eats first (the
-	// Hunger gate), and the house's beds (+4 energy, GOAL "Buildings") reward
-	// the village that raises its houses even while the pantry runs low.
-	case v.OpenSites > 0 && v.Hunger < 70 && v.SiteAdjacent && v.SiteReady:
+	// eat case above), and the house's beds (+4 energy, GOAL "Buildings")
+	// reward the village that raises its houses even while the pantry runs
+	// low. M1 economy rework: the gate is the health line (HealthHungerAt),
+	// not HungerRoutineAt — the engine's build rule has no hunger condition,
+	// and the food-bound stock village sits above 70 by the site's turn, so
+	// the old gate left the house site unbuilt (measured: 1 work tick in 30
+	// days); past the health line the hungry cases own the plan.
+	case v.OpenSites > 0 && v.Hunger < sim.HealthHungerAt && v.SiteAdjacent && v.SiteReady:
 		return []sim.PlanStep{
 			{Action: "build", Why: "raising the site"},
 			{Action: "build", Why: "raising the site"},
@@ -335,6 +360,20 @@ func (s *Stub) patrolStep() sim.PlanStep {
 		Target: point(x, y),
 		Why:    "walking the field",
 	}
+}
+
+// manhattan is the walking distance the site-walk gate reads (the stub's own;
+// the engine's abs stays unexported).
+func manhattan(x1, y1, x2, y2 int) int {
+	d := x1 - x2
+	if d < 0 {
+		d = -d
+	}
+	e := y1 - y2
+	if e < 0 {
+		e = -e
+	}
+	return d + e
 }
 
 func point(x, y int) string { return fmt.Sprintf("%d,%d", x, y) }

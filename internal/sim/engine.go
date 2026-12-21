@@ -491,7 +491,8 @@ func (w *World) askMany(i int, asks *[]int, wantDecision bool) []Event {
 			}
 			if d.Action != "eat" && d.Action != "gather" &&
 				d.Action != "plant" && d.Action != "harvest" &&
-				d.Action != "fish" { // goal-4 M1d-pre: fishing chains in a plan — six ticks of work give one fish (GOAL "Fish"), so a fisher's plan banks its fish ticks in one arrival instead of one fish per ask
+				d.Action != "fish" && // goal-4 M1d-pre: fishing chains in a plan — six ticks of work give one fish (GOAL "Fish"), so a fisher's plan banks its fish ticks in one arrival instead of one fish per ask
+				d.Action != "build" { // M1 economy rework: build chains in a plan like fishing — 1 work a tick (GOAL "Buildings"), and the food-bound village's site was stall-bound at one work per meeting; a chain banks the plan's work ticks at the trigger that finds the villager beside the ready site
 				return out // move_to/sleep/talk/give/idle: the next event continues
 			}
 			continue // an instant step chains into the next one
