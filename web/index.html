@@ -85,11 +85,12 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 #village-panel::before { content:"Village" }
 #villager-list::before { content:"Villagers" }
 #village-shell section:empty::after { content:"—"; color:var(--muted) }
-.villager-row { display:grid; grid-template-columns:16px minmax(0,1fr) 16px minmax(0,1.3fr) auto;
+.villager-row { display:grid; grid-template-columns:16px minmax(0,1fr) auto minmax(0,1.3fr) auto;
   align-items:center; gap:6px; padding:10px 0; border-top:1px solid var(--edge); font-size:13px }
 .villager-row img { width:16px; image-rendering:pixelated }
-.villager-row :is(strong,.doing) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.villager-row :is(strong,.doing,.job) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .doing { color:var(--muted) }
+.job { color:var(--gold) }
 .tiny-bars { display:grid; gap:2px }
 .tiny-bars .bar { font-size:6px; line-height:1; letter-spacing:0 }
 #listTab { display:none }

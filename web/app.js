@@ -14,6 +14,7 @@ const modelEl = document.getElementById('model');
 const deathsEl = document.getElementById('deaths');
 const savedEl = document.getElementById('saved');
 const villageEl = document.getElementById('village-panel'); // goal-4 M3a (GOAL "How a person uses it")
+const listEl = document.getElementById('villager-list'); // goal-4 M4 (GOAL "How a person uses it")
 let selected = null; // selected villager id, kept across polls
 let paused = false;
 
@@ -23,6 +24,12 @@ const more = byId('more');
 const mapWrap = byId('mapwrap');
 let currentTab = 'events';
 const tabs = ['events','person','list'];
+// goal-4 M4 (GOAL "How a person uses it"): the tab row's labels are owned by
+// the page script — the headless proxy sees no static HTML — re-applied to the
+// static buttons so desktop and phone share one source.
+const tabRow = [['personTab','Villager'],['eventsTab','Feed'],['listTab','Villagers'],['close','×']];
+for (const [id, label] of tabRow) byId(id).textContent = label;
+byId('tabs').replaceChildren(...tabRow.map(([id]) => byId(id)));
 
 function inspector(open, tab = currentTab) {
   currentTab = tab;
@@ -125,6 +132,49 @@ function renderVillage(s) {
       site.progress + '% built, need ' + (site.need || 'materials delivered'));
   }
   villageEl.textContent = lines.join('\n');
+}
+
+// goal-4 M4 (GOAL "How a person uses it"): the villager list — every villager
+// one row: name, job, current action and small hunger/energy/health bars
+// (needBar's glyphs), row ids `vrow-<villagerId>`, and a row click selects
+// that villager exactly like a map tap (the same select() path). Desktop: the
+// rail is always visible; phone: the #tabs Villagers tab reveals it.
+function portraitIcon(v) {
+  const p = art.people; // the synchronous manifest — like renderSel's portrait
+  const span = element('span', '', 'portrait');
+  const w = p.size[0], h = p.size[1];
+  const index = p.characters[v.id % p.characters.length] + p.down + p.idle[0];
+  Object.assign(span.style, {
+    width: w + 'px', height: h + 'px', backgroundImage: 'url(/art/' + p.file + ')',
+    backgroundSize: p.columns * w + 'px auto',
+    backgroundPosition: -(index % p.columns) * w + 'px ' + -Math.floor(index / p.columns) * h + 'px',
+  });
+  return span;
+}
+
+let lastList;
+function renderVillagerList(s) {
+  const key = JSON.stringify([(s.villagers || []).map(v =>
+    [v.id, v.name, v.job, v.action, v.hunger, v.energy, v.health, v.last?.at(-1)?.tick])]);
+  if (key === lastList) return;
+  lastList = key;
+  const rows = (s.villagers || []).map(v => {
+    const row = element('div', '', 'villager-row');
+    row.id = 'vrow-' + v.id;
+    row.appendChild(portraitIcon(v));
+    row.appendChild(element('strong', v.name, ''));
+    row.appendChild(element('span', v.job || 'none', 'job'));
+    row.appendChild(element('span', describe(v.action || 'idle',
+      v.action === 'move_to' ? v.last?.at(-1)?.target : '', s, v), 'doing'));
+    const bars = element('span', '', 'tiny-bars');
+    for (const value of [v.hunger, v.energy, v.health]) {
+      bars.appendChild(element('span', needBar(value), 'bar'));
+    }
+    row.appendChild(bars);
+    row.addEventListener('click', () => select(v.id));
+    return row;
+  });
+  listEl.replaceChildren(...rows);
 }
 
 // M4 (GOAL.md L8): hunger/energy/health as bars — 10 cells, filled =
@@ -892,6 +942,7 @@ function poll() {
     if (s.pace && s.pace.mode === 'auto' && speedSel.value !== 'auto') speedSel.value = 'auto';
     renderFeed(s); // GOAL.md L7: event feed of latest decisions with reasons
     renderVillage(s); // goal-4 M3a: the village panel (stock, births/deaths, sites)
+    renderVillagerList(s); // goal-4 M4: one row per villager (name, job, action, bars)
     renderModel(s); // M2a: the model panel (stub or the day's shares)
     renderDeaths(s); // M5: deaths stay listed in the panel
     renderSel(s);  // selection follows the villager across polls
