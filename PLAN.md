@@ -193,7 +193,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   run end to end (check: go build -o /tmp/opencode/oe-g4 ./cmd/openemergence &&
   /tmp/opencode/oe-g4 run --seed 1 --ticks 144 --metrics /tmp/opencode/g4-m1a.json | grep -q
   "^survivors:" && jq -e '.days[0].population == 20' /tmp/opencode/g4-m1a.json >/dev/null)
-- [ ] M1a-iii Walking skeleton, served leg — `serve --seed 1` serves the page whose `/api/state`
+- [x] M1a-iii Walking skeleton, served leg — `serve --seed 1` serves the page whose `/api/state`
   carries the `village` block (food 20 / wood 10) and 20 villagers, so the village panel (M3) has
   its data; the jq filter is the parenthesised assertion CHECKS.md records as intended (the old
   unparenthesised one errors on any product) (check: go build -o /tmp/opencode/oe-g4
