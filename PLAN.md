@@ -162,7 +162,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   .github/workflows/release.yml && grep -q action-gh-release
   .github/workflows/release.yml && grep -q pull_request .github/workflows/ci.yml && grep -q
   verify.sh .github/workflows/ci.yml)
-- [ ] [fix] Rework the page-assertion surface against the merged atlas palette as one whole: the
+- [x] [fix] Rework the page-assertion surface against the merged atlas palette as one whole: the
   committed-file gate in `checks/M7.sh` (the `\.png$` scan over `git ls-files`, line 55) now
   contradicts the GOAL-mandated atlas `web/art/*.png` + `web/art/atlas.json` that PR #5 merged and
   `web/app.js` loads at runtime, so the gate is aligned with the product — the atlas stays tracked
