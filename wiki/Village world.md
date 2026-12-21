@@ -398,3 +398,18 @@ measured barriers, both consequences of the Malthusian trap above.
   80 berries + 16 crops = 96/day supply — break-even, sim.go:16/30/32/51/53/
   72-75, engine.go:101-102/164-172) — still **ruled out**; the check needs a
   GOAL amendment, a human act (DIRECTION).
+- **verified** (our build, tree daf2e96, sixth refile): the item was refiled
+  again as "Village economy rework", naming as its levers the birth-gate
+  constants (`BirthScoreMin`, `BirthFoodPerVillager`, pair scoring) and the
+  food balance (`BushRegrowEvery`, field harvest, `EatRelief` vs Hunger
+  +1/tick). Every named lever is GOAL-pinned: GOAL L48 ("scores of each other
+  are both 50 or more", "at least 2 food per villager"), L27 ("Berries and
+  crops work as in goal 1"), L26 ("lowers hunger by 30, like a berry or a
+  crop"), L18 (goal-3 outcomes hold; the goal-1/2/3 goldens ride `go test`,
+  which verify.sh runs). Verbatim check -> rc 1 (`survivors: 16`, births 0,
+  max food 27 < 32) — identical to the five prior measurements. The rework as
+  named contradicts GOAL (GOAL wins), and no non-pinned lever is left
+  (§ruled-out above: 9+ job-routing configs, fisher/hut/plot/hauler/farmer/
+  errand variants all measured at 14-16 survivors). **ruled out** — the check
+  cannot pass on a product that satisfies GOAL; retiring it needs a GOAL
+  amendment, a human act (DIRECTION).
