@@ -283,7 +283,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   --metrics /tmp/opencode/g4-m1.json > /tmp/opencode/g4-m1.log 2>&1 && grep -qE "^survivors:
   (1[6-9]|[2-9][0-9])" /tmp/opencode/g4-m1.log && jq -e '[.days[].buildings.house] | max >= 1'
   /tmp/opencode/g4-m1.json >/dev/null && go test ./internal/sim ./internal/llm -count=1)
-- [ ] M2 Jobs shift with need: villagers name their job in the day plan (`woodcutter`, `quarrier`,
+- [x] M2 Jobs shift with need: villagers name their job in the day plan (`woodcutter`, `quarrier`,
   `fisher`, `farmer`, `builder`, `hauler`, `none`), the model's user message carries the village
   state (stock, sites and their needs, population, sleeping-outside count, job counts), and the
   stub chooses by need — `TestJobsByNeed` pins the rule (green). Run-level substance, rewritten
