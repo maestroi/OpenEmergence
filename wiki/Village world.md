@@ -375,7 +375,7 @@ measured barriers, both consequences of the Malthusian trap above.
   houses, pop ≥25) stays red — the ceiling above stands; the item check is the
   ruled ratchet shape, and G4M1.sh was not touched.
 
-## The children fix item's check re-measured (2026-12-21, post real-names fix)
+## The children fix item's check re-measured (2026-12-21, post real-names fix; re-confirmed on 972d6e1)
 
 - **verified** (our build, tree 6427cac + fresh root binary): the fix item's
   check verbatim (`run --seed 1 --ticks 4320 --metrics` + final `population >=
@@ -386,3 +386,5 @@ measured barriers, both consequences of the Malthusian trap above.
   adjacency), and supply break-even by construction (§ruled-out above). The
   check demands what GOAL's pinned constants cannot deliver — premise false;
   retiring the births legs needs a GOAL amendment, a human act (DIRECTION).
+  Refiled and re-measured identically on 972d6e1 (fresh binary: `survivors:
+  16`, births 0, max food 27) — **ruled out** as an item.
