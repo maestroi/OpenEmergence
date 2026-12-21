@@ -137,7 +137,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [x] regression [M6 auto day-length yardstick]: fresh loop FAIL 22:42 — `sh checks/G3M6.sh` "FAIL: model share 43 < 45 against the slow fake" (the day-lengthening leg held; only the share clause is under the 45 threshold — plateau 47–51, ceiling 88.9, evidence .git/openloop-evidence/G3M6.txt). The loop's "broken since ede5cce" attribution is wrong — `git show ede5cce` is a NOTES.md-only commit. Treat as a fresh flake-or-regression signal: re-run clean under low load (2–3 consecutive PASSes); if share stays < 45, attack the cause in the engine's share path (fallback rate for slowness, `ModelShares`) or the check's best-sample window — never lower the 45 threshold or the 88.9 ceiling without a new ruling. (check: `sh checks/G3M6.sh`)
 - [x] M8 Gates, docs, release proof — completes M8: ci.yml runs goal 2's checks plus outcomes 1, 3,
   4, 6, 7, 8 with the fake server (literal-name gates, Rulings); `VERSION` is bumped to `0.3.0`
   with the CHANGELOG's `## 0.3.0` section; the release workflow's steps are proven locally (a local
