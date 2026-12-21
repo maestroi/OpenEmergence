@@ -99,4 +99,16 @@
   exactly 3 (our build, measured). The same fix added the outcome-3 gate
   (`TestSlotsLine$|TestNoPropsSlots$` vs `^2$`) that GOAL outcome 3 lacked.
   Proof is the real runner: `openloop ci` → `ci: green` (2026-12-20).
+- M7.sh's "no binaries/saves/metrics committed" clause (line 55) greps
+  `\.png$` over `git ls-files` — written at 92a1551 (2026-12-20) when 0 PNGs
+  were tracked. PR #5 (merge 5463806, 2026-12-21, a human act) added 24 legit
+  PNGs (web/art atlas sheets the page loads at runtime via `art.js`, docs
+  screenshots), so the clause has failed on every commit since the merge —
+  including dcb7868, before the "[fix] re-record page assertions" item's first
+  commit (8b7c03e touches no M7/png surface). **verified** (`git ls-tree -r`:
+  92a1551 → 0 png, 5463806^1 → 0, 5463806 → 24; `sh checks/M7.sh` → `FAIL: a
+  binary/save/metrics file is committed`). The loop's "M7 passed before this
+  item" baseline predates the merge; no loop change can green M7.sh without
+  editing the check (forbidden) or dropping the GOAL-mandated `web/art` PNGs
+  (breaks the product). G3M8.sh's equivalent clause deliberately omits `\.png$`.
 - Related: [[Walking skeleton]], [[Serve probe]].
