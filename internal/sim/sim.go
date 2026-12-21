@@ -412,10 +412,17 @@ type World struct {
 	rockWork map[int]int
 }
 
-var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
+// names is the GOAL.md L31 fixed name list — it covers the stock world's 20
+// villagers so every surface a person reads (list, map labels, feed) shows a
+// real name, never a V<number> placeholder.
+var names = []string{
+	"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia",
+	"Luna", "Isla", "Dina", "Rosa", "Ada", "Hugo", "Kaya", "Eero", "Otto", "Nils",
+}
 
-// namesFor returns the first n spawn names (T1's --villagers N): the stock
-// list of 10, then generated V11, V12, … so load tests stay unique.
+// namesFor returns the first n spawn names (T1's --villagers N): the fixed
+// list of 20, then generated V21, V22, … so load tests past the list stay
+// unique (the stock 20 never reach the fallback).
 func namesFor(n int) []string {
 	if n <= len(names) {
 		return names[:n]

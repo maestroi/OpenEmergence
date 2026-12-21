@@ -32,6 +32,10 @@ world. Related: [[Checks yardstick]], [[Terrain generation]], [[Spawn night slee
   feed regexes accept `V11`+ names), dynamics goldens ride the explicit
   `NewWorldScaled(1,10,1)` (m4_full all-survive @10000, g3m5_deaths,
   m2a_no_pileup, m1b ask/routine rules, llm fieldWork, m6 replay rain-align).
+  Correction 2026-12-21 (fix item): the stock name list now covers 20
+  (Luna/Isla/Dina/Rosa/Ada/Hugo/Kaya/Eero/Otto/Nils join Mira..Pia), so the
+  stock world never renders `V11`+; the regex note above is history (it
+  pinned the load knob's V-fallback, which stays for --villagers N > 20).
 - **verified** (yardstick sweep at default 20): M1 `not 10 named villagers`,
   M2 tap-on-Mira selected a spawn neighbour (V17) — census/tap legs were
   measured at 10; aligned with `--villagers 10` on the serve line (no
@@ -136,7 +140,11 @@ world. Related: [[Checks yardstick]], [[Terrain generation]], [[Spawn night slee
   need rule (`jobForNeed`) leaves more fishers+farmers in a scarce village
   (storehouse <2 food/villager) than in a plentiful one (>5), the middle band
   keeps the job, and the role split is a stable FNV-1a hash of the name (the
-  same hands work every day — replay-safe).
+  same hands work every day — replay-safe). **verified** (2026-12-21 fix
+  item): the 10 new stock names were chosen so each one's `nameHash % 6`
+  residue equals the old `V11..V20` residue — the stub's role pick, and every
+  recorded economy ratchet (survivors, day-20 house), stayed bit-identical
+  across the rename (our build: `go test ./internal/sim ./internal/llm` ok).
 - **verified** (our build): the stub names jobs by need on decide time
   (`jobForNeed` + `routeJob`) and works roles conservatively on plan time
   (`roleSteps`: a fisher fishes only where it stands, a farmer harvests only a

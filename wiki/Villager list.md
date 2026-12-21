@@ -30,6 +30,10 @@ Goal-4 M4: the `#villager-list` rail — one row per villager
 - **the fixture**: `checks/fixtures/g4-m4.json` is a real seed-1 `/api/state`
   capture (tick 0, 20 villagers) with the job column set (fisher/farmer/none)
   — test data per PLAN's fixtures ruling, not a golden of this build's output.
+  Re-captured 2026-12-21 (name fix): villagers 10–19 now carry the stock
+  world's real names (Luna..Nils) instead of the old `V11..V20` placeholders;
+  the rest of the tick-0 state is unchanged (the rename kept the economy
+  bit-identical — [[Village world]]).
 - **verified (our build)**: goal-4 M5 — a child in the state (`is_child`)
   gets a child row: `renderVillagerList` marks it with a `child` span
   (`.child-tag`) beside the name and the dedup key carries `is_child`; the
