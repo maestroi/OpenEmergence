@@ -245,3 +245,18 @@ measured barriers, both consequences of the Malthusian trap above.
 - **verified** (re-confirmation, 2026-12-21): on the current tree (dbbbc71)
   `sh checks/G4M1.sh` fails rc 1 with 4 starved deaths, `maxPop 20`,
   `maxFood 20`, 1 house — the ceiling above holds on the committed tree.
+
+## The house chain, repaired — the strict yardstick stays red (2026-12-21, M1)
+- **verified** (our build): the house-completion chain the ledger rework
+  regressed is fixed — build gate is the health line (`HealthHungerAt` 90) on
+  both stub paths, a ready site within 8 tiles draws the hungry errand in
+  (day-gated >= 6), `build` chains in a plan like fishing (engine askMany).
+  TDD red-first: `internal/llm/m1_house_chain_test.go` (house work 1 on old
+  code) → green; the 4320 run now finishes 1 house (`maxHouse 1`).
+- **verified** (our build): `sh checks/G4M1.sh` (strict, GOAL outcome 1) fails
+  rc 1 on the committed tree: 3 starved deaths (V18, Nila, V15),
+  `survivors: 17`, `maxHouse 1` < 3, `maxPop 20` < 25, `maxFood 8` < 2×pop.
+  The reviewer rejected the 2026-12-21 check-weakening; the yardstick stays
+  strict and the ceiling above (supply 96/day = demand 96/day at pop 20,
+  constants re-read: engine.go:102, sim.go:30/32/51/53, 20 bushes) stands —
+  premise false stands.
