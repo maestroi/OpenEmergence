@@ -23,6 +23,23 @@ type dayJSON struct {
 	// Births counts the children born in the game day (goal-4 M1d, GOAL
 	// "Families and births": the day rows carry them).
 	Births int `json:"births"`
+	// Stock is the storehouse stock at the day's end (goal-4 M1d-pre, GOAL
+	// outcome 1: the day rows carry the storehouse stock, not only the map's
+	// berries in Food).
+	Stock struct {
+		Food  int `json:"food"`
+		Wood  int `json:"wood"`
+		Stone int `json:"stone"`
+		Fish  int `json:"fish"`
+	} `json:"stock"`
+	// Deaths lists the day's deaths with their cause (GOAL outcome 1).
+	Deaths []struct {
+		Name  string `json:"name"`
+		Cause string `json:"cause"`
+	} `json:"deaths"`
+	// Jobs counts the living villagers per job at the day's end (GOAL
+	// outcome 1: every job name, so a row never omits one).
+	Jobs map[string]int `json:"jobs"`
 }
 
 // writeMetrics serialises the terrain counts, the per-game-day rows, the
@@ -57,10 +74,26 @@ func writeMetrics(path string, stats []sim.DayStat, terrain map[string]int, sour
 	doc.Asks.Total = total
 	doc.Asks.PerDay = perDay
 	for _, s := range stats {
-		doc.Days = append(doc.Days, dayJSON{
+		dj := dayJSON{
 			Day: s.Day, Population: s.Population, Food: s.Food, Actions: s.Actions,
 			Buildings: s.Buildings, Births: s.Births,
-		})
+		}
+		dj.Stock.Food = s.Stock.Food
+		dj.Stock.Wood = s.Stock.Wood
+		dj.Stock.Stone = s.Stock.Stone
+		dj.Stock.Fish = s.Stock.Fish
+		dj.Jobs = s.Jobs
+		dj.Deaths = []struct {
+			Name  string `json:"name"`
+			Cause string `json:"cause"`
+		}{}
+		for _, d := range s.Deaths {
+			dj.Deaths = append(dj.Deaths, struct {
+				Name  string `json:"name"`
+				Cause string `json:"cause"`
+			}{Name: d.Name, Cause: d.Cause})
+		}
+		doc.Days = append(doc.Days, dj)
 	}
 	b, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

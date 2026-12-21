@@ -80,7 +80,10 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 		}
 		return sim.Decision{Action: "idle", Reason: "a child plays"}
 	}
-	if hungry && v.Carry > 0 {
+	if hungry && (v.Carry > 0 || v.CarryFish > 0) {
+		// Goal-4 M1d-pre (GOAL "Fish"): a fish eases hunger like a berry —
+		// the fisher's catch is its own food, so a fish-full villager eats
+		// instead of walking to the bushes (the meal takes the fish first).
 		return sim.Decision{Action: "eat", Reason: "hungry"}
 	}
 	if hungry && v.AdjacentBush {
@@ -756,10 +759,24 @@ func nameHash(name string) uint64 {
 func (s *Stub) routeJob(v sim.VillagerView, room bool) sim.Decision {
 	switch v.Job {
 	case "fisher":
-		// Conservative (Goal-4 M1d-pre): fish only where the fisher stands —
-		// the shore. The 15-tile commute starved fishers on the walk.
+		// Goal-4 M1d-pre (GOAL "Fish"/"Jobs"): the fisher's station is the
+		// water. A fisher at the shore fishes (six ticks of work give one
+		// fish); a well-fed fisher off the shore walks to the nearest
+		// fishable tile and stays — its catch is its own food (the routine
+		// meal and the hungry-eat rule take carried fish), so the station
+		// feeds itself without the bushes. The commute is the well-fed only
+		// (hunger < 70, energy >= 40): a drained fisher that walks dies on
+		// the way (the measured dead end — fishers at hunger 100 mid-walk).
 		if !v.OnField && !v.Night && v.Energy >= 20 && v.NearWater && room {
 			return sim.Decision{Action: "fish", Reason: "fishing by the river", Job: "fisher"}
+		}
+		if !v.NearWater && !v.OnField && !v.Night && v.Hunger < 70 && v.Energy >= 40 && room && v.NearestWaterX >= 0 {
+			return sim.Decision{
+				Action: "move_to",
+				Target: fmt.Sprintf("%d,%d", v.NearestWaterX, v.NearestWaterY),
+				Reason: "walking to the fishing ground",
+				Job:    "fisher",
+			}
 		}
 	case "farmer":
 		// Conservative (Goal-4 M1d-pre): harvest a ripe tile underfoot only —

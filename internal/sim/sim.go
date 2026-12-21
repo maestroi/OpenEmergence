@@ -329,6 +329,17 @@ type DayStat struct {
 	// Births counts the children born in the game day (goal-4 M1d, GOAL
 	// "Families and births": the metrics row carries them).
 	Births int
+	// Stock is the storehouse stock at the day's end (goal-4 M1d-pre, GOAL
+	// outcome 1 / PLAN metrics contract: `stock:{food,wood,stone,fish}` — the
+	// storehouse, not the map's berries; the birth threshold's source).
+	Stock Village
+	// Deaths lists the villagers that died in the game day with their cause
+	// (GOAL outcome 1: "deaths with their cause").
+	Deaths []Death
+	// Jobs counts the living villagers holding each job at the day's end
+	// (GOAL outcome 1: "how many villagers hold each job"; every job name in
+	// ActionJobs, so a row never omits a job).
+	Jobs map[string]int
 }
 
 type World struct {
@@ -767,7 +778,31 @@ func (w *World) daySnapshot(day int) DayStat {
 			buildings["open_sites"]++
 		}
 	}
-	return DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay}
+	// goal-4 M1d-pre (GOAL outcome 1 / PLAN metrics contract): the storehouse
+	// stock, the day's deaths with their cause and the living villagers per
+	// job ride the row too.
+	deaths := []Death{}
+	lo, hi := day*DayTicks, (day+1)*DayTicks
+	for _, d := range w.deaths {
+		if d.Tick > lo && d.Tick <= hi {
+			deaths = append(deaths, d)
+		}
+	}
+	jobs := make(map[string]int, len(JobNames))
+	for _, j := range JobNames {
+		jobs[j] = 0
+	}
+	for i := range w.villagers {
+		if w.villagers[i].Dead {
+			continue
+		}
+		j := w.villagers[i].Job
+		if j == "" {
+			j = "none"
+		}
+		jobs[j]++
+	}
+	return DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Deaths: deaths, Jobs: jobs}
 }
 
 // StateHash covers every villager's needs, position and inventory, every
