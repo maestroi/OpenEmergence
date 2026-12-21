@@ -1,3 +1,6 @@
-sh checks/M6.sh -> all PASS (save covers memories/relations/sources/hashes; replay ok + hash match + no model call; serve --load continues; tampered save: tick N differs, exit 1), rc 0
-sh checks/G3M7.sh -> all PASS (windowed autosave replay leg kept)
-./verify.sh -> verify: OK
+$ sh checks/M6.sh
+PASS: save covers memories, relations, decision sources, per-tick hashes
+PASS: replay: 'replay ok', hash matches the save, no model call during replay
+PASS: serve --load continues the saved world (tick >= 95)
+PASS: tampered save: 'tick N differs', exit 1
+M6.sh: PASS (all checks)   # rc 0
