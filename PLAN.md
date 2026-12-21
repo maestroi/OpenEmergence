@@ -307,7 +307,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   with their names, proposal and birth lines in the feed with reasons, speech bubbles over
   villagers' heads — and reports whether this is what a person expects from a village simulation,
   listing what feels wrong (no check: the play is the check)
-- [ ] M4 Villager list rows: every villager one row — name, job, current action, small hunger /
+- [x] M4 Villager list rows: every villager one row — name, job, current action, small hunger /
   energy / health bars — with row ids `vrow-<villagerId>`; clicking a row selects that villager
   exactly like a map tap; desktop always visible, phone a tab under the map in `#tabs` beside the
   feed — proved headlessly at desktop and 390×844 widths, including the row click, against the
