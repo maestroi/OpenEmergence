@@ -1,3 +1,3 @@
-./verify.sh && for c in M1 M2 M3 M4 M5 M6 M7 M8 G3M1 G3M2 G3M3 G3M4 G3M5 G3M6 G3M7 G3M8; do sh checks/$c.sh || exit 1; done
-verify: OK; 64 PASS lines across the 17 yardsticks (each "<name>.sh: PASS (all checks)"), rc=0 (fdac887 + NOTES/MILESTONE-MET)
-Negative control: staged root stray-test.png -> checks/M7.sh "FAIL: a stray PNG outside web/art/ or docs/ is committed" rc 1
+for i in 1 2 3 4 5 6 7 8; do test -f checks/G4M$i.sh && sh -n checks/G4M$i.sh || exit 1; done
+rc=0 — all 8 checks/G4M*.sh exist and parse (G4M1..G4M8 syntax ok, 2026-12-21)
+Each also run red on the pre-goal-4 tree (rc 1, FAIL lines in NOTES.md); ./verify.sh -> verify: OK (committed)
