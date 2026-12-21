@@ -1,0 +1,46 @@
+# DONE — OpenEmergence goal 3, "villagers who plan their day"
+
+Goal met 2026-12-21. Evidence:
+
+## Fresh run this review (the last recorded FAIL)
+- `sh checks/G3M6.sh` → rc 0:
+  - `PASS: unit gates: cmd TestAutoPace TestAutoTune`
+  - `PASS: stub --day auto: pace.mode auto, day_seconds 72 (--day-min)`
+  - `PASS: page 390x844: auto choice beside 1x/4x/16x, panel shows (auto), no h-scroll`
+  - `PASS: 5s fake --day auto: day lengthened past 72s, model share >= 45% (ceiling 88.9%)`
+  - `G3M6.sh: PASS (all checks)` — report .git/openloop-evidence/G3M6.txt.
+  The registry FAIL (25h53m old, share 42 < 45) was a near-threshold flake; the
+  standing M6-closeout ruling held (threshold 45 / ceiling 88.9 unchanged).
+
+## Registry FAILs resolved (not stale-trusted — fresh runs recorded)
+- M5 yardstick script (FAIL 22h ago) → fresh PASS 2026-12-21 (DIRECTION ruling:
+  after killing stale QA serves on ports 8974/8978 by exact PID).
+- done-gate yardstick script (FAIL 16h ago) → fresh PASS 2026-12-21, ninth-stale
+  confirmation (checks/M8.sh present and green on this tree).
+- checks/M6.sh (goal-2 tamper clause, red 2026-12-20) → fixed by 6d0ac19/5e96c94
+  windowed per-tick hash re-pin; fresh PASS, `./verify.sh` → "verify: OK"
+  (NOTES 2026-12-21, cmd suite 323.6s, 0 FAIL lines).
+- Loop's recorded set otherwise: 59 pass; the DONE gate re-runs all 46 with the
+  merge tag set.
+
+## GOAL "Success looks like" 1–9
+Each outcome is pinned by its yardstick, green on this tree (CHECKS.md +
+.git/openloop-evidence/G3M1..G3M8.txt): 1 ask budget (G3M1, per_day 55.4 < 80,
+10/10 @10000), 2 plans drive the day (G3M1/M2 classes), 3 slots (G3M3, 8-slot
+fake + no-/props→2), 4 token limits/thinking (G3M3 TestRequestFields), 5 honest
+model panel (G3M4), 6 careless-model survival (G3M5), 7 auto speed (G3M6, fresh
+above), 8 autosave/resume <1MB (G3M7), 9 exact replay, no model on replay (M6.sh).
+
+## GOAL "Done means"
+- CI: ci.yml runs goal 2's checks + literal-name gates for outcomes 1,3,4,6,7,8
+  (M8 [x]; Chrome yardsticks kept out per the 2026-12-19 runner ruling).
+- Release v0.3.0: human act after merge (standing ruling); local proof green —
+  `VERSION` = 0.3.0, CHANGELOG.md has `## 0.3.0`, M8 local build/version prints
+  it (M8 [x], sh checks/G3M8.sh green).
+- README covers plans, routine, model panel, auto speed, autosave/resume, new
+  flags, llama-server `-np 8` / `-c 32768` (M8 [x]).
+
+## User-facing proof
+M9 blind release play (NOTES 2026-12-20/21): fresh tester played headless Chrome
+— plans, panel, routine lines, rain, save, `--resume` from autosave, phone
+layout readable; verdicts M2/M4/M5/M6/M7/M8 met.
