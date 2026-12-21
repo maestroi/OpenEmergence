@@ -161,3 +161,18 @@ world. Related: [[Checks yardstick]], [[Terrain generation]], [[Spawn night slee
   fisher-label leaks (12 of 14 "fisher" by day 29 — action-based labels
   deleted). The ≥20 leg needs fisher throughput ~16+/day; the ask budget
   (3/tick, 20 villagers) and the hunger/energy cycle cap it near 3.
+- **ruled out** (measured on the rewritten item, 2026-12-21): the village
+  feeding itself AND filling the storehouse to ≥2 food/villager. The fisher
+  commute (routeJob/roleSteps walk to the nearest water) broke the M4b
+  relations golden — no relations formed in 10000 ticks — and regressed
+  survivors 16→10; reverted (commit a55f961 keeps the conservative
+  fish-where-standing rule + the eat-own-catch rule). Farm plots (engine
+  buildKind farm_plot-first, +8 field tiles) cannot bootstrap: the field stays
+  mostly bare (22/24) because hungry farmers forage the bushes — no planting →
+  no ripe crop → no farmer food (chicken-and-egg); harvest ~1–3/day against the
+  24/day potential. A food-deposit walk (well-fed carrier stocks carried food)
+  is a revolving door: stock hit 12 on day 1 then fell to 0 — routine eating
+  drains what deposits fill (villagers eat the storehouse they stock). Fisher
+  role-first (stationed beside water, eats its own catch) lifts fish to ~10/day
+  — still under the ~16/day the ≥20 leg needs — with pop sliding to 16 and
+  stock 0. Every leg lands at 16 survivors / stock 0; the premise is false.
