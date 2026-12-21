@@ -214,14 +214,21 @@ above, re-confirmed): the levers that would lift food past the cap — a second
 storehouse (cap 200) and farm plots (+8 field tiles) — need proactive material
 stockpiling, which the engine gates behind open sites (chop only when a site
 needs wood; quarry only to stone < 4), a chicken-and-egg the §ruled-out farm
-plot entry already measured. **theory**: the check's plentiful-day leg is
-unreachable within GOAL's pinned constants for the same reason as M1's — the
-village is break-even by construction and cannot bank a 5-per-villager surplus;
-it needs a GOAL amendment (constants or stock world) like M1, or a yardstick
-rewrite the lead rules. The all-six-jobs leg is reachable in isolation (the
-plentiful band can name all four material roles — quarrier added — and fish
-could fire it below food 81), but the check's jq requires the plentiful day, so
-the script fails on it regardless.
+plot entry already measured. **verified** (source + our build, re-confirmed
+independently 2026-12-21): the plentiful-day leg is arithmetically
+unsatisfiable on a correct product — a dichotomy, not a measurement gap. Cap
+100 (`StorehouseCap` sim.go:65, one storehouse village.go:11, deposit refused
+over `villageFree` engine.go:939) ⇒ Food ≤ 100 ⇒ at pop ≥ 20 (no aging deaths —
+GOAL non-goal; births measured impossible, maxScore 25 < 50) `food/pop ≤ 100/20
+= 5.0`, never `> 5` (the check's plentiful band); pop < 20 only via starvation
+(the run's only death cause), which contradicts outcome 1's "nobody starved" in
+the same run the check names. No healthy run fires the band; no run that fires
+it is healthy. `sh checks/G4M2.sh` → rc 1 "job woodcutter is held by nobody on
+any day" (the all-jobs leg fails first; the plentiful leg next — max `food/pop`
+in the run is 1.28, 0 plentiful days). The all-six-jobs leg is fixable in
+isolation (the stub names material roles only in the never-firing plentiful
+band) but does not close the item. It needs a GOAL amendment (constants or
+stock world) like M1, or a yardstick rewrite the lead rules.
 
 ## The M1 birth gate, measured (2026-12-21, this session)
 
