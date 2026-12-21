@@ -144,6 +144,15 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   (served `/api/state`, `oe-mapshot` sprite/text summaries, playwright geometry) and the `[ux]`
   items are the real blind plays — for M3/M4 the proxy check stands in for the person and the
   `[ux]` item after it is the real check.
+- **The M1d-pre Economy premise is ruled false and the item rewritten** (2026-12-21, disputed-note
+  ruling): the measured evidence (9+ configurations at 14–16 survivors, berry cap 80/day vs ≈96
+  food/day demand, wiki [[Village world]] §ruled-out) shows job-routing alone cannot sustain the
+  stock world, so the rung becomes what GOAL can really mean there — the village feeds itself and
+  fills the storehouse (nobody starved + final-day stock ≥2 food/villager, the birth threshold) —
+  and `M1d-pre Families` merges into `M1d Births` (both verify the same seed-1 4320-run
+  `have a child` outcome; Families' check is Births' subset). GOAL's population ≥25 stays with M1
+  (G4M1.sh); the dead-end list is the next session's map, not a wall — the water-side fisher
+  self-feed / hut / farm-plot / hauler space is unmeasured.
 
 ## The ladder
 
@@ -186,32 +195,29 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   /tmp/opencode/g4-m1c.log && jq -e '[.days[].buildings.house] | max >= 1'
   /tmp/opencode/g4-m1c.json >/dev/null && go test ./internal/sim -run TestBuildings -count=1 -v |
   grep -q '^--- PASS')
-- [ ] M1d-pre Economy: the stub village out-gathers its demand — the stub in `internal/llm/plan.go`
-  (`Stub.planSteps`, decide-time in `Stub.decide` in `internal/llm/llm.go`) names a job by need
-  (`fisher`, `farmer`, `woodcutter`, `hauler`, `builder`) and the sim routes it (`Villager.Job` off
-  `"none"` in `internal/sim/village.go` + `engine.go`), so fish/harvest/chop by role cover the
-  ≈96 food/day demand and the storehouse stops draining to 0; pinned by a new `TestJobsByNeed` in
-  `internal/sim/village_test.go` written and passing in this same increment; in the seed-1 4320 run
-  nobody starves (check: go test ./internal/sim -run TestJobsByNeed -count=1 -v | grep -q '^---
-  PASS' && go build -o /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1
-  --ticks 4320 > /tmp/opencode/g4-m1dpre.log 2>&1 && grep -Eq 'survivors: (2[0-9]|[3-9][0-9])'
-  /tmp/opencode/g4-m1dpre.log)
-- [ ] M1d-pre Families: a mutual ≥50 couple actually forms and shares a house with a free bed in a
-  real run — with the economy landed, the stub's social turns (`Stub.planSteps` in
-  `internal/llm/plan.go`) put two adults on the same tile often enough that the relation scores in
-  `internal/sim/relation.go` climb past 50 and the already-pinned M1d rule layer (TestBirths) fires;
-  the seed-1 4320 run prints at least one `have a child` line (check: go build -o
-  /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks 4320 >
-  /tmp/opencode/g4-m1dpre2.log 2>&1 && grep -q "have a child" /tmp/opencode/g4-m1dpre2.log)
-- [ ] M1d Births: the GOAL rules — two adults each scoring the other ≥50, sharing a house with a
-  free bed, storehouse ≥2 food per villager, once per 3 game days per house → a child with a seed
-  name and personality that eats, never works, and becomes an adult with a job after 4 game days;
-  population cap 60 — pinned by `TestBirths`; a long stub run's day rows show `births > 0` and the
-  feed prints `have a child` lines (check: go build -o /tmp/opencode/oe-g4 ./cmd/openemergence &&
-  /tmp/opencode/oe-g4 run --seed 1 --ticks 4320 --metrics /tmp/opencode/g4-m1d.json >
-  /tmp/opencode/g4-m1d.log 2>&1 && grep -q "have a child" /tmp/opencode/g4-m1d.log && jq -e
-  '[.days[].births] | add > 0' /tmp/opencode/g4-m1d.json >/dev/null && go test ./internal/sim -run
-  TestBirths -count=1 -v | grep -q '^--- PASS')
+- [ ] M1d-pre Economy: the village feeds itself and fills the storehouse — the stub economy ends
+  the seed-1 4320 run with nobody starved and the storehouse at ≥2 food per villager, the birth
+  rule's threshold (wiki [[Village world]]'s measured failure mode: the stock drains to 0 from
+  day 12). The job channel is landed and pinned (`TestJobsByNeed` green) and GOAL outcome 2's
+  job-for-need rule stays; the work is the routing the dead-ends never measured — a fisher
+  stationed beside water who eats its own catch (the ~3 fish/day cap came from ask-starved
+  eat-noops, not the rod), fishing huts (4-tick fish), farm plots (+8 tiles each), hauler
+  delivery. Read wiki [[Village world]] §ruled-out before re-treading a reverted variant (check:
+  go build -o /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks
+  4320 --metrics /tmp/opencode/g4-m1dpre.json > /tmp/opencode/g4-m1dpre.log 2>&1 && grep -Eq
+  'survivors: (2[0-9]|[3-9][0-9])' /tmp/opencode/g4-m1dpre.log && jq -e
+  '.days[-1].stock.food >= 2 * .days[-1].population' /tmp/opencode/g4-m1dpre.json >/dev/null)
+- [ ] M1d Births: the village has children — the GOAL birth rules (two adults each scoring the
+  other ≥50 sharing a house with a free bed, storehouse ≥2 food per villager, once per 3 game days
+  per house, cap 60) are landed and pinned by `TestBirths` (green); with the economy landed, the
+  stub's social turns (`Stub.planSteps` in `internal/llm/plan.go`) put two adults together often
+  enough that the relation scores in `internal/sim/relation.go` climb past 50, the rule fires, and
+  the seed-1 4320 run prints at least one `have a child` line with `births > 0` in the day rows
+  (check: go build -o /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1
+  --ticks 4320 --metrics /tmp/opencode/g4-m1d.json > /tmp/opencode/g4-m1d.log 2>&1 && grep -q "have
+  a child" /tmp/opencode/g4-m1d.log && jq -e '[.days[].births] | add > 0'
+  /tmp/opencode/g4-m1d.json >/dev/null && go test ./internal/sim -run TestBirths -count=1 -v |
+  grep -q '^--- PASS')
 - [ ] M1 Village sustains itself — completes M1 (the MVP): `openemergence run --seed 1 --ticks
   4320 --metrics m.json` (stub, 30 game days) ends with nobody starved, ≥3 houses built, population
   ≥25 from 20 and prints `survivors: N`; m.json reports per game day the population, births, deaths
