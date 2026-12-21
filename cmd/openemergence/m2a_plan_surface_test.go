@@ -259,7 +259,7 @@ func TestPlanSurface(t *testing.T) {
 		if !strings.Contains(sel, "> 2. harvest field") {
 			t.Errorf("selected panel must mark the current step (step 2, harvest): got %q", sel)
 		}
-		if !strings.Contains(sel, "  1. move_to field") || strings.Contains(sel, "> 1. ") {
+		if !strings.Contains(sel, "  1. walk to the field") || strings.Contains(sel, "> 1. ") {
 			t.Errorf("selected panel must mark only the current step: got %q", sel)
 		}
 		if !strings.Contains(sel, "  3. gather 31,18") {

@@ -69,11 +69,11 @@ func m4SelText(t *testing.T, statePath string) string {
 // TestM4PanelBarsHeadless: GOAL.md L8 — the selected villager's hunger,
 // energy and health show as bars. The bar is 10 cells, filled = value/10
 // (GOAL.md L24: needs are 0–100), so the fixture's 70/60/100 must render
-// exactly 7, 6 and 10 filled cells.
+// exactly 3 (fullness), 6 and 10 filled cells.
 func TestM4PanelBarsHeadless(t *testing.T) {
 	sel := m4SelText(t, m4Fixture(t))
 	for _, want := range []string{
-		"███████░░░ 70",  // hunger
+		"███░░░░░░░ 30",  // fullness at hunger 70
 		"██████░░░░ 60",  // energy
 		"██████████ 100", // health
 	} {
@@ -100,6 +100,39 @@ func TestM4PanelLastTenHeadless(t *testing.T) {
 	for _, gone := range []string{"reason00", "reason01"} {
 		if strings.Contains(sel, gone) {
 			t.Errorf("panel must show only the last 10 decisions; %q must be gone: %q", gone, sel)
+		}
+	}
+}
+
+func TestSpectatorHistoryAndDestination(t *testing.T) {
+	path := m4Fixture(t)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state map[string]any
+	if err := json.Unmarshal(data, &state); err != nil {
+		t.Fatal(err)
+	}
+	state["bushes"] = []any{map[string]int{"x": 4, "y": 10, "berries": 4}}
+	v := state["villagers"].([]any)[0].(map[string]any)
+	v["action"] = "eat"
+	v["plan"] = map[string]any{"goal": "find berries", "current": 0, "steps": []any{map[string]string{"action": "move_to", "target": "5,10"}}}
+	v["last"] = []any{
+		map[string]any{"tick": 467, "action": "gather", "reason": "stocking the pantry"},
+		map[string]any{"tick": 468, "action": "gather", "reason": "stocking the pantry"},
+	}
+	data, err = json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	got := m4SelText(t, path)
+	for _, want := range []string{"Now · eat", "Plan step 1 · walk to the berry bushes (west)", "06:00 gather · stocking the pantry ×2 today", "Fullness"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in %q", want, got)
 		}
 	}
 }

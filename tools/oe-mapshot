@@ -19,13 +19,14 @@
 // The summary adds "texts" (id -> textContent, non-empty) and "posts"
 // (every non-/api/state fetch: url, method, body), plus "canvas" (the #map
 // element's width/height after the page sized it — M2 map-area sizing) and
-// "stageScale" (the stage scale that makes the 512-world-px map fill it). LESSONS.md: greps can't
+// "stageScale" (the stage scale that makes the 1024-world-px map fill it). LESSONS.md: greps can't
 // see rendering; render claims need draw ops (tile rects, bush circles, ...)
 // — which is what QA reopened M3b for — and panel claims need the page's
 // own event wiring, which is what TestM3PanelHeadless drives.
 // usage: node tools/oe-mapshot <app.js> <state.json> [--click id] [--select id value]
 'use strict';
 const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 
 const args = process.argv.slice(2);
@@ -76,9 +77,16 @@ function makeEl(id) {
   const el = {
     width: 512, height: 512,
     getContext: () => makeCtx(),
-    textContent: '', value: '',
+    textContent: '', value: '', style: {}, hidden: id === 'panel',
+    get clientWidth() { return pageW - (pageW>=700 && !els.panel.hidden ? 320 : 0); },
+    get clientHeight() {
+      if (pageW>=700) return winH-64;
+      return winH-104-(els.panel.hidden ? 0 : Math.round(Math.min(winH*.41,360,(winH-104)/2)));
+    },
+    setAttribute(k,v) { this[k] = v; },
+    replaceChildren(...children) { this.textContent = children.map(c => c.textContent).join('\n'); },
     addEventListener: (type, cb) => { handlers[id + ':' + type] = cb; },
-    appendChild: c => c, insertBefore: c => c, // DOM no-ops for the Pixi canvas
+    appendChild(c) { this.textContent += c.textContent; return c; }, insertBefore: c => c, // DOM no-ops for the Pixi canvas
     // M8a: the page measures the canvas position to record window.__nameBoxes
     // in viewport coords; the shim canvas sits at the viewport origin.
     getBoundingClientRect: () => ({ left: 0, top: 0, width: el.width, height: el.height }),
@@ -113,12 +121,16 @@ class PixiObj {
   }
 }
 class PixiGraphics extends PixiObj {
-  constructor() { super(); pixi.graphics++; this.fill = '#000000'; }
-  clear() { this.fill = '#000000'; return this; }
-  beginFill(c) { this.fill = String(c); return this; }
+  constructor() { super(); pixi.graphics++; this.color = '#000000'; }
+  clear() { this.color = '#000000'; return this; }
+  beginFill(c) { this.color = String(c); return this; }
   endFill() { return this; }
-  rect(x, y, w, h) { this._shapes.push(['r', x, y, w, h]); rects[this.fill] = (rects[this.fill] || 0) + 1; return this; }
-  circle(cx, cy, r) { this._shapes.push(['c', cx, cy, r]); arcs[this.fill] = (arcs[this.fill] || 0) + 1; return this; }
+  rect(x, y, w, h) { this._shapes.push(['r', x, y, w, h]); rects[this.color] = (rects[this.color] || 0) + 1; return this; }
+  ellipse() { return this; }
+  roundRect() { return this; }
+  stroke() { return this; }
+  fill() { return this; }
+  circle(cx, cy, r) { this._shapes.push(['c', cx, cy, r]); arcs[this.color] = (arcs[this.color] || 0) + 1; return this; }
 }
 class PixiText extends PixiObj {
   constructor(text, style) {
@@ -131,6 +143,7 @@ class PixiText extends PixiObj {
 }
 class PixiContainer extends PixiObj {
   constructor() { super(); this.children = []; pixi.containers++; }
+  removeChildren() { return this.children.splice(0); }
   addChild(c) { c.parent = this; this.children.push(c); pixi.stageChildren++; if (c instanceof PixiText) pixi.textsInContainers++; return c; }
 }
 class PixiApplication {
@@ -142,9 +155,19 @@ class PixiApplication {
       resize: (w, h) => { this.renderer.width = w; this.renderer.height = h; if (this.canvas) { this.canvas.width = w; this.canvas.height = h; } },
     };
   }
+  render() {}
   init() { this.canvas = makeEl('map'); this.renderer.resize(512, 512); return Promise.resolve(this); }
 }
 const PIXI = {
+  Assets: {
+    async load(url) {
+      // Read the embedded PNG's IHDR so bad sheet dimensions fail the draw proof.
+      const bytes = fs.readFileSync(path.join(path.dirname(appPath), url));
+      return { source: { url, width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) } };
+    },
+  },
+  Sprite: class extends PixiObj { constructor(texture) { super(); this.texture=texture; } },
+  Texture: class { constructor(opts) { Object.assign(this,opts); } },
   Application: PixiApplication, Graphics: PixiGraphics,
   Text: PixiText, Container: PixiContainer,
   Rectangle: class { constructor(x, y, w, h) { this.x = x; this.y = y; this.width = w; this.height = h; } },
@@ -183,7 +206,7 @@ function hitAt(x, y) {
     }
     return null;
   };
-  return walk(rootStage, rootStage.x || 0, rootStage.y || 0);
+  return walk(rootStage, 0, 0); // CLI taps are in world coordinates
 }
 function tapAt(x, y) {
   let hit = hitAt(x, y);
@@ -202,7 +225,7 @@ const sandbox = {
     addEventListener: () => { /* the page's resize listener is a no-op here */ },
   },
   document: {
-    getElementById: id => makeEl(id), createElement: () => makeEl(null),
+    getElementById: id => els[id] || makeEl(id), createElement: () => makeEl(null),
     documentElement: { clientWidth: pageW }, // layout-viewport width (--page-width)
   },
   requestAnimationFrame: cb => { rafQ.push(cb); },
@@ -225,6 +248,7 @@ const sandbox = {
   console,
 };
 vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(path.join(path.dirname(appPath), 'art/manifest.js'),'utf8'),sandbox);
 vm.runInContext(fs.readFileSync(appPath, 'utf8'), sandbox, { filename: appPath });
 
 (async () => {
@@ -232,7 +256,7 @@ vm.runInContext(fs.readFileSync(appPath, 'utf8'), sandbox, { filename: appPath }
   await new Promise(r => setImmediate(r));
   for (const a of acts) {
     if (a.kind === 'tap') {
-      tapAt(a.x, a.y);
+      tapAt(a.x*2, a.y*2); // CLI taps use historical 8px tile units
       await new Promise(r => setImmediate(r)); // let any handler's fetch resolve
       continue;
     }
@@ -254,15 +278,26 @@ vm.runInContext(fs.readFileSync(appPath, 'utf8'), sandbox, { filename: appPath }
   }
   const texts = {};
   for (const id of Object.keys(els)) if (els[id].textContent) texts[id] = els[id].textContent;
+  const sprites = {};
   let evented = 0; // objects carrying eventMode (PLAN M1b: 'static' selectors)
   if (rootStage) {
     const walk = o => { if (o.eventMode) evented++; (o.children || []).forEach(walk); };
     walk(rootStage);
+    const count = o => {
+      if (o instanceof PIXI.Sprite) {
+        const {source, frame} = o.texture;
+        if (frame.x + frame.width > source.width || frame.y + frame.height > source.height)
+          throw Error('sprite outside sheet: ' + source.url);
+        sprites[o.label] = (sprites[o.label] || 0) + 1;
+      }
+      (o.children || []).forEach(count);
+    };
+    count(rootStage);
   }
   pixi.evented = evented;
   const mapEl = els['map']; // the Pixi canvas registers as #map
   console.log(JSON.stringify({
-    rects, arcs, fillTexts, drawImages, clears, pixi, texts, posts,
+    sprites, rects, arcs, fillTexts, drawImages, clears, pixi, texts, posts,
     canvas: mapEl ? { w: mapEl.width, h: mapEl.height } : null,
     stageScale: rootStage ? rootStage.scale.x : 0,
   }));

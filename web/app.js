@@ -1,10 +1,9 @@
 // OpenEmergence page script: polls /api/state and draws the world with the
 // vendored PixiJS — the only renderer (GOAL.md Success 1; PLAN M1a rung-1
 // ruling: the hand-written canvas look-alikes are gone).
-const TILE = 8, N = 64;
+const TILE = 16, N = 64;
 
-// Side panel (goal 1's desktop layout, unchanged): clock, Pause/Play, speed,
-// Rain, Save, selection and feed.
+// Spectator toolbar and inspector.
 const clock = document.getElementById('clock');
 const paceEl = document.getElementById('pace'); // M6a (GOAL.md L6): the current pace
 const pauseBtn = document.getElementById('pause');
@@ -17,8 +16,74 @@ const savedEl = document.getElementById('saved');
 let selected = null; // selected villager id, kept across polls
 let paused = false;
 
+const byId = id => document.getElementById(id);
+const panel = byId('panel');
+const more = byId('more');
+const mapWrap = byId('mapwrap');
+let currentTab = 'events';
+const tabs = ['events','person','list'];
+
+function inspector(open, tab = currentTab) {
+  currentTab = tab;
+  panel.hidden = !open;
+  byId('inspect').setAttribute('aria-expanded', String(open));
+  for (const id of tabs) {
+    if (id !== 'list') byId(id).hidden = id !== tab;
+    byId(id + 'Tab').setAttribute('aria-selected', String(open && id === tab));
+  }
+  layoutMap();
+}
+byId('inspect').addEventListener('click', () => inspector(panel.hidden));
+byId('close').addEventListener('click', () => inspector(false));
+for (const tab of tabs) {
+  byId(tab + 'Tab').addEventListener('click', () => inspector(true, tab));
+}
+window.addEventListener('pointerdown', e => {
+  if (!more.contains(e.target)) more.open = false;
+});
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (more.open) more.open = false;
+  else inspector(false);
+});
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+let lastFeed;
 function renderFeed(s) {
-  feedEl.textContent = (s.feed || []).slice(-8).join('\n');
+  const lines = s.feed || [];
+  // Feed strings omit dialogue. Match recent talk decisions newest first,
+  // and display words only when the speaker remembers saying them.
+  const talks = new Map();
+  for (const v of s.villagers || []) {
+    for (const d of v.last || []) {
+      if (d.action !== 'talk') continue;
+      const key = v.name + ': talk (' + d.reason + ')';
+      const memory = v.memories?.find(m => m.tick === d.tick && m.text.startsWith('told '));
+      if (!talks.has(key)) talks.set(key, []);
+      talks.get(key).push(memory ? v.name + ' ' + memory.text : null);
+    }
+  }
+  const key = JSON.stringify([lines, ...talks]);
+  if (key === lastFeed) return;
+  lastFeed = key;
+  const rows = lines.slice().reverse().map(line => {
+    const talk = /: talk\b/i.test(line);
+    const notable = / died:|: (give|harvest)\b|fallback:|\brain\b/i.test(line);
+    const row = element('p', '', talk ? 'talk' : notable ? 'notable' : '');
+    const message = line.replace(/ \((?:stub|model|routine|plan)\)$/, '');
+    const dialogue = talk && talks.get(message)?.pop();
+    if (dialogue) row.appendChild(element('strong', dialogue, ''));
+    else if (talk || notable) row.appendChild(element('strong', talk ? 'Conversation' : 'Notable', ''));
+    row.appendChild(element('span', line.replace(': move_to ', ': walking '), dialogue ? 'context' : ''));
+    return row;
+  });
+  feedEl.replaceChildren(...rows);
 }
 
 // M2a (GOAL "How a person uses it"): the model panel — `stub` with no model
@@ -34,10 +99,10 @@ function renderModel(s) {
 }
 
 // M5 (GOAL outcome 6): deaths stay listed in the panel — "Ana died:
-// starved (tick 261)", oldest first. Blank while nobody died.
+// starved (Day 1 19:30)", oldest first. Blank while nobody died.
 function renderDeaths(s) {
   const ds = s.deaths || [];
-  deathsEl.textContent = ds.map(d => d.name + ' died: ' + d.cause + ' (tick ' + d.tick + ')').join('\n');
+  deathsEl.textContent = ds.map(d => d.name + ' died: ' + d.cause + ' (' + gameTime(d.tick,s.day) + ')').join('\n');
 }
 
 // M4 (GOAL.md L8): hunger/energy/health as bars — 10 cells, filled =
@@ -48,44 +113,108 @@ function needBar(value) {
   return '█'.repeat(n) + '░'.repeat(10 - n) + ' ' + (value || 0);
 }
 
+// The server clock advances ten game minutes per tick, starting on day 0.
+function gameTime(tick, day) {
+  const date = Math.floor(tick/144);
+  const hh = String(Math.floor(tick/6)%24).padStart(2,'0');
+  return (date===day ? '' : 'Day '+(date+1)+' ') + hh + ':' + (tick%6) + '0';
+}
+
+function describe(action, target, s, v) {
+  if (action !== 'move_to') return action + (target ? ' '+target : '');
+  if (!target) return 'walking';
+  const point = /^(?:bush )?(\d+),\s*(\d+)$/.exec(target);
+  if (!point) return 'walk to ' + (target==='field' ? 'the field' : target);
+  const x = Number(point[1]), y = Number(point[2]);
+  const here = p => p.x===x && p.y===y;
+  // Gathering targets often name the walkable tile beside the bush.
+  const adjacent = p => Math.abs(p.x-x)+Math.abs(p.y-y)===1;
+  const place = s.field?.some(here) ? 'the field' :
+    s.bushes?.some(p => here(p) || adjacent(p)) ? 'the berry bushes' :
+    s.field?.some(adjacent) ? 'the field' : s.villagers.find(here)?.name;
+
+  const dx=x-v.x, dy=y-v.y;
+  const direction = Math.abs(dx)>Math.abs(dy) ? (dx<0?'west':'east') : (dy<0?'north':'south');
+  if (!place) return dx || dy ? 'walk '+direction+' to ('+x+', '+y+')' : 'arrive at ('+x+', '+y+')';
+  return 'walk to ' + place + (dx || dy ? ' ('+direction+')' : '');
+}
+
+// Newest occurrence sets the time and position. Never collapse across days.
+function groupedHistory(items, day, format) {
+  const groups = new Map();
+  for (const item of items) {
+    const text = format(item), date = Math.floor(item.tick/144);
+    const key = date + ':' + text;
+    if (!groups.has(key)) groups.set(key,{tick:item.tick,text,date,count:0});
+    groups.get(key).count++;
+  }
+  return [...groups.values()].map(({tick,text,date,count}) =>
+    gameTime(tick,day)+' '+text+(count>1 ? ' ×'+count+(date===day?' today':'') : ''));
+}
+
 function renderSel(s) {
-  const v = selected === null ? null : (s.villagers || []).find(x => x.id === selected);
-  if (!v) { selEl.textContent = ''; return; }
-  // M5b (GOAL.md L10): while the villager waits its model reply the panel
-  // says `thinking…`; the action it keeps doing is the sim's business.
-  const lines = [v.name + ': ' + (v.thinking ? 'thinking…' : v.action) + ' — carry ' + v.carry];
-  lines.push('Hunger ' + needBar(v.hunger));
-  lines.push('Energy ' + needBar(v.energy));
-  lines.push('Health ' + needBar(v.health));
-  // M2a (GOAL "Day plan"): the selected villager's today plan — the goal
-  // line and its 3-6 steps, with the current step marked `>`.
-  if (v.plan && v.plan.goal) {
-    lines.push('Plan: ' + v.plan.goal);
-    (v.plan.steps || []).forEach((st, i) => {
+  const v = (s.villagers || []).find(x => x.id === selected);
+  if (!v) {
+    selEl.textContent = '';
+    if (following) follow(false);
+    byId('follow').hidden = true;
+    return;
+  }
+
+  const portrait = element('span', '', 'portrait');
+  const p = art.people;
+  const index = p.characters[v.id % p.characters.length] + p.down + p.idle[0];
+  const [w,h] = p.size.map(n => n*2);
+  Object.assign(portrait.style, {
+    width:w+'px', height:h+'px', backgroundImage:'url(/art/'+p.file+')',
+    backgroundSize:p.columns*w+'px auto',
+    backgroundPosition:-(index%p.columns)*w+'px '+(-Math.floor(index/p.columns)*h)+'px'
+  });
+  const title = element('div', '', 'title');
+  title.appendChild(portrait);
+  const identity = element('div', v.name, '');
+  const latest = v.last?.at(-1);
+  const action = describe(v.action || 'idle', v.action==='move_to' && latest?.action===v.action ? latest.target : '', s, v);
+  identity.appendChild(element('span', 'Now · ' + action + (v.thinking ? ' · thinking…' : ''), 'action'));
+  const step = v.plan?.steps?.[v.plan.current];
+  if (step) identity.appendChild(element('span', 'Plan step ' + (v.plan.current+1) + ' · ' +
+    describe(step.action,step.target,s,v), 'action'));
+  identity.appendChild(element('span', 'Food · carry ' + v.carry, 'action'));
+  title.appendChild(identity);
+  const nodes = [title];
+  for (const label of ['Fullness','Energy','Health']) {
+    const row = element('div', label + ' ', 'need');
+    const value = label==='Fullness' ? 100-v.hunger : v[label.toLowerCase()];
+    const danger = value <= 15 ? ' red' : value <= 30 ? ' amber' : '';
+    row.appendChild(element('span', needBar(value), 'bar' + danger));
+    nodes.push(row);
+  }
+  const heading = text => nodes.push(element('div', text, 'heading'));
+  const entry = text => nodes.push(element('div', text, 'entry'));
+  if (v.plan?.goal) {
+    heading('Plan: ' + v.plan.goal);
+    (v.plan.steps || []).forEach((st,i) => {
       const mark = i === v.plan.current ? '> ' : '  ';
-      lines.push(mark + (i + 1) + '. ' + st.action +
-        (st.target ? ' ' + st.target : '') +
+      entry(mark + (i+1) + '. ' + describe(st.action,st.target,s,v) +
         (st.why ? ' — ' + st.why : ''));
     });
   }
-  (v.last || []).slice(-10).forEach(d => {
-    lines.push('  t' + d.tick + ' ' + d.action + (d.reason ? ' (' + d.reason + ')' : ''));
-  });
-  // M4a (GOAL.md L9): the selected villager's memories, newest first.
-  (v.memories || []).forEach(m => {
-    lines.push('  t' + m.tick + ' ' + m.text);
-  });
-  // M4b (GOAL.md L9): the selected villager's friends and rivals with their
-  // scores (≥30 a friend, ≤−30 a rival).
-  (v.relations || []).forEach(r => {
-    lines.push('  ' + r.kind + ' ' + r.name + ' ' + (r.score >= 0 ? '+' + r.score : '' + r.score));
-  });
-  selEl.textContent = lines.join('\n');
+  if (v.last?.length) heading('Recent activity');
+  groupedHistory((v.last || []).slice(-10).reverse(), s.day, d =>
+    describe(d.action,d.action==='move_to' ? d.target : '',s,v) + (d.reason ? ' · ' + d.reason : '')).forEach(entry);
+  if (v.memories?.length) heading('Memories');
+  groupedHistory(v.memories || [],s.day,m => m.text).forEach(entry);
+  if (v.relations?.length) heading('Relationships');
+  for (const r of v.relations || []) {
+    entry(r.kind + ' ' + r.name + ' ' + (r.score >= 0 ? '+' : '') + r.score);
+  }
+  selEl.replaceChildren(...nodes);
 }
 
 pauseBtn.addEventListener('click', () => {
   fetch(paused ? '/api/play' : '/api/pause', { method: 'POST' }).then(() => {
     paused = !paused;
+    pauseBtn.className = paused ? 'play' : '';
     pauseBtn.textContent = paused ? 'Play' : 'Pause';
   }).catch(() => { /* server not up yet */ });
 });
@@ -96,7 +225,7 @@ speedSel.addEventListener('change', () => {
 // M5a (GOAL.md L7/L9): the Rain button is the god action — it makes it rain
 // for one game day, drawn on the map below while s.rain.
 document.getElementById('rain').addEventListener('click', () => {
-  fetch('/api/rain', { method: 'POST' })
+  fetch('/api/rain', { method: 'POST' }).then(() => { more.open = false; })
     .catch(() => { /* server not up yet */ });
 });
 // M5b (GOAL.md L10): the Save button writes the world to a file and shows
@@ -107,84 +236,277 @@ document.getElementById('save').addEventListener('click', () => {
   }).catch(() => { /* server not up yet */ });
 });
 
-// Tile kinds from the sim (grass, tree, water); bushes and field tiles are
-// drawn on top from the state's bushes/field lists.
-const TILE_COLORS = ['#3a7d2c', '#1f4d1f', '#2b5f8a'];
-const VILLAGER_COLORS = ['#e8c34a', '#e07a5f', '#81b29a', '#f2cc8f', '#9a8ec7',
-  '#d67dab', '#7fb3d5', '#b5e0a5', '#e59866', '#aeb6bf'];
-// Rain on the map (GOAL.md L9): 96 droplet streaks per frame while the state
-// reports rain — fixed count so the headless draw proof can assert it.
 const RAIN_COLOR = '#85c1e9', RAIN_DROPS = 96;
+const MAP_PX = N * TILE;
+const views = new Map();
+let overlay;
+let state, mapG, groundG, villagersL, rainG, night, fieldL;
+let landscape, harvest;
+const ripples = [];
+// The viewport is in CSS pixels. The camera focus stays in world pixels
+// across drawer changes and resizes, even when an axis is temporarily clamped.
+let zoom = document.documentElement.clientWidth < 700 ? 1 : 2;
+let mapScale = zoom, width, height, centerX = MAP_PX / 2, centerY = centerX;
 
-// PixiJS layers (GOAL.md Success 1: PIXI.Application + PIXI.Graphics +
-// PIXI.Text + PIXI.Container): mapG the static tile layer, redrawn only
-// when the tick changes; groundG the full-map empty-ground tap target
-// (eventMode 'static'); villagersL the villager sprites — one
-// PIXI.Container per villager holding its body + PIXI.Text name; rainG
-// the rain streaks, redrawn every frame while state.rain.
-let mapG = null, groundG = null, villagersL = null, rainG = null;
-const views = new Map(); // villager id -> { c: PIXI.Container, name: PIXI.Text }
-let state = null, mapTick = -1;
-
-// M2 (GOAL Success 2, DIRECTION): the canvas is the map area — a square the
-// page sizes itself to (phone: the full width; desktop: the space left of
-// the panel, capped by the viewport height) — and the stage is scaled so the
-// whole 512-world-px map fills it: the item check's tap math
-// (tile = canvas.width/64) lands on the right tile, and names stay readable
-// because layoutMap renders them at a fixed screen size (NAME_PX).
-const MAP_PX = N * TILE, NAME_PX = 11;
-let mapScale = 1;
+function positionCamera() {
+  const extent = MAP_PX * mapScale;
+  function offset(size, center) {
+    if (size >= extent) return Math.round((size - extent) / 2);
+    return Math.round(Math.max(size - extent, Math.min(0, size/2 - center*mapScale)));
+  }
+  app.stage.x = offset(width, centerX);
+  app.stage.y = offset(height, centerY);
+}
 
 function layoutMap() {
-  if (!app || !app.renderer) return;
-  // fix item (measured 2026-12-19): size to the page's own layout width, not
-  // window.innerWidth — under phone mobile emulation (390×844, dsf 2) active
-  // at load, chromium reported innerWidth 600 while documentElement.clientWidth
-  // and visualViewport.width were 390; a 600px canvas grew #mapwrap (the
-  // container is align-items: flex-start, so it fits its content) and the page
-  // gained horizontal scroll. clientWidth is the page width GOAL's "map fills
-  // the page width" means; in ordinary browsers it equals innerWidth.
-  const vw = (document.documentElement && document.documentElement.clientWidth) || window.innerWidth;
-  const phone = vw < 700; // GOAL: a page narrower than 700 CSS px
-  const side = phone ? vw
-    : Math.min(vw - 200, window.innerHeight); // 200: panel + margins
-  app.renderer.resize(side, side);
-  mapScale = side / MAP_PX;
+  if (!app.renderer) return;
+  width = mapWrap.clientWidth;
+  height = mapWrap.clientHeight;
+  if (!width || !height) return;
+  app.renderer.resize(width, height);
+  mapScale = zoom || Math.min(width, height) / MAP_PX;
   app.stage.scale.set(mapScale);
-  views.forEach(v => {
-    v.name.style.fontSize = NAME_PX / mapScale;
-    v.name.y = -6 / mapScale;
-  });
-}
-window.addEventListener('resize', layoutMap);
+  positionCamera();
+  // Refresh Pixi's hit-test transforms before the next pointer event.
+  app.render();
 
-function drawMap(s) {
-  if (!mapG || s.tick === mapTick) return;
-  mapTick = s.tick;
-  mapG.clear();
-  mapG.beginFill('#222');
-  mapG.rect(0, 0, N * TILE, N * TILE);
-  mapG.endFill();
-  s.tiles.forEach((tl, i) => {
-    mapG.beginFill(TILE_COLORS[tl] || '#000');
-    mapG.rect((i % N) * TILE, Math.floor(i / N) * TILE, TILE, TILE);
-    mapG.endFill();
+  byId('fit').setAttribute('aria-pressed', String(!zoom));
+}
+window.addEventListener('resize', () => {
+  if (currentTab === 'list' && document.documentElement.clientWidth >= 700) {
+    inspector(false, 'events');
+  } else layoutMap();
+});
+let drag, following = false;
+function follow(enabled) {
+  following = enabled;
+  byId('follow').textContent = enabled ? 'Stop following' : 'Follow';
+  byId('follow').setAttribute('aria-pressed', String(enabled));
+}
+byId('follow').addEventListener('click', () => follow(!following));
+function cameraControls(canvas) {
+  function change(z, x = width/2, y = height/2) {
+    z = Math.max(0, Math.min(4, z));
+    follow(false);
+    if (zoom === z) return;
+    const focus = (pos, size, offset) => (pos-offset)/mapScale + (size/2-pos)/z;
+    centerX = z ? focus(x,width,app.stage.x) : MAP_PX/2;
+    centerY = z ? focus(y,height,app.stage.y) : MAP_PX/2;
+    zoom = z;
+    layoutMap();
+  }
+  const next = inward => inward ? Math.floor(mapScale)+1 : Math.ceil(mapScale)-1;
+  byId('zoomIn').addEventListener('click', () => change(next(true)));
+  byId('zoomOut').addEventListener('click', () => change(zoom && next(false)));
+  byId('fit').addEventListener('click', () => change(0));
+  canvas.addEventListener('wheel', e => {
+    if (!e.deltaY || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    if (zoom || e.deltaY < 0) change(next(e.deltaY < 0), e.offsetX, e.offsetY);
+  }, {passive:false});
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    canvas.setPointerCapture(e.pointerId);
+    drag = { id:e.pointerId, x:e.clientX, y:e.clientY,
+      cx:(width/2-app.stage.x)/mapScale, cy:(height/2-app.stage.y)/mapScale };
   });
-  (s.bushes || []).forEach(b => {
-    mapG.beginFill('#274e13');
-    mapG.circle(b.x * TILE + TILE / 2, b.y * TILE + TILE / 2, TILE * 0.4);
-    mapG.endFill();
-    if (b.berries > 0) {
-      mapG.beginFill('#c0392b');
-      mapG.circle(b.x * TILE + TILE / 2, b.y * TILE + TILE / 2, TILE * 0.18);
-      mapG.endFill();
+  window.addEventListener('pointermove', e => {
+    if (!drag || drag.id !== e.pointerId || !zoom) return;
+    const dx = drag.x - e.clientX, dy = drag.y - e.clientY;
+    if (Math.hypot(dx,dy) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    if (following) follow(false);
+    if (width < MAP_PX*mapScale) centerX = drag.cx + dx/mapScale;
+    if (height < MAP_PX*mapScale) centerY = drag.cy + dy/mapScale;
+    positionCamera();
+  });
+  for (const event of ['pointerup','pointercancel']) {
+    window.addEventListener(event, e => { if (drag?.id === e.pointerId) drag = null; });
+  }
+}
+
+async function loadArt() {
+  await Promise.all(Object.values(art).map(async sheet => {
+    const {source} = await PIXI.Assets.load('/art/' + sheet.file);
+    source.scaleMode = 'nearest';
+    const [w,h] = sheet.size;
+    sheet.frames = Array.from({length: sheet.columns * source.height / h}, (_,i) =>
+      new PIXI.Texture({ source, frame: new PIXI.Rectangle(i % sheet.columns * w,
+        Math.floor(i / sheet.columns) * h, w, h) }));
+  }));
+}
+
+function place(layer, sheet, index, x, y, label) {
+  const sprite = new PIXI.Sprite(sheet.frames[index]);
+  sprite.label = label;
+  sprite.anchor.set(sheet.anchor[0] / sheet.size[0], sheet.anchor[1] / sheet.size[1]);
+  sprite.x = x;
+  sprite.y = y;
+  if (layer === villagersL) sprite.zIndex = y;
+  layer.addChild(sprite);
+  return sprite;
+}
+
+const cell = (x,y) => x < 0 || y < 0 || x >= N || y >= N ? -1 : y*N+x;
+const at = p => cell(p.x,p.y);
+const px = i => (i%N)*TILE + TILE/2;
+const foot = i => (Math.floor(i/N)+1)*TILE;
+
+// The snapshot omits fordAt. Match the ends of narrow stretches of
+// water separated by a grass strip, in either river orientation.
+function crossings(tiles) {
+  const bridges = new Map();
+  for (const vertical of [true,false]) {
+    const index = (x,y) => vertical ? cell(x,y) : cell(y,x);
+    const water = (x,y) => tiles[index(x,y)]===2;
+    function band(x,y) {
+      if (!water(x,y) || water(x-1,y)) return 0;
+      if (!water(x+1,y)) return 1;
+      return water(x+2,y) ? 0 : 2;
+    }
+    function continues(x,y,d,w) {
+      for (let k=1; k<=3; k++) {
+        const shift = [0,-1,1].find(dx => Math.abs(dx)<w && band(x+dx,y+k*d)===w);
+        if (shift===undefined) return false;
+        x += shift;
+      }
+      return true;
+    }
+    for (let y=4; y<N-4; y++) for (let x=0; x<N; x++) {
+      const w = band(x,y-1);
+      if (!w || water(x,y) || (w===2 && water(x+1,y))) continue;
+      if (!continues(x,y-1,-1,w)) continue;
+      const shift = [0,-1,1,-2,2].find(dx => Math.abs(dx)<=2*(w-1) &&
+        band(x+dx,y+1)===w && continues(x+dx,y+1,1,w));
+      if (shift===undefined) continue;
+      const start = x + Math.trunc(shift/2);
+      for (let j=start; j<start+w; j++) {
+        const i = index(j,y);
+        if (tiles[i]===0) bridges.set(i, vertical ? art.meadow.across : art.meadow.along);
+      }
+    }
+  }
+  return bridges;
+}
+
+function trails(s) {
+  const roads = new Set(), bridges = crossings(s.tiles), crops = new Set(s.field?.map(at));
+  const open = i => s.tiles[i] === 0 && !crops.has(i);
+  s.tiles.forEach((t,i) => {
+    if (!open(i)) return;
+    if ([1,-1,N,-N,N-1,N+1,-N-1,-N+1].some(d => crops.has(i+d))) roads.add(i);
+  });
+  // Flood out from the farm once, then trace the shortest approaches.
+  const queue = [...roads], parent = new Map();
+  for (let k=0; k<queue.length; k++) {
+    const i=queue[k], x=i%N, y=Math.floor(i/N);
+    for (const j of [cell(x-1,y),cell(x+1,y),cell(x,y-1),cell(x,y+1)]) {
+      if (!open(j) || roads.has(j) || parent.has(j)) continue;
+      parent.set(j,i);
+      queue.push(j);
+    }
+  }
+  function connect(i) {
+    for (let j=i; parent.has(j) && !roads.has(j); j=parent.get(j)) roads.add(j);
+  }
+  const bushes = new Set((s.bushes || []).map(at).filter(i => parent.has(i)));
+  for (const i of queue.filter(i => bushes.has(i)).slice(0,3)) connect(i);
+  for (const [i,frame] of bridges) {
+    const step = frame === art.meadow.across ? 1 : N;
+    connect(i);
+    for (const sign of [-1,1]) {
+      for (let d=1; d<=3; d++) {
+        const j = i+d*step*sign;
+        if (!open(j) || (step===1 && Math.floor(i/N)!==Math.floor(j/N))) break;
+        roads.add(j);
+      }
+    }
+  }
+  return {roads,bridges};
+}
+
+function variation(i) {
+  const mixed = Math.imul(i+1, 0x9e3779b1);
+  return Math.imul(mixed ^ (mixed >>> 16), 0x85ebca6b) >>> 0;
+}
+
+function terrain(s) {
+  ripples.length = 0;
+  const {meadow,grove,edges,details} = art;
+  const {roads,bridges} = trails(s);
+  const bushes = new Set(s.bushes?.map(at));
+  s.tiles.forEach((t,i) => {
+    // Stable visual variation, independent of the world's RNG.
+    const n = variation(i);
+    const g = meadow.grass;
+    place(mapG,meadow,g[n%100 < 6 ? 9+n%2 : n%9],px(i),foot(i),['grass','forest','river'][t]);
+    if (t===1) {
+      const tree = place(villagersL,grove,grove.trees[n%grove.trees.length],px(i)+n%5-2,foot(i),'tree');
+      // Keep the berry patch visible through the front row of canopies.
+      const x = i%N, y = Math.floor(i/N);
+      const nearBush = row => [-1,0,1].some(dx => bushes.has(cell(x+dx,row)));
+      if (nearBush(y-1)) tree.scale.set(.58,.47);
+      else if (nearBush(y-2)) tree.scale.set(.86,.78);
     }
   });
-  (s.field || []).forEach(f => { // farm field tiles, once the world has one
-    mapG.beginFill(f.ripe ? '#d4ac0d' : '#6e4b1f');
-    mapG.rect(f.x * TILE, f.y * TILE, TILE, TILE);
-    mapG.endFill();
+  // Shift the transition grid by half a cell. All four neighbouring
+  // centres contribute to a single rounded corner, including diagonals.
+  for (let y=0;y<=N;y++) for (let x=0;x<=N;x++) {
+    const corners = [cell(x-1,y-1),cell(x,y-1),cell(x-1,y),cell(x,y)];
+    const mask = test => corners.reduce((m,i,k) => test(i) ? m | (1<<k) : m,0);
+    const path = mask(i => roads.has(i));
+    const water = mask(i => s.tiles[i]===2 || bridges.has(i));
+    if (path) place(mapG,edges,edges.path+path,x*TILE,y*TILE,'trail');
+    if (water) place(mapG,edges,edges.water+water,x*TILE,y*TILE,'bank');
+  }
+  s.tiles.forEach((t,i) => {
+    const n = variation(i);
+    if (t===2 && n%3===0) {
+      ripples.push(place(mapG,details,details.waves[0],px(i),foot(i),'ripple'));
+    }
+    if (!t && !roads.has(i) && s.tiles[i+1]===2 && n%3===0)
+      place(mapG,details,details.reeds,px(i)+5,foot(i),'reeds');
+    if (roads.has(i) && n%3!==0)
+      place(mapG,details,details.gravel,px(i),foot(i),'gravel');
   });
+  const crops = new Set(s.field?.map(at));
+  for (const i of crops) {
+    if (!crops.has(i-N) && (!crops.has(i-1) || !crops.has(i+1)))
+      place(mapG,details,details.fence,px(i),foot(i)-TILE,'fence');
+  }
+  for (const [i,frame] of bridges) {
+    place(mapG,meadow,frame,px(i),foot(i),'bridge');
+    place(mapG,details,details.posts,px(i),foot(i),'posts');
+  }
+}
+
+function drawMap(s) {
+  if (!mapG) return;
+  const hour = parseInt(s.time,10);
+  byId('time').className = hour>=22 || hour<6 ? 'night' : '';
+  night.alpha = hour>=22 || hour<6 ? .56 : hour===21 || hour===6 ? .21 : 0;
+  const key = JSON.stringify([s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at)]);
+  if (key !== landscape) {
+    landscape = key;
+    harvest = null;
+    mapG.removeChildren().forEach(o => o.destroy());
+    villagersL.children.slice().filter(o => o.label==='tree').forEach(o => o.destroy());
+    terrain(s);
+  }
+  const status = JSON.stringify([s.field,s.bushes,s.rain]);
+  if (harvest === status) return;
+  harvest = status;
+  villagersL.children.slice().filter(o => o.label==='berries' || o.label==='bush').forEach(o => o.destroy());
+  fieldL.removeChildren().forEach(o => o.destroy());
+  for (const f of s.field || []) {
+    const kind = f.ripe ? 'ripe' : f.growing ? 'growing' : f.planted ? 'planted' : 'bare';
+    const patch = place(fieldL,art.crops,art.crops[kind],px(at(f)),foot(at(f)),kind);
+    patch.tint = s.rain ? 0xb9ccef : 0xffe6bc;
+  }
+  for (const b of s.bushes || []) {
+    const kind = b.berries ? 'berries' : 'bush';
+    place(villagersL,art.shrubs,art.shrubs[kind],px(at(b)),foot(at(b)),kind);
+  }
 }
 
 // Selection (GOAL.md L8, PLAN M1b): tapping a villager selects it — every
@@ -192,36 +514,57 @@ function drawMap(s) {
 // pointertap listener, so a mouse click and a finger tap both select;
 // tapping empty ground (the full-map groundG target) clears the selection.
 function select(id) {
+  if (drag?.moved) return;
+  if (id !== selected) follow(false);
   selected = id;
-  if (state) renderSel(state);
+  byId('follow').hidden = id === null;
+  if (id !== null) {
+    inspector(true, 'person');
+    byId('person').scrollTop = 0;
+  }
+  if (state) {
+    arrangeVillagers(state);
+    renderSel(state);
+  }
 }
 
-// A villager sprite: a PIXI.Container with the coloured body and the
-// PIXI.Text name over it (GOAL.md Success 1: villagers as PIXI.Container
-// sprites with PIXI.Text names over them).
 function villagerSprite(v) {
   const c = new PIXI.Container();
-  const body = new PIXI.Graphics();
-  body.beginFill(VILLAGER_COLORS[v.id % VILLAGER_COLORS.length]);
-  body.circle(0, 0, TILE * 0.45);
-  body.endFill();
-  // Names render at a fixed screen size (readable on a phone, GOAL Success
-  // 2): fontSize and the offset above the body divide by the map scale, and
-  // anchor (0.5,1) centres the name over the villager. layoutMap keeps them
-  // in step when the canvas resizes.
-  const name = new PIXI.Text(v.name, { fontFamily: 'sans-serif', fontSize: NAME_PX / mapScale, fill: '#ffffff' });
-  name.anchor.set(0.5, 1);
-  name.x = 0;
-  name.y = -6 / mapScale; // the name sits over the villager at a fixed screen offset
-  c.addChild(body);
-  c.addChild(name);
-  c.eventMode = 'static'; // mouse click and finger tap both select (GOAL L8)
-  // GOAL L8: "A tap within one tile of a villager counts, so a finger can
-  // hit a villager on a small map" — the hit area is the villager's own
-  // tile; adjacent tiles' areas only touch, they never overlap.
-  c.hitArea = new PIXI.Rectangle(-TILE / 2, -TILE / 2, TILE, TILE);
-  c.addEventListener('pointertap', () => select(v.id));
-  return { c, name };
+  const p = art.people;
+  const base = p.characters[v.id % p.characters.length];
+  const shadow = new PIXI.Graphics();
+  shadow.ellipse(0,-1,7,2).fill({color:0x303443,alpha:.35});
+  c.addChild(shadow);
+  const body = place(c,p,base+p.down,0,0,'villager');
+  // HUD lives above scenery and night tint. Its local units are CSS pixels.
+  const badge = new PIXI.Container();
+  overlay.addChild(badge);
+  const pill = new PIXI.Graphics();
+  const labelWidth = Math.max(50, v.name.length*9+16);
+  pill.roundRect(-labelWidth/2,-24,labelWidth,24,10).fill(0x162431);
+  badge.addChild(pill);
+  const name = new PIXI.Text({text:v.name, style:{fontFamily:'sans-serif',fontWeight:'bold',
+    fontSize:14,fill:'#fff6ce'}});
+  name.anchor.set(.5,.5);
+  name.y = -12;
+  badge.addChild(name);
+  const icon = place(badge,art.actions,art.actions.idle,0,0,'action');
+  icon.scale.set(1.25,1.25);
+  const marker = new PIXI.Graphics();
+  marker.ellipse(0,-1,10,4).stroke({color:0x302339,width:3});
+  marker.ellipse(0,-1,10,4).stroke({color:0xffe468,width:1.5});
+  overlay.addChild(marker);
+  c.eventMode = 'static';
+  c.cursor = 'pointer';
+  c.hitArea = new PIXI.Rectangle(-TILE/2,-p.anchor[1],TILE,p.anchor[1]);
+  // Repeated taps cycle through a collapsed group.
+  c.addEventListener('pointertap', () => {
+    const group = views.get(v.id).group;
+    select(group && selected === v.id ? group[(group.indexOf(v.id)+1)%group.length] : v.id);
+  });
+  c.addEventListener('pointerover', () => { c.hovered = true; });
+  c.addEventListener('pointerout', () => { c.hovered = false; });
+  return {c,body,name,base,badge,pill,marker,icon,labelWidth,direction:p.down};
 }
 
 // Villagers glide between tiles: each poll sets a new target and the frame
@@ -233,14 +576,116 @@ let frameNo = 0;
 
 function syncSprites(s) {
   if (!villagersL) return;
+  for (const [id,view] of views) {
+    if (!s.villagers.some(v => v.id === id)) {
+      view.badge.destroy({children:true});
+      view.marker.destroy();
+      view.c.destroy({children:true});
+      views.delete(id);
+      anim.delete(id);
+    }
+  }
   s.villagers.forEach(v => {
     if (views.has(v.id)) return;
     const view = villagerSprite(v);
     view.c.x = v.x * TILE + TILE / 2;
-    view.c.y = v.y * TILE + TILE / 2;
+    view.c.y = view.c.zIndex = (v.y+1)*TILE;
     views.set(v.id, view);
     villagersL.addChild(view.c);
   });
+  arrangeVillagers(s);
+}
+
+function speaking(v, tick) {
+  return v.action === 'talk' && v.last?.at(-1)?.tick === tick;
+}
+
+// Keep world coordinates intact. Only the drawn bodies and their hit areas move.
+function arrangeVillagers(s) {
+  const tiles = new Map();
+  for (const v of s.villagers) {
+    const i = at(v);
+    if (!tiles.has(i)) tiles.set(i, []);
+    tiles.get(i).push(v);
+  }
+  for (const people of tiles.values()) {
+    const group = people.length > 3 ? people.map(v => v.id) : null;
+    const lead = people.find(v => v.id === selected) ||
+      people.find(v => speaking(v,s.tick)) || people[0];
+    people.forEach((v,i) => {
+      const view = views.get(v.id);
+      if (!view) return;
+      view.group = group;
+      view.c.visible = !group || v === lead;
+      if (!view.c.visible) view.c.hovered = false;
+      view.offsetX = group ? 0 : (i - (people.length-1)/2)*10;
+      view.offsetY = people.length === 3 ? (i === 1 ? -6 : 2) : 0;
+    });
+  }
+}
+
+// Lay out the selected name first, group counts next, then hovered names and action
+// symbols. Crowded symbols yield to names and faces.
+function badges(s) {
+  const occupied = [];
+  const visible = [];
+  for (const v of s.villagers) {
+    const view = views.get(v.id);
+    if (!view) continue;
+    const {badge,marker,c} = view;
+    marker.visible = selected===v.id;
+    marker.x = c.x;
+    marker.y = c.y;
+    badge.visible = false;
+    if (!c.visible) continue;
+    const x = app.stage.x + c.x*mapScale, y = app.stage.y + c.y*mapScale;
+    if (x<0 || x>width || y<0 || y>height+TILE*mapScale) continue;
+    const priority = marker.visible ? 3 : view.group ? 2 : c.hovered ? 1 : 0;
+    visible.push({v,view,x,y,priority});
+    occupied.push({x,y:y-12*mapScale,w:12*mapScale,h:20*mapScale});
+  }
+  visible.sort((a,b) => b.priority-a.priority);
+  for (const {v,view,x,y,priority} of visible) {
+    const {badge,pill,name,icon,group} = view;
+    const showName = view.marker.visible || view.c.hovered;
+    const text = [showName && v.name, group && 'x' + group.length].filter(Boolean).join('  ');
+    const talking = speaking(v,s.tick);
+    const action = art.actions[v.action] ?? art.actions.idle;
+    icon.visible = view.marker.visible || talking ||
+      (!group && action !== art.actions.talk && action !== art.actions.idle);
+    if (!text && !icon.visible) continue;
+    if (text && name.text !== text) {
+      name.text = text;
+      view.labelWidth = Math.max(34,text.length*9+16);
+      pill.clear().roundRect(-view.labelWidth/2,-24,view.labelWidth,24,10).fill(0x162431);
+    }
+    const labelWidth = view.labelWidth;
+    const gap = icon.visible ? 24 : 0;
+    if (!priority && !talking && mapScale<.75) continue;
+    const w = priority ? labelWidth+gap : 20, h = priority ? 24 : 20;
+    const cx = Math.round(Math.max(w/2,Math.min(width-w/2,x)));
+    let bottom = Math.round(y-art.people.anchor[1]*mapScale-3);
+    const collides = () => occupied.some(r => Math.abs(r.x-cx)<(r.w+w)/2 &&
+      Math.abs(r.y-bottom+h/2)<(r.h+h)/2);
+    const limit = priority ? 2 : 1;
+    let attempts = 0;
+    while (attempts<limit && collides()) { bottom -= h+2; attempts++; }
+    if (bottom<h || collides()) {
+      if (!priority) continue;
+      bottom = Math.min(height,y+h+6);
+      if (priority===1 && collides()) continue;
+    }
+    occupied.push({x:cx,y:bottom-h/2,w,h});
+    badge.visible = true;
+    badge.scale.set(1/mapScale,1/mapScale);
+    badge.x = (cx-app.stage.x)/mapScale;
+    badge.y = (bottom-app.stage.y)/mapScale;
+    pill.visible = name.visible = !!priority;
+    pill.x = name.x = priority ? gap/2 : 0;
+    icon.x = priority ? -labelWidth/2 : 0;
+    icon.y = priority ? -2 : 0;
+    icon.texture = art.actions.frames[action];
+  }
 }
 
 // M8a (GOAL "Villager names never draw on top of each other"): resolve the
@@ -290,9 +735,28 @@ function frame(now) {
       const view = views.get(v.id);
       if (!view) return;
       const a = anim.get(v.id) || { fx: v.x, fy: v.y, tx: v.x, ty: v.y, t0: now };
-      const k = Math.min(1, (now - a.t0) / 450);
-      view.c.x = (a.fx + (a.tx - a.fx) * k) * TILE + TILE / 2;
-      view.c.y = (a.fy + (a.ty - a.fy) * k) * TILE + TILE / 2;
+      const k = Math.max(0, Math.min(1, (now - a.t0) / 450));
+      const dx = a.tx-a.fx, dy = a.ty-a.fy;
+      view.c.x = Math.round((a.fx+dx*k)*TILE)+TILE/2+view.offsetX;
+      view.c.y = view.c.zIndex = Math.round((a.fy+dy*k)*TILE)+TILE+view.offsetY;
+      const p = art.people;
+      if (dx || dy) view.direction = Math.abs(dx)>Math.abs(dy)
+        ? (dx>0 ? p.right : p.left) : (dy>0 ? p.down : p.up);
+      const walking = k<1 && (dx || dy);
+      const frames = walking ? p.walk : p.idle;
+      const phase = walking ? k*frames.length : now/650+v.id*.37;
+      view.body.texture = p.frames[view.base+view.direction+frames[Math.floor(phase)%frames.length]];
+      if (following && selected===v.id) {
+        centerX = view.c.x;
+        centerY = view.c.y-TILE/2;
+        positionCamera();
+      }
+    });
+    badges(state);
+    const waves = art.details.waves;
+    ripples.forEach((sprite,i) => {
+      sprite.texture = art.details.frames[waves[Math.floor(now/580+i)%waves.length]];
+      sprite.alpha = .65 + .3*Math.sin(now/600+i);
     });
     layoutNames();
     rainG.clear();
@@ -310,7 +774,7 @@ function frame(now) {
 function poll() {
   fetch('/api/state').then(r => r.json()).then(s => {
     state = s;
-    clock.textContent = 'Day ' + s.day + ' — ' + s.time; // GOAL.md L7: day + time of day
+    clock.textContent = 'Day ' + (s.day + 1) + ' — ' + s.time; // GOAL.md L7: day + time of day
     // M6a (GOAL.md L6): the panel shows the current pace, e.g. `1 day = 4 min (auto)`.
     paceEl.textContent = (s.pace && s.pace.text) || '';
     if (s.pace && s.pace.mode === 'auto' && speedSel.value !== 'auto') speedSel.value = 'auto';
@@ -344,12 +808,17 @@ const app = new PIXI.Application();
 app.init({
   autoDensity: true,
   resolution: window.devicePixelRatio || 1,
-  background: '#222222', antialias: false,
+  background: '#10282b', antialias: false,
 })
+  .then(loadArt)
   .then(() => {
-    mapG = new PIXI.Graphics();
+    mapG = new PIXI.Container();
+    fieldL = new PIXI.Container();
+    night = new PIXI.Graphics();
+    night.rect(0,0,MAP_PX,MAP_PX).fill(0x101947);
     groundG = new PIXI.Graphics();
     villagersL = new PIXI.Container();
+    villagersL.sortableChildren = true;
     rainG = new PIXI.Graphics();
     // Empty-ground tap target (GOAL.md L8): a full-map hit area under the
     // villager sprites whose pointertap clears the selection. The fill is
@@ -360,10 +829,16 @@ app.init({
     groundG.eventMode = 'static';
     groundG.addEventListener('pointertap', () => select(null));
     app.stage.addChild(mapG);
+    app.stage.addChild(fieldL);
     app.stage.addChild(groundG);
     app.stage.addChild(villagersL);
     app.stage.addChild(rainG);
-    document.getElementById('mapwrap').appendChild(app.canvas);
+    app.stage.addChild(night);
+    overlay = new PIXI.Container();
+    overlay.eventMode = 'none';
+    app.stage.addChild(overlay);
+    cameraControls(app.canvas);
+    mapWrap.appendChild(app.canvas);
     layoutMap(); // size the canvas to the map area before the first draw
     if (state) { drawMap(state); syncSprites(state); } // state may have arrived before init resolved
   })

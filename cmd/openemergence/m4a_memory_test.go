@@ -107,6 +107,8 @@ func TestMemoryPanelHeadless(t *testing.T) {
 				map[string]any{"tick": 500, "kind": "ate", "text": "ate food"},
 				map[string]any{"tick": 490, "kind": "met", "text": "met Tomas"},
 				map[string]any{"tick": 480, "kind": "rain", "text": "rain started"},
+				map[string]any{"tick": 470, "kind": "ate", "text": "ate food"},
+				map[string]any{"tick": 426, "kind": "ate", "text": "ate food"},
 			},
 		}},
 		"feed": []any{},
@@ -132,9 +134,12 @@ func TestMemoryPanelHeadless(t *testing.T) {
 		t.Fatalf("bad oe-mapshot output %q: %v", out, err)
 	}
 	sel := sum.Texts["sel"]
-	iAte := strings.Index(sel, "t500 ate food")
-	iMet := strings.Index(sel, "t490 met Tomas")
-	iRain := strings.Index(sel, "t480 rain started")
+	iAte := strings.Index(sel, "11:20 ate food ×2 today")
+	if !strings.Contains(sel, "Day 3 23:00 ate food") || strings.Count(sel, "ate food") != 2 {
+		t.Errorf("repeat grouping must respect day boundaries: %q", sel)
+	}
+	iMet := strings.Index(sel, "09:40 met Tomas")
+	iRain := strings.Index(sel, "08:00 rain started")
 	if iAte < 0 || iMet < 0 || iRain < 0 {
 		t.Fatalf("panel must show the memories: got %q", sel)
 	}

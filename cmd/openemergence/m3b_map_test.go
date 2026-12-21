@@ -12,7 +12,7 @@ import (
 // TestM3BAppJSDrawsMapHeadless runs the real web/app.js against a recording
 // DOM shim (tools/oe-mapshot, since M1a recording the vendored PixiJS draw
 // API) with a known state and asserts the map is actually DRAWN: every tile
-// rect, every bush circle, the layers on the PixiJS stage. QA
+// rect, every bush sprite, the layers on the PixiJS stage. QA
 // reopened M3b because drawMap existed but was never called — the greps and
 // the state JSON passed while the screen stayed blank (LESSONS.md: greps
 // can't see rendering). Expected counts come from the known state the test
@@ -61,8 +61,7 @@ func TestM3BAppJSDrawsMapHeadless(t *testing.T) {
 		t.Fatalf("oe-mapshot: %v\n%s", err, out)
 	}
 	var sum struct {
-		Rects     map[string]int `json:"rects"`
-		Arcs      map[string]int `json:"arcs"`
+		Sprites   map[string]int `json:"sprites"`
 		FillTexts int            `json:"fillTexts"`
 		Pixi      struct {
 			Graphics      int `json:"graphics"`
@@ -72,26 +71,15 @@ func TestM3BAppJSDrawsMapHeadless(t *testing.T) {
 	if err := json.Unmarshal(out, &sum); err != nil {
 		t.Fatalf("bad oe-mapshot output %q: %v", out, err)
 	}
-	// Exact tile-rect counts for the known state: i%3 over 4096 tiles.
-	want := map[string]int{"#3a7d2c": 1366, "#1f4d1f": 1365, "#2b5f8a": 1365}
-	total := 0
-	for c, w := range want {
-		total += w
-		if sum.Rects[c] != w {
-			t.Errorf("tile rects %s: want %d, got %d", c, w, sum.Rects[c])
+	// Exact terrain sprite counts for the known state: i%3 over 4096 tiles.
+	want := map[string]int{"grass": 1366, "forest": 1365, "tree": 1365, "river": 1365, "bush": 20 - wantBerryArcs, "berries": wantBerryArcs, "villager": 10}
+	for kind, count := range want {
+		if sum.Sprites[kind] != count {
+			t.Errorf("%s sprites: want %d, got %d", kind, count, sum.Sprites[kind])
 		}
 	}
-	if got := sum.Rects["#3a7d2c"] + sum.Rects["#1f4d1f"] + sum.Rects["#2b5f8a"]; got != total {
-		t.Errorf("tile rects total: want %d, got %d", total, got)
-	}
-	if sum.Rects["#222"] < 1 {
-		t.Errorf("map background rect: want >= 1, got %d", sum.Rects["#222"])
-	}
-	if sum.Arcs["#274e13"] != 20 {
-		t.Errorf("bush circles: want 20, got %d", sum.Arcs["#274e13"])
-	}
-	if sum.Arcs["#c0392b"] != wantBerryArcs {
-		t.Errorf("berry circles: want %d, got %d", wantBerryArcs, sum.Arcs["#c0392b"])
+	if sum.Sprites["bank"] == 0 {
+		t.Error("missing water transitions")
 	}
 	// Since M1a rung-1 second half the map draws through the vendored PixiJS
 	// (no canvas blit): the compositing claim becomes "the tile layer and the

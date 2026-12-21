@@ -41,42 +41,29 @@ func m2Run(t *testing.T, statePath string, args ...string) m2Summary {
 	return sum
 }
 
-// TestM2PhoneCanvasIsWholeMap: GOAL Success 2 — at 390x844 the whole map is
-// visible with no horizontal scroll: the canvas is a square the phone width
-// (390 CSS px) and the stage is scaled so the 512-world-px map fills it
-// exactly (scale 390/512) — that is what makes the item check's tap math
-// (tile = canvas.width/64) land on the right tile. Reference: GOAL.md's
-// phone rules. Red on the pre-M2 tree: the canvas spans the viewport /
-// keeps its 512 default and the stage scale stays 1.
 func TestM2PhoneCanvasIsWholeMap(t *testing.T) {
-	sum := m2Run(t, m1bFixture(t, false), "--width", "390", "--height", "844")
+	sum := m2Run(t, m1bFixture(t, false), "--width", "390", "--height", "844", "--click", "fit")
 	if sum.Canvas == nil {
 		t.Fatal("oe-mapshot reported no canvas size")
 	}
-	if sum.Canvas.W != 390 || sum.Canvas.H != 390 {
-		t.Errorf("phone canvas must be a 390x390 square (whole map, no h-scroll), got %dx%d", sum.Canvas.W, sum.Canvas.H)
+	if sum.Canvas.W != 390 || sum.Canvas.H != 740 {
+		t.Errorf("phone canvas must be a 390x740 viewport below the toolbar, got %dx%d", sum.Canvas.W, sum.Canvas.H)
 	}
-	if want := 390.0 / 512.0; sum.StageScale != want {
-		t.Errorf("stage scale must be %v (512-world-px map fills the 390 canvas), got %v", want, sum.StageScale)
+	if want := 390.0 / 1024.0; sum.StageScale != want {
+		t.Errorf("stage scale must be %v (1024-world-px map fills the 390 canvas), got %v", want, sum.StageScale)
 	}
 }
 
-// TestM2DesktopCanvasFitsMapArea: GOAL Success 2 — at 1280x800 the desktop
-// layout shows: the canvas stays inside the map area left of the panel
-// (side = min(innerWidth-200, innerHeight) = 800), so the panel sits right
-// of it (the item check's panelRight). Red on the pre-M2 tree: the canvas
-// spans the full viewport (resizeTo: window), which is why panelRight failed
-// even on the pre-M2 HEAD.
 func TestM2DesktopCanvasFitsMapArea(t *testing.T) {
 	sum := m2Run(t, m1bFixture(t, false), "--width", "1280", "--height", "800")
 	if sum.Canvas == nil {
 		t.Fatal("oe-mapshot reported no canvas size")
 	}
-	if sum.Canvas.W != 800 || sum.Canvas.H != 800 {
-		t.Errorf("desktop canvas must be the 800x800 map area (min(1280-200, 800)), got %dx%d", sum.Canvas.W, sum.Canvas.H)
+	if sum.Canvas.W != 1280 || sum.Canvas.H != 736 {
+		t.Errorf("desktop canvas must be the 1280x736 map area below the toolbar, got %dx%d", sum.Canvas.W, sum.Canvas.H)
 	}
-	if sum.StageScale != 800.0/512.0 {
-		t.Errorf("stage scale must be %v, got %v", 800.0/512.0, sum.StageScale)
+	if sum.StageScale != 2.0 {
+		t.Errorf("stage scale must be %v, got %v", 2.0, sum.StageScale)
 	}
 }
 
@@ -99,5 +86,29 @@ func TestM2EmptyGroundTapClears(t *testing.T) {
 	sum := m2Run(t, m1bFixture(t, false), "--tap", "87.8", "84", "--tap", "252", "252")
 	if got := sum.Texts["sel"]; strings.Contains(got, "V0") {
 		t.Errorf("empty-ground tap must clear the selection (GOAL L8), #sel: %q", got)
+	}
+}
+
+func TestSpectatorInspectorCamera(t *testing.T) {
+	fixture := m1bFixture(t, false)
+	for _, tc := range []struct {
+		name, w, h   string
+		wantW, wantH int
+		zoom         float64
+		actions      []string
+	}{
+		{"wide", "1920", "1080", 1920, 1016, 2, nil},
+		{"inspector", "1366", "768", 1046, 704, 3, []string{"--click", "zoomIn", "--click", "inspect"}},
+		{"closed", "1366", "768", 1366, 704, 3, []string{"--click", "zoomIn", "--click", "inspect", "--click", "close"}},
+		{"fit", "1366", "768", 1046, 704, 704.0 / 1024, []string{"--click", "inspect", "--click", "fit"}},
+		{"drawer", "390", "844", 390, 394, 1, []string{"--tap", "84", "84"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := append([]string{"--width", tc.w, "--height", tc.h}, tc.actions...)
+			got := m2Run(t, fixture, args...)
+			if got.Canvas == nil || got.Canvas.W != tc.wantW || got.Canvas.H != tc.wantH || got.StageScale != tc.zoom {
+				t.Errorf("canvas %+v scale %g, want %dx%d scale %g", got.Canvas, got.StageScale, tc.wantW, tc.wantH, tc.zoom)
+			}
+		})
 	}
 }
