@@ -1,7 +1,3 @@
-# MILESTONE-MET
-
-- regression [ci] (2026-12-20, tree 0f32d1f):
-  `/home/openloop/.local/bin/openloop ci` → `ci: green` rc 0.
-  ci.yml: outcome-1 `-run` regex anchored (`TestPlanSteps$|TestAskRules$|TestRoutineRules$`, 3 PASS
-  lines vs `^3$`); outcome-3 gate added (`TestSlotsLine$|TestNoPropsSlots$` vs `^2$`).
-  Negative control: wrong name → rc 1. `./verify.sh` → `verify: OK`.
+sh checks/M6.sh -> all PASS (save covers memories/relations/sources/hashes; replay ok + hash match + no model call; serve --load continues; tampered save: tick N differs, exit 1), rc 0
+sh checks/G3M7.sh -> all PASS (windowed autosave replay leg kept)
+./verify.sh -> verify: OK
