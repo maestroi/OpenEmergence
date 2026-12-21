@@ -295,7 +295,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   sprite census against the fixture (check: node tools/oe-mapshot web/app.js
   checks/fixtures/g4-m3b.json | jq -e '.sprites.house >= 1 and .sprites.house_site >= 1 and
   .sprites.bubble >= 1 and (.fillTexts | tostring | test("(?i)house"))')
-- [ ] M3 Village panels on map — completes M3: panel text, atlas building/site sprites with names
+- [x] M3 Village panels on map — completes M3: panel text, atlas building/site sprites with names
   and progress, speech bubbles and the feed lines all hold together on the served page (check: sh
   checks/G4M3.sh)
 - [ ] [ux] First real play (right after M3, the first milestone that gives a person something to use
