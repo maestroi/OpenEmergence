@@ -32,4 +32,4 @@
 - [[Auto pace]] — M6a, --day/--day-min/--day-max, speed selector auto choice, /api/state pace:{mode,day_seconds,text}, panel `1 day = 4 min (auto)`, stub auto = day-min (rung 1); M6b 10s request-window tuning verified
 - [[Village world]] — goal-4 M1a, stock world 20 villagers + storehouse 20 food/10 wood beside the field, Village/Building/Job ride save+hash, /api/state village block, 10→20 blast radius + yardstick alignment
 - [[Village panel]] — goal-4 M3a, #village-panel renderVillage, stock/births/deaths/sites lines, g4-m3a.json fixture, mapshot proof
-- [[Villager list]] — goal-4 M4, #villager-list rows (name/job/action/needBar bars), vrow-<id> click-select, phone #tabs Villagers tab, g4-m4.json fixture, oe-mapshot created-element ids
+- [[Villager list]] — goal-4 M4/M5, #villager-list rows (name/job/action/needBar bars), vrow-<id> click-select, phone #tabs Villagers tab, g4-m4/g4-m5.json fixtures, child `child` marker, oe-mapshot created-element ids

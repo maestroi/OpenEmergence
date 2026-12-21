@@ -30,7 +30,22 @@ Goal-4 M4: the `#villager-list` rail — one row per villager
 - **the fixture**: `checks/fixtures/g4-m4.json` is a real seed-1 `/api/state`
   capture (tick 0, 20 villagers) with the job column set (fisher/farmer/none)
   — test data per PLAN's fixtures ruling, not a golden of this build's output.
-- **ruled out (scope)**: child sprites in the list (`is_child` → `child_*`)
-  are M5's lifecycle; the job column is text — an atlas job icon alone can
-  never satisfy the check's `none|woodcutter|…` textContent leg (the first
-  icon-only draft failed the test for exactly this).
+- **verified (our build)**: goal-4 M5 — a child in the state (`is_child`)
+  gets a child row: `renderVillagerList` marks it with a `child` span
+  (`.child-tag`) beside the name and the dedup key carries `is_child`; the
+  map already draws the atlas `child_*` sprites (M3b, `villagerSprite`).
+  Proven: `node tools/oe-mapshot web/app.js checks/fixtures/g4-m5.json` —
+  the fixture child (Bea, id 4) in the list with exactly one `child` marker;
+  `TestG4M5ChildListHeadless` seen red pre-change (0 markers) and green
+  after; negative controls — child-less fixture rc 1, old HEAD app.js rc 1;
+  `sh checks/G4M5.sh` rc 0 (MILESTONE-MET).
+- **the fixture**: `checks/fixtures/g4-m5.json` is `g4-m4.json` (real seed-1
+  capture) with villager 4 flagged `is_child` — test data per PLAN's fixtures
+  ruling, not a golden of this build's output.
+- **ruled out (scope)**: an atlas child *sprite* portrait in the list — the
+  DOM row has no synchronous access to the atlas frames (`art.people` is the
+  villagers.png grid manifest; the atlas loads async through art.js), so the
+  list's lifecycle surface is the text marker; the sprite lives on the map.
+  The job column stays text too — an atlas job icon alone can never satisfy
+  the M4 check's `none|woodcutter|…` textContent leg (the first icon-only
+  draft failed the test for exactly this).
