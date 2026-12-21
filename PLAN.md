@@ -301,7 +301,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   running the real `web/app.js` against a fixed state fixture (check: node tools/oe-mapshot
   web/app.js checks/fixtures/g4-m3a.json | jq -e '(.texts["village-panel"] | test("food [0-9]+ ·
   wood [0-9]+ · stone [0-9]+ · fish [0-9]+")) and (.texts["village-panel"] | test("(?i)births"))
-  and (.texts["feed"] | test("proposes")))
+  and (.texts["feed"] | test("proposes"))')
 - [ ] M3b Map: buildings, sites and speech — buildings draw with their atlas sprites
   (`house`, `storehouse`, `fishing_hut`, `farm_plot`) and their name, a construction site uses the
   matching `_site` sprite with a progress bar, children draw `child_*`, and a villager's line shows
