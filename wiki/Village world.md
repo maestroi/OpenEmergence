@@ -242,3 +242,6 @@ measured barriers, both consequences of the Malthusian trap above.
   only); farm plots land at exactly break-even at pop 25 with zero margin
   (children eat, never work) on the dead bootstrap. No product passes
   G4M1.sh with the constants GOAL pins ("Berries and crops work as in goal 1").
+- **verified** (re-confirmation, 2026-12-21): on the current tree (dbbbc71)
+  `sh checks/G4M1.sh` fails rc 1 with 4 starved deaths, `maxPop 20`,
+  `maxFood 20`, 1 house — the ceiling above holds on the committed tree.
