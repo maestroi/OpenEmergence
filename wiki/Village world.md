@@ -391,4 +391,10 @@ measured barriers, both consequences of the Malthusian trap above.
   third time on d0965ca (same verbatim check: rc 1, pop 16, births 0, max
   food 27); the GOAL amendment stays a human act (DIRECTION). Re-confirmed a
   fourth time on 89d3193 (fresh binary: `survivors: 16`, python leg rc 1,
-  births_total 0, max_food 27 < 32) — still **ruled out**.
+  births_total 0, max_food 27 < 32) — still **ruled out**. Re-confirmed a
+  fifth time on f186fd2 (fresh binary: rc 1, pop 16, births_total 0, max_food
+  27 < 32, 4×starved; the supply constants re-read in source the same day:
+  DayTicks 144 + Hunger 1/tick + EatRelief 30 ⇒ 96/day demand at pop 20 vs
+  80 berries + 16 crops = 96/day supply — break-even, sim.go:16/30/32/51/53/
+  72-75, engine.go:101-102/164-172) — still **ruled out**; the check needs a
+  GOAL amendment, a human act (DIRECTION).
