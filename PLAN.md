@@ -233,21 +233,27 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   /tmp/opencode/g4-m1c.json >/dev/null && go test ./internal/sim -run TestBuildings -count=1 -v |
   grep -q '^--- PASS')
 - [ ] M1 economy rework — the village economy as one whole system (the M1d-pre rung is dropped and
-  M1d Births merged into it — see §Rulings). GOAL outcome 1's three run thresholds (nobody starved,
-  ≥3 houses, pop ≥25) are ruled arithmetically unreachable within the constants GOAL pins
-  (§Rulings 2026-12-21); the item is outcome 1's verifiable substance. The ledger leg is committed
-  (5bea1f8: routine eating eats storehouse fish when food is gone, the birth gate reads food+fish,
-  TestLedger* green). What remains: rewrite `checks/G4M1.sh` from the three unreachable legs to —
-  the full per-day metrics shape (population, births, deaths with cause, stock, buildings, jobs;
-  green today) + a survivors ratchet pinned at the measured floor after the repair (17 on the
-  committed tree today, never below the 16 goal-3 baseline parity) + a house site opening and ≥1
-  house finishing in the 4320-tick run — which repairs the house-completion chain the rework
-  regressed (the [x] M1c claim is stale on this tree: today's 4320-run `maxHouse 0` ⇒ its 2880-tick
-  `house finished` leg fails; the re-verify is folded in here per §Rulings, not a separate fix).
-  Read wiki [[Village world]] §ruled-out first; the stub's coordination stays inside the ask budget
-  and GOAL's constants. So `openemergence run --seed 1 --ticks 4320 --metrics m.json` (stub, 30
-  game days) prints `survivors: N`, m.json reports the per-game-day shape, the village holds the
-  ratchet, and a house finishes (check: sh checks/G4M1.sh)
+  M1d Births merged into it — see §Rulings). The economy area has already taken several measured
+  fix items (NOTES 2026-12-21: M1d-pre ×3, M1 ×3, the ledger+coordination rework, two reworks of
+  this item), so it is reworked as a whole, not split: `internal/sim`'s ledger + build chain and
+  `internal/llm`'s stub coordination become one economy — one food ledger every surface reads
+  (storehouse Food+Fish in routine eating and the birth gate, committed 5bea1f8; the day rows
+  carry it), job errands that bank surplus inside GOAL's ask budget and pinned constants (fisher
+  banks a 2-fish hold at the storehouse and walks to the shore, farmer harvest-banks via the
+  field→storehouse walk, need bands weigh food+fish, six-step valid errands), and the
+  house-completion chain the ledger rework regressed repaired (wood/stone hauls complete so a site
+  opens and a house finishes — the stale [x] M1c surface is re-verified in the same run). The bar:
+  the seed-1 4320-tick stub run never falls below the 16-survivor goal-3 parity, finishes ≥1
+  house, and the sim/llm suites stay green (the M4 10-villager all-survive world and the seed-1
+  goldens ride verify.sh). GOAL outcome 1's three run thresholds are ruled arithmetically
+  unreachable within the constants GOAL pins (§Rulings 2026-12-21); the 2026-12-21 rewrite that
+  dropped them from `checks/G4M1.sh` is REJECTED as weakening (NOTES) — no yardstick, golden or
+  ratchet is touched here; G4M1.sh stays red until the lead/judge rules it. Read wiki [[Village
+  world]] §ruled-out first — the dead ends are the map, not a wall to re-chase. (check: go build
+  -o /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks 4320
+  --metrics /tmp/opencode/g4-m1.json > /tmp/opencode/g4-m1.log 2>&1 && grep -qE "^survivors:
+  (1[6-9]|[2-9][0-9])" /tmp/opencode/g4-m1.log && jq -e '[.days[].buildings.house] | max >= 1'
+  /tmp/opencode/g4-m1.json >/dev/null && go test ./internal/sim ./internal/llm -count=1)
 - [ ] M2 Jobs shift with need: villagers name their job in the day plan (`woodcutter`, `quarrier`,
   `fisher`, `farmer`, `builder`, `hauler`, `none`), the model's user message carries the village
   state (stock, sites and their needs, population, sleeping-outside count, job counts), and the
