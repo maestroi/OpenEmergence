@@ -27,6 +27,13 @@ section, filled by `web/app.js`).
   output. `renderFeed` strips the trailing `(model)`/`(stub)` source mark
   from displayed lines, so the proposal line reads without it and still
   contains `proposes`.
+- **verified (loop run 2026-12-21)**: PLAN.md's M3a `(check: …)` record was
+  missing the jq program's closing `'` (line ended `proposes")))` where the
+  M3b sibling ends `'))')`); the loop's `(check:` → matching-paren extraction
+  produced an unterminated single-quoted string — `sh: 1: Syntax error:
+  Unterminated quoted string`. Repaired in acec4a8 (record fix only, deliver
+  untouched at d355e33); re-extraction (paren-matched, wrapped lines joined)
+  runs `true` rc 0, byte-matching the CHECKS.md bullet.
 - **ruled out (scope)**: the villager list (`#villager-list`) stays empty
   until M4; buildings/sites drawn on the map with atlas sprites are M3b.
   The `#village-panel::before { content:"Village" }` CSS label is a
