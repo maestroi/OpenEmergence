@@ -49,3 +49,30 @@
   storehouse beside the field holding 20 food + 10 wood, no houses (`NewWorld` setup via
   `placeStorehouse` in `internal/sim/village.go`), pinned by `TestVillageWorld` in
   `internal/sim/village_test.go` (check: go test ./internal/sim -run TestVillageWorld -count=1)
+
+## The ladder
+
+- [x] M1a-ii Walking skeleton, headless-run leg — `run --seed 1 --ticks 144 --metrics` exits 0
+  with a `survivors:` line and a day-0 row of population 20, so a user can see the village world
+  run end to end (check: go build -o /tmp/opencode/oe-g4 ./cmd/openemergence &&
+  /tmp/opencode/oe-g4 run --seed 1 --ticks 144 --metrics /tmp/opencode/g4-m1a.json | grep -q
+  "^survivors:" && jq -e '.days[0].population == 20' /tmp/opencode/g4-m1a.json >/dev/null)
+- [x] M1a-iii Walking skeleton, served leg — `serve --seed 1` serves the page whose `/api/state`
+  carries the `village` block (food 20 / wood 10) and 20 villagers, so the village panel (M3) has
+  its data; the jq filter is the parenthesised assertion CHECKS.md records as intended (the old
+  unparenthesised one errors on any product) (check: go build -o /tmp/opencode/oe-g4
+  ./cmd/openemergence && printf '%s\n' 'curl -s -X POST "$OE_PROBE_URL/api/pause" >/dev/null;
+  curl -s "$OE_PROBE_URL/api/state" | jq -e "(.villagers | length == 20) and (.village.food == 20
+  and .village.wood == 10)"' > /tmp/opencode/g4-m1a-assert.sh && tools/oe-probe /tmp/opencode/oe-g4
+  serve --seed 1 --port 8961 -- /tmp/opencode/g4-m1a-assert.sh)
+- [x] M1b Resources and the storehouse: `chop` (4 ticks → 2 wood, tree → stump regrowing after 2
+  game days), `quarry` (6 ticks → 1 stone, rock tile 10 stone → grass), `fish` (6 ticks → 1 fish;
+  4 within 5 tiles of a fishing hut), `deposit`/`take` with the 100-per-storehouse village capacity
+  and a refused over-full deposit, carry cap 10, routine eating taking food from a storehouse when
+  next to it and carrying none — every number pinned by `TestVillageResources`, and a stub run's
+  feed and day rows show the new actions and the stock moving (check: go build -o
+  /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks 1440
+  --metrics /tmp/opencode/g4-m1b.json > /tmp/opencode/g4-m1b.log 2>&1 && grep -qE ":
+  (chop|quarry|fish|deposit)" /tmp/opencode/g4-m1b.log && jq -e '[.days[].actions] | (map(.fish//0)
+  | add) > 0 and (map(.deposit//0) | add) > 0' /tmp/opencode/g4-m1b.json >/dev/null && go test
+  ./internal/sim -run TestVillageResources -count=1 -v | grep -q '^--- PASS')
