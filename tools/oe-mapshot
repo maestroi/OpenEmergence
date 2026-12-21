@@ -55,7 +55,7 @@ if (!pageW) pageW = winW;
 const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
 
 const rects = {}, arcs = {};
-let fillTexts = 0, drawImages = 0, clears = 0;
+let fillTexts = [], drawImages = 0, clears = 0; // fillTexts: the drawn strings (goal-4 M3b census)
 const posts = [];    // control POSTs the page makes
 const handlers = {}; // "<id>:<type>" -> listener
 const els = {};      // id -> element
@@ -67,7 +67,7 @@ function makeCtx() {
   ctx.beginPath = () => {};
   ctx.arc = () => { arcs[ctx.fillStyle] = (arcs[ctx.fillStyle] || 0) + 1; };
   ctx.fill = () => {};
-  ctx.fillText = () => { fillTexts++; };
+  ctx.fillText = text => { fillTexts.push(String(text)); };
   ctx.drawImage = () => { drawImages++; };
   return ctx;
 }
@@ -134,8 +134,11 @@ class PixiGraphics extends PixiObj {
 }
 class PixiText extends PixiObj {
   constructor(text, style) {
-    super(); pixi.texts++; fillTexts++;
-    this.text = String(text);
+    super(); pixi.texts++;
+    // Pixi v8 passes a {text, style} options object; record the drawn string.
+    const str = text && typeof text === 'object' ? String(text.text) : String(text);
+    fillTexts.push(str);
+    this.text = str;
     this.style = style || {}; // app.js mutates style.fontSize when the map rescales
     const fs = (style && style.fontSize) || 12;
     this._shapes.push(['r', 0, 0, this.text.length * fs * 0.6, fs]);
@@ -234,6 +237,11 @@ const sandbox = {
     if (url === '/api/state') {
       return Promise.resolve({ json: () => Promise.resolve(state) });
     }
+    if (url === '/art/atlas.json') { // goal-4 M3b: web/art.js loads the atlas manifest
+      return Promise.resolve({ ok: true,
+        json: () => Promise.resolve(JSON.parse(fs.readFileSync(
+          path.join(path.dirname(appPath), 'art', 'atlas.json'), 'utf8'))) });
+    }
     const method = (opt && opt.method) || 'GET';
     if (method === 'POST') {
       posts.push({ url, method, body: String((opt && opt.body) || '') });
@@ -249,6 +257,7 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(path.dirname(appPath), 'art/manifest.js'),'utf8'),sandbox);
+vm.runInContext(fs.readFileSync(path.join(path.dirname(appPath), 'art.js'),'utf8'),sandbox); // goal-4 M3b: the atlas loader the real page loads (index.html)
 vm.runInContext(fs.readFileSync(appPath, 'utf8'), sandbox, { filename: appPath });
 
 (async () => {
