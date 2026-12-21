@@ -319,7 +319,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   reads their job and needs bars, watches children arrive and grow and houses fill with beds — and
   reports whether the village reads as a living community a person can follow, listing what feels
   wrong (no check: the play is the check)
-- [ ] fix: every one of the 20 villagers carries a real name everywhere a person reads it — the
+- [x] fix: every one of the 20 villagers carries a real name everywhere a person reads it — the
   served villager list, map labels and feed never show `V<number>` (M4 closed promising "list rows
   name everyone"; seeds 1 and 7 both render V11..V20; check: sh -c './openemergence serve --seed 1
   --port 8097 >/dev/null 2>&1 & p=$!; sleep 1; ~/.local/bin/chrome-headless-shell --headless
