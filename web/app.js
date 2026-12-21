@@ -21,20 +21,21 @@ const panel = byId('panel');
 const more = byId('more');
 const mapWrap = byId('mapwrap');
 let currentTab = 'events';
+const tabs = ['events','person','list'];
 
 function inspector(open, tab = currentTab) {
   currentTab = tab;
   panel.hidden = !open;
   byId('inspect').setAttribute('aria-expanded', String(open));
-  for (const id of ['events','person']) {
-    byId(id).hidden = id !== tab;
-    byId(id + 'Tab').setAttribute('aria-selected', String(id === tab));
+  for (const id of tabs) {
+    if (id !== 'list') byId(id).hidden = id !== tab;
+    byId(id + 'Tab').setAttribute('aria-selected', String(open && id === tab));
   }
   layoutMap();
 }
 byId('inspect').addEventListener('click', () => inspector(panel.hidden));
 byId('close').addEventListener('click', () => inspector(false));
-for (const tab of ['events','person']) {
+for (const tab of tabs) {
   byId(tab + 'Tab').addEventListener('click', () => inspector(true, tab));
 }
 window.addEventListener('pointerdown', e => {
@@ -183,7 +184,9 @@ function renderSel(s) {
   const nodes = [title];
   for (const label of ['Fullness','Energy','Health']) {
     const row = element('div', label + ' ', 'need');
-    row.appendChild(element('span', needBar(label==='Fullness' ? 100-v.hunger : v[label.toLowerCase()]), 'bar'));
+    const value = label==='Fullness' ? 100-v.hunger : v[label.toLowerCase()];
+    const danger = value <= 15 ? ' red' : value <= 30 ? ' amber' : '';
+    row.appendChild(element('span', needBar(value), 'bar' + danger));
     nodes.push(row);
   }
   const heading = text => nodes.push(element('div', text, 'heading'));
@@ -269,7 +272,11 @@ function layoutMap() {
 
   byId('fit').setAttribute('aria-pressed', String(!zoom));
 }
-window.addEventListener('resize', layoutMap);
+window.addEventListener('resize', () => {
+  if (currentTab === 'list' && document.documentElement.clientWidth >= 700) {
+    inspector(false, 'events');
+  } else layoutMap();
+});
 let drag, following = false;
 function follow(enabled) {
   following = enabled;

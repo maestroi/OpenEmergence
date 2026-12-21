@@ -176,3 +176,19 @@ any pace; `--day auto` runs the stub at `--day-min`.
 ## Development
 
     ./verify.sh   # gofmt, go vet, go build, go test — the gate every change passes
+
+## Art
+
+After `await art.ready`, use `art.sprite('house')` for a new top-left-anchored
+Pixi sprite with a shared nearest-neighbour texture. [atlas.json](web/art/atlas.json)
+uses pixel rectangles relative to each sheet in `web/art/`. Tiles are 16 px.
+
+- `house`, `storehouse`, `fishing_hut` (2×2), `farm_plot` (4×2) and each
+  name with `_site` appended. Original decorations are `cottage_0` through `cottage_3`.
+- `rock`, `stump`, `bush_empty`, `field_bare`, `field_planted`, `field_growing`, `field_ripe`.
+- `child_{down,left,right,up}_{idle,step1,step2,blink}` (16×20, feet at 8,20).
+- `icon_food`, `icon_wood`, `icon_stone`, `icon_fish`, `icon_bed`, `icon_outside`.
+- `job_woodcutter`, `job_quarrier`, `job_fisher`, `job_farmer`, `job_builder`, `job_hauler`, `job_none`.
+- `bubble` is a 24×24 frame. Use `art.sprite('bubble').texture` with
+  `PIXI.NineSliceSprite` and set `leftWidth: 11, rightWidth: 6, topHeight: 6, bottomHeight: 10`
+  to keep the tail in the lower left corner.

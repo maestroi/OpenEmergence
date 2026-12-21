@@ -70,6 +70,33 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 .action { font-size:14px; margin-top:2px }
 #sel .title { font-size:20px }
 #feed:empty::before { content:"Waiting for village news…"; color:var(--muted) }
+.bar.amber { color:#ffbf55 }
+.bar.red { color:#ff736b }
+.speech-line {
+  position:absolute; transform:translate(-50%,-100%); pointer-events:none;
+  padding:0 10px; border-radius:10px; background:#162431; color:#fff6ce;
+  font:bold 14px/24px sans-serif; max-width:min(280px,90%); overflow-wrap:anywhere;
+}
+#village-shell { display:flex; flex-direction:column; flex:0 0 clamp(260px,23vw,340px);
+  min-height:0; background:var(--pine); border-left:1px solid var(--edge) }
+#village-panel { border-bottom:1px solid var(--edge) }
+#villager-list { flex:1 }
+#village-shell section::before { display:block; font-weight:650; color:var(--gold); margin-bottom:8px }
+#village-panel::before { content:"Village" }
+#villager-list::before { content:"Villagers" }
+#village-shell section:empty::after { content:"—"; color:var(--muted) }
+.villager-row { display:grid; grid-template-columns:16px minmax(0,1fr) 16px minmax(0,1.3fr) auto;
+  align-items:center; gap:6px; padding:10px 0; border-top:1px solid var(--edge); font-size:13px }
+.villager-row img { width:16px; image-rendering:pixelated }
+.villager-row :is(strong,.doing) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.doing { color:var(--muted) }
+.tiny-bars { display:grid; gap:2px }
+.tiny-bars .bar { font-size:6px; line-height:1; letter-spacing:0 }
+#listTab { display:none }
+@media (min-width:700px) and (max-width:1000px) {
+  #layout:has(#panel:not([hidden])) #village-shell { flex-basis:210px }
+  #panel { flex-basis:270px }
+}
 @media (max-width: 850px) {
   #pace,.label { display:none }
   header { padding:0 8px }
@@ -81,6 +108,16 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   nav { grid-row:1; grid-column:2; gap:6px }
   #layout { flex-direction: column }
   #panel { flex:0 0 min(41dvh,360px); max-height:50%; border-top:2px solid var(--edge) }
+  #panel[hidden] { display:flex !important; flex-basis:auto }
+  #panel[hidden] > section, #panel[hidden] #close, #personTab, #village-shell { display:none }
+  #listTab { display:flex }
+  #eventsTab { order:-1 }
+  #panel:has(#listTab[aria-selected=true]):not([hidden]) { flex-basis:auto }
+  #panel:has(#listTab[aria-selected=true]):not([hidden]) + #village-shell {
+    display:flex; flex-basis:calc(min(41dvh,360px) - 55px); border:0 }
+  #village-panel { padding-block:8px }
+  #village-panel::before { display:inline; margin-right:12px }
+  #villager-list::before { display:none }
   button,select,summary { min-height: 44px; padding:0 8px }
   #pause { width:88px }
   #camera { margin-left:2px; padding-left:8px }
@@ -130,8 +167,9 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   <div id="mapwrap"></div>
   <aside id="panel" hidden aria-label="Inspector">
     <div id="tabs">
-      <button id="personTab" role="tab" aria-controls="person" aria-selected="true">Villager</button>
-      <button id="eventsTab" role="tab" aria-controls="events" aria-selected="false">Events</button>
+      <button id="personTab" role="tab" aria-controls="person" aria-selected="false">Villager</button>
+      <button id="eventsTab" role="tab" aria-controls="events" aria-selected="false">Feed</button>
+      <button id="listTab" role="tab" aria-controls="village-shell" aria-selected="false">Villagers</button>
       <button id="close" aria-label="Close inspector">×</button>
     </div>
     <section id="person" role="tabpanel" aria-labelledby="personTab"><button id="follow" hidden>Follow</button><div id="sel"></div></section>
@@ -139,9 +177,25 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
       <div id="deaths"></div><div id="feed"></div><div id="model">stub</div>
     </section>
   </aside>
+  <aside id="village-shell" aria-label="Village overview">
+    <section id="village-panel" aria-label="Village"></section>
+    <section id="villager-list" aria-label="Villagers"></section>
+    <!-- Example only, replace the image sources with atlas frames when wired.
+    <div class="villager-row">
+      <img alt="" src="child_down_idle"><strong>Mira</strong>
+      <img alt="Farmer" src="job_farmer"><span class="doing">Sowing wheat</span>
+      <span class="tiny-bars">
+        <span class="bar">████████░░</span>
+        <span class="bar amber">███░░░░░░░</span>
+        <span class="bar red">█░░░░░░░░░</span>
+      </span>
+    </div>
+    -->
+  </aside>
 </div>
 <script src="/vendor/pixi.min.js"></script>
 <script src="/art/manifest.js"></script>
+<script src="/art.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
