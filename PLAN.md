@@ -319,6 +319,21 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   reads their job and needs bars, watches children arrive and grow and houses fill with beds — and
   reports whether the village reads as a living community a person can follow, listing what feels
   wrong (no check: the play is the check)
+- [ ] fix: every one of the 20 villagers carries a real name everywhere a person reads it — the
+  served villager list, map labels and feed never show `V<number>` (M4 closed promising "list rows
+  name everyone"; seeds 1 and 7 both render V11..V20; check: sh -c './openemergence serve --seed 1
+  --port 8097 >/dev/null 2>&1 & p=$!; sleep 1; ~/.local/bin/chrome-headless-shell --headless
+  --disable-gpu --dump-dom http://localhost:8097/ 2>/dev/null | grep -qE ">V[0-9]+<"; r=$?; kill $p
+  2>/dev/null; test $r -ne 0')
+- [ ] fix: the village shows children within 30 game days on seed 1 — births happen and the
+  population grows (GOAL outcome 1: nobody starved, pop ≥25 from 20; today births 0, survivors 16,
+  so the increment's "watch children arrive and grow and houses fill with beds" is unplayable)
+  (check: ./openemergence run --seed 1 --ticks 4320 --metrics /tmp/opencode/g4fix.json && python3
+  -c 'import json,sys; d=json.load(open("/tmp/opencode/g4fix.json"))["days"]; sys.exit(0 if d and
+  d[-1]["population"]>=25 else 1)')
+- [ ] [ux] re-check: re-run the two steps that showed the faults — open `serve --seed 1` and confirm
+  all 20 list rows carry a name (no `V<number>` in the rendered DOM), and run `--ticks 4320`
+  confirming births >0 with population ≥25 and children in the list.
 - [ ] M6 Bad proposals refused: against a fake OpenAI server proposing on water, in trees, >12
   tiles from a storehouse, without materials, and on top of another site — each refused with a
   reason in the feed, the world keeps running, and at most 2 sites are open at once (`cmd`
