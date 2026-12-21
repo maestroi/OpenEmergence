@@ -139,7 +139,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [ ] [devops] Delivery plumbing for goal 4 — CI on push + pull_request keeps running `./verify.sh`
+- [x] [devops] Delivery plumbing for goal 4 — CI on push + pull_request keeps running `./verify.sh`
   (gofmt/vet/build/test) plus goal 3's yardsticks and will carry goal 4's outcome gates in M8;
   release.yml publishes the linux x86_64 binary on a `v*` tag matching `VERSION` with that version's
   CHANGELOG section as notes — proved locally, never by a tag push (Rulings): both workflows parse,
