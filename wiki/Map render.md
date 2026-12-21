@@ -48,6 +48,13 @@ M3b: the page draws the world — the 64×64 map and the named villagers — fro
   already-placed one moves up until clear (villagers-array order = later) —
   and records them on `window.__nameBoxes` (`{x,y,w,h}` CSS px, viewport
   coords). `TestM8aNameBoxes` (real Chromium 390×844, `serve --seed 1`)
-  asserts ≥10 boxes, all in-viewport, pairwise non-overlapping: PASS after;
+  asserts ≥10 boxes, pairwise non-overlapping, a box touching the viewport
+  fully inside and ≥1 name on screen: PASS after;
   red before (`__nameBoxes` never set); negative control (up-shift disabled in
   a /tmp worktree) → overlap leg fails on the seed-1 field scene, rc 1.
+- **verified (our build, 2026-12-21)**: PR #5's camera pan (`app.stage.x/y`,
+  phone zoom 1) was missing from the recording — boxes landed at raw world
+  coordinates (x ≥ 456 at 390 wide). `layoutNames` now maps through
+  `app.stage.x/y + left*mapScale`; `TestNameBoxesTrackCamera` pins it (box
+  nearest the viewport centre within 80px — red pre-fix at d=291). Off-view
+  villagers still map outside the viewport, hence the re-recorded M8a clause.

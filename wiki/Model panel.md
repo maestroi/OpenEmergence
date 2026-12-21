@@ -27,7 +27,9 @@ Topic: the model panel's live numbers and the honest share rule (GOAL
 - **verified (our build, M4 closed 2026-12-20):** `checks/G3M4.sh` → "PASS
   (all checks)": unit gate TestModelPanel; 0.5 s fake at 1× model share 72%
   >70 with open/waiting/avg_reply_ms; phone layout 390×844 readable; 5 s fake
-  model share drops (72% → 20%) and fallback rises. The slow half needed the
+  model share drops (72% → 20%) and fallback rises. (2026-12-21: PR #5 moved
+  `#model` into the inspector's Feed tab — the phone legs open `#inspect`
+  first; `checks/G3M4.sh` + `TestModelPanel` re-recorded, both PASS.) The slow half needed the
   `--llm-timeout` default 30 s → 10 s (`llmTimeoutDefault`, cmd main.go): the
   gate queue caps at 10 one-per-villager asks (max wait ~22.5 s at 2 slots),
   so a 30 s deadline could never fire against the 5 s fake and the fallback

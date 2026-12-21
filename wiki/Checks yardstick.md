@@ -16,6 +16,15 @@
   counts, not a colour count — LESSONS) + vendored-file/static greps + serve
   lines + SIGTERM port close. It can fail: sabotaged copy (no `PIXI.Application`
   in app.js) → exit 1; uniform-image census → `FAIL: census: map not drawn`.
+- **verified (our build, 2026-12-21)**: PR #5 (graphics-basic, merge 5463806)
+  replaced flat tile colours with atlas sprites, so the M1/M3 censuses were
+  re-recorded against the merged palette: the world is paused near tick 0
+  (night tint `0x101947 @ .56`) and the counts match the night blends
+  (atlas ⊕ tint, ±3) of `web/art` — meadow grass `(168,207,104)→(83,105,86)`,
+  grove canopies `(38,96,84)/(36,72,80)`, edges water-bank `(244,207,135)→(116,105,99)`
+  (water tiles draw banked over, so the bank is the lake signature). Capture
+  needs `--enable-unsafe-swiftshader --virtual-time-budget` (WebGL atlas draw;
+  a plain `--disable-gpu` shot is blank). `sh checks/M1.sh` / `M3.sh` → PASS.
   **verified** (both controls run).
 - M4–M7 compare against GOAL.md/ACCEPTANCE.md reference values (save-contract
   keys `memories`/`relations`/`decisions[].source`/`hashes`, feed source

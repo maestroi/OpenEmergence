@@ -1,0 +1,3 @@
+./verify.sh && for c in M1 M2 M3 G3M4 G3M6 G3M8; do sh checks/$c.sh || exit 1; done
+verify: OK (rc 0, 4m44s; go test cmd 283.6s incl. TestNameBoxesTrackCamera/TestM8aNameBoxes/TestModelPanel green)
+M1 ok / M2 ok / M3 ok / G3M4 ok / G3M6 ok / G3M8 ok (4m43s, all six yardsticks rc 0)
