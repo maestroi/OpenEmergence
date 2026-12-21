@@ -254,6 +254,25 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   separate rung above it would only add a test that fails until M4's own deliverable lands
   (merge authority). CHECKS.md weak-check note 4 records it; the fixture follows the M3a/M3b
   pattern (real seed-1 capture, test data — no golden re-recorded).
+- **M5's run-level births>0 leg is re-measured on the reworked stub, stays unreachable; the item
+  and G4M5.sh are rewritten to the verifiable substance** (2026-12-21, lead ruling discharging
+  the deferred measurement): the ceiling ruling parked M5's births leg as "re-measured on the
+  reworked stub when that item is reached" — M5 is now the top item, and `sh checks/G4M5.sh`
+  rc 1 `no births in 30 game days` on 33b856a carries the run's own metrics: births 0 across
+  all 30 days, max food 27 < 2×pop (40), survivors 16, deaths `starved` only. The food
+  revolving door and break-even supply (80 berries + 16 crops vs ≈96/day demand at pop 20)
+  stand after the M1/M2 reworks — the rework's errands bank stone/wood, not food — and the
+  talk barrier (mutual ≥50 needs 10 talks; talks fire only for well-fed adjacent villagers,
+  llm.go:226; best pair 25 measured) is untouched by the reworks: a food-bound village is too
+  hungry to court. Same class as M2's >5 leg — structurally unpassable on a correct product —
+  so the ruled rewrite applies (M2 precedent), not the REJECT-barred unruled weakening; unlike
+  strict G4M1.sh, whose legs stay red as the recorded gap, every rewritten G4M5 leg passes
+  today except the child-list leg the item itself adds. The `births > 0` + feed `have a child`
+  legs retire pending a GOAL amendment on the same facts as M1 (a human must amend GOAL's
+  facts); no new hypothesis against wiki [[Village world]] §ruled-out. M5 keeps the visible
+  lifecycle: child rows in the villager list (the map draws `child_*` since M3b, app.js:658),
+  the feed's death line, the `TestBirths`/`TestStubChildNeverWork` pins, and the run's
+  no-old-age + cap-60 legs. GOAL unedited.
 
 ## The ladder
 
@@ -286,11 +305,15 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   pre-M4 tree (leg 1 `false` rc 1, leg 2 `no #vrow-2 click handler` rc 4) (check: node
   tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json | jq -e --rawfile fx
   checks/fixtures/g4-m4.json '(.texts["villager-list"]) as $l | ($fx | fromjson | [.villagers[].name]) as $names | ($names | length == 20) and (all($names[]; . as $n | ($l // "") | contains($n))) and (($l // "") | test("none|woodcutter|quarrier|fisher|farmer|builder|hauler")) and (($l // "") | test("[0-9█░]"))' && node tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json --width 390 --height 844 --click vrow-2 | jq -e --rawfile fx checks/fixtures/g4-m4.json '(.texts["tabs"] // "" | test("Villagers")) and (($fx | fromjson | .villagers[] | select(.id == 2) | .name) as $n | ((.texts["sel"]) // "" | test($n)))')
-- [ ] M5 Children are born: the visible lifecycle on top of M1d — child sprites on the map and in
-  the list, a child eats and never works and becomes an adult with a job after 4 game days, new
-  house beds go to sleep-outside villagers families first and the rest `sleeps outside`, the 60
-  cap pinned, and the feed's `have a child` / `died: starved` lines — a long stub run's m.json
-  shows `births > 0` and no death cause `old age` (check: sh checks/G4M5.sh)
+- [ ] M5 Children are born: the visible lifecycle on top of M1d — child rows in the villager list
+  (the map already draws `child_*`, M3b; the list gets a child marker per NOTES), the feed's
+  `died: starved` line, the birth rule pinned by `TestBirths`/`TestStubChildNeverWork` (eats,
+  never works, adult with a job after 4 game days, beds families-first, cap 60), and the 4320-run
+  with no death cause `old age` and pop ≤ 60 — the run-level `births > 0` + feed `have a child`
+  legs are ruled unreachable on this reworked stub (re-measured 2026-12-21: births 0, max food 27
+  < 2×pop; the M1 ceiling stands, §Rulings) and retire pending a GOAL amendment like M1's
+  outcome-1 legs; G4M5.sh is rewritten in this increment to the ruled legs (the M2 precedent —
+  a ruled rewrite, not the REJECT-barred unruled weakening) (check: sh checks/G4M5.sh)
 - [ ] [ux] A village with a list and children (after the M4–M5 group): a tester, blind to the
   author's notes, serves `--seed 1` at 16×, selects villagers from the list and from the map,
   reads their job and needs bars, watches children arrive and grow and houses fill with beds — and
