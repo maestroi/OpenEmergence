@@ -168,3 +168,5 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   way the README says and uses it like a first-time person (serves a village, opens the page, plays
   it — selects villagers, reads their day plans, watches the model panel, restarts with `--resume`),
   and judges whether it is what such a person expects (no check: the play is the check)
+
+- [ ] regression [M6 auto day-length yardstick]: check `sh checks/G3M6.sh` passed at 58dace8 but fails since 5e96c94 "gression [M6 tamper clause]: fresh `sh checks/M6.sh` (2026-12-21 lead run, after". Read `git show 5e96c94`, find why that change broke it and fix it without losing what that change added. (verify: `sh checks/G3M6.sh` exits 0)
