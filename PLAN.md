@@ -301,7 +301,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [x] M3 Village panels on map — completes M3: panel text, atlas building/site sprites with names
   and progress, speech bubbles and the feed lines all hold together on the served page (check: sh
   checks/G4M3.sh)
-- [ ] [ux] First real play (right after M3, the first milestone that gives a person something to use
+- [x] [ux] First real play (right after M3, the first milestone that gives a person something to use
   as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like
   a person in the real browser — watches the village panel's stock and sites, buildings appearing
   with their names, proposal and birth lines in the feed with reasons, speech bubbles over
