@@ -242,7 +242,7 @@ const views = new Map();
 let overlay;
 let state, mapG, groundG, villagersL, rainG, night, fieldL;
 let landscape, harvest;
-const ripples = [], landmarks = [];
+const ripples = [];
 // The viewport is in CSS pixels. The camera focus stays in world pixels
 // across drawer changes and resizes, even when an axis is temporarily clamped.
 let zoom = document.documentElement.clientWidth < 700 ? 1 : 2;
@@ -389,41 +389,6 @@ function crossings(tiles) {
   return bridges;
 }
 
-// Look for clear footprints around the generated field. Only decorative
-// paths avoid the footprints. The simulation still sees ordinary grass.
-function village(s, roads, bridges) {
-  const buildings = [], occupied = new Set();
-  if (!s.field?.length) return {buildings, occupied};
-  const bounds = axis => s.field.map(f => f[axis]);
-  const xs = bounds('x'), ys = bounds('y');
-  const west = Math.min(...xs), east = Math.max(...xs);
-  const north = Math.min(...ys), south = Math.max(...ys);
-  const reserved = new Set([...roads, ...bridges.keys(), ...s.field.map(at), ...(s.bushes || []).map(at)]);
-  function cottage(goalX, goalY, frame) {
-    // The target position is the doorstep. Search nearby in expanding rings.
-    for (let r=0; r<=5; r++) for (let dx=-r; dx<=r; dx++) for (let dy=-r; dy<=r; dy++) {
-      if (Math.abs(dx)+Math.abs(dy)!==r) continue;
-      const x=goalX+dx, y=goalY+dy;
-      const plot = [];
-      for (let u=x-2; u<=x+2; u++) for (let v=y-4; v<=y; v++) plot.push(cell(u,v));
-      if (plot.some(i => s.tiles[i]!==0 || occupied.has(i) || reserved.has(i))) continue;
-      const door=cell(x,y);
-      buildings.push({door, frame});
-      for (const i of plot) {
-        reserved.add(i);
-        if (Math.floor(i/N)<y && Math.abs(i%N-x)<2) occupied.add(i);
-      }
-      return;
-    }
-  }
-  const {houses,pantry} = art.cottages;
-  cottage(Math.round((west+east)/2),north-2,pantry);
-  cottage(west-5,north-2,houses[0]);
-  cottage(east+5,north-1,houses[1]);
-  cottage(west-5,south+8,houses[2]);
-  return {buildings, occupied};
-}
-
 function trails(s) {
   const roads = new Set(), bridges = crossings(s.tiles), crops = new Set(s.field?.map(at));
   const open = i => s.tiles[i] === 0 && !crops.has(i);
@@ -431,13 +396,12 @@ function trails(s) {
     if (!open(i)) return;
     if ([1,-1,N,-N,N-1,N+1,-N-1,-N+1].some(d => crops.has(i+d))) roads.add(i);
   });
-  const {buildings,occupied} = village(s,roads,bridges);
   // Flood out from the farm once, then trace the shortest approaches.
   const queue = [...roads], parent = new Map();
   for (let k=0; k<queue.length; k++) {
     const i=queue[k], x=i%N, y=Math.floor(i/N);
     for (const j of [cell(x-1,y),cell(x+1,y),cell(x,y-1),cell(x,y+1)]) {
-      if (!open(j) || occupied.has(j) || roads.has(j) || parent.has(j)) continue;
+      if (!open(j) || roads.has(j) || parent.has(j)) continue;
       parent.set(j,i);
       queue.push(j);
     }
@@ -445,7 +409,6 @@ function trails(s) {
   function connect(i) {
     for (let j=i; parent.has(j) && !roads.has(j); j=parent.get(j)) roads.add(j);
   }
-  for (const house of buildings) connect(house.door);
   const bushes = new Set((s.bushes || []).map(at).filter(i => parent.has(i)));
   for (const i of queue.filter(i => bushes.has(i)).slice(0,3)) connect(i);
   for (const [i,frame] of bridges) {
@@ -459,7 +422,7 @@ function trails(s) {
       }
     }
   }
-  return {roads,bridges,buildings};
+  return {roads,bridges};
 }
 
 function variation(i) {
@@ -470,24 +433,7 @@ function variation(i) {
 function terrain(s) {
   ripples.length = 0;
   const {meadow,grove,edges,details} = art;
-  const {roads,bridges,buildings} = trails(s);
-  for (const house of landmarks) house.lights.destroy();
-  landmarks.length = 0;
-  for (const {door,frame} of buildings) {
-    const kind = frame===art.cottages.pantry ? 'pantry' : 'house';
-    const house = place(villagersL,art.cottages,frame,px(door),foot(door)-TILE,kind);
-    const lights = new PIXI.Graphics();
-    for (const [x,y] of art.cottages.windows) {
-      lights.ellipse(x,y,10,9).fill({color:0xffb637,alpha:.14});
-      for (const dx of [-3,1]) for (const dy of [-3,1])
-        lights.rect(x+dx,y+dy,3,3).fill(0xffda73);
-    }
-    lights.x = house.x;
-    lights.y = house.y;
-    overlay.addChild(lights);
-    house.lights = lights;
-    landmarks.push(house);
-  }
+  const {roads,bridges} = trails(s);
   const bushes = new Set(s.bushes?.map(at));
   s.tiles.forEach((t,i) => {
     // Stable visual variation, independent of the world's RNG.
@@ -544,7 +490,7 @@ function drawMap(s) {
     landscape = key;
     harvest = null;
     mapG.removeChildren().forEach(o => o.destroy());
-    villagersL.children.slice().filter(o => o.label==='tree' || landmarks.includes(o)).forEach(o => o.destroy());
+    villagersL.children.slice().filter(o => o.label==='tree').forEach(o => o.destroy());
     terrain(s);
   }
   const status = JSON.stringify([s.field,s.bushes,s.rain]);
@@ -716,12 +662,6 @@ function frame(now) {
       }
     });
     badges(state);
-    const actors = [...views.values()];
-    for (const house of landmarks) {
-      house.alpha = actors.some(({c}) =>
-        Math.abs(c.x-house.x)<29 && c.y<house.y && c.y>house.y-52) ? .5 : 1;
-      house.lights.alpha = house.alpha === 1 ? night.alpha*1.6 : 0;
-    }
     const waves = art.details.waves;
     ripples.forEach((sprite,i) => {
       sprite.texture = art.details.frames[waves[Math.floor(now/580+i)%waves.length]];

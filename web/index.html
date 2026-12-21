@@ -111,6 +111,8 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   #panel[hidden] { display:flex !important; flex-basis:auto }
   #panel[hidden] > section, #panel[hidden] #close, #personTab, #village-shell { display:none }
   #listTab { display:flex }
+  #panel:not([hidden]):has(#sel:not(:empty)) #personTab { display:flex }
+  #tabs { padding-inline:6px; gap:2px }
   #eventsTab { order:-1 }
   #panel:has(#listTab[aria-selected=true]):not([hidden]) { flex-basis:auto }
   #panel:has(#listTab[aria-selected=true]):not([hidden]) + #village-shell {

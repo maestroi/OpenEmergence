@@ -1,8 +1,6 @@
 // Frame numbers are zero-based, left to right then top to bottom.
 // Anchors are pixels from the top left to the bottom centre of the tile.
 const art = {
-  cottages: { file:"cottages.png", size:[64,64], anchor:[32,64], columns:4, houses:[0,1,3], pantry:2,
-    windows:[[-16,-21],[16,-21]] },
   shrubs: { file:"shrubs.png", size:[20,16], anchor:[10,16], columns:2, bush:0, berries:1 },
   crops: { file:"crops.png", size:[16,16], anchor:[8,16], columns:4, bare:0, planted:1, growing:2, ripe:3 },
   actions: { file:"actions.png", size:[16,16], anchor:[8,16], columns:9,
