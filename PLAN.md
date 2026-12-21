@@ -190,6 +190,21 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   births>0 leg rides the same ceiling (maxScore 25 < 50, maxFood 8 < 32, both measured) and is
   re-measured on the reworked stub when its item is reached — not pre-ruled, the measurements were
   on the old stub.
+- **G4M1.sh stays strict and red; M1 closes under the ratchet item check** (2026-12-21, lead
+  review — the `[x]` M1 economy item defers its yardstick question to the lead/judge): re-measured
+  on the committed tree (6239df6) — `sh checks/G4M1.sh` rc 1, "villagers starved:
+  V17/Mira/Nila/V16", with the metrics-shape and TestVillageWorld gates passing. The strict script
+  is not rewritten: the 2026-12-21 weakening stays rejected (LESSONS records the REJECT as
+  precedent — never loosen a check to pass an item), the outcome-1 legs stay the ruled unreachable
+  ceiling (no new hypothesis against wiki [[Village world]] §ruled-out; five sessions re-measured
+  the dead ends), and the M1 milestone closes under the item's own check (survivors ≥16, ≥1 house,
+  sim+llm green — loop-recorded and QA-verified on the committed tree). No re-verify item (the
+  item's check passes; the red script is the ruled ceiling the item itself declares, not a
+  contradiction of it); no fix item (three `[ux]` items are open, and none carries a hypothesis).
+  `checks/G4M1.sh` becomes a CHECKS.md gate bullet only if a GOAL amendment makes outcome 1
+  reachable; ACCEPTANCE M1's "rewritten to these assertions" claim and the CHECKS.md prose are
+  corrected to match. GOAL stays unedited: a human who wants the original thresholds must amend its
+  facts (the berry/crop constants or the stock world).
 
 ## The ladder
 
