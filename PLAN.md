@@ -193,10 +193,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [x] M1a-i Walking skeleton, sim leg — the stock world starts with 20 villagers and one
-  storehouse beside the field holding 20 food + 10 wood, no houses (`NewWorld` setup via
-  `placeStorehouse` in `internal/sim/village.go`), pinned by `TestVillageWorld` in
-  `internal/sim/village_test.go` (check: go test ./internal/sim -run TestVillageWorld -count=1)
 - [x] M1a-ii Walking skeleton, headless-run leg — `run --seed 1 --ticks 144 --metrics` exits 0
   with a `survivors:` line and a day-0 row of population 20, so a user can see the village world
   run end to end (check: go build -o /tmp/opencode/oe-g4 ./cmd/openemergence &&
