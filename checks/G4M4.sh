@@ -5,8 +5,11 @@
 # a row selects that villager exactly like a map tap; desktop always visible,
 # phone a tab under the map beside the feed in #tabs. Proved headlessly through
 # the real web/app.js (tools/oe-mapshot) against a live /api/state extended to
-# the goal-4 contract (same fixture jq as G4M3: village/buildings/job/
-# is_child/home/family/say). Red until M4 closes. Headless, no human action;
+# the goal-4 contract (village stock/population, per-villager job/is_child/
+# home/family and a death feed line — the shapes the page reads; the page's
+# speech contract is a talk entry in last[] with say, web/app.js speaking() —
+# there is no top-level villagers[].say, M3 ruling). Green with M4
+# (2026-12-21). Headless, no human action;
 # artifacts under /tmp/opencode; report to
 # $(git rev-parse --git-dir)/openloop-evidence/G4M4.txt.
 set -u

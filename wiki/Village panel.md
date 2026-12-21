@@ -34,8 +34,9 @@ section, filled by `web/app.js`).
   Unterminated quoted string`. Repaired in acec4a8 (record fix only, deliver
   untouched at d355e33); re-extraction (paren-matched, wrapped lines joined)
   runs `true` rc 0, byte-matching the CHECKS.md bullet.
-- **ruled out (scope)**: the villager list (`#villager-list`) stays empty
-  until M4; buildings/sites drawn on the map with atlas sprites are M3b.
+- **ruled out (scope)**: buildings/sites drawn on the map with atlas sprites
+  are M3b; the villager list (`#villager-list`) stayed empty until M4 —
+  filled 2026-12-21, see [[Villager list]].
   The `#village-panel::before { content:"Village" }` CSS label is a
   pseudo-element — the oe-mapshot shim reads `textContent`, so the label
   never appears in `texts` (harmless; the section's aria-label covers it).

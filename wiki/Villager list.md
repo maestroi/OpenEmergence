@@ -1,0 +1,36 @@
+# Villager list
+
+Goal-4 M4: the `#villager-list` rail — one row per villager
+(GOAL "How a person uses it").
+
+- **verified (GOAL.md "How a person uses it")**: every villager one row —
+  name, job, what it is doing now, and small hunger/energy/health bars; row
+  ids `vrow-<villagerId>`; tapping or clicking a row selects that villager
+  just like tapping it on the map; desktop always visible, phone a tab under
+  the map in `#tabs` beside the feed.
+- **verified (our build)**: `renderVillagerList(s)` in `web/app.js` (called
+  from `poll()` beside `renderVillage`) fills `#villager-list` — portrait
+  icon (atlas-manifest math, like renderSel's), name, job word, `describe()`
+  current action and three `needBar` bars; each row carries `id="vrow-<id>"`
+  and a click through the same `select()` path as a map tap. The tab row's
+  labels are re-applied by app.js to the static buttons — the headless proxy
+  sees no static HTML, so `texts["tabs"]` can only come from the page script
+  (real browser: same-text no-op + re-append; index.html keeps the static
+  buttons `TestM2APhoneLayoutStructure` greps). Proven:
+  `node tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json` — all 20
+  fixture names + a job word + bar glyphs in the list text, and
+  `--width 390 --height 844 --click vrow-2` selects villager id 2 (Ana) in
+  `#sel` with `#tabs` carrying Villagers (both legs rc 0, 2026-12-21);
+  `TestG4M4VillagerListHeadless` seen red pre-implementation (names/jobs/
+  bars empty, `no #vrow-2 click handler`); `sh checks/G4M4.sh` rc 0.
+- **verified (our build)**: `tools/oe-mapshot` elements created via
+  `createElement` now carry a working `id` (registering in `els`) and click
+  handlers keyed at call time, so `--click vrow-<id>` drives page-created
+  rows like any element.
+- **the fixture**: `checks/fixtures/g4-m4.json` is a real seed-1 `/api/state`
+  capture (tick 0, 20 villagers) with the job column set (fisher/farmer/none)
+  — test data per PLAN's fixtures ruling, not a golden of this build's output.
+- **ruled out (scope)**: child sprites in the list (`is_child` → `child_*`)
+  are M5's lifecycle; the job column is text — an atlas job icon alone can
+  never satisfy the check's `none|woodcutter|…` textContent leg (the first
+  icon-only draft failed the test for exactly this).
