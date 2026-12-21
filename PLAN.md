@@ -184,7 +184,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   CHECKS.md beside goal 3's yardsticks, which stay green (GOAL outcome 6); goal 3's checks and
   ci.yml's gates are untouched; nothing tests PLAN.md or the loop's own files (check: for i in 1 2
   3 4 5 6 7 8; do test -f checks/G4M$i.sh && sh -n checks/G4M$i.sh || exit 1; done)
-- [x] M1a Walking skeleton — the thinnest path through every ARCHITECTURE.md module from input to
+- [ ] M1a Walking skeleton — the thinnest path through every ARCHITECTURE.md module from input to
   what the user sees: the stock world starts with 20 villagers, one storehouse beside the field
   holding 20 food + 10 wood and no houses (`NewWorld` setup, `TestVillageWorld`); `run --seed 1
   --ticks 144 --metrics` exits 0 with a `survivors:` line and a day row of population 20; `serve`
