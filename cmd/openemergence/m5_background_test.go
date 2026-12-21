@@ -72,7 +72,7 @@ func drain(t *testing.T, w *sim.World, ticks int) {
 }
 
 // TestParallelFlagsOnRun: the goal-2 flags exist on run and wire through
-// (PLAN contract: --llm-parallel default 2, --llm-timeout default 30s), and
+// (PLAN contract: --llm-parallel default 2, --llm-timeout default 10s (M4c)), and
 // the metrics carry the source counts (GOAL outcome 5).
 func TestParallelFlagsOnRun(t *testing.T) {
 	f := newM5Fake(t, 0, false)

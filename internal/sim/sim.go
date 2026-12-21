@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"hash"
 	"hash/fnv"
+	"math"
 	"math/rand"
 )
 
@@ -25,14 +26,27 @@ const (
 const (
 	BushCount       = 20
 	BushCapacity    = 5
-	BushRegrowEvery = 36  // one berry per bush per 36 ticks
-	CarryCap        = 10  // a villager can carry 10 items
-	EatRelief       = 30  // eating lowers hunger by 30
-	HungerEventAt   = 70  // hunger passes 70 -> event
-	EnergyEventAt   = 20  // energy drops below 20 -> event
-	HealthHungerAt  = 90  // health falls above hunger 90
-	HealthEnergyAt  = 10  // health falls below energy 10
-	MaxAsksPerTick  = 3   // bounds action-end/failure ask chains
+	BushRegrowEvery = 36 // one berry per bush per 36 ticks
+	CarryCap        = 10 // a villager can carry 10 items
+	EatRelief       = 30 // eating lowers hunger by 30
+	HungerEventAt   = 70 // hunger passes 70 -> event
+	EnergyEventAt   = 20 // energy drops below 20 -> event
+	// M1b-1 (GOAL "Routine"): eating and sleeping happen without the model —
+	// eat above hunger 70 with food carried; sleep at night or below energy
+	// 15; a nap ends at the next scheduled event (06:00 or the ask that
+	// answers it).
+	HungerRoutineAt = 70
+	EnergyRoutineAt = 15
+	EnergyWakeAt    = 30 // a daytime nap ends when energy recovers (GOAL: when a villager wakes)
+	HealthHungerAt  = 90 // health falls above hunger 90
+	HealthEnergyAt  = 10 // health falls below energy 10
+	MaxAsksPerTick  = 3  // bounds action-end/failure ask chains
+	// M1b-2 (GOAL "When the model is asked"): the ask rules gate every ask.
+	AskSpacingTicks = 6  // never twice within 6 ticks for one villager, except a failed step
+	NeedHungerAt    = 90 // hunger above 90 -> a decision
+	NeedHealthAt    = 30 // health below 30 with no food carried -> a decision
+	PlanStepsMin    = 3  // a day plan carries 3-6 steps (GOAL "Day plan reply")
+	PlanStepsMax    = 6
 	CropRipeTicks   = 288 // a planted field tile ripens in 288 ticks dry (144
 	// while it rains: crops grow twice as fast, L9/L25)
 	HarvestFood = 2 // a ripe tile gives 2 food when harvested (L25)
@@ -112,6 +126,18 @@ type Brain interface {
 	Decide(v VillagerView) (Decision, error)
 }
 
+// recordedAnswers is a Brain that holds decisions recorded for the current
+// tick (a replay's). The recorded run's plan flow ran a step when a villager
+// arrived, so a replay consumes that step at the arrival — an arrival is not
+// otherwise an ask event (GOAL "When the model is asked"), and a brain that
+// does not implement this (a live stub, a serve reply in flight) is never
+// asked on arrival.
+type recordedAnswers interface {
+	// hasRecordedFor reports whether the brain holds an unanswered recorded
+	// decision for that villager at the current tick.
+	hasRecordedFor(name string) bool
+}
+
 // AsyncBrain (M5, GOAL.md "Model requests") is a Brain that answers in the
 // background: Decide starts the ask and returns immediately with an empty
 // Decision while the reply is in flight — the villager keeps its current
@@ -145,24 +171,37 @@ type RecentDecision struct {
 }
 
 type Villager struct {
-	ID          int
-	Name        string
-	Personality string
-	X, Y        int
-	Hunger      int
-	Energy      int
-	Health      int
-	Carry       int
-	Action      string
-	Dead        bool
-	Sleeping    bool
-	path        [][2]int
-	recent      []RecentDecision // last decisions, oldest first, capped at 10
-	memories    []Memory         // M4a: remembered events, oldest first, capped at 20
+	ID           int
+	Name         string
+	Personality  string
+	X, Y         int
+	Hunger       int
+	Energy       int
+	Health       int
+	Carry        int
+	Action       string
+	Dead         bool
+	Sleeping     bool
+	path         [][2]int
+	recent       []RecentDecision // last decisions, oldest first, capped at 10
+	memories     []Memory         // M4a: remembered events, oldest first, capped at 20
+	plan         *Plan            // M1a: the villager's day plan, nil when none
+	planIdx      int              // M1a: index of the step being run, -1 when no plan
+	modelFirst   bool             // M4b: a model brain's plan is unusable or finished — the model, not routine, gets the next ask
+	gatherIntent bool             // M5: this villager is walking to fulfill a model gather with no usable target — the gather completes on arrival
 }
 
 // Bush is one berry bush on the map (GOAL.md L25).
 type Bush struct{ X, Y, Berries int }
+
+// Death is a villager that died (M5, GOAL outcome 6): the name, the tick
+// and the cause ("starved" above hunger 90, "exhausted" below energy 10).
+// Deaths stay listed — /api/state carries them in deaths[].
+type Death struct {
+	Name  string
+	Tick  int
+	Cause string
+}
 
 // FieldTile is one of the 16 farm field tiles (GOAL.md L25): bare until a
 // villager plants it, then it grows one tick per tick — twice as fast while
@@ -211,22 +250,52 @@ type World struct {
 	bushAt        map[int]int  // tile index -> bush index
 	villagers     []Villager
 	bushes        []Bush
-	field         []FieldTile // the 16 farm field tiles (GOAL.md L25)
+	field         []FieldTile // the farm field tiles (GOAL.md L25): FieldSize² at scale 1, scaled by T1's --resource-scale
+	fieldSize     int         // T1: field side in tiles (4 at scale 1)
+	regrowEvery   int         // T1: berries regrow into every bush this often (36 at scale 1)
+	bushCap       int         // T1: berries a bush holds (5 at scale 1)
+	resScale      float64     // T1: the --resource-scale F this world was built with (1 = stock)
 	rainUntil     int         // last tick on which it rains; 0 = never/dry
 	rng           *rand.Rand
 	brain         Brain
 	feed          []Event
+	deaths        []Death        // M5 (GOAL outcome 6): every villager that died, in order
 	decisions     []SaveDecision // every decision with its tick (GOAL.md L32)
+	decisionBase  int            // M7: ticks <= this are not in the log (autosave windowing)
+	planLog       []SavePlan     // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
 	godLog        []SaveGod      // every god action with its tick (GOAL.md L32)
 	hashes        []uint64       // StateHash after each tick (M6 replay diffs)
+	states        []uint64       // the raw StateHash per tick (M6: a windowed replay re-pins every tick's digest, not just the last)
 	dayStats      []DayStat      // completed game days, in order
 	dayActions    map[string]int // actions decided in the current day
 	relations     [][]int        // M4b: relations[i][j] is i's one-sided score of j, −100..100 from 0
 	sourceCounts  map[string]int // M5: recorded decisions by source (GOAL outcome 5's metrics)
+	daySources    map[string]int // M2a: recorded decisions by source in the current day
+	lastDaySrc    map[string]int // M2a: the last completed game day's sources (the model panel's shares)
+	dayRoutines   int            // M2a: routine actions in the current day
+	lastDayRouts  int            // M2a: routine actions in the last completed game day
+	classCounts   map[string]int // M1a: run totals of the four action classes (GOAL outcome 2)
+	askCounts     map[string]int // M1a: asks by kind (GOAL outcome 1)
+	lastAsk       []int          // M1b-2: tick of each villager's last model ask (the 6-tick spacing)
+	metToday      [][]bool       // M1b-2: met[i][j] — i came next to j today (the meeting rule)
 	memoryOff     bool           // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
 }
 
 var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
+
+// namesFor returns the first n spawn names (T1's --villagers N): the stock
+// list of 10, then generated V11, V12, … so load tests stay unique.
+func namesFor(n int) []string {
+	if n <= len(names) {
+		return names[:n]
+	}
+	out := make([]string, n)
+	copy(out, names)
+	for i := len(names); i < n; i++ {
+		out[i] = fmt.Sprintf("V%d", i+1)
+	}
+	return out
+}
 
 var traits = []string{
 	"curious about the field", "loves berries", "sleeps early",
@@ -248,33 +317,74 @@ func personalityFor(seed int64, name string) string {
 // (lakes, the river, forests), 20 berry bushes on grass next to a forest and
 // 10 named villagers starting near the middle on grass at GOAL.md L25's
 // start: hunger 20, energy 80, health 100, 3 berries.
-func NewWorld(seed int64) *World {
+func NewWorld(seed int64) *World { return NewWorldScaled(seed, 10, 1) }
+
+// NewWorldScaled builds the stock world with the T1 load-test knobs:
+// `villagers` villagers (default 10) and a resource scale `F` (default 1)
+// that multiplies every resource source — bush count, bush regrowth and
+// field tiles (TICKETS T1) — so a load test measures the model, not a
+// shortage. With (10, 1) the world and its state hash are exactly the
+// stock world's; the knobs travel through the save document (VillagerCount,
+// ResourceScale) so replay and --load keep parity on scaled runs.
+func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
+	if villagers <= 0 {
+		villagers = 10
+	}
+	if resourceScale <= 0 {
+		resourceScale = 1
+	}
+	// T1's resource scale, measured: foraging contention, not total supply,
+	// binds under load — 40 bushes (20·F) still starve 1–2 of 25 villagers on
+	// seed 1 at F=2, while 80 (20·F²) feeds all 25. So the bush count scales
+	// with F², and every other source with F; all are identity at F=1, so the
+	// stock world and its state hash never move.
+	bushTarget := int(BushCount * resourceScale * resourceScale)
+	if bushTarget < 1 {
+		bushTarget = 1
+	}
+	// The field keeps its fixed corner and grows to at least 16*F tiles:
+	// side = ceil(sqrt(16*F)) (F=2 -> 6x6 = 36 tiles).
+	fieldSide := int(math.Ceil(math.Sqrt(float64(FieldSize * FieldSize * resourceScale))))
+	if fieldSide < 1 {
+		fieldSide = 1
+	}
+	regrowEvery := int(BushRegrowEvery / resourceScale)
+	if regrowEvery < 1 {
+		regrowEvery = 1
+	}
+	// A bush holds its stock scaled too (T1: "every resource source").
+	bushCap := int(BushCapacity * resourceScale)
+	if bushCap < 1 {
+		bushCap = 1
+	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, fieldSize: fieldSide, regrowEvery: regrowEvery, bushCap: bushCap, resScale: resourceScale}
 	// The landscape first (terrain.go); the field carve below then keeps the
-	// 16 field tiles grass, and features never enter the field's margin.
+	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
 	w.generateLakes()
 	w.generateForests()
-	// Carve the 16-tile farm field (GOAL.md L25) out of the terrain: a fixed
-	// 4x4 block near the centre, always grass so villagers can reach it.
-	for fy := 0; fy < FieldSize; fy++ {
-		for fx := 0; fx < FieldSize; fx++ {
+	// Carve the farm field (GOAL.md L25: 4x4 = 16 tiles, scaled by F) out of
+	// the terrain: a fixed block near the centre, always grass so villagers
+	// can reach it.
+	for fy := 0; fy < fieldSide; fy++ {
+		for fx := 0; fx < fieldSide; fx++ {
 			w.tiles[(FieldY0+fy)*MapSize+(FieldX0+fx)] = Grass
 			w.field = append(w.field, FieldTile{X: FieldX0 + fx, Y: FieldY0 + fy})
 		}
 	}
-	// The 20 berry bushes stand on grass next to a forest (GOAL.md L29), so
-	// the forests grow until that many candidates exist, then 20 are drawn.
-	w.growForestsForBushes(BushCount + 4)
+	// The berry bushes stand on grass next to a forest (GOAL.md L29), so
+	// the forests grow until that many candidates exist, then bushTarget
+	// are drawn (20 at scale 1).
+	w.growForestsForBushes(bushTarget + 4)
 	cands := w.bushCandidates()
 	w.rng.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
 	for _, i := range cands {
-		if len(w.bushes) >= BushCount {
+		if len(w.bushes) >= bushTarget {
 			break
 		}
 		w.bushAt[i] = len(w.bushes)
-		w.bushes = append(w.bushes, Bush{X: i % MapSize, Y: i / MapSize, Berries: BushCapacity})
+		w.bushes = append(w.bushes, Bush{X: i % MapSize, Y: i / MapSize, Berries: bushCap})
 	}
 	// Villager starts: near the middle on grass (GOAL.md L29: the field and
 	// the starts are near the middle), distinct, off the field and bushes.
@@ -289,7 +399,7 @@ func NewWorld(seed int64) *World {
 			starts = append(starts, i)
 		}
 	}
-	if len(starts) < len(names) { // defensive: widen to the whole map
+	if len(starts) < villagers { // defensive: widen to the whole map
 		for i, tl := range w.tiles {
 			if tl == Grass && !w.isField(i) && !w.isBush(i) {
 				starts = append(starts, i)
@@ -297,7 +407,7 @@ func NewWorld(seed int64) *World {
 		}
 	}
 	w.rng.Shuffle(len(starts), func(i, j int) { starts[i], starts[j] = starts[j], starts[i] })
-	for i, name := range names {
+	for i, name := range namesFor(villagers) {
 		j := starts[i]
 		w.villagers = append(w.villagers, Villager{
 			ID: i, Name: name, Personality: personalityFor(seed, name), X: j % MapSize, Y: j / MapSize,
@@ -305,7 +415,39 @@ func NewWorld(seed int64) *World {
 		})
 	}
 	w.initRelations() // M4b: every pair starts at 0
+	w.initAskState()  // M1b-2: the spacing clock and the met-today pairs start fresh
 	return w
+}
+
+// initAskState sets up M1b-2's ask-rule state: the per-villager spacing clock
+// (-1 = never asked) and the met-today pairs. NewWorld and LoadSave both call
+// it (LESSONS: state NewWorld sets up, LoadSave must too).
+func (w *World) initAskState() {
+	w.lastAsk = make([]int, len(w.villagers))
+	for i := range w.lastAsk {
+		w.lastAsk[i] = -1
+	}
+	w.metToday = make([][]bool, len(w.villagers))
+	for i := range w.metToday {
+		w.metToday[i] = make([]bool, len(w.villagers))
+	}
+}
+
+// askReady reports whether villager i may be asked: GOAL "When the model is
+// asked" — never twice within AskSpacingTicks ticks, the first ask always.
+func (w *World) askReady(i int) bool {
+	return w.lastAsk[i] < 0 || w.tick-w.lastAsk[i] >= AskSpacingTicks
+}
+
+// meetingWorth reports whether coming next to j is an ask for i (GOAL: a
+// friend, a rival, or a villager i hasn't met today). met is whether i has
+// already met j today; a friend or rival asks whatever, a stranger only once.
+func (w *World) meetingWorth(i, j int, met bool) bool {
+	if !met {
+		return true
+	}
+	s := w.relations[i][j]
+	return s >= FriendAt || s <= RivalAt
 }
 
 // SetBrain wires the decision maker (cmd does this at startup).
@@ -365,8 +507,16 @@ func (w *World) IsRaining() bool { return w.rainUntil > 0 && w.tick <= w.rainUnt
 // isField reports whether tile index i is one of the farm field tiles.
 func (w *World) isField(i int) bool {
 	x, y := i%MapSize, i/MapSize
-	return x >= FieldX0 && x < FieldX0+FieldSize && y >= FieldY0 && y < FieldY0+FieldSize
+	side := w.fieldSize
+	if side <= 0 {
+		side = FieldSize
+	}
+	return x >= FieldX0 && x < FieldX0+side && y >= FieldY0 && y < FieldY0+side
 }
+
+// BushRegrowEvery reports the berry regrowth interval in ticks (T1:
+// BushRegrowEvery / resource scale, 36 at scale 1).
+func (w *World) BushRegrowEvery() int { return w.regrowEvery }
 
 // fieldAt returns the index of the field tile at (x,y), or -1.
 func (w *World) fieldAt(x, y int) int {
@@ -381,6 +531,14 @@ func (w *World) fieldAt(x, y int) int {
 func (w *World) Feed() []Event {
 	out := make([]Event, len(w.feed))
 	copy(out, w.feed)
+	return out
+}
+
+// Deaths lists every villager that died, oldest first (M5, GOAL outcome 6:
+// deaths stay listed in the panel). Unlike the feed it is never trimmed.
+func (w *World) Deaths() []Death {
+	out := make([]Death, len(w.deaths))
+	copy(out, w.deaths)
 	return out
 }
 
@@ -439,6 +597,36 @@ func (w *World) countSource(s string) {
 		return
 	}
 	w.sourceCounts[s]++
+	if w.daySources == nil {
+		w.daySources = map[string]int{}
+	}
+	w.daySources[s]++
+}
+
+// ModelShares reports the last game day's decision shares for the model
+// panel (GOAL "The model panel is honest"): model-sourced decisions,
+// routine actions and fallback decisions as whole percentages of that
+// day's recorded actions. Before the first day completes it reports the
+// day under way. The three keys are always present.
+func (w *World) ModelShares() map[string]int {
+	src, routines := w.daySources, w.dayRoutines
+	if w.tick >= DayTicks {
+		src, routines = w.lastDaySrc, w.lastDayRouts
+	}
+	if src == nil {
+		src = map[string]int{}
+	}
+	model := src["model"]
+	fallback := src["fallback"]
+	total := model + fallback + routines
+	out := map[string]int{"model": 0, "routine": 0, "fallback": 0}
+	if total == 0 {
+		return out
+	}
+	out["model"] = model * 100 / total
+	out["routine"] = routines * 100 / total
+	out["fallback"] = fallback * 100 / total
+	return out
 }
 
 // daySnapshot freezes the current world into one metrics row.

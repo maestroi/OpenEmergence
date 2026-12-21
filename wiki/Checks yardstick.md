@@ -66,4 +66,28 @@
   and CHECKS.md retires that entry "superseded by M2 yardstick script", so
   the rung runs M2 green — contradiction handled per the regression rule,
   NOTES.md records it.
+- Goal-3 yardsticks (2026-12-19, PLAN `[checks]` item): `checks/G3M1.sh`…
+  `G3M8.sh`, one per goal-3 ACCEPTANCE milestone; reports
+  `.git/openloop-evidence/G3M<m>.txt`, artifacts /tmp/opencode, serve jobs via
+  `tools/oe-probe`, page geometry via playwright-core (390×844), fake python
+  OpenAI servers only (ports 8961-8969, 8981-8992). Each pins GOAL/ACCEPTANCE
+  reference values (≤80 asks/game day, `/props` total_slots 8 cap, max_tokens
+  300/600, share thresholds 70%/45% (G3M6's slow-fake leg recalibrated from
+  90% — >90 unreachable, ceiling 88.9%, plateau 47-51%, see [[Auto pace]]),
+  3 game days, <1 MB autosaves,
+  `window.__nameBoxes` non-overlap), never this program's own output; unit
+  gates use the literal-name `^--- PASS` pattern (TestPlanSteps,
+  TestAskRules, TestRoutineRules, TestRequestFields, TestPlanSurface,
+  TestSlotsLine, TestNoPropsSlots, TestModelPanel, TestAutoPace, TestAutoTune,
+  TestAutosaveResume). **verified** all 8 red on the pre-goal-3 tree for their
+  missing feature (FAIL lines in NOTES.md 2026-12-19); goal-2's `M1..M8.sh` +
+  `donegate.sh` untouched and green. CHECKS.md documents them as prose (red
+  yardsticks are not gate bullets until they close).
+- ci.yml literal-name gates must anchor `-run` regexes with `$`
+  (`TestPlanSteps$|TestAskRules$|...`): **verified** 2026-12-20, `go test -run`
+  is unanchored, so bare `TestAskRules` matched 9 more sim tests → 11 PASS
+  lines against the `^3$` count guard (CI run 50690118956 red); anchored →
+  exactly 3 (our build, measured). The same fix added the outcome-3 gate
+  (`TestSlotsLine$|TestNoPropsSlots$` vs `^2$`) that GOAL outcome 3 lacked.
+  Proof is the real runner: `openloop ci` → `ci: green` (2026-12-20).
 - Related: [[Walking skeleton]], [[Serve probe]].

@@ -41,3 +41,12 @@
   1-20) and `go test ./internal/llm -run SlowServer` (outcome 5), both with
   the `-v | grep '^--- PASS'` empty-set guard. **verified** (the gate entry's
   command → rc 0; `sh checks/M7.sh` still green; NOTES.md).
+- Goal-3 M8 (2026-12-20): ci.yml gained the literal-name outcome gates
+  TestPlanSteps/TestAskRules/TestRoutineRules (outcome 1), TestRequestFields
+  (4), TestModelPanel (5) beside the existing careless/pace/tune/autosave
+  gates; VERSION bumped 0.2.0 → 0.3.0 with the CHANGELOG's `## 0.3.0`
+  section; release proof is local only (GOOS=linux build prints 0.3.0, no
+  tag pushed — DIRECTION ruling); the version goldens in
+  `m7_version_test.go` and `checks/M7.sh` were re-recorded in the same
+  increment. **our build: verified** — `sh checks/G3M8.sh` → PASS rc 0 and
+  `./verify.sh` → verify: OK on the clean tree (NOTES.md).

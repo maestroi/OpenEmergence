@@ -1,124 +1,157 @@
-# PLAN — OpenEmergence goal 2, "a living village"
+# PLAN — OpenEmergence goal 3, "villagers who plan their day"
 
 ## How to read this ladder
 
-- Items are `- [ ]` checkboxes in ACCEPTANCE.md milestone order. An item carries the label of the
-  ACCEPTANCE milestone it delivers (`M4` completes ACCEPTANCE M4); a step on the way to a milestone
-  a later item completes carries that milestone plus a letter (`M1a`, `M1b`, then `M1`). Items that
-  serve no single milestone (`[checks]`, `[devops]`, `[ux]`) carry no M label, except the final
-  release play, which is its own milestone `M8`, numbered after the last ACCEPTANCE milestone (`M7`).
-  Items are never numbered in plan order.
-- The first item group is the walking skeleton and the MVP in one: ACCEPTANCE M1 *is* the MVP (the
-  real-PixiJS village a person can open), reached through visible rungs `M1a`/`M1b`. There is no
-  throwaway pre-M1 work. Then the ladder deepens milestone by milestone (M2…M6) and polishes last
-  (M7 + release prep + the final play).
-- Each item is one thing a person can see or run, about an hour of work; a session works on an item
-  until its `(check: ...)` passes and may take several sessions. Never slice a milestone into
-  internal steps nobody can see. A milestone whose only check is a person uses a headless-proxy
-  check on the item and the real blind `[ux]` play after it.
-- Small `- [ ] fix: ...` items are added only for one failing or weak check after a milestone
-  closed; none are planned up front.
+- Order: **walking skeleton first** (M1 — the thinnest path through every ARCHITECTURE.md module,
+  input to what the user sees: `run --seed 1 --ticks 1440` → `cmd` → `sim` plans/routine/asks →
+  `llm` stub day plans → the metrics/feed/survivors a person reads), **then the MVP** (M2 — plans in
+  the browser: a person opens the page, picks a villager, reads its day plan), **then deepen**
+  (M3…M7, milestone by milestone), **polish and exact conformance last** (M8 + release prep), and the
+  final **M9 release play**. The walking skeleton and the MVP are ACCEPTANCE.md's first milestones,
+  not work before them — M1 *is* the skeleton, M2 *is* the MVP; there is no throwaway pre-M1 work.
+- An item carries the label of the ACCEPTANCE.md milestone it delivers (`M4` completes ACCEPTANCE
+  M4); a step on the way that a later item completes carries the milestone plus a letter (`M1a`,
+  `M1b`, then the `M1` that completes it). The final release play is its own milestone `M9`,
+  numbered after the last ACCEPTANCE milestone (`M8`). Items are never numbered in plan order.
+- Each item is one thing a person can see or run, about an hour of work; a session works on it until
+  its `(check: ...)` passes and may take several sessions. Never slice a milestone into internal
+  steps nobody can see. Small `- [ ] fix: ...` items are added only for one failing or weak check
+  after a milestone closed; none are planned up front.
 - Checks are headless and need no human action: artifacts (logs, saves, metrics, screenshots,
   clones) go under `/tmp/opencode`, never in the repo; each yardstick script's text report goes to
-  `$(git rev-parse --git-dir)/openloop-evidence/M<m>.txt`. No check pushes a tag, merges a PR or
+  `$(git rev-parse --git-dir)/openloop-evidence/G3M<m>.txt`. No check pushes a tag, merges a PR or
   publishes a release (Rulings below).
-- `[ux]` comes after each group of milestones once a person can really use the product: after M1
-  (first usable — the PixiJS village in a browser), after the M2–M3 group (phone + real landscape),
-  after M4 (memory/relationships/`give`), after the M5–M6 group (model mode + replay). The last
-  group (M7 + release prep) takes its user check in the final `M8` release play — a separate `[ux]`
-  there would do the same work.
+- `[ux]` comes after each group of milestones once a person can really use the product: after M2
+  (the first milestone that gives a person something to use as intended — the village page with
+  plans; M1 is headless-only, so no `[ux]` after it), after the M3–M4 group (model steering live in
+  the panel), after the M5–M7 group (auto speed, careless-model survival, autosave/resume — a
+  village that keeps going). The last group (M8 + release prep) takes its user check in the final
+  `M9` release play — a separate `[ux]` there would do the same work.
+- A `[ux]` item is a real play by a tester **blind to the author's notes** who runs the real product
+  like a user and reports; the play is the check, so those items carry no `(check: ...)`.
 
 ## Contracts the checks rely on
 
-The checks below pin these observable shapes; internals may vary, these may not.
+The checks below pin these observable shapes; internals may vary, these may not. Contract changes
+update ARCHITECTURE.md in the same increment (LESSONS).
 
-- CLI: `openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME]
-  [--llm-parallel N] [--llm-timeout D]` prints `seed N` on its first line then `open
-  http://localhost:P`. `openemergence run [--seed N] --ticks T [--rain-at TICK] [--llm ... --model
-  NAME] [--no-memory] [--save FILE] [--metrics FILE]` prints `seed N`, feed lines, `survivors: N`,
-  `state: <hex>`, exits 0. `openemergence replay FILE` prints `state: <hex>` + `replay ok` (exit 0)
-  or `tick N differs` (exit 1). `openemergence --version` prints the root `VERSION` file's content
-  alone. New goal-2 flags: `--llm-parallel` (default 2) and `--llm-timeout` (default 30s) on `serve`
-  and `run`; `--no-memory` on `run` (GOAL "Memory").
-- Metrics JSON (`run --metrics FILE`): `{terrain:{...counts...}, days:[{day, population, food,
-  actions{...}}], sources:{model, stub, fallback}}` — terrain counts added by M3 (`run --seed N
-  --ticks 0 --metrics` reports them), source counts added by M5 (GOAL outcome 5).
-- `GET /api/state`: goal 1's shape plus, per villager, `memories[]` (newest first, ≤20) and
-  `relations` (friends/rivals with scores, M4); `feed[]` entries are strings `Name: action — reason
-  (model|stub|fallback: <why>)` (GOAL L10, M5). `POST /api/pause|play|speed|rain|save` unchanged.
-- Save JSON: `{seed, tick, rng, tiles, bushes, field, villagers, memories, relations, decisions[{tick,
-  villager, action, target, say, reason, source}], god[{tick, action}], rainUntil, hashes[]}` —
-  memories, relationship scores and per-tick hashes all covered (M4/M6). `replay` never calls a model.
-- Page proof tooling on this box (verified 2026-12-19): static renders via
-  `/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox
-  --screenshot=F --window-size=W,H URL` + a PIL pixel census; taps/viewports via `playwright-core`
-  (`/tmp/opencode/uitest`) against `/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome`.
-  The yardstick scripts own that machinery; `[ux]` testers drive the real browser like a person.
-- Stopping `serve` is proxied by SIGTERM (the Ctrl+C proxy) plus the port refusing connections
-  (`curl --max-time 2` → rc 7). Port 8080 is the OpenLoop harness — use 8901+.
+- CLI: same commands as goal 2. New/changed flags: `--llm-think off|on` (default `off`) and
+  `--llm-max-tokens N` (default 300 per decision, twice that — 600 — for a day plan) on `serve` and
+  `run`; `--llm-parallel N` stays, default now asks the server its slots; `--day D` on `serve`
+  (default `72s`; `auto`), `--day-min` (default `72s`), `--day-max` (default `30m`);
+  `--autosave DIR` on `serve` (default `autosave/` next to the start dir; writes at 06:00 every game
+  day, keeps the newest 7); `serve --resume DIR` continues from the newest autosave. With a model URL
+  `serve` prints one line about the server: `model server: 8 slots` or
+  `model server: slot count unknown, using 2`. `run` keeps goal 2's output (`seed N`, feed lines,
+  `survivors: N`, `state: <hex>`); `replay FILE` unchanged (`replay ok` exit 0 / `tick N differs`
+  exit 1). `--version` prints the root `VERSION` file alone.
+- Metrics JSON (`run --metrics FILE`): goal 2's `{terrain, days[], sources}` plus
+  `classes:{plan_step,routine,decision,fallback}` (run totals of the four action classes, GOAL
+  outcome 2) and `asks:{decision,plan,total,per_day}` — `per_day` = total asks / game days, the
+  number GOAL outcome 1 caps at 80.
+- `GET /api/state`: goal 2's shape plus, per villager, `plan:{goal,steps:[{action,target,why}],
+  current}` (`current` = index of the step being run, −1 when none); top-level `model:{mode,open,
+  waiting,avg_reply_ms,shares:{model,routine,fallback}}` (`mode:"stub"` with no model URL — the
+  panel then says `stub`; shares are the last game day's decision shares, GOAL outcome 5's
+  `model 82% · routine 12% · fallback 6%`); `pace:{mode,day_seconds}` (`mode` ∈ `1|4|16|auto`,
+  `day_seconds` the current day length in real seconds — the panel shows e.g. `1 day = 4 min
+  (auto)`); `deaths[]` — `Name: cause` strings that stay listed in the panel (GOAL outcome 6).
+- Feed lines stay `Name: action (reason)` + source mark; a plan ask prints
+  `Mira plans: stock up berries for Ana (model)`; routine actions are marked `(routine)`; a refused
+  plan step is skipped and noted; a death prints `Ana died: starved`.
+- Page: the speed selector gains an **auto** choice beside 1×/4×/16×; the selected villager's panel
+  shows today's plan (goal line + 3–6 steps) with the current step marked; the model panel shows
+  requests open/waiting, average reply time and the day's shares (or `stub`) and updates with the
+  rest of the page, working in the phone layout; `web/app.js` records the laid-out villager name
+  boxes on `window.__nameBoxes` (`{x,y,w,h}` CSS px, viewport coords) so the overlap check can see
+  them — names never draw on top of each other, the later one moving up until clear, every name
+  readable at 390×844.
+- Plan replies: JSON `{"goal": "...", "steps": [{"action": ..., "target": ..., "why": ...}, ...]}`
+  with 3–6 steps, each an allowed action; empty/invalid plan → a decision, then the fallback.
+  Prompts name carried items with effects (`Carry: 3 berries, 1 food (eating one lowers hunger by
+  30)`) and targets as a villager name, a place name (`field`, `bush 31,18`) or a tile `"x,y"`; the
+  engine also accepts a tile sent as `[31, 18]` or `{"x": 31, "y": 18}`.
+- Model server facts (REFERENCES.md, GOAL "Model server"): llama-server reports slots at
+  `GET /props` field `total_slots` on the server root (not under `/v1`); requests carry `max_tokens`
+  and `chat_template_kwargs: {"enable_thinking": false}` (unless `--llm-think on`); servers ignoring
+  either still work; an HTTP 503 counts as "no free slot" for auto speed, not a failed model.
+- Ask rules (sim unit tests pin): day plan at 06:00 or when a villager wakes after it; decision when
+  a plan step can't be done, the plan is finished, a villager comes next to a friend/rival/one it
+  hasn't met today, or hunger > 90 / health < 30 with no food carried; never twice within 6 ticks
+  for the same villager except a failed step. Routine (no model): eat when hunger > 70 and food is
+  carried; sleep 22:00–06:00 or energy < 15; then back to the current plan step.
+- Auto speed (sim/cmd tests pin): every 10 real seconds — if any request waited > 3 s for a slot or
+  more requests wait than there are slots, the day gets 25% longer (up to `--day-max`); if none
+  waited and fewer than half the slots are busy, 25% shorter (down to `--day-min`). In auto a
+  villager waiting for the model keeps its current action; no fallback for slowness, only on a
+  timeout or an invalid reply. Speed changes never change the world: same decisions at same ticks at
+  any pace; plans, routine actions and asks are part of the save, the metrics and the state hash.
+- Save/autosave: goal 2's save document, extended so every plan and every decision is recorded with
+  its tick (exact replay holds — a replay never calls a model); an autosave file is that document at
+  06:00 (map, bushes, field, villagers with needs/carry/plans/memories/relationships, clock, RNG
+  state) plus the decisions since the previous autosave, under 1 MB for 10 villagers however long
+  the village ran; replay works from any autosave onward.
+- Test names pinned by literal gates (yardsticks gate on the literal names; rung checks use
+  `go test <pkg> -run <Name> -count=1 -v | grep -q '^--- PASS'` — the `^--- PASS` guard fails on an
+  empty test set, LESSONS' recorded false green): sim `TestPlanSteps`, `TestAskRules`,
+  `TestRoutineRules`; llm `TestRequestFields`; cmd `TestPlanSurface`, `TestSlotsLine`,
+  `TestNoPropsSlots`, `TestModelPanel`, `TestAutoPace`, `TestAutoTune`, `TestAutosaveResume`.
+- Tests never call a real model (GOAL constraint): fake OpenAI-compatible servers only — Go httptest
+  in-process, small python http servers under `/tmp/opencode` for yardsticks.
+- Page proof tooling on this box (verified 2026-12-19): `tools/oe-probe BIN [args...] -- ASSERT.sh`
+  (serve + assertions + SIGTERM; exports `OE_PROBE_URL`), `tools/oe-mapshot` (runs the real
+  `web/app.js` through a PIXI recording shim), playwright-core at `/tmp/opencode/uitest` against
+  `/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome`,
+  `chrome-headless-shell`; `python3`+yaml, `jq`, `node` present. Stopping `serve` is proxied by
+  SIGTERM plus the port refusing connections (`curl --max-time 2` → rc 7). Port 8080 is the
+  OpenLoop harness — use 8961+.
 
 ## Rulings
 
-- **PixiJS vendoring is reinstated (overrides goal 1's no-downloaded-library ruling).** Goal 2's
-  GOAL.md Constraint states plainly: "Commit the prebuilt `pixi.min.js` from the REFERENCES.md URL
-  under `web/vendor/` with its MIT `LICENSE`. GOAL.md requires this file: it is not a forbidden
-  download." So `web/vendor/pixi.min.js` + `web/vendor/LICENSE` are committed from the REFERENCES.md
-  URLs in M1a, goal 1's plain-canvas drawing and its hand-written `Graphics`/`Text` look-alikes are
-  gone, and goal 1's `checks/M3.sh` "no `web/vendor/`, no `PIXI`" assertions are retired (Rulings of
-  `goals/01-…/PLAN.md`, superseded here). No Node toolchain, no bundler, no runtime CDN.
-- **`getContext` assertions scope to hand-written files (M1a ruling — NOTES, 2026-12-19).** Two
-  sessions downloaded the same byte-identical `pixi.min.js` (jsdelivr `pixi.js@8`, 919,821 bytes,
-  sha256 `f049bd1a…`) and proved it contains 43 `getContext` occurrences, so a recursive `! grep -rq
-  getContext web/` can never pass alongside GOAL.md's vendoring requirement; that false premise made
-  M1a's first two dispatches stop with no workaround. Every `getContext` assertion in this ladder now
-  greps only the hand-written `web/index.html` and `web/app.js`; `web/vendor/` is exempt by
-  construction. Goal 1's `checks/M3.sh` "no `web/vendor/`" die is retired by the ruling above and is
-  only rewritten by the `[checks]` increment.
-- **Tags, releases and merges are human acts** and wait for this goal to be met. ACCEPTANCE M7's
-  "release on tag `v0.2.0`: linux x86_64 binary with the CHANGELOG section as notes" and GOAL's
-  "Done means: a release on tag `v0.2.0`" are therefore rewritten to a **local proof**: the release
-  workflow exists and parses, its steps are reproduced locally (tag-vs-VERSION match, linux build,
-  CHANGELOG-notes extraction), a local build with the manifest's version prints it, and CHANGELOG has
-  the `## 0.2.0` section. No check pushes a tag, merges a PR or publishes a release. CHECKS.md's
-  release-prep gate already holds no tag/release/merge check, so nothing to retire beyond that.
-- **"The manifest's version" is the root `VERSION` file** — the single source for `--version`, the
-  release workflow, the Dockerfile and the CHANGELOG section. It is bumped to `0.2.0` in M7.
-- **A real headless browser exists** (`chrome-headless-shell`, plus playwright chromium — verified
-  above), superseding goal 1's "no browser" ruling's fallback clause: page milestones are proven by
-  headless proxies (served assets, state API, screenshot census, playwright taps), and the `[ux]`
-  items are the real play by a tester blind to the author's notes.
-- **Goal 1's `checks/M1–M8.sh` are goal 1's yardsticks.** The `[checks]` increment rewrites
-  `checks/M1.sh`…`checks/M7.sh` for goal 2's milestones and retires `checks/M8.sh` (goal 1 is
-  archived in git history and `goals/01-…/`); CHECKS.md is rewritten to match. Nothing tests PLAN.md
-  or the loop's own files.
-- **M5a's `[x]` is a false green; its work is folded into the M5 item (2026-12-19 lead).** The tick
-  commit 4e77410 changed only PLAN.md; `--llm-parallel`/`--llm-timeout` match no `*.go` file (wiki
-  [[Background model requests]]: `serve --llm-parallel 2` → "flag provided but not defined"), and
-  M5a's gate passed on goal-1 tests matching its regex (`Timeout`→`TestM7ClientTimeoutFallsBack`,
-  `Paced`→`TestPacedHandlerAdvances`) — the `^--- PASS` guard only requires ≥1 PASS. No re-verify
-  item: the one-per-run rule blocks fix/re-verify/[ux] items while M8's `[ux]` is unchecked, and
-  M5.sh's literal-name gates (TestParallel/TestSlowServer…) are the real gate — they cannot pass
-  vacuously, so the M5 item carries the flags + background asks and stays red until they land.
+- **Tags, releases and merges are human acts** and wait for this goal to be met. GOAL "Done means"
+  "A release on tag `v0.3.0`: the linux x86_64 binary on GitHub Releases with the CHANGELOG section
+  as notes" and ACCEPTANCE M8's release clause are rewritten to a **local proof**: the release
+  workflow exists and parses, its steps are reproduced locally (tag-vs-VERSION gate, `GOOS=linux`
+  build, CHANGELOG-notes extraction), a local build with the manifest's version prints it, and
+  CHANGELOG has the `## 0.3.0` section (M8 bumps `VERSION` 0.2.0 → 0.3.0 and writes that section).
+  No check pushes a tag, merges a PR or publishes a release. CHECKS.md holds no tag/release/merge
+  gate today (goal 2's M7/M8 yardsticks already prove locally), so nothing needs retiring.
+- **Goal 3's yardsticks are `checks/G3M1.sh`…`checks/G3M8.sh`** — new names, because goal 2's
+  `checks/M1..M8.sh` + `checks/donegate.sh` are the ground truth goal 3 must keep passing
+  (ACCEPTANCE: "goal 3 must keep passing them"). Reports go to `openloop-evidence/G3M<m>.txt` so
+  goal 2's evidence is not clobbered. The `G3` prefix also keeps ci.yml's done-gate
+  `! grep "checks/M"` assertion green — never write the literal `checks/M` into ci.yml.
+- **M1 is the walking skeleton, M2 the MVP** — ACCEPTANCE's first two milestones, delivered in
+  order, no pre-work. The first `[ux]` follows M2 because M1 is headless-only.
+- **CI (M8) runs literal-name go test gates** for outcomes 1, 3, 4, 6, 7, 8 (fake servers only)
+  beside goal 2's verify/Terrain/SlowServer steps; Chrome-dependent yardsticks stay out of ci.yml
+  (GitHub runners lack `chrome-headless-shell` — NOTES, 2026-12-19 CI fix). README/CHANGELOG/
+  TRY-IT/ARCHITECTURE conformance is gated twice by design (goal 2 precedent): M8's yardstick
+  checks M8's acceptance clause, release prep is the final conformance gate for every user-facing
+  feature of GOAL.md.
+- **The manifest of record is the root `VERSION` file** — source for `--version`, the release
+  workflow and the CHANGELOG section; bumped to `0.3.0` in M8.
+- **A real headless browser exists** on this box (verified above), so page milestones are proven by
+  headless proxies (served assets, `/api/state`, `oe-mapshot`, playwright geometry) and the `[ux]`
+  items are the real blind plays.
 
 ## The ladder
 
-- [x] fix: refresh the prebuilt `./openemergence` in the repo root so running it is the 0.2.0 product:
-  `--version` prints the VERSION file and the served page is the PixiJS page with `web/vendor` served
-  (check: `(./openemergence serve --port 8975 >/dev/null 2>&1 & sleep 1.5; curl -sf http://localhost:8975/vendor/pixi.min.js -o /dev/null && ./openemergence --version | grep -qx "$(cat VERSION)"; rc=$?; kill $! 2>/dev/null; exit $rc)`)
-- [x] fix: phone layout keeps the map inside the viewport on a real phone — with mobile emulation (390×844, deviceScaleFactor 2) active at page load the map canvas fits the page width, the whole 64×64 map is visible and the page has no horizontal scroll (check: `(./openemergence serve --port 8979 >/dev/null 2>&1 & SP=$!; sleep 1.5; ~/.local/bin/chrome-headless-shell --headless --no-sandbox --disable-gpu --remote-debugging-port=9226 about:blank >/dev/null 2>&1 & CP=$!; sleep 2; node -e 'const q=u=>fetch(u).then(r=>r.json());(async()=>{const ts=await q("http://127.0.0.1:9226/json/list");const ws=new WebSocket(ts.find(t=>t.type==="page").webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});let id=0;const p=new Map();ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&p.has(m.id)){p.get(m.id)(m);p.delete(m.id)}};const s=(m,pr={})=>new Promise(r=>{const i=++id;p.set(i,r);ws.send(JSON.stringify({id:i,method:m,params:pr}))});await s("Page.enable");await s("Runtime.enable");await s("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:2,mobile:true});await s("Page.navigate",{url:"http://localhost:8979/"});await new Promise(r=>setTimeout(r,2500));const r=await s("Runtime.evaluate",{expression:"document.documentElement.scrollWidth<=document.documentElement.clientWidth",returnByValue:true});process.exit(r.result.result.value?0:1)})()'; rc=$?; kill $CP $SP 2>/dev/null; exit $rc)`)
-- [x] M8 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the way
-  the README says and uses it like a first-time person (plays it), and judges whether it is what such
-  a person expects (no check: the play is the check)
+- [x] M8 Gates, docs, release proof — completes M8: ci.yml runs goal 2's checks plus outcomes 1, 3,
+  4, 6, 7, 8 with the fake server (literal-name gates, Rulings); `VERSION` is bumped to `0.3.0`
+  with the CHANGELOG's `## 0.3.0` section; the release workflow's steps are proven locally (a local
+  build with the manifest's version prints it — no tag is pushed); README explains plans, routine,
+  the model panel, auto speed, autosave/resume, the new flags and running a small model on
+  llama-server with `-np 8` and `-c 32768`; the constraints hold (Go ≥ 1.22, stdlib-only server,
+  plain JS + vendored PixiJS v8 with no Node/bundler/CDN, no real model in tests, no
+  build output/binaries/saves/metrics committed) (check: sh checks/G3M8.sh)
+- [x] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
+  this goal's section for a version newer than the last release, ARCHITECTURE.md and TRY-IT.md match
+  the code (check: v=$(cat VERSION) && grep -q "^## $v" CHANGELOG.md && grep -qi "plan" README.md && grep -qi "routine" README.md && grep -qi "model panel" README.md && grep -qiE "auto" README.md && grep -qi "autosave" README.md && grep -qi "resume" README.md && grep -q -- "--day" README.md && grep -q -- "--llm-think" README.md && grep -q -- "--llm-max-tokens" README.md && grep -q -- "--llm-parallel" README.md && grep -q -- "-np 8" README.md && grep -q -- "32768" README.md && grep -qi "plan" TRY-IT.md && grep -qi "autosave" TRY-IT.md && grep -qi "plan" ARCHITECTURE.md && grep -qi "autosave" ARCHITECTURE.md)
+- [x] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
+  way the README says and uses it like a first-time person (serves a village, opens the page, plays
+  it — selects villagers, reads their day plans, watches the model panel, restarts with `--resume`),
+  and judges whether it is what such a person expects (no check: the play is the check)
 
-- [x] [checks] done-gate set in one yardstick — reworks the done-gate regression area as a whole
-  (NOTES.md records the diagnosis: the five gate assertions all pass on this tree; the refiled
-  item's gate command dies in the loop's shell at the first inner backtick, so the set gets one
-  backtick-free entry): new `checks/donegate.sh` re-runs the entire delivery-plumbing done-gate —
-  `sh checks/M1.sh`; the M1–M8 syntax-then-run ladder (`test -f checks/M$m.sh && sh -n checks/M$m.sh`
-  for m = 1..8, then `sh checks/M1.sh`); `sh checks/M8.sh`; the M1–M7 ladder ending
-  `sh checks/M1.sh && ! sh checks/M2.sh`; and ci.yml parsed as YAML carrying push, pull_request,
-  setup-go and verify.sh with no `checks/M` reference in it — the first failing assertion fails the
-  script (nothing weakened: the same five assertions, same yardstick scripts and ci.yml), and its
-  text report goes to `$(git rev-parse --git-dir)/openloop-evidence/donegate.txt`
-  (check: sh checks/donegate.sh)
-- [x] regression [ci]: GitHub CI fails on the pushed branch: workflow "CI" failure (https://github.com/maestroi/OpenEmergence/actions/runs/50532133461): failed job "verify" step "verify (gofmt, go vet, go build, go test)". The failed steps' log is in .git/openloop-ci-failed.log (if present): read it first. Read the workflow file, then reproduce the failing step locally the way the runner runs it (a fresh clone in a temp dir, no terminal: stdin from /dev/null, `setsid`, no TERM; only the tools the workflow installs) and fix the cause in the code or tests; never weaken or skip the check in the workflow. (check: `/home/openloop/.local/bin/openloop ci`)
+- [x] regression [M6 auto day-length yardstick]: `sh checks/G3M6.sh` fails at the share clause only — fresh loop run on HEAD (2026-12-21, clean tree): `FAIL: model share 42 < 45 against the slow fake (ceiling 88.9, plateau 47-51)` with the day-lengthening, stub and page legs holding; the earlier fresh reading was 43 (22:42) and the loop's own record shows a PASS at 58dace8 between them — a near-threshold flake pattern (39/42/43 vs the 47-51 plateau). The loop's "fails since 5e96c94" attribution is false: 5e96c94 is a PLAN.md-only commit, and the only code in 58dace8..5e96c94 is the tamper fix 6d0ac19 (per-tick save/replay hashes — no share or pace code). First confirm flake-vs-shift with clean low-load re-runs; if the share stays < 45, attack the cause in the engine's share path (fallback rate for slowness, `ModelShares`) or the check's bounded 300 s best-sample window (share is per completed game day and rises as the tuned day drains the queue — the window may end before a good day completes); never lower the 45 threshold or the 88.9 ceiling and never weaken the day-lengthening clause (standing M6-closeout ruling), and keep the tamper fix's M6.sh green. (check: `sh checks/G3M6.sh`)
+- [x] regression [done-gate]: 1 check(s) fail at the DONE claim: `sh checks/G3M5.sh && sh checks/G3M5.sh`. Run `/home/openloop/.local/bin/openloop gate 'plan M5 rework — careless-model survival as a whole: rebuild the '` to see them fail (never the bare gate: it runs every check and can outlast your session; the next DONE claim does that). Make them all pass together without weakening any; if two contradict (fixing one breaks another), change the outdated one's files or layout so both hold, and say which in NOTES.md; when they cannot both hold and GOAL.md settles which is right, retire the outdated one by adding `- **<old>** retired (superseded by <new>): <why, quoting GOAL.md>` to CHECKS.md (it holds only while <new> passes). (check: `/home/openloop/.local/bin/openloop gate 'plan M5 rework — careless-model survival as a whole: rebuild the '`)

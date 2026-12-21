@@ -19,15 +19,37 @@ type dayJSON struct {
 	Actions    map[string]int `json:"actions"`
 }
 
-// writeMetrics serialises the terrain counts, the per-game-day rows and the
+// writeMetrics serialises the terrain counts, the per-game-day rows, the
 // decision source counts (M5, GOAL outcome 5: "the metrics count model, stub
-// and fallback decisions") to path as JSON.
-func writeMetrics(path string, stats []sim.DayStat, terrain map[string]int, sources map[string]int) error {
+// and fallback decisions") and — M1a (PLAN metrics contract) — the four
+// action classes (GOAL outcome 2) and the asks (GOAL outcome 1: decision and
+// plan asks, their total and per_day = total / game days). cmd owns the file
+// I/O; sim computes the rows and the counts.
+func writeMetrics(path string, stats []sim.DayStat, terrain map[string]int, sources map[string]int, classes map[string]int, askDecision, askPlan int) error {
+	total := askDecision + askPlan
+	perDay := 0.0
+	if len(stats) > 0 {
+		perDay = float64(total) / float64(len(stats))
+	}
 	doc := struct {
 		Terrain map[string]int `json:"terrain"`
 		Days    []dayJSON      `json:"days"`
 		Sources map[string]int `json:"sources"`
-	}{Terrain: terrain, Days: make([]dayJSON, 0, len(stats)), Sources: sources}
+		Classes map[string]int `json:"classes"`
+		Asks    struct {
+			Decision int     `json:"decision"`
+			Plan     int     `json:"plan"`
+			Total    int     `json:"total"`
+			PerDay   float64 `json:"per_day"`
+		} `json:"asks"`
+	}{
+		Terrain: terrain, Days: make([]dayJSON, 0, len(stats)), Sources: sources,
+		Classes: classes,
+	}
+	doc.Asks.Decision = askDecision
+	doc.Asks.Plan = askPlan
+	doc.Asks.Total = total
+	doc.Asks.PerDay = perDay
 	for _, s := range stats {
 		doc.Days = append(doc.Days, dayJSON{
 			Day: s.Day, Population: s.Population, Food: s.Food, Actions: s.Actions,

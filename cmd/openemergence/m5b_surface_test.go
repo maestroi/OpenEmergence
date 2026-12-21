@@ -62,7 +62,7 @@ func TestSourceMarkFeedLines(t *testing.T) {
 		t.Fatal("the run printed no feed lines")
 	}
 	for _, l := range lines {
-		if !strings.HasSuffix(l, " (stub)") {
+		if !strings.HasSuffix(l, " (stub)") && !strings.HasSuffix(l, " (routine)") {
 			t.Errorf("stub decision unmarked in run output: %q", l)
 		}
 	}
@@ -72,7 +72,7 @@ func TestSourceMarkFeedLines(t *testing.T) {
 		w.Tick()
 	}
 	for _, e := range stateFeed(t, w, nil) {
-		if !strings.HasSuffix(e, " (stub)") {
+		if !strings.HasSuffix(e, " (stub)") && !strings.HasSuffix(e, " (routine)") {
 			t.Errorf("stub decision unmarked in /api/state: %q", e)
 		}
 	}
@@ -92,7 +92,7 @@ func TestSourceMarkFeedLines(t *testing.T) {
 		t.Fatal("the model run printed no feed lines")
 	}
 	for _, l := range feedLines(out) {
-		if !strings.HasSuffix(l, " (model)") {
+		if !strings.HasSuffix(l, " (model)") && !strings.HasSuffix(l, " (routine)") {
 			t.Errorf("model decision unmarked in run output: %q", l)
 		}
 	}
@@ -110,7 +110,7 @@ func TestSourceMarkFeedLines(t *testing.T) {
 	evs := 0
 	stepRun(wf, 1, -1, func(ev sim.Event) {
 		evs++
-		if ev.Source != "fallback" {
+		if ev.Source != "fallback" && ev.Source != "routine" {
 			t.Errorf("timed-out decision source: want fallback, got %q", ev.Source)
 		}
 	})
@@ -118,7 +118,7 @@ func TestSourceMarkFeedLines(t *testing.T) {
 		t.Fatal("the timed-out run produced no events")
 	}
 	for _, e := range stateFeed(t, wf, nil) {
-		if !strings.HasSuffix(e, " (fallback: timeout)") {
+		if !strings.HasSuffix(e, " (fallback: timeout)") && !strings.HasSuffix(e, " (routine)") {
 			t.Errorf("timeout fallback unmarked in /api/state: %q", e)
 		}
 	}

@@ -7,12 +7,21 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
 	"openemergence/internal/llm"
 	"openemergence/internal/sim"
 )
+
+// stateFeedLine matches every shape /api/state's feed[] carries: goal 2's
+// "Name: action (reason)" decision lines plus M1a's two new shapes — the
+// plan ask ("Mira plans: <goal>", GOAL.md L9) and the refused-step note
+// ("Name: skipped <action> (reason)", GOAL "Day plan reply"). m2_metrics_test's
+// feedLine stays the narrow one: the metrics invariant counts only decision
+// lines, and these two carry no dayActions count.
+var stateFeedLine = regexp.MustCompile(`^([A-Za-z]+: [a-z_]+ \(.*\)|[A-Za-z]+: skipped [a-z_]+ \(.*\)|[A-Za-z]+ plans: .+\(.+\))$`)
 
 // m4aState decodes GET /api/state into the shapes M4a pins. (The feed-line
 // shape reference feedLine is pinned in m2_metrics_test.go.)
@@ -43,7 +52,8 @@ func fetchM4AState(t *testing.T, url string) m4aState {
 
 // TestM4aFeedStringsCarryReason: the side panel's feed shows the latest
 // decisions with their reasons (GOAL.md L7: "Mira: gather berries
-// (hungry)"), so /api/state's feed[] entries are strings in that shape —
+// (hungry)"), so /api/state's feed[] entries are strings in one of the feed
+// shapes (goal 2's decision lines, M1a's plan-ask and skipped-step lines) —
 // the item check requires '(' and ')' in every entry, which object entries
 // cannot satisfy.
 func TestM4aFeedStringsCarryReason(t *testing.T) {
@@ -59,8 +69,8 @@ func TestM4aFeedStringsCarryReason(t *testing.T) {
 		t.Fatal("feed must not be empty after 20 ticks")
 	}
 	for _, e := range st.Feed {
-		if !feedLine.MatchString(e) {
-			t.Errorf("feed entry must be a \"Name: action (reason)\" line: got %q", e)
+		if !stateFeedLine.MatchString(e) {
+			t.Errorf("feed entry must be a feed line (decision, plan ask or skip): got %q", e)
 		}
 	}
 }

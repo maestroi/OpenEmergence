@@ -6,16 +6,38 @@ const TILE = 8, N = 64;
 // Side panel (goal 1's desktop layout, unchanged): clock, Pause/Play, speed,
 // Rain, Save, selection and feed.
 const clock = document.getElementById('clock');
+const paceEl = document.getElementById('pace'); // M6a (GOAL.md L6): the current pace
 const pauseBtn = document.getElementById('pause');
 const speedSel = document.getElementById('speed');
 const feedEl = document.getElementById('feed');
 const selEl = document.getElementById('sel');
+const modelEl = document.getElementById('model');
+const deathsEl = document.getElementById('deaths');
 const savedEl = document.getElementById('saved');
 let selected = null; // selected villager id, kept across polls
 let paused = false;
 
 function renderFeed(s) {
   feedEl.textContent = (s.feed || []).slice(-8).join('\n');
+}
+
+// M2a (GOAL "How a person uses it"): the model panel — `stub` with no model
+// URL, else the last game day's decision shares and the live request numbers
+// (open/waiting/average reply time). Updates with the rest of the page.
+function renderModel(s) {
+  const m = s.model || {};
+  if (m.mode === 'stub' || !m.mode) { modelEl.textContent = 'stub'; return; }
+  const sh = m.shares || {};
+  modelEl.textContent = 'model ' + (sh.model || 0) + '% · routine ' + (sh.routine || 0) +
+    '% · fallback ' + (sh.fallback || 0) + '% · open ' + (m.open || 0) +
+    ' · waiting ' + (m.waiting || 0) + ' · ' + Math.round(m.avg_reply_ms || 0) + ' ms';
+}
+
+// M5 (GOAL outcome 6): deaths stay listed in the panel — "Ana died:
+// starved (tick 261)", oldest first. Blank while nobody died.
+function renderDeaths(s) {
+  const ds = s.deaths || [];
+  deathsEl.textContent = ds.map(d => d.name + ' died: ' + d.cause + ' (tick ' + d.tick + ')').join('\n');
 }
 
 // M4 (GOAL.md L8): hunger/energy/health as bars — 10 cells, filled =
@@ -35,6 +57,17 @@ function renderSel(s) {
   lines.push('Hunger ' + needBar(v.hunger));
   lines.push('Energy ' + needBar(v.energy));
   lines.push('Health ' + needBar(v.health));
+  // M2a (GOAL "Day plan"): the selected villager's today plan — the goal
+  // line and its 3-6 steps, with the current step marked `>`.
+  if (v.plan && v.plan.goal) {
+    lines.push('Plan: ' + v.plan.goal);
+    (v.plan.steps || []).forEach((st, i) => {
+      const mark = i === v.plan.current ? '> ' : '  ';
+      lines.push(mark + (i + 1) + '. ' + st.action +
+        (st.target ? ' ' + st.target : '') +
+        (st.why ? ' — ' + st.why : ''));
+    });
+  }
   (v.last || []).slice(-10).forEach(d => {
     lines.push('  t' + d.tick + ' ' + d.action + (d.reason ? ' (' + d.reason + ')' : ''));
   });
@@ -210,6 +243,46 @@ function syncSprites(s) {
   });
 }
 
+// M8a (GOAL "Villager names never draw on top of each other"): resolve the
+// name layout in world units — each name keeps its spot above its villager
+// unless that would overlap an already-placed name, in which case it moves up
+// until it is clear (villagers-array order decides who is "later") — and
+// record the laid-out boxes on window.__nameBoxes in viewport CSS px (PLAN
+// contract) so the overlap check can see them.
+function layoutNames() {
+  if (!app || !app.canvas || !state || !villagersL) return;
+  const rect = app.canvas.getBoundingClientRect();
+  const placed = []; // world-unit boxes already placed: {x, y, w, h}
+  const boxes = [];
+  state.villagers.forEach(v => {
+    const view = views.get(v.id);
+    if (!view) return;
+    const name = view.name;
+    const w = name.width, h = name.height;
+    let left = view.c.x - w / 2; // anchor (0.5, 1): centred over the villager
+    let top = view.c.y + name.y - h;
+    let moved = true;
+    while (moved) {
+      moved = false;
+      for (const p of placed) {
+        if (left < p.x + p.w && p.x < left + w && top < p.y + p.h && p.y < top + h) {
+          top = p.y - h; // sit directly above the offender, then re-test
+          moved = true;
+        }
+      }
+    }
+    name.y = top + h - view.c.y;
+    placed.push({ x: left, y: top, w, h });
+    boxes.push({
+      x: rect.left + left * mapScale,
+      y: rect.top + top * mapScale,
+      w: w * mapScale,
+      h: h * mapScale,
+    });
+  });
+  window.__nameBoxes = boxes;
+}
+
 function frame(now) {
   frameNo++;
   if (state && villagersL && rainG) {
@@ -221,6 +294,7 @@ function frame(now) {
       view.c.x = (a.fx + (a.tx - a.fx) * k) * TILE + TILE / 2;
       view.c.y = (a.fy + (a.ty - a.fy) * k) * TILE + TILE / 2;
     });
+    layoutNames();
     rainG.clear();
     if (state.rain) { // GOAL.md: rain drawn while the state reports rain
       for (let i = 0; i < RAIN_DROPS; i++) {
@@ -237,7 +311,12 @@ function poll() {
   fetch('/api/state').then(r => r.json()).then(s => {
     state = s;
     clock.textContent = 'Day ' + s.day + ' — ' + s.time; // GOAL.md L7: day + time of day
+    // M6a (GOAL.md L6): the panel shows the current pace, e.g. `1 day = 4 min (auto)`.
+    paceEl.textContent = (s.pace && s.pace.text) || '';
+    if (s.pace && s.pace.mode === 'auto' && speedSel.value !== 'auto') speedSel.value = 'auto';
     renderFeed(s); // GOAL.md L7: event feed of latest decisions with reasons
+    renderModel(s); // M2a: the model panel (stub or the day's shares)
+    renderDeaths(s); // M5: deaths stay listed in the panel
     renderSel(s);  // selection follows the villager across polls
     drawMap(s);    // paint the static tile layer
     syncSprites(s); // one PIXI.Container sprite per villager

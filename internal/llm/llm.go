@@ -7,11 +7,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"openemergence/internal/sim"
@@ -107,6 +109,19 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	if v.Carry >= 3 && v.AdjacentFriendHunger > 70 {
 		return sim.Decision{Action: "give", Reason: "sharing food with a hungry friend"}
 	}
+	// A meeting (GOAL "When the model is asked": next to a friend, a rival
+	// or an unmet villager — a decision: talk, give or carry on): talk to
+	// the adjacent villager while not hungry. It comes before the local
+	// bush/field work: a meeting is the one moment two villagers can talk,
+	// and field work always has a tile to walk to (the ask rules ask far
+	// less often, so the old lower rank left the village silent).
+	if v.AdjacentVillager >= 0 && v.AdjacentName != "" {
+		return sim.Decision{
+			Action: "talk",
+			Say:    greetings[s.rng.Intn(len(greetings))],
+			Reason: "good company",
+		}
+	}
 	// M4 foraging robustness: an awake villager beside a bush holding
 	// berries stocks its carry while not hungry — hunger 70 then usually
 	// finds food in hand instead of a panic walk to the nearest bush.
@@ -128,13 +143,6 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 			Action: "move_to",
 			Target: fmt.Sprintf("%d,%d", v.NearestFieldX, v.NearestFieldY),
 			Reason: "tending the field",
-		}
-	}
-	if v.AdjacentVillager >= 0 {
-		return sim.Decision{
-			Action: "talk",
-			Say:    greetings[s.rng.Intn(len(greetings))],
-			Reason: "good company",
 		}
 	}
 	// The whole field is growing (nothing to act on): walk its rows. Arriving
@@ -168,28 +176,132 @@ type HTTPClient struct {
 	// cmd sets it from the flag; the gate is created lazily because
 	// callers set the field after NewHTTP.
 	Parallel int
+	// Think sends thinking on: when false (default, --llm-think off) every
+	// request carries chat_template_kwargs {"enable_thinking": false} so a
+	// thinking model does not run away (GOAL "Model server"); when true the
+	// request omits the field, leaving the server's default thinking on.
+	Think bool
+	// MaxTokens is the decision limit (--llm-max-tokens); 0 uses the
+	// default 300 for a decision and 600 (twice that) for a day plan.
+	MaxTokens int
+	// Reporter receives the model panel's live counts (M4a): requests
+	// waiting for a free slot, requests open at the model, and reply times.
+	Reporter Reporter
 	mu       sync.Mutex
-	slots    chan struct{}
+	cond     *sync.Cond
+	used     int
+	highWait int   // decision asks waiting for a slot (they go before plans)
+	noSlot   int64 // HTTP 503 replies: no free slot, not a failed model
+	// M6b (GOAL.md L40) auto-speed window counters, under mu: the longest a
+	// request waited for a free slot and the 503 count since the last
+	// TakeWindow, plus the live waiting/open counts.
+	winMaxWait time.Duration
+	winNoSlot  int64
+	waitingNow int
+	openNow    int
 }
+
+// WaitWindow is one window of request stats for the auto-speed tuner (M6b,
+// GOAL.md L40): MaxWait is the longest a request waited for a free slot and
+// NoSlot the HTTP 503 replies since the last window; Waiting and Open are
+// the live counts of requests waiting for a slot and open at the model;
+// Slots is the gate's slot count (--llm-parallel, default from /props).
+type WaitWindow struct {
+	MaxWait time.Duration
+	Waiting int
+	Open    int
+	Slots   int
+	NoSlot  int64
+}
+
+// TakeWindow reports the auto tuner's window and resets its counters (M6b:
+// the game looks at the model requests every 10 real seconds).
+func (c *HTTPClient) TakeWindow() WaitWindow {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	w := WaitWindow{
+		MaxWait: c.winMaxWait,
+		Waiting: c.waitingNow,
+		Open:    c.openNow,
+		Slots:   c.Parallel,
+		NoSlot:  c.winNoSlot,
+	}
+	c.winMaxWait = 0
+	c.winNoSlot = 0
+	return w
+}
+
+// ErrNoFreeSlot marks a reply the model server refused with HTTP 503
+// (GOAL "Model server": a 503 counts as "no free slot" for auto speed, not
+// as a failed model). The engine still falls back to its safe action.
+var ErrNoFreeSlot = errors.New("no free slot")
+
+// Reporter observes requests for the model panel (M4a, GOAL "The model
+// panel is honest"): Waiting counts requests waiting for a free slot, Open
+// counts requests currently open at the model, and Replied records how long
+// the reply took after the request was sent. A nil Reporter observes nothing.
+type Reporter interface {
+	Waiting(delta int)
+	Open(delta int)
+	Replied(d time.Duration)
+}
+
+// SetReporter wires the model panel's live counts (M4a).
+func (c *HTTPClient) SetReporter(r Reporter) { c.Reporter = r }
+
+// ModelBacked reports that this brain asks a real model server (M4b): the
+// sim engine's model-first cadence keys off it — an unusable or finished day
+// plan hands the day to decisions instead of the routine rules. The stub is
+// not model-backed (GOAL: its ask budget and seed-1 metrics stay).
+func (c *HTTPClient) ModelBacked() bool { return true }
+
+// NoSlotCount is how many replies were HTTP 503 since the client started
+// (GOAL "Model server"): auto speed counts them as slot contention.
+func (c *HTTPClient) NoSlotCount() int64 { return atomic.LoadInt64(&c.noSlot) }
 
 func NewHTTP(baseURL, model string) *HTTPClient {
 	return &HTTPClient{BaseURL: baseURL, Model: model, Timeout: 10 * time.Second}
 }
 
-// gate returns the concurrency gate: a buffered channel of Parallel slots,
-// or nil when Parallel <= 0 (no gate). Held for the whole request — from
+// acquire takes one of the Parallel slots, held for the whole request — from
 // just before it is sent until the reply is read — so the server never sees
-// more than Parallel requests open at once.
-func (c *HTTPClient) gate() chan struct{} {
+// more than Parallel requests open at once. With Parallel <= 0 there is no
+// gate and the returned release is a no-op.
+//
+// M2a (checks/M5.sh): a decision ask is priority — when more requests are
+// waiting than there are slots it takes the next free slot before queued
+// day-plan asks, so a morning plan ask against a slow server can never
+// starve the decisions the world needs (GOAL outcome 5).
+func (c *HTTPClient) acquire(priority bool) func() {
 	if c.Parallel <= 0 {
-		return nil
+		return func() {}
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.slots == nil {
-		c.slots = make(chan struct{}, c.Parallel)
+	if c.cond == nil {
+		c.cond = sync.NewCond(&c.mu)
 	}
-	return c.slots
+	if priority {
+		c.highWait++
+	}
+	waited := time.Now()
+	for c.used >= c.Parallel || (!priority && c.highWait > 0) {
+		c.cond.Wait()
+	}
+	// M6b (GOAL.md L40): the tuner reads the longest slot wait per window.
+	if w := time.Since(waited); w > c.winMaxWait {
+		c.winMaxWait = w
+	}
+	if priority {
+		c.highWait--
+	}
+	c.used++
+	c.mu.Unlock()
+	return func() {
+		c.mu.Lock()
+		c.used--
+		c.cond.Broadcast()
+		c.mu.Unlock()
+	}
 }
 
 // Decide asks the model and applies its reply. On any failure — unreachable,
@@ -199,7 +311,11 @@ func (c *HTTPClient) Decide(v sim.VillagerView) (sim.Decision, error) {
 	d, err := c.complete(v)
 	if err != nil {
 		fb := Fallback(v)
-		fb.Reason = "model failed (" + err.Error() + "), fallback: " + fb.Reason
+		if errors.Is(err, ErrNoFreeSlot) {
+			fb.Reason = "no free slot, fallback: " + fb.Reason
+		} else {
+			fb.Reason = "model failed (" + err.Error() + "), fallback: " + fb.Reason
+		}
 		fb.Source = "fallback"
 		return fb, nil
 	}
@@ -209,16 +325,52 @@ func (c *HTTPClient) Decide(v sim.VillagerView) (sim.Decision, error) {
 
 // complete performs one chat-completions request and parses the reply.
 func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
-	body, err := json.Marshal(map[string]any{
-		"model": c.Model,
-		"messages": []map[string]string{
-			{"role": "system", "content": systemPrompt()},
-			{"role": "user", "content": userPrompt(v)},
-		},
-		"response_format": responseFormat(),
-	})
+	content, err := c.chat(systemPrompt(), userPrompt(v), c.decisionMaxTokens(), true)
 	if err != nil {
 		return sim.Decision{}, err
+	}
+	var reply struct {
+		Action string          `json:"action"`
+		Target json.RawMessage `json:"target"`
+		Say    string          `json:"say"`
+		Reason string          `json:"reason"`
+	}
+	if err := json.Unmarshal([]byte(content), &reply); err != nil {
+		return sim.Decision{}, fmt.Errorf("invalid JSON reply")
+	}
+	if !allowedAction(reply.Action) {
+		return sim.Decision{}, fmt.Errorf("disallowed action %q", reply.Action)
+	}
+	target, err := parseTarget(reply.Target)
+	if err != nil {
+		return sim.Decision{}, err
+	}
+	return sim.Decision{Action: reply.Action, Target: target, Say: reply.Say, Reason: reply.Reason}, nil
+}
+
+// chat performs one chat-completions request and returns the reply's
+// content. Every request carries max_tokens (GOAL "How a person uses it":
+// 300 for a decision, 600 for a day plan) so a thinking model cannot run
+// away; response_format is json_object (GOAL.md L46).
+func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (string, error) {
+	reqBody := map[string]any{
+		"model": c.Model,
+		"messages": []map[string]string{
+			{"role": "system", "content": system},
+			{"role": "user", "content": user},
+		},
+		"response_format": responseFormat(),
+		"max_tokens":      maxTokens,
+	}
+	// M3b (GOAL "Model server"): thinking off by default — a thinking
+	// model's reasoning is cut off with chat_template_kwargs
+	// {"enable_thinking": false}; --llm-think on leaves it to the server.
+	if !c.Think {
+		reqBody["chat_template_kwargs"] = map[string]any{"enable_thinking": false}
+	}
+	body, err := json.Marshal(reqBody)
+	if err != nil {
+		return "", err
 	}
 	timeout := c.Timeout
 	if timeout <= 0 {
@@ -229,23 +381,70 @@ func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		strings.TrimRight(c.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
-		return sim.Decision{}, err
+		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	// M5 (GOAL outcome 5): never more than Parallel requests open at once —
 	// callers that need a decision while the gate is full wait here (their
-	// villager keeps its current action meanwhile).
-	if g := c.gate(); g != nil {
-		g <- struct{}{}
-		defer func() { <-g }()
+	// villager keeps its current action meanwhile). M2a: a decision ask is
+	// priority over queued day-plan asks. M4a: the model panel counts the
+	// wait for a slot separately from the requests open at the model, and
+	// measures the reply time from send to reply.
+	if c.Reporter != nil && c.Parallel > 0 {
+		c.Reporter.Waiting(1)
 	}
+	if c.Parallel > 0 {
+		c.mu.Lock()
+		c.waitingNow++
+		c.mu.Unlock()
+	}
+	release := c.acquire(priority)
+	if c.Parallel > 0 {
+		c.mu.Lock()
+		c.waitingNow--
+		c.mu.Unlock()
+	}
+	if c.Reporter != nil {
+		if c.Parallel > 0 {
+			c.Reporter.Waiting(-1)
+		}
+		c.Reporter.Open(1)
+	}
+	if c.Parallel > 0 {
+		c.mu.Lock()
+		c.openNow++
+		c.mu.Unlock()
+	}
+	started := time.Now()
+	defer func() {
+		if c.Reporter != nil {
+			c.Reporter.Open(-1)
+			c.Reporter.Replied(time.Since(started))
+		}
+		if c.Parallel > 0 {
+			c.mu.Lock()
+			c.openNow--
+			c.mu.Unlock()
+		}
+	}()
+	defer release()
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return sim.Decision{}, err
+		return "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusServiceUnavailable {
+		// M3b (GOAL "Model server"): a 503 is the server saying its
+		// slots are taken — counted as "no free slot" for auto speed,
+		// not as a failed model.
+		atomic.AddInt64(&c.noSlot, 1)
+		c.mu.Lock()
+		c.winNoSlot++
+		c.mu.Unlock()
+		return "", fmt.Errorf("%w (HTTP 503)", ErrNoFreeSlot)
+	}
 	if resp.StatusCode != http.StatusOK {
-		return sim.Decision{}, fmt.Errorf("HTTP %d", resp.StatusCode)
+		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	var env struct {
 		Choices []struct {
@@ -255,24 +454,12 @@ func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
 		} `json:"choices"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&env); err != nil {
-		return sim.Decision{}, err
+		return "", err
 	}
 	if len(env.Choices) == 0 {
-		return sim.Decision{}, fmt.Errorf("no choices in reply")
+		return "", fmt.Errorf("no choices in reply")
 	}
-	var reply struct {
-		Action string `json:"action"`
-		Target string `json:"target"`
-		Say    string `json:"say"`
-		Reason string `json:"reason"`
-	}
-	if err := json.Unmarshal([]byte(env.Choices[0].Message.Content), &reply); err != nil {
-		return sim.Decision{}, fmt.Errorf("invalid JSON reply")
-	}
-	if !allowedAction(reply.Action) {
-		return sim.Decision{}, fmt.Errorf("disallowed action %q", reply.Action)
-	}
-	return sim.Decision{Action: reply.Action, Target: reply.Target, Say: reply.Say, Reason: reply.Reason}, nil
+	return env.Choices[0].Message.Content, nil
 }
 
 func allowedAction(a string) bool {
@@ -292,7 +479,23 @@ func systemPrompt() string {
 		"above hunger 90 or below energy 10 health falls, and at 0 health a villager dies. " +
 		"Berry bushes hold 5 berries and regrow; planted field crops ripen in 288 ticks. " +
 		"Allowed actions: " + strings.Join(sim.ActionNames, ", ") + ". " +
+		"A target is a villager's name, a place name (field, bush 31,18) or a tile \"x,y\". " +
 		`Reply with JSON only: {"action": ..., "target": ..., "say": ..., "reason": ...}.`
+}
+
+// planSystemPrompt asks for a day plan (GOAL "Day plan reply"): a goal and
+// 3 to 6 steps, each an allowed action with a target and a why. The target
+// forms are the same as a decision's (GOAL "What the model is told").
+func planSystemPrompt() string {
+	return "You are a villager in OpenEmergence, a village simulation. " +
+		"World rules: one tick is 10 game minutes and 144 ticks make a day; " +
+		"hunger rises 1 a tick and eating lowers it 30; energy falls while awake and rises while asleep; " +
+		"above hunger 90 or below energy 10 health falls, and at 0 health a villager dies. " +
+		"Berry bushes hold 5 berries and regrow; planted field crops ripen in 288 ticks. " +
+		"Allowed actions: " + strings.Join(sim.ActionNames, ", ") + ". " +
+		"A target is a villager's name, a place name (field, bush 31,18) or a tile \"x,y\". " +
+		`Reply with JSON only: {"goal": "what the day is for", "steps": [{"action": ..., "target": ..., "why": ...}, ...]}` +
+		" with 3 to 6 steps, each one of the allowed actions."
 }
 
 // userPrompt is the villager's state (GOAL.md L28): name, personality line,
@@ -304,8 +507,11 @@ func userPrompt(v sim.VillagerView) string {
 	if v.Night {
 		day = "night"
 	}
-	fmt.Fprintf(&b, "Time %s (%s). Hunger: %d, energy: %d, health: %d. Carry: %d items.\n",
-		v.Time, day, v.Hunger, v.Energy, v.Health, v.Carry)
+	fmt.Fprintf(&b, "Time %s (%s). Hunger: %d, energy: %d, health: %d.\n",
+		v.Time, day, v.Hunger, v.Energy, v.Health)
+	// GOAL "What the model is told": carried items are named with what
+	// eating one does, not just counted.
+	fmt.Fprintf(&b, "Carry: %d berries and food (eating one lowers hunger by 30).\n", v.Carry)
 	fmt.Fprintf(&b, "Underfoot: %s. Neighbours: %s.\n", v.TileUnder, strings.Join(v.AdjacentTiles, ", "))
 	if v.AdjacentName != "" {
 		fmt.Fprintf(&b, "Adjacent villager: %s.\n", v.AdjacentName)
@@ -371,6 +577,8 @@ func SourceMark(source, reason string) string {
 		return " (model)"
 	case "stub":
 		return " (stub)"
+	case "routine":
+		return " (routine)" // GOAL: routine actions are marked (routine)
 	case "fallback":
 		if strings.Contains(reason, "deadline") || strings.Contains(reason, "timeout") {
 			return " (fallback: timeout)"

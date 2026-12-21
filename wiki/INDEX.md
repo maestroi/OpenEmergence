@@ -6,7 +6,7 @@
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
 - [[Serve probe]] — tools/oe-probe, OE_PROBE_URL/LOG/PID, port polling, SIGTERM kill, serve-probe job
 - [[Living world serve]] — M3a, serve paces 2 ticks/s, stepWorld, newHandlerLocked, /app.js was missing
-- [[Map render]] — M3b, app.js Graphics/Text helpers, tiles, bushes, villager circles, smooth motion, no farm field in sim
+- [[Map render]] — M3b, app.js Graphics/Text helpers, tiles, bushes, villager circles, smooth motion, no farm field in sim; M8a name overlap layout, window.__nameBoxes
 - [[M3 MVP panel]] — M3, side panel day/time, Pause/Play, speed 1×/4×/16×, paceCtrl, /api/pause /api/play /api/speed, oe-mapshot --click/--select
 - [[Spawn night sleep]] — spawn 00:00 night, tick-1 ask event, need re-arm (hunger ≥ 70 / energy < 20 while awake+idle), one-shot edges strand villagers, M2 seed-1 survival
 - [[Event feed and selection]] — M4a, feed strings Name: action (reason), last[] from sim Recent(i), pointertap selection on villager PIXI.Container sprites, oe-mapshot --tap
@@ -21,3 +21,12 @@
 - [[Villager relationships]] — goal-2 M4b, one-sided pair scores −100..100 from 0, talk +5 both, give +15 receiver→giver, stolen berries −10 walker→taker, friends ≥30 rivals ≤−30, /api/state relations[], AdjacentRelations model view, not goal 1's M4b
 - [[Give and stub memory]] — goal-2 M4c/M4, give action hands 1 carried item to adjacent, stub gives friend hunger >70 + carry ≥3, empty-bush skip 36 ticks, --no-memory, feed "bush empty", seed-1 10000 = 10/10 alive (M4 closed: harvest-before-seek + pantry stocking StockCap 5)
 - [[Background model requests]] — goal-2 M5a/M5b, --llm-parallel/--llm-timeout absent (M5a false green: tick commit touched only PLAN.md), feed source marks + json_object + thinking surface landed (our build), live thinking needs M5a background asks
+- [[Stub day plans]] — goal-3 M1a, Plan/PlanStep/Planner/validPlan (3-6 steps), engine plan loop (step = recorded decision; refusal skipped + noted; finished plan cleared, ask RETURNs — replay parity), re-plan clears (clock/spawn/needs/arrival/meeting), Stub.Plan mirrors decide priorities, classes/asks metrics, seed-1 10/10 @10000
+- [[Plans on the page]] — goal-3 M2a, /api/state plan{goal,steps,current}, model panel stub/shares, feed plans line + (routine), renderSel plan current step, HTTPClient.Plan max_tokens 600, target forms [31,18] {"x":31,"y":18}, PlanArrival/ErrPlanPending, TestPlanSurface
+- [[Ask budget]] — goal-3 M1b-2, ask rules (06:00/wake plan, failed step/finished plan/meeting/need decision, 6-tick spacing), nap wake EnergyWakeAt=30, shared-bush avoidance, live-brain one ask vs replay drain, seed-1 per_day 55.4 @1440 and 10/10 @10000
+- [[Panel width and wrapping]] — side panel fixed 170px desktop width, overflow-wrap anywhere, Pause/Play speed Rain Save don't drift, saved/feed wrap, phone flex:none
+- [[Model server slots]] — goal-3 M3a, GET /props total_slots on server root, --llm-parallel default asks slots, startup line `model server: N slots` / `slot count unknown, using 2`, ProbeSlots, wireModelSlots, TestSlotsLine
+- [[Model panel]] — goal-3 M4a, model panel, requests open/waiting, avg reply time, last-day shares, phone layout
+- [[Careless model starvation]] — goal-3 M5 / outcome 6, empty-target model gather fulfilled by the engine (walk + arrival pick, one decision), deaths[] surface, G3M5 green
+- [[Load-test knobs]] — T1, --villagers/--resource-scale on run+serve, NewWorldScaled, bush count F^2 (contention binds, not supply), walker death sentence ruled-out fixes
+- [[Auto pace]] — M6a, --day/--day-min/--day-max, speed selector auto choice, /api/state pace:{mode,day_seconds,text}, panel `1 day = 4 min (auto)`, stub auto = day-min (rung 1); M6b 10s request-window tuning verified

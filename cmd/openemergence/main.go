@@ -19,9 +19,18 @@ import (
 	"openemergence/internal/sim"
 )
 
+// llmTimeoutDefault is the --llm-timeout default on serve and run: a reply
+// (including the wait for a free slot) that has not arrived by then counts
+// as failed — the feed says `(fallback: timeout)`. M4c (GOAL outcome 5):
+// with 2 slots and one ask in flight per villager the gate queue caps at
+// 10, so a 30 s default could never fire against the 5 s fake and the
+// fallback share could never rise; 10 s sits above the 0.5 s fake's worst
+// gate wait (~3 s at 2 slots) and below the 5 s fake's (~15-22 s).
+const llmTimeoutDefault = 10 * time.Second
+
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -59,21 +68,43 @@ func newBrain(spec, model string, seed int64) (sim.Brain, error) {
 // run steps the world headlessly (GOAL.md L12): seed line, feed lines,
 // survivors, state hash. The stub brain is the default; --llm URL --model
 // NAME speaks chat completions (M7).
+// applyRequestFieldFlags wires M3b's request flags (GOAL "How a person uses
+// it"): --llm-think off|on and --llm-max-tokens N (0 keeps 300/600).
+func applyRequestFieldFlags(c *llm.HTTPClient, think string, maxTokens int) error {
+	switch think {
+	case "off":
+		c.Think = false
+	case "on":
+		c.Think = true
+	default:
+		return fmt.Errorf("--llm-think must be off or on, got %q", think)
+	}
+	if maxTokens < 0 {
+		return fmt.Errorf("--llm-max-tokens must be positive, got %d", maxTokens)
+	}
+	c.MaxTokens = maxTokens
+	return nil
+}
+
 func run(args []string) int {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	seed := fs.Int64("seed", 1, "world seed")
 	ticks := fs.Int("ticks", 0, "ticks to step")
+	villagers := fs.Int("villagers", 10, "villagers to spawn (T1 load-test knob)")
+	resScale := fs.Float64("resource-scale", 1, "multiply every resource source: bush count, regrowth, field tiles (T1 load-test knob)")
 	rainAt := fs.Int("rain-at", -1, "tick at which the god action Rain() fires")
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")
 	parallel := fs.Int("llm-parallel", 2, "how many model requests may be open at once (GOAL outcome 5)")
-	timeout := fs.Duration("llm-timeout", 30*time.Second, "model request timeout; a timed-out reply counts as failed")
+	timeout := fs.Duration("llm-timeout", llmTimeoutDefault, "model request timeout; a timed-out reply counts as failed")
+	think := fs.String("llm-think", "off", "model thinking: off (default, enables no reasoning) or on")
+	maxTokens := fs.Int("llm-max-tokens", 0, "max_tokens per model request: a decision uses N, a day plan 2N (default 300 / 600)")
 	metricsPath := fs.String("metrics", "", "write per-day metrics JSON to FILE")
 	savePath := fs.String("save", "", "write the world's save JSON to FILE")
 	noMemory := fs.Bool("no-memory", false, "turn memory off (GOAL outcome 4's comparison)")
 	fs.Parse(args)
 
-	w := sim.NewWorld(*seed)
+	w := sim.NewWorldScaled(*seed, *villagers, *resScale)
 	if *noMemory {
 		w.SetMemory(false) // GOAL.md "Memory": --no-memory turns memory off
 	}
@@ -88,12 +119,21 @@ func run(args []string) int {
 	if c, ok := brain.(*llm.HTTPClient); ok {
 		c.Parallel = *parallel
 		c.Timeout = *timeout
+		if err := applyRequestFieldFlags(c, *think, *maxTokens); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
 	}
 	w.SetBrain(brain)
 
 	fmt.Printf("seed %d\n", *seed)
 	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
+		// M1a (GOAL "Day plan"): a plan ask prints `Mira plans: <goal>`;
 		// GOAL.md L10: the feed marks where each decision came from.
+		if ev.Action == "plans" {
+			fmt.Printf("%s plans: %s%s\n", ev.Villager, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
+			return
+		}
 		fmt.Printf("%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 	})
 	fmt.Printf("survivors: %d\n", w.Survivors())
@@ -105,7 +145,8 @@ func run(args []string) int {
 		}
 	}
 	if *metricsPath != "" {
-		if err := writeMetrics(*metricsPath, w.DayStats(), w.TerrainCounts(), w.SourceCounts()); err != nil {
+		ac := w.AskCounts()
+		if err := writeMetrics(*metricsPath, w.DayStats(), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"]); err != nil {
 			fmt.Fprintf(os.Stderr, "metrics: %v\n", err)
 			return 1
 		}
@@ -134,17 +175,55 @@ func serve(args []string) int {
 	seed := fs.Int64("seed", time.Now().UnixNano(), "world seed")
 	port := fs.Int("port", 8080, "port to listen on")
 	loadPath := fs.String("load", "", "continue the saved world in FILE")
+	villagers := fs.Int("villagers", 10, "villagers to spawn (T1 load-test knob)")
+	resScale := fs.Float64("resource-scale", 1, "multiply every resource source: bush count, regrowth, field tiles (T1 load-test knob)")
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")
-	parallel := fs.Int("llm-parallel", 2, "how many model requests may be open at once (GOAL outcome 5)")
-	timeout := fs.Duration("llm-timeout", 30*time.Second, "model request timeout; a timed-out reply counts as failed")
+	parallel := fs.Int("llm-parallel", 0, "how many model requests may be open at once (GOAL outcome 5); 0 asks the server's /props")
+	timeout := fs.Duration("llm-timeout", llmTimeoutDefault, "model request timeout; a timed-out reply counts as failed")
+	think := fs.String("llm-think", "off", "model thinking: off (default, enables no reasoning) or on")
+	maxTokens := fs.Int("llm-max-tokens", 0, "max_tokens per model request: a decision uses N, a day plan 2N (default 300 / 600)")
+	daySpec := fs.String("day", "72s", "real-time length of a game day at 1×: auto or a duration (GOAL.md L6)")
+	dayMin := fs.Duration("day-min", defaultDayMin, "auto pace floor: the shortest game day")
+	dayMax := fs.Duration("day-max", defaultDayMax, "auto pace ceiling: the longest game day")
+	autosaveFlag := fs.String("autosave", "", "directory of 06:00 autosaves (default: autosave/ next to the start dir; the newest 7 are kept)")
+	resumeFlag := fs.String("resume", "", "continue from the newest autosave in DIR")
 	fs.Parse(args)
+	auto, dayLen, err := parseDaySpec(*daySpec, *dayMin)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	if *dayMin > *dayMax {
+		fmt.Fprintln(os.Stderr, "--day-min must not exceed --day-max")
+		return 2
+	}
 
-	// --load continues a saved world where it stopped (GOAL.md L5); its file
-	// is also where a later Save writes, so the round trip stays one file.
+	// --resume continues the newest autosave of a DIR (M7a, GOAL.md L7);
+	// --load continues one saved file — the two are alternative sources.
+	if *loadPath != "" && *resumeFlag != "" {
+		fmt.Fprintln(os.Stderr, "use --load or --resume, not both")
+		return 2
+	}
+	autosaveDir := *autosaveFlag
+	if autosaveDir == "" {
+		autosaveDir = defaultAutosaveDir() // GOAL.md L7: autosave/ next to the start dir
+	}
 	var w *sim.World
 	savePath := ""
-	if *loadPath != "" {
+	if *resumeFlag != "" {
+		newest, err := newestAutosave(*resumeFlag)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "resume: %v\n", err)
+			return 1
+		}
+		loaded, err := loadSaveFile(newest)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "resume: %v\n", err)
+			return 1
+		}
+		w = loaded
+	} else if *loadPath != "" {
 		loaded, err := loadSaveFile(*loadPath)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "load: %v\n", err)
@@ -157,7 +236,7 @@ func serve(args []string) int {
 		}
 		savePath = ap
 	} else {
-		w = sim.NewWorld(*seed)
+		w = sim.NewWorldScaled(*seed, *villagers, *resScale)
 	}
 	brain, err := newBrain(*llmSpec, *modelName, w.Seed())
 	if err != nil {
@@ -170,12 +249,26 @@ func serve(args []string) int {
 	// M5b's tracker marks the waiting villagers `thinking…` on the panel.
 	// The stub never waits and needs none of it.
 	tracker := newAskTracker()
+	var slotsLine string
+	var tuneSrc waitObserver // M6b: the HTTP client's request window, nil for the stub
 	if c, ok := brain.(*llm.HTTPClient); ok {
-		c.Parallel = *parallel
+		// M3a (GOAL outcome 3): ask the server's slots at GET /props on
+		// the server root unless --llm-parallel was given; print one line
+		// about the model server at startup.
+		slotsLine = wireModelSlots(c, *llmSpec, *parallel, modelProbeTimeout)
 		c.Timeout = *timeout
+		if err := applyRequestFieldFlags(c, *think, *maxTokens); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
+		tracker.setModel() // M2a: the model panel shows shares, not stub
 		brain = newAsyncBrain(c, tracker)
+		tuneSrc = c // M6b: the auto tuner reads this client's request window
 	}
 	w.SetBrain(brain)
+	if slotsLine != "" {
+		fmt.Println(slotsLine)
+	}
 
 	fmt.Printf("seed %d\n", w.Seed())
 	fmt.Printf("open http://localhost:%d\n", *port)
@@ -183,10 +276,17 @@ func serve(args []string) int {
 	// The server paces the world itself: 2 ticks/s at 1× (GOAL.md L23), so
 	// /api/state advances with no client action.
 	mu := &sync.Mutex{}
-	ctrl := &paceCtrl{speed: 1}
+	ctrl := &paceCtrl{speed: 1, auto: auto, fixedLen: dayLen, dayLen: dayLen, dayMin: *dayMin, dayMax: *dayMax}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go stepWorldPaced(mu, w, 500*time.Millisecond, ctx.Done(), ctrl)
+	go autosaveLoop(mu, newAutosaver(mu, w, autosaveDir), ctx.Done()) // M7a: whole-world save at 06:00 every game day
+	if auto && tuneSrc != nil {
+		// M6b (GOAL.md L40): every 10 real seconds the auto day length is
+		// retuned from the model requests. The stub never tunes — auto runs
+		// at --day-min (rung 1).
+		go autoTuneLoop(ctrl, tuneSrc, autoTuneInterval, ctx.Done())
+	}
 
 	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerLocked(w, mu, ctrl, savePath, tracker)}
 	go func() {

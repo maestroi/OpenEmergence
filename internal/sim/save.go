@@ -2,6 +2,7 @@ package sim
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 )
 
@@ -46,6 +47,21 @@ type SaveRelation struct {
 	Score    int    `json:"score"`
 }
 
+// SavePlan is one landed day-plan arrival with its tick (goal-3 GOAL outcome
+// 9: "a save records every plan and decision with its tick, so a replay never
+// calls a model"). OK is false when the plan ask failed or was invalid — the
+// replay re-runs the engine's arrival handler, which asks a decision instead,
+// holding the same ask slot the live run held (M6 replay parity under plan
+// asks).
+type SavePlan struct {
+	Tick     int        `json:"tick"`
+	Villager string     `json:"villager"`
+	OK       bool       `json:"ok"`
+	Goal     string     `json:"goal,omitempty"`
+	Steps    []PlanStep `json:"steps,omitempty"`
+	Source   string     `json:"source,omitempty"`
+}
+
 // SaveGod is one recorded god action with its tick (GOAL.md L32).
 type SaveGod struct {
 	Tick   int    `json:"tick"`
@@ -70,19 +86,30 @@ type SaveField struct {
 // SaveVillager is one villager's full state, so a loaded world continues
 // exactly where the saved one stopped.
 type SaveVillager struct {
-	ID       int            `json:"id"`
-	Name     string         `json:"name"`
-	X        int            `json:"x"`
-	Y        int            `json:"y"`
-	Hunger   int            `json:"hunger"`
-	Energy   int            `json:"energy"`
-	Health   int            `json:"health"`
-	Carry    int            `json:"carry"`
-	Action   string         `json:"action"`
-	Dead     bool           `json:"dead"`
-	Sleeping bool           `json:"sleeping"`
-	Path     [][2]int       `json:"path"`
-	Recent   []SaveDecision `json:"recent"`
+	ID       int      `json:"id"`
+	Name     string   `json:"name"`
+	X        int      `json:"x"`
+	Y        int      `json:"y"`
+	Hunger   int      `json:"hunger"`
+	Energy   int      `json:"energy"`
+	Health   int      `json:"health"`
+	Carry    int      `json:"carry"`
+	Action   string   `json:"action"`
+	Dead     bool     `json:"dead"`
+	Sleeping bool     `json:"sleeping"`
+	Path     [][2]int `json:"path"`
+	// GatherIntent is M5's walk-fulfilled model gather: the save holds the
+	// whole world state, so a resumed walker keeps finishing its gather.
+	GatherIntent bool `json:"gatherIntent,omitempty"`
+	// The active day plan (M7, GOAL L42: villagers saved with "needs, carry,
+	// plans, memories and relationships"): goal, steps and the index of the
+	// step being run, so a resumed villager keeps running its plan. PlanIdx
+	// is -1 when the villager holds no plan.
+	PlanGoal   string         `json:"planGoal,omitempty"`
+	PlanSource string         `json:"planSource,omitempty"`
+	PlanSteps  []PlanStep     `json:"planSteps,omitempty"`
+	PlanIdx    int            `json:"planIdx"`
+	Recent     []SaveDecision `json:"recent"`
 }
 
 // SaveDoc is the whole save file's shape. RNG records the seed the world's
@@ -92,29 +119,38 @@ type SaveVillager struct {
 // world it rebuilds against them tick by tick and reports the first tick
 // where the state differs (GOAL.md L12/L18).
 type SaveDoc struct {
-	Seed      int64          `json:"seed"`
-	Tick      int            `json:"tick"`
-	RNG       int64          `json:"rng"`
-	RainUntil int            `json:"rainUntil"`
-	Tiles     []int          `json:"tiles"`
-	Bushes    []SaveBush     `json:"bushes"`
-	Field     []SaveField    `json:"field"`
-	Villagers []SaveVillager `json:"villagers"`
-	Memories  []SaveMemory   `json:"memories"`
-	Relations []SaveRelation `json:"relations"`
-	Decisions []SaveDecision `json:"decisions"`
-	God       []SaveGod      `json:"god"`
-	Hashes    []uint64       `json:"hashes,omitempty"`
+	Seed          int64          `json:"seed"`
+	Tick          int            `json:"tick"`
+	RNG           int64          `json:"rng"`
+	RainUntil     int            `json:"rainUntil"`
+	BaseTick      int            `json:"baseTick,omitempty"`      // M7: decisions/plans/hashes cover only ticks > this (0 = full history)
+	VillagerCount int            `json:"villagerCount,omitempty"` // T1: --villagers N (0 = stock 10)
+	ResourceScale float64        `json:"resourceScale,omitempty"` // T1: --resource-scale F (0 = stock 1)
+	Tiles         []int          `json:"tiles"`
+	Bushes        []SaveBush     `json:"bushes"`
+	Field         []SaveField    `json:"field"`
+	Villagers     []SaveVillager `json:"villagers"`
+	Memories      []SaveMemory   `json:"memories"`
+	Relations     []SaveRelation `json:"relations"`
+	Decisions     []SaveDecision `json:"decisions"`
+	Plans         []SavePlan     `json:"plans,omitempty"`
+	God           []SaveGod      `json:"god"`
+	Hashes        []uint64       `json:"hashes,omitempty"`
+	States        []uint64       `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
 }
 
 // Snapshot freezes the world into the save document.
 func (w *World) Snapshot() SaveDoc {
 	doc := SaveDoc{
-		Seed:      w.seed,
-		Tick:      w.tick,
-		RNG:       w.seed,
-		RainUntil: w.rainUntil,
-		Tiles:     append([]int(nil), w.tiles...),
+		Seed:          w.seed,
+		Tick:          w.tick,
+		RNG:           w.seed,
+		RainUntil:     w.rainUntil,
+		VillagerCount: len(w.villagers),
+		Tiles:         append([]int(nil), w.tiles...),
+	}
+	if w.resScale > 0 {
+		doc.ResourceScale = w.resScale
 	}
 	for _, b := range w.bushes {
 		doc.Bushes = append(doc.Bushes, SaveBush{X: b.X, Y: b.Y, Berries: b.Berries})
@@ -127,7 +163,15 @@ func (w *World) Snapshot() SaveDoc {
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health, Carry: v.Carry,
 			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
-			Path: append([][2]int(nil), v.path...),
+			Path:         append([][2]int(nil), v.path...),
+			GatherIntent: v.gatherIntent,
+			PlanIdx:      -1,
+		}
+		if v.plan != nil {
+			sv.PlanGoal = v.plan.Goal
+			sv.PlanSource = v.plan.Source
+			sv.PlanSteps = v.plan.Steps
+			sv.PlanIdx = v.planIdx
 		}
 		for _, r := range v.recent {
 			sv.Recent = append(sv.Recent, SaveDecision{
@@ -157,10 +201,60 @@ func (w *World) Snapshot() SaveDoc {
 			})
 		}
 	}
-	doc.Decisions = append([]SaveDecision(nil), w.decisions...)
+	// M7 (GOAL.md L42): the save document holds the decisions, plans and
+	// per-tick hashes since the world's base tick — 0 for a fresh run (the
+	// full history, so a replay rebuilds from the seed), the last autosave's
+	// tick for a windowed autosave ("the decisions since the previous
+	// autosave"), so a document stays small however long the village ran.
+	doc.BaseTick = w.decisionBase
+	doc.Decisions = nil
+	for _, d := range w.decisions {
+		if d.Tick > w.decisionBase {
+			doc.Decisions = append(doc.Decisions, d)
+		}
+	}
+	doc.Plans = nil
+	for _, p := range w.planLog {
+		if p.Tick > w.decisionBase {
+			doc.Plans = append(doc.Plans, p)
+		}
+	}
 	doc.God = append([]SaveGod(nil), w.godLog...)
-	doc.Hashes = append([]uint64(nil), w.hashes...)
+	if w.decisionBase < len(w.hashes) {
+		doc.Hashes = append([]uint64(nil), w.hashes[w.decisionBase:]...)
+	}
+	if w.decisionBase < len(w.states) {
+		doc.States = append([]uint64(nil), w.states[w.decisionBase:]...)
+	}
 	return doc
+}
+
+// TrimLogs drops the recorded decisions, plans and per-tick hashes up to and
+// including tick and sets the world's base to it (M7: the autosave just
+// wrote them), so a village that runs for days keeps its save documents —
+// and its memory — bounded however long the village ran.
+func (w *World) TrimLogs(tick int) {
+	w.decisionBase = tick
+	ds := w.decisions[:0]
+	for _, d := range w.decisions {
+		if d.Tick > tick {
+			ds = append(ds, d)
+		}
+	}
+	w.decisions = ds
+	ps := w.planLog[:0]
+	for _, p := range w.planLog {
+		if p.Tick > tick {
+			ps = append(ps, p)
+		}
+	}
+	w.planLog = ps
+	if tick < len(w.hashes) {
+		w.hashes = w.hashes[tick:]
+	}
+	if tick < len(w.states) {
+		w.states = w.states[tick:]
+	}
 }
 
 // LoadSave rebuilds a world from a save document; a document that cannot
@@ -179,6 +273,26 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		tiles:     append([]int(nil), doc.Tiles...),
 		bushAt:    map[int]int{},
 		rainUntil: doc.RainUntil,
+		resScale:  1,
+	}
+	if doc.ResourceScale > 0 {
+		w.resScale = doc.ResourceScale
+	}
+	w.regrowEvery = int(BushRegrowEvery / w.resScale)
+	if w.regrowEvery < 1 {
+		w.regrowEvery = 1
+	}
+	w.bushCap = int(BushCapacity * w.resScale)
+	if w.bushCap < 1 {
+		w.bushCap = 1
+	}
+	// The field side comes back from the saved tiles (a scaled world saved
+	// more than the stock 16); a stock document keeps 4.
+	if n := len(doc.Field); n > 0 {
+		w.fieldSize = int(math.Round(math.Sqrt(float64(n))))
+	}
+	if w.fieldSize < 1 {
+		w.fieldSize = FieldSize
 	}
 	for _, b := range doc.Bushes {
 		i := b.Y*MapSize + b.X
@@ -193,7 +307,14 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			ID: sv.ID, Name: sv.Name, X: sv.X, Y: sv.Y,
 			Hunger: sv.Hunger, Energy: sv.Energy, Health: sv.Health, Carry: sv.Carry,
 			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
-			path: append([][2]int(nil), sv.Path...),
+			path:         append([][2]int(nil), sv.Path...),
+			gatherIntent: sv.GatherIntent,
+		}
+		if sv.PlanGoal != "" || len(sv.PlanSteps) > 0 {
+			v.plan = &Plan{Goal: sv.PlanGoal, Steps: sv.PlanSteps, Source: sv.PlanSource}
+			v.planIdx = sv.PlanIdx
+		} else {
+			v.planIdx = -1
 		}
 		for _, r := range sv.Recent {
 			v.recent = append(v.recent, RecentDecision{
@@ -225,12 +346,23 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		}
 	}
 	w.decisions = append([]SaveDecision(nil), doc.Decisions...)
+	w.decisionBase = doc.BaseTick // M7: a windowed save keeps its window
+	w.planLog = append([]SavePlan(nil), doc.Plans...)
 	w.godLog = append([]SaveGod(nil), doc.God...)
 	w.hashes = append([]uint64(nil), doc.Hashes...)
+	w.states = append([]uint64(nil), doc.States...)
 	w.dayActions = map[string]int{}
 	// M5's sourceCounts must exist on a loaded world too: serve --load wires a
 	// brain and the first applied decision tallies into it (nil map = panic).
 	w.sourceCounts = map[string]int{}
+	w.daySources = map[string]int{}
+	w.lastDaySrc = map[string]int{}
+	w.dayRoutines, w.lastDayRouts = 0, 0
+	// M1a's class/ask counters likewise (LESSONS: a map added to NewWorld must
+	// be initialised in LoadSave).
+	w.classCounts = map[string]int{}
+	w.askCounts = map[string]int{}
+	w.initAskState() // M1b-2: the spacing clock and met-today pairs start fresh on a load
 	return w, nil
 }
 

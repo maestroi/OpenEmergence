@@ -42,21 +42,31 @@ coloured circles, their names above them. The side panel carries:
 
 - the day and the time of day;
 - **Pause/Play** — freezes and resumes the world;
-- a speed selector — 1×, 4× or 16× (1× is 2 ticks a second; one tick is 10
-  game minutes, so 144 ticks make a game day);
+- a speed selector — 1×, 4×, 16× or **auto** (1× is 2 ticks a second; one
+  tick is 10 game minutes, so 144 ticks make a game day; auto retunes the
+  day length from the model's pace, `--day-min`…`--day-max`) — and the
+  panel shows the current pace, e.g. `1 day = 4 min (auto)`;
 - **Rain** — makes it rain for one game day: rain shows on the map and crops
   on the field grow twice as fast while it lasts;
 - **Save** — writes the world to a file and shows the path in the panel;
   `openemergence serve --load FILE` continues that world where it stopped;
+- **Autosave** — `serve` writes the whole world at 06:00 every game day into
+  `autosave/` next to the start dir (`--autosave DIR` to choose it), keeping
+  the newest 7; `serve --resume DIR` continues from the newest one, so a
+  village left running survives a restart;
 - an event feed of the latest decisions ("Mira: gather berries (hungry)").
 
 Clicking a villager selects it: the panel then shows its name, its hunger,
-energy and health as bars, what it carries, its current action, its last
-10 decisions with the reason it gave, its **memories** (newest first) and its
+energy and health as bars, what it carries, its current action, today's
+**day plan** (goal plus steps, current step marked), its last 10 decisions
+with the reason it gave, its **memories** (newest first) and its
 **friends and rivals** with their relationship scores. While a villager waits
 for the model, the panel says `thinking…` and it keeps doing its current
 action; the event feed marks where each decision came from — `(model)`,
-`(stub)` or `(fallback: timeout)`.
+`(stub)`, `(routine)` or `(fallback: timeout)`. A **model panel** shows the
+model's state: requests open and waiting, the average reply time, and the
+last game day's shares (`model 82% · routine 12% · fallback 6%`); without a
+model it says `stub`.
 
 **On a phone** (a page narrower than 700 CSS pixels, e.g. an iPhone at
 390×844): the map fills the page width at the top, the controls (Pause/Play,
@@ -83,12 +93,35 @@ running. A save from a model run replays without calling the model — the save
 holds every decision.
 
 While the model thinks, the world keeps running: requests go out in the
-background, at most `--llm-parallel N` at once (default 2), each bounded by
-`--llm-timeout D` (default 30s, e.g. `--llm-timeout 10s`). Waiting villagers
-keep their current action; each reply is applied at the tick it arrives:
+background, at most `--llm-parallel N` at once, each bounded by
+`--llm-timeout D` (default 10s, e.g. `--llm-timeout 20s`). Without
+`--llm-parallel` the game asks the server how many slots it has
+(`GET /props` on the server root — llama-server's `total_slots`) and uses
+that many; a server without `/props` gets 2. Waiting villagers keep their
+current action; each reply is applied at the tick it arrives:
 
     ./openemergence serve --llm http://localhost:8081/v1 --model my-model \
         --llm-parallel 4 --llm-timeout 20s
+
+Every request carries `max_tokens` (`--llm-max-tokens N`, default 300; a
+day plan gets twice that) and `chat_template_kwargs:
+{"enable_thinking": false}` unless `--llm-think on` — with thinking on,
+some replies run for minutes on a thinking model. Servers that ignore
+either still work; a 503 counts as "no free slot", not a failed model.
+
+For a village of 10 villagers, run llama-server with 8 slots and a
+matching context — one slot needs about 4096 tokens:
+
+    llama-server -m model.gguf --port 8081 -np 8 -c 32768
+
+Most of the day runs without asking: at 06:00 (or when a villager wakes
+after it) the model returns a **day plan** — a goal and 3–6 steps — and
+the villager runs its steps on its own between asks. **Routine** actions
+(eating when hunger is above 70 and food is carried, sleeping 22:00–06:00
+or when energy is below 15) never ask, so a careless model can't starve
+the village. `run --metrics m.json` reports the action classes and the
+asks per game day; with `--day auto` the day length itself follows the
+model's pace.
 
 Headless `run` instead waits for each reply, so a run gives the same result
 however fast the model is.
@@ -137,6 +170,23 @@ and `replay ok`, or the first tick where the state differs.
   and every bush and field.
 
 The full rules are GOAL.md's "Facts about the target".
+
+## Supply and load
+
+`run` and `serve` take `--villagers N` (default 10) and `--resource-scale F`
+(default 1) so a load test measures the model, not a shortage. One game day is
+144 ticks and every villager needs 4.8 food per game day (hunger +1/tick, one
+food item relieves 30). Per game day the stock map (F = 1) supplies 80 berries
+from its 20 bushes (each regrows one berry every 36 ticks) plus 16 food from
+its 16-tile field (a ripe tile gives 2 food, ripening in 288 dry ticks) — 96
+food in supply against 48 demand for 10 villagers, but the same 96 supply
+against the 120 that 25 villagers demand, so the stock map runs short under
+load (seed 1, 1440 ticks: 17 of 25 survive). Scaling multiplies the supply
+side: bushes 20·F², berry capacity 5·F with regrowth every 36/F ticks, field
+tiles ceil(sqrt(16·F)) — at F = 2 the map supplies 640 berries + 36 food = 676
+against 120 demand, and all 25 villagers are supplied with no model delay
+(the stub needs no server). Fixed and auto day lengths give the same world at
+any pace; `--day auto` runs the stub at `--day-min`.
 
 ## Docker
 

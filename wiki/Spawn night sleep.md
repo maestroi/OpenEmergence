@@ -31,3 +31,10 @@ before it dies.
   reverted for the re-arm. Also ruled out: a walk-based swallow unit test —
   adjacency queries retarget/eat mid-walk and reset hunger, making the test
   flaky by construction.
+- **our build: verified (M1b-1, 2026-12-19)**: the GOAL routine layer now
+  also backs the night — a villager no ask reached that tick routine-sleeps
+  (feed `(routine)`, engine action, no decision recorded). The spawn ask
+  still exists (goal 2) and owns tick 1, so the village sleeps from tick 2;
+  06:00 wakes everyone. M4 10/10 @10000 unchanged; a daytime nap (energy
+  below 15) ends at the next scheduled event — the dropped patch's
+  energy-50 nap-wake was ruled out (it inverted the M5 rain comparison).

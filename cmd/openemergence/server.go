@@ -28,15 +28,66 @@ func newHandler(w *sim.World) http.Handler {
 // pacing loop; its own mutex guards the two flags so the pace goroutine and
 // the HTTP handlers never race on them.
 type paceCtrl struct {
-	mu     sync.Mutex
-	paused bool
-	speed  int // 1, 4 or 16
+	mu       sync.Mutex
+	paused   bool
+	speed    int           // 1, 4 or 16
+	auto     bool          // M6a (GOAL.md L6): the game chooses the day length
+	fixedLen time.Duration // the fixed mode's 1× day length (serve's --day)
+	dayLen   time.Duration // the current 1× day length; ≤0 → the 72s default
+	dayMin   time.Duration // the auto floor (--day-min)
+	dayMax   time.Duration // the auto ceiling (--day-max)
 }
 
 func (c *paceCtrl) current() (bool, int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.paused, c.speed
+}
+
+// isAuto reports whether the game is choosing the day length (M6b: only then
+// does the tuner retune it).
+func (c *paceCtrl) isAuto() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.auto
+}
+
+// autoLen is the current auto day length (the floor when unset).
+func (c *paceCtrl) autoLen() time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	d := c.dayLen
+	if d <= 0 {
+		d = c.dayMin
+	}
+	if d <= 0 {
+		d = defaultDayMin
+	}
+	return d
+}
+
+// autoBounds reports the tuner's floor and ceiling (unset → the defaults).
+func (c *paceCtrl) autoBounds() (time.Duration, time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	lo, hi := c.dayMin, c.dayMax
+	if lo <= 0 {
+		lo = defaultDayMin
+	}
+	if hi <= 0 {
+		hi = defaultDayMax
+	}
+	return lo, hi
+}
+
+// setAutoLen sets the auto day length from the tuner (M6b); it does nothing
+// outside auto mode, so a fixed pace is never retuned.
+func (c *paceCtrl) setAutoLen(d time.Duration) {
+	c.mu.Lock()
+	if c.auto {
+		c.dayLen = d
+	}
+	c.mu.Unlock()
 }
 
 func (c *paceCtrl) setPaused(p bool) {
@@ -47,8 +98,50 @@ func (c *paceCtrl) setPaused(p bool) {
 
 func (c *paceCtrl) setSpeed(s int) {
 	c.mu.Lock()
+	c.auto = false
+	c.dayLen = c.fixedLen
 	c.speed = s
 	c.mu.Unlock()
+}
+
+// setAuto switches to the auto day length (M6a rung 1: the stub runs at
+// --day-min; M6b tunes it against the model). The selector's auto choice
+// replaces the 1×/4×/16× multiplier.
+func (c *paceCtrl) setAuto() {
+	c.mu.Lock()
+	c.auto = true
+	min := c.dayMin
+	if min <= 0 {
+		min = defaultDayMin
+	}
+	c.dayLen = min
+	c.speed = 1
+	c.mu.Unlock()
+}
+
+// paceOf reports the current pace for /api/state (M6a, GOAL.md L6: the
+// panel shows it, e.g. `1 day = 4 min (auto)`).
+func (c *paceCtrl) paceOf() paceJSON {
+	c.mu.Lock()
+	d, auto := c.dayLen, c.auto
+	c.mu.Unlock()
+	if d <= 0 {
+		d = defaultDayLen
+	}
+	secs := int(d.Seconds())
+	return paceJSON{Mode: map[bool]string{true: "auto", false: "fixed"}[auto], DaySeconds: secs, Text: formatPace(secs, auto)}
+}
+
+// tickBase is the per-tick interval at 1× from the day length (GOAL.md L6:
+// a 72s day is 2 ticks/s, so 72s/144 = 500ms); 0 → use the caller's base.
+func (c *paceCtrl) tickBase() time.Duration {
+	c.mu.Lock()
+	d := c.dayLen
+	c.mu.Unlock()
+	if d <= 0 {
+		return 0
+	}
+	return d / time.Duration(sim.DayTicks)
 }
 
 // newHandlerLocked guards world reads with mu when non-nil, so the pacing
@@ -67,8 +160,10 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			mu.Lock()
 			defer mu.Unlock()
 		}
+		st := stateOf(w, tracker)
+		st.Pace = paceOfCtrl(ctrl) // M6a (GOAL.md L6): the panel shows the pace
 		rw.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(rw).Encode(stateOf(w, tracker))
+		json.NewEncoder(rw).Encode(st)
 	})
 	// Page controls (GOAL.md L7, PLAN contract): pause the world, resume it,
 	// or pick its speed. The speed body may be JSON {"speed":N}, a form field
@@ -125,40 +220,58 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
 			return
 		}
-		s, err := parseSpeed(r)
+		tok, err := parseSpeedToken(r)
+		if err != nil {
+			http.Error(rw, "speed must be 1, 4, 16 or auto", http.StatusBadRequest)
+			return
+		}
+		if tok == "auto" { // M6a (GOAL.md L6): the auto day-length choice
+			ctrl.setAuto()
+			writeJSON(rw, map[string]any{"speed": "auto", "pace": ctrl.paceOf()})
+			return
+		}
+		s, err := strconv.Atoi(tok)
 		if err != nil || (s != 1 && s != 4 && s != 16) {
-			http.Error(rw, "speed must be 1, 4 or 16", http.StatusBadRequest)
+			http.Error(rw, "speed must be 1, 4, 16 or auto", http.StatusBadRequest)
 			return
 		}
 		ctrl.setSpeed(s)
-		writeJSON(rw, map[string]any{"speed": s})
+		writeJSON(rw, map[string]any{"speed": s, "pace": ctrl.paceOf()})
 	})
 	return mux
 }
 
-// parseSpeed reads the speed out of the request body in any of the three
-// encodings the contract allows: JSON {"speed":N}, form speed=N, bare N.
-func parseSpeed(r *http.Request) (int, error) {
+// parseSpeedToken reads the speed out of the request body in any of the
+// three encodings the contract allows: JSON {"speed":N|"auto"}, a form
+// field speed=N|auto or a bare N|auto (checks/M3.sh tries them in that
+// order); M6a adds the "auto" token beside the 1/4/16 multipliers.
+func parseSpeedToken(r *http.Request) (string, error) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<10))
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 	trimmed := strings.TrimSpace(string(body))
 	if strings.HasPrefix(trimmed, "{") {
 		var v struct {
-			Speed int `json:"speed"`
+			Speed any `json:"speed"`
 		}
 		if err := json.Unmarshal(body, &v); err != nil {
-			return 0, err
+			return "", err
 		}
-		return v.Speed, nil
+		switch s := v.Speed.(type) {
+		case string:
+			return s, nil
+		case float64:
+			return strconv.Itoa(int(s)), nil
+		}
+		return "", fmt.Errorf("no speed")
 	}
 	if vals, perr := url.ParseQuery(trimmed); perr == nil {
 		if v := vals.Get("speed"); v != "" {
-			return strconv.Atoi(v)
+			return v, nil
 		}
 	}
-	return strconv.Atoi(trimmed)
+	return trimmed, nil
 }
 
 func writeJSON(rw http.ResponseWriter, v any) {
@@ -185,7 +298,7 @@ func defaultSavePath() string {
 func stepWorldPaced(mu *sync.Mutex, w *sim.World, base time.Duration, stop <-chan struct{}, ctrl *paceCtrl) {
 	t := time.NewTicker(base)
 	defer t.Stop()
-	lastSpeed := 1
+	lastInterval := base
 	for {
 		select {
 		case <-stop:
@@ -196,9 +309,16 @@ func stepWorldPaced(mu *sync.Mutex, w *sim.World, base time.Duration, stop <-cha
 				if paused {
 					continue
 				}
-				if speed != lastSpeed && speed > 0 {
-					lastSpeed = speed
-					t.Reset(base / time.Duration(speed))
+				interval := base
+				if b := ctrl.tickBase(); b > 0 { // M6a: the day length sets 1×
+					interval = b
+				}
+				if speed > 0 {
+					interval /= time.Duration(speed)
+				}
+				if interval != lastInterval && interval > 0 {
+					lastInterval = interval
+					t.Reset(interval)
 				}
 			}
 			mu.Lock()
@@ -240,6 +360,43 @@ type villagerJSON struct {
 	Last      []any          `json:"last"`
 	Memories  []memoryJSON   `json:"memories"`  // M4a: newest first, ≤20 (GOAL.md L9)
 	Relations []relationJSON `json:"relations"` // M4b: friends/rivals with scores (GOAL.md L9, PLAN contract)
+	Plan      planJSON       `json:"plan"`      // M2a: today's day plan with the current step (GOAL "Day plan")
+}
+
+// planStepJSON is one step of a villager's day plan (M2a, GOAL "Day plan
+// reply"): an allowed action, its target and why.
+type planStepJSON struct {
+	Action string `json:"action"`
+	Target string `json:"target"`
+	Why    string `json:"why"`
+}
+
+// planJSON is a villager's day plan (M2a, PLAN contract): the goal, the
+// 3-6 steps and the index of the step being run (−1 when none).
+type planJSON struct {
+	Goal    string         `json:"goal"`
+	Steps   []planStepJSON `json:"steps"`
+	Current int            `json:"current"`
+}
+
+// sharesJSON is the last game day's decision shares (M2a/M4, GOAL "The
+// model panel is honest": `model 82% · routine 12% · fallback 6%`).
+type sharesJSON struct {
+	Model    int `json:"model"`
+	Routine  int `json:"routine"`
+	Fallback int `json:"fallback"`
+}
+
+// modelJSON is the model panel's state (M2a/M4, PLAN contract): `mode` is
+// "stub" with no model URL (the panel then says `stub`), else "model";
+// open/waiting/avg_reply_ms are the live request numbers and shares are the
+// last game day's decision shares.
+type modelJSON struct {
+	Mode       string     `json:"mode"`
+	Open       int        `json:"open"`
+	Waiting    int        `json:"waiting"`
+	AvgReplyMS float64    `json:"avg_reply_ms"`
+	Shares     sharesJSON `json:"shares"`
 }
 
 // relationJSON is one side of a pair's score (M4b): the other villager's
@@ -283,26 +440,59 @@ type stateJSON struct {
 	Bushes    []bushJSON     `json:"bushes"`
 	Field     []fieldJSON    `json:"field"`
 	Villagers []villagerJSON `json:"villagers"`
+	Deaths    []deathJSON    `json:"deaths"` // M5 (GOAL outcome 6): deaths stay listed; empty while nobody died
 	Feed      []string       `json:"feed"`
+	Model     modelJSON      `json:"model"` // M2a: the model panel's state
+	Pace      paceJSON       `json:"pace"`  // M6a (GOAL.md L6): the current day-length pace
+}
+
+// paceOfCtrl reports ctrl's pace, defaulting to the fixed 72s day.
+func paceOfCtrl(ctrl *paceCtrl) paceJSON {
+	if ctrl == nil {
+		return paceJSON{Mode: "fixed", DaySeconds: int(defaultDayLen.Seconds()), Text: formatPace(int(defaultDayLen.Seconds()), false)}
+	}
+	return ctrl.paceOf()
+}
+
+// deathJSON is one listed death (M5, GOAL outcome 6).
+type deathJSON struct {
+	Name  string `json:"name"`
+	Tick  int    `json:"tick"`
+	Cause string `json:"cause"`
 }
 
 func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	tick := w.CurrentTick()
 	minutes := (tick % sim.DayTicks) * 10
 	st := stateJSON{
-		Seed:  w.Seed(),
-		Tick:  tick,
-		Day:   tick / sim.DayTicks,
-		Time:  fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
-		Rain:  w.IsRaining(), // GOAL.md L9: the page shows when it rains
-		Tiles: w.Tiles(),
-		Feed:  []string{},
+		Seed:   w.Seed(),
+		Tick:   tick,
+		Day:    tick / sim.DayTicks,
+		Time:   fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
+		Rain:   w.IsRaining(), // GOAL.md L9: the page shows when it rains
+		Tiles:  w.Tiles(),
+		Feed:   []string{},
+		Deaths: []deathJSON{}, // M5: the deaths[] list is always there, empty while nobody died
+	}
+	for _, d := range w.Deaths() { // M5 (GOAL outcome 6): deaths stay listed
+		st.Deaths = append(st.Deaths, deathJSON{Name: d.Name, Tick: d.Tick, Cause: d.Cause})
 	}
 	for _, b := range w.Bushes() {
 		st.Bushes = append(st.Bushes, bushJSON{X: b.X, Y: b.Y, Berries: b.Berries})
 	}
 	for _, f := range w.Field() { // the 16 farm field tiles (GOAL.md L25)
 		st.Field = append(st.Field, fieldJSON{X: f.X, Y: f.Y, Ripe: f.Ripe()})
+	}
+	shares := w.ModelShares()
+	st.Model = modelJSON{
+		Mode:   "stub",
+		Shares: sharesJSON{Model: shares["model"], Routine: shares["routine"], Fallback: shares["fallback"]},
+	}
+	if tracker != nil {
+		if tracker.isModel() {
+			st.Model.Mode = "model"
+		}
+		st.Model.Open, st.Model.Waiting, st.Model.AvgReplyMS = tracker.snapshot()
 	}
 	for i, v := range w.Villagers() {
 		last := []any{}
@@ -312,6 +502,13 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 				"say": r.Say, "reason": r.Reason,
 			})
 		}
+		plan := planJSON{Steps: []planStepJSON{}, Current: -1}
+		if p, cur := w.Plan(i); cur >= 0 {
+			plan.Goal, plan.Current = p.Goal, cur
+			for _, s := range p.Steps {
+				plan.Steps = append(plan.Steps, planStepJSON{Action: s.Action, Target: s.Target, Why: s.Why})
+			}
+		}
 		st.Villagers = append(st.Villagers, villagerJSON{
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
@@ -319,12 +516,23 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Thinking:  tracker != nil && tracker.waiting(v.Name),
 			Memories:  memoriesOf(w, i),
 			Relations: relationsOf(w, i),
+			Plan:      plan,
 		})
 	}
 	for _, e := range w.Feed() {
 		// GOAL.md L7/L10: the feed shows the latest decisions with their
 		// reasons and where each came from — "Mira: gather berries (hungry)
-		// (stub)" lines, the same shape the headless run prints.
+		// (stub)" lines, the same shape the headless run prints. M1a (GOAL
+		// "Day plan"): a plan ask prints `Mira plans: <goal> (mark)`.
+		if e.Action == "plans" {
+			st.Feed = append(st.Feed, fmt.Sprintf("%s plans: %s%s", e.Villager, e.Reason, llm.SourceMark(e.Source, e.Reason)))
+			continue
+		}
+		if e.Action == "died" {
+			// M5 (GOAL outcome 6): the feed says "Ana died: starved".
+			st.Feed = append(st.Feed, fmt.Sprintf("%s died: %s", e.Villager, e.Reason))
+			continue
+		}
 		st.Feed = append(st.Feed, fmt.Sprintf("%s: %s (%s)%s", e.Villager, e.Action, e.Reason, llm.SourceMark(e.Source, e.Reason)))
 	}
 	return st

@@ -79,3 +79,22 @@ feed → /api/state → embedded web page.
   named villagers); negative control — stray package.json → FAIL; census
   negative control — uniform image → `AssertionError: map/villagers not
   drawn`. `./verify.sh` → `verify: OK`.
+- **verified (our build, M1b rung 2a done 2026-12-19)**: the GOAL routine layer —
+  engine eat/sleep without the model (eat above hunger 70 with food carried;
+  sleep 22:00–06:00 or below energy 15; 06:00 wakes), feed mark `(routine)`
+  (llm.SourceMark), `routine` class count; routines never touch the plan and
+  record no decision (a replay re-runs them from the same state). TDD:
+  `internal/sim/m1b_rules_test.go` red on 231cfba ("the feed must mark every
+  routine sleep (routine), got 0 of 10") → green. Item check verbatim → rc 0
+  (@1440: survivors 10, routine 162); M4 10/10 @10000; asks per_day 132.2
+  (HEAD 150.9 — the ≤80/day cap is M1b-2's G3M1 gate, red by design).
+  **ruled out (our build, measured)**: the dropped attempt-1 patch's full
+  engine rebuild — M4 7/10 @10000 (gather-failure, M1's rung per the item's
+  scope guard) and M5 rain 90 < dry 104 inverted; the `EnergyWakeAt=50`
+  nap-wake — ablation @2000 seed 1 harvests rain/dry: HEAD 111/87, full
+  routine 93/97 (inverted), nap-wake removed 111/100, so the shipped layer
+  drops it (a nap ends at the next scheduled event, M1a's rhythm). The
+  routine loop runs after goal-2's ask edges and covers only the villagers
+  no ask reached that tick (GOAL L27 "anything else is routine"); M1b-2's
+  ask rules retire the overlapping edges. See [[Spawn night sleep]].
+- **verified (our build, M1b-1 guard fixed 2026-12-19)**: the guard's `sh checks/M6.sh` failure ("replay of the serve save exited non-zero", `tick 80 differs`) was the replay's idle fallback resetting villagers' actions one tick before serve's arrival-tick decisions landed — fixed by withholding the unrecorded ask (pending semantics); see [[Save and load]] § Replay. M6.sh all PASS, item check verbatim rc 0, `./verify.sh` OK on the committed tree.
