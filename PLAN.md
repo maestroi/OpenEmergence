@@ -305,7 +305,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   pre-M4 tree (leg 1 `false` rc 1, leg 2 `no #vrow-2 click handler` rc 4) (check: node
   tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json | jq -e --rawfile fx
   checks/fixtures/g4-m4.json '(.texts["villager-list"]) as $l | ($fx | fromjson | [.villagers[].name]) as $names | ($names | length == 20) and (all($names[]; . as $n | ($l // "") | contains($n))) and (($l // "") | test("none|woodcutter|quarrier|fisher|farmer|builder|hauler")) and (($l // "") | test("[0-9█░]"))' && node tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json --width 390 --height 844 --click vrow-2 | jq -e --rawfile fx checks/fixtures/g4-m4.json '(.texts["tabs"] // "" | test("Villagers")) and (($fx | fromjson | .villagers[] | select(.id == 2) | .name) as $n | ((.texts["sel"]) // "" | test($n)))')
-- [ ] M5 Children are born: the visible lifecycle on top of M1d — child rows in the villager list
+- [x] M5 Children are born: the visible lifecycle on top of M1d — child rows in the villager list
   (the map already draws `child_*`, M3b; the list gets a child marker per NOTES), the feed's
   `died: starved` line, the birth rule pinned by `TestBirths`/`TestStubChildNeverWork` (eats,
   never works, adult with a job after 4 game days, beds families-first, cap 60), and the 4320-run
