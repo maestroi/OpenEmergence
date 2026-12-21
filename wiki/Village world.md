@@ -186,3 +186,37 @@ world. Related: [[Checks yardstick]], [[Terrain generation]], [[Spawn night slee
   and the hut itself costs 8 wood + builder asks drawn from the same budget.
   The check needs engine-constant changes (goal-1 goldens) or a food source
   outside GOAL's resource list — both workarounds the QA judge already ruled.
+
+## The M1 birth gate, measured (2026-12-21, this session)
+
+The M1 check's `population >= 25` needs births; births are blocked by two
+measured barriers, both consequences of the Malthusian trap above.
+
+- **verified** (our build, throwaway probe, seed 1 / 20 villagers / 4320):
+  over the whole run the storehouse's `Food` never exceeded its starting 20
+  (`maxFood 20`) — births need `>= 2*pop` (40). Routine eating (engine.go:331,
+  `village.Food--`, only when the eater carries nothing and stands by the
+  storehouse) drains every deposit; the stock is a revolving door. Fish is
+  never the blocker here: routine eating does not touch `village.Fish`, but the
+  birth gate reads `village.Food` only (village.go:446), so a fish surplus —
+  even a deposited one — cannot feed the gate.
+- **verified** (our build, same probe): the highest one-sided relation score
+  reached is **25** (`maxScore 25`); births need **both** sides `>= 50`
+  (village.go:469). Talk is +5 (relation.go:18), so 50 needs 10 mutual talks;
+  the best pair made 5. Talks fire only for a *well-fed* villager next to
+  another (llm.go:226) — a food-bound village is too hungry to court.
+- **ruled out** (measured this session, reverted): a field errand that sent
+  well-fed villagers (Hunger<50) to the field's nearest actionable tile above
+  the shore walk collapsed the run to **7 survivors / 13 deaths** (gather
+  2651→2183, fish 435→19). The field (16 food/day at best) cannot replace the
+  berry foraging it pulls labour off; planting is investment, not food. This
+  re-confirms the farmer-field-walk dead end from the *well-fed* side, not just
+  the job-holder side.
+- **ruled out** (measured this session, reverted): five-fish shore trips +
+  deposit-first left the run at 15 survivors with `village.Fish 0` — fishers
+  eat their own catch as fast as they land it, and the surplus never banks.
+- **theory**: the only lever that does not pull labour off the bushes is a food
+  source the producer does not eat and that banks as `Food` — none exists in
+  GOAL's list (fish is eaten by its fisher and is not `Food`; crops need the
+  labour; berries are regrow-capped). So `population >= 25` is unreachable with
+  the engine constants GOAL pins ("Berries and crops work as in goal 1").
