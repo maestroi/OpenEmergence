@@ -69,8 +69,8 @@ func (f *panelFake) seen() int {
 }
 
 // TestModelPanel: the model panel's unit gate (PLAN M4a rung 1). With one
-// slot and ten morning plan asks, exactly one request is open at the fake
-// and nine wait for the slot; after the replies land the open/waiting
+// slot and one plan ask per villager, exactly one request is open at the fake
+// and the rest wait for the slot; after the replies land the open/waiting
 // counts clear and the average reply time is measured. The page renders
 // the GOAL shape (`model 82% · routine 12% · fallback 6%`) plus the live
 // counts and updates on poll, readable at 390x844.
@@ -78,29 +78,30 @@ func TestModelPanel(t *testing.T) {
 	t.Run("requests open and waiting are honest at the slot gate", func(t *testing.T) {
 		f := newPanelFake(t)
 		c := llm.NewHTTP(f.srv.URL+"/v1", "fake")
-		c.Parallel = 1 // one slot: the other nine asks wait for it
+		c.Parallel = 1 // one slot: the other asks wait for it
 		tracker := newAskTracker()
 		tracker.setModel()
 		b := newAsyncBrain(c, tracker)
 		w := sim.NewWorld(1)
 		w.SetBrain(b)
+		n := len(w.Villagers()) // one backgrounded plan ask per villager
 
-		w.Tick() // spawn: ten backgrounded day-plan asks
+		w.Tick() // spawn: n backgrounded day-plan asks
 		deadline := time.Now().Add(5 * time.Second)
 		var open, waiting int
 		for time.Now().Before(deadline) {
 			open, waiting, _ = tracker.snapshot()
-			if f.seen() == 1 && open == 1 && waiting == 9 {
+			if f.seen() == 1 && open == 1 && waiting == n-1 {
 				break
 			}
 			time.Sleep(5 * time.Millisecond)
 		}
-		if open != 1 || waiting != 9 {
-			t.Fatalf("model panel while the fake holds the one slot: open=%d waiting=%d, want open=1 waiting=9 (the fake saw %d)", open, waiting, f.seen())
+		if open != 1 || waiting != n-1 {
+			t.Fatalf("model panel while the fake holds the one slot: open=%d waiting=%d, want open=1 waiting=%d (the fake saw %d)", open, waiting, n-1, f.seen())
 		}
 		st := stateOf(w, tracker)
-		if st.Model.Mode != "model" || st.Model.Open != 1 || st.Model.Waiting != 9 {
-			t.Fatalf("/api/state model panel: %+v, want mode model open 1 waiting 9", st.Model)
+		if st.Model.Mode != "model" || st.Model.Open != 1 || st.Model.Waiting != n-1 {
+			t.Fatalf("/api/state model panel: %+v, want mode model open 1 waiting %d", st.Model, n-1)
 		}
 
 		f.unlock() // the single slot's reply lands; the queued asks drain
@@ -109,7 +110,7 @@ func TestModelPanel(t *testing.T) {
 		for time.Now().Before(deadline) {
 			w.Tick()
 			open, waiting, avg = tracker.snapshot()
-			if w.SourceCounts()["model"] >= 10 && open == 0 && waiting == 0 && avg > 0 {
+			if w.SourceCounts()["model"] >= n && open == 0 && waiting == 0 && avg > 0 {
 				break
 			}
 			time.Sleep(2 * time.Millisecond)
@@ -117,8 +118,8 @@ func TestModelPanel(t *testing.T) {
 		if open != 0 || waiting != 0 {
 			t.Fatalf("after the replies landed: open=%d waiting=%d, want 0/0", open, waiting)
 		}
-		if n := w.SourceCounts()["model"]; n < 10 {
-			t.Fatalf("the model's ten plans must be applied: got %d model-sourced decisions", n)
+		if n2 := w.SourceCounts()["model"]; n2 < n {
+			t.Fatalf("the model's %d plans must be applied: got %d model-sourced decisions", n, n2)
 		}
 		if avg <= 0 {
 			t.Fatalf("average reply time must be measured: got %v ms", avg)

@@ -142,9 +142,9 @@ func (b blockingBrain) Decide(v sim.VillagerView) (sim.Decision, error) {
 // renders `thinking…` (driven headlessly through the real web/app.js).
 func TestThinkingPanelWhileWaiting(t *testing.T) {
 	tracker := newAskTracker()
-	entered := make(chan string, len(sim.ActionNames)) // the ten spawn asks, one send each
 	release := make(chan struct{})
 	w := sim.NewWorld(1)
+	entered := make(chan string, len(w.Villagers())+1) // every spawn ask announces, one send each
 	w.SetBrain(trackedBrain(blockingBrain{entered: entered, release: release}, tracker))
 	done := make(chan struct{})
 	go func() { w.Tick(); close(done) }() // tick 1 spawns: every villager is asked; the first blocks

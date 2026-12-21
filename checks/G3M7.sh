@@ -64,7 +64,7 @@ PY
 
 python3 /tmp/opencode/g3-m7-fake.py "$FAKE" >/dev/null 2>&1 & F1=$!
 rm -rf "$AUTO"
-"$BIN" serve --seed 1 --port "$PORT" --llm "http://127.0.0.1:$FAKE/v1" --model fake --autosave "$AUTO" \
+"$BIN" serve --seed 1 --villagers 10 --port "$PORT" --llm "http://127.0.0.1:$FAKE/v1" --model fake --autosave "$AUTO" \
 	>/tmp/opencode/g3-m7-serve.log 2>&1 &
 SERVE=$!
 PIDS="$F1 $SERVE"

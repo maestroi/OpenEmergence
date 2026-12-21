@@ -28,7 +28,7 @@ func meetAt(w *World, tick int) {
 // TestAskRulesSpacing pins GOAL's 6-tick spacing: a need (hunger above 90)
 // right after the 06:00 ask waits, and lands at exactly six ticks.
 func TestAskRulesSpacing(t *testing.T) {
-	w := NewWorld(1)
+	w := NewWorldScaled(1, 10, 1) // goal-2 ask goldens ride the 10-villager world (stock is 20 per GOAL-4)
 	b := &recordBrain{}
 	w.SetBrain(b)
 	spreadVillagers(w)
@@ -53,7 +53,7 @@ func TestAskRulesSpacing(t *testing.T) {
 // TestAskRulesNeed pins the need rule: hunger above 90, or health below 30
 // with no food carried — and health below 30 while carrying food is not.
 func TestAskRulesNeed(t *testing.T) {
-	w := NewWorld(1)
+	w := NewWorldScaled(1, 10, 1) // goal-2 ask goldens ride the 10-villager world (stock is 20 per GOAL-4)
 	b := &recordBrain{}
 	w.SetBrain(b)
 	spreadVillagers(w)
@@ -74,7 +74,7 @@ func TestAskRulesNeed(t *testing.T) {
 // TestAskRulesFailedStep pins the one exception to the spacing: a failed step
 // asks a decision at once (here: harvest refused off the field).
 func TestAskRulesFailedStep(t *testing.T) {
-	w := NewWorld(1)
+	w := NewWorldScaled(1, 10, 1) // goal-2 ask goldens ride the 10-villager world (stock is 20 per GOAL-4)
 	b := &planScriptBrain{plans: []Plan{{Goal: "refuse", Steps: []PlanStep{
 		{Action: "harvest", Why: "grab a crop"},
 		{Action: "move_to", Target: "30,30", Why: "to the field"},
@@ -100,7 +100,7 @@ func TestAskRulesFailedStep(t *testing.T) {
 // TestAskRulesFinishedPlan pins GOAL: when the plan is finished, a decision
 // (one action) — not a fresh plan — and the plan is cleared.
 func TestAskRulesFinishedPlan(t *testing.T) {
-	w := NewWorld(1)
+	w := NewWorldScaled(1, 10, 1) // goal-2 ask goldens ride the 10-villager world (stock is 20 per GOAL-4)
 	b := &planScriptBrain{plans: []Plan{{Goal: "meal", Steps: []PlanStep{
 		{Action: "eat", Why: "first"}, {Action: "eat", Why: "second"}, {Action: "eat", Why: "third"},
 	}}}}
@@ -120,7 +120,7 @@ func TestAskRulesFinishedPlan(t *testing.T) {
 // TestAskRulesClock pins the clock: 06:00 (tick 36) asks a day plan for every
 // villager; 22:00 (tick 132) does not — the routine sleeps the night.
 func TestAskRulesClock(t *testing.T) {
-	w := NewWorld(1)
+	w := NewWorldScaled(1, 10, 1) // goal-2 ask goldens ride the 10-villager world (stock is 20 per GOAL-4)
 	b := &planScriptBrain{plans: []Plan{{Goal: "day", Steps: fieldSteps()}}}
 	w.SetBrain(b)
 	spreadVillagers(w)
@@ -142,7 +142,7 @@ func TestAskRulesClock(t *testing.T) {
 // decision for both; a villager met today does not ask again the same day; a
 // friend met today still asks.
 func TestAskRulesMeeting(t *testing.T) {
-	w := NewWorld(1)
+	w := NewWorldScaled(1, 10, 1) // goal-2 ask goldens ride the 10-villager world (stock is 20 per GOAL-4)
 	b := &recordBrain{}
 	w.SetBrain(b)
 	spreadVillagers(w)

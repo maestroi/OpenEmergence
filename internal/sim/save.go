@@ -109,7 +109,17 @@ type SaveVillager struct {
 	PlanSource string         `json:"planSource,omitempty"`
 	PlanSteps  []PlanStep     `json:"planSteps,omitempty"`
 	PlanIdx    int            `json:"planIdx"`
+	Job        string         `json:"job,omitempty"` // goal-4: the villager's job ("none" until one is named)
 	Recent     []SaveDecision `json:"recent"`
+}
+
+// SaveBuilding is one village building in the save document (GOAL
+// "Buildings").
+type SaveBuilding struct {
+	Kind string `json:"kind"`
+	X    int    `json:"x"`
+	Y    int    `json:"y"`
+	Done bool   `json:"done"`
 }
 
 // SaveDoc is the whole save file's shape. RNG records the seed the world's
@@ -124,8 +134,10 @@ type SaveDoc struct {
 	RNG           int64          `json:"rng"`
 	RainUntil     int            `json:"rainUntil"`
 	BaseTick      int            `json:"baseTick,omitempty"`      // M7: decisions/plans/hashes cover only ticks > this (0 = full history)
-	VillagerCount int            `json:"villagerCount,omitempty"` // T1: --villagers N (0 = stock 10)
+	VillagerCount int            `json:"villagerCount,omitempty"` // T1: --villagers N (0 = stock)
 	ResourceScale float64        `json:"resourceScale,omitempty"` // T1: --resource-scale F (0 = stock 1)
+	Village       Village        `json:"village"`                 // goal-4: the storehouse stock (GOAL "Storehouse")
+	Buildings     []SaveBuilding `json:"buildings,omitempty"`     // goal-4: the village's buildings (GOAL "Buildings")
 	Tiles         []int          `json:"tiles"`
 	Bushes        []SaveBush     `json:"bushes"`
 	Field         []SaveField    `json:"field"`
@@ -147,7 +159,11 @@ func (w *World) Snapshot() SaveDoc {
 		RNG:           w.seed,
 		RainUntil:     w.rainUntil,
 		VillagerCount: len(w.villagers),
+		Village:       w.village,
 		Tiles:         append([]int(nil), w.tiles...),
+	}
+	for _, b := range w.buildings {
+		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done})
 	}
 	if w.resScale > 0 {
 		doc.ResourceScale = w.resScale
@@ -163,6 +179,7 @@ func (w *World) Snapshot() SaveDoc {
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health, Carry: v.Carry,
 			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
+			Job:          v.Job,
 			Path:         append([][2]int(nil), v.path...),
 			GatherIntent: v.gatherIntent,
 			PlanIdx:      -1,
@@ -274,6 +291,10 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		bushAt:    map[int]int{},
 		rainUntil: doc.RainUntil,
 		resScale:  1,
+		village:   doc.Village, // goal-4: the storehouse stock (zero for a pre-storehouse document)
+	}
+	for _, b := range doc.Buildings {
+		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done})
 	}
 	if doc.ResourceScale > 0 {
 		w.resScale = doc.ResourceScale
@@ -303,10 +324,15 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		w.field = append(w.field, FieldTile{X: f.X, Y: f.Y, Planted: f.Planted, Growth: f.Growth})
 	}
 	for _, sv := range doc.Villagers {
+		job := sv.Job
+		if job == "" { // a pre-goal-4 document: the villager had no job
+			job = "none"
+		}
 		v := Villager{
 			ID: sv.ID, Name: sv.Name, X: sv.X, Y: sv.Y,
 			Hunger: sv.Hunger, Energy: sv.Energy, Health: sv.Health, Carry: sv.Carry,
 			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
+			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,
 		}

@@ -146,8 +146,8 @@ func TestPlanSurface(t *testing.T) {
 		if st.Model.Mode != "stub" {
 			t.Errorf("model panel mode with no model URL: got %q, want stub", st.Model.Mode)
 		}
-		if len(st.Villagers) != 10 {
-			t.Fatalf("want 10 villagers, got %d", len(st.Villagers))
+		if len(st.Villagers) != 20 {
+			t.Fatalf("want 20 villagers, got %d", len(st.Villagers))
 		}
 		running := 0
 		for _, v := range st.Villagers {

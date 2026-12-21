@@ -21,7 +21,7 @@ import (
 // ("Name: skipped <action> (reason)", GOAL "Day plan reply"). m2_metrics_test's
 // feedLine stays the narrow one: the metrics invariant counts only decision
 // lines, and these two carry no dayActions count.
-var stateFeedLine = regexp.MustCompile(`^([A-Za-z]+: [a-z_]+ \(.*\)|[A-Za-z]+: skipped [a-z_]+ \(.*\)|[A-Za-z]+ plans: .+\(.+\))$`)
+var stateFeedLine = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]*: [a-z_]+ \(.*\)|[A-Za-z][A-Za-z0-9]*: skipped [a-z_]+ \(.*\)|[A-Za-z][A-Za-z0-9]* plans: .+\(.+\))$`)
 
 // m4aState decodes GET /api/state into the shapes M4a pins. (The feed-line
 // shape reference feedLine is pinned in m2_metrics_test.go.)

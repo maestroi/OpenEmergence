@@ -180,6 +180,7 @@ type Villager struct {
 	Health       int
 	Carry        int
 	Action       string
+	Job          string // goal-4 jobs (GOAL "Jobs"): "none" until a job is named (M2)
 	Dead         bool
 	Sleeping     bool
 	path         [][2]int
@@ -279,6 +280,8 @@ type World struct {
 	lastAsk       []int          // M1b-2: tick of each villager's last model ask (the 6-tick spacing)
 	metToday      [][]bool       // M1b-2: met[i][j] — i came next to j today (the meeting rule)
 	memoryOff     bool           // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
+	village       Village        // goal-4: the storehouse stock (GOAL "Storehouse")
+	buildings     []Building     // goal-4: the village's buildings (GOAL "Buildings")
 }
 
 var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
@@ -315,20 +318,24 @@ func personalityFor(seed int64, name string) string {
 
 // NewWorld builds a seeded 64x64 map with GOAL.md "Terrain"'s landscape
 // (lakes, the river, forests), 20 berry bushes on grass next to a forest and
-// 10 named villagers starting near the middle on grass at GOAL.md L25's
-// start: hunger 20, energy 80, health 100, 3 berries.
-func NewWorld(seed int64) *World { return NewWorldScaled(seed, 10, 1) }
+// the goal-4 stock village (GOAL.md "How a person uses it"): 20 named
+// villagers starting near the middle on grass with hunger 20, energy 80,
+// health 100, 3 berries, no job, and one finished storehouse beside the
+// field holding 20 food + 10 wood — no houses.
+func NewWorld(seed int64) *World { return NewWorldScaled(seed, 20, 1) }
 
 // NewWorldScaled builds the stock world with the T1 load-test knobs:
-// `villagers` villagers (default 10) and a resource scale `F` (default 1)
-// that multiplies every resource source — bush count, bush regrowth and
-// field tiles (TICKETS T1) — so a load test measures the model, not a
-// shortage. With (10, 1) the world and its state hash are exactly the
-// stock world's; the knobs travel through the save document (VillagerCount,
-// ResourceScale) so replay and --load keep parity on scaled runs.
+// `villagers` villagers (the stock world's 20 per GOAL.md goal 4) and a
+// resource scale `F` (default 1) that multiplies every resource source —
+// bush count, bush regrowth and field tiles (TICKETS T1) — so a load test
+// measures the model, not a shortage. With (20, 1) the world and its state
+// hash are exactly the stock world's; the knobs travel through the save
+// document (VillagerCount, ResourceScale) so replay and --load keep parity
+// on scaled runs. Every world gets the stock village: one finished
+// storehouse beside the field holding 20 food + 10 wood.
 func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 	if villagers <= 0 {
-		villagers = 10
+		villagers = 20
 	}
 	if resourceScale <= 0 {
 		resourceScale = 1
@@ -386,6 +393,10 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 		w.bushAt[i] = len(w.bushes)
 		w.bushes = append(w.bushes, Bush{X: i % MapSize, Y: i / MapSize, Berries: bushCap})
 	}
+	// The stock village's storehouse stands beside the field (GOAL.md goal
+	// 4: one storehouse holding 20 food + 10 wood, no houses), before the
+	// villagers spawn so the record is deterministic from the terrain.
+	w.placeStorehouse()
 	// Villager starts: near the middle on grass (GOAL.md L29: the field and
 	// the starts are near the middle), distinct, off the field and bushes.
 	c := MapSize / 2
@@ -411,7 +422,7 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 		j := starts[i]
 		w.villagers = append(w.villagers, Villager{
 			ID: i, Name: name, Personality: personalityFor(seed, name), X: j % MapSize, Y: j / MapSize,
-			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle",
+			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle", Job: "none",
 		})
 	}
 	w.initRelations() // M4b: every pair starts at 0
@@ -672,6 +683,23 @@ func (w *World) StateHash() uint64 {
 		putInt(h, int64(f.Y))
 		putByte(h, b2(f.Planted))
 		putInt(h, int64(f.Growth))
+	}
+	// The goal-4 village rides the state hash (GOAL "Conventions"): the
+	// storehouse stock, the buildings and every villager's job.
+	putInt(h, int64(w.village.Food))
+	putInt(h, int64(w.village.Wood))
+	putInt(h, int64(w.village.Stone))
+	putInt(h, int64(w.village.Fish))
+	for _, b := range w.buildings {
+		putInt(h, int64(len(b.Kind)))
+		h.Write([]byte(b.Kind))
+		putInt(h, int64(b.X))
+		putInt(h, int64(b.Y))
+		putByte(h, b2(b.Done))
+	}
+	for _, v := range w.villagers {
+		putInt(h, int64(len(v.Job)))
+		h.Write([]byte(v.Job))
 	}
 	// GOAL.md L52: the state hash covers memories and relationship scores.
 	for _, v := range w.villagers {

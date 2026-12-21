@@ -167,7 +167,7 @@ tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" --day auto \
 	|| die "page: auto speed choice / pace panel (see report)"
 ok "page 390x844: auto choice beside 1x/4x/16x, panel shows (auto), no h-scroll"
 
-tools/oe-probe "$BIN" serve --seed 1 --port "$SPORT" --day auto --llm "http://127.0.0.1:$SLOW/v1" --model fake \
+tools/oe-probe "$BIN" serve --seed 1 --villagers 10 --port "$SPORT" --day auto --llm "http://127.0.0.1:$SLOW/v1" --model fake \
 	-- /tmp/opencode/g3-m6-assert-slow.sh >>"$R" 2>&1 \
 	|| die "slow fake auto: day did not lengthen or model share < 45 (see report)"
 ok "5s fake --day auto: day lengthened past 72s, model share >= 45% (ceiling 88.9%)"

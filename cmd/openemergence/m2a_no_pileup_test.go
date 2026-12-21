@@ -39,7 +39,7 @@ func TestNoPileupOfPlanAsks(t *testing.T) {
 	inner := &holdBrain{release: make(chan struct{})}
 	tracker := newAskTracker()
 	b := newAsyncBrain(inner, tracker)
-	w := sim.NewWorld(1)
+	w := sim.NewWorldScaled(1, 10, 1) // the one-ask-per-villager golden rides the 10-villager world (stock is 20 per GOAL-4)
 	w.SetBrain(b)
 
 	w.Tick() // spawn: 10 day-plan asks, all held by the slow model

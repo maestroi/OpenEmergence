@@ -187,11 +187,11 @@ trap cleanup EXIT
 
 # The three legs are independent (own ports, own fakes) and run in parallel so
 # the yardstick fits twice inside the loop's 10-minute item-check budget.
-tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" --llm "http://127.0.0.1:$FAST/v1" --model fake \
+tools/oe-probe "$BIN" serve --seed 1 --villagers 10 --port "$PORT" --llm "http://127.0.0.1:$FAST/v1" --model fake \
 	-- /tmp/opencode/g3-m4-assert-fast.sh >/tmp/opencode/g3-m4-fast.out 2>&1 & FP=$!
 tools/oe-probe "$BIN" serve --seed 1 --port "$PPORT" --llm "http://127.0.0.1:$FAST/v1" --model fake \
 	-- /tmp/opencode/g3-m4-phone.sh >/tmp/opencode/g3-m4-phone.out 2>&1 & PP=$!
-tools/oe-probe "$BIN" serve --seed 1 --port "$SPORT" --llm "http://127.0.0.1:$SLOW/v1" --model fake \
+tools/oe-probe "$BIN" serve --seed 1 --villagers 10 --port "$SPORT" --llm "http://127.0.0.1:$SLOW/v1" --model fake \
 	-- /tmp/opencode/g3-m4-assert-slow.sh >/tmp/opencode/g3-m4-slow.out 2>&1 & SP=$!
 FRC=0; PRC=0; SRC=0
 wait $FP || FRC=$?

@@ -86,7 +86,7 @@ PIDS="$F1"
 cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null || true; done; }
 trap cleanup EXIT
 
-tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" --llm "http://127.0.0.1:$FAKE/v1" --model fake \
+tools/oe-probe "$BIN" serve --seed 1 --villagers 10 --port "$PORT" --llm "http://127.0.0.1:$FAKE/v1" --model fake \
 	-- /tmp/opencode/g3-m5-assert.sh >>"$R" 2>&1 \
 	|| die "careless model: villagers starved or deaths[] missing (see report)"
 ok "3 game days against the never-eat fake: 10/10 alive, deaths[] listed"

@@ -10,13 +10,13 @@ package sim
 
 import "testing"
 
-// spreadVillagers puts the 10 villagers on far-apart grass tiles (at least 4
+// spreadVillagers puts every villager on far-apart grass tiles (at least 4
 // tiles apart, none adjacent) so no two can ever meet: the meeting ask stays
 // out of these tests. Villagers never move under a scripted idle.
 func spreadVillagers(w *World) {
 	var spots [][2]int
-	for y := 1; y < MapSize-1 && len(spots) < 10; y++ {
-		for x := 1; x < MapSize-1 && len(spots) < 10; x++ {
+	for y := 1; y < MapSize-1 && len(spots) < len(w.villagers); y++ {
+		for x := 1; x < MapSize-1 && len(spots) < len(w.villagers); x++ {
 			i := y*MapSize + x
 			if w.tiles[i] != Grass || w.isBush(i) || w.isField(i) {
 				continue
@@ -33,7 +33,7 @@ func spreadVillagers(w *World) {
 			}
 		}
 	}
-	if len(spots) < 10 {
+	if len(spots) < len(w.villagers) {
 		panic("not enough spread-out grass tiles")
 	}
 	for i := range w.villagers {
@@ -52,7 +52,7 @@ func tickTo(w *World, n int) {
 // ask, are marked "(routine)" in the feed, are not decisions (the save records
 // none), and leave the villager's plan at its current step.
 func TestRoutineRules(t *testing.T) {
-	w := NewWorld(1)
+	w := NewWorldScaled(1, 10, 1) // goal-2 goldens ride the 10-villager world (stock is 20 per GOAL-4)
 	b := &recordBrain{}
 	w.SetBrain(b)
 	spreadVillagers(w)

@@ -70,7 +70,9 @@ func TestM6ReplayReproducesRecordedRun(t *testing.T) {
 // ticks while it rains) reproduces tick for tick. A crop planted at spawn
 // ripens inside the rain; the replay must not drift a tick either way.
 func TestM6ReplayRainTicksAlign(t *testing.T) {
-	w := NewWorld(3)
+	w := NewWorldScaled(3, 10, 1) // the replay-parity golden rides the 10-villager world: a sync scripted brain
+	// chains asks differently from a replay drain under 9 simultaneous askers (the
+	// recorded sync-stub dead end, LESSONS); serve+model replay stays exact (m6_asyncreplay)
 	b := newScriptBrain()
 	for _, v := range w.Villagers() {
 		b.script(v.Name,

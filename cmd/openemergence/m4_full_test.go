@@ -14,7 +14,7 @@ import (
 // decisions carrying a source (PLAN save contract — the keys checks/M4.sh
 // asserts).
 func TestM4FullMilestone(t *testing.T) {
-	w := sim.NewWorld(1)
+	w := sim.NewWorldScaled(1, 10, 1) // the all-survive golden rides the 10-villager world (stock is 20 per GOAL-4; M1 re-proves sustainability on the stock world)
 	w.SetBrain(llm.NewStub(1))
 	for i := 0; i < 10000; i++ {
 		w.Tick()

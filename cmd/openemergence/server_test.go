@@ -39,8 +39,8 @@ func TestStateJSONShape(t *testing.T) {
 	if len(st.Tiles) != 4096 {
 		t.Errorf("tiles: want 4096, got %d", len(st.Tiles))
 	}
-	if len(st.Villagers) != 10 {
-		t.Errorf("villagers: want 10, got %d", len(st.Villagers))
+	if len(st.Villagers) != 20 {
+		t.Errorf("villagers: want 20, got %d", len(st.Villagers))
 	}
 	for _, v := range st.Villagers {
 		for _, k := range []string{"id", "name", "x", "y", "hunger", "energy", "health", "carry", "action", "last"} {

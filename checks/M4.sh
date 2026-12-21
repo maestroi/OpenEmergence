@@ -37,7 +37,7 @@ grep -q -- "--- PASS: TestMemory" /tmp/opencode/oe-m4-g2-cmd.log \
 	     die "go test cmd Memory: test missing or not passing (panel memories)"; }
 ok "unit gates: sim Memory + Relation, cmd Memory (panel newest-first)"
 
-"$BIN" run --seed 1 --ticks 10000 --save /tmp/opencode/oe-m4-g2-save.json \
+"$BIN" run --seed 1 --ticks 10000 --villagers 10 --save /tmp/opencode/oe-m4-g2-save.json \
 	>/tmp/opencode/oe-m4-g2-run.log 2>&1 \
 	|| die "run --seed 1 --ticks 10000 failed"
 grep -q '^survivors: 10$' /tmp/opencode/oe-m4-g2-run.log \
@@ -69,7 +69,7 @@ print("memories %d entries; best relation score %s; gives %d" % (len(mem), top, 
 PY
 ok "save: memories, a friend pair (score >=30), >=1 give, decisions carry source"
 
-"$BIN" run --seed 1 --ticks 10000 --no-memory \
+"$BIN" run --seed 1 --ticks 10000 --villagers 10 --no-memory \
 	>/tmp/opencode/oe-m4-g2-nomem.log 2>&1 \
 	|| die "run --no-memory failed (flag missing?)"
 mem_empty=$(grep -c 'empty' /tmp/opencode/oe-m4-g2-run.log || true)

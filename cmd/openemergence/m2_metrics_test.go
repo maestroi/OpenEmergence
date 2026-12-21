@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-var feedLine = regexp.MustCompile(`^[A-Za-z]+: [a-z_]+ \(.+\)$`)
+var feedLine = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*: [a-z_]+ \(.+\)$`)
 
 // captureRun runs the run command with stdout captured.
 func captureRun(t *testing.T, args ...string) (string, int) {
@@ -85,8 +85,8 @@ func TestRunMetricsPerDayReport(t *testing.T) {
 		if d.Day != i {
 			t.Errorf("row %d: day %d, want %d", i, d.Day, i)
 		}
-		if d.Population != 10 {
-			t.Errorf("day %d: population %d, want 10 (all survive)", i, d.Population)
+		if d.Population != 20 {
+			t.Errorf("day %d: population %d, want 20 (all survive)", i, d.Population)
 		}
 		if d.Food < 0 || d.Food > 100 {
 			t.Errorf("day %d: food %d outside the map's 20 bushes x 5 berries", i, d.Food)

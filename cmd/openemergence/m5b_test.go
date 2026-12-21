@@ -72,8 +72,8 @@ func TestM5bSaveEndpoint(t *testing.T) {
 		t.Errorf("save tiles: %d, want 4096", len(tiles))
 	}
 	vs, _ := doc["villagers"].([]any)
-	if len(vs) != 10 {
-		t.Errorf("save villagers: %d, want 10", len(vs))
+	if len(vs) != 20 {
+		t.Errorf("save villagers: %d, want 20", len(vs))
 	}
 	dec, _ := doc["decisions"].([]any)
 	if len(dec) == 0 {

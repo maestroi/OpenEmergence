@@ -43,7 +43,7 @@ ok "go build ./cmd/openemergence"
 if curl -sf --max-time 1 "http://localhost:$PORT/" >/dev/null 2>&1; then
 	die "port $PORT already in use (stale serve?)"
 fi
-"$BIN" serve --seed 1 --port "$PORT" >/tmp/opencode/oe-m1-g2.log 2>&1 &
+"$BIN" serve --seed 1 --villagers 10 --port "$PORT" >/tmp/opencode/oe-m1-g2.log 2>&1 &
 PIDS="$PIDS $!"
 sleep 2
 head -1 /tmp/opencode/oe-m1-g2.log | grep -q '^seed 1$' || die "first log line is not 'seed 1'"

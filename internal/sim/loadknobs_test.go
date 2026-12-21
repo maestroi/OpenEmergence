@@ -3,7 +3,7 @@ package sim
 // T1 (TICKETS "load-test knobs"): --villagers N and --resource-scale F on
 // run and serve. The scale multiplies every resource source — bush count,
 // bush regrowth and field tiles — so a load test measures the model, not a
-// shortage. Defaults (10 villagers, scale 1) must leave the stock world and
+// shortage. Defaults (20 villagers, scale 1) must leave the stock world and
 // its state hash exactly as goal 2 recorded them.
 
 import "testing"
@@ -13,8 +13,8 @@ import "testing"
 func TestLoadKnobs(t *testing.T) {
 	// Defaults: the stock world is untouched.
 	d := NewWorld(1)
-	if len(d.Villagers()) != 10 {
-		t.Fatalf("default villagers = %d, want 10", len(d.Villagers()))
+	if len(d.Villagers()) != 20 {
+		t.Fatalf("default villagers = %d, want 20 (GOAL-4 stock)", len(d.Villagers()))
 	}
 	if len(d.Bushes()) != 20 {
 		t.Fatalf("default bushes = %d, want 20", len(d.Bushes()))
@@ -26,8 +26,8 @@ func TestLoadKnobs(t *testing.T) {
 		t.Fatalf("default regrow every = %d, want 36", got)
 	}
 	// Refactor guard: the default path must hash exactly as before.
-	if s := NewWorldScaled(1, 10, 1); s.StateHash() != d.StateHash() {
-		t.Fatalf("NewWorldScaled(1,10,1) hash %016x != NewWorld(1) %016x", s.StateHash(), d.StateHash())
+	if s := NewWorldScaled(1, 20, 1); s.StateHash() != d.StateHash() {
+		t.Fatalf("NewWorldScaled(1,20,1) hash %016x != NewWorld(1) %016x", s.StateHash(), d.StateHash())
 	}
 
 	// Scale 2 with 25 villagers: every resource source multiplies. The bush

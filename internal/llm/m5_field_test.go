@@ -16,7 +16,8 @@ import (
 // fieldWork runs a stub-driven world and counts the plant/harvest decisions
 // the metrics would report (dayActions counts every decided action).
 func fieldWork(seed int64, rainAt, ticks int) (plants, harvests int) {
-	w := sim.NewWorld(seed)
+	w := sim.NewWorldScaled(seed, 10, 1) // the field-work goldens ride the 10-villager world
+	// (measured there; the 20-villager stock @ F=1 is food-bound until M1b+)
 	w.SetBrain(NewStub(seed))
 	for i := 0; i < ticks; i++ {
 		if i == rainAt {

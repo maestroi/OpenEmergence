@@ -71,8 +71,8 @@ func TestM1MvpVillage(t *testing.T) {
 	if err := json.Unmarshal(body, &st); err != nil {
 		t.Fatalf("bad /api/state JSON: %v", err)
 	}
-	if len(st.Villagers) != 10 {
-		t.Fatalf("villagers: want 10, got %d", len(st.Villagers))
+	if len(st.Villagers) != 20 {
+		t.Fatalf("villagers: want 20, got %d", len(st.Villagers))
 	}
 	seen := map[string]bool{}
 	for i, v := range st.Villagers {

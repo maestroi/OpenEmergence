@@ -173,8 +173,10 @@ The full rules are GOAL.md's "Facts about the target".
 
 ## Supply and load
 
-`run` and `serve` take `--villagers N` (default 10) and `--resource-scale F`
-(default 1) so a load test measures the model, not a shortage. One game day is
+`run` and `serve` take `--villagers N` (default 20 — the goal-4 stock world:
+20 villagers, one storehouse beside the field with 20 food + 10 wood) and
+`--resource-scale F` (default 1) so a load test measures the model, not a
+shortage. One game day is
 144 ticks and every villager needs 4.8 food per game day (hunger +1/tick, one
 food item relieves 30). Per game day the stock map (F = 1) supplies 80 berries
 from its 20 bushes (each regrows one berry every 36 ticks) plus 16 food from

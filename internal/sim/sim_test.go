@@ -26,8 +26,8 @@ func TestNewWorldDeterministic(t *testing.T) {
 	if len(a.Tiles()) != MapSize*MapSize {
 		t.Fatalf("want %d tiles, got %d", MapSize*MapSize, len(a.Tiles()))
 	}
-	if len(a.Villagers()) != 10 {
-		t.Fatalf("want 10 villagers, got %d", len(a.Villagers()))
+	if len(a.Villagers()) != 20 {
+		t.Fatalf("want 20 villagers (GOAL-4 stock), got %d", len(a.Villagers()))
 	}
 	for _, v := range a.Villagers() {
 		if v.Name == "" || v.Hunger != 20 || v.Energy != 80 || v.Health != 100 {
@@ -82,8 +82,8 @@ func TestSpawnAndSixOclockAskBrainOnce(t *testing.T) {
 	// events are the world start (tick 1) and 06:00 (tick 36) — one decision
 	// per villager each. Hunger passing 70 is no longer an ask event (the
 	// routine eats above 70 with food; a need asks only above 90), so tick 50
-	// adds nothing: 10 spawn + 10 at 06:00 = 20.
-	if b.asked != 20 {
-		t.Fatalf("brain must be asked once per villager at world start and 06:00 only (GOAL M1b-2), asked %d times", b.asked)
+	// adds nothing: one spawn + one 06:00 ask per villager.
+	if want := 2 * len(w.Villagers()); b.asked != want {
+		t.Fatalf("brain must be asked once per villager at world start and 06:00 only (GOAL M1b-2), asked %d times, want %d", b.asked, want)
 	}
 }
