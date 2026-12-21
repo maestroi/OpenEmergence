@@ -1,6 +1,8 @@
 package sim
 
 import (
+	"fmt"
+	"hash/fnv"
 	"strconv"
 	"strings"
 )
@@ -364,6 +366,166 @@ func (w *World) assignBeds(bi int) {
 		}
 	}
 }
+
+// Goal-4 M1d birth numbers (GOAL "Families and births").
+const (
+	BirthScoreMin        = 50 // each adult scores the other 50 or more
+	BirthFoodPerVillager = 2  // the storehouse holds at least 2 food per villager
+	BirthCooldownDays    = 3  // at most once every 3 game days per house
+	ChildGrowDays        = 4  // a child becomes an adult after 4 game days
+	PopulationCap        = 60 // the population can't pass 60
+)
+
+// Births reports the children born so far (GOAL "Families and births"; the
+// village panel and the metrics count them).
+func (w *World) Births() int { return w.births }
+
+// houseBedUsage counts the beds a house's adults occupy: a couple (each
+// scoring the other at BirthScoreMin or more) shares one bed, every other
+// adult takes one, and children sleep outside (M5 gives house beds to
+// sleep-outside villagers, families first). A finished house hands all
+// HouseBeds beds out (M1c), so this sharing is the only reading under which
+// GOAL's "sharing a house with a free bed" can ever hold.
+func (w *World) houseBedUsage(bi int) int {
+	var occ []int
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if !v.Dead && !v.IsChild && v.Home == bi {
+			occ = append(occ, i)
+		}
+	}
+	used, paired := 0, make(map[int]bool)
+	for _, i := range occ {
+		if paired[i] {
+			continue
+		}
+		used++
+		for _, j := range occ {
+			if j <= i || paired[j] {
+				continue
+			}
+			if w.Relation(i, j) >= BirthScoreMin && w.Relation(j, i) >= BirthScoreMin {
+				paired[i], paired[j] = true, true // the couple shares the bed i already took
+				break
+			}
+		}
+	}
+	return used
+}
+
+// dayTurnVillage runs the village's day-turn rules: children grow into
+// adults, and houses whose couple qualifies birth a child (GOAL "Families and
+// births" — the rules, each pinned by TestBirths). It reports the birth feed
+// events (Tick prints them).
+func (w *World) dayTurnVillage() []Event {
+	var events []Event
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.IsChild && !v.Dead && w.tick-v.bornTick >= ChildGrowDays*DayTicks {
+			v.IsChild = false // an adult after 4 game days (its job is named in M2)
+		}
+	}
+	if w.Survivors() >= PopulationCap {
+		return events // the population can't pass 60
+	}
+	if w.village.Food < BirthFoodPerVillager*w.Survivors() {
+		return events // the storehouse holds at least 2 food per villager
+	}
+	for bi, b := range w.buildings {
+		if b.Kind != "house" || !b.Done {
+			continue
+		}
+		if last, ok := w.birthCooldown[bi]; ok && w.tick-last < BirthCooldownDays*DayTicks {
+			continue // at most once every 3 game days per house
+		}
+		if w.houseBedUsage(bi) >= HouseBeds {
+			continue // no free bed
+		}
+		pa, pb := -1, -1
+		var adults []int
+		for i := range w.villagers {
+			v := &w.villagers[i]
+			if !v.Dead && !v.IsChild && v.Home == bi {
+				adults = append(adults, i)
+			}
+		}
+		for x := 0; x < len(adults) && pb < 0; x++ {
+			for y := x + 1; y < len(adults); y++ {
+				if w.Relation(adults[x], adults[y]) >= BirthScoreMin && w.Relation(adults[y], adults[x]) >= BirthScoreMin {
+					pa, pb = adults[x], adults[y]
+					break
+				}
+			}
+		}
+		if pb >= 0 {
+			events = append(events, w.birth(bi, pa, pb))
+		}
+	}
+	return events
+}
+
+// birth records a child of the pair (i, j) in house bi: a seed name and
+// personality, sleeping outside, never working (GOAL "Families and births").
+// It returns the birth's feed event.
+func (w *World) birth(bi, i, j int) Event {
+	taken := make(map[string]bool, len(w.villagers))
+	for _, v := range w.villagers {
+		taken[v.Name] = true
+	}
+	name := birthName(w.seed, w.births, taken)
+	personality := personalityFor(w.seed, name)
+	parents := &w.villagers[i]
+	kids := &w.villagers[j]
+	w.villagers = append(w.villagers, Villager{
+		ID: len(w.villagers), Name: name, Personality: personality,
+		X: parents.X, Y: parents.Y,
+		Hunger: 20, Energy: 80, Health: 100, Carry: 0,
+		Action: "idle", Job: "none", Home: -1, // a child sleeps outside (M5 beds)
+		IsChild: true, bornTick: w.tick,
+	})
+	// the pair matrices grow with the population (Relation guards reads; the
+	// hash and the meeting rule index the full matrices)
+	for k := range w.relations {
+		w.relations[k] = append(w.relations[k], 0)
+	}
+	w.relations = append(w.relations, make([]int, len(w.villagers)))
+	w.lastAsk = append(w.lastAsk, -1) // the ask-spacing clock grows with the population
+	for k := range w.metToday {
+		w.metToday[k] = append(w.metToday[k], false)
+	}
+	w.metToday = append(w.metToday, make([]bool, len(w.villagers)))
+	w.births++
+	w.birthDay++
+	w.birthCooldown[bi] = w.tick
+	ev := Event{
+		Tick: w.tick, Villager: name, Action: "birth", Source: "",
+		Reason: fmt.Sprintf("%s and %s have a child: %s", parents.Name, kids.Name, name),
+	}
+	w.feed = append(w.feed, ev)
+	if len(w.feed) > 50 {
+		w.feed = w.feed[len(w.feed)-50:]
+	}
+	return ev
+}
+
+// birthName derives a child's name from the seed and the birth count — a pure
+// function, so a replay draws the same name without an RNG stream to keep
+// (GOAL: "a child has a name and personality from the seed").
+func birthName(seed int64, n int, taken map[string]bool) string {
+	h := fnv.New64a()
+	_, _ = fmt.Fprintf(h, "%d:%d", seed, n)
+	sum := h.Sum64()
+	for attempt := 0; attempt < 4096; attempt++ {
+		s := sum ^ uint64(attempt)*0x9E3779B97F4A7C15
+		name := string([]byte{byte('A' + s%26)}) + childSyllables[(s>>8)%uint64(len(childSyllables))] + childSyllables[(s>>20)%uint64(len(childSyllables))]
+		if !taken[name] {
+			return name
+		}
+	}
+	return fmt.Sprintf("C%d", n+21) // defensive: never reached with a real taken set
+}
+
+var childSyllables = []string{"a", "e", "i", "o", "u", "ka", "ke", "li", "lo", "lu", "mi", "mo", "mu", "na", "ni", "no", "nu", "pi", "po", "pu", "ri", "ro", "ru", "sa", "se", "si", "so", "su", "ta", "te", "ti", "to", "tu", "za", "ze", "zi", "zo", "zu", "nia", "rio", "sei", "tuo"}
 
 // addPlotTiles adds the farm plot's 8 field tiles next to its footprint
 // (GOAL "Buildings" table: a farm plot gives 8 more field tiles), row-major

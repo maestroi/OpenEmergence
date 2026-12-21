@@ -24,6 +24,10 @@ import (
 func (s *Stub) Plan(v sim.VillagerView) (sim.Plan, error) {
 	steps, goal := s.planSteps(v)
 	for len(steps) < sim.PlanStepsMin { // pad with local follow-ups
+		if v.IsChild { // a child's plan stays idle — never work
+			steps = append(steps, sim.PlanStep{Action: "idle", Why: "a child plays"})
+			continue
+		}
 		steps = append(steps, s.nextPad(v, steps))
 	}
 	if len(steps) > sim.PlanStepsMax {
@@ -39,6 +43,21 @@ func (s *Stub) Plan(v sim.VillagerView) (sim.Plan, error) {
 // patrol.
 func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 	hungry := v.Hunger >= 70
+	// Goal-4 M1d (GOAL "Families and births"): a child's plan stays eat, sleep
+	// or idle — it never works.
+	if v.IsChild {
+		if hungry && v.Carry > 0 {
+			return []sim.PlanStep{{Action: "eat", Why: "hungry"}}, "eat and stock up food"
+		}
+		if v.Night || v.Energy < 20 {
+			return []sim.PlanStep{
+				{Action: "sleep", Why: "sleepy"},
+				{Action: "sleep", Why: "sleepy"},
+				{Action: "sleep", Why: "sleepy"},
+			}, "rest"
+		}
+		return []sim.PlanStep{{Action: "idle", Why: "a child plays"}}, "a child plays"
+	}
 	bush := sim.PlanStep{Action: "move_to", Target: point(v.NearestBushX, v.NearestBushY), Why: "seeking food"}
 	field := sim.PlanStep{Action: "move_to", Target: point(v.NearestFieldX, v.NearestFieldY), Why: "tending the field"}
 	switch {

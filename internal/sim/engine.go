@@ -400,6 +400,8 @@ func (w *World) Tick() []Event {
 				w.metToday[i][j] = false
 			}
 		}
+		w.birthDay = 0                                               // goal-4 M1d: the day's birth count starts fresh
+		events = append(events, w.dayTurnVillage()...)              // goal-4 M1d: children grow, qualifying houses birth
 	}
 	// M6: the per-tick state hash goes into the save, so a replay can report
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
@@ -1240,7 +1242,8 @@ func (w *World) view(i int) VillagerView {
 		buildX, buildY = w.firstBuildTile(buildKind)
 	}
 	return VillagerView{
-		Name: v.Name, Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
+		IsChild: w.villagers[i].IsChild,
+		Name:    v.Name, Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 		Carry: v.Carry, Night: w.IsNight(), X: v.X, Y: v.Y,
 		AdjacentBush: w.adjacentBushFor(i) >= 0,
 		NearestBushX: nx, NearestBushY: ny,

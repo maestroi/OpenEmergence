@@ -125,8 +125,10 @@ type SaveVillager struct {
 	PlanSource string         `json:"planSource,omitempty"`
 	PlanSteps  []PlanStep     `json:"planSteps,omitempty"`
 	PlanIdx    int            `json:"planIdx"`
-	Job        string         `json:"job,omitempty"`  // goal-4: the villager's job ("none" until one is named)
-	Home       *int           `json:"home,omitempty"` // goal-4 M1c: the bed's building index (nil = sleeps outside; a pre-M1c document reads -1)
+	Job        string         `json:"job,omitempty"`      // goal-4: the villager's job ("none" until one is named)
+	Home       *int           `json:"home,omitempty"`     // goal-4 M1c: the bed's building index (nil = sleeps outside; a pre-M1c document reads -1)
+	IsChild    bool           `json:"isChild,omitempty"`  // goal-4 M1d: a child (GOAL "Families and births")
+	BornTick   int            `json:"bornTick,omitempty"` // goal-4 M1d: the tick the child was born
 	Recent     []SaveDecision `json:"recent"`
 }
 
@@ -159,6 +161,8 @@ type SaveDoc struct {
 	ResourceScale float64        `json:"resourceScale,omitempty"` // T1: --resource-scale F (0 = stock 1)
 	Village       Village        `json:"village"`                 // goal-4: the storehouse stock (GOAL "Storehouse")
 	Buildings     []SaveBuilding `json:"buildings,omitempty"`     // goal-4: the village's buildings (GOAL "Buildings")
+	Births        int            `json:"births,omitempty"`        // goal-4 M1d: children born so far (GOAL "Families and births")
+	BirthCooldown map[int]int    `json:"birthCooldown,omitempty"` // goal-4 M1d: building index -> tick of its last birth
 	Rocks         map[int]int    `json:"rocks,omitempty"`         // goal-4 M1b: tile -> stone held (10 each, GOAL "Stone")
 	Stumps        map[int]int    `json:"stumps,omitempty"`        // goal-4 M1b: tile -> tick it regrows into a tree
 	TreeWork      map[int]int    `json:"treeWork,omitempty"`      // goal-4 M1b: chop ticks banked per tree
@@ -185,6 +189,8 @@ func (w *World) Snapshot() SaveDoc {
 		RainUntil:     w.rainUntil,
 		VillagerCount: len(w.villagers),
 		Village:       w.village,
+		Births:        w.births,
+		BirthCooldown: w.birthCooldown, // goal-4 M1d: the per-house cooldown rides the save
 		Tiles:         append([]int(nil), w.tiles...),
 	}
 	for _, b := range w.buildings {
@@ -213,6 +219,8 @@ func (w *World) Snapshot() SaveDoc {
 			FishWork: v.fishWork,
 			Action:   v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
+			IsChild:      v.IsChild,
+			BornTick:     v.bornTick,
 			Path:         append([][2]int(nil), v.path...),
 			GatherIntent: v.gatherIntent,
 			PlanIdx:      -1,
@@ -331,10 +339,12 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		village:   doc.Village, // goal-4: the storehouse stock (zero for a pre-storehouse document)
 		// goal-4 M1b: every map NewWorld holds, initialised (a nil map panics
 		// on the first chop/quarry of a resumed world — LESSONS).
-		stumpAt:  copyIntMap(doc.Stumps),
-		treeWork: copyIntMap(doc.TreeWork),
-		rockWork: copyIntMap(doc.RockWork),
-		rockAt:   copyIntMap(doc.Rocks),
+		stumpAt:       copyIntMap(doc.Stumps),
+		treeWork:      copyIntMap(doc.TreeWork),
+		rockWork:      copyIntMap(doc.RockWork),
+		rockAt:        copyIntMap(doc.Rocks),
+		birthCooldown: copyIntMap(doc.BirthCooldown), // goal-4 M1d (a pre-M1d document reads no cooldown)
+		births:        doc.Births,
 	}
 	for _, b := range doc.Buildings {
 		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work})
@@ -381,6 +391,8 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,
 			Home:         -1, // a pre-M1c document reads "sleeps outside"
+			IsChild:      sv.IsChild,
+			bornTick:     sv.BornTick,
 		}
 		if sv.Home != nil {
 			v.Home = *sv.Home

@@ -526,7 +526,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	st.Village.Food, st.Village.Wood = stock.Food, stock.Wood
 	st.Village.Stone, st.Village.Fish = stock.Stone, stock.Fish
 	st.Village.Population = pop
-	st.Village.Births = 0 // births land with M1d
+	st.Village.Births = w.Births() // goal-4 M1d: the children born so far (GOAL "Families and births")
 	st.Village.Deaths = len(w.Deaths())
 	sleepingOutside := 0
 	for _, v := range w.Villagers() {
@@ -594,7 +594,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Relations: relationsOf(w, i),
 			Plan:      plan,
 			Job:       v.Job,
-			IsChild:   false, // children land with M1d/M5
+			IsChild:   v.IsChild, // goal-4 M1d: children are born (GOAL "Families and births")
 			Home:      homeOf(v.Home),
 			Family:    []string{}, // families land with M5
 		})
@@ -606,6 +606,11 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		// "Day plan"): a plan ask prints `Mira plans: <goal> (mark)`.
 		if e.Action == "plans" {
 			st.Feed = append(st.Feed, fmt.Sprintf("%s plans: %s%s", e.Villager, e.Reason, llm.SourceMark(e.Source, e.Reason)))
+			continue
+		}
+		if e.Action == "birth" {
+			// goal-4 M1d (GOAL "Families and births"): "Ana and Oskar have a child: Lio".
+			st.Feed = append(st.Feed, fmt.Sprintf("%s%s", e.Reason, llm.SourceMark(e.Source, e.Reason)))
 			continue
 		}
 		if e.Action == "died" {

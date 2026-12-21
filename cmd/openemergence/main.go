@@ -134,6 +134,11 @@ func run(args []string) int {
 			fmt.Printf("%s plans: %s%s\n", ev.Villager, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 			return
 		}
+		if ev.Action == "birth" {
+			// goal-4 M1d (GOAL "Families and births"): "Ana and Oskar have a child: Lio".
+			fmt.Printf("%s%s\n", ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
+			return
+		}
 		fmt.Printf("%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 	})
 	fmt.Printf("survivors: %d\n", w.Survivors())

@@ -69,6 +69,17 @@ const StockCap = 5
 
 func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	hungry := v.Hunger >= 70
+	// Goal-4 M1d (GOAL "Families and births"): a child eats and sleeps, never
+	// works — whatever the view offers, its decisions stay eat, sleep or idle.
+	if v.IsChild {
+		if hungry && v.Carry > 0 {
+			return sim.Decision{Action: "eat", Reason: "hungry"}
+		}
+		if v.Night || v.Energy < 20 {
+			return sim.Decision{Action: "sleep", Reason: "sleepy"}
+		}
+		return sim.Decision{Action: "idle", Reason: "a child plays"}
+	}
 	if hungry && v.Carry > 0 {
 		return sim.Decision{Action: "eat", Reason: "hungry"}
 	}
