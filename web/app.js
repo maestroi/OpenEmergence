@@ -688,6 +688,46 @@ function badges(s) {
   }
 }
 
+// M8a (GOAL "Villager names never draw on top of each other"): resolve the
+// name layout in world units — each name keeps its spot above its villager
+// unless that would overlap an already-placed name, in which case it moves up
+// until it is clear (villagers-array order decides who is "later") — and
+// record the laid-out boxes on window.__nameBoxes in viewport CSS px (PLAN
+// contract) so the overlap check can see them.
+function layoutNames() {
+  if (!app || !app.canvas || !state || !villagersL) return;
+  const rect = app.canvas.getBoundingClientRect();
+  const placed = []; // world-unit boxes already placed: {x, y, w, h}
+  const boxes = [];
+  state.villagers.forEach(v => {
+    const view = views.get(v.id);
+    if (!view) return;
+    const name = view.name;
+    const w = name.width, h = name.height;
+    let left = view.c.x - w / 2; // anchor (0.5, 1): centred over the villager
+    let top = view.c.y + name.y - h;
+    let moved = true;
+    while (moved) {
+      moved = false;
+      for (const p of placed) {
+        if (left < p.x + p.w && p.x < left + w && top < p.y + p.h && p.y < top + h) {
+          top = p.y - h; // sit directly above the offender, then re-test
+          moved = true;
+        }
+      }
+    }
+    name.y = top + h - view.c.y;
+    placed.push({ x: left, y: top, w, h });
+    boxes.push({
+      x: rect.left + left * mapScale,
+      y: rect.top + top * mapScale,
+      w: w * mapScale,
+      h: h * mapScale,
+    });
+  });
+  window.__nameBoxes = boxes;
+}
+
 function frame(now) {
   frameNo++;
   if (state && villagersL && rainG) {
@@ -718,6 +758,7 @@ function frame(now) {
       sprite.texture = art.details.frames[waves[Math.floor(now/580+i)%waves.length]];
       sprite.alpha = .65 + .3*Math.sin(now/600+i);
     });
+    layoutNames();
     rainG.clear();
     if (state.rain) { // GOAL.md: rain drawn while the state reports rain
       for (let i = 0; i < RAIN_DROPS; i++) {

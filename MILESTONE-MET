@@ -1,8 +1,6 @@
-M7 Autosave and resume — check: `sh checks/G3M7.sh`
-
-PASS: unit gate: cmd TestAutosaveResume
-PASS: 3 game days at 16x: 3 autosave files in DIR
-PASS: autosave doc: whole-world keys, newest-7, all < 1 MB (stopped at tick 351, latest autosave tick 325)
-PASS: resume: day 2, tick 327 (>= autosave 325), 10 villagers, memories/relations kept, world running
-PASS: replay of the newest autosave: replay ok (never calls a model)
-G3M7.sh: PASS (all checks)
+$ sh checks/M6.sh
+PASS: save covers memories, relations, decision sources, per-tick hashes
+PASS: replay: 'replay ok', hash matches the save, no model call during replay
+PASS: serve --load continues the saved world (tick >= 95)
+PASS: tampered save: 'tick N differs', exit 1
+M6.sh: PASS (all checks)   # rc 0

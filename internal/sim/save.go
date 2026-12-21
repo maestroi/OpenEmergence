@@ -136,6 +136,7 @@ type SaveDoc struct {
 	Plans         []SavePlan     `json:"plans,omitempty"`
 	God           []SaveGod      `json:"god"`
 	Hashes        []uint64       `json:"hashes,omitempty"`
+	States        []uint64       `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
 }
 
 // Snapshot freezes the world into the save document.
@@ -222,6 +223,9 @@ func (w *World) Snapshot() SaveDoc {
 	if w.decisionBase < len(w.hashes) {
 		doc.Hashes = append([]uint64(nil), w.hashes[w.decisionBase:]...)
 	}
+	if w.decisionBase < len(w.states) {
+		doc.States = append([]uint64(nil), w.states[w.decisionBase:]...)
+	}
 	return doc
 }
 
@@ -247,6 +251,9 @@ func (w *World) TrimLogs(tick int) {
 	w.planLog = ps
 	if tick < len(w.hashes) {
 		w.hashes = w.hashes[tick:]
+	}
+	if tick < len(w.states) {
+		w.states = w.states[tick:]
 	}
 }
 
@@ -343,6 +350,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	w.planLog = append([]SavePlan(nil), doc.Plans...)
 	w.godLog = append([]SaveGod(nil), doc.God...)
 	w.hashes = append([]uint64(nil), doc.Hashes...)
+	w.states = append([]uint64(nil), doc.States...)
 	w.dayActions = map[string]int{}
 	// M5's sourceCounts must exist on a loaded world too: serve --load wires a
 	// brain and the first applied decision tallies into it (nil map = panic).

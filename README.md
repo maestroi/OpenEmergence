@@ -42,8 +42,10 @@ coloured circles, their names above them. The side panel carries:
 
 - the day and the time of day;
 - **Pause/Play** — freezes and resumes the world;
-- a speed selector — 1×, 4× or 16× (1× is 2 ticks a second; one tick is 10
-  game minutes, so 144 ticks make a game day);
+- a speed selector — 1×, 4×, 16× or **auto** (1× is 2 ticks a second; one
+  tick is 10 game minutes, so 144 ticks make a game day; auto retunes the
+  day length from the model's pace, `--day-min`…`--day-max`) — and the
+  panel shows the current pace, e.g. `1 day = 4 min (auto)`;
 - **Rain** — makes it rain for one game day: rain shows on the map and crops
   on the field grow twice as fast while it lasts;
 - **Save** — writes the world to a file and shows the path in the panel;
@@ -55,12 +57,16 @@ coloured circles, their names above them. The side panel carries:
 - an event feed of the latest decisions ("Mira: gather berries (hungry)").
 
 Clicking a villager selects it: the panel then shows its name, its hunger,
-energy and health as bars, what it carries, its current action, its last
-10 decisions with the reason it gave, its **memories** (newest first) and its
+energy and health as bars, what it carries, its current action, today's
+**day plan** (goal plus steps, current step marked), its last 10 decisions
+with the reason it gave, its **memories** (newest first) and its
 **friends and rivals** with their relationship scores. While a villager waits
 for the model, the panel says `thinking…` and it keeps doing its current
 action; the event feed marks where each decision came from — `(model)`,
-`(stub)` or `(fallback: timeout)`.
+`(stub)`, `(routine)` or `(fallback: timeout)`. A **model panel** shows the
+model's state: requests open and waiting, the average reply time, and the
+last game day's shares (`model 82% · routine 12% · fallback 6%`); without a
+model it says `stub`.
 
 **On a phone** (a page narrower than 700 CSS pixels, e.g. an iPhone at
 390×844): the map fills the page width at the top, the controls (Pause/Play,
@@ -87,12 +93,35 @@ running. A save from a model run replays without calling the model — the save
 holds every decision.
 
 While the model thinks, the world keeps running: requests go out in the
-background, at most `--llm-parallel N` at once (default 2), each bounded by
-`--llm-timeout D` (default 10s, e.g. `--llm-timeout 30s`). Waiting villagers
-keep their current action; each reply is applied at the tick it arrives:
+background, at most `--llm-parallel N` at once, each bounded by
+`--llm-timeout D` (default 10s, e.g. `--llm-timeout 20s`). Without
+`--llm-parallel` the game asks the server how many slots it has
+(`GET /props` on the server root — llama-server's `total_slots`) and uses
+that many; a server without `/props` gets 2. Waiting villagers keep their
+current action; each reply is applied at the tick it arrives:
 
     ./openemergence serve --llm http://localhost:8081/v1 --model my-model \
         --llm-parallel 4 --llm-timeout 20s
+
+Every request carries `max_tokens` (`--llm-max-tokens N`, default 300; a
+day plan gets twice that) and `chat_template_kwargs:
+{"enable_thinking": false}` unless `--llm-think on` — with thinking on,
+some replies run for minutes on a thinking model. Servers that ignore
+either still work; a 503 counts as "no free slot", not a failed model.
+
+For a village of 10 villagers, run llama-server with 8 slots and a
+matching context — one slot needs about 4096 tokens:
+
+    llama-server -m model.gguf --port 8081 -np 8 -c 32768
+
+Most of the day runs without asking: at 06:00 (or when a villager wakes
+after it) the model returns a **day plan** — a goal and 3–6 steps — and
+the villager runs its steps on its own between asks. **Routine** actions
+(eating when hunger is above 70 and food is carried, sleeping 22:00–06:00
+or when energy is below 15) never ask, so a careless model can't starve
+the village. `run --metrics m.json` reports the action classes and the
+asks per game day; with `--day auto` the day length itself follows the
+model's pace.
 
 Headless `run` instead waits for each reply, so a run gives the same result
 however fast the model is.

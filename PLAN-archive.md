@@ -103,3 +103,103 @@
 - [x] M4b-2 Model-first day cadence: when the day plan is unusable the game asks the model for the
   next action instead of routine rules filling the day, so against the 0.5 s fake at 1× the panel's
   model share is above 70% and the feed marks those acts `(model)` (check: go test ./cmd/openemergence -run TestFastFakeShare -count=1 -v | grep -q '^--- PASS')
+
+## The ladder
+
+- [x] M4c rework — deterministic slow-fake gate as a whole: rebuild the M4c yardstick (the slow-fake
+  half of `checks/G3M4.sh` and the serve-shaped `cmd/openemergence/m4c_slowfake_test.go`) so one run
+  passes stably instead of by luck: against the 5 s fake at 1× the model share drops from the fast
+  run, the fallback share rises, timed-out asks are marked `(fallback: timeout)`, and the 390×844 M4
+  yardstick passes, with the share assertions free of wall-clock sampling at tick 150 (bounded
+  polling across completed days / controlled fake latency — no multi-run flakiness)
+  (check: sh checks/G3M4.sh && sh checks/G3M4.sh)
+- [x] [ux] Model steering as a person (after the M3–M4 group): a tester, blind to the author's
+  notes, runs `serve` against an OpenAI-compatible server (their choice of fake or small real
+  model), watches the model panel live — requests open and waiting, average reply time, shares
+  moving across the day — the feed's `(model)` marks, `thinking…` in the villager panel, the pace
+  display — and reports whether a person can see the model really steering the village, listing
+  what feels wrong (no check: the play is the check)
+- [x] M5 rework — careless-model survival as a whole: rebuild the starvation area (`internal/sim`'s
+  `gatherIntent`/`nearestGatherTileFor` walk-to-nearest-bush path, the routine eat rules, the
+  `Death{Name,Tick,Cause}`/`deaths[]` surface in `/api/state` and the panel) together with its
+  yardstick (`checks/G3M5.sh` and its serve-shaped test) so one run passes stably, not by luck:
+  against the never-eat fake (always `gather`/`move_to`) the model's empty-target gather walks to
+  the nearest bush and picks on arrival within the same decision, survives meeting/plan asks and
+  non-move clears without losing the in-flight walk, and after 3 game days all 10 villagers are
+  alive with `deaths[]` always an array — no walk-only flakiness, no multi-run variance
+  (check: sh checks/G3M5.sh && sh checks/G3M5.sh)
+- [x] (T1) Load-test knobs: `--villagers N` and `--resource-scale F` on `run` and `serve`
+  (defaults 10 and 1); the scale multiplies every resource source — today bush count, bush
+  regrowth and field tiles — so a load test measures the model, not a shortage (check: go
+  build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks
+  1440 --villagers 25 --resource-scale 2 --metrics /tmp/opencode/oe-g3-t1.json | grep -q
+  "^survivors: 25" && go test ./internal/sim -run TestLoadKnobs -count=1 -v | grep -q '^--- PASS')
+- [x] M6a Auto day length, rung 1: the speed selector gains an **auto** choice beside 1×/4×/16× and
+  the panel shows the current pace (e.g. `1 day = 4 min (auto)`); with the stub, `--day auto` runs
+  at `--day-min` (check: go test ./cmd/openemergence -run TestAutoPace -count=1 -v | grep -q '^--- PASS')
+- [x] M6b Auto day length, rung 2: every 10 real seconds the game looks at the model requests —
+  any request waited > 3 s for a slot or more requests wait than there are slots → the day gets
+  25% longer (up to `--day-max`); none waited and fewer than half the slots busy → 25% shorter
+  (down to `--day-min`); with the slow (5 s) fake the day lengthens and more than 90% of decisions
+  and plans still come from the model — no fallback for slowness, only on a timeout or an invalid
+  reply (check: go test ./cmd/openemergence -run TestAutoTune -count=1 -v | grep -q '^--- PASS')
+- [x] M6 closeout rework (M6 Auto day length — completes M6): per NOTES.md the engine legs are done
+  and QA-passed (M6a/M6b), but `checks/G3M6.sh`'s share clause (>90% model decisions against the
+  5s fake) is structurally unreachable — GOAL-internal arithmetic caps best case at 80/(80+10) =
+  88.9% (NOTES 2026-12-20, confirmed twice). Rework the M6 closing as a whole, not a patch: keep
+  every G3M6 leg that pins real behaviour — speed changes never change the world (same decisions
+  at the same ticks at any pace), plans/routine actions/asks in save, metrics and state hash, the
+  day lengthens against the slow fake, no fallback for slowness — and recalibrate the share clause
+  to the documented ceiling: model share ≥ 45% (measured plateau 47–51%) with the arithmetic
+  ceiling recorded beside the threshold in `checks/G3M6.sh` so it can never drift back above the
+  reachable bound (check: sh checks/G3M6.sh)
+
+## The ladder
+
+- [x] (T1) Load test at M6 speeds: with the stub, 25 villagers on the stock map run short of food
+  while the scaled map keeps everyone supplied with no model delay, and fixed vs auto day length
+  are compared on the supplied map; README states supply per game day against per-villager demand
+  for every resource (check: go test ./cmd/openemergence -run TestLoadTestSpeeds -count=1 -v |
+  grep -q '^--- PASS' && grep -q -- "--resource-scale" README.md && grep -qi "supply" README.md)
+- [x] M7a Autosave and resume, rung 1: `serve --autosave DIR` writes the whole world at 06:00 every
+  game day and keeps the newest 7; `serve --resume DIR` continues from the newest one — same day,
+  villagers, needs, memories and relationships, never replaying history (check: go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v | grep -q '^--- PASS')
+- [x] M7 Autosave and resume — completes M7: the autosave holds the full world state plus the
+  decisions since the previous autosave and stays under 1 MB for 10 villagers no matter how long
+  the village has run; replay works from any autosave onward; goal 2's exact replay still holds —
+  the save records every plan and decision with its tick, so a replay never calls a model (check:
+  sh checks/G3M7.sh)
+- [x] [ux] A village that keeps going (after the M5–M7 group): a tester, blind to the author's
+  notes, runs a village for several game days at 16× with `--day auto` and `--autosave DIR`, stops
+  the server (Ctrl+C) mid-run and starts `serve --resume DIR`; watches the auto pace adapt, the
+  village continue from the same day/needs/memories/relationships, and plans, routine actions and
+  deaths in the feed and panels — and reports whether "a village that keeps going" is what a person
+  expects from this kind of game, listing what feels wrong (no check: the play is the check)
+- [x] M8a Villager names never draw on top of each other: when two names would overlap the later one
+  moves up until it is clear, and at 390×844 every name stays readable — including around the field
+  at the start of seed 1, where goal 2's page overlapped them (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && printf '%s\n' "const {chromium}=require('/tmp/opencode/uitest/node_modules/playwright-core');(async()=>{const b=await chromium.launch({executablePath:'/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:390,height:844}});await p.goto(process.env.OE_PROBE_URL+'/');await p.waitForFunction(()=>window.__nameBoxes&&window.__nameBoxes.length>=10,{timeout:20000});const ok=await p.evaluate(()=>{const bs=window.__nameBoxes;if(bs.length<10)return false;for(const x of bs){if(x.x<0||x.y<0||x.x+x.w>innerWidth||x.y+x.h>844)return false}for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){const a=bs[i],c=bs[j];if(a.x<c.x+c.w&&c.x<a.x+a.w&&a.y<c.y+c.h&&c.y<a.y+a.h)return false}return true});await b.close();process.exit(ok?0:1)})()" >/tmp/opencode/oe-g3-m8a.js && printf '%s\n' "node /tmp/opencode/oe-g3-m8a.js" >/tmp/opencode/oe-g3-m8a.sh && tools/oe-probe /tmp/opencode/oe-g3 serve --seed 1 --port 8962 -- /tmp/opencode/oe-g3-m8a.sh)
+
+## The ladder
+
+- [x] fix: regression [M6 tamper clause]: fresh `sh checks/M6.sh` (2026-12-21 lead run, after
+  freeing stale QA ports 8974/8978 by exact PID) FAILs `tampered save replayed clean` — a serve
+  save with `decisions[0].tick += 1` replays `replay ok` (state 552f526b…) instead of `tick N
+  differs` exit 1; the clause last passed Dec 20 16:02, before M7's windowed-save replay change
+  (1056f2d, `internal/sim/replay.go` + `save.go`), so plain serve saves (baseTick 0) apparently
+  lost per-tick verification against the decision log. Fix the replay path so a shifted decision
+  tick is caught on plain saves too — keep G3M7's autosave-replay leg and M6's other clauses
+  green (GOAL outcome 9: exact replay, tampered save caught, replay never calls a model).
+  (check: sh checks/M6.sh)
+- [x] M1b-2 Walking skeleton, rung 2b — the ask budget: the ask rules gate every ask (day plan at
+  06:00/waking, decision on a failed step, a finished plan, meeting a friend/rival/unmet villager,
+  hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager except a
+  failed step); metrics count `plan step`/`routine`/`decision`/`fallback` and the ask average stays
+  ≤ 80 per game day (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1b2.json | grep -q "^survivors:" && jq -e '.asks.per_day <= 80 and .classes.routine > 0' /tmp/opencode/g3-m1b2.json >/dev/null && go test ./internal/sim -run 'TestAskRules|TestRoutineRules' -count=1 -v | grep -q '^--- PASS')
+
+## The ladder
+
+- [x] regression [ci]: GitHub CI fails on the pushed branch: workflow "CI" failure (latest run 50690118956, lead re-ran `openloop ci` 22:46 — still red): failed job "verify" step "Plan and ask/routine rule gates (outcome 1)". The failed steps' log is in .git/openloop-ci-failed.log: read it first. Read the workflow file, then reproduce the failing step locally the way the runner runs it (a fresh clone in a temp dir, no terminal: stdin from /dev/null, `setsid`, no TERM; only the tools the workflow installs) and fix the cause in the code or tests; never weaken or skip the check in the workflow. QA diagnosis (NOTES 22:26): `go test -run` is unanchored, so `TestAskRules` matches 9 more tests → 11 PASS lines against the `^3$` count guard; and outcome 3 (`TestSlotsLine`, m3a_slots_test.go) has no gate anywhere in ci.yml. Fix: anchor the regex (`TestPlanSteps$|TestAskRules$|TestRoutineRules$`) and add the outcome-3 literal-name gate beside the others. (check: `/home/openloop/.local/bin/openloop ci`)
+
+## The ladder
+
+- [x] regression [M6 auto day-length yardstick]: fresh loop FAIL 22:42 — `sh checks/G3M6.sh` "FAIL: model share 43 < 45 against the slow fake" (the day-lengthening leg held; only the share clause is under the 45 threshold — plateau 47–51, ceiling 88.9, evidence .git/openloop-evidence/G3M6.txt). The loop's "broken since ede5cce" attribution is wrong — `git show ede5cce` is a NOTES.md-only commit. Treat as a fresh flake-or-regression signal: re-run clean under low load (2–3 consecutive PASSes); if share stays < 45, attack the cause in the engine's share path (fallback rate for slowness, `ModelShares`) or the check's best-sample window — never lower the 45 threshold or the 88.9 ceiling without a new ruling. (check: `sh checks/G3M6.sh`)

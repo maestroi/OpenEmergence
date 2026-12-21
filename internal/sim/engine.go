@@ -363,7 +363,9 @@ func (w *World) Tick() []Event {
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
 	// the decisions recorded this tick (PLAN M6 item: the hash covers the
 	// decision log, so a tampered decision differs).
-	w.hashes = append(w.hashes, mixTickHash(w.StateHash(), decisionDigest(w.decisions[n0:])))
+	st := w.StateHash()
+	w.states = append(w.states, st)
+	w.hashes = append(w.hashes, mixTickHash(st, decisionDigest(w.decisions[n0:])))
 	return events
 }
 

@@ -137,81 +137,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [!] M1b-2 Walking skeleton, rung 2b — the ask budget: the ask rules gate every ask (day plan at
-  06:00/waking, decision on a failed step, a finished plan, meeting a friend/rival/unmet villager,
-  hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager except a
-  failed step); metrics count `plan step`/`routine`/`decision`/`fallback` and the ask average stays
-  ≤ 80 per game day (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1b2.json | grep -q "^survivors:" && jq -e '.asks.per_day <= 80 and .classes.routine > 0' /tmp/opencode/g3-m1b2.json >/dev/null && go test ./internal/sim -run 'TestAskRules|TestRoutineRules' -count=1 -v | grep -q '^--- PASS')
-- [x] M4c rework — deterministic slow-fake gate as a whole: rebuild the M4c yardstick (the slow-fake
-  half of `checks/G3M4.sh` and the serve-shaped `cmd/openemergence/m4c_slowfake_test.go`) so one run
-  passes stably instead of by luck: against the 5 s fake at 1× the model share drops from the fast
-  run, the fallback share rises, timed-out asks are marked `(fallback: timeout)`, and the 390×844 M4
-  yardstick passes, with the share assertions free of wall-clock sampling at tick 150 (bounded
-  polling across completed days / controlled fake latency — no multi-run flakiness)
-  (check: sh checks/G3M4.sh && sh checks/G3M4.sh)
-- [x] [ux] Model steering as a person (after the M3–M4 group): a tester, blind to the author's
-  notes, runs `serve` against an OpenAI-compatible server (their choice of fake or small real
-  model), watches the model panel live — requests open and waiting, average reply time, shares
-  moving across the day — the feed's `(model)` marks, `thinking…` in the villager panel, the pace
-  display — and reports whether a person can see the model really steering the village, listing
-  what feels wrong (no check: the play is the check)
-- [x] M5 rework — careless-model survival as a whole: rebuild the starvation area (`internal/sim`'s
-  `gatherIntent`/`nearestGatherTileFor` walk-to-nearest-bush path, the routine eat rules, the
-  `Death{Name,Tick,Cause}`/`deaths[]` surface in `/api/state` and the panel) together with its
-  yardstick (`checks/G3M5.sh` and its serve-shaped test) so one run passes stably, not by luck:
-  against the never-eat fake (always `gather`/`move_to`) the model's empty-target gather walks to
-  the nearest bush and picks on arrival within the same decision, survives meeting/plan asks and
-  non-move clears without losing the in-flight walk, and after 3 game days all 10 villagers are
-  alive with `deaths[]` always an array — no walk-only flakiness, no multi-run variance
-  (check: sh checks/G3M5.sh && sh checks/G3M5.sh)
-- [x] (T1) Load-test knobs: `--villagers N` and `--resource-scale F` on `run` and `serve`
-  (defaults 10 and 1); the scale multiplies every resource source — today bush count, bush
-  regrowth and field tiles — so a load test measures the model, not a shortage (check: go
-  build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks
-  1440 --villagers 25 --resource-scale 2 --metrics /tmp/opencode/oe-g3-t1.json | grep -q
-  "^survivors: 25" && go test ./internal/sim -run TestLoadKnobs -count=1 -v | grep -q '^--- PASS')
-- [x] M6a Auto day length, rung 1: the speed selector gains an **auto** choice beside 1×/4×/16× and
-  the panel shows the current pace (e.g. `1 day = 4 min (auto)`); with the stub, `--day auto` runs
-  at `--day-min` (check: go test ./cmd/openemergence -run TestAutoPace -count=1 -v | grep -q '^--- PASS')
-- [x] M6b Auto day length, rung 2: every 10 real seconds the game looks at the model requests —
-  any request waited > 3 s for a slot or more requests wait than there are slots → the day gets
-  25% longer (up to `--day-max`); none waited and fewer than half the slots busy → 25% shorter
-  (down to `--day-min`); with the slow (5 s) fake the day lengthens and more than 90% of decisions
-  and plans still come from the model — no fallback for slowness, only on a timeout or an invalid
-  reply (check: go test ./cmd/openemergence -run TestAutoTune -count=1 -v | grep -q '^--- PASS')
-- [x] M6 closeout rework (M6 Auto day length — completes M6): per NOTES.md the engine legs are done
-  and QA-passed (M6a/M6b), but `checks/G3M6.sh`'s share clause (>90% model decisions against the
-  5s fake) is structurally unreachable — GOAL-internal arithmetic caps best case at 80/(80+10) =
-  88.9% (NOTES 2026-12-20, confirmed twice). Rework the M6 closing as a whole, not a patch: keep
-  every G3M6 leg that pins real behaviour — speed changes never change the world (same decisions
-  at the same ticks at any pace), plans/routine actions/asks in save, metrics and state hash, the
-  day lengthens against the slow fake, no fallback for slowness — and recalibrate the share clause
-  to the documented ceiling: model share ≥ 45% (measured plateau 47–51%) with the arithmetic
-  ceiling recorded beside the threshold in `checks/G3M6.sh` so it can never drift back above the
-  reachable bound (check: sh checks/G3M6.sh)
-- [x] (T1) Load test at M6 speeds: with the stub, 25 villagers on the stock map run short of food
-  while the scaled map keeps everyone supplied with no model delay, and fixed vs auto day length
-  are compared on the supplied map; README states supply per game day against per-villager demand
-  for every resource (check: go test ./cmd/openemergence -run TestLoadTestSpeeds -count=1 -v |
-  grep -q '^--- PASS' && grep -q -- "--resource-scale" README.md && grep -qi "supply" README.md)
-- [x] M7a Autosave and resume, rung 1: `serve --autosave DIR` writes the whole world at 06:00 every
-  game day and keeps the newest 7; `serve --resume DIR` continues from the newest one — same day,
-  villagers, needs, memories and relationships, never replaying history (check: go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v | grep -q '^--- PASS')
-- [x] M7 Autosave and resume — completes M7: the autosave holds the full world state plus the
-  decisions since the previous autosave and stays under 1 MB for 10 villagers no matter how long
-  the village has run; replay works from any autosave onward; goal 2's exact replay still holds —
-  the save records every plan and decision with its tick, so a replay never calls a model (check:
-  sh checks/G3M7.sh)
-- [x] [ux] A village that keeps going (after the M5–M7 group): a tester, blind to the author's
-  notes, runs a village for several game days at 16× with `--day auto` and `--autosave DIR`, stops
-  the server (Ctrl+C) mid-run and starts `serve --resume DIR`; watches the auto pace adapt, the
-  village continue from the same day/needs/memories/relationships, and plans, routine actions and
-  deaths in the feed and panels — and reports whether "a village that keeps going" is what a person
-  expects from this kind of game, listing what feels wrong (no check: the play is the check)
-- [ ] M8a Villager names never draw on top of each other: when two names would overlap the later one
-  moves up until it is clear, and at 390×844 every name stays readable — including around the field
-  at the start of seed 1, where goal 2's page overlapped them (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && printf '%s\n' "const {chromium}=require('/tmp/opencode/uitest/node_modules/playwright-core');(async()=>{const b=await chromium.launch({executablePath:'/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:390,height:844}});await p.goto(process.env.OE_PROBE_URL+'/');await p.waitForFunction(()=>window.__nameBoxes&&window.__nameBoxes.length>=10,{timeout:20000});const ok=await p.evaluate(()=>{const bs=window.__nameBoxes;if(bs.length<10)return false;for(const x of bs){if(x.x<0||x.y<0||x.x+x.w>innerWidth||x.y+x.h>844)return false}for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){const a=bs[i],c=bs[j];if(a.x<c.x+c.w&&c.x<a.x+a.w&&a.y<c.y+c.h&&c.y<a.y+a.h)return false}return true});await b.close();process.exit(ok?0:1)})()" >/tmp/opencode/oe-g3-m8a.js && printf '%s\n' "node /tmp/opencode/oe-g3-m8a.js" >/tmp/opencode/oe-g3-m8a.sh && tools/oe-probe /tmp/opencode/oe-g3 serve --seed 1 --port 8962 -- /tmp/opencode/oe-g3-m8a.sh)
-- [ ] M8 Gates, docs, release proof — completes M8: ci.yml runs goal 2's checks plus outcomes 1, 3,
+- [x] M8 Gates, docs, release proof — completes M8: ci.yml runs goal 2's checks plus outcomes 1, 3,
   4, 6, 7, 8 with the fake server (literal-name gates, Rulings); `VERSION` is bumped to `0.3.0`
   with the CHANGELOG's `## 0.3.0` section; the release workflow's steps are proven locally (a local
   build with the manifest's version prints it — no tag is pushed); README explains plans, routine,
@@ -219,10 +145,13 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   llama-server with `-np 8` and `-c 32768`; the constraints hold (Go ≥ 1.22, stdlib-only server,
   plain JS + vendored PixiJS v8 with no Node/bundler/CDN, no real model in tests, no
   build output/binaries/saves/metrics committed) (check: sh checks/G3M8.sh)
-- [ ] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
+- [x] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
   this goal's section for a version newer than the last release, ARCHITECTURE.md and TRY-IT.md match
   the code (check: v=$(cat VERSION) && grep -q "^## $v" CHANGELOG.md && grep -qi "plan" README.md && grep -qi "routine" README.md && grep -qi "model panel" README.md && grep -qiE "auto" README.md && grep -qi "autosave" README.md && grep -qi "resume" README.md && grep -q -- "--day" README.md && grep -q -- "--llm-think" README.md && grep -q -- "--llm-max-tokens" README.md && grep -q -- "--llm-parallel" README.md && grep -q -- "-np 8" README.md && grep -q -- "32768" README.md && grep -qi "plan" TRY-IT.md && grep -qi "autosave" TRY-IT.md && grep -qi "plan" ARCHITECTURE.md && grep -qi "autosave" ARCHITECTURE.md)
-- [ ] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
+- [x] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
   way the README says and uses it like a first-time person (serves a village, opens the page, plays
   it — selects villagers, reads their day plans, watches the model panel, restarts with `--resume`),
   and judges whether it is what such a person expects (no check: the play is the check)
+
+- [x] regression [M6 auto day-length yardstick]: `sh checks/G3M6.sh` fails at the share clause only — fresh loop run on HEAD (2026-12-21, clean tree): `FAIL: model share 42 < 45 against the slow fake (ceiling 88.9, plateau 47-51)` with the day-lengthening, stub and page legs holding; the earlier fresh reading was 43 (22:42) and the loop's own record shows a PASS at 58dace8 between them — a near-threshold flake pattern (39/42/43 vs the 47-51 plateau). The loop's "fails since 5e96c94" attribution is false: 5e96c94 is a PLAN.md-only commit, and the only code in 58dace8..5e96c94 is the tamper fix 6d0ac19 (per-tick save/replay hashes — no share or pace code). First confirm flake-vs-shift with clean low-load re-runs; if the share stays < 45, attack the cause in the engine's share path (fallback rate for slowness, `ModelShares`) or the check's bounded 300 s best-sample window (share is per completed game day and rises as the tuned day drains the queue — the window may end before a good day completes); never lower the 45 threshold or the 88.9 ceiling and never weaken the day-lengthening clause (standing M6-closeout ruling), and keep the tamper fix's M6.sh green. (check: `sh checks/G3M6.sh`)
+- [x] regression [done-gate]: 1 check(s) fail at the DONE claim: `sh checks/G3M5.sh && sh checks/G3M5.sh`. Run `/home/openloop/.local/bin/openloop gate 'plan M5 rework — careless-model survival as a whole: rebuild the '` to see them fail (never the bare gate: it runs every check and can outlast your session; the next DONE claim does that). Make them all pass together without weakening any; if two contradict (fixing one breaks another), change the outdated one's files or layout so both hold, and say which in NOTES.md; when they cannot both hold and GOAL.md settles which is right, retire the outdated one by adding `- **<old>** retired (superseded by <new>): <why, quoting GOAL.md>` to CHECKS.md (it holds only while <new> passes). (check: `/home/openloop/.local/bin/openloop gate 'plan M5 rework — careless-model survival as a whole: rebuild the '`)

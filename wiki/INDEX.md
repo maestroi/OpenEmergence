@@ -6,7 +6,7 @@
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
 - [[Serve probe]] — tools/oe-probe, OE_PROBE_URL/LOG/PID, port polling, SIGTERM kill, serve-probe job
 - [[Living world serve]] — M3a, serve paces 2 ticks/s, stepWorld, newHandlerLocked, /app.js was missing
-- [[Map render]] — M3b, app.js Graphics/Text helpers, tiles, bushes, villager circles, smooth motion, no farm field in sim
+- [[Map render]] — M3b, app.js Graphics/Text helpers, tiles, bushes, villager circles, smooth motion, no farm field in sim; M8a name overlap layout, window.__nameBoxes
 - [[M3 MVP panel]] — M3, side panel day/time, Pause/Play, speed 1×/4×/16×, paceCtrl, /api/pause /api/play /api/speed, oe-mapshot --click/--select
 - [[Spawn night sleep]] — spawn 00:00 night, tick-1 ask event, need re-arm (hunger ≥ 70 / energy < 20 while awake+idle), one-shot edges strand villagers, M2 seed-1 survival
 - [[Event feed and selection]] — M4a, feed strings Name: action (reason), last[] from sim Recent(i), pointertap selection on villager PIXI.Container sprites, oe-mapshot --tap

@@ -41,3 +41,13 @@ M3b: the page draws the world — the 64×64 map and the named villagers — fro
   attempt (pid 3876050, exe deleted) squatted the item check's port and
   served the old app.js — the first verbatim run failed at `grep Graphics`;
   killed by exact PID, then the check passed (exit 0).
+## Name overlap layout (M8a)
+
+- **verified (GOAL.md "Conventions", our build)**: `layoutNames` in `web/app.js`
+  resolves the name boxes every frame — a name that would overlap an
+  already-placed one moves up until clear (villagers-array order = later) —
+  and records them on `window.__nameBoxes` (`{x,y,w,h}` CSS px, viewport
+  coords). `TestM8aNameBoxes` (real Chromium 390×844, `serve --seed 1`)
+  asserts ≥10 boxes, all in-viewport, pairwise non-overlapping: PASS after;
+  red before (`__nameBoxes` never set); negative control (up-shift disabled in
+  a /tmp worktree) → overlap leg fails on the seed-1 field scene, rc 1.

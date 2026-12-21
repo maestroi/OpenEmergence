@@ -28,6 +28,9 @@ type ReplayResult struct {
 // the replayed StateHash is compared against the save's recorded hash for
 // that tick; the first mismatch is the first differing tick. With no
 // per-tick hashes the final state is compared against the save's own world.
+// A windowed save that carries the raw per-tick state hashes (`states`)
+// re-pins every tick's decision digest, so a decision shifted anywhere inside
+// the window is caught at the tick it left or joined (M6 tamper clause).
 func ReplaySave(doc SaveDoc) ReplayResult {
 	// M7 (GOAL.md L42): a windowed save (baseTick > 0 — an autosave holding
 	// the whole world state plus the decisions since the previous autosave)
@@ -41,6 +44,23 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 		for _, d := range doc.Decisions {
 			if d.Tick <= doc.BaseTick {
 				return ReplayResult{Err: errors.New("replay: windowed save holds a decision before its baseTick")}
+			}
+		}
+		// M6 tamper clause on a windowed save (2026-12-21): the document
+		// carries the raw state hash of every tick in the window, so each
+		// tick's recorded decision digest is re-pinned against it — a
+		// decision shifted inside the window breaks the tick it left or
+		// joined, not only the last tick's digest.
+		if len(doc.States) == len(doc.Hashes) && len(doc.States) > 0 {
+			byTick := map[int][]SaveDecision{}
+			for _, d := range doc.Decisions {
+				byTick[d.Tick] = append(byTick[d.Tick], d)
+			}
+			for i, h := range doc.Hashes {
+				t := doc.BaseTick + i + 1
+				if mixTickHash(doc.States[i], decisionDigest(byTick[t])) != h {
+					return ReplayResult{DifferTick: t}
+				}
 			}
 		}
 		w, err := LoadSave(doc)

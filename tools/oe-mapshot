@@ -87,6 +87,9 @@ function makeEl(id) {
     replaceChildren(...children) { this.textContent = children.map(c => c.textContent).join('\n'); },
     addEventListener: (type, cb) => { handlers[id + ':' + type] = cb; },
     appendChild(c) { this.textContent += c.textContent; return c; }, insertBefore: c => c, // DOM no-ops for the Pixi canvas
+    // M8a: the page measures the canvas position to record window.__nameBoxes
+    // in viewport coords; the shim canvas sits at the viewport origin.
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: el.width, height: el.height }),
   };
   if (id) els[id] = el;
   return el;

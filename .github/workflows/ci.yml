@@ -68,6 +68,30 @@ jobs:
       # name; the count guard fails a rename too.
       - name: Auto tune gate (outcome 7, request-window tuning)
         run: go test ./cmd/openemergence -run TestAutoTune -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" + outcome 1: fewer requests — day plans and the ask
+      # rules (06:00/wake plan, failed step/finished plan/meeting/need
+      # decision, 6-tick spacing) plus the routine rules (eat/sleep without a
+      # model). Literal names, anchored with $ — an unanchored -run makes
+      # TestAskRules match 9 more tests (11 PASS lines, CI 2026-12-20); the
+      # count guard fails a rename or a miss too.
+      - name: Plan and ask/routine rule gates (outcome 1)
+        run: go test ./internal/sim -run 'TestPlanSteps$|TestAskRules$|TestRoutineRules$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^3$'
+      # GOAL "Done means" + outcome 3: slots are used — serve asks GET /props
+      # on the server root for total_slots and never exceeds them (8 slots,
+      # 8 concurrent max); without /props it uses 2. Literal names; the
+      # count guard fails a rename too.
+      - name: Slots-used gates (outcome 3)
+        run: go test ./cmd/openemergence -run 'TestSlotsLine$|TestNoPropsSlots$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$'
+      # GOAL "Done means" + outcome 4: token limits and thinking are sent —
+      # every request carries max_tokens and chat_template_kwargs
+      # {"enable_thinking": false} unless --llm-think on. Literal name.
+      - name: Request-fields gate (outcome 4)
+        run: go test ./internal/llm -run TestRequestFields -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" + outcome 5: the model panel is honest — requests
+      # open/waiting, average reply time and the last day's model/routine/
+      # fallback shares. Literal name.
+      - name: Model panel gate (outcome 5)
+        run: go test ./cmd/openemergence -run TestModelPanel -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
       # GOAL "Done means" + outcome 8: a village that keeps going — autosave
       # at 06:00 every game day, resume from the newest, the windowed save
       # (decisions since the previous autosave) and the active plan riding

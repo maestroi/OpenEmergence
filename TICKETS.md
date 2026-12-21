@@ -2,7 +2,7 @@
 
 User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.md, marks it `- [~]` with the increment ids, and `- [x]` once they are done and its check passes (or `- [x] wontfix: why`).
 
-- [~] T1 · feature · normal · 2026-12-20 14:33 -> (T1) load-test knobs; (T1) load test at M6 speeds
+- [x] T1 · feature · normal · 2026-12-20 14:33 -> (T1) load-test knobs; (T1) load test at M6 speeds
   Load testing needs villager count and resource supply as knobs, so a model-speed test measures the model and not a shortage.
   
   Why: by the README's game rules the stock map yields at most ~96 food per dry day (20 bushes x 4 regrown berries = 80, plus 16 field tiles x 2 food per 288 dry ticks = 16), while each villager needs ~4.8 food a day (hunger +1/tick, 144/day, one meal -30). 25 villagers need ~120, so the stock map feeds about 20. Slower ticks give the model more time to answer but grow no more food per game day, so a load test with many villagers on the stock map can starve whatever the speed.
