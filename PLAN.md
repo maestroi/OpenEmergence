@@ -188,7 +188,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   storehouse beside the field holding 20 food + 10 wood, no houses (`NewWorld` setup via
   `placeStorehouse` in `internal/sim/village.go`), pinned by `TestVillageWorld` in
   `internal/sim/village_test.go` (check: go test ./internal/sim -run TestVillageWorld -count=1)
-- [ ] M1a-ii Walking skeleton, headless-run leg — `run --seed 1 --ticks 144 --metrics` exits 0
+- [x] M1a-ii Walking skeleton, headless-run leg — `run --seed 1 --ticks 144 --metrics` exits 0
   with a `survivors:` line and a day-0 row of population 20, so a user can see the village world
   run end to end (check: go build -o /tmp/opencode/oe-g4 ./cmd/openemergence &&
   /tmp/opencode/oe-g4 run --seed 1 --ticks 144 --metrics /tmp/opencode/g4-m1a.json | grep -q
