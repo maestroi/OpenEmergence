@@ -329,7 +329,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   --port 8097 >/dev/null 2>&1 & p=$!; sleep 1; ~/.local/bin/chrome-headless-shell --headless
   --disable-gpu --dump-dom http://localhost:8097/ 2>/dev/null | grep -qE ">V[0-9]+<"; r=$?; kill $p
   2>/dev/null; test $r -ne 0')
-- [ ] [ux] re-check: re-run the fault step that survives the births-leg retirement — open
+- [x] [ux] re-check: re-run the fault step that survives the births-leg retirement — open
   `serve --seed 1` in a real browser and confirm all 20 list rows carry a name (no `V<number>` in
   the rendered DOM); the births/pop ≥25 leg retires with M5's ruling (unreachable on the pinned
   constants pending a human GOAL amendment, §Rulings) (no check: the play is the check)
