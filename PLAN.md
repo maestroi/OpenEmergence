@@ -154,15 +154,19 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   .github/workflows/release.yml && grep -q action-gh-release
   .github/workflows/release.yml && grep -q pull_request .github/workflows/ci.yml && grep -q
   verify.sh .github/workflows/ci.yml)
-- [ ] [fix] Re-record the page assertions against the merged atlas palette (graphics-basic, PR #5):
-  the tile-pixel census cannot pass on the current correct product as written — update the census
-  expected counts in the python census blocks of `checks/M1.sh` and `checks/M3.sh` (and the
-  census/color asserts in `checks/M2.sh`, `checks/G3M4.sh`, `checks/G3M6.sh`, `checks/G3M8.sh` if
-  they shifted with the new palette), and update the two page tests `TestM3PanelHeadless`
-  (`cmd/openemergence/m3_test.go`) and the oe-mapshot map assertion
-  (`cmd/openemergence/m3b_map_test.go`) to the new layout; test and fix land together so the tree
-  is green on the current product (check: ./verify.sh && for c in M1 M2 M3 G3M4 G3M6 G3M8; do sh
-  checks/$c.sh || exit 1; done)
+- [ ] [fix] Rework the page-assertion surface against the merged atlas palette as one whole: the
+  committed-file gate in `checks/M7.sh` (the `\.png$` scan over `git ls-files`, line 55) now
+  contradicts the GOAL-mandated atlas `web/art/*.png` + `web/art/atlas.json` that PR #5 merged and
+  `web/app.js` loads at runtime, so the gate is aligned with the product — the atlas stays tracked
+  source art while stray binaries, saves and metrics files stay forbidden — with that ruling
+  recorded in the Rulings above, and the census/page asserts re-recorded against the merged palette
+  in the same increment: the python census blocks of `checks/M1.sh` and `checks/M3.sh`, the color
+  asserts of `checks/M2.sh`, `checks/G3M4.sh`, `checks/G3M6.sh`, `checks/G3M8.sh` where they
+  shifted, and the page tests `TestM3PanelHeadless` (`cmd/openemergence/m3_test.go`) and
+  `cmd/openemergence/m3b_map_test.go` against `web/app.js`; gate change, census re-record and test
+  updates land together so the whole yardstick surface is green at HEAD with the atlas committed
+  (check: ./verify.sh && for c in M1 M2 M3 M4 M5 M6 M7 M8 G3M1 G3M2 G3M3 G3M4 G3M5 G3M6 G3M7
+  G3M8; do sh checks/$c.sh || exit 1; done)
 - [ ] [checks] The yardstick before the work: write `checks/G4M1.sh`…`checks/G4M8.sh`, one small
   script per goal-4 ACCEPTANCE milestone, each encoding that milestone's acceptance headlessly
   (fake OpenAI-compatible servers — never a real model; `tools/oe-probe` and `tools/oe-mapshot` for
