@@ -230,6 +230,26 @@ isolation (the stub names material roles only in the never-firing plentiful
 band) but does not close the item. It needs a GOAL amendment (constants or
 stock world) like M1, or a yardstick rewrite the lead rules.
 
+**Update (2026-12-21, M2 increment):** the lead ruled the rewrite (PLAN
+§Rulings — a ruled rewrite of the structurally unpassable leg, not the unruled
+weakening the LESSONS REJECT precedent bars), and `checks/G4M2.sh` now gates
+the ruled legs: `TestJobsByNeed` + `TestVillageStateInUserMessage` unit gates,
+the seed-1 4320 run's full job map with every work job held on some day,
+fisher+farmer the largest job group on the run's average day, and the M1
+ratchet guards (survivors ≥16, house by day 20). **verified** (our build,
+6f8337c): `sh checks/G4M2.sh` rc 0 — survivors 16, house day 19, jobs max
+{woodcutter:4, quarrier:6, builder:4, hauler:3, fisher:3, farmer:5}, ff_avg
+6.2 vs q 2.97 / w 0.93 / b 0.73 / h 0.7. The stub names the material roles
+**at work** (the zero-delta naming): the errand's own quarry ticks beside the
+rock name the quarrier, the build decisions (hungry adjacent, hungry
+walk-to-build, fed) name the builder inside the health line (the ready window
+is the crisis tail; build is adjacent work), the site window names haulers
+(fed) + the site's stone window names the joiner (bucket 5, fed, bush≤10 —
+the errand's own round trip), post-house the adjacency woodcutter/quarrier.
+Work-creating naming shuffles the break-even village's 16th survivor under
+every gate (measured: 9+ configs at 13-15 survivors; the pre-house joiner
+also slipped the house day 17→21) — NOTES.md records the dead ends.
+
 ## The M1 birth gate, measured (2026-12-21, this session)
 
 The M1 check's `population >= 25` needs births; births are blocked by two
