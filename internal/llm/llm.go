@@ -696,16 +696,28 @@ func SourceMark(source, reason string) string {
 	return ""
 }
 
+// fishDepositAt is the hold of fish a fisher banks at the storehouse (M1
+// economy rework, GOAL "Storehouse"/"Fish"): the catch feeds the village and
+// the birth gate once it is banked, so a fisher carries a hold's fish to the
+// storehouse instead of eating its own catch.
+const fishDepositAt = 2
+
 // jobForNeed is GOAL outcome 2's stub rule: the job a villager holds follows
 // the storehouse's need. A scarce storehouse (under 2 food per villager) puts
 // villagers to fishing and farming — the roles that add food beyond the berry
-// bushes — and keeps most hands foraging (a bush regrows one berry per 36
+// bushes — and keeps the rest foraging (a bush regrows one berry per 36
 // ticks: the bushes are the village's food engine, and an all-farmer village
 // measured harvest 3-9/day while it starved). A plentiful storehouse (over 5
 // per villager) puts the village to building work. The middle band keeps the
 // current job, so a role holds while the need holds. The split is a stable
 // per-villager hash of the name — the same hands fish, farm and forage every
 // day, and the village never pulls every hand off the bushes at once.
+//
+// M1 economy rework (GOAL "Fish"): the storehouse's food is food+fish — a
+// fish eases hunger like a berry — so the need bands weigh both, and the
+// scarce band puts a third of the hands to fish and a third to farm: the
+// ledger counts the banked fish, so the fisher's catch is food the village
+// keeps, and the forage third still gathers the berries the regrow caps at.
 func (s *Stub) jobForNeed(v sim.VillagerView) string {
 	if v.IsChild {
 		return "none"
@@ -714,7 +726,8 @@ func (s *Stub) jobForNeed(v sim.VillagerView) string {
 	if pop <= 0 {
 		pop = 1
 	}
-	if v.VillageFood > 5*pop {
+	food := v.VillageFood + v.VillageFish
+	if food > 5*pop {
 		switch nameHash(v.Name) % 3 { // plentiful: building work
 		case 0:
 			return "hauler"
@@ -724,7 +737,23 @@ func (s *Stub) jobForNeed(v sim.VillagerView) string {
 			return "builder"
 		}
 	}
-	if v.VillageFood < 2*pop {
+	if food < 2*pop {
+		if pop >= 15 {
+			// M1 economy rework: the stock world (20) puts a sixth of its
+			// hands on the field (the banked crop is the surplus), a sixth on
+			// the shore (the fisher banks its catch at the storehouse — the
+			// ledger counts it as food) and leaves the rest foraging (the
+			// berries are the daily food). A small village (M4's 10) keeps
+			// every hand picking: the M5 field goldens ride the 10-villager
+			// world.
+			if nameHash(v.Name)%6 == 1 && v.Day >= 2 {
+				return "farmer"
+			}
+			if nameHash(v.Name)%6 == 0 {
+				return "fisher"
+			}
+			return "none"
+		}
 		switch nameHash(v.Name) % 6 { // scarce: fish and farm, most forage
 		case 0:
 			return "fisher"
@@ -759,16 +788,77 @@ func nameHash(name string) uint64 {
 func (s *Stub) routeJob(v sim.VillagerView, room bool) sim.Decision {
 	switch v.Job {
 	case "fisher":
-		// Conservative (Goal-4 M1d-pre): fish only where the fisher stands —
-		// the shore. The 15-tile commute starved fishers on the walk.
-		if !v.OnField && !v.Night && v.Energy >= 20 && v.NearWater && room {
+		// M1 economy rework (GOAL "Fish"/"Storehouse"): the fisher banks its
+		// catch — a hold of fish goes to the storehouse (the ledger counts it
+		// as storehouse food, so the catch feeds the village and the birth
+		// gate), an empty hand fishes where it stands, and a fisher inland
+		// walks to the shore. The old conservative rule (fish only where it
+		// stands, never commute, eat its own catch) left the catch in the
+		// fisher's belly and the Fish column dead; the ledger rework gives
+		// the banked fish its value, so the commute is worth its walk.
+		if v.Night || v.Energy < 20 || !room {
+			break
+		}
+		if v.CarryFish >= fishDepositAt {
+			if v.AdjacentStorehouse {
+				return sim.Decision{Action: "deposit", Reason: "banking the catch", Job: "fisher"}
+			}
+			if v.NearestStorehouseX >= 0 {
+				return sim.Decision{
+					Action: "move_to",
+					Target: fmt.Sprintf("%d,%d", v.NearestStorehouseX, v.NearestStorehouseY),
+					Reason: "banking the catch",
+					Job:    "fisher",
+				}
+			}
+		}
+		if v.NearWater {
 			return sim.Decision{Action: "fish", Reason: "fishing by the river", Job: "fisher"}
 		}
+		if v.NearestWaterX >= 0 {
+			return sim.Decision{
+				Action: "move_to",
+				Target: fmt.Sprintf("%d,%d", v.NearestWaterX, v.NearestWaterY),
+				Reason: "the shore",
+				Job:    "fisher",
+			}
+		}
 	case "farmer":
-		// Conservative (Goal-4 M1d-pre): harvest a ripe tile underfoot only —
-		// the walk to the field pulled farmers off the feeding bushes.
+		// M1 economy rework: the farmer tends the field — a ripe tile underfoot
+		// is harvested, a bare one sown, and a farmer off the field walks to
+		// the nearest actionable tile. The walk pulled farmers off the feeding
+		// bushes in the pre-ledger measurement; the ledger counts the banked
+		// crop as storehouse Food, so the field is the village's scalable food
+		// and the walk pays for itself.
+		if v.Hunger >= 85 || v.Night {
+			break
+		}
 		if v.OnField && v.FieldRipe {
 			return sim.Decision{Action: "harvest", Reason: "field ripe", Job: "farmer"}
+		}
+		if v.OnField && !v.FieldPlanted {
+			return sim.Decision{Action: "plant", Reason: "sowing the tile", Job: "farmer"}
+		}
+		if v.Carry >= 2 {
+			if v.AdjacentStorehouse {
+				return sim.Decision{Action: "deposit", Reason: "banking the harvest", Job: "farmer"}
+			}
+			if v.NearestStorehouseX >= 0 {
+				return sim.Decision{
+					Action: "move_to",
+					Target: fmt.Sprintf("%d,%d", v.NearestStorehouseX, v.NearestStorehouseY),
+					Reason: "banking the harvest",
+					Job:    "farmer",
+				}
+			}
+		}
+		if v.NearestFieldX >= 0 {
+			return sim.Decision{
+				Action: "move_to",
+				Target: fmt.Sprintf("%d,%d", v.NearestFieldX, v.NearestFieldY),
+				Reason: "tending the field",
+				Job:    "farmer",
+			}
 		}
 	case "woodcutter":
 		if room {

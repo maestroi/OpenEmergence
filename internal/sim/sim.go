@@ -148,8 +148,12 @@ type VillagerView struct {
 	VillageFood    int
 	VillageWood    int
 	VillageStone   int
-	NearestRockX   int
-	NearestRockY   int
+	// VillageFish is the storehouse's fish column (M1 economy rework, GOAL
+	// "Fish": a fish eases hunger like a berry — the storehouse's food is
+	// food+fish, and the need bands weigh the food the village holds).
+	VillageFish  int
+	NearestRockX int
+	NearestRockY int
 	// Goal-4 M1c (GOAL "Buildings"): the game day (tick / DayTicks). The stub
 	// paces its material stocking with it — the first game days are the food
 	// panic, and the village eats before it builds (GOAL: self-preservation).

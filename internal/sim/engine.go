@@ -1256,9 +1256,26 @@ func (w *World) view(i int) VillagerView {
 		}
 	}
 	if sleepingOutside > 0 && !sitesBusy {
-		// The house comes first: the stock's 10 wood covers its wood need
-		// from day 0, so the site opens as soon as the stone stockpiles.
-		buildKind = "house"
+		// M1 economy rework (GOAL "Buildings"/"Fish"): the farm plot comes
+		// first while the village has none and the wood covers it — its 8
+		// field tiles lift the crop ceiling the birth gate's banked Food reads
+		// (GOAL outcome 1's village sustains itself); then the houses the
+		// sleeping-outside need. One plot: a second site with the stock's wood
+		// gone starved the site for 17 days while its haul cases pulled hands
+		// off the bushes (measured: pop 20→11). A small village (M4's 10)
+		// keeps its house-first order.
+		hasPlot := false
+		for _, b := range w.buildings {
+			if b.Kind == "farm_plot" {
+				hasPlot = true
+				break
+			}
+		}
+		if !hasPlot && villagers >= 15 && w.village.Wood >= 4 {
+			buildKind = "farm_plot"
+		} else {
+			buildKind = "house"
+		}
 		buildX, buildY = w.firstBuildTile(buildKind)
 	}
 	return VillagerView{
@@ -1303,6 +1320,7 @@ func (w *World) view(i int) VillagerView {
 		VillageFood:       w.village.Food,
 		VillageWood:       w.village.Wood,
 		VillageStone:      w.village.Stone,
+		VillageFish:       w.village.Fish,
 		NearestRockX:      nrX,
 		NearestRockY:      nrY,
 		Day:               w.tick / DayTicks,

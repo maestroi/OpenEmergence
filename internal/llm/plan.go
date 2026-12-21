@@ -73,6 +73,14 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 	// abandoned for berries mid-build. This is the one haul that outranks
 	// hunger, and it is what lets a house rise in a village that is always
 	// short of food (GOAL "Buildings").
+	case v.Job == "farmer" && v.Hunger < 90 && len(rSteps) > 0:
+		// M1 economy rework (GOAL "Fish"/"Storehouse"): the farmer's field
+		// cycle outranks the hungry forage — a farmer eats the harvest in hand
+		// (the eat case above takes carried food first) and tends the field
+		// instead of pulling off it: the banked crop is storehouse Food, the
+		// village's scalable food. A farmer at hunger 90+ still forages
+		// (self-preservation).
+		return rSteps, rGoal
 	case v.OpenSites > 0 && ((v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0)):
 		return []sim.PlanStep{
 			{Action: "move_to", Target: point(v.SiteX, v.SiteY), Why: "hauling materials to the site"},
@@ -164,16 +172,11 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "taking materials for the site"},
 			{Action: "take", Why: "taking materials for the site"},
 		}, "deliver to the site"
-	// GOAL outcome 2's rule at work: when the storehouse holds less than 2
-	// game days of food for the village (< 8 here), the hungry walk to the
-	// shore — the village eats before it builds (fish are food, GOAL
-	// "Fish"); the well-fed keep stocking the houses' materials.
-	case v.VillageFood < 8 && v.Hunger >= 70 && v.NearestWaterX >= 0 && !v.OnField && v.Energy >= 20 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
-		return []sim.PlanStep{
-			{Action: "move_to", Target: point(v.NearestWaterX, v.NearestWaterY), Why: "the village is low on food"},
-			{Action: "fish", Why: "the village is low on food"},
-		}, "fish for the village"
-	case v.BuildKind != "" && v.BuildX >= 0 && buildReady(v):
+	// M1 economy rework (GOAL "Fish"): the old low-food shore walk sent hungry
+	// villagers 16 tiles from every bush to fish — they died on the walk (the
+	// commute the conservative rule refused). Fishing is the fisher's job now
+	// (the role case above routes it); a hungry villager forages.
+	case v.BuildKind != "" && v.BuildX >= 0 && v.Day >= 1 && buildReady(v):
 		return []sim.PlanStep{{Action: "propose", Target: fmt.Sprintf("%s,%d,%d", v.BuildKind, v.BuildX, v.BuildY), Why: "the family sleeps outside"}}, "propose a house"
 	// M1c: the materials the village is short of — stocked before the field
 	// (the village raises its houses first; the decision-time rules finish
@@ -185,27 +188,44 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "stocking the storehouse"},
 			{Action: "deposit", Why: "stocking the storehouse"},
 		}, "stock the storehouse"
-	// M1c: the village is short of stone for its first house. Stocking waits
-	// out the first game days — the food panic, when every hand picks berries
-	// (the village eats before it builds, GOAL: self-preservation) — and then
-	// a fed villager walks to the rocks and quarries a full stone's worth
-	// (6 ticks of work) before carrying it to the storehouse. Only a village
-	// with hands to spare stocks at all: the errand pulls a forager away, so
-	// a small village (M4's 10) keeps every hand picking and eats first, while
-	// the stock world (20) and larger can spare one. The site's own needs take
-	// over once one is open.
-	case v.OpenSites == 0 && v.Day >= 3 && v.Villagers >= 15 && v.VillageFood >= 12 && v.Hunger < 70 && v.Carry == 0 && v.SleepingOutside > 0 && v.VillageStone < 4 && v.NearestRockX >= 0 && v.CarryStone == 0 && v.CarryWood == 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
-		return []sim.PlanStep{
-			{Action: "move_to", Target: point(v.NearestRockX, v.NearestRockY), Why: "stocking stone for the village"},
-			{Action: "quarry", Why: "stocking stone for the village"},
-			{Action: "quarry", Why: "stocking stone for the village"},
-			{Action: "quarry", Why: "stocking stone for the village"},
-			{Action: "quarry", Why: "stocking stone for the village"},
-			{Action: "quarry", Why: "stocking stone for the village"},
-			{Action: "quarry", Why: "stocking stone for the village"},
-			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "stocking stone for the village"},
-			{Action: "deposit", Why: "stocking stone for the village"},
-		}, "stock the storehouse"
+	// M1 economy rework (GOAL "Buildings"): the village raises its houses —
+	// stock the material the next building is short of (the proposal gate
+	// refuses what the stock cannot pay for) while the village is fed enough
+	// to work and hands are spare. The errand waits for a settled village
+	// (day 6) and a well-fed hand (hunger under 70) — the early errand pulled
+	// foragers off the bushes during the food crunch and the village starved
+	// (measured: the day-3 errand cost two early deaths; the stock world holds
+	// 20 through day 9 with the errand gated).
+	case v.OpenSites == 0 && v.Day >= 6 && v.Villagers >= 12 && v.Hunger < 70 && v.Carry == 0 && v.SleepingOutside > 0 &&
+		v.BuildKind != "" && v.CarryStone == 0 && v.CarryWood == 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap &&
+		!buildReady(v) &&
+		((v.VillageStone < stoneNeed(v.BuildKind) && v.NearestRockX >= 0) ||
+			(v.NearestTreeX >= 0)):
+		if v.VillageStone < stoneNeed(v.BuildKind) && v.NearestRockX >= 0 {
+			// Six steps (a valid plan is 3-6, GOAL "Day plan reply"): the walk,
+			// three quarry ticks — the work banks per rock, so two errands
+			// finish a stone — then the walk and the deposit. The seven-step
+			// errand was an invalid plan: it fell to a decision that never
+			// quarried for a jobless hand, and the stock crawled.
+			return []sim.PlanStep{
+				{Action: "move_to", Target: point(v.NearestRockX, v.NearestRockY), Why: "stocking stone for the village"},
+				{Action: "quarry", Why: "stocking stone for the village"},
+				{Action: "quarry", Why: "stocking stone for the village"},
+				{Action: "quarry", Why: "stocking stone for the village"},
+				{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "stocking stone for the village"},
+				{Action: "deposit", Why: "stocking stone for the village"},
+			}, "stock the storehouse"
+		}
+		if v.NearestTreeX >= 0 {
+			return []sim.PlanStep{
+				{Action: "move_to", Target: point(v.NearestTreeX, v.NearestTreeY), Why: "stocking wood for the village"},
+				{Action: "chop", Why: "stocking wood for the village"},
+				{Action: "chop", Why: "stocking wood for the village"},
+				{Action: "chop", Why: "stocking wood for the village"},
+				{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "stocking wood for the village"},
+				{Action: "deposit", Why: "stocking wood for the village"},
+			}, "stock the storehouse"
+		}
 	case v.OpenSites > 0 && v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone && v.NearestRockX >= 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
 		return []sim.PlanStep{
 			{Action: "move_to", Target: point(v.NearestRockX, v.NearestRockY), Why: "the site needs stone"},
@@ -216,15 +236,10 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 			{Action: "move_to", Target: point(v.NearestTreeX, v.NearestTreeY), Why: "the site needs wood"},
 			{Action: "chop", Why: "the site needs wood"},
 		}, "deliver to the site"
-	// GOAL outcome 2's rule at work: when the storehouse holds less than 2
-	// game days of food for the village (< 8 here), the walk to the shore
-	// comes before the field — the village eats before it tends (fish are
-	// food, GOAL "Fish"); the materials above stock the houses first.
-	case v.VillageFood < 8 && v.NearestWaterX >= 0 && !v.OnField && v.Energy >= 20 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
-		return []sim.PlanStep{
-			{Action: "move_to", Target: point(v.NearestWaterX, v.NearestWaterY), Why: "the village is low on food"},
-			{Action: "fish", Why: "the village is low on food"},
-		}, "fish for the village"
+	// M1 economy rework: the second shore walk (the one without the hunger
+	// gate) sent every villager — hungry ones included — to the far water while
+	// the storehouse stayed under 8, and they died on the walk. The fisher role
+	// owns the shore now; the rest of the village stays with the bushes.
 	case v.AdjacentBush && v.Carry < sim.CarryCap:
 		return []sim.PlanStep{{Action: "gather", Why: "stocking the pantry"}}, "stock up the pantry"
 	case v.Carry <= 2 && v.NearestBushX >= 0:
@@ -240,7 +255,7 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		return []sim.PlanStep{field, {Action: "plant", Why: "sowing the tile"}}, "tend the field"
 	case v.AdjacentStorehouse && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish > 0:
 		return []sim.PlanStep{{Action: "deposit", Why: "delivering to the storehouse"}}, "deliver to the storehouse"
-	case v.Carry+v.CarryWood+v.CarryStone+v.CarryFish >= 5 && v.NearestStorehouseX >= 0:
+	case v.Carry+v.CarryWood+v.CarryStone+v.CarryFish >= 2 && v.NearestStorehouseX >= 0:
 		return []sim.PlanStep{
 			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "delivering to the storehouse"},
 			{Action: "deposit", Why: "delivering to the storehouse"},
@@ -249,6 +264,15 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		return []sim.PlanStep{{Action: "talk", Why: "good company"}}, "visit a friend"
 	}
 	return []sim.PlanStep{s.patrolStep()}, "walk the field"
+}
+
+// stoneNeed is the stone cost of a building kind the stub would stock for.
+func stoneNeed(kind string) int {
+	_, stone, _, ok := sim.BuildingSpec(kind)
+	if !ok {
+		return 1 << 30
+	}
+	return stone
 }
 
 // buildReady reports whether the village stock covers the cost of the
@@ -324,40 +348,122 @@ func (s *Stub) roleSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		return nil, ""
 	}
 	room := v.Carry+v.CarryWood+v.CarryStone+v.CarryFish+1 <= sim.CarryCap
-	fieldStep := sim.PlanStep{Action: "plant", Why: "sowing the tile"}
 	switch v.Job {
 	case "fisher":
-		// Conservative role work (Goal-4 M1d-pre): a fisher fishes only where
-		// it already stands — the shore. The 15-tile commute to the water and
-		// back starved the fisher on the walk (measured: fishers died at hunger
-		// 100 mid-commute, and the gather collapsed when fishers left the
-		// bushes). A fisher not at the shore forages (the cases below).
-		if v.OnField || v.Night || v.Energy < 40 || !v.NearWater {
+		// M1 economy rework (GOAL "Fish"/"Storehouse"): the fisher's day —
+		// bank a hold of fish at the storehouse, fish by the water, and walk
+		// to the shore when inland. The ledger counts the banked fish as
+		// storehouse food, so the catch feeds the village and the birth gate
+		// instead of the fisher's own hunger; the hungry still eat what they
+		// carry (the eat-own-catch rule stands).
+		if v.Night || v.Energy < 40 {
 			break
 		}
-		// Six fish steps: six ticks of work give one fish (GOAL "Fish").
-		fish6 := []sim.PlanStep{
-			{Action: "fish", Why: "fishing by the river"},
-			{Action: "fish", Why: "fishing by the river"},
-			{Action: "fish", Why: "fishing by the river"},
-			{Action: "fish", Why: "fishing by the river"},
-			{Action: "fish", Why: "fishing by the river"},
-			{Action: "fish", Why: "fishing by the river"},
+		if v.CarryFish >= fishDepositAt {
+			if v.AdjacentStorehouse {
+				return []sim.PlanStep{{Action: "deposit", Why: "banking the catch"}}, "bank the catch"
+			}
+			if v.NearestStorehouseX >= 0 {
+				return []sim.PlanStep{
+					{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "banking the catch"},
+					{Action: "deposit", Why: "banking the catch"},
+				}, "bank the catch"
+			}
 		}
-		return fish6, "fish for the village"
+		if !v.NearWater && v.NearestWaterX >= 0 {
+			return []sim.PlanStep{
+				{Action: "move_to", Target: point(v.NearestWaterX, v.NearestWaterY), Why: "the shore"},
+			}, "fish for the village"
+		}
+		if v.NearWater && room {
+			// Six fish steps: six ticks of work give one fish (GOAL "Fish");
+			// the engine chains the instant steps and the plan re-asks at the
+			// nap wake, so the shore hold banks a fish per trigger.
+			fish6 := []sim.PlanStep{
+				{Action: "fish", Why: "fishing by the river"},
+				{Action: "fish", Why: "fishing by the river"},
+				{Action: "fish", Why: "fishing by the river"},
+				{Action: "fish", Why: "fishing by the river"},
+				{Action: "fish", Why: "fishing by the river"},
+				{Action: "fish", Why: "fishing by the river"},
+			}
+			return fish6, "fish for the village"
+		}
 	case "farmer":
-		// Conservative role work (Goal-4 M1d-pre): a farmer harvests only a
-		// ripe tile underfoot — 2 food in hand. The walk to the field (bare or
-		// not) pulled farmers off the bushes that feed the village (measured:
-		// gather 75→57, farmers dying at the dead field). A farmer not on a
-		// ripe tile forages.
-		if v.Energy < 40 || v.Night || !v.OnField || !v.FieldRipe {
+		// M1 economy rework (GOAL "Fish"/"Storehouse"): the farmer's day —
+		// tend the field (plant bare tiles, harvest ripe ones) and bank the
+		// harvest at the storehouse beside it. The ledger counts a deposited
+		// crop as storehouse Food, so the field is the village's scalable
+		// food and the harvest banks for the birth gate. A hungry farmer
+		// forages first (the self-preservation cases above outrank the role).
+		if v.Hunger >= 85 || v.Night || v.Energy < 20 {
 			break
 		}
-		return []sim.PlanStep{
-			{Action: "harvest", Why: "field ripe"},
-			fieldStep,
-		}, "tend the field"
+		if v.OnField && v.FieldRipe {
+			// The bank-on-harvest chain: cut, sow, walk the two tiles to the
+			// storehouse, bank, walk back. The engine chains the instant steps
+			// and the arrival continues the walk, so the harvest is in the
+			// storehouse before the farmer's hunger can eat it (measured:
+			// farmers ate their own harvest — the Food column never rose).
+			steps := []sim.PlanStep{
+				{Action: "harvest", Why: "field ripe"},
+				{Action: "plant", Why: "sowing the tile"},
+			}
+			if v.AdjacentStorehouse {
+				steps = append(steps, sim.PlanStep{Action: "deposit", Why: "banking the harvest"})
+			} else if v.NearestStorehouseX >= 0 {
+				steps = append(
+					steps,
+					sim.PlanStep{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "banking the harvest"},
+					sim.PlanStep{Action: "deposit", Why: "banking the harvest"},
+				)
+				if v.NearestFieldX >= 0 {
+					steps = append(steps, sim.PlanStep{Action: "move_to", Target: point(v.NearestFieldX, v.NearestFieldY), Why: "back to the field"})
+				}
+			}
+			return steps, "bank the harvest"
+		}
+		if v.OnField && !v.FieldPlanted {
+			// Three steps: a valid plan is 3-6 (GOAL "Day plan reply"); the
+			// first sows, the rest are refused on the sown tile and answered
+			// by a decision.
+			return []sim.PlanStep{
+				{Action: "plant", Why: "sowing the tile"},
+				{Action: "plant", Why: "sowing the tile"},
+				{Action: "plant", Why: "sowing the tile"},
+			}, "tend the field"
+		}
+		if v.Carry >= 2 {
+			if v.AdjacentStorehouse {
+				return []sim.PlanStep{
+					{Action: "deposit", Why: "banking the harvest"},
+					{Action: "deposit", Why: "banking the harvest"},
+					{Action: "deposit", Why: "banking the harvest"},
+				}, "bank the harvest"
+			}
+			if v.NearestStorehouseX >= 0 {
+				return []sim.PlanStep{
+					{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "banking the harvest"},
+					{Action: "deposit", Why: "banking the harvest"},
+					{Action: "deposit", Why: "banking the harvest"},
+				}, "bank the harvest"
+			}
+		}
+		if v.NearestFieldX >= 0 {
+			// A six-step day: the walk, then harvest/plant pairs — the engine
+			// chains the instant steps three per trigger, so a farmer arriving
+			// at the field cuts and sows as fast as the triggers allow (the
+			// field is the village's surplus; one step per trigger left it
+			// bare — measured: 3 planted tiles in 700 ticks).
+			return []sim.PlanStep{
+				{Action: "move_to", Target: point(v.NearestFieldX, v.NearestFieldY), Why: "tending the field"},
+				{Action: "harvest", Why: "field ripe"},
+				{Action: "plant", Why: "sowing the tile"},
+				{Action: "harvest", Why: "field ripe"},
+				{Action: "plant", Why: "sowing the tile"},
+				{Action: "harvest", Why: "field ripe"},
+			}, "tend the field"
+		}
 	case "woodcutter":
 		// Materials do not fill bellies — the hungry forage first (the
 		// self-preservation cases above eat; a hungry woodcutter that chopped
