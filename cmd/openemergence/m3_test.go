@@ -115,7 +115,7 @@ func TestM3PanelMarkupServed(t *testing.T) {
 
 // TestM3PanelHeadless drives the real web/app.js through tools/oe-mapshot
 // with a known state and the driver actions --click pause --select speed 16:
-// the clock must show that state's day and time, clicking Pause must POST
+// the clock must show the one-based day and time, clicking Pause must POST
 // /api/pause and flip the button, changing the speed must POST /api/speed
 // with 16. LESSONS.md: greps cannot see the page working.
 func TestM3PanelHeadless(t *testing.T) {
@@ -154,8 +154,8 @@ func TestM3PanelHeadless(t *testing.T) {
 	if err := json.Unmarshal(out, &sum); err != nil {
 		t.Fatalf("bad oe-mapshot output %q: %v", out, err)
 	}
-	if c := sum.Texts["clock"]; !strings.Contains(c, "Day 3") || !strings.Contains(c, "14:20") {
-		t.Errorf("clock must show the state's day and time (GOAL.md L7): got %q", c)
+	if c := sum.Texts["clock"]; !strings.Contains(c, "Day 4") || !strings.Contains(c, "14:20") {
+		t.Errorf("clock must show the one-based day and time (GOAL.md L7): got %q", c)
 	}
 	if p := sum.Texts["pause"]; p != "Play" {
 		t.Errorf("pause button after click: want %q, got %q", "Play", p)

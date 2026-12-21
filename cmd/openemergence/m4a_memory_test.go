@@ -135,7 +135,7 @@ func TestMemoryPanelHeadless(t *testing.T) {
 	}
 	sel := sum.Texts["sel"]
 	iAte := strings.Index(sel, "11:20 ate food ×2 today")
-	if !strings.Contains(sel, "Day 2 23:00 ate food") || strings.Count(sel, "ate food") != 2 {
+	if !strings.Contains(sel, "Day 3 23:00 ate food") || strings.Count(sel, "ate food") != 2 {
 		t.Errorf("repeat grouping must respect day boundaries: %q", sel)
 	}
 	iMet := strings.Index(sel, "09:40 met Tomas")

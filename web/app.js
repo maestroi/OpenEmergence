@@ -117,7 +117,7 @@ function needBar(value) {
 function gameTime(tick, day) {
   const date = Math.floor(tick/144);
   const hh = String(Math.floor(tick/6)%24).padStart(2,'0');
-  return (date===day ? '' : 'Day '+date+' ') + hh + ':' + (tick%6) + '0';
+  return (date===day ? '' : 'Day '+(date+1)+' ') + hh + ':' + (tick%6) + '0';
 }
 
 function describe(action, target, s, v) {
@@ -682,7 +682,7 @@ function frame(now) {
 function poll() {
   fetch('/api/state').then(r => r.json()).then(s => {
     state = s;
-    clock.textContent = 'Day ' + s.day + ' — ' + s.time; // GOAL.md L7: day + time of day
+    clock.textContent = 'Day ' + (s.day + 1) + ' — ' + s.time; // GOAL.md L7: day + time of day
     // M6a (GOAL.md L6): the panel shows the current pace, e.g. `1 day = 4 min (auto)`.
     paceEl.textContent = (s.pace && s.pace.text) || '';
     if (s.pace && s.pace.mode === 'auto' && speedSel.value !== 'auto') speedSel.value = 'auto';

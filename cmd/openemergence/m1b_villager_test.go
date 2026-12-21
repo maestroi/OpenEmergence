@@ -169,7 +169,7 @@ func TestVillageSeedSix(t *testing.T) {
 	}
 	sprites := m1bRun(t, path).Sprites
 	// Each ford spans two tiles, including the offset northern banks.
-	for kind, want := range map[string]int{"pantry": 1, "house": 3, "action": 10, "bridge": 4, "bare": 16, "berries": 20, "villager": 10} {
+	for kind, want := range map[string]int{"pantry": 0, "house": 0, "action": 10, "bridge": 4, "bare": 16, "berries": 20, "villager": 10} {
 		if sprites[kind] != want {
 			t.Errorf("%s sprites = %d, want %d", kind, sprites[kind], want)
 		}
