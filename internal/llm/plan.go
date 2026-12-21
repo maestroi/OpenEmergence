@@ -64,7 +64,8 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 	switch {
 	case hungry && (v.Carry > 0 || v.CarryFish > 0):
 		// Goal-4 M1d-pre (GOAL "Fish"): a fish eases hunger like a berry —
-		// the fisher's catch is its own food (the meal takes the fish first).
+		// the meal takes the fish first, so a fish-full villager eats its own
+		// catch instead of walking to the bushes.
 		return []sim.PlanStep{{Action: "eat", Why: "hungry"}}, "eat and stock up food"
 	// M1c: a villager already carrying materials an open site still needs
 	// finishes the haul before foraging — self-preservation eats the food in
@@ -326,61 +327,37 @@ func (s *Stub) roleSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 	fieldStep := sim.PlanStep{Action: "plant", Why: "sowing the tile"}
 	switch v.Job {
 	case "fisher":
-		// Goal-4 M1d-pre (GOAL "Fish"/"Jobs"): the fisher's station is the
-		// water. At the shore it banks six fish steps (six ticks of work give
-		// one fish) and eats its own catch — the hungry-eat rule and the
-		// routine meal take carried fish first, so the station feeds itself
-		// without the bushes. A well-fed fisher off the shore walks to the
-		// nearest fishable tile and stays; the commute is the well-fed only
-		// (hunger < 70, energy >= 40) — a drained fisher that walks dies on
-		// the way (the measured dead end: fishers at hunger 100 mid-commute).
-		// A fisher that cannot reach the shore forages (the cases below).
-		if v.OnField || v.Night || v.Energy < 40 {
+		// Conservative role work (Goal-4 M1d-pre): a fisher fishes only where
+		// it already stands — the shore. The 15-tile commute to the water and
+		// back starved the fisher on the walk (measured: fishers died at hunger
+		// 100 mid-commute, and the gather collapsed when fishers left the
+		// bushes). A fisher not at the shore forages (the cases below).
+		if v.OnField || v.Night || v.Energy < 40 || !v.NearWater {
 			break
 		}
-		if v.NearWater {
-			// Six fish steps: six ticks of work give one fish (GOAL "Fish").
-			fish6 := []sim.PlanStep{
-				{Action: "fish", Why: "fishing by the river"},
-				{Action: "fish", Why: "fishing by the river"},
-				{Action: "fish", Why: "fishing by the river"},
-				{Action: "fish", Why: "fishing by the river"},
-				{Action: "fish", Why: "fishing by the river"},
-				{Action: "fish", Why: "fishing by the river"},
-			}
-			return fish6, "fish for the village"
+		// Six fish steps: six ticks of work give one fish (GOAL "Fish").
+		fish6 := []sim.PlanStep{
+			{Action: "fish", Why: "fishing by the river"},
+			{Action: "fish", Why: "fishing by the river"},
+			{Action: "fish", Why: "fishing by the river"},
+			{Action: "fish", Why: "fishing by the river"},
+			{Action: "fish", Why: "fishing by the river"},
+			{Action: "fish", Why: "fishing by the river"},
 		}
-		if v.Hunger < 70 && room && v.NearestWaterX >= 0 {
-			return []sim.PlanStep{
-				{Action: "move_to", Target: point(v.NearestWaterX, v.NearestWaterY), Why: "walking to the fishing ground"},
-			}, "fish for the village"
-		}
+		return fish6, "fish for the village"
 	case "farmer":
-		// Goal-4 M1d-pre (GOAL "Jobs"): the farmer's station is the field —
-		// the one food source beyond the berry bushes, and the bushes alone
-		// cap at 80 food/day against ≈96/day demand. The farmer tends the
-		// field: harvest a ripe tile underfoot (2 food), sow a bare one, or
-		// walk to the nearest tile that can be acted on. The hungry cases
-		// above eat first (self-preservation), so a farmer never starves at
-		// the field; when the field holds nothing to do the role returns empty
-		// and the farmer forages the bushes.
-		if v.Night || v.Energy < 40 {
+		// Conservative role work (Goal-4 M1d-pre): a farmer harvests only a
+		// ripe tile underfoot — 2 food in hand. The walk to the field (bare or
+		// not) pulled farmers off the bushes that feed the village (measured:
+		// gather 75→57, farmers dying at the dead field). A farmer not on a
+		// ripe tile forages.
+		if v.Energy < 40 || v.Night || !v.OnField || !v.FieldRipe {
 			break
 		}
-		if v.OnField && v.FieldRipe {
-			return []sim.PlanStep{
-				{Action: "harvest", Why: "field ripe"},
-				fieldStep,
-			}, "tend the field"
-		}
-		if v.OnField && !v.FieldPlanted {
-			return []sim.PlanStep{fieldStep}, "tend the field"
-		}
-		if v.Hunger < 70 && v.NearestFieldX >= 0 {
-			return []sim.PlanStep{
-				{Action: "move_to", Target: point(v.NearestFieldX, v.NearestFieldY), Why: "walking to the field"},
-			}, "tend the field"
-		}
+		return []sim.PlanStep{
+			{Action: "harvest", Why: "field ripe"},
+			fieldStep,
+		}, "tend the field"
 	case "woodcutter":
 		// Materials do not fill bellies — the hungry forage first (the
 		// self-preservation cases above eat; a hungry woodcutter that chopped
