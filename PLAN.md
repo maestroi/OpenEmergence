@@ -137,7 +137,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [!] M1b-2 Walking skeleton, rung 2b — the ask budget: the ask rules gate every ask (day plan at
+- [x] M1b-2 Walking skeleton, rung 2b — the ask budget: the ask rules gate every ask (day plan at
   06:00/waking, decision on a failed step, a finished plan, meeting a friend/rival/unmet villager,
   hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager except a
   failed step); metrics count `plan step`/`routine`/`decision`/`fallback` and the ask average stays
