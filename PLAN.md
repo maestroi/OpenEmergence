@@ -184,7 +184,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   (chop|quarry|fish|deposit)" /tmp/opencode/g4-m1b.log && jq -e '[.days[].actions] | (map(.fish//0)
   | add) > 0 and (map(.deposit//0) | add) > 0' /tmp/opencode/g4-m1b.json >/dev/null && go test
   ./internal/sim -run TestVillageResources -count=1 -v | grep -q '^--- PASS')
-- [ ] M1c Buildings: `propose` opens a site under the placement rules (grass, not touching
+- [x] M1c Buildings: `propose` opens a site under the placement rules (grass, not touching
   water/trees/rock/buildings, ≤12 tiles from a storehouse, ≤2 open sites) or is refused with a
   reason; builders `deliver` materials and `build` 1 work/tick; the four buildings with GOAL's
   costs and effects (beds to sleep-outside villagers, families first; storehouse +100; hut fishing
