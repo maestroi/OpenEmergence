@@ -400,8 +400,8 @@ func (w *World) Tick() []Event {
 				w.metToday[i][j] = false
 			}
 		}
-		w.birthDay = 0                                               // goal-4 M1d: the day's birth count starts fresh
-		events = append(events, w.dayTurnVillage()...)              // goal-4 M1d: children grow, qualifying houses birth
+		w.birthDay = 0                                 // goal-4 M1d: the day's birth count starts fresh
+		events = append(events, w.dayTurnVillage()...) // goal-4 M1d: children grow, qualifying houses birth
 	}
 	// M6: the per-tick state hash goes into the save, so a replay can report
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
