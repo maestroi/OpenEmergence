@@ -153,6 +153,19 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   `have a child` outcome; Families' check is Births' subset). GOAL's population ≥25 stays with M1
   (G4M1.sh); the dead-end list is the next session's map, not a wall — the water-side fisher
   self-feed / hut / farm-plot / hauler space is unmeasured.
+- **M1d-pre is dropped as a standalone rung and M1d Births merges into M1** (2026-12-21, lead
+  ruling on the two disputed notes): the economy premise was ruled false three times (job-routing;
+  the rewritten feeds-itself-and-fills-storehouse leg; re-confirmed on the committed tree 86395b0
+  — `survivors: 16`, stock 0 vs ≥32), and every space DIRECTION named (water-side fisher
+  self-feed, hut 4-tick fish, farm plots, hauler) is since measured dead in wiki [[Village
+  world]] §ruled-out; the only remaining paths — engine constants (GOAL pins "Berries and crops
+  work as in goal 1"; changing them breaks the goal-1/2 goldens) and a food source outside GOAL —
+  are the workarounds QA already ruled. The economy is GOAL outcome 1 / ACCEPTANCE M1's
+  deliverable, so the M1 item now carries it, and M1d's run-level birth gate rides M1 (population
+  ≥25 from 20 requires the births; `TestBirths` stays green and pinned). The previous ruling's
+  "unmeasured" clause is superseded by those measurements. `checks/G4M1.sh` re-runs M1a's
+  `TestVillageWorld` gate by design (the yardstick gates the milestone end to end); no fix item
+  may strip it while the three `[ux]` items are open.
 
 ## The ladder
 
@@ -195,33 +208,20 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   /tmp/opencode/g4-m1c.log && jq -e '[.days[].buildings.house] | max >= 1'
   /tmp/opencode/g4-m1c.json >/dev/null && go test ./internal/sim -run TestBuildings -count=1 -v |
   grep -q '^--- PASS')
-- [ ] M1d-pre Economy: the village feeds itself and fills the storehouse — the stub economy ends
-  the seed-1 4320 run with nobody starved and the storehouse at ≥2 food per villager, the birth
-  rule's threshold (wiki [[Village world]]'s measured failure mode: the stock drains to 0 from
-  day 12). The job channel is landed and pinned (`TestJobsByNeed` green) and GOAL outcome 2's
-  job-for-need rule stays; the work is the routing the dead-ends never measured — a fisher
-  stationed beside water who eats its own catch (the ~3 fish/day cap came from ask-starved
-  eat-noops, not the rod), fishing huts (4-tick fish), farm plots (+8 tiles each), hauler
-  delivery. Read wiki [[Village world]] §ruled-out before re-treading a reverted variant (check:
-  go build -o /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks
-  4320 --metrics /tmp/opencode/g4-m1dpre.json > /tmp/opencode/g4-m1dpre.log 2>&1 && grep -Eq
-  'survivors: (2[0-9]|[3-9][0-9])' /tmp/opencode/g4-m1dpre.log && jq -e
-  '.days[-1].stock.food >= 2 * .days[-1].population' /tmp/opencode/g4-m1dpre.json >/dev/null)
-- [ ] M1d Births: the village has children — the GOAL birth rules (two adults each scoring the
-  other ≥50 sharing a house with a free bed, storehouse ≥2 food per villager, once per 3 game days
-  per house, cap 60) are landed and pinned by `TestBirths` (green); with the economy landed, the
-  stub's social turns (`Stub.planSteps` in `internal/llm/plan.go`) put two adults together often
-  enough that the relation scores in `internal/sim/relation.go` climb past 50, the rule fires, and
-  the seed-1 4320 run prints at least one `have a child` line with `births > 0` in the day rows
-  (check: go build -o /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1
-  --ticks 4320 --metrics /tmp/opencode/g4-m1d.json > /tmp/opencode/g4-m1d.log 2>&1 && grep -q "have
-  a child" /tmp/opencode/g4-m1d.log && jq -e '[.days[].births] | add > 0'
-  /tmp/opencode/g4-m1d.json >/dev/null && go test ./internal/sim -run TestBirths -count=1 -v |
-  grep -q '^--- PASS')
-- [ ] M1 Village sustains itself — completes M1 (the MVP): `openemergence run --seed 1 --ticks
-  4320 --metrics m.json` (stub, 30 game days) ends with nobody starved, ≥3 houses built, population
-  ≥25 from 20 and prints `survivors: N`; m.json reports per game day the population, births, deaths
-  with cause, storehouse stock, buildings and villagers per job (check: sh checks/G4M1.sh)
+- [ ] M1 Village sustains itself — completes M1 (the MVP) and carries the village economy (the
+  M1d-pre rung is dropped and M1d Births merged into it — see §Rulings): `openemergence run
+  --seed 1 --ticks 4320 --metrics m.json` (stub, 30 game days) ends with nobody starved, ≥3 houses
+  built, population ≥25 from 20 — births included, GOAL outcome 1 attributing the growth to this
+  run (`TestBirths` is green and pinned; the run-level `have a child` gate rides here, a subset of
+  population ≥25) — and prints `survivors: N`; m.json reports per game day the population, births,
+  deaths with cause, storehouse stock, buildings and villagers per job. The economy is the stub's
+  coordination inside the ask budget, not new sources: berries alone cap at ~80/day against ≈96/day
+  demand (wiki [[Village world]] §ruled-out — read it first: every DIRECTION-named space is
+  measured dead), so the run needs stationed fishers eating their own catch at throughput, the
+  farmer plant→harvest cycle and hauler delivery working together. Engine constants are off-limits
+  (GOAL: "Berries and crops work as in goal 1" — changing them breaks the goal-1/2 goldens) and no
+  food source outside GOAL's list; a stub variant without a new hypothesis against §ruled-out is
+  not progress (check: sh checks/G4M1.sh)
 - [ ] M2 Jobs shift with need: villagers name their job in the day plan (`woodcutter`, `quarrier`,
   `fisher`, `farmer`, `builder`, `hauler`, `none`), the model's user message carries the village
   state (stock, sites and their needs, population, sleeping-outside count, job counts), and the
