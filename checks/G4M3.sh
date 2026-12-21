@@ -4,8 +4,10 @@
 # app.js (tools/oe-mapshot) against a live /api/state extended to the goal-4
 # contract (PLAN: top-level village:{food,wood,stone,fish,population,births,
 # deaths,sleeping_outside,sites}, buildings[{kind,x,y,done}], per villager
-# job/is_child/home/family, and villagers[].say as the speech line — the
-# bubble trigger M3 wires): #village-panel reads `food 34 · wood 12 · stone 5
+# job/is_child/home/family, and the speech line as a talk entry in last[] with
+# a say — the page reads v.action==="talk" && v.last[-1].tick===s.tick and
+# draws v.last[-1].say, web/app.js speaking(); a top-level villagers[].say is
+# not the contract, PLAN §Rulings 2026-12-21): #village-panel reads `food 34 · wood 12 · stone 5
 # · fish 3` with population, births/deaths and open sites with progress; the
 # feed shows the GOAL's proposal/finished/birth/death lines; buildings draw
 # their atlas sprites (house, house_site, storehouse) and speech draws the
@@ -31,7 +33,8 @@ go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 cat >/tmp/opencode/g4-m3-assert.sh <<'SH'
 set -u
 curl -sf "$OE_PROBE_URL/api/state" > /tmp/opencode/g4-m3-state0.json || exit 1
-jq '.village = {food:34, wood:12, stone:5, fish:3,
+jq '.tick as $t
+  | .village = {food:34, wood:12, stone:5, fish:3,
                 population:(.villagers|length), births:2, deaths:1,
                 sleeping_outside:(.villagers|length),
                 sites:[{kind:"house", x:30, y:28, progress:50, need:"wood 5 stone 4"}]}
@@ -44,7 +47,10 @@ jq '.village = {food:34, wood:12, stone:5, fish:3,
       is_child:(.key==1),
       home:(if .key==0 then null else 0 end),
       family:(if .key==0 then ["Ana","Oskar"] else [] end),
-      say:(if .key==0 then "the river is quiet tonight" else null end)}]
+      action:(if .key==0 then "talk" else .action end),
+      last:(if .key==0 then [{tick:$t, action:"talk", target:"",
+                              say:"the river is quiet tonight", reason:""}]
+            else .last end)}]
   | .feed = ((.feed // []) + ["Mira proposes a house by the river — the Kiran family sleeps outside (model)",
                               "house finished",
                               "Ana and Oskar have a child: Lio",
