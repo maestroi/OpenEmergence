@@ -223,6 +223,23 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   bars (unlike strict G4M1.sh, whose legs are GOAL outcome 1's own criteria and stay red as the
   recorded gap). GOAL unedited: a human who wants the >5 leg must amend its facts (cap, stock world
   or a storehouse material chain). ACCEPTANCE M2 and the CHECKS.md prose corrected to match.
+- **G4M3.sh's bubble leg injects a `villagers[].say` field the real page does not read — a
+  check-side premise, ruled** (2026-12-21, lead review, on the measured red): `sh checks/G4M3.sh`
+  rc 1 `FAIL: missing building/site/bubble sprites` — the census carries every building/site/child
+  sprite (house/storehouse/fishing_hut/farm_plot/house_site/child 1 each) and the panel stock/births
+  /sites and feed legs all pass on the live serve leg, but no bubble draws: the page takes the
+  speech line from `v.last?.at(-1)?.say` gated on a talk entry (web/app.js:774 — the M3b fixture's
+  Mira carries `last:[{action:"talk",say:"Hello!"}]` with top-level `say:null`, and the QA-verified
+  M3b census holds bubble 1), while the script injects a top-level `say` on villager 0 and leaves
+  `last` untouched — its header's premise "villagers[].say as the bubble trigger M3 wires" is
+  contradicted by the product's real speech contract (PLAN's /api/state contract names no
+  per-villager `say` field; `last[]` is the feed shape). The target's own behaviour outranks the
+  check's wording: the M3 item stays the next rung with its check unchanged, and the session repairs
+  the injection in place — a talk+say entry in villager 0's `last`, the shape the page really reads
+  (the fixture's) — keeping every assertion (LESSONS: repair a broken check in place keeping its
+  intent, never relax). No product item for a top-level `say` field; no fix item (three `[ux]`
+  items are open, and an equivalent unchecked line — the M3 item, whose check is this script —
+  already exists).
 
 ## The ladder
 
