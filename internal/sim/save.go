@@ -125,17 +125,22 @@ type SaveVillager struct {
 	PlanSource string         `json:"planSource,omitempty"`
 	PlanSteps  []PlanStep     `json:"planSteps,omitempty"`
 	PlanIdx    int            `json:"planIdx"`
-	Job        string         `json:"job,omitempty"` // goal-4: the villager's job ("none" until one is named)
+	Job        string         `json:"job,omitempty"`  // goal-4: the villager's job ("none" until one is named)
+	Home       *int           `json:"home,omitempty"` // goal-4 M1c: the bed's building index (nil = sleeps outside; a pre-M1c document reads -1)
 	Recent     []SaveDecision `json:"recent"`
 }
 
 // SaveBuilding is one village building in the save document (GOAL
-// "Buildings").
+// "Buildings"; M1c: a site's remaining materials and banked work ride the
+// save so a resumed/replayed village keeps its construction state).
 type SaveBuilding struct {
-	Kind string `json:"kind"`
-	X    int    `json:"x"`
-	Y    int    `json:"y"`
-	Done bool   `json:"done"`
+	Kind      string `json:"kind"`
+	X         int    `json:"x"`
+	Y         int    `json:"y"`
+	Done      bool   `json:"done"`
+	WoodNeed  int    `json:"woodNeed,omitempty"`
+	StoneNeed int    `json:"stoneNeed,omitempty"`
+	Work      int    `json:"work,omitempty"`
 }
 
 // SaveDoc is the whole save file's shape. RNG records the seed the world's
@@ -183,7 +188,7 @@ func (w *World) Snapshot() SaveDoc {
 		Tiles:         append([]int(nil), w.tiles...),
 	}
 	for _, b := range w.buildings {
-		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done})
+		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work})
 	}
 	// goal-4 M1b: the resource overlays and the work in flight ride the save
 	// (GOAL "Conventions": everything new rides the save document).
@@ -211,6 +216,10 @@ func (w *World) Snapshot() SaveDoc {
 			Path:         append([][2]int(nil), v.path...),
 			GatherIntent: v.gatherIntent,
 			PlanIdx:      -1,
+		}
+		if v.Home >= 0 { // goal-4 M1c: the bed's building index
+			home := v.Home
+			sv.Home = &home
 		}
 		if v.plan != nil {
 			sv.PlanGoal = v.plan.Goal
@@ -328,7 +337,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		rockAt:   copyIntMap(doc.Rocks),
 	}
 	for _, b := range doc.Buildings {
-		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done})
+		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work})
 	}
 	if doc.ResourceScale > 0 {
 		w.resScale = doc.ResourceScale
@@ -371,6 +380,10 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,
+			Home:         -1, // a pre-M1c document reads "sleeps outside"
+		}
+		if sv.Home != nil {
+			v.Home = *sv.Home
 		}
 		if sv.PlanGoal != "" || len(sv.PlanSteps) > 0 {
 			v.plan = &Plan{Goal: sv.PlanGoal, Steps: sv.PlanSteps, Source: sv.PlanSource}

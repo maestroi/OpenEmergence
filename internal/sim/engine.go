@@ -103,7 +103,15 @@ func (w *World) Tick() []Event {
 		}
 		if v.Sleeping {
 			if v.Energy < 100 {
-				v.Energy += 3
+				// GOAL goal-4 "Buildings": a bed restores 4 energy a tick
+				// instead of 3 — the villager's own house bed when it has one.
+				rec := OutsideEnergyPerTick
+				if v.Home >= 0 && v.Home < len(w.buildings) {
+					if hb := w.buildings[v.Home]; hb.Kind == "house" && hb.Done {
+						rec = BedEnergyPerTick
+					}
+				}
+				v.Energy += rec
 				if v.Energy > 100 {
 					v.Energy = 100
 				}
@@ -121,6 +129,15 @@ func (w *World) Tick() []Event {
 			v.Dead = true
 			v.Action = "grave"
 			v.path = nil
+			// Goal-4 M1c (GOAL "Buildings"/"Storehouse"): a villager's carried
+			// materials go back to the village storehouse when they die — the
+			// shared stock does not lose what a carrier was hauling, so a site
+			// is never stranded by the death of its hauler.
+			w.village.Food += v.Carry
+			w.village.Wood += v.CarryWood
+			w.village.Stone += v.CarryStone
+			w.village.Fish += v.CarryFish
+			v.Carry, v.CarryWood, v.CarryStone, v.CarryFish = 0, 0, 0, 0
 			// M5 (GOAL outcome 6): a death stays listed — the record goes
 			// into /api/state's deaths[] (the panel's death list) and the
 			// feed says "Ana died: starved".
@@ -633,6 +650,7 @@ func (w *World) pushFeed(ev Event) {
 // wherever it came from.
 func (w *World) applyDecision(i int, d Decision, class string) ([]Event, bool) {
 	v := &w.villagers[i]
+	w.finishKind = "" // only this action's completion is reported below
 	applied := w.execute(i, d)
 	// M4c: a refused gather says why on the feed — "bush empty" is the
 	// failure outcome 4's comparison counts (GOAL.md: gathers that fail
@@ -640,6 +658,20 @@ func (w *World) applyDecision(i int, d Decision, class string) ([]Event, bool) {
 	reason := d.Reason
 	if !applied && d.Action == "gather" {
 		reason += w.gatherRefusal(i)
+	}
+	// Goal-4 M1c: a refused proposal says why (GOAL "Buildings": the refusal
+	// carries a reason; M6's feed gate reads it).
+	if !applied && d.Action == "propose" && w.proposeRefusal != "" {
+		if reason != "" {
+			reason += ", "
+		}
+		reason += w.proposeRefusal
+	}
+	// goal-4 M1c: a building that finished on this action carries the
+	// decision's own feed line as "<kind> finished" (GOAL "Buildings": the
+	// feed shows the house rise) — one event, one counted action.
+	if w.finishKind != "" {
+		reason = w.finishKind + " finished"
 	}
 	ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: reason, Source: d.Source}
 	w.feed = append(w.feed, ev)
@@ -894,24 +926,140 @@ func (w *World) execute(i int, d Decision) bool {
 		v.Sleeping = false
 		return true
 	case "take":
-		// GOAL goal-4 "Storehouse": take up to 10 food from an adjacent
-		// storehouse into the carry.
+		// GOAL goal-4 "Storehouse": take up to 10 from an adjacent
+		// storehouse — haul-first (M1c): what the village's open sites
+		// still need goes to the carrier before food, so the storehouse's
+		// materials reach the sites without new chop/quarry trips.
 		if !w.nextToStorehouse(v.Y*MapSize + v.X) {
 			v.Action = "idle"
 			return false
 		}
 		n := CarryCap - v.carryTotal()
-		if n > w.village.Food {
-			n = w.village.Food
-		}
 		if n <= 0 {
 			v.Action = "idle"
 			return false
 		}
-		w.village.Food -= n
-		v.Carry += n
+		needWood, needStone := 0, 0
+		for _, si := range w.openSites() {
+			needWood += w.buildings[si].WoodNeed
+			needStone += w.buildings[si].StoneNeed
+		}
+		tw := 0
+		if d := needWood - v.CarryWood; d > 0 {
+			tw = d
+			if tw > n {
+				tw = n
+			}
+			if tw > w.village.Wood {
+				tw = w.village.Wood
+			}
+		}
+		ts := 0
+		if d := needStone - v.CarryStone; d > 0 {
+			ts = d
+			if ts > n-tw {
+				ts = n - tw
+			}
+			if ts > w.village.Stone {
+				ts = w.village.Stone
+			}
+		}
+		tf := n - tw - ts
+		if tf > w.village.Food {
+			tf = w.village.Food
+		}
+		if tw+ts+tf <= 0 {
+			v.Action = "idle"
+			return false
+		}
+		w.village.Wood -= tw
+		w.village.Stone -= ts
+		w.village.Food -= tf
+		v.CarryWood += tw
+		v.CarryStone += ts
+		v.Carry += tf
 		v.Action = "take"
 		v.Sleeping = false
+		return true
+	case "propose":
+		// GOAL goal-4 "Buildings": propose (a building type and a tile)
+		// opens a construction site under the placement rules, and is
+		// refused with a reason when they do not hold (the feed carries
+		// the reason — w.proposeRefusal, applied by applyDecision).
+		kind, px, py, ok := parsePropose(d.Target)
+		w.proposeRefusal = ""
+		if !ok {
+			w.proposeRefusal = "unknown building kind"
+			v.Action = "idle"
+			return false
+		}
+		if r := w.proposeReason(kind, px, py); r != "" {
+			w.proposeRefusal = r
+			v.Action = "idle"
+			return false
+		}
+		spec := buildingSpecs[kind]
+		w.buildings = append(w.buildings, Building{Kind: kind, X: px, Y: py, WoodNeed: spec.wood, StoneNeed: spec.stone})
+		v.Action = "propose"
+		v.Sleeping = false
+		return true
+	case "deliver":
+		// GOAL goal-4 "Buildings": a builder delivers materials from what
+		// it carries to the site it stands next to.
+		si := w.siteAdjacentTo(v.Y*MapSize + v.X)
+		if si < 0 {
+			v.Action = "idle"
+			return false
+		}
+		b := &w.buildings[si]
+		mw, ms := b.WoodNeed, b.StoneNeed
+		if mw > v.CarryWood {
+			mw = v.CarryWood
+		}
+		if ms > v.CarryStone {
+			ms = v.CarryStone
+		}
+		if mw == 0 && ms == 0 {
+			v.Action = "idle"
+			return false // nothing carried that the site still needs
+		}
+		b.WoodNeed -= mw
+		b.StoneNeed -= ms
+		v.CarryWood -= mw
+		v.CarryStone -= ms
+		v.Action = "deliver"
+		v.Sleeping = false
+		return true
+	case "build":
+		// GOAL goal-4 "Buildings": once all materials are there, build
+		// adds 1 work a tick; the building is done when its work is
+		// complete — the house's beds go to the sleep-outside villagers
+		// and the farm plot adds its 8 field tiles.
+		si := w.siteAdjacentTo(v.Y*MapSize + v.X)
+		if si < 0 {
+			v.Action = "idle"
+			return false
+		}
+		b := &w.buildings[si]
+		if b.WoodNeed+b.StoneNeed > 0 {
+			v.Action = "idle"
+			return false // materials missing
+		}
+		b.Work++
+		v.Action = "build"
+		v.Sleeping = false
+		if b.Work >= buildingSpecs[b.Kind].work {
+			b.Done = true
+			// applyDecision carries this decision's feed line as "<kind>
+			// finished" (one event, one counted action — GOAL "Buildings").
+			w.finishKind = b.Kind
+			if b.Kind == "house" {
+				w.assignBeds(si)
+			}
+			if b.Kind == "farm_plot" {
+				w.addPlotTiles(si)
+			}
+		}
 		return true
 	case "move_to":
 		x, y, ok := parsePoint(d.Target)
@@ -1021,6 +1169,76 @@ func (w *World) view(i int) VillagerView {
 	nsX, nsY, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
 		return w.nextToStorehouse(y*MapSize + x)
 	})
+	nrX, nrY, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
+		return w.adjacentRock(y*MapSize+x) >= 0
+	})
+	// Goal-4 M1c (GOAL "Buildings"): the village's construction work the
+	// stub and the model see — the open sites, the nearest one's walkable
+	// tile and what it still needs, who sleeps outside, and the building
+	// the village most needs (a house while anyone sleeps outside) with the
+	// first tile it may open one on.
+	sites := w.openSites()
+	siteX, siteY, siteAdj, siteReady, siteNW, siteNS := -1, -1, false, false, 0, 0
+	if len(sites) > 0 {
+		best, bestSite := 1<<30, -1
+		for _, si := range sites {
+			b := w.buildings[si]
+			fw, fh, _ := BuildingSpan(b.Kind)
+			// the walkable tile beside the footprint nearest the villager
+			for dy := -1; dy <= fh; dy++ {
+				for dx := -1; dx <= fw; dx++ {
+					tx, ty := b.X+dx, b.Y+dy
+					if tx < 0 || ty < 0 || tx >= MapSize || ty >= MapSize || !w.passable(tx, ty) {
+						continue
+					}
+					onRing := (dx >= 0 && dx < fw && (dy == -1 || dy == fh)) || (dy >= 0 && dy < fh && (dx == -1 || dx == fw))
+					if !onRing {
+						continue
+					}
+					if d := abs(tx-v.X) + abs(ty-v.Y); d < best {
+						best, bestSite, siteX, siteY = d, si, tx, ty
+					}
+				}
+			}
+		}
+		siteAdj = w.siteAdjacentTo(v.Y*MapSize+v.X) >= 0
+		if bestSite >= 0 {
+			b := w.buildings[bestSite]
+			siteReady = b.WoodNeed+b.StoneNeed == 0
+			siteNW, siteNS = b.WoodNeed, b.StoneNeed
+		}
+	}
+	sleepingOutside, villagers := 0, 0
+	for i := range w.villagers {
+		if !w.villagers[i].Dead {
+			villagers++
+			if w.villagers[i].Home < 0 {
+				sleepingOutside++
+			}
+		}
+	}
+	buildKind := ""
+	buildX, buildY := -1, -1
+	// The stub proposes the next building only when the open sites no longer
+	// need materials — one site at a time, so the village's hands finish it
+	// (GOAL allows two; the engine caps them, the stub just does not split
+	// its labour). A farm plot comes first while the village has none and
+	// the wood covers it: its 8 field tiles lift the food that bounds every
+	// errand (GOAL outcome 1's village sustains itself); then the houses the
+	// sleeping-outside need.
+	sitesBusy := false
+	for _, si := range sites {
+		if b := w.buildings[si]; b.WoodNeed+b.StoneNeed > 0 {
+			sitesBusy = true
+			break
+		}
+	}
+	if sleepingOutside > 0 && !sitesBusy {
+		// The house comes first: the stock's 10 wood covers its wood need
+		// from day 0, so the site opens as soon as the stone stockpiles.
+		buildKind = "house"
+		buildX, buildY = w.firstBuildTile(buildKind)
+	}
 	return VillagerView{
 		Name: v.Name, Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 		Carry: v.Carry, Night: w.IsNight(), X: v.X, Y: v.Y,
@@ -1045,14 +1263,33 @@ func (w *World) view(i int) VillagerView {
 		NearestTreeY:       ntY,
 		NearestStorehouseX: nsX,
 		NearestStorehouseY: nsY,
-		Personality:        v.Personality,
-		Time:               w.clockString(w.tick),
-		TileUnder:          w.tileName(v.Y*MapSize + v.X),
-		AdjacentTiles:      adjTiles,
-		AdjacentName:       adjName,
-		Recent:             append([]RecentDecision(nil), v.recent...),
-		Memories:           w.modelMemories(i),
-		AdjacentRelations:  w.adjacentRelations(i),
+		// Goal-4 M1c (GOAL "Buildings"): the village's construction work.
+		OpenSites:         len(sites),
+		SiteAdjacent:      siteAdj,
+		SiteReady:         siteReady,
+		SiteNeedWood:      siteNW,
+		SiteNeedStone:     siteNS,
+		SiteX:             siteX,
+		SiteY:             siteY,
+		SleepingOutside:   sleepingOutside,
+		Villagers:         villagers,
+		BuildKind:         buildKind,
+		BuildX:            buildX,
+		BuildY:            buildY,
+		VillageFood:       w.village.Food,
+		VillageWood:       w.village.Wood,
+		VillageStone:      w.village.Stone,
+		NearestRockX:      nrX,
+		NearestRockY:      nrY,
+		Day:               w.tick / DayTicks,
+		Personality:       v.Personality,
+		Time:              w.clockString(w.tick),
+		TileUnder:         w.tileName(v.Y*MapSize + v.X),
+		AdjacentTiles:     adjTiles,
+		AdjacentName:      adjName,
+		Recent:            append([]RecentDecision(nil), v.recent...),
+		Memories:          w.modelMemories(i),
+		AdjacentRelations: w.adjacentRelations(i),
 		// M4c (GOAL.md "Relationships"/"Memory").
 		AdjacentFriendHunger: adjFriendHunger,
 		AdjacentEmptyBush:    adjEmptyBush,

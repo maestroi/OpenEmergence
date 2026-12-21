@@ -528,9 +528,27 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	st.Village.Population = pop
 	st.Village.Births = 0 // births land with M1d
 	st.Village.Deaths = len(w.Deaths())
-	st.Village.SleepingOutside = pop // no houses until M1c: everyone sleeps outside
+	sleepingOutside := 0
+	for _, v := range w.Villagers() {
+		if !v.Dead && v.Home < 0 {
+			sleepingOutside++
+		}
+	}
+	st.Village.SleepingOutside = sleepingOutside
 	for _, b := range w.Buildings() {
 		st.Buildings = append(st.Buildings, buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done})
+		if !b.Done { // goal-4 M1c: the open sites with their progress and need
+			_, _, work, _ := sim.BuildingSpec(b.Kind)
+			need := ""
+			if b.WoodNeed > 0 || b.StoneNeed > 0 {
+				need = fmt.Sprintf("wood %d, stone %d", b.WoodNeed, b.StoneNeed)
+			}
+			progress := b.Work * 100 / work
+			if b.WoodNeed > 0 || b.StoneNeed > 0 {
+				progress = 0 // the work waits for the materials
+			}
+			st.Village.Sites = append(st.Village.Sites, siteJSON{Kind: b.Kind, X: b.X, Y: b.Y, Progress: progress, Need: need})
+		}
 	}
 	for _, d := range w.Deaths() { // M5 (GOAL outcome 6): deaths stay listed
 		st.Deaths = append(st.Deaths, deathJSON{Name: d.Name, Tick: d.Tick, Cause: d.Cause})
@@ -576,8 +594,8 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Relations: relationsOf(w, i),
 			Plan:      plan,
 			Job:       v.Job,
-			IsChild:   false,      // children land with M1d/M5
-			Home:      nil,        // houses land with M1c
+			IsChild:   false, // children land with M1d/M5
+			Home:      homeOf(v.Home),
 			Family:    []string{}, // families land with M5
 		})
 	}
@@ -598,6 +616,16 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		st.Feed = append(st.Feed, fmt.Sprintf("%s: %s (%s)%s", e.Villager, e.Action, e.Reason, llm.SourceMark(e.Source, e.Reason)))
 	}
 	return st
+}
+
+// homeOf turns a villager's home index into the /api/state pointer (nil =
+// sleeps outside, goal-4 M1c).
+func homeOf(home int) *int {
+	if home < 0 {
+		return nil
+	}
+	h := home
+	return &h
 }
 
 // memoriesOf lists villager i's memories newest first (M4a: GOAL.md L9 —

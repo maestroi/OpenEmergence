@@ -77,11 +77,11 @@ func TestRunMetricsPerDayReport(t *testing.T) {
 	if len(doc.Days) != 3 {
 		t.Fatalf("want 3 day rows for 300 ticks, got %d", len(doc.Days))
 	}
-	// GOAL.md goal 4 M1b adds the village work (chop/quarry/fish/deposit/
-	// take): the metrics now carry exactly the fourteen (this was goal 2's
-	// nine until M1b, goal 1's eight before that).
+	// GOAL.md goal 4 M1c adds the village construction (propose/deliver/
+	// build): the metrics now carry exactly the seventeen (fourteen until
+	// M1c, nine until M1b, eight before that).
 	wantActions := []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give",
-		"chop", "quarry", "fish", "deposit", "take"}
+		"chop", "quarry", "fish", "deposit", "take", "propose", "deliver", "build"}
 	total := 0
 	for i, d := range doc.Days {
 		if d.Day != i {

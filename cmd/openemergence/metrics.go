@@ -17,6 +17,9 @@ type dayJSON struct {
 	Population int            `json:"population"`
 	Food       int            `json:"food"`
 	Actions    map[string]int `json:"actions"`
+	// Buildings counts the finished buildings per kind and the open sites at
+	// the day's end (goal-4 M1c, PLAN metrics contract).
+	Buildings map[string]int `json:"buildings"`
 }
 
 // writeMetrics serialises the terrain counts, the per-game-day rows, the
@@ -53,6 +56,7 @@ func writeMetrics(path string, stats []sim.DayStat, terrain map[string]int, sour
 	for _, s := range stats {
 		doc.Days = append(doc.Days, dayJSON{
 			Day: s.Day, Population: s.Population, Food: s.Food, Actions: s.Actions,
+			Buildings: s.Buildings,
 		})
 	}
 	b, err := json.MarshalIndent(doc, "", "  ")

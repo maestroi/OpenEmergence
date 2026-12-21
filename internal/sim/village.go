@@ -1,5 +1,10 @@
 package sim
 
+import (
+	"strconv"
+	"strings"
+)
+
 // Goal-4 village state (GOAL.md "How a person uses it" / "Storehouse" /
 // "Buildings"): the stock world starts with one finished storehouse beside
 // the farm field holding 20 food + 10 wood and no houses; villagers start
@@ -24,13 +29,72 @@ type Village struct {
 }
 
 // Building is one village building (GOAL "Buildings"): its kind (house,
-// storehouse, fishing_hut, farm_plot), the anchor tile of its 2×2 footprint
-// (a farm plot 4×2), and whether it is finished. Construction sites and the
-// materials/build work arrive with M1c.
+// storehouse, fishing_hut, farm_plot), the anchor tile of its footprint
+// (2×2; a farm plot 4×2), and whether it is finished. An unfinished building
+// is an open construction site: WoodNeed/StoneNeed are the materials still
+// to deliver and Work the build ticks banked (M1c).
 type Building struct {
-	Kind string
-	X, Y int
-	Done bool
+	Kind                string
+	X, Y                int
+	Done                bool
+	WoodNeed, StoneNeed int // materials a site still needs (0 on a finished building)
+	Work                int // work ticks banked on a site (GOAL: build adds 1 a tick)
+}
+
+// Goal-4 M1c building numbers (GOAL "Buildings" table and rules).
+const (
+	HouseBeds            = 4  // a house sleeps 4
+	BedEnergyPerTick     = 4  // a bed restores 4 energy a tick…
+	OutsideEnergyPerTick = 3  // …instead of 3 sleeping outside
+	SiteCap              = 2  // at most 2 sites are open at once
+	BuildStorehouseRange = 12 // a building's nearest tile is ≤12 tiles from a storehouse
+	PlotFieldTiles       = 8  // a farm plot adds 8 field tiles next to it
+)
+
+// buildingSpec is one building kind's cost and footprint.
+type buildingSpec struct{ wood, stone, work, fw, fh int }
+
+var buildingSpecs = map[string]buildingSpec{
+	"house":       {10, 4, 12, 2, 2},
+	"storehouse":  {15, 6, 20, 2, 2},
+	"fishing_hut": {8, 0, 10, 2, 2},
+	"farm_plot":   {4, 0, 6, 4, 2},
+}
+
+// BuildingSpec reports a kind's costs (wood, stone, work ticks); ok is false
+// for an unknown kind.
+func BuildingSpec(kind string) (wood, stone, work int, ok bool) {
+	s, ok := buildingSpecs[kind]
+	return s.wood, s.stone, s.work, ok
+}
+
+// BuildingSpan reports a kind's footprint in tiles; ok is false for an
+// unknown kind.
+func BuildingSpan(kind string) (w, h int, ok bool) {
+	s, ok := buildingSpecs[kind]
+	return s.fw, s.fh, ok
+}
+
+// parsePropose parses a propose decision's target "kind,x,y" (GOAL: a
+// proposal carries the building type, the tile and a reason).
+func parsePropose(s string) (string, int, int, bool) {
+	kind, rest, found := strings.Cut(s, ",")
+	if !found {
+		return "", 0, 0, false
+	}
+	xs, ys, found := strings.Cut(rest, ",")
+	if !found {
+		return "", 0, 0, false
+	}
+	x, err1 := strconv.Atoi(xs)
+	y, err2 := strconv.Atoi(ys)
+	if err1 != nil || err2 != nil {
+		return "", 0, 0, false
+	}
+	if _, ok := buildingSpecs[kind]; !ok {
+		return "", 0, 0, false
+	}
+	return kind, x, y, true
 }
 
 // VillageStock reports the storehouse stock (GOAL "Storehouse").
@@ -137,4 +201,193 @@ func (w *World) addStorehouse(x, y int) {
 	w.buildings = append(w.buildings, Building{Kind: "storehouse", X: x, Y: y, Done: true})
 	w.village.Food += StorehouseFood
 	w.village.Wood += StorehouseWood
+}
+
+// openSites lists the indices of the village's unfinished buildings — the
+// open construction sites (GOAL "Buildings": at most SiteCap at once).
+func (w *World) openSites() []int {
+	var out []int
+	for i, b := range w.buildings {
+		if !b.Done {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// siteAdjacentTo reports the index of the open site the villager on tile i
+// stands orthogonally next to, -1 when there is none (deliver and build work
+// from there).
+func (w *World) siteAdjacentTo(i int) int {
+	x, y := i%MapSize, i/MapSize
+	for bi, b := range w.buildings {
+		if b.Done {
+			continue
+		}
+		fw, fh, _ := BuildingSpan(b.Kind)
+		for _, d := range dirs {
+			nx, ny := x+d[0], y+d[1]
+			if nx >= b.X && nx < b.X+fw && ny >= b.Y && ny < b.Y+fh {
+				return bi
+			}
+		}
+	}
+	return -1
+}
+
+// clearFootprint reports whether the kind's footprint at (x,y) stands on
+// clear grass: every footprint tile grass, off the field, bush, rock and
+// stump, and the one-tile ring around it free of water, trees, bushes, rocks,
+// stumps and other buildings (GOAL "Buildings": not touching them; the field
+// is the one thing a building may touch).
+func (w *World) clearFootprint(kind string, x, y int) bool {
+	fw, fh, ok := BuildingSpan(kind)
+	if !ok {
+		return false
+	}
+	for dy := -1; dy <= fh; dy++ {
+		for dx := -1; dx <= fw; dx++ {
+			tx, ty := x+dx, y+dy
+			if tx < 0 || ty < 0 || tx >= MapSize || ty >= MapSize {
+				return false
+			}
+			i := ty*MapSize + tx
+			if w.tiles[i] != Grass || w.isBush(i) {
+				return false
+			}
+			if _, rock := w.rockAt[i]; rock {
+				return false
+			}
+			if w.isStump(i) {
+				return false
+			}
+			if dx >= 0 && dx < fw && dy >= 0 && dy < fh {
+				if w.isField(i) {
+					return false
+				}
+			}
+			for _, b := range w.buildings {
+				bw, bh, _ := BuildingSpan(b.Kind)
+				if tx >= b.X && tx < b.X+bw && ty >= b.Y && ty < b.Y+bh {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
+// buildDist is the smallest Manhattan distance between the kind's footprint
+// at (x,y) and any finished storehouse's footprint (GOAL "Buildings": the
+// nearest tile at most BuildStorehouseRange tiles from a storehouse).
+func (w *World) buildDist(kind string, x, y int) int {
+	fw, fh, ok := BuildingSpan(kind)
+	if !ok {
+		return 1 << 30
+	}
+	best := 1 << 30
+	for _, b := range w.buildings {
+		if b.Kind != "storehouse" || !b.Done {
+			continue
+		}
+		for dy := 0; dy < fh; dy++ {
+			for dx := 0; dx < fw; dx++ {
+				d := abs(x+dx-b.X) + abs(y+dy-b.Y)
+				if d < best {
+					best = d
+				}
+			}
+		}
+	}
+	return best
+}
+
+// proposeReason reports why a proposal for kind at (x,y) must be refused —
+// "" when it may open a site (GOAL "Buildings": the placement rules, each
+// with its reason).
+func (w *World) proposeReason(kind string, x, y int) string {
+	_, _, _, ok := BuildingSpec(kind)
+	if !ok {
+		return "unknown building kind"
+	}
+	if len(w.openSites()) >= SiteCap {
+		return "two sites are already open"
+	}
+	if !w.clearFootprint(kind, x, y) {
+		return "not on clear grass, touching water, trees, rock or a building"
+	}
+	if w.buildDist(kind, x, y) > BuildStorehouseRange {
+		return "far from the storehouse"
+	}
+	spec := buildingSpecs[kind]
+	if w.village.Wood < spec.wood || w.village.Stone < spec.stone {
+		return "the village lacks the materials"
+	}
+	return ""
+}
+
+// firstBuildTile returns the tile where kind may open a site closest to the
+// storehouse (row-major on ties), -1,-1 when none does — the village builds
+// at its centre, where the hauls are short (the stub's proposal target).
+func (w *World) firstBuildTile(kind string) (int, int) {
+	fw, fh, ok := BuildingSpan(kind)
+	if !ok {
+		return -1, -1
+	}
+	bestX, bestY, bestDist := -1, -1, 1<<30
+	for y := 0; y <= MapSize-fh; y++ {
+		for x := 0; x <= MapSize-fw; x++ {
+			if w.proposeReason(kind, x, y) != "" {
+				continue
+			}
+			if d := w.buildDist(kind, x, y); d < bestDist {
+				bestX, bestY, bestDist = x, y, d
+			}
+		}
+	}
+	return bestX, bestY
+}
+
+// assignBeds gives the finished building's beds to the villagers who sleep
+// outside, first by ID (GOAL "Buildings": families first arrives with M5's
+// families — no family exists yet, so the order is the spawn order).
+func (w *World) assignBeds(bi int) {
+	n := 0
+	for i := range w.villagers {
+		if n >= HouseBeds {
+			return
+		}
+		v := &w.villagers[i]
+		if !v.Dead && v.Home < 0 {
+			v.Home = bi
+			n++
+		}
+	}
+}
+
+// addPlotTiles adds the farm plot's 8 field tiles next to its footprint
+// (GOAL "Buildings" table: a farm plot gives 8 more field tiles), row-major
+// around the plot, grass tiles only.
+func (w *World) addPlotTiles(bi int) {
+	b := w.buildings[bi]
+	added := 0
+	for y := b.Y - 1; y <= b.Y+2 && added < PlotFieldTiles; y++ {
+		for x := b.X - 1; x <= b.X+4 && added < PlotFieldTiles; x++ {
+			// ring: orthogonally adjacent to the 4×2 footprint
+			inRow := y >= b.Y && y <= b.Y+1
+			inCol := x >= b.X && x <= b.X+3
+			if !((x == b.X-1 || x == b.X+4) && inRow) && !((y == b.Y-1 || y == b.Y+2) && inCol) {
+				continue
+			}
+			if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+				continue
+			}
+			i := y*MapSize + x
+			if w.tiles[i] != Grass || w.isField(i) || w.isBush(i) {
+				continue
+			}
+			w.field = append(w.field, FieldTile{X: x, Y: y})
+			added++
+		}
+	}
 }

@@ -44,6 +44,44 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 	switch {
 	case hungry && v.Carry > 0:
 		return []sim.PlanStep{{Action: "eat", Why: "hungry"}}, "eat and stock up food"
+	// M1c: a villager already carrying materials an open site still needs
+	// finishes the haul before foraging — self-preservation eats the food in
+	// hand first (the case above), but carried village materials are not
+	// abandoned for berries mid-build. This is the one haul that outranks
+	// hunger, and it is what lets a house rise in a village that is always
+	// short of food (GOAL "Buildings").
+	case v.OpenSites > 0 && ((v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0)):
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.SiteX, v.SiteY), Why: "hauling materials to the site"},
+			{Action: "deliver", Why: "delivering materials to the site"},
+		}, "deliver to the site"
+	// M1c: a site whose materials are all there is raised by whoever stands
+	// beside it and is fed enough to work — self-preservation eats first (the
+	// Hunger gate), and the house's beds (+4 energy, GOAL "Buildings") reward
+	// the village that raises its houses even while the pantry runs low.
+	case v.OpenSites > 0 && v.Hunger < 70 && v.SiteAdjacent && v.SiteReady:
+		return []sim.PlanStep{
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+		}, "raise the site"
+	// M1c: materials in hand go to the storehouse before the hunger forage —
+	// the stock is what the next site is built from, and a carrier unloads
+	// what it carries (GOAL "Buildings"). Self-preservation still eats first
+	// (the case above); this is the unload, not the work, so it never strands
+	// a carrier's stone in their hands while the village waits for it.
+	case (v.CarryWood > 0 || v.CarryStone > 0) && v.NearestStorehouseX >= 0 && !v.AdjacentStorehouse && v.OpenSites == 0:
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "stocking the storehouse"},
+			{Action: "deposit", Why: "stocking the storehouse"},
+		}, "stock the storehouse"
 	case hungry && v.AdjacentBush:
 		return []sim.PlanStep{
 			{Action: "gather", Why: "hungry, picking berries"},
@@ -68,6 +106,95 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		}, "rest"
 	case v.Carry >= 3 && v.AdjacentFriendHunger > 70:
 		return []sim.PlanStep{{Action: "give", Why: "sharing food with a hungry friend"}}, "share food with a friend"
+	// Goal-4 M1c (GOAL "Buildings"): the village's construction work first —
+	// a site's materials and build before the pantry and the field, so the
+	// village actually raises its houses.
+	case v.OpenSites > 0 && v.SiteAdjacent && v.SiteReady:
+		return []sim.PlanStep{
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+			{Action: "build", Why: "raising the site"},
+		}, "raise the site"
+	case v.OpenSites > 0 && v.SiteAdjacent && ((v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0)):
+		return []sim.PlanStep{{Action: "deliver", Why: "delivering materials to the site"}}, "deliver to the site"
+	// M1c: hauls only from a fed villager — a carrier who starts a walk at
+	// hunger 70+ abandons it to the first need-ask past 90, so the plan's
+	// own hunger rule eats first and the well-fed haul (GOAL: self-preservation
+	// above the village work).
+	case v.OpenSites > 0 && v.Hunger < 70 && v.SiteX >= 0 && (v.SiteReady || (v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0)):
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.SiteX, v.SiteY), Why: "hauling materials to the site"},
+			{Action: "deliver", Why: "delivering materials to the site"},
+		}, "deliver to the site"
+	// M1c: the site's materials are in the storehouse — take them (the
+	// engine's take is haul-first: site materials before food) and haul.
+	case v.OpenSites > 0 && v.Hunger < 70 && ((v.SiteNeedWood > 0 && v.CarryWood < v.SiteNeedWood) || (v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone)) && v.NearestStorehouseX >= 0 && !v.AdjacentStorehouse && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "taking materials for the site"},
+			{Action: "take", Why: "taking materials for the site"},
+		}, "deliver to the site"
+	// GOAL outcome 2's rule at work: when the storehouse holds less than 2
+	// game days of food for the village (< 8 here), the hungry walk to the
+	// shore — the village eats before it builds (fish are food, GOAL
+	// "Fish"); the well-fed keep stocking the houses' materials.
+	case v.VillageFood < 8 && v.Hunger >= 70 && v.NearestWaterX >= 0 && !v.OnField && v.Energy >= 20 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.NearestWaterX, v.NearestWaterY), Why: "the village is low on food"},
+			{Action: "fish", Why: "the village is low on food"},
+		}, "fish for the village"
+	case v.BuildKind != "" && v.BuildX >= 0 && buildReady(v):
+		return []sim.PlanStep{{Action: "propose", Target: fmt.Sprintf("%s,%d,%d", v.BuildKind, v.BuildX, v.BuildY), Why: "the family sleeps outside"}}, "propose a house"
+	// M1c: the materials the village is short of — stocked before the field
+	// (the village raises its houses first; the decision-time rules finish
+	// the work on the next ask). Stocking the storehouse comes first: a
+	// carrier deposits what a site does not want before quarrying more.
+	case (v.CarryWood > 0 || v.CarryStone > 0) && v.NearestStorehouseX >= 0 && !v.AdjacentStorehouse &&
+		(v.OpenSites == 0 || v.SiteNeedWood == 0 || v.CarryWood == 0) && (v.OpenSites == 0 || v.SiteNeedStone == 0 || v.CarryStone == 0):
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "stocking the storehouse"},
+			{Action: "deposit", Why: "stocking the storehouse"},
+		}, "stock the storehouse"
+	// M1c: the village is short of stone for its first house. Stocking waits
+	// out the first game days — the food panic, when every hand picks berries
+	// (the village eats before it builds, GOAL: self-preservation) — and then
+	// a fed villager walks to the rocks and quarries a full stone's worth
+	// (6 ticks of work) before carrying it to the storehouse. Only a village
+	// with hands to spare stocks at all: the errand pulls a forager away, so
+	// a small village (M4's 10) keeps every hand picking and eats first, while
+	// the stock world (20) and larger can spare one. The site's own needs take
+	// over once one is open.
+	case v.OpenSites == 0 && v.Day >= 3 && v.Villagers >= 15 && v.VillageFood >= 12 && v.Hunger < 70 && v.Carry == 0 && v.SleepingOutside > 0 && v.VillageStone < 4 && v.NearestRockX >= 0 && v.CarryStone == 0 && v.CarryWood == 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.NearestRockX, v.NearestRockY), Why: "stocking stone for the village"},
+			{Action: "quarry", Why: "stocking stone for the village"},
+			{Action: "quarry", Why: "stocking stone for the village"},
+			{Action: "quarry", Why: "stocking stone for the village"},
+			{Action: "quarry", Why: "stocking stone for the village"},
+			{Action: "quarry", Why: "stocking stone for the village"},
+			{Action: "quarry", Why: "stocking stone for the village"},
+			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "stocking stone for the village"},
+			{Action: "deposit", Why: "stocking stone for the village"},
+		}, "stock the storehouse"
+	case v.OpenSites > 0 && v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone && v.NearestRockX >= 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.NearestRockX, v.NearestRockY), Why: "the site needs stone"},
+			{Action: "quarry", Why: "the site needs stone"},
+		}, "deliver to the site"
+	case v.OpenSites > 0 && v.SiteNeedWood > 0 && v.CarryWood < v.SiteNeedWood && v.NearestTreeX >= 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.NearestTreeX, v.NearestTreeY), Why: "the site needs wood"},
+			{Action: "chop", Why: "the site needs wood"},
+		}, "deliver to the site"
+	// GOAL outcome 2's rule at work: when the storehouse holds less than 2
+	// game days of food for the village (< 8 here), the walk to the shore
+	// comes before the field — the village eats before it tends (fish are
+	// food, GOAL "Fish"); the materials above stock the houses first.
+	case v.VillageFood < 8 && v.NearestWaterX >= 0 && !v.OnField && v.Energy >= 20 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.NearestWaterX, v.NearestWaterY), Why: "the village is low on food"},
+			{Action: "fish", Why: "the village is low on food"},
+		}, "fish for the village"
 	case v.AdjacentBush && v.Carry < sim.CarryCap:
 		return []sim.PlanStep{{Action: "gather", Why: "stocking the pantry"}}, "stock up the pantry"
 	case v.Carry <= 2 && v.NearestBushX >= 0:
@@ -92,6 +219,17 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		return []sim.PlanStep{{Action: "talk", Why: "good company"}}, "visit a friend"
 	}
 	return []sim.PlanStep{s.patrolStep()}, "walk the field"
+}
+
+// buildReady reports whether the village stock covers the cost of the
+// building the stub would propose next. The engine's propose refuses a site
+// the stock cannot pay for (GOAL "Buildings": "the village lacks the
+// materials"), so the stub proposes only when the materials are there — and
+// stocks the rest (the cases above) before that, instead of burning asks on
+// a refusal.
+func buildReady(v sim.VillagerView) bool {
+	wood, stone, _, ok := sim.BuildingSpec(v.BuildKind)
+	return ok && v.VillageWood >= wood && v.VillageStone >= stone
 }
 
 // nextPad is the follow-up decide would apply after the steps so far: stock

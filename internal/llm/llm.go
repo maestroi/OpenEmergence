@@ -121,11 +121,56 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	// and a fed villager with light hands next to the water fishes it (fish
 	// are food, GOAL "Fish"). The day plan (plan.go) walks to the shore and
 	// the storehouse; a decision only acts on what is next to the villager.
+	if v.AdjacentStorehouse && v.OpenSites > 0 && ((v.SiteNeedWood > 0 && v.CarryWood < v.SiteNeedWood) || (v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone)) {
+		return sim.Decision{Action: "take", Reason: "taking materials for the site"}
+	}
 	if v.AdjacentStorehouse && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish > 0 {
 		return sim.Decision{Action: "deposit", Reason: "delivering to the storehouse"}
 	}
 	if !v.OnField && !v.Night && v.Energy >= 20 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish+2 <= sim.CarryCap && v.NearWater {
 		return sim.Decision{Action: "fish", Reason: "fishing by the river"}
+	}
+	// Goal-4 M1c (GOAL "Buildings"): the village work — haul materials to an
+	// open site, build a site whose materials are all there, and propose the
+	// house while the village sleeps outside and holds the materials. The
+	// engine re-checks every rule (a proposal is refused with a reason when
+	// the placement rules do not hold).
+	if v.OpenSites > 0 {
+		if v.SiteAdjacent {
+			if v.SiteReady {
+				return sim.Decision{Action: "build", Reason: "raising the site"}
+			}
+			if (v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0) {
+				return sim.Decision{Action: "deliver", Reason: "delivering materials to the site"}
+			}
+		}
+		if v.SiteX >= 0 && (v.SiteReady || (v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0)) {
+			return sim.Decision{
+				Action: "move_to",
+				Target: fmt.Sprintf("%d,%d", v.SiteX, v.SiteY),
+				Reason: "hauling materials to the site",
+			}
+		}
+	}
+	if v.BuildKind != "" && v.BuildX >= 0 && buildReady(v) {
+		return sim.Decision{
+			Action: "propose",
+			Target: fmt.Sprintf("%s,%d,%d", v.BuildKind, v.BuildX, v.BuildY),
+			Reason: "the family sleeps outside",
+		}
+	}
+	// M1c: cut and quarry while the village needs the materials — stone for
+	// the proposal gate before any site (only a village with hands to spare
+	// stocks at all, GOAL: the village eats before it builds), the site's own
+	// needs after one.
+	room := v.Carry+v.CarryWood+v.CarryStone+v.CarryFish+1 <= sim.CarryCap
+	if !v.OnField && v.Energy >= 20 && room {
+		if v.AdjacentRock && ((v.OpenSites == 0 && v.Villagers >= 15 && v.VillageStone < 4) || v.SiteNeedStone > 0) {
+			return sim.Decision{Action: "quarry", Reason: "the village needs stone"}
+		}
+		if v.OpenSites > 0 && v.SiteNeedWood > 0 && v.AdjacentTree {
+			return sim.Decision{Action: "chop", Reason: "the site needs wood"}
+		}
 	}
 	// A meeting (GOAL "When the model is asked": next to a friend, a rival
 	// or an unmet villager — a decision: talk, give or carry on): talk to
