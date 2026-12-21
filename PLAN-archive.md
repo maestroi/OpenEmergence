@@ -30,3 +30,15 @@
   updates land together so the whole yardstick surface is green at HEAD with the atlas committed
   (check: ./verify.sh && for c in M1 M2 M3 M4 M5 M6 M7 M8 G3M1 G3M2 G3M3 G3M4 G3M5 G3M6 G3M7
   G3M8; do sh checks/$c.sh || exit 1; done)
+
+## The ladder
+
+- [x] [checks] The yardstick before the work: write `checks/G4M1.sh`…`checks/G4M8.sh`, one small
+  script per goal-4 ACCEPTANCE milestone, each encoding that milestone's acceptance headlessly
+  (fake OpenAI-compatible servers — never a real model; `tools/oe-probe` and `tools/oe-mapshot` for
+  page jobs; no human action; artifacts under `/tmp/opencode`; reports to
+  `$(git rev-parse --git-dir)/openloop-evidence/G4M<m>.txt`); all 8 are red on the current tree
+  (goal 4's features do not exist yet) — record the seen failures in NOTES.md; document them in
+  CHECKS.md beside goal 3's yardsticks, which stay green (GOAL outcome 6); goal 3's checks and
+  ci.yml's gates are untouched; nothing tests PLAN.md or the loop's own files (check: for i in 1 2
+  3 4 5 6 7 8; do test -f checks/G4M$i.sh && sh -n checks/G4M$i.sh || exit 1; done)

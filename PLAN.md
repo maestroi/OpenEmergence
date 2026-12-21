@@ -147,15 +147,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [x] [checks] The yardstick before the work: write `checks/G4M1.sh`…`checks/G4M8.sh`, one small
-  script per goal-4 ACCEPTANCE milestone, each encoding that milestone's acceptance headlessly
-  (fake OpenAI-compatible servers — never a real model; `tools/oe-probe` and `tools/oe-mapshot` for
-  page jobs; no human action; artifacts under `/tmp/opencode`; reports to
-  `$(git rev-parse --git-dir)/openloop-evidence/G4M<m>.txt`); all 8 are red on the current tree
-  (goal 4's features do not exist yet) — record the seen failures in NOTES.md; document them in
-  CHECKS.md beside goal 3's yardsticks, which stay green (GOAL outcome 6); goal 3's checks and
-  ci.yml's gates are untouched; nothing tests PLAN.md or the loop's own files (check: for i in 1 2
-  3 4 5 6 7 8; do test -f checks/G4M$i.sh && sh -n checks/G4M$i.sh || exit 1; done)
 - [x] M1a-i Walking skeleton, sim leg — the stock world starts with 20 villagers and one
   storehouse beside the field holding 20 food + 10 wood, no houses (`NewWorld` setup via
   `placeStorehouse` in `internal/sim/village.go`), pinned by `TestVillageWorld` in
