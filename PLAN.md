@@ -184,7 +184,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   CHECKS.md beside goal 3's yardsticks, which stay green (GOAL outcome 6); goal 3's checks and
   ci.yml's gates are untouched; nothing tests PLAN.md or the loop's own files (check: for i in 1 2
   3 4 5 6 7 8; do test -f checks/G4M$i.sh && sh -n checks/G4M$i.sh || exit 1; done)
-- [ ] M1a-i Walking skeleton, sim leg — the stock world starts with 20 villagers and one
+- [x] M1a-i Walking skeleton, sim leg — the stock world starts with 20 villagers and one
   storehouse beside the field holding 20 food + 10 wood, no houses (`NewWorld` setup via
   `placeStorehouse` in `internal/sim/village.go`), pinned by `TestVillageWorld` in
   `internal/sim/village_test.go` (check: go test ./internal/sim -run TestVillageWorld -count=1)
