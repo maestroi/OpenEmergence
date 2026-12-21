@@ -240,6 +240,20 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   intent, never relax). No product item for a top-level `say` field; no fix item (three `[ux]`
   items are open, and an equivalent unchecked line — the M3 item, whose check is this script —
   already exists).
+- **M4's item check was weak and its record unbalanced; strengthened inline in the M4 item, no
+  separate rung** (2026-12-21, lead review): the recorded M4 check's leg 1
+  (`.texts["villager-list"] != null`) passes on an empty or missing list (jq `!= null` is true
+  for `""` and the shim omits empty ids), leg 2 asserted only a non-empty `#sel` — never that
+  the `vrow-2` click selects villager 2 — and the record carried a stray `)` at the end (the
+  M3a record-typo class that stalled two loop attempts). The M4 item's `(check: ...)` now
+  asserts, against the real `web/app.js` through oe-mapshot and the fixture's own villagers:
+  all 20 villager names present in `#villager-list` plus a job word and a bar glyph
+  (`█░`+value, the `needBar` surface), and the phone leg's `vrow-2` click selects villager id 2's
+  name in `#sel` beside the `#tabs` Villagers tab — both legs dry-run red on the pre-M4 tree
+  (rc 1 / rc 4), so they are not vacuous. The strengthening rides the unchecked M4 item: a
+  separate rung above it would only add a test that fails until M4's own deliverable lands
+  (merge authority). CHECKS.md weak-check note 4 records it; the fixture follows the M3a/M3b
+  pattern (real seed-1 capture, test data — no golden re-recorded).
 
 ## The ladder
 
@@ -296,10 +310,15 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [ ] M4 Villager list rows: every villager one row — name, job, current action, small hunger /
   energy / health bars — with row ids `vrow-<villagerId>`; clicking a row selects that villager
   exactly like a map tap; desktop always visible, phone a tab under the map in `#tabs` beside the
-  feed — proved headlessly at desktop and 390×844 widths, including the row click (check: node
-  tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json | jq -e '.texts["villager-list"] !=
-  null' && node tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json --width 390 --height 844
-  --click vrow-2 | jq -e '(.texts["tabs"] | test("Villagers")) and (.texts["sel"] | test(".")))'
+  feed — proved headlessly at desktop and 390×844 widths, including the row click, against the
+  real `web/app.js` and the fixture `checks/fixtures/g4-m4.json` (a real seed-1 `/api/state`
+  capture per the M3a/M3b pattern — test data, not a golden of this build's output). The check
+  is the 2026-12-21 strengthening (§Rulings): the old leg 1 `.texts["villager-list"] != null`
+  passed on an empty list, leg 2 never pinned which villager the click selects, and the record
+  carried a stray `)` (the M3a record-typo class); the strengthened legs were dry-run red on the
+  pre-M4 tree (leg 1 `false` rc 1, leg 2 `no #vrow-2 click handler` rc 4) (check: node
+  tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json | jq -e --rawfile fx
+  checks/fixtures/g4-m4.json '(.texts["villager-list"]) as $l | ($fx | fromjson | [.villagers[].name]) as $names | ($names | length == 20) and (all($names[]; . as $n | ($l // "") | contains($n))) and (($l // "") | test("none|woodcutter|quarrier|fisher|farmer|builder|hauler")) and (($l // "") | test("[0-9█░]"))' && node tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json --width 390 --height 844 --click vrow-2 | jq -e --rawfile fx checks/fixtures/g4-m4.json '(.texts["tabs"] // "" | test("Villagers")) and (($fx | fromjson | .villagers[] | select(.id == 2) | .name) as $n | ((.texts["sel"]) // "" | test($n)))')
 - [ ] M5 Children are born: the visible lifecycle on top of M1d — child sprites on the map and in
   the list, a child eats and never works and becomes an adult with a job after 4 game days, new
   house beds go to sleep-outside villagers families first and the rest `sleeps outside`, the 60
