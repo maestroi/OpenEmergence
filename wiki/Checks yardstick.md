@@ -127,4 +127,6 @@
   their missing feature (FAIL lines in NOTES.md 2026-12-21); goal 2's and
   goal-3's checks and ci.yml untouched. CHECKS.md documents them as prose
   (red yardsticks are not gate bullets until they close).
-- Related: [[Walking skeleton]], [[Serve probe]].
+- Related: [[Walking skeleton]], [[Serve probe]], [[Village world]] (the
+  goal-4 M1a alignment: yardsticks that measured at 10 villagers now pass
+  `--villagers 10` explicitly, ruling in NOTES.md 2026-12-21).

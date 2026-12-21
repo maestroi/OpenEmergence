@@ -2,7 +2,7 @@
 
 Goal-4 M1a "walking skeleton" (2026-12-21): the stock world becomes a village
 world. Related: [[Checks yardstick]], [[Terrain generation]], [[Spawn night sleep]],
-[[Save and load]], [[Load-test knobs]].
+[[Save and load]], [[Load-test knobs]], [[Walking skeleton]] (goal-2's thinnest path).
 
 ## The stock world (GOAL.md "How a person uses it")
 
