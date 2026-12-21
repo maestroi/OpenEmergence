@@ -220,3 +220,25 @@ measured barriers, both consequences of the Malthusian trap above.
   GOAL's list (fish is eaten by its fisher and is not `Food`; crops need the
   labour; berries are regrow-capped). So `population >= 25` is unreachable with
   the engine constants GOAL pins ("Berries and crops work as in goal 1").
+
+## The dedicated-farmer cycle, measured (2026-12-21, this session)
+- **ruled out** (our build, throwaway probes, reverted): the last food space
+  §ruled-out did not name — farmers that never forage, eat their crop in hand
+  or a routine meal at the storehouse (beside the field), tend the field
+  (plant/harvest/walk) and bank the harvest; scarce-band split %6→%8 (~2.5
+  farmers), Villagers≥15 gate protecting the 10-villager goldens.
+  `survivors: 15` (5 dead), harvest 7, food 0 — **worse than the 16 baseline**:
+  the 20-food storehouse buffer cannot feed ≥2 farmers against the ~1.7/day
+  routine drain (farmers die within 5 days), and the crop surplus (+1.6–6/day)
+  cannot lift `village.Food` to the birth gate's 2×pop. A well-fed farmer
+  oscillates field↔storehouse unless the storehouse walk is `hungry`-gated
+  (measured, fixed — still 15).
+- **verified** (constants re-read, not trusted): the ceiling is arithmetic —
+  demand 4.8×pop food/day (Hunger +1/tick ÷ EatRelief 30), supply 80 berries
+  (20×1/36 ticks; refused gathers do not count, so the late-game gather 96–106
+  is initial-stock drain) + 16 crops (16 tiles × 2 / 288; **no natural rain** —
+  rainUntil is the god power only) → (80+16)/4.8 ≈ 20 = the stock population;
+  fish surplus is wasted (routine eating and the birth gate read `village.Food`
+  only); farm plots land at exactly break-even at pop 25 with zero margin
+  (children eat, never work) on the dead bootstrap. No product passes
+  G4M1.sh with the constants GOAL pins ("Berries and crops work as in goal 1").
