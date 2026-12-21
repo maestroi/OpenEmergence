@@ -187,6 +187,42 @@ world. Related: [[Checks yardstick]], [[Terrain generation]], [[Spawn night slee
   The check needs engine-constant changes (goal-1 goldens) or a food source
   outside GOAL's resource list — both workarounds the QA judge already ruled.
 
+## The M2 jobs-shift check, measured (2026-12-21, this session)
+
+`checks/G4M2.sh` (M2, GOAL outcome 2) gates on the seed-1 4320 stub run: every
+job held by someone on some day, and a plentiful day (`stock.food/population >
+5`) whose fisher+farmer average is below the scarce days' (`< 2`). The
+plentiful-day leg rides the **same ceiling that ruled M1's outcome-1 thresholds
+unreachable** — see §ruled-out above: the storehouse cannot be filled to 5 food
+per villager. **verified** (our build, this session): with one storehouse the
+capacity is 100 items total (`villageCapacity = n × StorehouseCap`,
+`villageFree` over Food+Wood+Stone+Fish), so `food/pop > 5` needs food > 5·pop;
+at the M1 ratchet floor (survivors ≥ 16, the same deterministic run) that is
+food ≥ 81, and at pop 20 food > 100 is impossible (cap 100 → 100/20 = 5.0, not
+> 5). Food accumulation is deposit-limited and equilibrates far below 81:
+measurements on the stock world — baseline peak 24; a farmer tending-day that
+banks the harvest (harvest→plant→walk→deposit, `roleSteps`) lifted the peak to
+**50** (best) but the house chain (materials day 18, required by the M1 ratchet
+and `TestHouseFinishesByDay20InStockRun`) crashes it to ~19 and the tending-day
+regressed the house-past-day-20 guard (a well-fed village has fewer
+hunger-driven build hands); bank-before-eat (farmer deposits carry then eats
+from the storehouse) starved the depositors (survivors 14-15 — the storehouse
+they fill is eaten by the whole village, the §ruled-out revolving door); two
+sixths on the field starved the village (survivors 15, peak 33 — the berries
+are the daily food). Every lever lands ≤ 50 < 81. **ruled out** (wiki §ruled-out
+above, re-confirmed): the levers that would lift food past the cap — a second
+storehouse (cap 200) and farm plots (+8 field tiles) — need proactive material
+stockpiling, which the engine gates behind open sites (chop only when a site
+needs wood; quarry only to stone < 4), a chicken-and-egg the §ruled-out farm
+plot entry already measured. **theory**: the check's plentiful-day leg is
+unreachable within GOAL's pinned constants for the same reason as M1's — the
+village is break-even by construction and cannot bank a 5-per-villager surplus;
+it needs a GOAL amendment (constants or stock world) like M1, or a yardstick
+rewrite the lead rules. The all-six-jobs leg is reachable in isolation (the
+plentiful band can name all four material roles — quarrier added — and fish
+could fire it below food 81), but the check's jq requires the plentiful day, so
+the script fails on it regardless.
+
 ## The M1 birth gate, measured (2026-12-21, this session)
 
 The M1 check's `population >= 25` needs births; births are blocked by two
