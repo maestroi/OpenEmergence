@@ -265,6 +265,7 @@ type World struct {
 	planLog       []SavePlan     // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
 	godLog        []SaveGod      // every god action with its tick (GOAL.md L32)
 	hashes        []uint64       // StateHash after each tick (M6 replay diffs)
+	states        []uint64       // the raw StateHash per tick (M6: a windowed replay re-pins every tick's digest, not just the last)
 	dayStats      []DayStat      // completed game days, in order
 	dayActions    map[string]int // actions decided in the current day
 	relations     [][]int        // M4b: relations[i][j] is i's one-sided score of j, −100..100 from 0
