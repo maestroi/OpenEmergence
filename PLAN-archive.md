@@ -76,3 +76,17 @@
   (chop|quarry|fish|deposit)" /tmp/opencode/g4-m1b.log && jq -e '[.days[].actions] | (map(.fish//0)
   | add) > 0 and (map(.deposit//0) | add) > 0' /tmp/opencode/g4-m1b.json >/dev/null && go test
   ./internal/sim -run TestVillageResources -count=1 -v | grep -q '^--- PASS')
+
+## The ladder
+
+- [x] M1c Buildings: `propose` opens a site under the placement rules (grass, not touching
+  water/trees/rock/buildings, ≤12 tiles from a storehouse, ≤2 open sites) or is refused with a
+  reason; builders `deliver` materials and `build` 1 work/tick; the four buildings with GOAL's
+  costs and effects (beds to sleep-outside villagers, families first; storehouse +100; hut fishing
+  radius; farm plot 8 more field tiles) — costs, rules and the site cap pinned by `TestBuildings`;
+  a stub run proposes, completes a house and prints `house finished` in the feed (check: go build -o
+  /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks 2880
+  --metrics /tmp/opencode/g4-m1c.json > /tmp/opencode/g4-m1c.log 2>&1 && grep -q "finished"
+  /tmp/opencode/g4-m1c.log && jq -e '[.days[].buildings.house] | max >= 1'
+  /tmp/opencode/g4-m1c.json >/dev/null && go test ./internal/sim -run TestBuildings -count=1 -v |
+  grep -q '^--- PASS')
