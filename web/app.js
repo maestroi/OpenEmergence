@@ -262,8 +262,8 @@ const RAIN_COLOR = '#85c1e9', RAIN_DROPS = 96;
 const MAP_PX = N * TILE;
 const views = new Map();
 let overlay;
-let state, mapG, groundG, villagersL, rainG, night, fieldL;
-let landscape, harvest;
+let state, mapG, groundG, villagersL, rainG, night, fieldL, buildL;
+let landscape, harvest, buildingsKey;
 const ripples = [];
 // The viewport is in CSS pixels. The camera focus stays in world pixels
 // across drawer changes and resizes, even when an axis is temporarily clamped.
@@ -502,11 +502,59 @@ function terrain(s) {
   }
 }
 
+// goal-4 M3b (GOAL "How a person uses it"): buildings draw with their atlas
+// sprites (`house`, `storehouse`, `fishing_hut`, `farm_plot`) and their name;
+// an open site draws the matching `_site` sprite with a progress bar.
+const BUILDING_NAMES = {
+  house: 'house', storehouse: 'storehouse',
+  fishing_hut: 'fishing hut', farm_plot: 'farm plot',
+};
+function buildings(s) {
+  if (!buildL) return;
+  const sites = s.village?.sites || [];
+  const key = JSON.stringify([s.buildings, sites]);
+  if (key === buildingsKey) return;
+  buildingsKey = key;
+  buildL.removeChildren().forEach(o => o.destroy());
+  for (const b of s.buildings || []) {
+    if (!b.done) continue;
+    const sprite = art.sprite(b.kind);
+    sprite.label = b.kind;
+    const {width: w, height: h} = sprite.texture.frame;
+    sprite.anchor.set(.5, 1); // bottom-centre of the footprint
+    sprite.x = b.x * TILE + w / 2;
+    sprite.y = (b.y + h / TILE) * TILE;
+    buildL.addChild(sprite);
+    const name = new PIXI.Text({text: BUILDING_NAMES[b.kind] || b.kind,
+      style: {fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 12, fill: '#fff6ce'}});
+    name.anchor.set(.5, 1);
+    name.x = sprite.x;
+    name.y = sprite.y - h - 2;
+    buildL.addChild(name);
+  }
+  for (const site of sites) {
+    const sprite = art.sprite(site.kind + '_site');
+    sprite.label = site.kind + '_site';
+    const {width: w, height: h} = sprite.texture.frame;
+    sprite.anchor.set(.5, 1);
+    sprite.x = site.x * TILE + w / 2;
+    sprite.y = (site.y + h / TILE) * TILE;
+    buildL.addChild(sprite);
+    const bar = new PIXI.Graphics(); // progress bar over the site
+    const bw = w - 4, bx = sprite.x - bw / 2, by = sprite.y - h - 5;
+    const done = Math.max(0, Math.min(100, site.progress || 0)) / 100;
+    bar.rect(bx, by, bw, 3).fill(0x162431);
+    bar.rect(bx, by, bw * done, 3).fill(0xffe468);
+    buildL.addChild(bar);
+  }
+}
+
 function drawMap(s) {
   if (!mapG) return;
   const hour = parseInt(s.time,10);
   byId('time').className = hour>=22 || hour<6 ? 'night' : '';
   night.alpha = hour>=22 || hour<6 ? .56 : hour===21 || hour===6 ? .21 : 0;
+  buildings(s);
   const key = JSON.stringify([s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at)]);
   if (key !== landscape) {
     landscape = key;
@@ -557,7 +605,19 @@ function villagerSprite(v) {
   const shadow = new PIXI.Graphics();
   shadow.ellipse(0,-1,7,2).fill({color:0x303443,alpha:.35});
   c.addChild(shadow);
-  const body = place(c,p,base+p.down,0,0,'villager');
+  // goal-4 M3b (GOAL): children draw the atlas `child_*` sprites.
+  const child = !!v.is_child;
+  const childTex = child ? Object.fromEntries(['up','down','left','right']
+    .map(dir => [dir, art.sprite('child_' + dir + '_idle').texture])) : null;
+  const body = child
+    ? (() => {
+        const sprite = art.sprite('child_down_idle');
+        sprite.label = 'child';
+        sprite.anchor.set(.5, 1);
+        c.addChild(sprite);
+        return sprite;
+      })()
+    : place(c,p,base+p.down,0,0,'villager');
   // HUD lives above scenery and night tint. Its local units are CSS pixels.
   const badge = new PIXI.Container();
   overlay.addChild(badge);
@@ -586,7 +646,7 @@ function villagerSprite(v) {
   });
   c.addEventListener('pointerover', () => { c.hovered = true; });
   c.addEventListener('pointerout', () => { c.hovered = false; });
-  return {c,body,name,base,badge,pill,marker,icon,labelWidth,direction:p.down};
+  return {c,body,name,base,badge,pill,marker,icon,labelWidth,direction:p.down,child,childTex};
 }
 
 // Villagers glide between tiles: each poll sets a new target and the frame
@@ -648,7 +708,7 @@ function arrangeVillagers(s) {
 
 // Lay out the selected name first, group counts next, then hovered names and action
 // symbols. Crowded symbols yield to names and faces.
-function badges(s) {
+function badges(s, now) {
   const occupied = [];
   const visible = [];
   for (const v of s.villagers) {
@@ -707,6 +767,30 @@ function badges(s) {
     icon.x = priority ? -labelWidth/2 : 0;
     icon.y = priority ? -2 : 0;
     icon.texture = art.actions.frames[action];
+    // goal-4 M3b (GOAL): a talking villager's line shows over its head for
+    // 3 s in the atlas `bubble`.
+    if (talking) {
+      view.speakUntil = now + 3000;
+      const say = v.last?.at(-1)?.say || '';
+      if (!view.bubble) {
+        view.bubble = art.sprite('bubble');
+        view.bubble.label = 'bubble';
+        view.bubble.anchor.set(.5, 1);
+        view.bubble.x = priority ? gap/2 : 0;
+        view.bubble.y = -30;
+        badge.addChild(view.bubble);
+        view.say = new PIXI.Text({text: say,
+          style: {fontFamily: 'sans-serif', fontSize: 11, fill: '#162431'}});
+        view.say.anchor.set(.5, 1);
+        view.say.x = priority ? gap/2 : 0;
+        view.say.y = -54;
+        badge.addChild(view.say);
+      }
+      if (view.say.text !== say) view.say.text = say;
+    }
+    if (view.bubble) {
+      view.bubble.visible = view.say.visible = view.speakUntil > now;
+    }
   }
 }
 
@@ -769,14 +853,18 @@ function frame(now) {
       const walking = k<1 && (dx || dy);
       const frames = walking ? p.walk : p.idle;
       const phase = walking ? k*frames.length : now/650+v.id*.37;
-      view.body.texture = p.frames[view.base+view.direction+frames[Math.floor(phase)%frames.length]];
+      if (view.child) {
+        view.body.texture = view.childTex[view.direction] || view.childTex.down;
+      } else {
+        view.body.texture = p.frames[view.base+view.direction+frames[Math.floor(phase)%frames.length]];
+      }
       if (following && selected===v.id) {
         centerX = view.c.x;
         centerY = view.c.y-TILE/2;
         positionCamera();
       }
     });
-    badges(state);
+    badges(state, now);
     const waves = art.details.waves;
     ripples.forEach((sprite,i) => {
       sprite.texture = art.details.frames[waves[Math.floor(now/580+i)%waves.length]];
@@ -836,6 +924,7 @@ app.init({
   background: '#10282b', antialias: false,
 })
   .then(loadArt)
+  .then(() => art.ready) // goal-4 M3b: the atlas (web/art.js) must be up before buildings draw
   .then(() => {
     mapG = new PIXI.Container();
     fieldL = new PIXI.Container();
@@ -853,9 +942,11 @@ app.init({
     groundG.endFill();
     groundG.eventMode = 'static';
     groundG.addEventListener('pointertap', () => select(null));
+    buildL = new PIXI.Container(); // goal-4 M3b: atlas buildings and sites
     app.stage.addChild(mapG);
     app.stage.addChild(fieldL);
     app.stage.addChild(groundG);
+    app.stage.addChild(buildL);
     app.stage.addChild(villagersL);
     app.stage.addChild(rainG);
     app.stage.addChild(night);
