@@ -155,14 +155,20 @@ function portraitIcon(v) {
 let lastList;
 function renderVillagerList(s) {
   const key = JSON.stringify([(s.villagers || []).map(v =>
-    [v.id, v.name, v.job, v.action, v.hunger, v.energy, v.health, v.last?.at(-1)?.tick])]);
+    [v.id, v.name, v.job, v.action, v.hunger, v.energy, v.health, !!v.is_child,
+      v.last?.at(-1)?.tick])]);
   if (key === lastList) return;
   lastList = key;
   const rows = (s.villagers || []).map(v => {
     const row = element('div', '', 'villager-row');
     row.id = 'vrow-' + v.id;
     row.appendChild(portraitIcon(v));
-    row.appendChild(element('strong', v.name, ''));
+    const nameEl = element('strong', v.name, '');
+    // goal-4 M5 (GOAL "Families and births"): a child's row is marked —
+    // the map already draws the atlas child_* sprites (M3b); the list's
+    // lifecycle surface is this marker (the mapshot census reads it).
+    if (v.is_child) nameEl.appendChild(element('span', ' child', 'child-tag'));
+    row.appendChild(nameEl);
     row.appendChild(element('span', v.job || 'none', 'job'));
     row.appendChild(element('span', describe(v.action || 'idle',
       v.action === 'move_to' ? v.last?.at(-1)?.target : '', s, v), 'doing'));
