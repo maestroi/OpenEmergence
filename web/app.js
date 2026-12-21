@@ -522,7 +522,10 @@ function select(id) {
     inspector(true, 'person');
     byId('person').scrollTop = 0;
   }
-  if (state) renderSel(state);
+  if (state) {
+    arrangeVillagers(state);
+    renderSel(state);
+  }
 }
 
 function villagerSprite(v) {
@@ -554,7 +557,11 @@ function villagerSprite(v) {
   c.eventMode = 'static';
   c.cursor = 'pointer';
   c.hitArea = new PIXI.Rectangle(-TILE/2,-p.anchor[1],TILE,p.anchor[1]);
-  c.addEventListener('pointertap', () => select(v.id));
+  // Repeated taps cycle through a collapsed group.
+  c.addEventListener('pointertap', () => {
+    const group = views.get(v.id).group;
+    select(group && selected === v.id ? group[(group.indexOf(v.id)+1)%group.length] : v.id);
+  });
   c.addEventListener('pointerover', () => { c.hovered = true; });
   c.addEventListener('pointerout', () => { c.hovered = false; });
   return {c,body,name,base,badge,pill,marker,icon,labelWidth,direction:p.down};
@@ -586,9 +593,38 @@ function syncSprites(s) {
     views.set(v.id, view);
     villagersL.addChild(view.c);
   });
+  arrangeVillagers(s);
 }
 
-// Lay out the selected name first, then the hovered name, then action
+function speaking(v, tick) {
+  return v.action === 'talk' && v.last?.at(-1)?.tick === tick;
+}
+
+// Keep world coordinates intact. Only the drawn bodies and their hit areas move.
+function arrangeVillagers(s) {
+  const tiles = new Map();
+  for (const v of s.villagers) {
+    const i = at(v);
+    if (!tiles.has(i)) tiles.set(i, []);
+    tiles.get(i).push(v);
+  }
+  for (const people of tiles.values()) {
+    const group = people.length > 3 ? people.map(v => v.id) : null;
+    const lead = people.find(v => v.id === selected) ||
+      people.find(v => speaking(v,s.tick)) || people[0];
+    people.forEach((v,i) => {
+      const view = views.get(v.id);
+      if (!view) return;
+      view.group = group;
+      view.c.visible = !group || v === lead;
+      if (!view.c.visible) view.c.hovered = false;
+      view.offsetX = group ? 0 : (i - (people.length-1)/2)*10;
+      view.offsetY = people.length === 3 ? (i === 1 ? -6 : 2) : 0;
+    });
+  }
+}
+
+// Lay out the selected name first, group counts next, then hovered names and action
 // symbols. Crowded symbols yield to names and faces.
 function badges(s) {
   const occupied = [];
@@ -601,17 +637,32 @@ function badges(s) {
     marker.x = c.x;
     marker.y = c.y;
     badge.visible = false;
+    if (!c.visible) continue;
     const x = app.stage.x + c.x*mapScale, y = app.stage.y + c.y*mapScale;
     if (x<0 || x>width || y<0 || y>height+TILE*mapScale) continue;
-    const priority = marker.visible ? 2 : c.hovered ? 1 : 0;
+    const priority = marker.visible ? 3 : view.group ? 2 : c.hovered ? 1 : 0;
     visible.push({v,view,x,y,priority});
     occupied.push({x,y:y-12*mapScale,w:12*mapScale,h:20*mapScale});
   }
   visible.sort((a,b) => b.priority-a.priority);
   for (const {v,view,x,y,priority} of visible) {
-    const {badge,pill,name,icon,labelWidth} = view;
-    if (!priority && mapScale<.75) continue;
-    const w = priority ? labelWidth+24 : 20, h = priority ? 24 : 20;
+    const {badge,pill,name,icon,group} = view;
+    const showName = view.marker.visible || view.c.hovered;
+    const text = [showName && v.name, group && 'x' + group.length].filter(Boolean).join('  ');
+    const talking = speaking(v,s.tick);
+    const action = art.actions[v.action] ?? art.actions.idle;
+    icon.visible = view.marker.visible || talking ||
+      (!group && action !== art.actions.talk && action !== art.actions.idle);
+    if (!text && !icon.visible) continue;
+    if (text && name.text !== text) {
+      name.text = text;
+      view.labelWidth = Math.max(34,text.length*9+16);
+      pill.clear().roundRect(-view.labelWidth/2,-24,view.labelWidth,24,10).fill(0x162431);
+    }
+    const labelWidth = view.labelWidth;
+    const gap = icon.visible ? 24 : 0;
+    if (!priority && !talking && mapScale<.75) continue;
+    const w = priority ? labelWidth+gap : 20, h = priority ? 24 : 20;
     const cx = Math.round(Math.max(w/2,Math.min(width-w/2,x)));
     let bottom = Math.round(y-art.people.anchor[1]*mapScale-3);
     const collides = () => occupied.some(r => Math.abs(r.x-cx)<(r.w+w)/2 &&
@@ -630,10 +681,10 @@ function badges(s) {
     badge.x = (cx-app.stage.x)/mapScale;
     badge.y = (bottom-app.stage.y)/mapScale;
     pill.visible = name.visible = !!priority;
-    pill.x = name.x = priority ? 12 : 0;
+    pill.x = name.x = priority ? gap/2 : 0;
     icon.x = priority ? -labelWidth/2 : 0;
     icon.y = priority ? -2 : 0;
-    icon.texture = art.actions.frames[art.actions[v.action] ?? art.actions.idle];
+    icon.texture = art.actions.frames[action];
   }
 }
 
@@ -646,8 +697,8 @@ function frame(now) {
       const a = anim.get(v.id) || { fx: v.x, fy: v.y, tx: v.x, ty: v.y, t0: now };
       const k = Math.max(0, Math.min(1, (now - a.t0) / 450));
       const dx = a.tx-a.fx, dy = a.ty-a.fy;
-      view.c.x = Math.round((a.fx+dx*k)*TILE)+TILE/2;
-      view.c.y = view.c.zIndex = Math.round((a.fy+dy*k)*TILE)+TILE;
+      view.c.x = Math.round((a.fx+dx*k)*TILE)+TILE/2+view.offsetX;
+      view.c.y = view.c.zIndex = Math.round((a.fy+dy*k)*TILE)+TILE+view.offsetY;
       const p = art.people;
       if (dx || dy) view.direction = Math.abs(dx)>Math.abs(dy)
         ? (dx>0 ? p.right : p.left) : (dy>0 ? p.down : p.up);
