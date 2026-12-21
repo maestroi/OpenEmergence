@@ -33,3 +33,4 @@
 - [[Village world]] — goal-4 M1a, stock world 20 villagers + storehouse 20 food/10 wood beside the field, Village/Building/Job ride save+hash, /api/state village block, 10→20 blast radius + yardstick alignment
 - [[Village panel]] — goal-4 M3a, #village-panel renderVillage, stock/births/deaths/sites lines, g4-m3a.json fixture, mapshot proof
 - [[Villager list]] — goal-4 M4/M5, #villager-list rows (name/job/action/needBar bars), vrow-<id> click-select, phone #tabs Villagers tab, g4-m4/g4-m5.json fixtures, child `child` marker, oe-mapshot created-element ids
+- [[Bad proposals]] — goal-4 M6, GOAL outcome 3, propose `<kind>,<x>,<y>`, refusal order cap→footprint→distance→materials, rock/stump overlays + storehouse footprint not in tile values, SiteCap 2, TestBadProposals, G4M6.sh
