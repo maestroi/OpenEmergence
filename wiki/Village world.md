@@ -374,3 +374,15 @@ measured barriers, both consequences of the Malthusian trap above.
 - **note**: the strict `checks/G4M1.sh` (GOAL outcome 1: nobody starved, ≥3
   houses, pop ≥25) stays red — the ceiling above stands; the item check is the
   ruled ratchet shape, and G4M1.sh was not touched.
+
+## The children fix item's check re-measured (2026-12-21, post real-names fix)
+
+- **verified** (our build, tree 6427cac + fresh root binary): the fix item's
+  check verbatim (`run --seed 1 --ticks 4320 --metrics` + final `population >=
+  25`) fails rc 1: `survivors: 16`, metrics `births_total 0`, `max_food 27` <
+  2×16 = 32 (the gate at village.go:449), deaths 4×starved. Both measured
+  barriers stand after the real-names fix (economy bit-identical): max pair
+  score 25 < `BirthScoreMin` 50 (village.go:387, talks need well-fed
+  adjacency), and supply break-even by construction (§ruled-out above). The
+  check demands what GOAL's pinned constants cannot deliver — premise false;
+  retiring the births legs needs a GOAL amendment, a human act (DIRECTION).
