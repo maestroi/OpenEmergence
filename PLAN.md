@@ -232,7 +232,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   /tmp/opencode/g4-m1c.log && jq -e '[.days[].buildings.house] | max >= 1'
   /tmp/opencode/g4-m1c.json >/dev/null && go test ./internal/sim -run TestBuildings -count=1 -v |
   grep -q '^--- PASS')
-- [ ] M1 economy rework — the village economy as one whole system (the M1d-pre rung is dropped and
+- [x] M1 economy rework — the village economy as one whole system (the M1d-pre rung is dropped and
   M1d Births merged into it — see §Rulings). The economy area has already taken several measured
   fix items (NOTES 2026-12-21: M1d-pre ×3, M1 ×3, the ledger+coordination rework, two reworks of
   this item), so it is reworked as a whole, not split: `internal/sim`'s ledger + build chain and
