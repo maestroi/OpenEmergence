@@ -443,7 +443,10 @@ func (w *World) dayTurnVillage() []Event {
 	if w.Survivors() >= PopulationCap {
 		return events // the population can't pass 60
 	}
-	if w.village.Food < BirthFoodPerVillager*w.Survivors() {
+	// M1 economy rework, GOAL "Fish": a fish eases hunger like a berry — the
+	// storehouse's food is food+fish, so a deposited fish counts toward the
+	// birth rule.
+	if w.village.Food+w.village.Fish < BirthFoodPerVillager*w.Survivors() {
 		return events // the storehouse holds at least 2 food per villager
 	}
 	for bi, b := range w.buildings {

@@ -328,10 +328,19 @@ func (w *World) Tick() []Event {
 			// GOAL goal-4 "Fish": a fish eases hunger like a berry — the
 			// routine meal takes carried fish too (execute eats fish first).
 			events = append(events, w.routineAction(i, Decision{Action: "eat", Reason: "hunger above 70 with food carried"})...)
-		} else if v.Hunger > HungerRoutineAt && v.carryTotal() == 0 && w.nextToStorehouse(v.Y*MapSize+v.X) && w.village.Food > 0 {
+		} else if v.Hunger > HungerRoutineAt && v.carryTotal() == 0 && w.nextToStorehouse(v.Y*MapSize+v.X) && (w.village.Food > 0 || w.village.Fish > 0) {
 			// GOAL goal-4 "Storehouse": routine eating takes food from the
 			// storehouse when the villager is next to it and carries none.
-			w.village.Food--
+			// M1 economy rework (GOAL "Fish"): a fish eases hunger like a
+			// berry, so the storehouse's fish is food too — the meal takes
+			// the food first and the fish once the food is gone, and a
+			// fisher's deposited catch feeds the village instead of sitting
+			// in a dead column.
+			if w.village.Food > 0 {
+				w.village.Food--
+			} else {
+				w.village.Fish--
+			}
 			v.Hunger -= EatRelief
 			if v.Hunger < 0 {
 				v.Hunger = 0
