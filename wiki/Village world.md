@@ -111,7 +111,17 @@ world. Related: [[Checks yardstick]], [[Terrain generation]], [[Spawn night slee
   (stole the house errand — no site by day 29), talk-before-field (day-0
   gather 0, pop 20→14 in one day), fish-haul (food still fell to 5), a
   visit-walk (talks stayed 0–4: adjacency rare, bush/field cases win).
+- **verified** (our build, probe 2026-12-21, deleted after measurement): the
+  block is structural, not a rule bug — the storehouse sits at 0 from day 12
+  (gate needs ≥2×pop = 32–40), 4 of 20 starve, and the house's four adults
+  never raise a mutual score above 0 (village-wide talks 0–9/day; the stub
+  talks only on meetings, and hunger/eat + gather fill every ask). Hunger is
+  +1/tick (engine.go) over EatRelief 30 (sim.go) → demand ≈96 food/day vs
+  gather 82–134/day: the stock world is break-even by construction.
 - **theory**: the economy that feeds a village — fishers/farmers/haulers via
   the job system — is M1's deliverable (ACCEPTANCE M1 needs population ≥25
   from 20 in exactly this run), so M1d's run-level gate re-opens with M1; the
-  rules layer is done and pinned.
+  rules layer is done and pinned. Ruled 2026-12-21: M1d's check as written
+  demands, in the same 4320-run, the births GOAL outcome 1 attributes to M1 —
+  unpassable before the economy lands, so M1 comes first (premise false on
+  the run legs; TestBirths green).
