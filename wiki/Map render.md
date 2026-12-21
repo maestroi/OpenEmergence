@@ -65,6 +65,14 @@ M3b: the page draws the world — the 64×64 map and the named villagers — fro
   seed-1 capture + a done house, a talking Mira and one child (test data).
 - **note**: no `/api/state` or ARCHITECTURE.md change — buildings, sites,
   `is_child` and `last[].say` all ride the M1a/M1c/M1d state contract.
+- **verified (our build + yardstick)**: M3 closes — `sh checks/G4M3.sh` rc 0
+  (2026-12-21, tree e348fce): the served-page census holds bubble 1 through a
+  talk entry in villager 0's `last[]`. The script's old top-level
+  `villagers[].say` injection was an invented premise (PLAN §Rulings
+  2026-12-21); repaired in place keeping every assertion, negative control
+  (old shape re-injected) fails rc 1 `missing building/site/bubble sprites`.
+  G4M4.sh's header still names the same invented `say` field — repair when
+  the M4 item is reached.
 
 ## Name overlap layout (M8a)
 
