@@ -177,7 +177,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [x] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
   this goal's section for a version newer than the last release, ARCHITECTURE.md and TRY-IT.md match
   the code (check: v=$(cat VERSION) && grep -q "^## $v" CHANGELOG.md && grep -qi "plan" README.md && grep -qi "routine" README.md && grep -qi "model panel" README.md && grep -qiE "auto" README.md && grep -qi "autosave" README.md && grep -qi "resume" README.md && grep -q -- "--day" README.md && grep -q -- "--llm-think" README.md && grep -q -- "--llm-max-tokens" README.md && grep -q -- "--llm-parallel" README.md && grep -q -- "-np 8" README.md && grep -q -- "32768" README.md && grep -qi "plan" TRY-IT.md && grep -qi "autosave" TRY-IT.md && grep -qi "plan" ARCHITECTURE.md && grep -qi "autosave" ARCHITECTURE.md)
-- [ ] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
+- [x] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
   way the README says and uses it like a first-time person (serves a village, opens the page, plays
   it — selects villagers, reads their day plans, watches the model panel, restarts with `--resume`),
   and judges whether it is what such a person expects (no check: the play is the check)
