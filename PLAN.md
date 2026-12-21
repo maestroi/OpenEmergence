@@ -195,6 +195,23 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   /tmp/opencode/g4-m1c.log && jq -e '[.days[].buildings.house] | max >= 1'
   /tmp/opencode/g4-m1c.json >/dev/null && go test ./internal/sim -run TestBuildings -count=1 -v |
   grep -q '^--- PASS')
+- [ ] M1d-pre Economy: the stub village out-gathers its demand — the stub in `internal/llm/plan.go`
+  (`Stub.planSteps`, decide-time in `Stub.decide` in `internal/llm/llm.go`) names a job by need
+  (`fisher`, `farmer`, `woodcutter`, `hauler`, `builder`) and the sim routes it (`Villager.Job` off
+  `"none"` in `internal/sim/village.go` + `engine.go`), so fish/harvest/chop by role cover the
+  ≈96 food/day demand and the storehouse stops draining to 0; pinned by a new `TestJobsByNeed` in
+  `internal/sim/village_test.go` written and passing in this same increment; in the seed-1 4320 run
+  nobody starves (check: go test ./internal/sim -run TestJobsByNeed -count=1 -v | grep -q '^---
+  PASS' && go build -o /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1
+  --ticks 4320 > /tmp/opencode/g4-m1dpre.log 2>&1 && grep -Eq 'survivors: (2[0-9]|[3-9][0-9])'
+  /tmp/opencode/g4-m1dpre.log)
+- [ ] M1d-pre Families: a mutual ≥50 couple actually forms and shares a house with a free bed in a
+  real run — with the economy landed, the stub's social turns (`Stub.planSteps` in
+  `internal/llm/plan.go`) put two adults on the same tile often enough that the relation scores in
+  `internal/sim/relation.go` climb past 50 and the already-pinned M1d rule layer (TestBirths) fires;
+  the seed-1 4320 run prints at least one `have a child` line (check: go build -o
+  /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks 4320 >
+  /tmp/opencode/g4-m1dpre2.log 2>&1 && grep -q "have a child" /tmp/opencode/g4-m1dpre2.log)
 - [ ] M1d Births: the GOAL rules — two adults each scoring the other ≥50, sharing a house with a
   free bed, storehouse ≥2 food per villager, once per 3 game days per house → a child with a seed
   name and personality that eats, never works, and becomes an adult with a job after 4 game days;
