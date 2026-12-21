@@ -137,20 +137,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [x] fix: regression [M6 tamper clause]: fresh `sh checks/M6.sh` (2026-12-21 lead run, after
-  freeing stale QA ports 8974/8978 by exact PID) FAILs `tampered save replayed clean` — a serve
-  save with `decisions[0].tick += 1` replays `replay ok` (state 552f526b…) instead of `tick N
-  differs` exit 1; the clause last passed Dec 20 16:02, before M7's windowed-save replay change
-  (1056f2d, `internal/sim/replay.go` + `save.go`), so plain serve saves (baseTick 0) apparently
-  lost per-tick verification against the decision log. Fix the replay path so a shifted decision
-  tick is caught on plain saves too — keep G3M7's autosave-replay leg and M6's other clauses
-  green (GOAL outcome 9: exact replay, tampered save caught, replay never calls a model).
-  (check: sh checks/M6.sh)
-- [x] M1b-2 Walking skeleton, rung 2b — the ask budget: the ask rules gate every ask (day plan at
-  06:00/waking, decision on a failed step, a finished plan, meeting a friend/rival/unmet villager,
-  hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager except a
-  failed step); metrics count `plan step`/`routine`/`decision`/`fallback` and the ask average stays
-  ≤ 80 per game day (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1b2.json | grep -q "^survivors:" && jq -e '.asks.per_day <= 80 and .classes.routine > 0' /tmp/opencode/g3-m1b2.json >/dev/null && go test ./internal/sim -run 'TestAskRules|TestRoutineRules' -count=1 -v | grep -q '^--- PASS')
 - [x] regression [ci]: GitHub CI fails on the pushed branch: workflow "CI" failure (latest run 50690118956, lead re-ran `openloop ci` 22:46 — still red): failed job "verify" step "Plan and ask/routine rule gates (outcome 1)". The failed steps' log is in .git/openloop-ci-failed.log: read it first. Read the workflow file, then reproduce the failing step locally the way the runner runs it (a fresh clone in a temp dir, no terminal: stdin from /dev/null, `setsid`, no TERM; only the tools the workflow installs) and fix the cause in the code or tests; never weaken or skip the check in the workflow. QA diagnosis (NOTES 22:26): `go test -run` is unanchored, so `TestAskRules` matches 9 more tests → 11 PASS lines against the `^3$` count guard; and outcome 3 (`TestSlotsLine`, m3a_slots_test.go) has no gate anywhere in ci.yml. Fix: anchor the regex (`TestPlanSteps$|TestAskRules$|TestRoutineRules$`) and add the outcome-3 literal-name gate beside the others. (check: `/home/openloop/.local/bin/openloop ci`)
 - [x] regression [M6 auto day-length yardstick]: fresh loop FAIL 22:42 — `sh checks/G3M6.sh` "FAIL: model share 43 < 45 against the slow fake" (the day-lengthening leg held; only the share clause is under the 45 threshold — plateau 47–51, ceiling 88.9, evidence .git/openloop-evidence/G3M6.txt). The loop's "broken since ede5cce" attribution is wrong — `git show ede5cce` is a NOTES.md-only commit. Treat as a fresh flake-or-regression signal: re-run clean under low load (2–3 consecutive PASSes); if share stays < 45, attack the cause in the engine's share path (fallback rate for slowness, `ModelShares`) or the check's best-sample window — never lower the 45 threshold or the 88.9 ceiling without a new ruling. (check: `sh checks/G3M6.sh`)
 - [x] M8 Gates, docs, release proof — completes M8: ci.yml runs goal 2's checks plus outcomes 1, 3,
