@@ -176,3 +176,13 @@ world. Related: [[Checks yardstick]], [[Terrain generation]], [[Spawn night slee
   role-first (stationed beside water, eats its own catch) lifts fish to ~10/day
   — still under the ~16/day the ≥20 leg needs — with pop sliding to 16 and
   stock 0. Every leg lands at 16 survivors / stock 0; the premise is false.
+  Re-confirmed on the committed tree (86395b0, 2026-12-21): the item check
+  verbatim → `survivors: 16` (4 starved: Kiran/V13/V16/V18),
+  `jq '.days[-1].stock.food >= 2*.days[-1].population'` → 0 ≥ 32 false;
+  constants re-read: `v.Hunger++` (engine.go:102), EatRelief 30 +
+  BushRegrowEvery 36 (sim.go:30-32), 20 bushes (terrain.go:9) → 80 berries/day
+  vs ≈96 demand at 144 ticks/day (4320/30). **theory**: the hut's 4-tick fish
+  scales the measured ~10/day to ≤15/day, still under the ~16/day break-even,
+  and the hut itself costs 8 wood + builder asks drawn from the same budget.
+  The check needs engine-constant changes (goal-1 goldens) or a food source
+  outside GOAL's resource list — both workarounds the QA judge already ruled.
