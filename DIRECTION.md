@@ -1,8 +1,8 @@
 # DIRECTION — OpenEmergence goal 3, "villagers who plan their day"
 
-**Focus:** the one open item — the M6 tamper regression: a serve save with `decisions[0].tick += 1` replays `replay ok` instead of `tick N differs` exit 1; restore per-tick verification on plain (baseTick 0) saves without weakening G3M7's autosave-replay leg, proof `sh checks/M6.sh` exits 0. Then re-run the DONE gate's set and create DONE with fresh evidence.
-**Parked:** the DONE file until M6 passes (GOAL outcome 9 rides on it); no tool item (sleep/curl are in-check polling waits, sessions drive serve via oe-probe); no slow-check item — M6.sh is the check under investigation, speeding it up would hide the signal; no re-verify item — the goal-2 M6 item is archived and the fix item already carries the fresh-run evidence.
-**Watch:** stale-FAIL-registry, eighth confirmation — M5 and donegate registry FAILs are stale (fresh PASSes), but M6's was NOT: its tamper clause broke silently after a milestone close (M7 replay change, no gate re-ran M6.sh in between). Fresh runs of recorded-FAIL checks are the only truth; a green milestone does not protect an earlier goal's yardstick.
+**Focus:** the one open item — the G3M6 share clause: fresh readings 42 (00:53) and 43 (22:42) < 45 against the 47-51 plateau while the day-lengthening clause holds and a PASS is recorded at 58dace8 between them; the loop's "since 5e96c94" attribution is false (PLAN-only commit; the only code in the window is the save/replay-hashes tamper fix 6d0ac19, no share code). Confirm flake-vs-shift with clean low-load re-runs, then attack the engine's share path or the check's best-sample window; proof `sh checks/G3M6.sh` exits 0. Then re-run the DONE gate's set and create DONE with fresh evidence.
+**Parked:** the DONE file until G3M6 passes (GOAL outcome 7 rides on it); no slow-check item — G3M6.sh (5m) is the check under investigation, speeding it up would hide the signal; no new fix/re-verify/[ux] items while the regression item is open; every other milestone is [x] and the M9 play is done — no feature work to start.
+**Watch:** loop attribution misfired a third time (ede5cce NOTES-only, 5e96c94 PLAN-only) — "fails since <commit>" points at the last commit, never the cause; a fresh run of the recorded-FAIL check is the only truth. Registry FAILs M5/donegate/M6(goal-2) are all stale (fresh PASSes; the tamper red is fixed, M6.sh green). G3M6's share clause hovers under its threshold (39/42/43 vs 47-51 plateau) — attack the cause, not the threshold.
 
 **Rulings:**
 
@@ -19,8 +19,6 @@
   (ACCEPTANCE: "goal 3 must keep passing them"). Reports go to `openloop-evidence/G3M<m>.txt` so
   goal 2's evidence is not clobbered. The `G3` prefix also keeps ci.yml's done-gate
   `! grep "checks/M"` assertion green — never write the literal `checks/M` into ci.yml.
-- **M1 is the walking skeleton, M2 the MVP** — ACCEPTANCE's first two milestones, delivered in
-  order, no pre-work. The first `[ux]` follows M2 because M1 is headless-only.
 - **CI (M8) runs literal-name go test gates** for outcomes 1, 3, 4, 6, 7, 8 (fake servers only)
   beside goal 2's verify/Terrain/SlowServer steps; Chrome-dependent yardsticks stay out of ci.yml
   (GitHub runners lack `chrome-headless-shell` — NOTES, 2026-12-19 CI fix). README/CHANGELOG/
@@ -32,31 +30,27 @@
 - **A real headless browser exists** on this box (verified above), so page milestones are proven by
   headless proxies (served assets, `/api/state`, `oe-mapshot`, playwright geometry) and the `[ux]`
   items are the real blind plays.
-- **M6 replay parity is restored (2026-12-20):** the re-verify item closed 09:22 — the save doc
-  gains `plans[{tick,villager,ok,goal,steps,source}]` and `replayBrain` re-runs the engine's
-  plan-arrival handler (NOTES "re-verify goal-2 M6"); `M6.txt` 09:41 PASS on the clean HEAD, so
-  the loop's 23:22 FAIL record and the 06:30 evidence are stale cache, not an open regression.
-- **M1b-2's `- [!]` marker is stale bookkeeping:** attempt 1 timed out (01:27 blocked marker),
-  attempt 2 landed the ask budget (per_day 55.4, G3M1 green 09:05, QA-PASS, M1 completed and
-  archived); per the loop rules the marker stays `- [!]` — never restate it as a fix.
 - **No tool item and no slow-check item this review:** the sleep/curl calls are wall-clock waits
   inherent to the share yardsticks, now scripted as bounded polling inside the check scripts
   (sessions drive serve via `tools/oe-probe`, not by hand); the M6 double-run stays — consecutive
   runs are the stability proof the share yardstick needs, and the 5-minute M6 check is the one
   under investigation, so speeding it up now would hide the signal.
-- **Stale goal-2 FAIL records confirmed stale a seventh time (2026-12-20 lead run):** the
-  registry's M5 (19h38m), M6 (23h21m) and done-gate (13h35m) FAIL entries all have PASS evidence
-  files and predate the prior fresh re-runs — registry staleness, no fix items. The only fresh
-  reds are G3M6 (`model share 43 < 45`, 22:42 — the loop's "since ede5cce" attribution is wrong,
-  a NOTES-only commit) and CI (outcome-1 unanchored regex, re-run red 22:46); both are queued.
-- **T1 closed and M8 stays open until `openloop ci` is green (2026-12-20 lead run):** T1's check
-  re-run passes (TestLoadTestSpeeds PASS, README knobs+supply) → ticket `- [x]`. M8 was QA-reopened
-  because CI's outcome-1 guard counts 11 PASS lines against `^3$` and outcome 3 has no gate —
-  G3M8's literal-name greps cannot see that; the fix is the workflow (anchor + add gate, never
-  weaken), and its proof is the real runner, `openloop ci` exiting 0.
 - **M6 tamper red is fresh, not stale (2026-12-21 lead run):** fresh runs of the three registry
   FAILs — M5 PASS (after killing stale QA serves on ports 8974/8978 by exact PID), donegate PASS
   (stale-registry, eighth confirmation), M6 FAIL `tampered save replayed clean` — a serve save
   with `decisions[0].tick += 1` replays clean; the clause last passed Dec 20 16:02, before M7's
   windowed-save replay change (1056f2d, `internal/sim/replay.go`+`save.go`). One fix item atop the
   ladder; no DONE until `sh checks/M6.sh` passes.
+- **The loop's "fails since" attribution is false a third time; the G3M6 red is the share clause,
+  not the tamper fix (2026-12-21 lead run):** 5e96c94 is a PLAN.md-only commit (marks the tamper
+  fix `[x]`), and the only code in 58dace8..5e96c94 is 6d0ac19 (per-tick `states` hashes for
+  windowed replay — no share or pace code, diff verified). Fresh share readings 43 (22:42) and 42
+  (00:53) sit below the 47-51 plateau with a PASS recorded at 58dace8 between them: confirm
+  flake-vs-shift with clean low-load re-runs, then attack the engine's share path (slowness
+  fallback rate, `ModelShares`) or the check's bounded 300 s best-sample window; the 45 threshold
+  and 88.9 ceiling stay (standing M6-closeout ruling). The open item was rewritten from the false
+  "5e96c94 broke it" premise; no re-verify item — the open regression item already gates this
+  check, and a second item of its kind may not queue while it is open.
+- **No slow-check item while G3M6 is under investigation:** the 5-minute auto day-length yardstick
+  is the check the open item attacks; speeding it up now would hide the signal (extends the prior
+  M6.sh ruling).
