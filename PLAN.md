@@ -201,7 +201,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   curl -s "$OE_PROBE_URL/api/state" | jq -e "(.villagers | length == 20) and (.village.food == 20
   and .village.wood == 10)"' > /tmp/opencode/g4-m1a-assert.sh && tools/oe-probe /tmp/opencode/oe-g4
   serve --seed 1 --port 8961 -- /tmp/opencode/g4-m1a-assert.sh)
-- [x] M1b Resources and the storehouse: `chop` (4 ticks → 2 wood, tree → stump regrowing after 2
+- [ ] M1b Resources and the storehouse: `chop` (4 ticks → 2 wood, tree → stump regrowing after 2
   game days), `quarry` (6 ticks → 1 stone, rock tile 10 stone → grass), `fish` (6 ticks → 1 fish;
   4 within 5 tiles of a fishing hut), `deposit`/`take` with the 100-per-storehouse village capacity
   and a refused over-full deposit, carry cap 10, routine eating taking food from a storehouse when
