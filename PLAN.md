@@ -184,18 +184,23 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   CHECKS.md beside goal 3's yardsticks, which stay green (GOAL outcome 6); goal 3's checks and
   ci.yml's gates are untouched; nothing tests PLAN.md or the loop's own files (check: for i in 1 2
   3 4 5 6 7 8; do test -f checks/G4M$i.sh && sh -n checks/G4M$i.sh || exit 1; done)
-- [ ] M1a Walking skeleton — the thinnest path through every ARCHITECTURE.md module from input to
-  what the user sees: the stock world starts with 20 villagers, one storehouse beside the field
-  holding 20 food + 10 wood and no houses (`NewWorld` setup, `TestVillageWorld`); `run --seed 1
-  --ticks 144 --metrics` exits 0 with a `survivors:` line and a day row of population 20; `serve`
-  serves the page whose `/api/state` carries the new `village` block and 20 villagers, so the
-  village panel has its data (the panel itself is M3) (check: go build -o /tmp/opencode/oe-g4
-  ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks 144 --metrics
-  /tmp/opencode/g4-m1a.json | grep -q "^survivors:" && jq -e '.days[0].population == 20'
-  /tmp/opencode/g4-m1a.json >/dev/null && printf '%s\n' 'curl -s -X POST "$OE_PROBE_URL/api/pause"
-  >/dev/null; curl -s "$OE_PROBE_URL/api/state" | jq -e ".villagers | length == 20 and
-  .village.food == 20 and .village.wood == 10"' > /tmp/opencode/g4-m1a-assert.sh && tools/oe-probe
-  /tmp/opencode/oe-g4 serve --seed 1 --port 8961 -- /tmp/opencode/g4-m1a-assert.sh)
+- [ ] M1a-i Walking skeleton, sim leg — the stock world starts with 20 villagers and one
+  storehouse beside the field holding 20 food + 10 wood, no houses (`NewWorld` setup via
+  `placeStorehouse` in `internal/sim/village.go`), pinned by `TestVillageWorld` in
+  `internal/sim/village_test.go` (check: go test ./internal/sim -run TestVillageWorld -count=1)
+- [ ] M1a-ii Walking skeleton, headless-run leg — `run --seed 1 --ticks 144 --metrics` exits 0
+  with a `survivors:` line and a day-0 row of population 20, so a user can see the village world
+  run end to end (check: go build -o /tmp/opencode/oe-g4 ./cmd/openemergence &&
+  /tmp/opencode/oe-g4 run --seed 1 --ticks 144 --metrics /tmp/opencode/g4-m1a.json | grep -q
+  "^survivors:" && jq -e '.days[0].population == 20' /tmp/opencode/g4-m1a.json >/dev/null)
+- [ ] M1a-iii Walking skeleton, served leg — `serve --seed 1` serves the page whose `/api/state`
+  carries the `village` block (food 20 / wood 10) and 20 villagers, so the village panel (M3) has
+  its data; the jq filter is the parenthesised assertion CHECKS.md records as intended (the old
+  unparenthesised one errors on any product) (check: go build -o /tmp/opencode/oe-g4
+  ./cmd/openemergence && printf '%s\n' 'curl -s -X POST "$OE_PROBE_URL/api/pause" >/dev/null;
+  curl -s "$OE_PROBE_URL/api/state" | jq -e "(.villagers | length == 20) and (.village.food == 20
+  and .village.wood == 10)"' > /tmp/opencode/g4-m1a-assert.sh && tools/oe-probe /tmp/opencode/oe-g4
+  serve --seed 1 --port 8961 -- /tmp/opencode/g4-m1a-assert.sh)
 - [ ] M1b Resources and the storehouse: `chop` (4 ticks → 2 wood, tree → stump regrowing after 2
   game days), `quarry` (6 ticks → 1 stone, rock tile 10 stone → grass), `fish` (6 ticks → 1 fish;
   4 within 5 tiles of a fishing hut), `deposit`/`take` with the 100-per-storehouse village capacity
