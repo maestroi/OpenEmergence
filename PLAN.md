@@ -283,7 +283,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   --metrics /tmp/opencode/g4-m1.json > /tmp/opencode/g4-m1.log 2>&1 && grep -qE "^survivors:
   (1[6-9]|[2-9][0-9])" /tmp/opencode/g4-m1.log && jq -e '[.days[].buildings.house] | max >= 1'
   /tmp/opencode/g4-m1.json >/dev/null && go test ./internal/sim ./internal/llm -count=1)
-- [x] M2 Jobs shift with need: villagers name their job in the day plan (`woodcutter`, `quarrier`,
+- [ ] M2 Jobs shift with need: villagers name their job in the day plan (`woodcutter`, `quarrier`,
   `fisher`, `farmer`, `builder`, `hauler`, `none`), the model's user message carries the village
   state (stock, sites and their needs, population, sleeping-outside count, job counts), and the
   stub chooses by need — `TestJobsByNeed` pins the rule (green). Run-level substance, rewritten
@@ -293,15 +293,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   never-firing plentiful band — woodcutter fails today), fisher+farmer is the largest job group on
   the run's average day (outcome 2's need clause reduced to the all-scarce run, measured max
   food/pop 1.28), and a fake-model capture shows the village state in the user message.
-  `checks/G4M2.sh` is rewritten in this increment to those legs (check: sh checks/G4M2.sh).
-  Landed (6f8337c, rc=0 recorded in MILESTONE-MET): the stub names the material roles at work —
-  the errand's own quarry ticks name the quarrier, the build decisions name the builder inside the
-  health line (the ready window is the crisis tail; build is adjacent work), the site window names
-  haulers + the site's stone window names the joiner (the errand's own round trip), post-house the
-  adjacency woodcutter/quarrier. Measured green: survivors 16 (ratchet), house day 19 (≤20 guard),
-  all six work jobs held {w:4,q:6,b:4,h:3,fi:3,fa:5}, ff_avg 6.2 the largest group; work-creating
-  naming shuffles the 16th survivor under every gate (NOTES dead ends), the at-work naming is the
-  zero-delta one.
+  `checks/G4M2.sh` is rewritten in this increment to those legs (check: sh checks/G4M2.sh)
 - [ ] M3a Village panel and feed: `#village-panel` reads `food 34 · wood 12 · stone 5 · fish 3`,
   the population with births and deaths so far, and the open sites with their progress; the feed
   shows `Mira proposes a house by the river — the Kiran family sleeps outside (model)`,
