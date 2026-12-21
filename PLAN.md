@@ -208,20 +208,22 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   /tmp/opencode/g4-m1c.log && jq -e '[.days[].buildings.house] | max >= 1'
   /tmp/opencode/g4-m1c.json >/dev/null && go test ./internal/sim -run TestBuildings -count=1 -v |
   grep -q '^--- PASS')
-- [ ] M1 Village sustains itself — completes M1 (the MVP) and carries the village economy (the
-  M1d-pre rung is dropped and M1d Births merged into it — see §Rulings): `openemergence run
-  --seed 1 --ticks 4320 --metrics m.json` (stub, 30 game days) ends with nobody starved, ≥3 houses
-  built, population ≥25 from 20 — births included, GOAL outcome 1 attributing the growth to this
-  run (`TestBirths` is green and pinned; the run-level `have a child` gate rides here, a subset of
-  population ≥25) — and prints `survivors: N`; m.json reports per game day the population, births,
-  deaths with cause, storehouse stock, buildings and villagers per job. The economy is the stub's
-  coordination inside the ask budget, not new sources: berries alone cap at ~80/day against ≈96/day
-  demand (wiki [[Village world]] §ruled-out — read it first: every DIRECTION-named space is
-  measured dead), so the run needs stationed fishers eating their own catch at throughput, the
-  farmer plant→harvest cycle and hauler delivery working together. Engine constants are off-limits
-  (GOAL: "Berries and crops work as in goal 1" — changing them breaks the goal-1/2 goldens) and no
-  food source outside GOAL's list; a stub variant without a new hypothesis against §ruled-out is
-  not progress (check: sh checks/G4M1.sh)
+- [ ] M1 economy rework — the village economy as one whole system, reworked end to end (the M1d-pre
+  rung is dropped and M1d Births merged into it — see §Rulings): rebuild the storehouse food ledger
+  in `internal/sim` (routine eating engine.go:331 reads only `village.Food` and drains every
+  deposit; the birth gate village.go:446 reads the same field, so fish/crops never count) together
+  with the stub's job and social coordination in `internal/llm/plan.go` (jobForNeed/routeJob/
+  roleSteps, the not-hungry talk gate) until the village nets a real surplus: caught fish and
+  harvested crops bank as storehouse Food, routine eating stops draining deposits to 0, a couple
+  reaches mutual score ≥50, and supply beats the 4.8 food/villager/day demand at pop 25 — inside
+  the constants GOAL pins (engine constants off-limits: "Berries and crops work as in goal 1" —
+  changing them breaks the goal-1/2 goldens; no food source outside GOAL's list; wiki [[Village
+  world]] §ruled-out is measured dead, read it first — the ledger/coordination rework is the
+  unmeasured space, not another §ruled-out variant). So `openemergence run --seed 1 --ticks 4320
+  --metrics m.json` (stub, 30 game days) ends with nobody starved, ≥3 houses built, population ≥25
+  from 20 with births (GOAL outcome 1 attributing the growth to this run; `TestBirths` stays green
+  and pinned), prints `survivors: N`, and m.json reports per game day the population, births,
+  deaths with cause, storehouse stock, buildings and villagers per job (check: sh checks/G4M1.sh)
 - [ ] M2 Jobs shift with need: villagers name their job in the day plan (`woodcutter`, `quarrier`,
   `fisher`, `farmer`, `builder`, `hauler`, `none`), the model's user message carries the village
   state (stock, sites and their needs, population, sleeping-outside count, job counts), and the
