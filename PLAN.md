@@ -325,11 +325,19 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   --port 8097 >/dev/null 2>&1 & p=$!; sleep 1; ~/.local/bin/chrome-headless-shell --headless
   --disable-gpu --dump-dom http://localhost:8097/ 2>/dev/null | grep -qE ">V[0-9]+<"; r=$?; kill $p
   2>/dev/null; test $r -ne 0')
-- [ ] fix: the village shows children within 30 game days on seed 1 — births happen and the
-  population grows (GOAL outcome 1: nobody starved, pop ≥25 from 20; today births 0, survivors 16,
-  so the increment's "watch children arrive and grow and houses fill with beds" is unplayable)
-  (check: ./openemergence run --seed 1 --ticks 4320 --metrics /tmp/opencode/g4fix.json && python3
-  -c 'import json,sys; d=json.load(open("/tmp/opencode/g4fix.json"))["days"]; sys.exit(0 if d and
+- [ ] Village economy rework — children arrive and the village grows on seed 1: the births item has
+  been refiled five times against the same measured ceiling (births 0, max food 27 < 2×16 birth
+  gate, max pair score 25 < BirthScoreMin 50; supply break-even by construction), so rework the
+  village world economy as a whole rather than patching its ceiling again — the birth gate in
+  `village.go` (`BirthScoreMin`, `BirthFoodPerVillager`, pair scoring) together with the
+  food supply/consumption balance in `sim.go`/`engine.go` (bush regrowth, field harvest,
+  `EatRelief` vs Hunger +1/tick), so a 30-game-day seed-1 run shows births within 30 days,
+  population growth to ≥25 with nobody starved, children in the villager list and on the map, and
+  houses filling with beds — GOAL outcome 1's births leg and the M5-retired `births > 0` /
+  `have a child` legs become reachable again by the rework (TDD: a run-level births/growth test
+  lands green with the fix; `./verify.sh` stays green) (check: ./openemergence run --seed 1
+  --ticks 4320 --metrics /tmp/opencode/g4fix.json && python3 -c 'import json,sys;
+  d=json.load(open("/tmp/opencode/g4fix.json"))["days"]; sys.exit(0 if d and
   d[-1]["population"]>=25 else 1)')
 - [ ] [ux] re-check: re-run the two steps that showed the faults — open `serve --seed 1` and confirm
   all 20 list rows carry a name (no `V<number>` in the rendered DOM), and run `--ticks 4320`
