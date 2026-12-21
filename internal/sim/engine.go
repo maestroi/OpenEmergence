@@ -1232,12 +1232,20 @@ func (w *World) view(i int) VillagerView {
 		}
 	}
 	sleepingOutside, villagers := 0, 0
+	// Goal-4 M2 (GOAL "What the model is told"): how many living villagers
+	// hold each job — the village state the model's user message carries.
+	jobs := map[string]int{}
 	for i := range w.villagers {
 		if !w.villagers[i].Dead {
 			villagers++
 			if w.villagers[i].Home < 0 {
 				sleepingOutside++
 			}
+			j := w.villagers[i].Job
+			if j == "" {
+				j = "none"
+			}
+			jobs[j]++
 		}
 	}
 	buildKind := ""
@@ -1302,6 +1310,7 @@ func (w *World) view(i int) VillagerView {
 		SiteY:             siteY,
 		SleepingOutside:   sleepingOutside,
 		Villagers:         villagers,
+		Jobs:              jobs,
 		BuildKind:         buildKind,
 		BuildX:            buildX,
 		BuildY:            buildY,

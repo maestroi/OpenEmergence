@@ -189,6 +189,11 @@ type VillagerView struct {
 	// one is named) — what the stub routes its work by and the model's user
 	// message carries (M2).
 	Job string
+	// Goal-4 M2 (GOAL "Jobs"/"What the model is told"): how many living
+	// villagers hold each job — the village state the model's user message
+	// carries (stock, sites and their needs, population, sleeping outside,
+	// job counts).
+	Jobs map[string]int
 }
 
 // Decision is what a Brain answers. Source names where the decision came

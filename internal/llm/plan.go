@@ -536,6 +536,22 @@ func (s *Stub) roleSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		if v.Hunger >= 70 {
 			break
 		}
+		// The errand's own round trip (M2, GOAL "Storehouse"): the named
+		// quarrier runs the village's stone work as the errand does — walk
+		// to the rock, three quarry ticks (the work banks per tile), walk
+		// home, deposit — so naming the job never pulls a hand off work it
+		// already does (measured: the two-step role plan pulled the errand's
+		// hands and the house slipped day 17→22).
+		if v.NearestRockX >= 0 && v.NearestStorehouseX >= 0 {
+			return []sim.PlanStep{
+				{Action: "move_to", Target: point(v.NearestRockX, v.NearestRockY), Why: "stocking stone for the village"},
+				{Action: "quarry", Why: "stocking stone for the village"},
+				{Action: "quarry", Why: "stocking stone for the village"},
+				{Action: "quarry", Why: "stocking stone for the village"},
+				{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "stocking stone for the village"},
+				{Action: "deposit", Why: "stocking stone for the village"},
+			}, "stock the storehouse"
+		}
 		if room && v.AdjacentRock {
 			return []sim.PlanStep{{Action: "quarry", Why: "quarrying stone for the village"}}, "quarry stone for the village"
 		}

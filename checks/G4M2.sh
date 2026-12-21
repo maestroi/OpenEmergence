@@ -1,13 +1,14 @@
 #!/bin/sh
 # checks/G4M2.sh — goal-4 M2 yardstick: jobs shift with need. GOAL outcome 2 /
-# ACCEPTANCE M2: villagers name their job in the day plan (woodcutter,
-# quarrier, fisher, farmer, builder, hauler, none); in the outcome-1 run every
-# job is held by someone on some day, and on days when the storehouse holds
-# less than 2 days of food (stock.food < 2 per villager) more villagers
-# fish+farm than on days when it holds more than 5 (stock.food > 5 per
-# villager) — the stub chooses by need. sim TestJobsByNeed pins the rule
-# (literal name, the false-green-proof gate). Red until M2 closes. Headless,
-# no human action; artifacts under /tmp/opencode; report to
+# ACCEPTANCE M2 (ruled 2026-12-21, PLAN §Rulings): the old plentiful (>5)
+# comparison class is structurally empty (one storehouse, cap 100 ⇒
+# food/pop ≤ 5.0 at pop ≥ 20), so the run legs are outcome 2's verifiable
+# substance on the all-scarce seed-1 run: every job held by someone on some
+# day, fisher+farmer the largest job group on the run's average day, the M1
+# ratchet guards (survivors ≥16, house by day 20), and the village state in
+# the model's user message (fake-model capture). sim TestJobsByNeed pins the
+# need rule (literal name, the false-green-proof gate). Headless, no human
+# action; artifacts under /tmp/opencode; report to
 # $(git rev-parse --git-dir)/openloop-evidence/G4M2.txt.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -27,12 +28,32 @@ grep -q -- '--- PASS: TestJobsByNeed' /tmp/opencode/g4-m2-sim.log \
 	|| die "go test sim: TestJobsByNeed did not report PASS"
 ok "sim unit gate: TestJobsByNeed"
 
+# The model's user message carries the village state (GOAL outcome 2's message
+# clause): the fake-model capture test, the ^--- PASS guard failing on builds
+# (PLAN Contracts: the gate idiom).
+go test ./internal/llm -run 'TestVillageStateInUserMessage$' -count=1 -v \
+	>/tmp/opencode/g4-m2-msg.log 2>&1 \
+	|| { sed -n '1,8p' /tmp/opencode/g4-m2-msg.log >> "$R"; die "go test llm: TestVillageStateInUserMessage missing or not passing"; }
+grep -q -- '--- PASS: TestVillageStateInUserMessage' /tmp/opencode/g4-m2-msg.log \
+	|| die "go test llm: TestVillageStateInUserMessage did not report PASS"
+ok "llm unit gate: TestVillageStateInUserMessage"
+
 # The same outcome-1 run GOAL outcome 2 refers to ("in the same run").
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 "$BIN" run --seed 1 --ticks 4320 --metrics /tmp/opencode/g4-m2.json \
 	>/tmp/opencode/g4-m2-run.log 2>&1 \
 	|| { sed -n '1,5p' /tmp/opencode/g4-m2-run.log >> "$R"; die "run --ticks 4320 exited non-zero"; }
 M=/tmp/opencode/g4-m2.json
+
+# The M1 ratchet guards on the same run: the survivors floor (never below the
+# goal-3 baseline 16, PLAN §Rulings) and the house by day 20 (the
+# TestHouseFinishesByDay20InStockRun guard's run leg).
+sv=$(sed -n 's/^survivors: //p' /tmp/opencode/g4-m2-run.log)
+[ -n "$sv" ] && [ "$sv" -ge 16 ] 2>/dev/null \
+	|| die "survivors ratchet: below the 16 floor (got '${sv}')"
+jq -e '[range(0;20) as $i | select(.days[$i].buildings.house > 0)] | length > 0' "$M" >/dev/null \
+	|| die "house ratchet: no house by day 20 (M1 guard)"
+ok "M1 ratchet guards: survivors $sv >= 16, house by day 20"
 
 # Every job is held by someone on some day (the six work jobs; "none" is the
 # absence of a job, held by definition whenever a villager names none).
@@ -45,17 +66,16 @@ for j in woodcutter quarrier fisher farmer builder hauler; do
 done
 ok "every job held by someone on some day"
 
-# The need rule on the run's own days: food per villager < 2 (scarce) vs > 5
-# (plentiful); more villagers fish+farm on scarce days than on plentiful ones.
+# Outcome 2's need clause on the all-scarce run (ruled): fisher+farmer is the
+# largest job group on the run's average day (the >5 plentiful class is
+# structurally empty: cap 100 ⇒ food/pop ≤ 5.0 at pop ≥ 20).
 jq -e '
-	([.days[] | select(.population > 0 and (.stock.food / .population) < 2)] | length) as $low |
-	([.days[] | select(.population > 0 and (.stock.food / .population) > 5)] | length) as $high |
-	$low > 0 and $high > 0
-	and (([.days[] | select(.population > 0 and (.stock.food / .population) < 2)
-	      | (.jobs.fisher + .jobs.farmer)] | add / length)
-	     > ([.days[] | select(.population > 0 and (.stock.food / .population) > 5)
-	      | (.jobs.fisher + .jobs.farmer)] | add / length))' "$M" >/dev/null \
-	|| die "jobs do not shift with need (GOAL outcome 2): scarce(fisher+farmer) must exceed plentiful; $(jq -c '[.days[] | {f:.stock.food, p:.population, fi:.jobs.fisher, fa:.jobs.farmer}]' "$M" | head -c 400)"
-ok "fisher+farmer rise when storehouse food < 2/villager vs > 5/villager"
+	([.days[] | (.jobs.fisher + .jobs.farmer)] | add / length) as $ff |
+	$ff > ([.days[].jobs.woodcutter] | add / length) and
+	$ff > ([.days[].jobs.quarrier] | add / length) and
+	$ff > ([.days[].jobs.builder] | add / length) and
+	$ff > ([.days[].jobs.hauler] | add / length)' "$M" >/dev/null \
+	|| die "fisher+farmer is not the largest job group on the average day (GOAL outcome 2); $(jq -c '{ff: ([.days[] | (.jobs.fisher + .jobs.farmer)] | add/length), w: ([.days[].jobs.woodcutter]|add/length), q: ([.days[].jobs.quarrier]|add/length), b: ([.days[].jobs.builder]|add/length), h: ([.days[].jobs.hauler]|add/length)}' "$M")"
+ok "fisher+farmer is the largest job group on the run's average day"
 
 printf 'G4M2.sh: PASS (all checks)\n' | tee -a "$R"

@@ -114,7 +114,13 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	// food-bound stock village never satisfies Hunger < 70 by the site's turn,
 	// so the old gate left the house site at 1 work tick in 30 days (measured).
 	if hungry && !v.Night && v.Hunger < sim.HealthHungerAt && v.OpenSites > 0 && v.SiteAdjacent && v.SiteReady {
-		return sim.Decision{Action: "build", Reason: "raising the site"}
+		// M2 (GOAL "Jobs"/outcome 2): the build names the builder — the
+		// hungry hand raises the site it stands beside (the engine's build
+		// rule, no hunger condition), so the job rides the work the hand
+		// already does (measured: work-creating builder naming on the
+		// break-even village shuffles its 16th survivor; the at-work naming
+		// is the zero-delta one).
+		return sim.Decision{Action: "build", Reason: "raising the site", Job: "builder"}
 	}
 	// M1 economy rework (GOAL "Buildings"): the same short-walk rule on the
 	// decision path — a hungry villager within reach of a ready site under
@@ -128,6 +134,7 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 			Action: "move_to",
 			Target: fmt.Sprintf("%d,%d", v.SiteX, v.SiteY),
 			Reason: "raising the site",
+			Job:    "builder", // M2: the walk to the ready site is the builder's work at hand
 		}
 	}
 	// M1 economy rework (GOAL "Buildings"): a hungry hand carrying site
@@ -229,7 +236,7 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	if v.OpenSites > 0 {
 		if v.SiteAdjacent {
 			if v.SiteReady {
-				return sim.Decision{Action: "build", Reason: "raising the site"}
+				return sim.Decision{Action: "build", Reason: "raising the site", Job: "builder"} // M2: the fed build names the builder
 			}
 			if (v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0) {
 				return sim.Decision{Action: "deliver", Reason: "delivering materials to the site"}
@@ -257,7 +264,11 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	room := v.Carry+v.CarryWood+v.CarryStone+v.CarryFish+1 <= sim.CarryCap
 	if !v.OnField && v.Energy >= 20 && room {
 		if v.AdjacentRock && ((v.OpenSites == 0 && v.Villagers >= 15 && v.VillageStone < 4) || v.SiteNeedStone > 0) {
-			return sim.Decision{Action: "quarry", Reason: "the village needs stone"}
+			// M2 (GOAL "Jobs"/outcome 2): the errand's own stone work names
+			// the quarrier — the job rides the tick the hand already spends
+			// on the rock (zero-delta naming; work-creating naming on the
+			// break-even village shuffles its 16th survivor).
+			return sim.Decision{Action: "quarry", Reason: "the village needs stone", Job: "quarrier"}
 		}
 		if v.OpenSites > 0 && v.SiteNeedWood > 0 && v.AdjacentTree {
 			return sim.Decision{Action: "chop", Reason: "the site needs wood"}
@@ -707,6 +718,21 @@ func userPrompt(v sim.VillagerView) string {
 			fmt.Fprintf(&b, "tick %d: %s\n", m.Tick, m.Text)
 		}
 	}
+	// Goal-4 M2 (GOAL "Jobs"/"What the model is told"): the village state —
+	// the storehouse stock, the open sites and what they still need, the
+	// population, the sleeping-outside count and the job counts.
+	fmt.Fprintf(&b, "Village stock: food %d, wood %d, stone %d, fish %d.\n",
+		v.VillageFood, v.VillageWood, v.VillageStone, v.VillageFish)
+	fmt.Fprintf(&b, "Population %d; sleeping outside: %d.\n", v.Villagers, v.SleepingOutside)
+	if v.OpenSites > 0 {
+		fmt.Fprintf(&b, "Open sites: %d; the nearest still needs wood %d, stone %d.\n",
+			v.OpenSites, v.SiteNeedWood, v.SiteNeedStone)
+	} else {
+		b.WriteString("No open construction sites.\n")
+	}
+	fmt.Fprintf(&b, "Jobs: woodcutter %d, quarrier %d, fisher %d, farmer %d, builder %d, hauler %d, none %d.\n",
+		v.Jobs["woodcutter"], v.Jobs["quarrier"], v.Jobs["fisher"], v.Jobs["farmer"],
+		v.Jobs["builder"], v.Jobs["hauler"], v.Jobs["none"])
 	b.WriteString("Choose one allowed action and reply with the JSON.")
 	return b.String()
 }
@@ -792,11 +818,94 @@ func (s *Stub) jobForNeed(v sim.VillagerView) string {
 			// berries are the daily food). A small village (M4's 10) keeps
 			// every hand picking: the M5 field goldens ride the 10-villager
 			// world.
-			if nameHash(v.Name)%6 == 1 && v.Day >= 2 {
-				return "farmer"
-			}
-			if nameHash(v.Name)%6 == 0 {
+			//
+			// M2 (GOAL "Jobs"/outcome 2): the material roles answer the
+			// village's material needs from the remaining hands — the stock
+			// world's woodcutter/quarrier/hauler/builder legs name someone on
+			// the real days (the old plentiful band that named them never
+			// fires: cap 100 ⇒ food/pop ≤ 5.0, PLAN §Rulings). The gates are
+			// the errand's: the food panic comes first (day 3) and only the
+			// fed work materials (the village eats before it builds — a hand
+			// at hunger 70+ stays foraging, which keeps the berries the
+			// village eats on).
+			switch nameHash(v.Name) % 6 {
+			case 0:
 				return "fisher"
+			case 1:
+				if v.Day >= 2 {
+					return "farmer"
+				}
+			case 3, 4, 5:
+				// M2 (GOAL "Jobs"/outcome 2): the village's material work —
+				// the stock world's woodcutter/quarrier/hauler/builder legs
+				// name someone on the real days (the old plentiful band that
+				// named them never fires: cap 100 ⇒ food/pop ≤ 5.0, PLAN
+				// §Rulings).
+				//
+				// Name the job on the work the hand is doing anyway: the
+				// errand's own quarry ticks beside the rock (the rock-tile
+				// work the errand banks) — zero-delta naming, measured safe
+				// where work-creating naming on the break-even village shuffles
+				// its 16th survivor under every gate. No day gate: the work
+				// is the gate (the naming path's own fed gate stands).
+				if len(v.Recent) > 0 && v.Recent[len(v.Recent)-1].Action == "quarry" &&
+					v.AdjacentRock && v.VillageStone < stoneNeed("house") {
+					return "quarrier"
+				}
+				// The site's stone window: the site takes its 4 stone at
+				// opening, so the village's stone sits under the house's need
+				// while the site stands — a fed hand beside the stock joins
+				// the stone work (its role runs the errand's own round trip,
+				// so the naming never pulls a hand off work it already does;
+				// the bush≤10 gate is the errand's own safety rule). The
+				// pre-house errand days belong to the errand alone (measured:
+				// a joiner there pulled the errand's hands and the house
+				// slipped day 17→21).
+				if v.Day >= 3 && v.Day <= 15 && v.OpenSites > 0 && v.SleepingOutside >= v.Villagers &&
+					nameHash(v.Name)%6 == 5 && v.VillageStone < stoneNeed("house") &&
+					v.Hunger < sim.HealthHungerAt && v.NearestBushX >= 0 &&
+					manhattan(v.X, v.Y, v.NearestBushX, v.NearestBushY) <= 10 {
+					return "quarrier"
+				}
+				// The food panic comes first (day 3) and only the fed work
+				// materials (the village eats before it builds — a hand at
+				// hunger 70+ stays foraging, which keeps the berries the
+				// village eats on). While a site is open the hands raise it
+				// (builder beside a ready site, hauler while it still needs
+				// materials); the stock's wood and stone needs name only once
+				// a house stands (SleepingOutside < Villagers).
+				//
+				// The builder names inside the health line (hunger < 90):
+				// the ready window is the crisis tail (measured: every
+				// bucket 3/4/5 ask at ready sat at hunger 70-90), and the
+				// build is adjacent work — the hand builds beside the site
+				// it stands at, never walking off the bushes (the routine
+				// eat/sleep still run; the named hand only stops foraging,
+				// which the 12 work ticks of the house need anyway).
+				if v.Day < 3 {
+					break
+				}
+				if v.OpenSites > 0 {
+					if v.SiteReady {
+						if v.Hunger < sim.HealthHungerAt {
+							return "builder"
+						}
+						break
+					}
+					if v.Hunger < 70 {
+						return "hauler"
+					}
+					break
+				}
+				if v.Hunger >= 70 {
+					break
+				}
+				if v.SleepingOutside < v.Villagers && v.VillageWood < woodNeed("house") && v.AdjacentTree {
+					return "woodcutter"
+				}
+				if v.SleepingOutside < v.Villagers && v.VillageStone < stoneNeed("house") && v.AdjacentRock {
+					return "quarrier"
+				}
 			}
 			return "none"
 		}
@@ -939,6 +1048,17 @@ func (s *Stub) routeJob(v sim.VillagerView, room bool) sim.Decision {
 	case "builder":
 		if v.OpenSites > 0 && v.SiteAdjacent && v.SiteReady {
 			return sim.Decision{Action: "build", Reason: "raising the site", Job: "builder"}
+		}
+		// M2 (GOAL "Jobs"): a named builder walks to a ready site it does not
+		// stand at — the ready window is the build's, and the hands that
+		// named builder are the ones that raise it.
+		if v.OpenSites > 0 && v.SiteReady && !v.SiteAdjacent && v.SiteX >= 0 && v.Energy >= 20 {
+			return sim.Decision{
+				Action: "move_to",
+				Target: fmt.Sprintf("%d,%d", v.SiteX, v.SiteY),
+				Reason: "raising the site",
+				Job:    "builder",
+			}
 		}
 		return s.haulJob(v)
 	}
