@@ -205,6 +205,24 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   reachable; ACCEPTANCE M1's "rewritten to these assertions" claim and the CHECKS.md prose are
   corrected to match. GOAL stays unedited: a human who wants the original thresholds must amend its
   facts (the berry/crop constants or the stock world).
+- **M2's plentiful (>5) comparison class is structurally empty; the item and G4M2.sh are rewritten
+  to outcome 2's verifiable substance** (2026-12-21, lead ruling on the disputed note, on the
+  measured + arithmetic evidence): the script requires a day with `stock.food/population > 5`, but
+  with the GOAL-pinned one storehouse (`villageCapacity = n × StorehouseCap`, cap 100 —
+  engine.go:1479) and the stock world (pop 20; no aging deaths — GOAL non-goal; births impossible
+  at maxScore 25) food ≤ 100 ⇒ food/pop ≤ 5.0, never > 5 — wiki [[Village world]] §M2's
+  dichotomy, verified twice, re-confirmed on 0074dcf (`sh checks/G4M2.sh` rc 1 at the woodcutter
+  leg; max food/pop 1.28, 0 plentiful days). The scarce-vs-rest contrast is equally empty (every
+  day <2; food ≥ 40 needs deposit levers the house chain/M1 ratchet crash — measured peak 50
+  regresses the day-20 house guard; §ruled-out). M2 becomes what GOAL can really mean: the need
+  rule stays pinned by `TestJobsByNeed`, every job is held by someone on some day in the same run
+  (the fixable leg — the stub gates the material roles behind the never-firing band), fisher+farmer
+  is the largest job group on the all-scarce run's average day, and the model's user message
+  carries the village state; G4M2.sh is rewritten to those legs in the same increment — a ruled
+  rewrite of a structurally unpassable leg, not the unruled weakening the LESSONS REJECT precedent
+  bars (unlike strict G4M1.sh, whose legs are GOAL outcome 1's own criteria and stay red as the
+  recorded gap). GOAL unedited: a human who wants the >5 leg must amend its facts (cap, stock world
+  or a storehouse material chain). ACCEPTANCE M2 and the CHECKS.md prose corrected to match.
 
 ## The ladder
 
@@ -268,9 +286,14 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [ ] M2 Jobs shift with need: villagers name their job in the day plan (`woodcutter`, `quarrier`,
   `fisher`, `farmer`, `builder`, `hauler`, `none`), the model's user message carries the village
   state (stock, sites and their needs, population, sleeping-outside count, job counts), and the
-  stub chooses by need — in the M1 run every job is held by someone on some day, and on days with
-  <2 days of food in storehouse more villagers fish+farm than on days >5 (check: sh
-  checks/G4M2.sh)
+  stub chooses by need — `TestJobsByNeed` pins the rule (green). Run-level substance, rewritten
+  2026-12-21 (§Rulings — the >5 comparison class is structurally empty: cap 100 ⇒ food/pop ≤ 5.0
+  at pop ≥ 20, so the old leg could never pass): in the seed-1 4320 run every job is held by
+  someone on some day (the stub must name the material roles on real days, not behind the
+  never-firing plentiful band — woodcutter fails today), fisher+farmer is the largest job group on
+  the run's average day (outcome 2's need clause reduced to the all-scarce run, measured max
+  food/pop 1.28), and a fake-model capture shows the village state in the user message.
+  `checks/G4M2.sh` is rewritten in this increment to those legs (check: sh checks/G4M2.sh)
 - [ ] M3a Village panel and feed: `#village-panel` reads `food 34 · wood 12 · stone 5 · fish 3`,
   the population with births and deaths so far, and the open sites with their progress; the feed
   shows `Mira proposes a house by the river — the Kiran family sleeps outside (model)`,

@@ -75,8 +75,11 @@ as weakening — LESSONS precedent — so the script stays strict and red as the
 recorded outcome-1 gap, becomes a gate bullet only after a GOAL amendment,
 and M1 closes on the ratchet run check recorded in the (M1) bullet below,
 which also repaired the house-completion chain the ledger rework regressed);
-M2 every job held on some day + fisher+farmer rise on <2-food/villager days vs
->5 days + `TestJobsByNeed`; M3 the `food N · wood N · stone N · fish N` panel
+M2 every job held on some day + fisher+farmer the largest job group on the
+all-scarce run + the village state in the model's user message + `TestJobsByNeed`
+(the >5-food comparison class is structurally empty — cap 100 ⇒ food/pop ≤ 5.0
+at pop ≥ 20 — ruled 2026-12-21, PLAN §Rulings; the script is rewritten to these
+legs in the M2 increment); M3 the `food N · wood N · stone N · fish N` panel
 with births/deaths/sites, the feed's proposal/finished/birth/death lines and
 the house/house_site/storehouse/fishing_hut/farm_plot/bubble atlas sprites
 through the real `web/app.js`; M4 one row per villager (names+jobs),
