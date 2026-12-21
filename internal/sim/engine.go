@@ -1245,10 +1245,8 @@ func (w *World) view(i int) VillagerView {
 	// The stub proposes the next building only when the open sites no longer
 	// need materials — one site at a time, so the village's hands finish it
 	// (GOAL allows two; the engine caps them, the stub just does not split
-	// its labour). A farm plot comes first while the village has none and
-	// the wood covers it: its 8 field tiles lift the food that bounds every
-	// errand (GOAL outcome 1's village sustains itself); then the houses the
-	// sleeping-outside need.
+	// its labour). The house comes first while anyone sleeps outside (GOAL
+	// "Buildings": the house's beds are what the village sleeps outside for).
 	sitesBusy := false
 	for _, si := range sites {
 		if b := w.buildings[si]; b.WoodNeed+b.StoneNeed > 0 {
@@ -1257,26 +1255,15 @@ func (w *World) view(i int) VillagerView {
 		}
 	}
 	if sleepingOutside > 0 && !sitesBusy {
-		// M1 economy rework (GOAL "Buildings"/"Fish"): the farm plot comes
-		// first while the village has none and the wood covers it — its 8
-		// field tiles lift the crop ceiling the birth gate's banked Food reads
-		// (GOAL outcome 1's village sustains itself); then the houses the
-		// sleeping-outside need. One plot: a second site with the stock's wood
-		// gone starved the site for 17 days while its haul cases pulled hands
-		// off the bushes (measured: pop 20→11). A small village (M4's 10)
-		// keeps its house-first order.
-		hasPlot := false
-		for _, b := range w.buildings {
-			if b.Kind == "farm_plot" {
-				hasPlot = true
-				break
-			}
-		}
-		if !hasPlot && villagers >= 15 && w.village.Wood >= 4 {
-			buildKind = "farm_plot"
-		} else {
-			buildKind = "house"
-		}
+		// M1 economy rework (GOAL "Buildings"): the house comes first — the
+		// stock's 10 wood covers its wood need from day 0, so the site opens
+		// as soon as the stone stockpiles. The farm-plot-first order burned
+		// the stock's wood (10→6) and left the house chain waiting on the
+		// wood errand (measured: 4 stone on day 15 but the site only on day
+		// 19, the house past the 20-game-day M1c leg); the house-only order
+		// finished the house on day 12 (measured on cdc9ee5). One site at a
+		// time: the open site's needs own the hands until it is done.
+		buildKind = "house"
 		buildX, buildY = w.firstBuildTile(buildKind)
 	}
 	return VillagerView{

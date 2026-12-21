@@ -130,6 +130,19 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 			Reason: "raising the site",
 		}
 	}
+	// M1 economy rework (GOAL "Buildings"): a hungry hand carrying site
+	// materials walks them to the site — the food errand below otherwise
+	// hijacks the carrier mid-haul (measured: the house site's materials
+	// took 3-5 days to cross a few tiles while hungry carriers foraged).
+	if hungry && !v.Night && v.Day >= 6 && v.OpenSites > 0 && v.SiteX >= 0 &&
+		((v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0)) &&
+		manhattan(v.X, v.Y, v.SiteX, v.SiteY) <= 8 {
+		return sim.Decision{
+			Action: "move_to",
+			Target: fmt.Sprintf("%d,%d", v.SiteX, v.SiteY),
+			Reason: "delivering materials to the site",
+		}
+	}
 	if hungry && v.NearestBushX >= 0 {
 		return sim.Decision{
 			Action: "move_to",
@@ -194,7 +207,15 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	if v.AdjacentStorehouse && v.OpenSites > 0 && ((v.SiteNeedWood > 0 && v.CarryWood < v.SiteNeedWood) || (v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone)) {
 		return sim.Decision{Action: "take", Reason: "taking materials for the site"}
 	}
-	if v.AdjacentStorehouse && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish > 0 {
+	// M1 economy rework (GOAL "Buildings"): deposit only what the open sites
+	// do not want — a hand carrying site materials standing by the storehouse
+	// must not dump them back. The plain deposit-first rule ran a take→deposit
+	// revolving door: the house site's 10 wood cycled between stock and hand
+	// for four days (measured: needW 10 held while stock w swung 0↔10) while
+	// the site stood unbuilt. What the site wants goes to the site (the
+	// deliver case below); the rest still stocks the storehouse.
+	siteWants := v.OpenSites > 0 && ((v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0))
+	if v.AdjacentStorehouse && !siteWants && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish > 0 {
 		return sim.Decision{Action: "deposit", Reason: "delivering to the storehouse"}
 	}
 	if !v.OnField && !v.Night && v.Energy >= 20 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish+2 <= sim.CarryCap && v.NearWater {

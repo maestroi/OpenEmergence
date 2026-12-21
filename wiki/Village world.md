@@ -260,3 +260,46 @@ measured barriers, both consequences of the Malthusian trap above.
   strict and the ceiling above (supply 96/day = demand 96/day at pop 20,
   constants re-read: engine.go:102, sim.go:30/32/51/53, 20 bushes) stands —
   premise false stands.
+
+## The house chain, restored (2026-12-21, M1 economy rework)
+
+- **verified** (our build): the M1c leg (a house finished inside the 20-game-day
+  seed-1 run) and the M1 item check (survivors ratchet + ≥1 house in the
+  4320-run + sim/llm suites) pass on one tree: `survivors: 16` at both 2880 and
+  4320 ticks, `maxHouse 1`, `TestHouseFinishesByDay20InStockRun` green (seen
+  red on the pre-fix tree: 0 houses at 20 days), and the T1 scaled leg (25
+  villagers, F=2, 1440 ticks) holds at 25 survivors. The working shape: the
+  view names the **house first** (`sleepingOutside > 0 && !sitesBusy`, no
+  farm-plot-first — the plot burned the stock's 10 wood to 6 and the chain
+  waited on the wood errand to day 26; the house-first order is the cdc9ee5
+  one, measured house day 12 there), and the stocking errand is the **six-step
+  round trip** — walk, three quarry ticks (work banks per rock tile across
+  visits, 6 ticks a stone), walk home, deposit — gated
+  `Day >= 3 && VillageFood >= 12 && Villagers >= 15 && Hunger < 70 && Carry == 0`
+  and **the hand within 10 tiles of a berry bush**. The delivery fixes of this
+  rework stay: the decide deposit skips what an open site wants (the
+  take→deposit revolving door cycled the house's wood between stock and hand
+  for four days — measured: needW 10 held while stock w swung 0↔10), and a
+  hungry carrier within 8 tiles walks materials to the site.
+- **the bush gate is load-bearing**: the errand's quarry ticks and walks outrun
+  a hand far from food — on the scaled map an errand hand quarried hunger
+  47→95, then could not cross the 16 tiles to the nearest bush before its
+  energy ran out (measured: Mira starved day 8, 24/25 survivors, T1 red). The
+  ≤10 gate keeps her out; the stock world's errands keep flowing (house ≤19,
+  survivors 16 at both legs).
+- **ruled out** (measured this session, reverted): village-centre concentration
+  (every errand targeting the rock/tree nearest the storehouse so the work
+  banks on one tile — survivors 18→15 @4320: the centre rock's longer walk
+  starved the errand hands); the relaxed carry gate (errands for berry-carrying
+  hands with +4 room — 13 survivors @2880, errands pulled foragers off the
+  bushes in the crunch, matching the day-3-errand deaths above); the 50/50
+  stone/wood errand split (stone crawled: site day 20); the nine-step cdc9ee5
+  truncation re-measured on this tree (walk + five quarry ticks — 2880 house
+  late, 15 survivors: the rework's gates and the site-need cases changed the
+  world under it); the hunger-budget errand gate (walk-length × 2 + slack < 90
+  — too strict: no stock-world errand qualified, house late at both legs);
+  the tighter hand gates (≤6 tiles: 2880 house late; rock→bush pair ≤8: house
+  late at both legs — the stock world's workable rocks sit far from bushes).
+- **note**: the strict `checks/G4M1.sh` (GOAL outcome 1: nobody starved, ≥3
+  houses, pop ≥25) stays red — the ceiling above stands; the item check is the
+  ruled ratchet shape, and G4M1.sh was not touched.
