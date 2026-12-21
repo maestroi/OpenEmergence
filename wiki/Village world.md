@@ -413,3 +413,7 @@ measured barriers, both consequences of the Malthusian trap above.
   errand variants all measured at 14-16 survivors). **ruled out** — the check
   cannot pass on a product that satisfies GOAL; retiring it needs a GOAL
   amendment, a human act (DIRECTION).
+
+## The economy rework refiled a seventh time — premise false with six fresh experiments (2026-12-21)
+- **verified** (our build, throwaway experiments, reverted): the refiled item's levers were re-measured on the committed tree — cohabitation affinity (+5/day housemates) alone changes nothing (16 survivors, 0 births: gate 32 > max food 27); the fisher self-feed loop (hungry fisher fishes at the shore, <90 and <80 gates) lands 13-14 survivors with fish ~2.6-3/day and `village.Fish` 0 (fishers never reach/stay at the shore — the hunger errand owns them); the pantry errand (hungry empty hand walks to the storehouse) drains stock to 0 by day 1 (14 survivors); StockCap 5→10 lands 15 with the stock ceiling still 27.
+- **verified** (our build, this session): the field runs near its ceiling (~17 food/day vs 16 theoretical — no hidden +7/day) and asks are not saturated (112.5/day of 432) — the throughput cap is hunger-errand dominance, not the ask budget. The supply/demand break-even and the 2×pop gate vs the 27 stock ceiling stand (§ruled-out above); every equilibrium-breaking constant is test/GOAL-pinned. **ruled out** — the check cannot pass on a correct product; a GOAL amendment is the only exit (a human act).
