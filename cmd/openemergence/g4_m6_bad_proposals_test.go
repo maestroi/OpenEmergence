@@ -308,6 +308,16 @@ func TestBadProposals(t *testing.T) {
 	if openSites != 2 {
 		t.Errorf("open sites at the end: got %d, want 2 (the two huts, never delivered)", openSites)
 	}
+	// The bad tiles never opened a site: no building stands on the water,
+	// tree or far tile the fake proposed (a refusal that silently opened a
+	// site would still carry a reason, so the positions pin the refusal).
+	for _, b := range w.Buildings() {
+		if (b.X == waterX && b.Y == waterY) || (b.X == treeX && b.Y == treeY) ||
+			fmt.Sprintf("%d,%d", b.X, b.Y) == farXY {
+			t.Errorf("a %s building opened on a bad tile (%d,%d) — the proposal was not refused",
+				b.Kind, b.X, b.Y)
+		}
+	}
 	t.Logf("bad proposals refused: %v (not-on-grass %d), max open sites %d, done at tick %d, %d events in 200 ticks after",
 		refusals, notGrass, maxSites, doneTick, postEvents)
 }
