@@ -276,17 +276,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [x] M3a Village panel and feed — the area as a whole: `web/app.js`'s `renderVillage(s)` (called from `poll`) keeps `#village-panel` reading the M1a `village` block — storehouse stock (`food 34 · wood 12 · stone 5 · fish 3`), population with births and deaths so far, and open sites with their progress — and the feed keeps the proposal/birth/death lines (`Mira proposes a house by the river — the Kiran family sleeps outside (model)`, `house finished`, `Ana and Oskar have a child: Lio`, `Tomas died: starved`); proved headlessly by running the real `web/app.js` against the fixed seed-1 state fixture `checks/fixtures/g4-m3a.json` (deliverable green since d355e33; the prior two failed attempts changed no code — NOTES records the loop's runs dying on this record's wrapped jq string literal, not on the product; the check below is the CHECKS.md bullet on one unwrapped line, verified passing rc 0 on this tree 2026-12-21) (check: node tools/oe-mapshot web/app.js checks/fixtures/g4-m3a.json | jq -e '(.texts["village-panel"] | test("food [0-9]+ · wood [0-9]+ · stone [0-9]+ · fish [0-9]+")) and (.texts["village-panel"] | test("(?i)births")) and (.texts["feed"] | test("proposes"))')
-- [x] M3b Map: buildings, sites and speech — buildings draw with their atlas sprites
-  (`house`, `storehouse`, `fishing_hut`, `farm_plot`) and their name, a construction site uses the
-  matching `_site` sprite with a progress bar, children draw `child_*`, and a villager's line shows
-  over its head for 3 s in the atlas `bubble`, pixel-art look untouched — proved by the mapshot
-  sprite census against the fixture (check: node tools/oe-mapshot web/app.js
-  checks/fixtures/g4-m3b.json | jq -e '.sprites.house >= 1 and .sprites.house_site >= 1 and
-  .sprites.bubble >= 1 and (.fillTexts | tostring | test("(?i)house"))')
-- [x] M3 Village panels on map — completes M3: panel text, atlas building/site sprites with names
-  and progress, speech bubbles and the feed lines all hold together on the served page (check: sh
-  checks/G4M3.sh)
 - [x] [ux] First real play (right after M3, the first milestone that gives a person something to use
   as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like
   a person in the real browser — watches the village panel's stock and sites, buildings appearing
