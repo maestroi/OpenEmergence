@@ -86,3 +86,32 @@ world. Related: [[Checks yardstick]], [[Terrain generation]], [[Spawn night slee
   gather/give/harvest/deposit/take; the save carries the rocks, stumps,
   work-in-flight (`treeWork`/`rockWork`) and the carry kinds, so replays
   stay exact.
+## Families and births (goal-4 M1d, GOAL "Families and births")
+
+- **verified** (GOAL goal 4): two adults each scoring the other ≥50, sharing a
+  house with a free bed while the storehouse holds ≥2 food per villager, have
+  a child at most once every 3 game days per house; the child has a seed name
+  and personality, eats but never works, becomes an adult after 4 game days;
+  population cap 60; no aging deaths.
+- **verified** (our build, `TestBirths`): the day-turn rule lands in sim
+  (`dayTurnVillage`/`birth`, village.go) with every GOAL number pinned —
+  including the bed reading recorded in ARCHITECTURE.md: a couple shares one
+  bed (a finished house hands out all 4 beds — pinned by `TestBuildings` — so
+  body-count occupancy would make "a free bed" unreachable); children sleep
+  outside; the child, the per-house cooldown and the count ride the save
+  (`isChild`/`bornTick`/`birthCooldown`) and the state hash; the metrics day
+  rows carry `births`; the feed prints `Ana and Oskar have a child: Lio`.
+  The stub's child decisions stay eat/sleep/idle (`TestStubChildNeverWork`).
+- **verified** (our build, probes 2026-12-21, deleted after measurement): the
+  seed-1 stub run (4320 ticks) births nothing — `survivors: 16`, food 0. The
+  village is food-bound: demand ≈96 food/day (20 × 144 ticks ÷ EatRelief 30)
+  vs ~100 gather/day with contention binding (T1's measurement); the
+  storehouse drains through routine eating; the best mutual relation pair
+  reached 25–40, short of 50. Dead ends measured: a pantry-stock deposit walk
+  (stole the house errand — no site by day 29), talk-before-field (day-0
+  gather 0, pop 20→14 in one day), fish-haul (food still fell to 5), a
+  visit-walk (talks stayed 0–4: adjacency rare, bush/field cases win).
+- **theory**: the economy that feeds a village — fishers/farmers/haulers via
+  the job system — is M1's deliverable (ACCEPTANCE M1 needs population ≥25
+  from 20 in exactly this run), so M1d's run-level gate re-opens with M1; the
+  rules layer is done and pinned.
