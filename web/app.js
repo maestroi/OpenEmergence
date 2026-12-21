@@ -13,6 +13,7 @@ const selEl = document.getElementById('sel');
 const modelEl = document.getElementById('model');
 const deathsEl = document.getElementById('deaths');
 const savedEl = document.getElementById('saved');
+const villageEl = document.getElementById('village-panel'); // goal-4 M3a (GOAL "How a person uses it")
 let selected = null; // selected villager id, kept across polls
 let paused = false;
 
@@ -103,6 +104,27 @@ function renderModel(s) {
 function renderDeaths(s) {
   const ds = s.deaths || [];
   deathsEl.textContent = ds.map(d => d.name + ' died: ' + d.cause + ' (' + gameTime(d.tick,s.day) + ')').join('\n');
+}
+
+// goal-4 M3a (GOAL "How a person uses it"): the village panel — the
+// storehouse stock (`food 34 · wood 12 · stone 5 · fish 3`), the population
+// with births and deaths so far, and the open construction sites with their
+// progress and remaining materials. Reads the top-level `village` block
+// (PLAN contract, M1a).
+function renderVillage(s) {
+  const v = s.village || {};
+  const lines = [
+    'food ' + (v.food || 0) + ' · wood ' + (v.wood || 0) +
+      ' · stone ' + (v.stone || 0) + ' · fish ' + (v.fish || 0),
+    'population ' + (v.population || 0) + ' · births ' + (v.births || 0) +
+      ' · deaths ' + (v.deaths || 0) + ' · ' + (v.sleeping_outside || 0) +
+      ' sleeping outside',
+  ];
+  for (const site of v.sites || []) {
+    lines.push(site.kind + ' site at ' + site.x + ',' + site.y + ' — ' +
+      site.progress + '% built, need ' + (site.need || 'materials delivered'));
+  }
+  villageEl.textContent = lines.join('\n');
 }
 
 // M4 (GOAL.md L8): hunger/energy/health as bars — 10 cells, filled =
@@ -781,6 +803,7 @@ function poll() {
     paceEl.textContent = (s.pace && s.pace.text) || '';
     if (s.pace && s.pace.mode === 'auto' && speedSel.value !== 'auto') speedSel.value = 'auto';
     renderFeed(s); // GOAL.md L7: event feed of latest decisions with reasons
+    renderVillage(s); // goal-4 M3a: the village panel (stock, births/deaths, sites)
     renderModel(s); // M2a: the model panel (stub or the day's shares)
     renderDeaths(s); // M5: deaths stay listed in the panel
     renderSel(s);  // selection follows the villager across polls
