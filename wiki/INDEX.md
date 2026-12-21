@@ -31,3 +31,4 @@
 - [[Load-test knobs]] — T1, --villagers/--resource-scale on run+serve, NewWorldScaled, bush count F^2 (contention binds, not supply), walker death sentence ruled-out fixes
 - [[Auto pace]] — M6a, --day/--day-min/--day-max, speed selector auto choice, /api/state pace:{mode,day_seconds,text}, panel `1 day = 4 min (auto)`, stub auto = day-min (rung 1); M6b 10s request-window tuning verified
 - [[Village world]] — goal-4 M1a, stock world 20 villagers + storehouse 20 food/10 wood beside the field, Village/Building/Job ride save+hash, /api/state village block, 10→20 blast radius + yardstick alignment
+- [[Village panel]] — goal-4 M3a, #village-panel renderVillage, stock/births/deaths/sites lines, g4-m3a.json fixture, mapshot proof
