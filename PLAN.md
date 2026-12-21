@@ -125,6 +125,14 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   ci.yml's done-gate assertion green — never write the literal `checks/M` into ci.yml.
 - **M1a is the walking skeleton, M1 the MVP** — ACCEPTANCE's first milestones, delivered in order,
   no pre-work. The first `[ux]` follows M3 because M1–M2 are headless-only.
+- **The M7.sh committed-file gate is aligned with the merged product** (fix item 2026-12-21): the
+  human merge of PR #5 (5463806) brought the GOAL-mandated atlas `web/art/*.png` (+ `atlas.json`,
+  loaded at runtime by `web/app.js` via `art.js`) and the docs screenshots
+  `docs/{village,spectator}/*.png` the docs READMEs embed; the old `\.png$` scan over `git ls-files`
+  (line 55) had failed on every commit since. The gate now allows tracked PNGs only under `web/art/`
+  and `docs/`; stray binaries, saves, metrics files and any other committed PNG still die. The
+  census/page asserts were re-recorded against the merged palette in the same surface (8b7c03e:
+  night-blend censuses M1/M3, camera-mapped `__nameBoxes`, inspector-open probes M2/G3M4/G3M6).
 - **Births split M1d/M5 on purpose**: ACCEPTANCE M1 needs population ≥25 from 20, so the GOAL
   birth rules (scores, house bed, food threshold, cooldown, cap) land in M1d; M5 adds the visible
   lifecycle — child sprite, eats-but-never-works, adult after 4 game days, bed assignment families

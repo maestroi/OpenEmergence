@@ -52,9 +52,16 @@ for w in phone memor relational give --llm-parallel --llm-timeout llama; do
 done
 ok "README covers phone, memory, relationships, give, --llm-parallel/--llm-timeout, llama-server"
 
-! git ls-files | grep -qE '(^openemergence$|world-save\.json$|\.png$|metrics[^/]*\.json$)' \
+# PLAN Rulings (fix item 2026-12-21): the human merge of PR #5 (5463806)
+# brought the GOAL-mandated atlas web/art/*.png (+ atlas.json, loaded at
+# runtime via art.js) and the docs screenshots docs/{village,spectator}/*.png
+# the docs READMEs embed — those stay tracked source art. Any other committed
+# binary/save/metrics file, stray PNG included, still dies here.
+git ls-files | grep -E '\.png$' | grep -vE '^(web/art|docs)/' | grep -q . \
+	&& die "a stray PNG outside web/art/ or docs/ is committed"
+! git ls-files | grep -qE '(^openemergence$|world-save\.json$|metrics[^/]*\.json$)' \
 	|| die "a binary/save/metrics file is committed"
-ok "no binaries/saves/metrics committed"
+ok "no stray binaries/saves/metrics committed (atlas + docs art tracked)"
 
 ./verify.sh >/tmp/opencode/oe-m7-g2-verify.log 2>&1 \
 	|| { tail -5 /tmp/opencode/oe-m7-g2-verify.log >> "$R"; die "verify.sh failed"; }

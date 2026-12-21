@@ -108,7 +108,11 @@
   commit (8b7c03e touches no M7/png surface). **verified** (`git ls-tree -r`:
   92a1551 → 0 png, 5463806^1 → 0, 5463806 → 24; `sh checks/M7.sh` → `FAIL: a
   binary/save/metrics file is committed`). The loop's "M7 passed before this
-  item" baseline predates the merge; no loop change can green M7.sh without
-  editing the check (forbidden) or dropping the GOAL-mandated `web/art` PNGs
-  (breaks the product). G3M8.sh's equivalent clause deliberately omits `\.png$`.
+  item" baseline predates the merge. The "[fix] re-record page asserts" item
+  (PLAN Rulings 2026-12-21) then aligned the gate in place: tracked PNGs are
+  allowed only under `web/art/` (the GOAL-mandated atlas) and `docs/` (screenshots
+  the docs READMEs embed); any other committed PNG, binary, save or metrics file
+  still dies. **verified**: staged root `stray-test.png` → `FAIL: a stray PNG
+  outside web/art/ or docs/ is committed` rc 1. G3M8.sh's equivalent clause
+  deliberately omits `\.png$`.
 - Related: [[Walking skeleton]], [[Serve probe]].
