@@ -101,6 +101,13 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	if v.Night || v.Energy < 20 {
 		return sim.Decision{Action: "sleep", Reason: "sleepy"}
 	}
+	// Goal-4 M1b note: a villager asked while standing on a ripe crop
+	// harvests it whatever its hunger — the day plan's OnField&&FieldRipe
+	// step does the same (GOAL L25: harvest is field work, not only a hungry
+	// errand), so a walk that lands on a ripe tile never leaves it uncut.
+	if v.OnField && v.FieldRipe {
+		return sim.Decision{Action: "harvest", Reason: "field ripe"}
+	}
 	// M4c (GOAL.md "Relationships"): give 1 carried item to a hungry
 	// adjacent friend — the stub gives when a friend next to it has hunger
 	// above 70 and it carries 3 or more. After the night rule: a villager
@@ -108,6 +115,17 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	// (eat) above.
 	if v.Carry >= 3 && v.AdjacentFriendHunger > 70 {
 		return sim.Decision{Action: "give", Reason: "sharing food with a hungry friend"}
+	}
+	// Goal-4 M1b (GOAL.md "Resources"/"Storehouse"): village work beside the
+	// self-preservation rules — carried items go into an adjacent storehouse,
+	// and a fed villager with light hands next to the water fishes it (fish
+	// are food, GOAL "Fish"). The day plan (plan.go) walks to the shore and
+	// the storehouse; a decision only acts on what is next to the villager.
+	if v.AdjacentStorehouse && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish > 0 {
+		return sim.Decision{Action: "deposit", Reason: "delivering to the storehouse"}
+	}
+	if !v.OnField && !v.Night && v.Energy >= 20 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish+2 <= sim.CarryCap && v.NearWater {
+		return sim.Decision{Action: "fish", Reason: "fishing by the river"}
 	}
 	// A meeting (GOAL "When the model is asked": next to a friend, a rival
 	// or an unmet villager — a decision: talk, give or carry on): talk to

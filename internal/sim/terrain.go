@@ -1,5 +1,7 @@
 package sim
 
+import "math/rand"
+
 // terrain.go — GOAL.md "Terrain": the seeded landscape. 2-4 lakes (connected
 // patches of 12-40 water tiles), one 1-2-tile river from one edge to the
 // opposite with >=2 grass fords across it, 3-6 forests (connected patches of
@@ -443,4 +445,119 @@ func (w *World) TerrainCounts() map[string]int {
 		}
 	}
 	return c
+}
+
+// rockSpot reports whether a rock tile may stand at (x,y): grass, clear of
+// the field margin, and never orthogonally adjacent to water, trees, bushes
+// or another rock outside its own patch (outcrops stay separate patches of
+// 6-20 tiles, GOAL goal-4 "Stone").
+func (w *World) rockSpot(x, y int, self map[int]bool) bool {
+	i := y*MapSize + x
+	if w.tiles[i] != Grass || w.fieldMargin(i) {
+		return false
+	}
+	for _, d := range dirs {
+		nx, ny := x+d[0], y+d[1]
+		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+			continue
+		}
+		j := ny*MapSize + nx
+		if w.tiles[j] == Water || w.tiles[j] == Tree || w.isBush(j) {
+			return false
+		}
+		if _, ok := w.rockAt[j]; ok && !self[j] {
+			return false
+		}
+	}
+	return true
+}
+
+// generateRocks carves the terrain's rock outcrops (GOAL goal-4 "Stone"):
+// 2-4 connected outcrops of 6-20 rock tiles on grass. A rock tile is an
+// overlay on a grass tile — the tile stays Grass, so outcrops are walkable
+// and the grass connectivity never moves; each tile holds
+// RockStonePerTile stone and the quarry drains it to plain grass. An
+// outcrop that cannot reach its target shrinks toward RockBlobMin before
+// the walk gives up.
+func (w *World) generateRocks() {
+	w.rockAt = map[int]int{}
+	// The outcrops draw from their own seeded stream: the landscape rng (and
+	// with it every river, lake, forest, bush and start of the pre-goal-4
+	// worlds) never moves — the rocks are an overlay on the old map (GOAL
+	// outcome 6's goldens and the M5 rain-vs-dry field comparison keep
+	// their seeds-1 terrain).
+	w.rockRng = rand.New(rand.NewSource(w.seed ^ 0x526F636B)) // "Rock"
+	n := RockOutcropMin + w.rockRng.Intn(RockOutcropMax-RockOutcropMin+1)
+	for o := 0; o < n; o++ {
+		target := RockBlobMin + w.rockRng.Intn(RockBlobMax-RockBlobMin+1)
+		for t := target; t >= RockBlobMin; t-- {
+			if w.growRockBlob(t) {
+				break
+			}
+		}
+	}
+}
+
+// growRockBlob places one rock outcrop of exactly target tiles: random
+// seeds first (64 attempts), then the scan order (the growBlob pattern).
+func (w *World) growRockBlob(target int) bool {
+	for attempt := 0; attempt < 64; attempt++ {
+		x, y := w.rockRng.Intn(MapSize), w.rockRng.Intn(MapSize)
+		if w.rockSpot(x, y, nil) && w.growRockFrom(x, y, target) {
+			return true
+		}
+	}
+	for y := 0; y < MapSize; y++ {
+		for x := 0; x < MapSize; x++ {
+			if w.rockSpot(x, y, nil) && w.growRockFrom(x, y, target) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// growRockFrom walks one outcrop outward from (sx,sy) until it holds target
+// tiles; a stuck walk undoes itself and reports false.
+func (w *World) growRockFrom(sx, sy, target int) bool {
+	patch := [][2]int{{sx, sy}}
+	self := map[int]bool{sy*MapSize + sx: true}
+	w.rockAt[sy*MapSize+sx] = RockStonePerTile
+	for len(patch) < target {
+		var cands [][2]int
+		seenC := map[int]bool{}
+		for _, p := range patch {
+			for _, d := range dirs {
+				nx, ny := p[0]+d[0], p[1]+d[1]
+				if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+					continue
+				}
+				j := ny*MapSize + nx
+				if seenC[j] || !w.rockSpot(nx, ny, self) {
+					continue
+				}
+				if _, owned := w.rockAt[j]; owned {
+					continue // the patch's own tile, not a new one
+				}
+				seenC[j] = true
+				cands = append(cands, [2]int{nx, ny})
+			}
+		}
+		if len(cands) == 0 {
+			break
+		}
+		w.rockRng.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
+		c := cands[0]
+		j := c[1]*MapSize + c[0]
+		w.rockAt[j] = RockStonePerTile
+		self[j] = true
+		patch = append(patch, c)
+	}
+	if len(patch) == target {
+		return true
+	}
+	for _, p := range patch {
+		delete(w.rockAt, p[1]*MapSize+p[0])
+	}
+	return false
 }

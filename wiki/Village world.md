@@ -48,3 +48,41 @@ world. Related: [[Checks yardstick]], [[Terrain generation]], [[Spawn night slee
   (replayBrain drains up to PlanStepsMax+2 asks, a sync script brain chains
   MaxAsksPerTick; 9 simultaneous planters at 20 hit it); serve+model replay
   (m6_asyncreplay) stays exact at 20.
+## The village work (goal-4 M1b, GOAL "Wood"/"Stone"/"Fish"/"Storehouse")
+
+- **verified** (GOAL goal 4): `chop` takes 4 ticks on one adjacent tree and
+  gives **2 wood**, leaving a stump that grows back after **2 game days**;
+  `quarry` takes **6 ticks** on one rock tile for **1 stone**, the tile holds
+  **10 stone** and then is grass again; `fish` takes **6 ticks** beside water
+  for **1 fish**, **4 ticks** within 5 tiles of a finished fishing hut (M1c
+  builds none yet); `deposit`/`take` move items between a villager and an
+  adjacent storehouse against the village capacity (**100 per storehouse**),
+  an over-full deposit is refused; the carry cap (**10**) spans food, wood,
+  stone and fish together; routine eating takes storehouse food when the
+  villager is next to one and carries none (no decision, `(routine)`).
+- **verified** (our build, `TestVillageResources`): every number above, plus
+  the terrain's **2-4 rock outcrops of 6-20 tiles** and the refused over-full
+  deposit; the stub run's feed shows chop/quarry/fish/deposit and the day rows
+  carry fish > 0 and deposit > 0 over 10 game days (seed 1, 1440 ticks).
+- **ruled out** (measured): rocks moving the pre-M1b landscape — the first
+  cut drew the outcrops from the landscape rng, shifting every river/forest/
+  bush/spawn draw after them (the seed-1 M5 rain-vs-dry goldens lost their
+  margin, rain 4 = dry 4); the outcrops now draw from their own seeded stream
+  (`World.rockRng`), the landscape rng never moves and the old worlds keep
+  their terrain. Rocks are an overlay on grass (`World.rockAt`), stumps
+  likewise (`World.stumpAt`) — tile-kind counts, page drawing and the M3
+  censuses are untouched.
+- **note**: the stub fishes at **ask time** — a fed villager with room in
+  hand asked beside water (off the field) takes a fish — while the day plan
+  keeps the field and the walk to the storehouse. Plan-side fishing was the
+  first cut and never fired (the field-walk case owns the day: fish 0 over
+  1440 ticks); fishing ahead of the bush/field walks starved the harvests
+  (rain 3 < dry 5, 800-tick dry harvests 0). The decide-time rule keeps
+  M5's rain-vs-dry margin (9 > 2 over 2000 ticks) and M4's all-survive +
+  give goldens, and puts fish in the feed (32 over 1440 ticks, seed 1).
+  `TestM5StubPlantsAndHarvests` re-recorded 800 → 2000 ticks (NOTES.md): the
+  dry world's first harvest is a knife-edge event (the pre-M1b stub made
+  exactly one in 800). The carry cap checks (`carryTotal()`) ride
+  gather/give/harvest/deposit/take; the save carries the rocks, stumps,
+  work-in-flight (`treeWork`/`rockWork`) and the carry kinds, so replays
+  stay exact.

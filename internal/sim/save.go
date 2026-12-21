@@ -83,21 +83,37 @@ type SaveField struct {
 	Growth  int  `json:"growth"`
 }
 
+// copyIntMap copies a tile-keyed resource map for the save document.
+func copyIntMap(m map[int]int) map[int]int {
+	out := map[int]int{}
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
 // SaveVillager is one villager's full state, so a loaded world continues
 // exactly where the saved one stopped.
 type SaveVillager struct {
-	ID       int      `json:"id"`
-	Name     string   `json:"name"`
-	X        int      `json:"x"`
-	Y        int      `json:"y"`
-	Hunger   int      `json:"hunger"`
-	Energy   int      `json:"energy"`
-	Health   int      `json:"health"`
-	Carry    int      `json:"carry"`
-	Action   string   `json:"action"`
-	Dead     bool     `json:"dead"`
-	Sleeping bool     `json:"sleeping"`
-	Path     [][2]int `json:"path"`
+	ID     int    `json:"id"`
+	Name   string `json:"name"`
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
+	Hunger int    `json:"hunger"`
+	Energy int    `json:"energy"`
+	Health int    `json:"health"`
+	Carry  int    `json:"carry"`
+	// goal-4 M1b (GOAL "Resources"): the carry of any kind — wood, stone and
+	// fish (fish are food items) — and the fish ticks banked toward the next
+	// fish.
+	CarryWood  int      `json:"carryWood,omitempty"`
+	CarryStone int      `json:"carryStone,omitempty"`
+	CarryFish  int      `json:"carryFish,omitempty"`
+	FishWork   int      `json:"fishWork,omitempty"`
+	Action     string   `json:"action"`
+	Dead       bool     `json:"dead"`
+	Sleeping   bool     `json:"sleeping"`
+	Path       [][2]int `json:"path"`
 	// GatherIntent is M5's walk-fulfilled model gather: the save holds the
 	// whole world state, so a resumed walker keeps finishing its gather.
 	GatherIntent bool `json:"gatherIntent,omitempty"`
@@ -138,6 +154,10 @@ type SaveDoc struct {
 	ResourceScale float64        `json:"resourceScale,omitempty"` // T1: --resource-scale F (0 = stock 1)
 	Village       Village        `json:"village"`                 // goal-4: the storehouse stock (GOAL "Storehouse")
 	Buildings     []SaveBuilding `json:"buildings,omitempty"`     // goal-4: the village's buildings (GOAL "Buildings")
+	Rocks         map[int]int    `json:"rocks,omitempty"`         // goal-4 M1b: tile -> stone held (10 each, GOAL "Stone")
+	Stumps        map[int]int    `json:"stumps,omitempty"`        // goal-4 M1b: tile -> tick it regrows into a tree
+	TreeWork      map[int]int    `json:"treeWork,omitempty"`      // goal-4 M1b: chop ticks banked per tree
+	RockWork      map[int]int    `json:"rockWork,omitempty"`      // goal-4 M1b: quarry ticks banked per rock tile
 	Tiles         []int          `json:"tiles"`
 	Bushes        []SaveBush     `json:"bushes"`
 	Field         []SaveField    `json:"field"`
@@ -165,6 +185,12 @@ func (w *World) Snapshot() SaveDoc {
 	for _, b := range w.buildings {
 		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done})
 	}
+	// goal-4 M1b: the resource overlays and the work in flight ride the save
+	// (GOAL "Conventions": everything new rides the save document).
+	doc.Rocks = copyIntMap(w.rockAt)
+	doc.Stumps = copyIntMap(w.stumpAt)
+	doc.TreeWork = copyIntMap(w.treeWork)
+	doc.RockWork = copyIntMap(w.rockWork)
 	if w.resScale > 0 {
 		doc.ResourceScale = w.resScale
 	}
@@ -178,7 +204,9 @@ func (w *World) Snapshot() SaveDoc {
 		sv := SaveVillager{
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health, Carry: v.Carry,
-			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
+			CarryWood: v.CarryWood, CarryStone: v.CarryStone, CarryFish: v.CarryFish,
+			FishWork: v.fishWork,
+			Action:   v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
 			Path:         append([][2]int(nil), v.path...),
 			GatherIntent: v.gatherIntent,
@@ -292,6 +320,12 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		rainUntil: doc.RainUntil,
 		resScale:  1,
 		village:   doc.Village, // goal-4: the storehouse stock (zero for a pre-storehouse document)
+		// goal-4 M1b: every map NewWorld holds, initialised (a nil map panics
+		// on the first chop/quarry of a resumed world — LESSONS).
+		stumpAt:  copyIntMap(doc.Stumps),
+		treeWork: copyIntMap(doc.TreeWork),
+		rockWork: copyIntMap(doc.RockWork),
+		rockAt:   copyIntMap(doc.Rocks),
 	}
 	for _, b := range doc.Buildings {
 		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done})
@@ -331,7 +365,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		v := Villager{
 			ID: sv.ID, Name: sv.Name, X: sv.X, Y: sv.Y,
 			Hunger: sv.Hunger, Energy: sv.Energy, Health: sv.Health, Carry: sv.Carry,
-			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
+			CarryWood: sv.CarryWood, CarryStone: sv.CarryStone, CarryFish: sv.CarryFish,
+			fishWork: sv.FishWork,
+			Action:   sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,

@@ -34,13 +34,18 @@ func fieldWork(seed int64, rainAt, ticks int) (plants, harvests int) {
 
 // TestM5StubPlantsAndHarvests: the stub must sow bare field tiles and harvest
 // ripe ones (GOAL.md L25: the 16-tile field gives 2 food per ripe tile).
+// The window is 2000 ticks — the same one TestM5RainHarvestsMoreThanDry
+// runs — re-recorded 2026-12-21 from 800 (NOTES.md): the dry 10-villager
+// world's first harvest is a knife-edge event (the pre-M1b stub made exactly
+// one in 800), and goal-4 M1b's fishing stub work shifts it past 800; at
+// 2000 the assertion is plants 12 / harvests 2 dry.
 func TestM5StubPlantsAndHarvests(t *testing.T) {
-	plants, harvests := fieldWork(1, -1, 800)
+	plants, harvests := fieldWork(1, -1, 2000)
 	if plants == 0 {
-		t.Errorf("stub never planted: 0 plant actions over 800 ticks (GOAL outcome 3 needs field work)")
+		t.Errorf("stub never planted: 0 plant actions over 2000 ticks (GOAL outcome 3 needs field work)")
 	}
 	if harvests == 0 {
-		t.Errorf("stub never harvested: 0 harvest actions over 800 ticks")
+		t.Errorf("stub never harvested: 0 harvest actions over 2000 ticks")
 	}
 }
 

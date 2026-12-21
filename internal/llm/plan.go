@@ -81,6 +81,13 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		return []sim.PlanStep{{Action: "plant", Why: "sowing the field"}}, "tend the field"
 	case v.NearestFieldX >= 0:
 		return []sim.PlanStep{field, {Action: "plant", Why: "sowing the tile"}}, "tend the field"
+	case v.AdjacentStorehouse && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish > 0:
+		return []sim.PlanStep{{Action: "deposit", Why: "delivering to the storehouse"}}, "deliver to the storehouse"
+	case v.Carry+v.CarryWood+v.CarryStone+v.CarryFish >= 5 && v.NearestStorehouseX >= 0:
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "delivering to the storehouse"},
+			{Action: "deposit", Why: "delivering to the storehouse"},
+		}, "deliver to the storehouse"
 	case v.AdjacentVillager >= 0:
 		return []sim.PlanStep{{Action: "talk", Why: "good company"}}, "visit a friend"
 	}

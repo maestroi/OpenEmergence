@@ -8,6 +8,7 @@ import (
 	"hash/fnv"
 	"math"
 	"math/rand"
+	"sort"
 )
 
 const (
@@ -50,6 +51,22 @@ const (
 	CropRipeTicks   = 288 // a planted field tile ripens in 288 ticks dry (144
 	// while it rains: crops grow twice as fast, L9/L25)
 	HarvestFood = 2 // a ripe tile gives 2 food when harvested (L25)
+	// Goal-4 M1b (GOAL.md "Resources"): the gather work cycles. One work tick
+	// is one decided action (chop/quarry/fish); the resource pays when its
+	// cycle completes.
+	ChopWork         = 4   // 4 ticks of chopping give 2 wood
+	ChopWood         = 2   // wood per completed chop cycle
+	StumpRegrowDays  = 2   // a stump grows back into a tree after 2 game days
+	QuarryWork       = 6   // 6 ticks of quarrying give 1 stone
+	RockStonePerTile = 10  // a rock tile holds 10 stone, then becomes grass
+	FishWork         = 6   // 6 ticks of fishing give 1 fish
+	FishWorkHut      = 4   // 4 ticks within 5 tiles of a fishing hut
+	FishingHutRange  = 5   // "within 5 tiles": Chebyshev distance to the hut footprint
+	StorehouseCap    = 100 // one storehouse holds 100 items — the village capacity
+	RockOutcropMin   = 2   // the terrain carries 2–4 rock outcrops…
+	RockOutcropMax   = 4
+	RockBlobMin      = 6 // …of 6–20 rock tiles (GOAL "Stone")
+	RockBlobMax      = 20
 )
 
 // The farm field: FieldSize x FieldSize = 16 tiles (GOAL.md L25) at a fixed
@@ -88,6 +105,24 @@ type VillagerView struct {
 	// AdjacentVillager is the ID of an orthogonally adjacent villager, -1
 	// when there is none.
 	AdjacentVillager int
+	// Goal-4 M1b (GOAL.md "Resources"/"Storehouse"): the village work the
+	// stub and the model can see — what the villager carries beside food
+	// (wood, stone, fish), the resources next to it (a chopable tree, a rock
+	// tile, the shore, a finished storehouse) and the nearest tile each can
+	// be acted from (-1,-1 when none is reachable).
+	CarryWood          int
+	CarryStone         int
+	CarryFish          int
+	AdjacentTree       bool
+	AdjacentRock       bool
+	NearWater          bool
+	AdjacentStorehouse bool
+	NearestWaterX      int
+	NearestWaterY      int
+	NearestTreeX       int
+	NearestTreeY       int
+	NearestStorehouseX int
+	NearestStorehouseY int
 	// M7 (GOAL.md L28): what the model's user message needs beyond the
 	// action view — the personality line, the game clock, nearby terrain and
 	// the villager's recent decisions.
@@ -171,14 +206,21 @@ type RecentDecision struct {
 }
 
 type Villager struct {
-	ID           int
-	Name         string
-	Personality  string
-	X, Y         int
-	Hunger       int
-	Energy       int
-	Health       int
-	Carry        int
+	ID          int
+	Name        string
+	Personality string
+	X, Y        int
+	Hunger      int
+	Energy      int
+	Health      int
+	Carry       int // food carried (berries, crops, fish are food items)
+	// Goal-4 M1b (GOAL "Resources"): a villager carries up to 10 items of any
+	// kind — Carry (food), CarryWood and CarryStone are the rest; fish count
+	// as food. The three together never pass CarryCap.
+	CarryWood    int
+	CarryStone   int
+	CarryFish    int
+	fishWork     int // fish ticks banked toward the next fish (per villager)
 	Action       string
 	Job          string // goal-4 jobs (GOAL "Jobs"): "none" until a job is named (M2)
 	Dead         bool
@@ -226,10 +268,11 @@ type Event struct {
 	Source   string
 }
 
-// ActionNames are the nine actions a villager can take (GOAL.md goal-2
-// "Relationships" adds `give` to goal 1's eight). The metrics report counts
-// every one of them each day, zero included.
-var ActionNames = []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give"}
+// ActionNames are the actions a villager can take (GOAL.md goal-2
+// "Relationships" adds `give`; goal-4 M1b adds the village resources —
+// chop, quarry, fish — and the storehouse's deposit/take). The metrics report
+// counts every one of them each day, zero included.
+var ActionNames = []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give", "chop", "quarry", "fish", "deposit", "take"}
 
 // DayStat is one game day of the metrics report (GOAL.md L16): the
 // population and the food stored (berries on the map's bushes) at the day's
@@ -282,6 +325,15 @@ type World struct {
 	memoryOff     bool           // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
 	village       Village        // goal-4: the storehouse stock (GOAL "Storehouse")
 	buildings     []Building     // goal-4: the village's buildings (GOAL "Buildings")
+	// Goal-4 M1b (GOAL "Resources"): rock outcrops (tile -> stone held, 10
+	// each, the tile is grass under the rock), stumps (tile -> tick it grows
+	// back into a tree) and the work in flight (chop ticks per tree, quarry
+	// ticks per rock tile).
+	rockAt   map[int]int
+	rockRng  *rand.Rand // the outcrops' own stream (the landscape rng never moves)
+	stumpAt  map[int]int
+	treeWork map[int]int
+	rockWork map[int]int
 }
 
 var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
@@ -365,12 +417,13 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 		bushCap = 1
 	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, fieldSize: fieldSide, regrowEvery: regrowEvery, bushCap: bushCap, resScale: resourceScale}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, fieldSize: fieldSide, regrowEvery: regrowEvery, bushCap: bushCap, resScale: resourceScale}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
 	w.generateLakes()
 	w.generateForests()
+	w.generateRocks() // goal-4 M1b (GOAL "Stone"): 2-4 rock outcrops of 6-20 tiles
 	// Carve the farm field (GOAL.md L25: 4x4 = 16 tiles, scaled by F) out of
 	// the terrain: a fixed block near the centre, always grass so villagers
 	// can reach it.
@@ -669,6 +722,10 @@ func (w *World) StateHash() uint64 {
 		putInt(h, int64(v.Energy))
 		putInt(h, int64(v.Health))
 		putInt(h, int64(v.Carry))
+		putInt(h, int64(v.CarryWood))
+		putInt(h, int64(v.CarryStone))
+		putInt(h, int64(v.CarryFish))
+		putInt(h, int64(v.fishWork))
 		putByte(h, b2(v.Dead))
 		putInt(h, int64(len(v.Action)))
 		h.Write([]byte(v.Action))
@@ -697,6 +754,12 @@ func (w *World) StateHash() uint64 {
 		putInt(h, int64(b.Y))
 		putByte(h, b2(b.Done))
 	}
+	// M1b: the rock outcrops, the stumps and the work in flight ride the hash
+	// too (GOAL "Conventions": everything new rides the state hash).
+	putResourceMap(h, w.rockAt)
+	putResourceMap(h, w.stumpAt)
+	putResourceMap(h, w.treeWork)
+	putResourceMap(h, w.rockWork)
 	for _, v := range w.villagers {
 		putInt(h, int64(len(v.Job)))
 		h.Write([]byte(v.Job))
@@ -765,6 +828,22 @@ func putInt(h hash.Hash64, x int64) {
 }
 
 func putByte(h hash.Hash64, b byte) { h.Write([]byte{b}) }
+
+// putResourceMap mixes a tile-keyed resource map (rock, stump, work in
+// flight) into the hash in tile order — deterministic for the state hash
+// and the replay comparison (GOAL "Conventions").
+func putResourceMap(h hash.Hash64, m map[int]int) {
+	keys := make([]int, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Ints(keys)
+	putInt(h, int64(len(keys)))
+	for _, k := range keys {
+		putInt(h, int64(k))
+		putInt(h, int64(m[k]))
+	}
+}
 
 func b2(b bool) byte {
 	if b {
