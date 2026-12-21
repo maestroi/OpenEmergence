@@ -115,4 +115,16 @@
   still dies. **verified**: staged root `stray-test.png` → `FAIL: a stray PNG
   outside web/art/ or docs/ is committed` rc 1. G3M8.sh's equivalent clause
   deliberately omits `\.png$`.
+- Goal-4 yardsticks (2026-12-21, PLAN `[checks]` item): `checks/G4M1.sh`…
+  `G4M8.sh`, one per goal-4 ACCEPTANCE milestone; reports
+  `.git/openloop-evidence/G4M<m>.txt`, artifacts /tmp/opencode, serve jobs via
+  `tools/oe-probe` (ports 8943-8948), page jobs via `tools/oe-mapshot` on a
+  live `/api/state` extended to the goal-4 contract, fake python OpenAI server
+  only for G4M6 (targets read from the live seed-1 map, never hard-coded).
+  Each pins GOAL/ACCEPTANCE reference values; unit gates use the literal-name
+  `^--- PASS` pattern (TestVillageWorld, TestJobsByNeed, TestBadProposals,
+  TestVillageAskBudget). **verified** all 8 red on the pre-goal-4 tree for
+  their missing feature (FAIL lines in NOTES.md 2026-12-21); goal 2's and
+  goal-3's checks and ci.yml untouched. CHECKS.md documents them as prose
+  (red yardsticks are not gate bullets until they close).
 - Related: [[Walking skeleton]], [[Serve probe]].

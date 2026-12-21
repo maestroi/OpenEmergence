@@ -58,6 +58,40 @@ Goal 2's `checks/M1..M8.sh` + `donegate.sh` stay green (M7.sh's version pin
 re-recorded 0.2.0→0.3.0 in the same increment, as GOAL M8 settles the bump);
 nothing tests PLAN.md or the loop's own files.
 
+Goal-4 yardsticks (PLAN.md `[checks]` item, 2026-12-21):
+`checks/G4M1.sh`…`checks/G4M8.sh`, one per goal-4 ACCEPTANCE milestone —
+headless, fake OpenAI-compatible servers only (never a real model),
+`tools/oe-probe` for serve jobs and `tools/oe-mapshot` for page jobs,
+artifacts under `/tmp/opencode`, reports to `.git/openloop-evidence/G4M<m>.txt`
+(goal 2/3 evidence untouched; goal-3's `G3M*.sh` and ci.yml's gates untouched).
+All 8 are **red on the pre-goal-4 tree** and gate their milestones; each
+asserts GOAL/ACCEPTANCE reference values, never this program's own output:
+M1 30 game days no starvation + ≥3 houses + pop ≥25 + the per-day
+population/births/deaths/stock/buildings/jobs columns + sim `TestVillageWorld`;
+M2 every job held on some day + fisher+farmer rise on <2-food/villager days vs
+>5 days + `TestJobsByNeed`; M3 the `food N · wood N · stone N · fish N` panel
+with births/deaths/sites, the feed's proposal/finished/birth/death lines and
+the house/house_site/storehouse/fishing_hut/farm_plot/bubble atlas sprites
+through the real `web/app.js`; M4 one row per villager (names+jobs),
+`vrow-<id>` click-select and the phone `#tabs` Villagers tab; M5 births > 0,
+no `old age` death, `have a child` feed lines, cap 60; M6 `TestBadProposals` +
+the served leg (water/tree/far/overlap proposals refused with reasons, world
+keeps running, ≤2 open sites); M7 `TestVillageAskBudget` + asks ≤10 per
+villager-day + the selected panel's job/`sleeps outside`/family; M8 ci.yml's
+goal-3 + goal-4 outcome gates, exact replay (`replay ok`, tampered exits 1)
+with the save riding `buildings`/`job` and the map 64×64, VERSION 0.4.0 +
+CHANGELOG + local release build (no tag pushed) + README coverage. Seen to
+fail on the current tree: G4M1 `TestVillageWorld did not report PASS`; G4M2
+`TestJobsByNeed did not report PASS`; G4M3 `#village-panel lacks 'food N ·
+wood N · stone N · fish N': null`; G4M4 `#villager-list does not show every
+villager name: null`; G4M5 `no births in 30 game days`; G4M6 `TestBadProposals
+did not report PASS`; G4M7 `TestVillageAskBudget did not report PASS`; G4M8
+`ci.yml lacks the goal-4 outcome gate TestVillageWorld` (NOTES.md records the
+runs). Red yardsticks are not gate bullets until they close (the goal-3
+precedent); the page legs pin the goal-4 contract the M3/M4/M6/M7 items wire
+(`villagers[].say` as the bubble trigger, propose targets `<kind>,<x>,<y>`,
+`village.sites` in `/api/state`).
+
 - **M1 yardstick script** (M1): `sh checks/M1.sh` (exit 0 = pass. Vendored `web/vendor/pixi.min.js` + MIT LICENSE, no `package.json`, no `getContext`/CDN URL in the hand-written `web/index.html`/`web/app.js`, `PIXI.Application/Graphics/Text/Container` in `app.js`; `serve --seed 1` prints `seed 1` + the open line, `/api/state` carries 10 named villagers; headless-Chrome census counts the merged atlas palette at the night blend (paused near tick 0: grass/tree/water-bank pixels, ±3 of atlas ⊕ 0x101947@.56 — re-recorded 2026-12-21 after PR #5 replaced flat tile colours; `--enable-unsafe-swiftshader --virtual-time-budget` for the WebGL atlas draw) — a colour count alone cannot see the map; SIGTERM closes the port)
 - **M2 yardstick script** (M2): `sh checks/M2.sh` (exit 0 = pass — M2 closed, green on this tree 2026-12-19. `viewport` meta; playwright-core at 390×844: no horizontal scroll, every **visible** button ≥44 CSS px (the closed inspector hides buttons — PR #5), map fills the width, header controls above the map (sel/feed moved into the inspector tabs), camera-mapped touch tap selects a villager and an empty visible point clears; at 1280×800 map-left/village-rail-right (#village-shell). Re-recorded 2026-12-21 for the merged spectator layout. Seen to fail on the pre-M2 tree: `tap on Mira did not select it (sel: "")` — the full-viewport canvas put the tap math off-tile. ci.yml re-runs it wherever the playwright machinery exists)
 - **M3 yardstick script** (M3): `sh checks/M3.sh` (exit 0 = pass — M3 closed, green on this tree 2026-12-19. `go test ./internal/sim -run Terrain -v` must PASS TestTerrainLakes/River/NoLoneWater/Forests/Bushes/Reachable (GOAL "Terrain" rules, seeds 1–20 — a missing test is a FAIL, `go test` alone would exit 0 on none); `run --ticks 0 --metrics` reports terrain counts (`terrain:{grass,tree,water}`); served map census shows water/forest pixels (re-recorded 2026-12-21 to the PR #5 atlas night blends: edges.png water bank + grove canopies — the flat-colour reference water 28080/tree 31968 predates the merge). Seen to fail on the pre-M3 tree: `FAIL: go test Terrain: TestTerrainLakes missing or not passing` (HEAD worktree run). ci.yml re-runs it wherever the chrome-headless-shell/PIL machinery exists)
