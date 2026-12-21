@@ -387,4 +387,6 @@ measured barriers, both consequences of the Malthusian trap above.
   check demands what GOAL's pinned constants cannot deliver — premise false;
   retiring the births legs needs a GOAL amendment, a human act (DIRECTION).
   Refiled and re-measured identically on 972d6e1 (fresh binary: `survivors:
-  16`, births 0, max food 27) — **ruled out** as an item.
+  16`, births 0, max food 27) — **ruled out** as an item. Re-confirmed a
+  third time on d0965ca (same verbatim check: rc 1, pop 16, births 0, max
+  food 27); the GOAL amendment stays a human act (DIRECTION).
