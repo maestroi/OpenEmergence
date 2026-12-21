@@ -324,7 +324,9 @@ func (w *World) Tick() []Event {
 		if asks[i] > 0 {
 			continue // this tick's ask owns the villager
 		}
-		if v.Hunger > HungerRoutineAt && v.Carry > 0 {
+		if v.Hunger > HungerRoutineAt && (v.Carry > 0 || v.CarryFish > 0) {
+			// GOAL goal-4 "Fish": a fish eases hunger like a berry — the
+			// routine meal takes carried fish too (execute eats fish first).
 			events = append(events, w.routineAction(i, Decision{Action: "eat", Reason: "hunger above 70 with food carried"})...)
 		} else if v.Hunger > HungerRoutineAt && v.carryTotal() == 0 && w.nextToStorehouse(v.Y*MapSize+v.X) && w.village.Food > 0 {
 			// GOAL goal-4 "Storehouse": routine eating takes food from the
@@ -479,7 +481,8 @@ func (w *World) askMany(i int, asks *[]int, wantDecision bool) []Event {
 				return append(out, evs...)
 			}
 			if d.Action != "eat" && d.Action != "gather" &&
-				d.Action != "plant" && d.Action != "harvest" {
+				d.Action != "plant" && d.Action != "harvest" &&
+				d.Action != "fish" { // goal-4 M1d-pre: fishing chains in a plan — six ticks of work give one fish (GOAL "Fish"), so a fisher's plan banks its fish ticks in one arrival instead of one fish per ask
 				return out // move_to/sleep/talk/give/idle: the next event continues
 			}
 			continue // an instant step chains into the next one
@@ -653,6 +656,13 @@ func (w *World) pushFeed(ev Event) {
 func (w *World) applyDecision(i int, d Decision, class string) ([]Event, bool) {
 	v := &w.villagers[i]
 	w.finishKind = "" // only this action's completion is reported below
+	// Goal-4 M1d-pre (GOAL "Jobs"): a decision that names a job routes it onto
+	// the villager — the naming is the decision's content, so it holds even
+	// when the action itself is refused. A child never works and an unknown
+	// name is refused (the job stays what it was).
+	if d.Job != "" && validJob(d.Job) && !v.IsChild {
+		v.Job = d.Job
+	}
 	applied := w.execute(i, d)
 	// M4c: a refused gather says why on the feed — "bush empty" is the
 	// failure outcome 4's comparison counts (GOAL.md: gathers that fail
@@ -685,6 +695,7 @@ func (w *World) applyDecision(i int, d Decision, class string) ([]Event, bool) {
 	w.decisions = append(w.decisions, SaveDecision{
 		Tick: w.tick, Villager: v.Name, Action: d.Action,
 		Target: d.Target, Say: d.Say, Reason: d.Reason, Source: d.Source,
+		Job: d.Job, // goal-4 M1d-pre: the named job rides the save (GOAL "Conventions")
 	})
 	v.recent = append(v.recent, RecentDecision{Tick: w.tick, Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason})
 	if len(v.recent) > 10 {
@@ -1245,6 +1256,7 @@ func (w *World) view(i int) VillagerView {
 		IsChild: w.villagers[i].IsChild,
 		Name:    v.Name, Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 		Carry: v.Carry, Night: w.IsNight(), X: v.X, Y: v.Y,
+		Job:          v.Job, // goal-4 M1d-pre (GOAL "Jobs"): the villager's current job
 		AdjacentBush: w.adjacentBushFor(i) >= 0,
 		NearestBushX: nx, NearestBushY: ny,
 		OnField:            onField,

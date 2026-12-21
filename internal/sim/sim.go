@@ -181,11 +181,18 @@ type VillagerView struct {
 	// memories stay empty, so every adjacent empty bush stays visible.
 	AdjacentEmptyBush bool
 	EmptyBushes       [][2]int
+	// Goal-4 M1d-pre (GOAL "Jobs"): the villager's current job ("none" until
+	// one is named) — what the stub routes its work by and the model's user
+	// message carries (M2).
+	Job string
 }
 
 // Decision is what a Brain answers. Source names where the decision came
-// from (stub/model/fallback — PLAN save contract: decisions[].source).
-type Decision struct{ Action, Target, Say, Reason, Source string }
+// from (stub/model/fallback — PLAN save contract: decisions[].source). Job
+// names the job the decision works by (GOAL "Jobs": woodcutter, quarrier,
+// fisher, farmer, builder, hauler, none) — the engine routes it onto the
+// villager ("" leaves the job unchanged).
+type Decision struct{ Action, Target, Say, Reason, Source, Job string }
 
 // Brain decides at events only; sim never calls it every tick.
 type Brain interface {
@@ -869,6 +876,7 @@ func decisionDigest(ds []SaveDecision) uint64 {
 		putStr(h, d.Say)
 		putStr(h, d.Reason)
 		putStr(h, d.Source)
+		putStr(h, d.Job) // goal-4 M1d-pre: the named job rides the digest (GOAL "Conventions")
 	}
 	return h.Sum64()
 }

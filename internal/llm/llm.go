@@ -127,6 +127,37 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	if v.Carry >= 3 && v.AdjacentFriendHunger > 70 {
 		return sim.Decision{Action: "give", Reason: "sharing food with a hungry friend"}
 	}
+	// Goal-4 M1d-pre (GOAL "Jobs"): name the job by need — GOAL outcome 2's
+	// stub rule. A scarce storehouse (under 2 food per villager) puts villagers
+	// to fishing and farming, the roles that add food beyond the berry bushes;
+	// a plentiful one puts them to building. When the need band shifted since
+	// the villager's job was named, the decision names the new role and works
+	// it; the routing below then keeps the villager on its role's work. With no
+	// role work reachable, the decision falls through to the generic rules —
+	// the job is named on the decision that has the work, and a jobless
+	// villager forages meanwhile (the M5 field golden's Job "" views expect
+	// the generic field rules, not an idle hold).
+	if j := s.jobForNeed(v); j != v.Job {
+		nv := v
+		nv.Job = j
+		room := v.Carry+v.CarryWood+v.CarryStone+v.CarryFish+1 <= sim.CarryCap
+		if v.Energy >= 40 && v.Hunger < 70 { // a drained or hungry villager rests/forages
+			if d := s.routeJob(nv, room); d.Action != "" {
+				d.Job = j
+				return d
+			}
+		}
+	}
+	// Goal-4 M1d-pre (GOAL "Jobs"): role routing — a villager that holds a job
+	// works its role (fishers the shore, farmers the field, woodcutters the
+	// trees, quarriers the rocks, haulers and builders the materials). The role
+	// is worked conservatively (only where its food/material is at hand), so
+	// the foragers are not pulled off the berry bushes that feed the village.
+	if room := v.Carry+v.CarryWood+v.CarryStone+v.CarryFish+1 <= sim.CarryCap; v.Job != "" && v.Job != "none" && v.Energy >= 40 && v.Hunger < 70 {
+		if d := s.routeJob(v, room); d.Action != "" {
+			return d
+		}
+	}
 	// Goal-4 M1b (GOAL.md "Resources"/"Storehouse"): village work beside the
 	// self-preservation rules — carried items go into an adjacent storehouse,
 	// and a fed villager with light hands next to the water fishes it (fish
@@ -660,4 +691,154 @@ func SourceMark(source, reason string) string {
 		return " (fallback)"
 	}
 	return ""
+}
+
+// jobForNeed is GOAL outcome 2's stub rule: the job a villager holds follows
+// the storehouse's need. A scarce storehouse (under 2 food per villager) puts
+// villagers to fishing and farming — the roles that add food beyond the berry
+// bushes — and keeps most hands foraging (a bush regrows one berry per 36
+// ticks: the bushes are the village's food engine, and an all-farmer village
+// measured harvest 3-9/day while it starved). A plentiful storehouse (over 5
+// per villager) puts the village to building work. The middle band keeps the
+// current job, so a role holds while the need holds. The split is a stable
+// per-villager hash of the name — the same hands fish, farm and forage every
+// day, and the village never pulls every hand off the bushes at once.
+func (s *Stub) jobForNeed(v sim.VillagerView) string {
+	if v.IsChild {
+		return "none"
+	}
+	pop := v.Villagers
+	if pop <= 0 {
+		pop = 1
+	}
+	if v.VillageFood > 5*pop {
+		switch nameHash(v.Name) % 3 { // plentiful: building work
+		case 0:
+			return "hauler"
+		case 1:
+			return "woodcutter"
+		default:
+			return "builder"
+		}
+	}
+	if v.VillageFood < 2*pop {
+		switch nameHash(v.Name) % 6 { // scarce: fish and farm, most forage
+		case 0:
+			return "fisher"
+		case 1:
+			return "farmer"
+		default:
+			return "none"
+		}
+	}
+	return v.Job
+}
+
+// nameHash is FNV-1a over the name — the stub's stable per-villager role pick
+// (no rng: a replay redraws the same roles).
+func nameHash(name string) uint64 {
+	h := uint64(14695981039346656037)
+	for i := 0; i < len(name); i++ {
+		h ^= uint64(name[i])
+		h *= 1099511628211
+	}
+	return h
+}
+
+// routeJob applies the villager's job (GOAL "Jobs"): a villager that holds a
+// job works its role — fishers keep the shore, farmers the field, woodcutters
+// the trees, quarriers the rocks, haulers the materials between the storehouse
+// and the sites, builders raise the sites. The role's work is unavailable
+// (no water to reach, the field all growing, no trees, no site), the decision
+// is empty and decide's generic rules take over — they name a job by the work
+// they answer, so a job follows the village's need (GOAL outcome 2's stub
+// rule: the scarce village fishes and farms, the plentiful one builds).
+func (s *Stub) routeJob(v sim.VillagerView, room bool) sim.Decision {
+	switch v.Job {
+	case "fisher":
+		// Conservative (Goal-4 M1d-pre): fish only where the fisher stands —
+		// the shore. The 15-tile commute starved fishers on the walk.
+		if !v.OnField && !v.Night && v.Energy >= 20 && v.NearWater && room {
+			return sim.Decision{Action: "fish", Reason: "fishing by the river", Job: "fisher"}
+		}
+	case "farmer":
+		// Conservative (Goal-4 M1d-pre): harvest a ripe tile underfoot only —
+		// the walk to the field pulled farmers off the feeding bushes.
+		if v.OnField && v.FieldRipe {
+			return sim.Decision{Action: "harvest", Reason: "field ripe", Job: "farmer"}
+		}
+	case "woodcutter":
+		if room {
+			if v.AdjacentTree {
+				return sim.Decision{Action: "chop", Reason: "cutting wood for the village", Job: "woodcutter"}
+			}
+			if v.NearestTreeX >= 0 {
+				return sim.Decision{
+					Action: "move_to",
+					Target: fmt.Sprintf("%d,%d", v.NearestTreeX, v.NearestTreeY),
+					Reason: "cutting wood for the village",
+					Job:    "woodcutter",
+				}
+			}
+		}
+	case "quarrier":
+		if room {
+			if v.AdjacentRock {
+				return sim.Decision{Action: "quarry", Reason: "quarrying stone for the village", Job: "quarrier"}
+			}
+			if v.NearestRockX >= 0 {
+				return sim.Decision{
+					Action: "move_to",
+					Target: fmt.Sprintf("%d,%d", v.NearestRockX, v.NearestRockY),
+					Reason: "quarrying stone for the village",
+					Job:    "quarrier",
+				}
+			}
+		}
+	case "hauler":
+		return s.haulJob(v)
+	case "builder":
+		if v.OpenSites > 0 && v.SiteAdjacent && v.SiteReady {
+			return sim.Decision{Action: "build", Reason: "raising the site", Job: "builder"}
+		}
+		return s.haulJob(v)
+	}
+	return sim.Decision{}
+}
+
+// haulJob is the materials work the hauler and the builder share: what an open
+// site still needs goes from the storehouse to the site, and carried materials
+// go back to the storehouse when no site wants them (GOAL "Jobs": a hauler
+// carries goods between storehouse, sites and workers).
+func (s *Stub) haulJob(v sim.VillagerView) sim.Decision {
+	if v.OpenSites > 0 {
+		if v.AdjacentStorehouse && ((v.SiteNeedWood > 0 && v.CarryWood < v.SiteNeedWood) || (v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone)) {
+			return sim.Decision{Action: "take", Reason: "taking materials for the site", Job: "hauler"}
+		}
+		if v.SiteAdjacent && ((v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0)) {
+			return sim.Decision{Action: "deliver", Reason: "delivering materials to the site", Job: "hauler"}
+		}
+		if v.SiteX >= 0 && ((v.SiteNeedWood > 0 && v.CarryWood < v.SiteNeedWood) || (v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone)) {
+			return sim.Decision{
+				Action: "move_to",
+				Target: fmt.Sprintf("%d,%d", v.SiteX, v.SiteY),
+				Reason: "hauling materials to the site",
+				Job:    "hauler",
+			}
+		}
+	}
+	if v.CarryWood > 0 || v.CarryStone > 0 {
+		if v.AdjacentStorehouse {
+			return sim.Decision{Action: "deposit", Reason: "delivering to the storehouse", Job: "hauler"}
+		}
+		if v.NearestStorehouseX >= 0 {
+			return sim.Decision{
+				Action: "move_to",
+				Target: fmt.Sprintf("%d,%d", v.NearestStorehouseX, v.NearestStorehouseY),
+				Reason: "delivering to the storehouse",
+				Job:    "hauler",
+			}
+		}
+	}
+	return sim.Decision{}
 }

@@ -14,7 +14,8 @@ import (
 
 // SaveDecision is one recorded decision: the action a villager took, with
 // its tick, the reason it gave and the source it came from (GOAL.md L32;
-// PLAN save contract: decisions[].source).
+// PLAN save contract: decisions[].source). Job is the job the decision named
+// (goal-4 M1d-pre, GOAL "Jobs"), "" when it named none.
 type SaveDecision struct {
 	Tick     int    `json:"tick"`
 	Villager string `json:"villager"`
@@ -23,6 +24,7 @@ type SaveDecision struct {
 	Say      string `json:"say"`
 	Reason   string `json:"reason"`
 	Source   string `json:"source"`
+	Job      string `json:"job,omitempty"`
 }
 
 // SaveMemory is one remembered event with its owner (PLAN save contract:

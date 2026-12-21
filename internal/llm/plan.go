@@ -43,6 +43,7 @@ func (s *Stub) Plan(v sim.VillagerView) (sim.Plan, error) {
 // patrol.
 func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 	hungry := v.Hunger >= 70
+	rSteps, rGoal := s.roleSteps(v) // the job's day work (empty when no job or none reachable)
 	// Goal-4 M1d (GOAL "Families and births"): a child's plan stays eat, sleep
 	// or idle — it never works.
 	if v.IsChild {
@@ -125,6 +126,13 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		}, "rest"
 	case v.Carry >= 3 && v.AdjacentFriendHunger > 70:
 		return []sim.PlanStep{{Action: "give", Why: "sharing food with a hungry friend"}}, "share food with a friend"
+	// Goal-4 M1d-pre (GOAL "Jobs"): role routing on the plan side — a villager
+	// that holds a job plans its role's day. The role is worked conservatively
+	// (only where its food/material is at hand), after the hungry and forage
+	// cases (a hungry villager eats and picks berries first), so the foragers
+	// are not pulled off the bushes that feed the village.
+	case v.Job != "" && v.Job != "none" && len(rSteps) > 0:
+		return rSteps, rGoal
 	// Goal-4 M1c (GOAL "Buildings"): the village's construction work first —
 	// a site's materials and build before the pantry and the field, so the
 	// village actually raises its houses.
@@ -303,3 +311,118 @@ func (s *Stub) patrolStep() sim.PlanStep {
 }
 
 func point(x, y int) string { return fmt.Sprintf("%d,%d", x, y) }
+
+// roleSteps is the plan-side of routeJob (llm.go): the day plan a villager
+// holding a job runs — its role's work as steps. Empty when the villager holds
+// no job or the role's work is not reachable, so planSteps falls through to
+// its generic cases (which name a job at decision time).
+func (s *Stub) roleSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
+	if v.Job == "" || v.Job == "none" {
+		return nil, ""
+	}
+	room := v.Carry+v.CarryWood+v.CarryStone+v.CarryFish+1 <= sim.CarryCap
+	fieldStep := sim.PlanStep{Action: "plant", Why: "sowing the tile"}
+	switch v.Job {
+	case "fisher":
+		// Conservative role work (Goal-4 M1d-pre): a fisher fishes only where
+		// it already stands — the shore. The 15-tile commute to the water and
+		// back starved the fisher on the walk (measured: fishers died at hunger
+		// 100 mid-commute, and the gather collapsed when fishers left the
+		// bushes). A fisher not at the shore forages (the cases below).
+		if v.OnField || v.Night || v.Energy < 40 || !v.NearWater {
+			break
+		}
+		// Six fish steps: six ticks of work give one fish (GOAL "Fish").
+		fish6 := []sim.PlanStep{
+			{Action: "fish", Why: "fishing by the river"},
+			{Action: "fish", Why: "fishing by the river"},
+			{Action: "fish", Why: "fishing by the river"},
+			{Action: "fish", Why: "fishing by the river"},
+			{Action: "fish", Why: "fishing by the river"},
+			{Action: "fish", Why: "fishing by the river"},
+		}
+		return fish6, "fish for the village"
+	case "farmer":
+		// Conservative role work (Goal-4 M1d-pre): a farmer harvests only a
+		// ripe tile underfoot — 2 food in hand. The walk to the field (bare or
+		// not) pulled farmers off the bushes that feed the village (measured:
+		// gather 75→57, farmers dying at the dead field). A farmer not on a
+		// ripe tile forages.
+		if v.Energy < 40 || v.Night || !v.OnField || !v.FieldRipe {
+			break
+		}
+		return []sim.PlanStep{
+			{Action: "harvest", Why: "field ripe"},
+			fieldStep,
+		}, "tend the field"
+	case "woodcutter":
+		// Materials do not fill bellies — the hungry forage first (the
+		// self-preservation cases above eat; a hungry woodcutter that chopped
+		// instead would starve with an axe-full of wood).
+		if v.Hunger >= 70 {
+			break
+		}
+		if room && v.AdjacentTree {
+			return []sim.PlanStep{{Action: "chop", Why: "cutting wood for the village"}}, "cut wood for the village"
+		}
+		if room && v.NearestTreeX >= 0 {
+			return []sim.PlanStep{
+				{Action: "move_to", Target: point(v.NearestTreeX, v.NearestTreeY), Why: "cutting wood for the village"},
+				{Action: "chop", Why: "cutting wood for the village"},
+			}, "cut wood for the village"
+		}
+	case "quarrier":
+		if v.Hunger >= 70 {
+			break
+		}
+		if room && v.AdjacentRock {
+			return []sim.PlanStep{{Action: "quarry", Why: "quarrying stone for the village"}}, "quarry stone for the village"
+		}
+		if room && v.NearestRockX >= 0 {
+			return []sim.PlanStep{
+				{Action: "move_to", Target: point(v.NearestRockX, v.NearestRockY), Why: "quarrying stone for the village"},
+				{Action: "quarry", Why: "quarrying stone for the village"},
+			}, "quarry stone for the village"
+		}
+	case "hauler", "builder":
+		if v.Hunger >= 70 {
+			break
+		}
+		if v.Job == "builder" && v.OpenSites > 0 && v.SiteAdjacent && v.SiteReady {
+			return []sim.PlanStep{
+				{Action: "build", Why: "raising the site"},
+				{Action: "build", Why: "raising the site"},
+				{Action: "build", Why: "raising the site"},
+				{Action: "build", Why: "raising the site"},
+			}, "raise the site"
+		}
+		if v.OpenSites > 0 && v.AdjacentStorehouse && ((v.SiteNeedWood > 0 && v.CarryWood < v.SiteNeedWood) || (v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone)) {
+			return []sim.PlanStep{
+				{Action: "take", Why: "taking materials for the site"},
+			}, "deliver to the site"
+		}
+		if v.OpenSites > 0 && v.SiteAdjacent && ((v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0)) {
+			return []sim.PlanStep{
+				{Action: "deliver", Why: "delivering materials to the site"},
+			}, "deliver to the site"
+		}
+		if v.OpenSites > 0 && v.SiteX >= 0 && ((v.SiteNeedWood > 0 && v.CarryWood < v.SiteNeedWood) || (v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone)) {
+			return []sim.PlanStep{
+				{Action: "move_to", Target: point(v.SiteX, v.SiteY), Why: "hauling materials to the site"},
+				{Action: "deliver", Why: "delivering materials to the site"},
+			}, "deliver to the site"
+		}
+		if v.CarryWood > 0 || v.CarryStone > 0 {
+			if v.AdjacentStorehouse {
+				return []sim.PlanStep{{Action: "deposit", Why: "delivering to the storehouse"}}, "stock the storehouse"
+			}
+			if v.NearestStorehouseX >= 0 {
+				return []sim.PlanStep{
+					{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "delivering to the storehouse"},
+					{Action: "deposit", Why: "delivering to the storehouse"},
+				}, "stock the storehouse"
+			}
+		}
+	}
+	return nil, ""
+}

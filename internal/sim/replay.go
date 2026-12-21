@@ -154,7 +154,7 @@ func (b *replayBrain) Decide(v VillagerView) (Decision, error) {
 	}
 	b.next[v.Name] = i + 1
 	d := list[i]
-	return Decision{Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason, Source: d.Source}, nil
+	return Decision{Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason, Source: d.Source, Job: d.Job}, nil
 }
 
 // ensure builds the per-villager decision lists once.

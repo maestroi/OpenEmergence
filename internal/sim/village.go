@@ -99,6 +99,16 @@ func parsePropose(s string) (string, int, int, bool) {
 	return kind, x, y, true
 }
 
+// validJob reports whether name is one of GOAL "Jobs"' job names ("none"
+// included — naming none is the villager's choice).
+func validJob(name string) bool {
+	switch name {
+	case "woodcutter", "quarrier", "fisher", "farmer", "builder", "hauler", "none":
+		return true
+	}
+	return false
+}
+
 // VillageStock reports the storehouse stock (GOAL "Storehouse").
 func (w *World) VillageStock() Village { return w.village }
 

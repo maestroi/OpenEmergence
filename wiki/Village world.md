@@ -125,3 +125,39 @@ world. Related: [[Checks yardstick]], [[Terrain generation]], [[Spawn night slee
   demands, in the same 4320-run, the births GOAL outcome 1 attributes to M1 —
   unpassable before the economy lands, so M1 comes first (premise false on
   the run legs; TestBirths green).
+
+## Jobs named by need (goal-4 M1d-pre, GOAL "Jobs")
+
+- **verified** (our build, `TestJobsByNeed`): the job channel — a decision
+  that names a job (`Decision.Job`) routes it onto `Villager.Job`; a child
+  never takes a job and an unknown name is refused; the named job rides the
+  recorded decision (`decisions[].job`, omitempty), the save and the decision
+  digest, and `VillagerView.Job` carries it back to the brain; the stub's
+  need rule (`jobForNeed`) leaves more fishers+farmers in a scarce village
+  (storehouse <2 food/villager) than in a plentiful one (>5), the middle band
+  keeps the job, and the role split is a stable FNV-1a hash of the name (the
+  same hands work every day — replay-safe).
+- **verified** (our build): the stub names jobs by need on decide time
+  (`jobForNeed` + `routeJob`) and works roles conservatively on plan time
+  (`roleSteps`: a fisher fishes only where it stands, a farmer harvests only a
+  ripe tile underfoot) — every golden stays green (M5 field rules, the 300-tick
+  metrics report, all-survive @10) and `verify.sh` passes; role work never
+  walks a job-holder off the bushes that feed the village.
+- **ruled out** (measured, throwaway probes deleted after): the item's economy
+  leg — `survivors: ≥20` in the seed-1 4320 run — is unreachable with the
+  engine constants. Demand is ≈96 food/day at pop 20 (20 × 144 ÷ EatRelief 30)
+  against a berry regrow cap of 80/day (20 bushes × 1 berry per 36 ticks,
+  `BushRegrowEvery`/`BushCapacity`): the village is break-even by construction,
+  and a job-holder is a net food loss (−4.5 gather/day per role hand against
+  +1–3 fish/day — the fisher's day is ~36 sleep + ~44 ask-starved eat-noop +
+  ~20 fish ticks ≈ 3 fish, FishWork 6 per fish). Every configuration measured
+  lands at 14–16 survivors (best 16 = baseline parity; role-first, bush-gate,
+  shore-camp, field-walk and energy-gate variants all measured worse and
+  reverted). Dead ends measured: role-first plans (gather 68→45), the forage
+  walk gated off job-holders (job-holders starve at the dead field, 8 deaths),
+  the 15-tile fisher commute (fishers die mid-commute at hunger 100),
+  pre-emptive eating, the bush-walk energy gate, the hungry-field walk,
+  field-walk energy≥20 (tired villagers collapse on the field, 7 deaths),
+  fisher-label leaks (12 of 14 "fisher" by day 29 — action-based labels
+  deleted). The ≥20 leg needs fisher throughput ~16+/day; the ask budget
+  (3/tick, 20 villagers) and the hunger/energy cycle cap it near 3.
