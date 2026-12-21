@@ -153,3 +153,28 @@
   to the documented ceiling: model share ≥ 45% (measured plateau 47–51%) with the arithmetic
   ceiling recorded beside the threshold in `checks/G3M6.sh` so it can never drift back above the
   reachable bound (check: sh checks/G3M6.sh)
+
+## The ladder
+
+- [x] (T1) Load test at M6 speeds: with the stub, 25 villagers on the stock map run short of food
+  while the scaled map keeps everyone supplied with no model delay, and fixed vs auto day length
+  are compared on the supplied map; README states supply per game day against per-villager demand
+  for every resource (check: go test ./cmd/openemergence -run TestLoadTestSpeeds -count=1 -v |
+  grep -q '^--- PASS' && grep -q -- "--resource-scale" README.md && grep -qi "supply" README.md)
+- [x] M7a Autosave and resume, rung 1: `serve --autosave DIR` writes the whole world at 06:00 every
+  game day and keeps the newest 7; `serve --resume DIR` continues from the newest one — same day,
+  villagers, needs, memories and relationships, never replaying history (check: go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v | grep -q '^--- PASS')
+- [x] M7 Autosave and resume — completes M7: the autosave holds the full world state plus the
+  decisions since the previous autosave and stays under 1 MB for 10 villagers no matter how long
+  the village has run; replay works from any autosave onward; goal 2's exact replay still holds —
+  the save records every plan and decision with its tick, so a replay never calls a model (check:
+  sh checks/G3M7.sh)
+- [x] [ux] A village that keeps going (after the M5–M7 group): a tester, blind to the author's
+  notes, runs a village for several game days at 16× with `--day auto` and `--autosave DIR`, stops
+  the server (Ctrl+C) mid-run and starts `serve --resume DIR`; watches the auto pace adapt, the
+  village continue from the same day/needs/memories/relationships, and plans, routine actions and
+  deaths in the feed and panels — and reports whether "a village that keeps going" is what a person
+  expects from this kind of game, listing what feels wrong (no check: the play is the check)
+- [x] M8a Villager names never draw on top of each other: when two names would overlap the later one
+  moves up until it is clear, and at 390×844 every name stays readable — including around the field
+  at the start of seed 1, where goal 2's page overlapped them (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && printf '%s\n' "const {chromium}=require('/tmp/opencode/uitest/node_modules/playwright-core');(async()=>{const b=await chromium.launch({executablePath:'/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:390,height:844}});await p.goto(process.env.OE_PROBE_URL+'/');await p.waitForFunction(()=>window.__nameBoxes&&window.__nameBoxes.length>=10,{timeout:20000});const ok=await p.evaluate(()=>{const bs=window.__nameBoxes;if(bs.length<10)return false;for(const x of bs){if(x.x<0||x.y<0||x.x+x.w>innerWidth||x.y+x.h>844)return false}for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){const a=bs[i],c=bs[j];if(a.x<c.x+c.w&&c.x<a.x+a.w&&a.y<c.y+c.h&&c.y<a.y+a.h)return false}return true});await b.close();process.exit(ok?0:1)})()" >/tmp/opencode/oe-g3-m8a.js && printf '%s\n' "node /tmp/opencode/oe-g3-m8a.js" >/tmp/opencode/oe-g3-m8a.sh && tools/oe-probe /tmp/opencode/oe-g3 serve --seed 1 --port 8962 -- /tmp/opencode/oe-g3-m8a.sh)

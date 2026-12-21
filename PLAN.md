@@ -142,28 +142,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager except a
   failed step); metrics count `plan step`/`routine`/`decision`/`fallback` and the ask average stays
   ≤ 80 per game day (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1b2.json | grep -q "^survivors:" && jq -e '.asks.per_day <= 80 and .classes.routine > 0' /tmp/opencode/g3-m1b2.json >/dev/null && go test ./internal/sim -run 'TestAskRules|TestRoutineRules' -count=1 -v | grep -q '^--- PASS')
-- [x] (T1) Load test at M6 speeds: with the stub, 25 villagers on the stock map run short of food
-  while the scaled map keeps everyone supplied with no model delay, and fixed vs auto day length
-  are compared on the supplied map; README states supply per game day against per-villager demand
-  for every resource (check: go test ./cmd/openemergence -run TestLoadTestSpeeds -count=1 -v |
-  grep -q '^--- PASS' && grep -q -- "--resource-scale" README.md && grep -qi "supply" README.md)
-- [x] M7a Autosave and resume, rung 1: `serve --autosave DIR` writes the whole world at 06:00 every
-  game day and keeps the newest 7; `serve --resume DIR` continues from the newest one — same day,
-  villagers, needs, memories and relationships, never replaying history (check: go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v | grep -q '^--- PASS')
-- [x] M7 Autosave and resume — completes M7: the autosave holds the full world state plus the
-  decisions since the previous autosave and stays under 1 MB for 10 villagers no matter how long
-  the village has run; replay works from any autosave onward; goal 2's exact replay still holds —
-  the save records every plan and decision with its tick, so a replay never calls a model (check:
-  sh checks/G3M7.sh)
-- [x] [ux] A village that keeps going (after the M5–M7 group): a tester, blind to the author's
-  notes, runs a village for several game days at 16× with `--day auto` and `--autosave DIR`, stops
-  the server (Ctrl+C) mid-run and starts `serve --resume DIR`; watches the auto pace adapt, the
-  village continue from the same day/needs/memories/relationships, and plans, routine actions and
-  deaths in the feed and panels — and reports whether "a village that keeps going" is what a person
-  expects from this kind of game, listing what feels wrong (no check: the play is the check)
-- [x] M8a Villager names never draw on top of each other: when two names would overlap the later one
-  moves up until it is clear, and at 390×844 every name stays readable — including around the field
-  at the start of seed 1, where goal 2's page overlapped them (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && printf '%s\n' "const {chromium}=require('/tmp/opencode/uitest/node_modules/playwright-core');(async()=>{const b=await chromium.launch({executablePath:'/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:390,height:844}});await p.goto(process.env.OE_PROBE_URL+'/');await p.waitForFunction(()=>window.__nameBoxes&&window.__nameBoxes.length>=10,{timeout:20000});const ok=await p.evaluate(()=>{const bs=window.__nameBoxes;if(bs.length<10)return false;for(const x of bs){if(x.x<0||x.y<0||x.x+x.w>innerWidth||x.y+x.h>844)return false}for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){const a=bs[i],c=bs[j];if(a.x<c.x+c.w&&c.x<a.x+a.w&&a.y<c.y+c.h&&c.y<a.y+a.h)return false}return true});await b.close();process.exit(ok?0:1)})()" >/tmp/opencode/oe-g3-m8a.js && printf '%s\n' "node /tmp/opencode/oe-g3-m8a.js" >/tmp/opencode/oe-g3-m8a.sh && tools/oe-probe /tmp/opencode/oe-g3 serve --seed 1 --port 8962 -- /tmp/opencode/oe-g3-m8a.sh)
 - [x] regression [ci]: GitHub CI fails on the pushed branch: workflow "CI" failure (latest run 50690118956, lead re-ran `openloop ci` 22:46 — still red): failed job "verify" step "Plan and ask/routine rule gates (outcome 1)". The failed steps' log is in .git/openloop-ci-failed.log: read it first. Read the workflow file, then reproduce the failing step locally the way the runner runs it (a fresh clone in a temp dir, no terminal: stdin from /dev/null, `setsid`, no TERM; only the tools the workflow installs) and fix the cause in the code or tests; never weaken or skip the check in the workflow. QA diagnosis (NOTES 22:26): `go test -run` is unanchored, so `TestAskRules` matches 9 more tests → 11 PASS lines against the `^3$` count guard; and outcome 3 (`TestSlotsLine`, m3a_slots_test.go) has no gate anywhere in ci.yml. Fix: anchor the regex (`TestPlanSteps$|TestAskRules$|TestRoutineRules$`) and add the outcome-3 literal-name gate beside the others. (check: `/home/openloop/.local/bin/openloop ci`)
 - [x] regression [M6 auto day-length yardstick]: fresh loop FAIL 22:42 — `sh checks/G3M6.sh` "FAIL: model share 43 < 45 against the slow fake" (the day-lengthening leg held; only the share clause is under the 45 threshold — plateau 47–51, ceiling 88.9, evidence .git/openloop-evidence/G3M6.txt). The loop's "broken since ede5cce" attribution is wrong — `git show ede5cce` is a NOTES.md-only commit. Treat as a fresh flake-or-regression signal: re-run clean under low load (2–3 consecutive PASSes); if share stays < 45, attack the cause in the engine's share path (fallback rate for slowness, `ModelShares`) or the check's best-sample window — never lower the 45 threshold or the 88.9 ceiling without a new ruling. (check: `sh checks/G3M6.sh`)
 - [x] M8 Gates, docs, release proof — completes M8: ci.yml runs goal 2's checks plus outcomes 1, 3,
