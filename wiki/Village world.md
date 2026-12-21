@@ -423,3 +423,6 @@ measured barriers, both consequences of the Malthusian trap above.
 
 ## The economy rework refiled a ninth time — premise false re-confirmed on af0865d (2026-12-21)
 - **verified** (our build, fresh `go build`): verbatim run → `survivors: 16`, `state: 702aee7002744395`, check leg rc 1 (`population 16 < 25`); metrics `births_total 0`, `max stock.food 27` < 36 gate (2×pop 18 at peak; village.go:449). **ruled out** stands for the ninth time; only a human GOAL amendment exits (DIRECTION).
+
+## The economy rework refiled a tenth time — premise false re-confirmed on e6962b5 (2026-12-21)
+- **verified** (our build, fresh `go build`): verbatim run reproduces the ceiling exactly — `survivors: 16`, `state: 702aee7002744395`; metrics `births_total 0`, `max stock.food 27` < 32 birth gate; check leg rc 1. **ruled out** stands for the tenth time; no new experiment (six measured dead in the seventh-refile entry); only a human GOAL amendment exits (DIRECTION).
