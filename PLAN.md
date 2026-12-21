@@ -314,7 +314,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   < 2×pop; the M1 ceiling stands, §Rulings) and retire pending a GOAL amendment like M1's
   outcome-1 legs; G4M5.sh is rewritten in this increment to the ruled legs (the M2 precedent —
   a ruled rewrite, not the REJECT-barred unruled weakening) (check: sh checks/G4M5.sh)
-- [ ] [ux] A village with a list and children (after the M4–M5 group): a tester, blind to the
+- [x] [ux] A village with a list and children (after the M4–M5 group): a tester, blind to the
   author's notes, serves `--seed 1` at 16×, selects villagers from the list and from the map,
   reads their job and needs bars, watches children arrive and grow and houses fill with beds — and
   reports whether the village reads as a living community a person can follow, listing what feels
