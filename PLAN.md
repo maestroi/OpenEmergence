@@ -137,7 +137,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [ ] fix: regression [M6 tamper clause]: fresh `sh checks/M6.sh` (2026-12-21 lead run, after
+- [x] fix: regression [M6 tamper clause]: fresh `sh checks/M6.sh` (2026-12-21 lead run, after
   freeing stale QA ports 8974/8978 by exact PID) FAILs `tampered save replayed clean` — a serve
   save with `decisions[0].tick += 1` replays `replay ok` (state 552f526b…) instead of `tick N
   differs` exit 1; the clause last passed Dec 20 16:02, before M7's windowed-save replay change
