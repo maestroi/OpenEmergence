@@ -15,9 +15,13 @@ import (
 // other"): web/app.js lays the villager names out so no two name boxes overlap
 // — a name that would overlap an already-placed one moves up until it is
 // clear — records the laid-out boxes on window.__nameBoxes ({x,y,w,h} CSS px,
-// viewport coords, PLAN contract) and keeps every name inside the 390×844
-// phone viewport, including around the field at the start of seed 1. Red
-// before the layout exists: the page never sets window.__nameBoxes.
+// viewport coords, PLAN contract) and keeps every drawn name inside the
+// 390×844 phone viewport, including around the field at the start of seed 1.
+// Since the PR #5 spectator camera, villagers outside the view map outside
+// the viewport, so the clause is "a box touching the viewport is fully
+// inside, and at least one name is on screen" (TestNameBoxesTrackCamera pins
+// the camera mapping itself). Red before the layout exists: the page never
+// sets window.__nameBoxes.
 func TestM8aNameBoxes(t *testing.T) {
 	const (
 		port   = "8966"
@@ -94,10 +98,18 @@ const {chromium} = require(process.env.OE_PWDIR);
   const res = await p.evaluate(() => {
     const bs = window.__nameBoxes;
     if (bs.length < 10) return 'only ' + bs.length + ' name boxes';
+    // PR #5 camera: names outside the view map outside the viewport, so the
+    // clause is "drawn names stay inside" — a box touching the viewport must
+    // be fully inside, and at least one name must actually be on screen.
+    let inside = 0;
     for (const x of bs) {
+      const touches = x.x < innerWidth && x.y < 844 && x.x + x.w > 0 && x.y + x.h > 0;
+      if (!touches) continue;
       if (x.x < 0 || x.y < 0 || x.x + x.w > innerWidth || x.y + x.h > 844)
-        return 'name box outside the 390x844 viewport: ' + JSON.stringify(x);
+        return 'name box half outside the 390x844 viewport: ' + JSON.stringify(x);
+      inside++;
     }
+    if (!inside) return 'no name box fully inside the 390x844 viewport';
     for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
       const a = bs[i], c = bs[j];
       if (a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h)

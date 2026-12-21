@@ -719,8 +719,10 @@ function layoutNames() {
     name.y = top + h - view.c.y;
     placed.push({ x: left, y: top, w, h });
     boxes.push({
-      x: rect.left + left * mapScale,
-      y: rect.top + top * mapScale,
+      // Viewport CSS px: the camera pans the stage (PR #5 spectator view),
+      // so the world box maps through app.stage + mapScale, not raw world.
+      x: rect.left + app.stage.x + left * mapScale,
+      y: rect.top + app.stage.y + top * mapScale,
       w: w * mapScale,
       h: h * mapScale,
     });

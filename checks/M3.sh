@@ -60,22 +60,32 @@ sleep 2
 curl -sf "http://localhost:$PORT/api/state" \
 	| python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['tiles'])==4096" \
 	|| die "/api/state: not 4096 tiles"
-/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox \
+# PR #5 atlas census, re-recorded like M1.sh: paused near tick 0 (night tint
+# 0x101947 @ .56), expected colours are the night blends of web/art sprites —
+# edges.png water bank (244,207,135) is the lake's signature (water tiles
+# draw banked over), grove.png canopies (38,96,84)/(36,72,80) the forest.
+curl -sf -X POST "http://localhost:$PORT/api/pause" >/dev/null || die "pause failed"
+/home/openloop/.local/bin/chrome-headless-shell --headless --enable-unsafe-swiftshader --no-sandbox \
+	--virtual-time-budget=6000 \
 	--screenshot=/tmp/opencode/oe-m3-g2.png --window-size=1280,800 "http://localhost:$PORT/" \
 	>/dev/null 2>&1 || die "headless screenshot failed"
 census=$(python3 - <<'PY'
 from PIL import Image
 im = Image.open('/tmp/opencode/oe-m3-g2.png').convert('RGB')
 px = list(im.getdata())
-water = sum(1 for p in px if p == (0x2b, 0x5f, 0x8a))
-tree  = sum(1 for p in px if p == (0x1f, 0x4d, 0x1f))
-assert water > 1000, "water pixels %d (lakes not drawn?)" % water
+def near(c, t, tol=3):
+    return all(abs(a - b) <= tol for a, b in zip(c, t))
+def count(ts):
+    return sum(1 for p in px if any(near(p, t) for t in ts))
+water = count([(116, 105, 99)])
+tree  = count([(26, 56, 77), (25, 46, 75)])
+assert water > 1000, "water bank pixels %d (lakes not drawn?)" % water
 assert tree > 1000, "tree pixels %d (forests not drawn?)" % tree
 print("water %d tree %d" % (water, tree))
 PY
 ) || die "census: landscape not drawn on the served map"
 printf 'census: %s\n' "$census" >> "$R"
-ok "serve --seed 1 draws the landscape (water/forest tile pixels)"
+ok "serve --seed 1 draws the landscape (atlas water-bank/forest pixels at the night blend)"
 
 kill $(echo $PIDS | awk '{print $NF}') 2>/dev/null
 printf 'M3.sh: PASS (all checks)\n' | tee -a "$R"

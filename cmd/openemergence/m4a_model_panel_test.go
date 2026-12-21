@@ -235,6 +235,10 @@ try {
   if (!second.includes("waiting 1")) {
     console.error("panel did not update on poll: " + second); ok = 1;
   }
+  // PR #5 merged the inspector: on the phone #model lives in the Feed tab of
+  // a closed panel, so open it (default tab is events) before measuring.
+  await evalv("document.querySelector('#inspect').click()");
+  await sleep(300);
   const geo = await evalv(` + "`" + `(() => {
     const r = document.querySelector('#model').getBoundingClientRect();
     return JSON.stringify({sw: document.documentElement.scrollWidth, iw: innerWidth,

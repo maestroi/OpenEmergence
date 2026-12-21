@@ -87,6 +87,9 @@ const {chromium} = require('$PWDIR/playwright-core');
   const p = await b.newPage({viewport: {width: 390, height: 844}});
   await p.goto(process.env.OE_PROBE_URL + '/', {waitUntil: 'domcontentloaded'});
   await p.waitForFunction(() => document.body && document.body.innerText.length > 50, {timeout: 20000});
+  // PR #5 merged the inspector: on the phone #model lives in the Feed tab of
+  // a closed panel (hidden from innerText), so open it first.
+  await p.click('#inspect');
   // The model panel says shares (model/routine/fallback percents) or stub,
   // and the phone layout has no horizontal scroll (GOAL conventions).
   const ok = await p.waitForFunction(() => {

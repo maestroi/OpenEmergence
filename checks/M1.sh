@@ -53,24 +53,37 @@ curl -sf "http://localhost:$PORT/api/state" \
 	|| die "/api/state: not 10 named villagers"
 ok "serve --seed 1: seed line, open line, 10 named villagers in /api/state"
 
-/home/openloop/.local/bin/chrome-headless-shell --headless --disable-gpu --no-sandbox \
+# PR #5 (graphics-basic) draws the map from the art atlas, so the census is
+# re-recorded against the merged palette: the world is paused near tick 0
+# (00:xx → night tint 0x101947 @ .56), and the expected colours are the
+# night blends (atlas ⊕ tint, ±3) of web/art sprites: meadow.png grass
+# (168,207,104), grove.png canopies (38,96,84)/(36,72,80), edges.png water
+# bank (244,207,135) — water tiles draw banked over, so the bank is the
+# lake's signature.
+curl -sf -X POST "http://localhost:$PORT/api/pause" >/dev/null || die "pause failed"
+/home/openloop/.local/bin/chrome-headless-shell --headless --enable-unsafe-swiftshader --no-sandbox \
+	--virtual-time-budget=6000 \
 	--screenshot=/tmp/opencode/oe-m1-g2.png --window-size=1280,800 "http://localhost:$PORT/" \
 	>/dev/null 2>&1 || die "headless screenshot failed"
 census=$(python3 - <<'PY'
 from PIL import Image
 im = Image.open('/tmp/opencode/oe-m1-g2.png').convert('RGB')
 px = list(im.getdata())
-grass = sum(1 for p in px if p == (0x3a, 0x7d, 0x2c))
-tree  = sum(1 for p in px if p == (0x1f, 0x4d, 0x1f))
-water = sum(1 for p in px if p == (0x2b, 0x5f, 0x8a))
+def near(c, t, tol=3):
+    return all(abs(a - b) <= tol for a, b in zip(c, t))
+def count(ts):
+    return sum(1 for p in px if any(near(p, t) for t in ts))
+grass = count([(83, 105, 86)])
+tree  = count([(26, 56, 77), (25, 46, 75)])
+water = count([(116, 105, 99)])
 assert grass > 100000, "grass pixels %d" % grass
-assert tree > 100, "tree pixels %d" % tree
-assert water > 100, "water pixels %d" % water
+assert tree > 5000, "tree pixels %d" % tree
+assert water > 1000, "water bank pixels %d" % water
 print("grass %d tree %d water %d colours %d" % (grass, tree, water, len(set(px))))
 PY
 ) || die "census: map not drawn"
 printf 'census: %s\n' "$census" >> "$R"
-ok "census: map drawn (grass/tree/water tile pixels, not a colour count)"
+ok "census: map drawn (atlas grass/tree/water-bank pixels at the night blend, not a colour count)"
 
 kill $(echo $PIDS | awk '{print $NF}') 2>/dev/null
 sleep 1
