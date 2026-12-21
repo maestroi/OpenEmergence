@@ -273,6 +273,21 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   lifecycle: child rows in the villager list (the map draws `child_*` since M3b, app.js:658),
   the feed's death line, the `TestBirths`/`TestStubChildNeverWork` pins, and the run's
   no-old-age + cap-60 legs. GOAL unedited.
+- **The premise-false "Village economy rework" item is dropped, and the unreachable births legs
+  leave the remaining plan surfaces with it** (2026-12-21, lead ruling on ten `premise false`
+  reports): the item's check (`population ≥ 25` at day 30) demands GOAL outcome 1's threshold the
+  M1 ruling already measured arithmetically unreachable, and every lever it names (BirthScoreMin,
+  BirthFoodPerVillager, pair scoring, bush regrow, field harvest, `EatRelief` vs Hunger) is
+  GOAL-pinned (L26/L27/L48) — experiments A/B broke the GOAL birth rules and still failed (pop 18
+  < 25), so no product satisfying GOAL can pass it; ten sessions re-confirmed the identical ceiling
+  (survivors 16, births 0, max food 27) and QA accepted docs-only increments each time while the
+  loop refiled the item, burning the sessions M6 needs. The economy substance is already delivered
+  and ruled — M1's ratchet (survivors ≥16, house, metrics shape, closed) and the retired
+  births/outcome-1 legs pending a human GOAL amendment — so the item serves nothing and is deleted;
+  the refile loop itself is the pattern DIRECTION now names. The `[ux] re-check` item keeps only
+  its name leg (its births leg is the retired M5 one) and the M9 play no longer expects births to
+  show. DIRECTION's bar on re-chasing the ceiling stands; wiki [[Village world]] §ruled-out remains
+  the map, not a wall.
 
 ## The ladder
 
@@ -314,23 +329,10 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   --port 8097 >/dev/null 2>&1 & p=$!; sleep 1; ~/.local/bin/chrome-headless-shell --headless
   --disable-gpu --dump-dom http://localhost:8097/ 2>/dev/null | grep -qE ">V[0-9]+<"; r=$?; kill $p
   2>/dev/null; test $r -ne 0')
-- [ ] Village economy rework — children arrive and the village grows on seed 1: the births item has
-  been refiled five times against the same measured ceiling (births 0, max food 27 < 2×16 birth
-  gate, max pair score 25 < BirthScoreMin 50; supply break-even by construction), so rework the
-  village world economy as a whole rather than patching its ceiling again — the birth gate in
-  `village.go` (`BirthScoreMin`, `BirthFoodPerVillager`, pair scoring) together with the
-  food supply/consumption balance in `sim.go`/`engine.go` (bush regrowth, field harvest,
-  `EatRelief` vs Hunger +1/tick), so a 30-game-day seed-1 run shows births within 30 days,
-  population growth to ≥25 with nobody starved, children in the villager list and on the map, and
-  houses filling with beds — GOAL outcome 1's births leg and the M5-retired `births > 0` /
-  `have a child` legs become reachable again by the rework (TDD: a run-level births/growth test
-  lands green with the fix; `./verify.sh` stays green) (check: ./openemergence run --seed 1
-  --ticks 4320 --metrics /tmp/opencode/g4fix.json && python3 -c 'import json,sys;
-  d=json.load(open("/tmp/opencode/g4fix.json"))["days"]; sys.exit(0 if d and
-  d[-1]["population"]>=25 else 1)')
-- [ ] [ux] re-check: re-run the two steps that showed the faults — open `serve --seed 1` and confirm
-  all 20 list rows carry a name (no `V<number>` in the rendered DOM), and run `--ticks 4320`
-  confirming births >0 with population ≥25 and children in the list.
+- [ ] [ux] re-check: re-run the fault step that survives the births-leg retirement — open
+  `serve --seed 1` in a real browser and confirm all 20 list rows carry a name (no `V<number>` in
+  the rendered DOM); the births/pop ≥25 leg retires with M5's ruling (unreachable on the pinned
+  constants pending a human GOAL amendment, §Rulings) (no check: the play is the check)
 - [ ] M6 Bad proposals refused: against a fake OpenAI server proposing on water, in trees, >12
   tiles from a storehouse, without materials, and on top of another site — each refused with a
   reason in the feed, the world keeps running, and at most 2 sites are open at once (`cmd`
@@ -362,5 +364,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   && grep -qi "village panel" TRY-IT.md)
 - [ ] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
   way the README says and uses it like a first-time person (serves a village, opens the page,
-  watches the village grow — panel, list, buildings, births — and plays with rain, speed and
-  resume), and judges whether it is what such a person expects (no check: the play is the check)
+  watches the village stand — panel, list, buildings; the births legs are retired pending a GOAL
+  amendment, §Rulings — and plays with rain, speed and resume), and judges whether it is what such
+  a person expects (no check: the play is the check)
