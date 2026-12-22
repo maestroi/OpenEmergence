@@ -131,12 +131,17 @@ type VillagerView struct {
 	// needs), who sleeps outside, the building the village most needs and
 	// the first tile it may open one on ("" / -1 when nothing may), and the
 	// storehouse stock the proposals gate on.
-	OpenSites       int
-	SiteAdjacent    bool
-	SiteReady       bool
-	SiteNeedWood    int
-	SiteNeedStone   int
-	SiteX, SiteY    int
+	OpenSites     int
+	SiteAdjacent  bool
+	SiteReady     bool
+	SiteNeedWood  int
+	SiteNeedStone int
+	SiteX, SiteY  int
+	// SiteKind is the nearest open site's building kind ("" when no site) —
+	// M1e: the take case hauls for the house's small second material trip
+	// (its 4 stone) even though the need does not fill the hold, while the
+	// plot's 4-wood trip (a food ride) is left to the chop errands.
+	SiteKind        string
 	SleepingOutside int
 	// Villagers is the living population (Goal-4 M1c): the labor pool the stub
 	// weighs its construction errands against — a village only stocks building

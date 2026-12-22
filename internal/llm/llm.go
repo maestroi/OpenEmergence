@@ -67,6 +67,31 @@ func (s *Stub) Decide(v sim.VillagerView) (sim.Decision, error) {
 // (M4 foraging robustness).
 const StockCap = 5
 
+// siteNeedFillsHold reports whether an open site's undelivered materials
+// fill the carrier's free hold. The engine's take hauls site materials
+// first and food after (M1c haul-first), so a take for a small site — the
+// plot's 4 wood — carries the pantry out with it (measured: the stock
+// world's 20 food hit 0 on day 1); the take case runs only when no food
+// rides along, and a small site's materials come from the chop/quarry
+// errands instead.
+func siteNeedFillsHold(v sim.VillagerView) bool {
+	need := 0
+	if v.SiteNeedWood-v.CarryWood > 0 {
+		need += v.SiteNeedWood - v.CarryWood
+	}
+	if v.SiteNeedStone-v.CarryStone > 0 {
+		need += v.SiteNeedStone - v.CarryStone
+	}
+	free := sim.CarryCap - (v.Carry + v.CarryWood + v.CarryStone + v.CarryFish)
+	return need >= free
+}
+
+// stockFoodAt is the storehouse food buffer the material errands wait for
+// (GOAL: the village eats before it builds). Fish counts as food (GOAL
+// "Fish": a fish eases hunger like a berry, and routine eating takes the
+// storehouse's fish once the food is gone) — the buffer is food+fish.
+const stockFoodAt = 12
+
 func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	hungry := v.Hunger >= 70
 	// Goal-4 M1d (GOAL "Families and births"): a child eats and sleeps, never
@@ -211,7 +236,7 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	// and a fed villager with light hands next to the water fishes it (fish
 	// are food, GOAL "Fish"). The day plan (plan.go) walks to the shore and
 	// the storehouse; a decision only acts on what is next to the villager.
-	if v.AdjacentStorehouse && v.OpenSites > 0 && ((v.SiteNeedWood > 0 && v.CarryWood < v.SiteNeedWood) || (v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone)) {
+	if v.AdjacentStorehouse && v.OpenSites > 0 && (siteNeedFillsHold(v) || v.SiteKind == "house") {
 		return sim.Decision{Action: "take", Reason: "taking materials for the site"}
 	}
 	// M1 economy rework (GOAL "Buildings"): deposit only what the open sites
@@ -257,21 +282,31 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 			Reason: "the family sleeps outside",
 		}
 	}
-	// M1c: cut and quarry while the village needs the materials — stone for
-	// the proposal gate before any site (only a village with hands to spare
-	// stocks at all, GOAL: the village eats before it builds), the site's own
-	// needs after one.
+	// M1c/M1e: cut and quarry for the village's material needs — the view's
+	// own BuildKind (the engine's phase order: house, then farm plots, then
+	// a storehouse) sets the target, not an open site's needs alone. The
+	// site-gated chop/quarry ("chop only when a site needs wood; quarry only
+	// to stone < 4") was this engine's stub choice, not GOAL's: proactive
+	// stockpiling ahead of site needs is the withdrawn ceiling's missed
+	// lever (PLAN M1e). The gates stand: the food panic comes first (a fed
+	// hand only, the village eats before it builds) and only a village with
+	// hands to spare stocks (Villagers >= 15).
 	room := v.Carry+v.CarryWood+v.CarryStone+v.CarryFish+1 <= sim.CarryCap
-	if !v.OnField && v.Energy >= 20 && room {
-		if v.AdjacentRock && ((v.OpenSites == 0 && v.Villagers >= 15 && v.VillageStone < 4) || v.SiteNeedStone > 0) {
+	// The proactive branch stocks only on a food buffer (the errands' own
+	// rule, GOAL: the village eats before it builds): chopping for the
+	// second house in a food-bound village pulled hands off the bushes and
+	// starved the run (measured: survivors 16→14).
+	stockOK := v.VillageFood+v.VillageFish >= stockFoodAt
+	if !v.OnField && v.Energy >= 20 && room && v.Hunger < 70 {
+		if v.AdjacentRock && (v.SiteNeedStone > 0 || (stockOK && v.OpenSites == 0 && v.Villagers >= 15 && v.BuildKind != "" && v.VillageStone < stoneNeed(v.BuildKind))) {
 			// M2 (GOAL "Jobs"/outcome 2): the errand's own stone work names
 			// the quarrier — the job rides the tick the hand already spends
 			// on the rock (zero-delta naming; work-creating naming on the
 			// break-even village shuffles its 16th survivor).
 			return sim.Decision{Action: "quarry", Reason: "the village needs stone", Job: "quarrier"}
 		}
-		if v.OpenSites > 0 && v.SiteNeedWood > 0 && v.AdjacentTree {
-			return sim.Decision{Action: "chop", Reason: "the site needs wood"}
+		if v.AdjacentTree && ((v.OpenSites > 0 && v.SiteNeedWood > 0) || (stockOK && v.OpenSites == 0 && v.Villagers >= 15 && v.BuildKind != "" && v.VillageWood < woodNeed(v.BuildKind))) {
+			return sim.Decision{Action: "chop", Reason: "the village needs wood"}
 		}
 	}
 	// A meeting (GOAL "When the model is asked": next to a friend, a rival
@@ -954,7 +989,11 @@ func (s *Stub) routeJob(v sim.VillagerView, room bool) sim.Decision {
 		if v.Night || v.Energy < 20 || !room {
 			break
 		}
-		if v.CarryFish >= fishDepositAt {
+		// M1e (GOAL "Fish"): the fisher banks its catch before hunger forces
+		// the eat-own-catch rule — a trip started at hunger 65+ lands the
+		// fisher eating its own deposit (measured: the Fish column stayed 0
+		// for the whole run, "banking" never fired).
+		if v.CarryFish >= fishDepositAt && v.Hunger < 65 {
 			if v.AdjacentStorehouse {
 				return sim.Decision{Action: "deposit", Reason: "banking the catch", Job: "fisher"}
 			}
@@ -1071,7 +1110,7 @@ func (s *Stub) routeJob(v sim.VillagerView, room bool) sim.Decision {
 // carries goods between storehouse, sites and workers).
 func (s *Stub) haulJob(v sim.VillagerView) sim.Decision {
 	if v.OpenSites > 0 {
-		if v.AdjacentStorehouse && ((v.SiteNeedWood > 0 && v.CarryWood < v.SiteNeedWood) || (v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone)) {
+		if v.AdjacentStorehouse && (siteNeedFillsHold(v) || v.SiteKind == "house") {
 			return sim.Decision{Action: "take", Reason: "taking materials for the site", Job: "hauler"}
 		}
 		if v.SiteAdjacent && ((v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0)) {

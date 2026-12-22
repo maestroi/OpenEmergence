@@ -1202,6 +1202,7 @@ func (w *World) view(i int) VillagerView {
 	// first tile it may open one on.
 	sites := w.openSites()
 	siteX, siteY, siteAdj, siteReady, siteNW, siteNS := -1, -1, false, false, 0, 0
+	siteKind := ""
 	if len(sites) > 0 {
 		best, bestSite := 1<<30, -1
 		for _, si := range sites {
@@ -1229,6 +1230,7 @@ func (w *World) view(i int) VillagerView {
 			b := w.buildings[bestSite]
 			siteReady = b.WoodNeed+b.StoneNeed == 0
 			siteNW, siteNS = b.WoodNeed, b.StoneNeed
+			siteKind = b.Kind
 		}
 	}
 	sleepingOutside, villagers := 0, 0
@@ -1255,6 +1257,28 @@ func (w *World) view(i int) VillagerView {
 	// (GOAL allows two; the engine caps them, the stub just does not split
 	// its labour). The house comes first while anyone sleeps outside (GOAL
 	// "Buildings": the house's beds are what the village sleeps outside for).
+	// M1e (GOAL outcome 1, the withdrawn ceiling's missed lever): the house
+	// comes first while anyone sleeps outside (the stock's 10 wood covers its
+	// need from day 0, so the site opens as soon as the stone stockpiles —
+	// measured house day 12 on cdc9ee5), and the village expands — farm plots
+	// (repeatable, +8 field tiles a plot: the scalable crop food, GOAL L38),
+	// then a storehouse once the stock nears its capacity (+100 a storehouse,
+	// GOAL L36) and the third plot. One site at a time: the open site's needs
+	// own the hands until it is done (measured: a plot site opened before the
+	// house chain blocked its errands — no house by day 20 — and the M5 field
+	// golden lost its rain margin).
+	houses, plots := 0, 0
+	for _, b := range w.buildings {
+		if !b.Done {
+			continue
+		}
+		switch b.Kind {
+		case "house":
+			houses++
+		case "farm_plot":
+			plots++
+		}
+	}
 	sitesBusy := false
 	for _, si := range sites {
 		if b := w.buildings[si]; b.WoodNeed+b.StoneNeed > 0 {
@@ -1262,17 +1286,22 @@ func (w *World) view(i int) VillagerView {
 			break
 		}
 	}
-	if sleepingOutside > 0 && !sitesBusy {
-		// M1 economy rework (GOAL "Buildings"): the house comes first — the
-		// stock's 10 wood covers its wood need from day 0, so the site opens
-		// as soon as the stone stockpiles. The farm-plot-first order burned
-		// the stock's wood (10→6) and left the house chain waiting on the
-		// wood errand (measured: 4 stone on day 15 but the site only on day
-		// 19, the house past the 20-game-day M1c leg); the house-only order
-		// finished the house on day 12 (measured on cdc9ee5). One site at a
-		// time: the open site's needs own the hands until it is done.
-		buildKind = "house"
-		buildX, buildY = w.firstBuildTile(buildKind)
+	if !sitesBusy {
+		switch {
+		case sleepingOutside > 0 && houses < 1:
+			buildKind = "house"
+		case plots < 2:
+			buildKind = "farm_plot"
+		case sleepingOutside > 0 && houses < 3:
+			buildKind = "house"
+		case w.villageFree() < 30:
+			buildKind = "storehouse"
+		case plots < 3:
+			buildKind = "farm_plot"
+		}
+		if buildKind != "" {
+			buildX, buildY = w.firstBuildTile(buildKind)
+		}
 	}
 	return VillagerView{
 		IsChild: w.villagers[i].IsChild,
@@ -1308,6 +1337,7 @@ func (w *World) view(i int) VillagerView {
 		SiteNeedStone:     siteNS,
 		SiteX:             siteX,
 		SiteY:             siteY,
+		SiteKind:          siteKind,
 		SleepingOutside:   sleepingOutside,
 		Villagers:         villagers,
 		Jobs:              jobs,

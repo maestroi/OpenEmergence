@@ -192,7 +192,12 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		}, "deliver to the site"
 	// M1c: the site's materials are in the storehouse — take them (the
 	// engine's take is haul-first: site materials before food) and haul.
-	case v.OpenSites > 0 && v.Hunger < 70 && ((v.SiteNeedWood > 0 && v.CarryWood < v.SiteNeedWood) || (v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone)) && v.NearestStorehouseX >= 0 && !v.AdjacentStorehouse && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
+	// M1e: only when the site's need fills the hold (siteNeedFillsHold) —
+	// the engine's take fills the free hold with food after the materials,
+	// so a take for the plot's 4 wood carried the pantry out (measured: the
+	// stock world's 20 food hit 0 on day 1), and the ungated take walked
+	// every fed villager to the storehouse for materials the stock lacked.
+	case v.OpenSites > 0 && v.Hunger < 70 && (siteNeedFillsHold(v) || v.SiteKind == "house") && v.NearestStorehouseX >= 0 && !v.AdjacentStorehouse && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
 		return []sim.PlanStep{
 			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "taking materials for the site"},
 			{Action: "take", Why: "taking materials for the site"},
@@ -216,12 +221,15 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 	// M1 economy rework (GOAL "Buildings"): the village is short of stone for
 	// its first house. Stocking waits out the food panic — the first game days,
 	// when every hand picks berries (the village eats before it builds, GOAL:
-	// self-preservation; the VillageFood gate) — and then a fed villager walks
-	// to the rocks, quarries a trip's worth and carries the stone to the
-	// storehouse. Only a village with hands to spare stocks at all: the errand
-	// pulls a forager away, so a small village (M4's 10) keeps every hand
-	// picking and eats first, while the stock world (20) and larger can spare
-	// one. The site's own needs take over once one is open. The six steps are
+	// self-preservation; the M1e measurement: the errands run on a food buffer
+	// (food+fish ≥ 12) and the hunger line — ungated, the late-run errands
+	// pulled foragers off the bushes and the run fell 16→15 survivors) — and
+	// then a fed villager walks to the rocks, quarries a trip's worth and
+	// carries the stone to the storehouse. Only a village with hands to spare
+	// stocks at all: the errand pulls a forager away, so a small village (M4's
+	// 10) keeps every hand picking and eats first, while the stock world (20)
+	// and larger can spare one. The site's own needs take over once one is
+	// open. The six steps are
 	// the whole round trip (walk, three quarry ticks — the work banks per rock
 	// tile across visits, QuarryWork ticks a stone — walk home, deposit): the
 	// measured shape that finishes the house inside the 20-game-day M1c leg
@@ -233,7 +241,7 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 	// Mira starved day 8, 24/25 survivors; the ≤10 gate keeps her out and the
 	// stock world's errands keep flowing — house ≤19 and survivors 16 at both
 	// 2880 and 4320 ticks).
-	case v.OpenSites == 0 && v.Day >= 3 && v.Villagers >= 15 && v.VillageFood >= 12 && v.Hunger < 70 && v.Carry == 0 && v.SleepingOutside > 0 && v.BuildKind != "" && v.VillageStone < stoneNeed(v.BuildKind) && v.NearestRockX >= 0 && v.CarryStone == 0 && v.CarryWood == 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap && v.NearestBushX >= 0 && manhattan(v.X, v.Y, v.NearestBushX, v.NearestBushY) <= 10:
+	case v.OpenSites == 0 && v.Day >= 3 && v.Villagers >= 15 && v.VillageFood+v.VillageFish >= stockFoodAt && v.Hunger < 70 && v.Carry == 0 && v.SleepingOutside > 0 && v.BuildKind != "" && v.VillageStone < stoneNeed(v.BuildKind) && v.NearestRockX >= 0 && v.CarryStone == 0 && v.CarryWood == 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap && v.NearestBushX >= 0 && manhattan(v.X, v.Y, v.NearestBushX, v.NearestBushY) <= 10:
 		return []sim.PlanStep{
 			{Action: "move_to", Target: point(v.NearestRockX, v.NearestRockY), Why: "stocking stone for the village"},
 			{Action: "quarry", Why: "stocking stone for the village"},
@@ -246,7 +254,7 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 	// one for the village's wood need — the stock's 10 wood covers the first
 	// house, so this stocks the second (chop work banks per tree, 4 ticks the
 	// 2 wood; the same round trip gives the walk and three chop ticks).
-	case v.OpenSites == 0 && v.Day >= 3 && v.Villagers >= 15 && v.VillageFood >= 12 && v.Hunger < 70 && v.Carry == 0 && v.SleepingOutside > 0 && v.BuildKind != "" && v.VillageWood < woodNeed(v.BuildKind) && v.NearestTreeX >= 0 && v.CarryStone == 0 && v.CarryWood == 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap && v.NearestBushX >= 0 && manhattan(v.X, v.Y, v.NearestBushX, v.NearestBushY) <= 10:
+	case v.OpenSites == 0 && v.Day >= 3 && v.Villagers >= 15 && v.VillageFood+v.VillageFish >= stockFoodAt && v.Hunger < 70 && v.Carry == 0 && v.SleepingOutside > 0 && v.BuildKind != "" && v.VillageWood < woodNeed(v.BuildKind) && v.NearestTreeX >= 0 && v.CarryStone == 0 && v.CarryWood == 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap && v.NearestBushX >= 0 && manhattan(v.X, v.Y, v.NearestBushX, v.NearestBushY) <= 10:
 		return []sim.PlanStep{
 			{Action: "move_to", Target: point(v.NearestTreeX, v.NearestTreeY), Why: "stocking wood for the village"},
 			{Action: "chop", Why: "stocking wood for the village"},
@@ -411,7 +419,7 @@ func (s *Stub) roleSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		if v.Night || v.Energy < 40 {
 			break
 		}
-		if v.CarryFish >= fishDepositAt {
+		if v.CarryFish >= fishDepositAt && v.Hunger < 65 {
 			if v.AdjacentStorehouse {
 				return []sim.PlanStep{{Action: "deposit", Why: "banking the catch"}}, "bank the catch"
 			}
@@ -573,7 +581,7 @@ func (s *Stub) roleSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 				{Action: "build", Why: "raising the site"},
 			}, "raise the site"
 		}
-		if v.OpenSites > 0 && v.AdjacentStorehouse && ((v.SiteNeedWood > 0 && v.CarryWood < v.SiteNeedWood) || (v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone)) {
+		if v.OpenSites > 0 && v.AdjacentStorehouse && (siteNeedFillsHold(v) || v.SiteKind == "house") {
 			return []sim.PlanStep{
 				{Action: "take", Why: "taking materials for the site"},
 			}, "deliver to the site"
