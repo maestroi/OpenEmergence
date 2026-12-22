@@ -6,7 +6,7 @@ OpenEmergence is an original Go village simulation game (no ROMs, no third-party
 ## Ground truth outside the code
 - `world-save.json` (53 KB) and `autosave/autosave-42-*.json` [known: ls] — real saves; replaying a world with recorded admin changes must give the same state hash (GOAL.md), and a world touched by an admin is marked so in metrics, and `compare` never uses it.
 - `checks/fixtures/*.json` [known: ls] and checks/G3*/G4*/M*.sh + `checks/donegate.sh` [known: ls] — the repo's fake-model tests; tests never call a real model (GOAL.md), so a fake model server built from these fixtures is the reference for AI behavior.
-- `web/art/atlas.json` + PNGs [known: ls] — sprite reference for the page; goal 4 outcomes still hold: seed 1, 4320 ticks, stub → no starvation, ≥3 houses, pop ≥25 [known: goals/04 GOAL.md].
+- `web/art/atlas.json` + PNGs [known: ls] — sprite reference for the page; goal 4 outcomes still hold as goal 4 closed them under TICKETS T2 (goal change, 2026-12-22): seed 1, 4320 ticks, stub → run completes, ≥15/20 alive, ≥1 house, deaths with cause (`sh checks/G4M1.sh`; the strict no-starvation/≥3-houses/pop-≥25 numbers were superseded by T2 and food balance is goal 6's non-goal here).
 - Rules numbers: names/units/defaults/ranges are defined by the game itself; `openemergence rules > rules.json` is the machine-readable truth to diff against.
 
 ## Milestone ladder
