@@ -122,3 +122,37 @@
 - Evidence: `sh checks/G4M8.sh` → rc 0 `G4M8.sh: PASS (all checks)` (ci.yml gates 1/2/3/5 + replay exact + VERSION 0.4.0/CHANGELOG/local release build + README); seen red pre-change: rc 1 `FAIL: ci.yml lacks the goal-4 outcome gate TestVillageWorld`. `./verify.sh` → `verify: OK` (cmd 343.0s); re-recorded pins green: `sh checks/M7.sh` + `sh checks/G3M8.sh` → both `PASS (all checks)`.
 - Version bump re-recorded the three pins in the same increment (m7_version_test.go, M7.sh, G3M8.sh — the goal-3 M8 precedent CHECKS.md already records); CI gained the goal-4 outcome gates (sim TestVillageWorld/TestJobsByNeed 0.4s, cmd TestBadProposals/TestVillageAskBudget 12.6s local). No source-code change; wiki [[Version manifest]] updated to 0.4.0.
 - [qa] ./verify.sh -> verify: OK (cmd 343.654s, llm 24.182s, sim cached) | CI gates as in ci.yml: TestVillageWorld+TestJobsByNeed PASS (0.42s); TestBadProposals+TestVillageAskBudget PASS, ask budget 112.5 <= 10x20 (8.589s) | go build + GOOS=linux GOARCH=amd64 go build -trimpath -> --version prints 0.4.0 both; VERSION=0.4.0, CHANGELOG ## 0.4.0 non-empty, release.yml tags/GOOS=linux/action-gh-release present, workflows parse as YAML | sh checks/M7.sh -> M7.sh: PASS (all checks); sh checks/G3M8.sh -> G3M8.sh: PASS (all checks) (G4M8.sh not re-run, loop-run) | Old goals: TestAutosaveResume/TestAutoPace/TestRoutineRules/TestM6Replay* all PASS; run --seed 1 --ticks 200 --metrics -> survivors: 20, metrics days present | ACCEPTANCE M8 met by real output (CI gates 1/2/3/5 + goal-3 gates, replay/tamper, version/docs); M1-M7 outcome legs not re-claimed in this docs/CI-only increment
+
+## [devops] Release prep: pipeline, versioning and release plumbing (2026-12-22)
+- Scope (this session): `.github/workflows/*.yml`, README install/run proof, manifest version, CHANGELOG, suggested tag. No source/test/verify.sh change; nothing pushed, no tag created (PLAN ruling: tags/releases are human acts).
+- Workflows (both pre-existing from M8, verified today): `ci.yml` runs `./verify.sh` on push+PR with a warmed Go build cache plus the GOAL-named literal gates; `release.yml` on a pushed `v*` tag runs the tag-vs-VERSION gate, builds `openemergence-linux-x86_64` (`GOOS=linux GOARCH=amd64 … ./cmd/openemergence`) and publishes it with that version's CHANGELOG section as notes (action-gh-release, `fail_on_unmatched_files`). Both parse as YAML (`python3 -c "import yaml; yaml.safe_load(...)"` → OK, jobs `verify`/`release`); actionlint not installed (LESSONS records the same). No `.go`/`verify.sh`/`go.mod` change since M8 (592574a; only lead/archive doc commits), so M8's recorded `./verify.sh` → `verify: OK` (343.0s) stands for this tree; every CI gate step re-run locally today instead of verify.sh: terrain 6 PASS, SlowServer 1, careless-model 3+1, AutoPace 1, AutoTune 1, plan/ask/routine 3, llm jobs+village-message 4, sim TestVillageWorld+TestJobsByNeed 2, TestBadProposals+TestVillageAskBudget 2, slots 2, request-fields 1, model-panel 1, autosave/resume 1+1+1 — every count matches ci.yml's guards. No step left for a later milestone: the ladder's only open items are this one and the M9 play.
+- Release steps reproduced locally (/tmp/opencode/release-prep.giho): tag `v0.4.0` matches the VERSION manifest; negative control `v0.9.9` rejected by the gate; the workflow's build command produces a binary printing `0.4.0`; the awk extraction yields a 37-line release-notes.md starting `## 0.4.0` (negative control: an absent `## 0.5.0` section yields empty notes → the workflow's non-empty gate fails as designed). README's asset name `openemergence-linux-x86_64` matches release.yml's output name; the "From Releases" path points at the v0.4.0 release, which does not exist until a human pushes the tag — the source-build path below is the proof available today.
+- Version state: `VERSION` = 0.4.0; last release `git tag -l 'v*' --sort=-v:refname | head -1` = v0.3.0; CHANGELOG.md has `## 0.4.0`, newer than the last release — no version move needed. **Suggested tag: `v0.4.0`.**
+- Fresh-clone proof — README install ("From source") and run followed verbatim in `git clone . $(mktemp -d)` (port 8080 is the OpenLoop harness; README: "if 8080 is taken, any free port works"):
+
+      == clone: /tmp/opencode/fresh-clone.7gdk @ 274cadd
+      == README step: go build -o openemergence ./cmd/openemergence
+      (no output, exit 0)
+      == README step: ./openemergence --version
+      0.4.0
+      == README step: ./openemergence serve --seed 42 --port 8080 … — using 8971
+      serve pid: 1364173
+      == serve stdout (what the README says it prints):
+      seed 42
+      open http://localhost:8971
+      == page served:
+      <!doctype html>
+      <html lang="en">
+      <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initia
+      == /api/state population:
+      {
+        "population": 20,
+        "village": 20,
+        "wood": 10
+      }
+      port closed after stop (README: Ctrl+C stops the server)
+
+  (serve stopped by its own PID; the goal-4 stock world answers — population 20, storehouse 20 food + 10 wood.)
+- Item check run verbatim: **FAIL rc=1** — every leg passes (CHANGELOG `## 0.4.0`; README storehouse, fishing hut, farm plot, village panel, villager list, propose, births, quarrier; ARCHITECTURE.md storehouse) except `grep -qi "village panel" TRY-IT.md`: TRY-IT.md is still the goal-3 guide (0.3.0, ten villagers, no village panel/villager list steps) — outside this session's declared scope ("pipeline, versioning and release plumbing only"). Remaining work for the item: bring TRY-IT.md to goal 4 from the G4M evidence and the M8-1222 plays; the DONE gate's TRY-IT-before-GOAL ordering rule does not apply (TRY-IT.md postdates GOAL.md).
