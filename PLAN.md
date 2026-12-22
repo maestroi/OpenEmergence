@@ -246,7 +246,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   hunger +1/tick / EatRelief 30 — the M1 ledger rework probes the same document every
   run; usage in TOOLS.md; it exits non-zero on a missing/malformed file
   (check: go build -o /tmp/opencode/oe-g4t ./cmd/openemergence && /tmp/opencode/oe-g4t run --seed 1 --ticks 1440 --metrics /tmp/opencode/oe-m-t.json >/dev/null 2>&1 && tools/oe-metrics /tmp/opencode/oe-m-t.json | grep -q "food" && tools/oe-metrics /tmp/opencode/oe-m-t.json | grep -q "births" && ! tools/oe-metrics /tmp/opencode/oe-m-t-missing.json)
-- [ ] M1 The village sustains itself for 30 game days on the stub — the MVP, completing
+- [!] M1 The village sustains itself for 30 game days on the stub — the MVP, completing
   ACCEPTANCE M1 / GOAL outcome 1: rework `internal/sim`'s village economy as a whole
   (`internal/sim/village.go` + `internal/sim/engine.go` — world geography, job/stub routings,
   sustain and birth gates in one coherent change), built as the full chain the fifteenth
