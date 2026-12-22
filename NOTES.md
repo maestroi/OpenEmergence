@@ -115,3 +115,4 @@
   shape — reverted; empty gathers 440→400 is not the +14.7/day. G4M1 stays red;
   next lever: farm plots via the view/phase (a plot tile offered beside the
   house phase), the food lever the birth gate needs.
+- [openloop] attempt 1 on "M1e The village sustains itself — lift the food ledger and the meeting" failed (its changes are saved in /home/openloop/openloop-projects/openemergence/.git/openloop-attempt-20261222-075732.303032525.patch): 2 sessions kept progress on this item without meeting its check
