@@ -178,3 +178,4 @@
 - Tree reverted to baseline (state a8029c0ea6b8ce20, verify: OK). G4M1 stays red; not a
   false premise (GOAL fish uncapped; the lead withdrew the reachability ruling) — the work.
 - [continue] "M1 The village sustains itself for 30 game days on the stub — the MVP, completing": Strict review — checking the diff and untracked files for cheats or damage.
+- [openloop] attempt 1 on "M1 The village sustains itself for 30 game days on the stub — the MVP, completing" failed (its changes are saved in /home/openloop/openloop-projects/openemergence/.git/openloop-attempt-20261222-112321.396411110.patch): TDD: source changed (tools/m1carry/main.go, tools/m1dump/main.go, tools/m1fish/main.go, tools/m1ledger/main.go, tools/m1map/main.go) but no test file was added or changed. Write the failing test first, in its own file (Rust: tests/<name>.rs), see it fail, then make the change.
