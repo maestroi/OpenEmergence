@@ -10,11 +10,12 @@
   the final **M9 release play**. The walking skeleton and the MVP are ACCEPTANCE.md's first
   milestones, not work before them — `M1a` is the skeleton rung and `M1` *is* the MVP that completes
   ACCEPTANCE M1; there is no throwaway pre-M1a work.
-- Re-opened 2026-12-22 (re-filed this review): the GOAL outcome-1/2 and births legs the 2026-12-21
-  ceiling rulings retired ride at the top of the ladder as `M1` (the river-geography ledger rework —
-  the blocked `M1e`'s three levers measured insufficient, §Rulings), `M2b` and `M5b` (the script-leg
-  restorations the 2026-12-22 close never did — false closes, §Rulings), above the closed items, in
-  dependency order (economy → jobs class → births); DONE waits for them.
+- Re-opened 2026-12-22 (re-filed again this review): the GOAL outcome-1/2 and births legs the 2026-12-21
+  ceiling rulings retired ride at the top of the ladder — the MVP `M1` (re-filed: the river-geography
+  chain the first re-file named measured no-entry, §Rulings; the live item builds from the sixteenth
+  session's shape (4)), `M2b` and `M5b` (the script-leg restorations, now `- [!]` records behind the
+  MVP), above the closed items, in dependency order (economy → jobs class → births); DONE waits for
+  them. The loop's false-premise `regression` duplicates are deleted again (§Rulings).
 - An item carries the label of the ACCEPTANCE.md milestone it delivers (`M4` completes ACCEPTANCE
   M4); a step on the way that a later item completes carries the milestone plus a letter (`M1a`,
   `M1b`, `M1c`, `M1d`, then the `M1` that completes it). The final release play is its own
@@ -248,9 +249,50 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   duplicate is deleted, not merged; no fix item added (an equivalent blocked line exists, and
   restating blocked M1 as a fix chain is barred). M5b stays the sole unchecked rung (births-leg
   restoration, red-first script edit, red until M1); DIRECTION Focus names M1 as the one thing.
+- **The loop's regression duplicates are deleted again; the amendment escalation is rejected; the
+  MVP is re-filed above the records** (2026-12-22, lead review): the loop re-queued
+  `regression [M2 jobs-shift yardstick]` (ac22007→d81cfdf) and `regression [M5 children are born]`
+  (e83ab11→b076d5f) — the same inverted causation this section settled for M2 on 2026-12-22 (the
+  "passed" commits carried the withdrawn weakenings; the "broke" commits restored GOAL's numbers;
+  the red legs are the recorded GOAL gaps until M1). Both deleted as false-premise duplicates of
+  the blocked M2b/M5b (equivalent `- [!]` lines exist; restating them as fix chains is barred);
+  expect the REGRESSION detector to re-queue them until G4M2/G4M5 pass with the MVP — do not
+  re-file. HINTS §M1 round-3's "derived close" and the chain-entry (b) escalation ask for a GOAL
+  amendment: rejected — the derivation counts berries+crops only and its "zero-slack hand economy"
+  is a measurement of this build; it misses GOAL-permitted ways (L38 farm plots, uncapped
+  fisher/hut counts), so per the standing rule it proves nothing about reachability; GOAL
+  outcome 1's numbers stand and `checks/G4M1.sh` is never loosened. The live MVP item is re-filed
+  at the top of the ladder with the different approach the measurements leave (the sixteenth
+  session's shape (4) — house ≥2 + fish banked — plus the §15 untried fisher-sustain `Food ≥ 12`
+  gate, TDD-first, sweep-ranked); the `- [!]` M1/M1e/M2b/M5b lines stay unedited as records.
 
 ## The ladder
 
+- [ ] M1 (re-filed) The village sustains itself for 30 game days on the stub — the MVP,
+  completing ACCEPTANCE M1 / GOAL outcome 1. The `- [!]` M1/M1e lines below stay as records:
+  the river-geography chain they name (storehouse #2 → errand funding → hut → banked fish)
+  measured no-entry (chain-entry experiment fired (b): surv 13, wood 0 all run, fish 0, #2's
+  site never opens — wiki [[Village world]] §M2b chain-entry), and every single lever is
+  measured dead across sixteen sessions (dead map — ask economy, berry walk-targeting, farm
+  plots ×3, metToday, stockFoodAt 12→6, farmer share, ungated and hungry-fisher sustain,
+  lake/canal geography, bank-walk alone, bank-gate variants, chain phase-order as-is, errand
+  bootstrap alone, fullest-bush walk-targeting on banking, hungry storehouse walk, day-1/2
+  errand gates, farmer residue — do not retry any). The different approach the measurements
+  leave: build the whole economy from the sixteenth session's shape (4) — the only shape with
+  house ≥2 and fish banked (construction-take materials-only + hold-4 deposit + the room-gate
+  fix + adjacent-deposit: house 2 by day 28, fish 16-20 banked, Food+Fish peaks 36 vs the 40
+  birth gate, surv 15) — plus the §15 untried fisher-sustain `Food ≥ 12` gate (fish while the
+  errand buffer holds, forage when it does not), closing the 36→40 ledger gap and the third
+  house from the banked side. TDD-first as one increment: recreate the red-first four-leg
+  seed-1 4320 test (`internal/llm/m1_sustain_test.go`, verbatim from NOTES 2026-12-22
+  sixteenth session), see it red, land the fix, end with `./verify.sh` green (TestSustained*,
+  TestHouseFinishesByDay20InStockRun, TestHousematesMeetAtNight, TestVillageWorld,
+  TestTerrainLakes — the landed floors). Rank shapes by sweep, never by single probes
+  (chaos sensitivity is measured, §fifteenth): the free ledger numbers in one struct/file,
+  many settings in parallel on at most half the cores under /tmp/opencode with a tools/
+  sweep script, the winner confirmed on unused seeds; GOAL-pinned constants (L27/L5) never
+  change in the product. The amendment escalation is rejected (§Rulings): GOAL's own numbers
+  stand and this check is never loosened (wiki [[Village world]]). (check: sh checks/G4M1.sh)
 - [!] M1 The village sustains itself for 30 game days on the stub — the MVP, completing
   ACCEPTANCE M1 / GOAL outcome 1: rework `internal/sim`'s village economy as a whole
   (`internal/sim/village.go` + `internal/sim/engine.go` — world geography, job/stub routings,
@@ -342,5 +384,3 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   watches the village stand — panel, list, buildings; the births legs are retired pending a GOAL
   amendment, §Rulings — and plays with rain, speed and resume), and judges whether it is what such
   a person expects (no check: the play is the check)
-- [ ] regression [M5 children are born]: check `sh checks/G4M5.sh` passed at e83ab11 but fails since b076d5f ": restore checks/G4M5.sh births legs (day rows births > 0 + feed 'have a child')". Read `git show b076d5f`, find why that change broke it and fix it without losing what that change added. (check: `sh checks/G4M5.sh`)
-- [ ] regression [M2 jobs-shift yardstick]: check `sh checks/G4M2.sh` passed at ac22007 but fails since d81cfdf "M2b: restore checks/G4M2.sh to GOAL outcome 2's plentiful/scarce comparison". Read `git show d81cfdf`, find why that change broke it and fix it without losing what that change added. (check: `sh checks/G4M2.sh`)
