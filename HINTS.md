@@ -769,3 +769,138 @@ prove the target unreachable (GOAL fish uncapped, L26).
   overwritten (LESSONS REJECT precedent). Artifacts under /tmp/opencode, never
   the repo. The sweep copy lives at `/tmp/opencode/m2bsweep` (scripts under its
   `tools/`); the real tree is untouched.
+
+## M5b
+
+Increment: "M5b Births land on the run — restore `checks/G4M5.sh` to demand the
+seed-1 4320 run's day rows carry births > 0" (check: `sh checks/G4M5.sh`). The
+restoration landed (b076d5f): the script carries the run-level births legs (a
+day row with births > 0 + a feed `have a child` line) beside the landed legs,
+and CHECKS.md's M5 bullet is updated — QA's finding (the script still retired
+the legs) is addressed. The check is red on the births leg only, by design:
+three PASS then `FAIL: no day row carries births > 0 …; max births/day 0`, rc 1.
+This section pins the root cause (correcting the recorded ledger-only story),
+the cause-removal evidence, and why the item is blocked behind M1.
+
+### (1) Root cause — the birth gates are the binder; the score gate survives food-gate removal; file:line
+
+The births leg's red: no day of the seed-1 4320 run carries births > 0 (max 0).
+The birth rule (`dayTurnVillage`, `internal/sim/village.go:435-483`) needs, per
+house per day: the food gate `Food+Fish >= BirthFoodPerVillager*Survivors`
+(`village.go:449`, = 2×surv = 40 at pop 20); a finished house with a free bed
+(`village.go:452-461`); a couple scoring each other `BirthScoreMin`
+(`village.go:472`, = 50); the 3-day cooldown (`village.go:456`). Baseline
+re-run this session: max `Food+Fish` = **27 < 40** (the ledger's Malthusian
+break-even, supply ≈90 vs demand ≈96), births 0, surv 17, state
+`a8029c0ea6b8ce20`. House-1 lands day 19-20, so beds exist for the last ~10
+days — the gates are the only blockers.
+
+Cause-removal (scratch copies under /tmp, GOAL-fixed constants varied per the
+standing rule — only to report which gate holds the target back):
+
+- **Both gates forced open** (`BirthScoreMin` 50→0 AND `BirthFoodPerVillager`
+  2→0, `village.go:387-388`), stock ledger (`/tmp/opencode/m5bprobe2`):
+  **births 4** on days 20/23/26/29 (the 3-day cooldown), `have a child` ×4,
+  surv 17. So the gates are the binder and the ledger is what keeps them
+  closed — with the gates open, the house births on schedule.
+- **Only the food gate forced open** (`BirthFoodPerVillager` 2→0) + the
+  evening meeting walk ungated (`engine.go:300` → `true`), score gate still 50
+  (`/tmp/opencode/m5bprobe`): **births 0, maxrel 5** — the food gate is NOT the
+  sole binder; the score gate (`village.go:472`) blocks. Even with food
+  plentiful (storehouse 5000) and the walk ungated, the house-1 adults scatter
+  on forage/work (day-turn positions 42,24 / 34,45 / 30,44 — the house is
+  ~29,25), the top mutual score stays 5, and 12 still starve (the routing
+  cannot deliver food — "the food exists; the dying cannot reach it").
+
+So the recorded cause ("ledger → the food gate `village.go:449` never opens")
+is incomplete: the food gate is a co-binder, but the decisive one is the score
+gate (`village.go:472`), kept closed by the meeting rule (`engine.go:293-324`,
+gated above the subsistence line `engine.go:300`) and the house adults'
+scattering (a scattered pair meets at most once a day, `metToday`; recorded
+house-1 residents top out at 15/50, `engine.go:283-284`). Both gates are
+upstream of the ledger: the ledger must lift (M1) for the food gate to open AND
+for the meeting rule to fire (`engine.go:300`) so housemates co-locate, talk
+10× (TalkRelation +5, `relation.go:18/72-75`) and reach 50.
+
+### (2) The exact edit — cannot be pinned; M1's economy, and the item is blocked behind M1
+
+No single edit opens both gates on the seed-1 4320 run: the food gate needs the
+ledger above 2×surv (M1's economy — every lever measured dead, §M1/§M1e + wiki
+[[Village world]]), and the score gate needs the meeting rule to fire and the
+housemates to co-locate and talk 10× (the meeting rule is gated above the same
+ledger line, `engine.go:300`; ungating it alone is measured dead — starving /
+scattered residents still don't co-locate, maxrel 5). The M5b deliverable (the
+script + CHECKS.md restoration) is done at b076d5f; the check's red is M1's red
+by design (the item says "red until M1's banked stock opens the birth gate and
+the house beds take families"). So M5b is blocked behind M1 — the same
+item-vs-check judgment as M2b (blocked at e83ab11): the loop keeps assigning an
+item whose check cannot pass before M1 lands. The lead should block M5b behind
+M1 in PLAN (its own stated dependency); a check-weakening rewrite stays barred.
+
+The scratch diff that proves the gates are the binder (a /tmp copy only — never
+the product; these are GOAL-fixed numbers, varied here only to report which
+holds the target back):
+
+```diff
+--- a/internal/sim/village.go
++++ b/internal/sim/village.go
+@@
+-	BirthScoreMin        = 50 // each adult scores the other 50 or more
+-	BirthFoodPerVillager = 2  // the storehouse holds at least 2 food per villager
++	BirthScoreMin        = 0 // each adult scores the other 50 or more
++	BirthFoodPerVillager = 0  // the storehouse holds at least 2 food per villager
+```
+
+### (3) Verification command and expected output
+
+`sh checks/G4M5.sh` — today: three PASS (child rows, TestBirths /
+TestStubChildNeverWork, starvation / no-old-age / cap-60) then
+`FAIL: no day row carries births > 0 (GOAL 'Families and births'; red until M1
+opens the birth gate); max births/day 0`, rc 1 (report at
+`.git/openloop-evidence/G4M5.txt`). A closing change (M1's economy) flips the
+births leg: `PASS: births land on the run: a day row with births > 0, the feed's
+have a child line` then `G4M5.sh: PASS (all checks)`, rc 0 — with the landed
+legs staying green and `./verify.sh` green (TestBirths,
+TestHouseFinishesByDay20InStockRun, TestHousematesMeetAtNight are the
+regression floors). The cause-removal that proves the gates are the binder:
+scratch copy with `village.go:387-388` BirthScoreMin=0 + BirthFoodPerVillager=0,
+`go build ./cmd/openemergence && ./oe run --seed 1 --ticks 4320 --metrics
+m.json`, `jq '[.days[].births]|max' m.json` (expect ≥1; measured 4 on days
+20/23/26/29, surv 17).
+
+### (4) Pitfalls and dead ends (from NOTES.md / wiki / this investigation — do not repeat)
+
+- **Do not weaken the check.** The births leg is GOAL's own clause / ACCEPTANCE
+  M5; QA rejected the 2026-12-21 retirement as a false close (NOTES 2026-12-22
+  re-opening), and the check-weakening rewrite is barred (QA false-close
+  precedent, LESSONS REJECT). Its red is the recorded GOAL gap, not a bug to
+  shave.
+- **Do not redo the restoration.** The script + CHECKS.md restoration landed at
+  b076d5f (header rewritten, leg 4 asserts `any(.days[]; .births > 0)` +
+  `have a child`); QA's finding is addressed. The remaining red is the run's
+  births, not the script.
+- **The recorded "ledger → food gate" cause is incomplete.** Cause-removal:
+  forcing the food gate (`village.go:449`) open alone gives births 0 — the
+  score gate (`village.go:472`, ≥50) is the decisive co-binder (maxrel 5 even
+  with food 4865 and the meeting walk ungated). Correct the old note: both
+  gates are upstream of the ledger; the score gate rides the meeting rule
+  (`engine.go:293-324/300`).
+- **Do not retry the measured-dead levers** (§M1/§M1e + wiki): bank-walk alone,
+  (3b)+walk-targeting, canal/lake geography (net-negative ×2), farm plots ×3,
+  hungry storehouse walk, ungated sustain (surv 12-13), fishDepositAt /
+  stockFoodAt variants, day-1/day-2 errand gates, farmer residue, berry
+  retarget, geography-alone.
+- **Constants are not free**: BirthScoreMin 50, BirthFoodPerVillager 2,
+  BirthCooldownDays 3, PopulationCap 60, EatRelief 30, the stock world (20
+  villagers, 20 food + 10 wood) are GOAL-pinned (L48/L27/L5) and pinned by
+  TestBirths / the goal-1/3 checks — never change them in the product; the
+  scratch copy varied them only to report which gate holds the target back
+  (both must open; the score gate is decisive after food-gate removal).
+- **The abundant-food probe (storehouse 5000) is confounded**: it starved 12
+  (the routing cannot deliver food — surv 7), so it does not cleanly isolate
+  the gates; the clean cause-removal is forcing the gates (both → births 4 on
+  the stock ledger).
+- Append-only records: NOTES.md/MILESTONE-MET/HINTS.md are appended, never
+  overwritten. Artifacts under /tmp/opencode, never the repo. The probe copies
+  live at `/tmp/opencode/m5bprobe` (gates-forced + debug) and
+  `/tmp/opencode/m5bprobe2` (both gates forced); the real tree is untouched.
