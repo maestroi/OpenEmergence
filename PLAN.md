@@ -10,11 +10,11 @@
   the final **M9 release play**. The walking skeleton and the MVP are ACCEPTANCE.md's first
   milestones, not work before them — `M1a` is the skeleton rung and `M1` *is* the MVP that completes
   ACCEPTANCE M1; there is no throwaway pre-M1a work.
-- Re-opened 2026-12-22: the GOAL outcome-1/2 and births legs the 2026-12-21 ceiling rulings
-  retired are back as `M1e`/`M2b`/`M5b` at the top of the ladder, above the closed items —
-  measurements of this build never prove a GOAL clause unreachable (§Rulings), so they ride on
-  top of the finished work in dependency order (economy → jobs class → births), and DONE waits
-  for them.
+- Re-opened 2026-12-22 (re-filed this review): the GOAL outcome-1/2 and births legs the 2026-12-21
+  ceiling rulings retired ride at the top of the ladder as `M1` (the river-geography ledger rework —
+  the blocked `M1e`'s three levers measured insufficient, §Rulings), `M2b` and `M5b` (the script-leg
+  restorations the 2026-12-22 close never did — false closes, §Rulings), above the closed items, in
+  dependency order (economy → jobs class → births); DONE waits for them.
 - An item carries the label of the ACCEPTANCE.md milestone it delivers (`M4` completes ACCEPTANCE
   M4); a step on the way that a later item completes carries the milestone plus a letter (`M1a`,
   `M1b`, `M1c`, `M1d`, then the `M1` that completes it). The final release play is its own
@@ -215,8 +215,71 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   `metToday` meeting rule (the second measured birth blocker, fix untried). More of
   the ask-economy approach is not the answer.
 
+- **The M2b/M5b 2026-12-22 closes were false; the legs are re-filed** (2026-12-22, lead review):
+  the loop closed both items "check already passes, no session" on the pre-restoration scripts —
+  `checks/G4M2.sh` still carries the 2026-12-21 "structurally empty >5" rewrite and `checks/G4M5.sh`
+  still retires the run-level births leg (both script headers record it; the closing commits are
+  1-line plan/note changes, no script edit). GOAL outcome 2's >5 clause and ACCEPTANCE M5's births
+  clause are therefore unmet, and the archived `[x]` lines are false closes of the M5a false-green
+  class. The restored legs ride M1's surplus as unchecked M2b/M5b items (each edits its script for
+  real, red until M1 lands); CHECKS.md weak-check note 6 records it.
+- **The blocked M1e's approach is superseded by the river-geography M1 item** (2026-12-22): the
+  three named levers are each measured insufficient on the committed tree (wiki [[Village world]]
+  §seventh/eighth session: berry walk-targeting ledger-neutral, plots net-negative, metToday gated
+  above the capped ledger), and the eighth session's own exit is "village-and-river geography that
+  makes fish reachable, or equilibrium constants above goal-1's" — the constants half is out (GOAL
+  L27 "Berries and crops work as in goal 1", and the goal-1/3 checks pin the economy), so the M1
+  item takes the geography half: the early second storehouse + fishing hut + shore-side fisher/house
+  placement that banks fish (GOAL L26/L35/L36/L37/L29, no caps) past the 40 birth gate, opening the
+  closed ledger→births loop from the banked side. The `- [!]` M1e line stays unedited as the
+  record; the live item is M1, check strict `sh checks/G4M1.sh` (never loosened).
+- **One `tool:` item for the metrics ledger decode** (2026-12-22): the loop's jq flag (27 calls in
+  4 sessions) is the per-day ledger hand-decode the M1e probes ran repeatedly — a different job from
+  the parked serve-waiting (oe-probe covers that; that park holds); `tools/oe-metrics` sits above
+  M1, and sessions use oe-probe/`openloop play` instead of hand-rolled curl/sleep.
+
 ## The ladder
 
+- [ ] tool: `tools/oe-metrics METRICS.json` prints the per-day ledger the M1e probes
+  hand-jq'd 27 times in 4 sessions — per day: stock food/wood/stone/fish, births, deaths
+  with causes, the jobs map, houses; plus the run totals and a supply-vs-demand row at
+  hunger +1/tick / EatRelief 30 — the M1 ledger rework probes the same document every
+  run; usage in TOOLS.md; it exits non-zero on a missing/malformed file
+  (check: go build -o /tmp/opencode/oe-g4t ./cmd/openemergence && /tmp/opencode/oe-g4t run --seed 1 --ticks 1440 --metrics /tmp/opencode/oe-m-t.json >/dev/null 2>&1 && tools/oe-metrics /tmp/opencode/oe-m-t.json | grep -q "food" && tools/oe-metrics /tmp/opencode/oe-m-t.json | grep -q "births" && ! tools/oe-metrics /tmp/opencode/oe-m-t-missing.json)
+- [ ] M1 The village sustains itself for 30 game days on the stub — the MVP, completing
+  ACCEPTANCE M1 / GOAL outcome 1 at its own numbers: the seed-1 4320-tick run ends nobody
+  starved, ≥3 houses, pop ≥25 from 20. The blocked M1e's three levers are measured
+  insufficient (wiki [[Village world]] §seventh/eighth session); this item takes the exit they
+  leave — the eighth session's "village-and-river geography that makes fish reachable": the
+  ledger breaks even on berries (80/day cap) + field (≈16 ceiling) vs ≈96/day demand while
+  GOAL's one uncapped food source is fish (L26: 6 ticks/1 fish, 4 within 5 tiles of a hut —
+  GOAL caps neither fishers, fish tiles nor huts) and the river sits 20 tiles south (y 44-62).
+  Rework the stub's village geography so fish banks: an early second storehouse near the river
+  (L36: 15 wood/6 stone, +100 cap — the withdrawn ruling's own reachability way), a fishing hut
+  within 5 tiles of fishable grass and ≤12 of it (L37: 8 wood), fisher and house placement
+  shore-side so the 16-tile commute dies (L35: beds go to sleep-outside villagers, families
+  first), catch deposited to the adjacent shore storehouse (L29) so `Food+Fish` passes the 40
+  birth gate (village.go:449) and the closed loop (ledger → birth gate → meetings → births)
+  opens from the banked side. Not the measured-dead routings (fisher commute/bank-walk/
+  hungry-fisher, shore-locked fisher, eat-order, plot bootstrap ×3, pantry errand,
+  dedicated-farmer cycle, day-1 errand, farmer residue, ungated sustain, berry retarget — wiki
+  [[Village world]] + HINTS §(5)); no constants above goal-1's (GOAL L27 pins berries/crops;
+  the goal-1/3 checks pin the economy). The stock world's start (20 villagers, one storehouse
+  20 food + 10 wood, no houses) and every landed floor stay — `./verify.sh` green
+  (TestSustained*, TestHouseFinishesByDay20InStockRun, TestHousematesMeetAtNight,
+  TestVillageWorld) — and the meeting rule's gate opens with the banked stock (sixth session:
+  it unlocks exactly at food > 2×pop) (check: sh checks/G4M1.sh)
+- [ ] M2b The need rule's plentiful class, proven on the run — restore `checks/G4M2.sh` to GOAL
+  outcome 2's own comparison for real (the 2026-12-22 close never touched the script —
+  §Rulings): add the leg that a day with `food/pop > 5` exists (reachable only with M1's surplus
+  + the second storehouse's cap) and fisher+farmer is a smaller share there than on the
+  <2-days-of-food days, beside the five landed legs — red until M1's run carries a plentiful
+  day; update CHECKS.md's M2 bullet in the same increment (check: sh checks/G4M2.sh)
+- [ ] M5b Births land on the run — restore `checks/G4M5.sh` to demand the seed-1 4320 run's day
+  rows carry `births > 0` and its feed prints a `have a child` line for real (the 2026-12-22
+  close never touched the script — §Rulings), beside the visible-lifecycle legs — red until M1's
+  banked stock opens the birth gate and the house beds take families; update CHECKS.md's M5
+  bullet in the same increment (check: sh checks/G4M5.sh)
 - [!] M1e The village sustains itself — lift the food ledger and the meeting
   rule together: five M1e sessions (NOTES/wiki 2026-12-22) measured the ask-
   economy and fisher exits dead as the ledger fix (ungated sustain regresses
