@@ -33,3 +33,9 @@ PASS: selected panel: job fisher + 'sleeps outside' + family Ana; feed: proposal
 G4M7.sh: PASS (all checks)
 
 $ ./verify.sh -> rc 0, "verify: OK"
+
+[fix] Save button confirmation visible (2026-12-22) — #saved moved from the closed <details> menu into the nav; CDP innerText check + TestSaveConfirmationVisible
+
+$ node -e '…item check…'  # serve --seed 1 --port 8791 + chrome-headless-shell CDP, click #save
+saved:"saved: /home/openloop/openloop-projects/openemergence/world-save.json"
+rc=0
