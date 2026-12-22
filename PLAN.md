@@ -301,32 +301,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [x] (T2) The village-survives yardstick matches the new goal — rewrite `checks/G4M1.sh` to TICKETS
-  T2's outcome 1: the seed-1 4320 run runs to the end, ≥15 of 20 villagers alive, ≥1 house built,
-  starvation deaths allowed and reported with their cause, the metrics day-row columns unchanged
-  (population/births/deaths/stock/buildings/jobs), the `TestVillageWorld` gate stays; today's tree
-  already meets every leg (surv 17, house 1, deaths Tomas/Rosa/Hugo `starved` — wiki [[State of M1]],
-  `sh checks/G4M1.sh` run this review), so this is a script rewrite with no economy work: drop the
-  nobody-starved / ≥3-houses / pop-≥25 legs, assert T2's numbers against the run's own output and the
-  metrics rows; update CHECKS.md's M1 bullet + weak-check note in the same increment (the strict legs
-  are superseded by the goal change, not withdrawn by a reachability ruling) (check: sh checks/G4M1.sh)
-- [x] (T2) Jobs and births shown per the new goal — rewrite `checks/G4M2.sh` (keep every-job-held-on-
-  some-day + `TestJobsByNeed` + the village-state capture; drop the run-level `food/pop > 5` leg; the
-  need-mix proof is a test on two prepared villages — the <2-days-of-food village has more fisher+
-  farmer than the >5 village — `TestJobsByNeed` prepares them or a new test does) and
-  `checks/G4M5.sh` (drop the run-level births>0 / `have a child` legs; the births proof is the
-  prepared-village couple test — a couple each scoring the other ≥50, a house with a free bed,
-  storehouse ≥2 food/villager → a child + the feed line `X and Y have a child: Z`, a feed-line
-  assertion added if `TestBirths` does not carry one; keep the lifecycle legs: child rows, the
-  `died: starved` line, `TestBirths`/`TestStubChildNeverWork`, no-old-age, cap 60); update CHECKS.md's
-  M2/M5 bullets in the same increment; the loop's REGRESSION duplicates of these two checks are
-  false-premise (§Rulings) (check: sh checks/G4M2.sh && sh checks/G4M5.sh)
-- [x] (T2) README and CHANGELOG say honestly that the village usually shrinks — T2's last clause: the
-  README's rules section and the CHANGELOG's `## 0.4.0` section state that the stock village usually
-  shrinks over 30 game days (seed-1 4320: 17 of 20 survive, 1 house) and that a growing village is
-  the next goal; the existing "Supply and load" supply-vs-demand numbers stay (red today: neither
-  file mentions shrinking) (check: grep -qi shrink README.md && grep -qi shrink CHANGELOG.md &&
-  grep -q "## 0.4.0" CHANGELOG.md)
 - [!] M1 (re-filed) The village sustains itself for 30 game days on the stub — the MVP,
   completing ACCEPTANCE M1 / GOAL outcome 1. The `- [!]` M1/M1e lines below stay as records:
   the river-geography chain they name (storehouse #2 → errand funding → hut → banked fish)
