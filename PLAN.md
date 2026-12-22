@@ -249,26 +249,35 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 - [ ] M1 The village sustains itself for 30 game days on the stub — the MVP, completing
   ACCEPTANCE M1 / GOAL outcome 1: rework `internal/sim`'s village economy as a whole
   (`internal/sim/village.go` + `internal/sim/engine.go` — world geography, job/stub routings,
-  sustain and birth gates in one coherent change) so the food ledger balances at GOAL's own
-  numbers and the seed-1 4320-tick stub run ends nobody starved, ≥3 houses, pop ≥25 from 20.
-  This area took eleven sessions and three failed attempts (NOTES 2026-12-22, wiki [[Village
-  world]] §fifth–eleventh session) and every piece is measured dead: ask economy, berry
-  walk-targeting, farm plots, metToday, geography alone (§tenth: the lake breaks
-  TestTerrainLakes, the day-20 house chain and the M5 rain margin), and geography+routing
-  bundled (§eleventh: a forage-cutting canal still nets 13 vs 17 — the fisher eats its own
-  catch, 57 deposits/30d, and hut naming pulls hands off the bushes). So this stays ONE
-  whole-economy rework, not its pieces: fish must become reachable — water inside the ≤12-tile
-  deposit reach of a legal storehouse site (L29/L36/L37) — without cutting the forage zone the
-  berry ledger feeds on, the fisher must bank its catch past the 40-birth gate (deposit without
-  eating its own catch; hut/fisher placement that does not pull hands off the bushes), and the
-  ledger → birth gate → meetings → births loop must open from the banked side. The ledger
-  closes on berries (80/day cap) + field (≈16 ceiling) + GOAL's one uncapped source, fish
-  (L26: no cap on fishers, fish tiles or huts). Constants stay at goal-1's (GOAL L27), the
-  stock world's start (20 villagers, one storehouse 20 food + 10 wood, no houses) and every
-  landed floor stay — `./verify.sh` green (TestSustained*, TestHouseFinishesByDay20InStockRun,
+  sustain and birth gates in one coherent change), built as the full chain the fifteenth
+  session's derivation leaves as the only recorded path to all four legs: a second
+  storehouse + shore fishing hut + errand funding + births opened from banked fish, so the
+  seed-1 4320-tick stub run ends nobody starved, ≥3 houses, pop ≥25 from 20, survivors ≥25.
+  Work it TDD-first as one increment: write the four-leg seed-1 4320 test in
+  `internal/llm/m1_sustain_test.go` (recreate verbatim from NOTES 2026-12-22 fifteenth
+  session), see it red, land the fix, end with `./verify.sh` green — never a red test left
+  behind, never throwaway probe tools without a test (the last attempt's failure:
+  `tools/m1carry|m1dump|m1fish|m1ledger|m1map` changed source with no test file). This area
+  took fifteen sessions and four failed attempts (NOTES 2026-12-22, wiki [[Village world]]
+  §fifth–fifteenth session) and every single lever is measured dead: ask economy, berry
+  walk-targeting, farm plots ×3, metToday, stockFoodAt 12→6, farmer share 1/6→1/3, ungated
+  and gated sustain, hungry-fisher rescue @80/@92, geography-alone (§tenth: the lake breaks
+  TestTerrainLakes, the day-20 house chain and the M5 rain margin), and canal+routing
+  bundled (§eleventh: forage-cutting, nets 13 vs 17). Chaos sensitivity is measured, not
+  suspected (§fifteenth: same edits reshuffle the whole run), so single-lever probing cannot
+  rank shapes — do not retry any of them. The whole-economy behaviour: fish reachable —
+  water inside the ≤12-tile deposit reach of a legal storehouse site (L29/L36/L37) without
+  cutting the forage zone the berry ledger feeds on; the fisher banks its catch past the
+  40-birth gate without eating its own catch (§fifteenth's untried follow-up: gate
+  fisher-sustain on `Food ≥ 12`, fish only while the buffer holds); hut/fisher placement
+  that does not pull hands off the bushes; and the ledger → birth gate → meetings → births
+  loop opens from the banked side, fish being GOAL's one uncapped source (L26; no caps on
+  fishers, fish tiles or huts). Constants stay at goal-1's (GOAL L27), the stock world's
+  start (20 villagers, one storehouse 20 food + 10 wood, no houses) and every landed floor
+  stay — `./verify.sh` green (TestSustained*, TestHouseFinishesByDay20InStockRun,
   TestHousematesMeetAtNight, TestVillageWorld, TestTerrainLakes) — and no measured-dead
   routing is repeated (fisher commute/bank-walk/hungry-fisher, shore-locked fisher, eat-order,
-  plot bootstrap ×3, pantry errand, dedicated-farmer cycle, day-1 errand, farmer residue,
+  plot bootstrap, pantry errand, dedicated-farmer cycle, day-1 errand, farmer residue,
   ungated sustain, berry retarget, geography-alone, forage-cutting canal — wiki [[Village
   world]] + HINTS §(5)) (check: sh checks/G4M1.sh)
 - [ ] M2b The need rule's plentiful class, proven on the run — restore `checks/G4M2.sh` to GOAL
