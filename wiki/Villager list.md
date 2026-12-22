@@ -59,3 +59,10 @@ Goal-4 M4: the `#villager-list` rail — one row per villager
   > 0 …; max births/day 0` after three landed legs PASS; legs falsified on
   synthetic metrics/feed (zero-births rows → rc 1, births>0 → rc 0; birthless
   feed → rc 1, birth line → rc 0).
+ The 2026-12-22 QA reopen ("G4M5.sh still retires the run-level legs ... never
+ asserts births > 0") is **ruled out**: it predates b076d5f, the tree's latest
+ commit on the script, which added leg 4 (`jq -e 'any(.days[]; .births > 0)'` +
+ `grep "have a child"`, lines 69-72) and updated CHECKS.md's M5 bullet; the
+ loop's own run and a re-run both show that restored leg present and failing
+ (`max births/day 0`), not a missing leg. M5b's check stays red by design until
+ M1 (the lead's focus item); DIRECTION parks M5b behind M1.
