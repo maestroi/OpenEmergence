@@ -333,7 +333,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   `serve --seed 1` in a real browser and confirm all 20 list rows carry a name (no `V<number>` in
   the rendered DOM); the births/pop ≥25 leg retires with M5's ruling (unreachable on the pinned
   constants pending a human GOAL amendment, §Rulings) (no check: the play is the check)
-- [ ] M6 Bad proposals refused: against a fake OpenAI server proposing on water, in trees, >12
+- [x] M6 Bad proposals refused: against a fake OpenAI server proposing on water, in trees, >12
   tiles from a storehouse, without materials, and on top of another site — each refused with a
   reason in the feed, the world keeps running, and at most 2 sites are open at once (`cmd`
   `TestBadProposals` and the yardstick) (check: sh checks/G4M6.sh)
