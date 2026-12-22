@@ -910,3 +910,49 @@ sustain un-gated for job-fisher) and ran seed-1 4320 with metrics.
 - Shore-hut throughput remains geography-walled: GOAL L40 keeps a hut within 12
   tiles of a storehouse, the far shore is 19 (§eleventh), and the canal/lake
   geographies that would legalise one measured net-negative (§tenth/§eleventh).
+
+## M1 round 3 — the routing family is exhausted; the loop has no entry at GOAL's pinned numbers (fourteenth session, 2026-12-22)
+
+Diagnosis round 3 (no repo change; probes on /tmp/opencode/m1probe3). HINTS §M1
+carries the matrix and the derived close.
+
+- **verified** (our build, probe runs): the round-2 combination fails — (3b)
+  banking + fullest-bush walk-targeting (≤8 tiles): 14 survivors (vs 17),
+  food max 25, supply 74/day. Isolation: (3b) alone reproduces round 2
+  (17/28/4). The §sixth walk-target lever is NEGATIVE on the banking shape
+  (−16/day), not the +14.7/day potential — round 2's 90+14.7=105 arithmetic
+  is falsified.
+- **verified** (our build, probe runs): every routing variant of banking is
+  worse than (3b) gate≥1 — stub gate ≥4 + engine fallback ≥3: 5 deaths, fish
+  0; decide-side bank suppression below hunger 85: 7 deaths, supply 66/day.
+  The forced ≥1 bank-walk is the local optimum; measured banked-fish ceiling
+  ~12-15/day (3 fishers × the 32-tile commute tax: ~20 carry-ticks per walk).
+- **verified** (engine's own rules, scratch test on seed-1 terrain): storehouse
+  (29,28) → nearest water (29,11) is Manhattan 17 > BuildStorehouseRange 12 →
+  0 legal direct shore-hut sites. The chain IS legal: 279 storehouse-#2 sites
+  ≤12 from #1 (closest 4 Manhattan from water), 4 legal hut sites (e.g.
+  (31,7)) within Chebyshev 5 of water and ≤12 of #2. Geography is not walled —
+  one intermediate storehouse bridges it (the §eleventh "far shore 19" was a
+  walk measurement, not the placement rule).
+- **verified** (our build, probe run): the chain is unfundable as built —
+  phase-order probe (storehouse #2 after house-1, shore-side firstBuildTile)
+  is BIT-IDENTICAL: the wood errand is food-buffer-gated (plan.go:233) and max
+  wood across the run is 10 (the start stock) — house-1 eats it and nothing
+  chops more, so #2's site never opens (buildReady needs 15).
+- **theory** (derivation from GOAL's own numbers, matches all 13 measurements):
+  pop 25 needs supply ≥120/day + a 40-50 birth buffer; berries 80 + crops 16 =
+  96 → fish must bank ≥24/day; the no-hut commute caps fish at ~12-15/day;
+  the hut needs the chain; the chain needs 23 wood + 6 stone through errands
+  the 6/day-deficit ledger cannot fund (food crashes on house-1's day). The
+  fish economy needs the build, the build needs the surplus, the surplus needs
+  the fish economy — chicken-and-egg at zero slack, with no entry point under
+  GOAL's pinned constants (L27), stock start (L5) and placement rules (L40).
+- **ruled out**: walk-targeting with banking (negative); bank gates ≥3-4 with
+  decide suppression (deaths); chain phase-order as-is (wood-gated no-op);
+  "geography walled" (refined above — direct hut illegal, chained hut legal
+  but unfundable).
+- Remaining act: the lead's item-vs-check judgment (a GOAL amendment is a
+  human act per PLAN §Rulings). One measurement left if wanted: a day≥5,
+  food>20, single-villager wood-errand bootstrap on the (3b) tree — (a) pop
+  survives to the chain → the item is a multi-session build; (b) food 0 before
+  day ~15 → the derivation stands.

@@ -2,6 +2,105 @@
 
 ## M1
 
+### Round 3 (session 14, 2026-12-22) — the combination probe ran: result (b), worse; the chain derivation opens the geography
+
+Baseline re-confirmed once: `sh checks/G4M1.sh` → FAIL Tomas/Rosa/Hugo starved
+(TestVillageWorld + metrics-day-rows PASS). No external target exists (GOAL
+L20-21: original game) — web/reference compare stays ruled out (round 1).
+
+**Probe 1 — the round-2 verdict's combination, ran and failed.** /tmp copy
+`/tmp/opencode/m1probe3`: (3b) diff verbatim (eat-suppression + bank-walk +
+`CarryFish>=1 && Hunger<HealthHungerAt` + fisher sustain un-gated) PLUS
+walk-targeting (view targets the fullest bush within 8 tiles instead of the
+nearest gatherable one). Result: **survivors 14** (baseline 17, banking-only
+17), food max 25, fish max 6, 6 starved (days 6-28, gradual), totals supply
+74/day vs demand 82. Isolation run ((3b) alone, walk-target reverted):
+survivors 17, food max 28, fish max 4 — reproduces round 2 exactly. So the
+walk-target half is the negative: on the banking shape far-walks to "full"
+bushes cost ~16/day of berry throughput (arrivals land on regrown-empty
+bushes; the §sixth realization was already only 40/440 gathers ≈ 1.3/day, not
+the +14.7 potential). **Round 2's 90+14.7=105 arithmetic is falsified by
+measurement.** Result (b): food still declines → escalation branch.
+
+**Probe 2 — the derived geography question (scratch test, engine's own rules).**
+`buildDist` is MANHATTAN (village.go:297-317), `BuildStorehouseRange 12`.
+Seed-1: storehouse (29,28), nearest water (29,11) → Manhattan 17 > 12 →
+**0 legal direct shore-hut sites** (the §eleventh wall, confirmed as a
+placement fact). BUT the chain is legal: **279 legal storehouse-#2 sites**
+(≤12 Manhattan from #1, clear footprint), closest (28,15) = 4 Manhattan from
+water; **4 legal hut sites** (e.g. (31,7), (32,7)) within Chebyshev 5 of water
+and ≤12 Manhattan from #2. GOAL's placement rules admit a shore fishing route
+via ONE intermediate storehouse — the geography is not walled. The dead-map
+lake (§tenth) / canal (§eleventh) entries are WATER edits that cut the forage
+zone; a shore-side storehouse site edits no terrain. Not on the dead map.
+
+**Root cause, refined.** The ledger needs ≥24/day net banked fish at pop 25
+(demand 120 − berries 80 − crops 16); fish is the only uncapped source (GOAL
+L26). Round 2 named the binder "supply 90 vs demand 96 + the commute"; the
+probes below derive WHY the commute cannot be removed and the chain that
+would remove it cannot be funded — see "The derived close" after the probes.
+
+**Probes 3-5 — the chain and the throughput variants, all measured.**
+- **Chain phase-order probe** (storehouse #2 after house-1, then hut, shore-side
+  `firstBuildTile`): **bit-identical run** (state 054d3b92). Cause: the wood
+  errand is food-buffer-gated (`VillageFood+VillageFish >= stockFoodAt`,
+  `plan.go:233`) and `buildReady` needs wood 15; max wood across the run is
+  **10** (the start stock) — the village never chops beyond house-1's cost, so
+  #2's site never opens. The zero-slack wall, measured again on a new shape.
+- **Bank-gate variants** (stub gate `CarryFish>=4` + engine fallback `>=3`:
+  5 deaths, fish max 0; decide-side bank suppression below hunger 85: 7 deaths,
+  food max 22, supply 66/day): both worse than (3b) gate≥1. The ≥1 forced
+  bank-walk is the local optimum of the routing family.
+- Probe matrix (seed-1 4320, /tmp/opencode/m1probe3): baseline 17 surv / food
+  29 / fish ≤4; (3b) 17 / 28 / 4 / 53 deposits / supply ~90 vs 96; +walk-target
+  14 / 25 / supply 74; +chain identical; gate≥3-4 15 / 28 / 0; decide-bank 13 /
+  22 / supply 66. **No routing variant flips the ledger.**
+
+**The derived close (why the loop has no entry at GOAL's pinned numbers).**
+1. Pop 25 needs supply ≥120/day + a 40-50 birth buffer; berries 80 + crops 16
+   = 96 → fish must bank ≥24/day net (the only uncapped source, GOAL L26).
+2. ≥24/day net needs the hut (4 ticks/fish = 36/day gross); the no-hut shore
+   commute taxes ~32 walk tiles per ~3-4 fish (hunger 70→90 = ~20 ticks of
+   carry per walk) → measured ceiling ~4-5 fish/fisher/day × 3 = 12-15/day,
+   matching the 12.7 measured — the commute, not the eat rule, caps throughput.
+3. The hut is geographically illegal direct (water Manhattan 17 > 12, scratch
+   test) and legal only via a chained storehouse #2 (4 hut sites found).
+4. #2 costs 15 wood + 6 stone; the wood errand is food-buffer-gated and food
+   crashes to 0-6 on house-1's completion day → max wood 10, #2 never opens
+   (probe 3). Bootstrapping the errands through the construction phase costs
+   ~30 food the 6/day-deficit ledger does not have (§eleventh measured the
+   same collapse: 13 survivors).
+5. **Chicken-and-egg at zero slack**: the fish economy needs the build, the
+   build needs a food surplus, the surplus needs the fish economy. Under GOAL's
+   pinned constants (L27), the stock start (L5) and the placement rules (L40),
+   seed 1 has no measured entry — this is a derivation from GOAL's own numbers,
+   not a measurement of a failed attempt, and it is the 13th independent
+   confirmation of the same wall.
+
+**Verification (for the record):** probes above ran on /tmp/opencode/m1probe3
+(tree untouched); baseline `sh checks/G4M1.sh` red Tomas/Rosa/Hugo re-confirmed
+once this session. No repo edit is proposed as a fix: the escalation is the
+lead's item-vs-check judgment with the cost table (chain = 23 wood + 6 stone +
+30 work + the errand phase; hut = 8 wood + 10 work; banked-fish ceiling 12-15
+/day no-hut vs ≥24 needed).
+
+**Dead ends added (round 3):** fullest-bush walk-targeting ON the banking shape
+(14 survivors, supply −16/day — the §sixth lever is negative with banking, not
+merely neutral); bank-gate ≥3-4 with decide suppression (5-7 deaths — the ≥1
+forced walk is optimal); chain phase-order as-is (bit-identical — wood errand
+food-gated, max wood 10); "geography walled" refined: direct shore hut illegal
+(Manhattan 17 > 12), CHAINED hut legal (4 sites) but unfundable at zero slack.
+
+VERDICT: unknown — the remaining act is not an edit but the lead's
+item-vs-check judgment: the derived close (5 steps above) says pop ≥25 on
+seed 1 needs a GOAL amendment (a fish source that does not need a build, or a
+placement/constant change) — a human act per PLAN §Rulings. If the loop wants
+one more measurement before ruling: bootstrap the wood errand for ONE villager
+after day ≥5 and food >20 on the (3b) tree (un-gated-by-buffer, gated-by-day):
+(a) pop survives to the chain and fish banks ≥12/day → the loop has an entry
+and the item is a multi-session build; (b) food 0 before day ~15 / survivors
+<17 → the derivation stands and the amendment is the only path.
+
 ### Round 2 opener (session 2, 2026-12-22)
 
 Round 1 pinned the root cause (eat-own-catch routing, §3 above) and drafted a
