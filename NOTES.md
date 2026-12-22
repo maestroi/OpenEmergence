@@ -72,3 +72,4 @@
   The item's named defect (BuildKind-keyed errands) stays fixed by e06c719; the check's remaining
   gap (pop ≥25, houses ≥3) has no untried stub-side lever left on the dead-routing map — the
   exits the wiki names are an ask-economics/plan-priority engine rework or a GOAL amendment.
+- [openloop] attempt 1 on "M1e The village sustains itself — rework the `internal/llm` stub's material-errand" failed (its changes are saved in /home/openloop/openloop-projects/openemergence/.git/openloop-attempt-20261222-063012.483516379.patch): 2 sessions kept progress on this item without meeting its check
