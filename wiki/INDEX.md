@@ -37,6 +37,7 @@
 - [[Bad proposals]] — goal-4 M6, GOAL outcome 3, propose `<kind>,<x>,<y>`, refusal order cap→footprint→distance→materials, rock/stump overlays + storehouse footprint not in tile values, SiteCap 2, TestBadProposals, G4M6.sh
 - [[M7 choices and cost]] — goal-4 M7, GOAL outcome 5, asks 112.5/day ≤ 10×pop, TestVillageAskBudget, renderSel job/home/sleeps outside/family, g4-m7.json fixture, G4M7.sh closed
 - [[Save confirmation]] — #saved innerText, closed details never renders, Save button nav confirmation, role=status aria-live, oe-mapshot textContent blind spot
+- [[Fake model server]] — g5fake.py, goal-5 fixture fake, g5m5/g5m6 fixtures, --capture, OpenAI-compatible stdlib server
 
 - [[State of M1]] — read first for M1: what all its attempts show together (rewritten by the loop)
 
