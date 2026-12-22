@@ -321,7 +321,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   `died: starved` line, `TestBirths`/`TestStubChildNeverWork`, no-old-age, cap 60); update CHECKS.md's
   M2/M5 bullets in the same increment; the loop's REGRESSION duplicates of these two checks are
   false-premise (§Rulings) (check: sh checks/G4M2.sh && sh checks/G4M5.sh)
-- [ ] (T2) README and CHANGELOG say honestly that the village usually shrinks — T2's last clause: the
+- [x] (T2) README and CHANGELOG say honestly that the village usually shrinks — T2's last clause: the
   README's rules section and the CHANGELOG's `## 0.4.0` section state that the stock village usually
   shrinks over 30 game days (seed-1 4320: 17 of 20 survive, 1 house) and that a growing village is
   the next goal; the existing "Supply and load" supply-vs-demand numbers stay (red today: neither
