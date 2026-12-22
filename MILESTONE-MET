@@ -39,3 +39,8 @@ $ ./verify.sh -> rc 0, "verify: OK"
 $ node -e '…item check…'  # serve --seed 1 --port 8791 + chrome-headless-shell CDP, click #save
 saved:"saved: /home/openloop/openloop-projects/openemergence/world-save.json"
 rc=0
+
+[fix] job-none sel panel check green on HEAD (2026-12-22) — no product change needed; premise false, see NOTES.
+$ node -e '<item check verbatim: serve --seed 1 --port 8792 + chrome-headless-shell CDP, click vrow-0, read #sel>'
+jobhomefamily:true
+rc=0

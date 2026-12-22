@@ -18,5 +18,13 @@ their cost are visible. Check `checks/G4M7.sh` — closed 2026-12-22, rc 0
 - **Feed proposals with reasons** **verified** earlier at M6: `TestBadProposals` +
   G4M6.sh pin every refusal reason on the feed under the model mark; the M7
   yardstick's feed leg injects the GOAL example line and checks it renders.
+- **Job-none panel on the live page** **verified** (our build, 2026-12-22): the
+  fix item's CDP check (`serve --seed 1 --port 8792` + chrome-headless-shell,
+  click `vrow-0`, read `#sel` innerText) passes on HEAD 3ebbbfc — 4/4 runs
+  `jobhomefamily:true` rc 0, panel text `Mira | Now · sleep | … | Job · none |
+  sleeps outside` (family row absent because Mira's `family` is `[]`, nothing to
+  show). The `[ux]` M8-1222-0103 play's `02-after-click-row.png` (panel with no
+  job row) **ruled out** as a current defect: that session's binary was built
+  before the renderSel job/home/family lines landed in 2835611.
 - State contract fields `job`/`is_child`/`home`/`family` ride `/api/state` since
   M1a (server.go, `village_state_test.go`) — [[Village world]], [[Villager list]].
