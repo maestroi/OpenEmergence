@@ -217,7 +217,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [ ] M1e The village sustains itself — lift the food ledger and the meeting
+- [!] M1e The village sustains itself — lift the food ledger and the meeting
   rule together: five M1e sessions (NOTES/wiki 2026-12-22) measured the ask-
   economy and fisher exits dead as the ledger fix (ungated sustain regresses
   seed-1 to 12-13 survivors, gated is bit-identical latent; the fisher's
