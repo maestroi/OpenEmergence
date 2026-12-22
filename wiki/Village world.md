@@ -676,3 +676,32 @@ independent of the food ledger, so no food lever alone reaches pop ≥25.
   clear the birth gate, and 3 houses for the per-house birth cooldown to reach
   5 births inside 30 days — the meeting rule is necessary but not sufficient;
   G4M1 stays red (17 survivors, house 1, pop 20, births 0).
+
+## M1e's three named levers, each measured insufficient on the current tree (2026-12-22, seventh session)
+- **verified** (our build, throwaway probes on copies, tree untouched): the item's
+  three named levers were each re-measured on the committed tree (`state:
+  a8029c0ea6b8ce20`, 17 survivors, house 1, pop 20, births 0, max stock 27):
+  - **fish (HINTS E2)**: a job-fisher eat-order probe (berries before fish so the
+    catch banks) is a no-op — fishers carry fish, not berries, so the eat order
+    never fires; `village.Fish` stays 0. The 94 fish actions/30d are all eaten
+    where they land (the §fifth-session geography: shore 23-47 tiles inland,
+    fisher hunger 70-100). Fish ≤10/day banked → HINTS's verdict rule fires.
+  - **plot beside the house phase** (view offers a plot tile while the house site
+    still needs materials): plot 1 builds, but `stock.food` stays 0 and pop drops
+    to 17 — the +8 field tiles are never tended (4-5 farmers at tending capacity;
+    the site activity pulls hands off the bushes). The plot does not lift the
+    ledger. An unbuffered proactive stone errand (houses 2-3) is a no-op (needs
+    AdjacentRock, which the errand hands rarely stand on).
+  - **shore-locked fisher** (fisher near water only fishes/eats, no inland forage):
+    bit-identical (`state: a8029c0ea6b8ce20`) — the fisher already routes to the
+    shore; the forage happens inland, and a self-feeding fisher swaps berries for
+    fish 1:1 (ledger-neutral), it does not bank surplus.
+- **ruled out** (our build, measured): no single edit lifts `max(Food+Fish)` above
+  27 (< the 40 birth gate) with survivors ≥20. The four check legs are one closed
+  loop (ledger → birth gate → meetings → births; sites/errands pull hands off the
+  ledger), and every GOAL-legal food source (fish, plots, berry contention) is
+  commute- or capacity-dead on seed-1's geography. G4M1 stays red. This is a
+  measurement of this build, not a reachability proof — GOAL's own numbers do not
+  rule out pop 25 (fish throughput uncapped, plots repeatable); the stub's routing
+  does. The exit is the lead's item-vs-check judgment (HINTS E2: escalate), not a
+  session's ruling.

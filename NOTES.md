@@ -116,3 +116,18 @@
   next lever: farm plots via the view/phase (a plot tile offered beside the
   house phase), the food lever the birth gate needs.
 - [openloop] attempt 1 on "M1e The village sustains itself — lift the food ledger and the meeting" failed (its changes are saved in /home/openloop/openloop-projects/openemergence/.git/openloop-attempt-20261222-075732.303032525.patch): 2 sessions kept progress on this item without meeting its check
+
+## M1e — the three named levers, each measured insufficient on the current tree (2026-12-22, seventh session)
+- Probes on copies (tree untouched, verify green at `a8029c0ea6b8ce20`, 17 survivors):
+  HINTS E2 fisher eat-order is a no-op (`village.Fish` stays 0 — fishers carry fish,
+  not berries; the 94 fish/30d are eaten where they land, shore 23-47 tiles inland).
+  Plot-beside-the-house-phase builds plot 1 but `stock.food` stays 0 and pop drops to
+  17 (the +8 tiles never tended; 4-5 farmers at capacity). Shore-locked fisher and
+  unbuffered stone errand are both bit-identical. No single edit lifts `max(Food+Fish)`
+  above 27 (< the 40 birth gate) with survivors ≥20 — the four check legs are one
+  closed loop and every GOAL-legal food source is commute- or capacity-dead on seed-1.
+- This is a measurement of this build, not a reachability proof: GOAL's numbers do not
+  rule out pop 25 (fish throughput uncapped, plots repeatable); the stub's routing does.
+  G4M1 stays red (3 starved, house 1, pop 20, births 0). MILESTONE-MET untouched; the
+  exit is the lead's item-vs-check judgment (HINTS E2 escalation), wiki [[Village world]]
+  §seventh session records the probes.
