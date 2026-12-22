@@ -240,7 +240,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [ ] tool: `tools/oe-metrics METRICS.json` prints the per-day ledger the M1e probes
+- [x] tool: `tools/oe-metrics METRICS.json` prints the per-day ledger the M1e probes
   hand-jq'd 27 times in 4 sessions — per day: stock food/wood/stone/fish, births, deaths
   with causes, the jobs map, houses; plus the run totals and a supply-vs-demand row at
   hunger +1/tick / EatRelief 30 — the M1 ledger rework probes the same document every
