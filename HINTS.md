@@ -516,3 +516,64 @@ legs (no starved deaths, `buildings.house` max ≥ 3, `population` max ≥ 25,
 - The check itself is strict and is never loosened (PLAN §Rulings: its red is the
   recorded GOAL gap); a session that cannot pass it escalates — it does not relax
   it, and it does not claim MILESTONE-MET.
+## M1 (consultant grok-4.7-high, 2026-12-22)
+
+The check fails on starvation first: seed-1 4320 ends with Tomas, Rosa, and Hugo starved, 17 survivors, 1 house, pop 20, births 0. `TestVillageWorld` and the metrics day-row shape pass.
+
+## Theories vs this run
+
+| Theory | Evidence |
+|---|---|
+| Ledger ~90 vs demand 96 | Partial. Realized food is ~69 berries/day (2511 gathers, 448 empty) + ~17 crops. Fish is ~14 fish / 30d, not 3.8/day: 86–115 **ticks**, 6 ticks per fish. |
+| Deaths = empty pantry | Days 7–8: storehouse food **23 then 27** while Tomas and Rosa starve seeking berries. Day 19: food **14→2**, Hugo starves. |
+| Eat-own-catch / commute | `stock.fish` is **0 every day**. Fishers barely work (sustain never runs). Commute is not the current binder. |
+| Lake/canal geography | Prior probes; not the committed-tree failure. |
+| “Pop 25 unreachable” | Measurement of this stub. Lead already withdrew that ruling. |
+| Banking (3b), walk-target, ungated sustain, hungry storehouse walk | Already measured dead or short of the ledger. |
+| Chicken-and-egg hut chain | Never entered. Day 29 opens a plot site; houses stay 1. |
+
+## (1) Root cause
+
+Hungry empty-handed villagers only walk to berries (`internal/llm/llm.go:211-216`, `internal/llm/plan.go:151-152`). Carry-less hunger does not send them to the storehouse. Night routine sleep (`internal/sim/engine.go:427-428`) then holds them; health drops while hunger > 90 (`engine.go:122-123`); the need ask skips sleepers (`engine.go:461-462`). Tomas’s last acts: empty gather, seek food, sleep, die.
+
+That leaves storehouse food unused on days 7–8, so `Food+Fish` peaks at **27**. Births need 40 (`internal/sim/village.go:449`). The same 27 keeps `villageSurplus` false (`engine.go:381`), so `sustainWork` never advances fish/chop (`engine.go:438-439`) and the 21:00 home walk never fires (`engine.go:293-300`). Fish stay unbanked; scores stay below 50.
+
+House 1 finishes day 19. Stub house `take` is allowed when the need does not fill the hold (`internal/llm/plan.go:261`). Engine `take` fills the rest of the hold with food (`engine.go:1091-1101`). Eight takes, food 14→2. Wood errands need storehouse food ≥ 12 (`internal/llm/llm.go:93`, `plan.go:233`). Wood stays 0–4, so houses 2–3 never start. After one house the view asks for plots first (`engine.go:1397-1399`).
+
+## (2) Exact edit
+
+No single edit is evidenced to clear nobody-starved, ≥3 houses, and pop ≥25. A take-side food-ride stop is the smallest post-house repair, and it still leaves the day 7–8 deaths:
+
+```diff
+--- internal/sim/engine.go
++++ internal/sim/engine.go
+@@ -1088,8 +1088,11 @@
+ 			if ts > w.village.Stone {
+ 				ts = w.village.Stone
+ 			}
+ 		}
+ 		tf := n - tw - ts
++		if tw+ts > 0 {
++			tf = 0 // construction take hauls materials only
++		}
+ 		if tf > w.village.Food {
+ 			tf = w.village.Food
+ 		}
+```
+
+## (3) Verify
+
+`sh checks/G4M1.sh`  
+Expected for a real close: `PASS` on all legs, nobody starved, houses ≥ 3, survivors ≥ 25.  
+Today: `FAIL: villagers starved in the outcome-1 run: Tomas/Rosa/Hugo`.
+
+## (4) Dead ends
+
+Lake/canal terrain edits; ungated sustain; hungry storehouse walk at 70/85; (3b) banking alone; banking + fullest-bush walk-target; plot-first / plot bootstrap; widening `fishDepositAt` without changing eat/sustain; treating 80+16=96 as a proof pop 25 is impossible; counting fish ticks as fish.
+
+**VERDICT: unknown**  
+Next experiment: at each starved death, dump hunger, health, carry, sleeping, storehouse food, distance to storehouse, and whether any berry tile is reachable.  
+- Sleeping, hunger > 90, storehouse ≥ 20, berries reachable: overnight forage miss is the first-leg cause; a last-resort pantry walk or a hunger exception to night sleep is the lever (keep goal-3 night routine intact unless the dump forces it).  
+- Awake, no reachable berries, storehouse ≥ 20: bush targeting/contention.  
+- Carry > 0: the eat routine at `engine.go:390` did not fire.  
+- Storehouse ~0: the ledger, not routing, killed them.
