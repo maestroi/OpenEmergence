@@ -310,7 +310,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   nobody-starved / ≥3-houses / pop-≥25 legs, assert T2's numbers against the run's own output and the
   metrics rows; update CHECKS.md's M1 bullet + weak-check note in the same increment (the strict legs
   are superseded by the goal change, not withdrawn by a reachability ruling) (check: sh checks/G4M1.sh)
-- [ ] (T2) Jobs and births shown per the new goal — rewrite `checks/G4M2.sh` (keep every-job-held-on-
+- [x] (T2) Jobs and births shown per the new goal — rewrite `checks/G4M2.sh` (keep every-job-held-on-
   some-day + `TestJobsByNeed` + the village-state capture; drop the run-level `food/pop > 5` leg; the
   need-mix proof is a test on two prepared villages — the <2-days-of-food village has more fisher+
   farmer than the >5 village — `TestJobsByNeed` prepares them or a new test does) and
