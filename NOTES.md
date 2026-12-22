@@ -152,3 +152,28 @@
 - Fisher routing works mechanically, fails on eat-own-catch: sustain landed 1917 fish actions/30d but the fisher eats its own catch (routine meal takes carried fish first) — 57 deposits/30d; `fishDepositAt` 2→8 broke `TestStubFisherBanksCatch` (pins the 4-fish hold). The hut built + fish banked to 23, but hut/builder/quarrier naming pulled hands off the bushes — berries collapsed (food 20→0 by day 9), 13 survivors.
 - The close (derivation): the fisher cannot bank without a net-negative canal — deposit needs a storehouse ≤12 tiles (GOAL), the far shore is 19 (illegal), the canal shore is legal but costs 4 survivors. Ledger levers (fish/plots/berries) all dead; births doubly gated (ledger <40 + 3 talks/30d → 15<50); houses ≥3 stone-bound. pop 25 unreachable in this stub. **Not a false premise** (GOAL fish uncapped) — the work, over budget, 11th time. wiki [[Village world]] §eleventh session. Tree reverted to baseline (`a8029c0ea6b8ce20`, 17 survivors, verify green at cdb5233).
 - [openloop] attempt 1 on "M1 The village sustains itself for 30 game days on the stub — the MVP, completing" failed (its changes are saved in /home/openloop/openloop-projects/openemergence/.git/openloop-attempt-20261222-103429.668900928.patch): 2 sessions kept progress on this item without meeting its check
+
+## M1 fifteenth session — six levers measured on seed-1; the check stays red (2026-12-22)
+- TDD test `internal/llm/m1_sustain_test.go` (seed-1 4320, the four GOAL legs) written
+  red-first — "starved 3, houses 1, survivors 17, popMax 20" — and REMOVED before commit
+  (a red test makes verify red; recreate verbatim from this note when the fix lands).
+- Measured on seed-1 4320 (all runs `oe run --seed 1 --ticks 4320 --metrics`, `tools/oe-metrics`):
+  (E1) eat-suppression for fish-only carriers + bank-walk + fisher-sustain un-gate: banking
+  alive (fish 17 banked by day 26) but houses 1→0 and deaths shift later (16 surv);
+  (E2) pantry-rescue @hunger≥80: CATASTROPHE (12 surv, food 20→8 by day 4 — re-confirms
+  the recorded "hungry storehouse walk 70/85" dead end from the other side);
+  (E3/E4) errand hunger gate 70→85 + chop/quarry sustain @85: COLLAPSE (10-12 surv, deaths
+  by day 2-6 — the 70 gate protects workers, "ungated errands" re-confirmed at 85);
+  (E4b/c) rescue @92 with health-margin gate: still collapses (8 deaths vs 3) — removed;
+  (E5) stockFoodAt 12→6: collapse (13 surv); (E6) farmer share 1/6→1/3: crops do NOT scale
+  with hands (supply 85-91 = baseline; the ceiling is asks, not farmers), 17 surv, fish 9.
+- The E1-line houses-0 regression mechanism: fisher bank-walks eat storehouse food
+  (routine takes food first), the early food margin (baseline +5-7 over days 2-8) dies,
+  the stockFoodAt≥12 errand buffer locks out the stone errand, no propose, house chain dead.
+  Untried follow-up: gate fisher-sustain on `Food ≥ 12` (fish only while the buffer holds).
+- Chaos sensitivity is now measured, not suspected: single-tick edits reshuffle the whole
+  30-day run (same edit set, gate 2 vs 4: fish 17 vs 2). Single-lever seed-1 measurement
+  cannot rank shapes; only the full chain build (storehouse#2+hut+errand funding+births,
+  §fourteenth's derivation) has a path to all four legs, and it exceeds one session.
+- Tree reverted to baseline (state a8029c0ea6b8ce20, verify: OK). G4M1 stays red; not a
+  false premise (GOAL fish uncapped; the lead withdrew the reachability ruling) — the work.

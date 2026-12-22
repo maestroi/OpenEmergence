@@ -956,3 +956,32 @@ carries the matrix and the derived close.
   food>20, single-villager wood-errand bootstrap on the (3b) tree — (a) pop
   survives to the chain → the item is a multi-session build; (b) food 0 before
   day ~15 → the derivation stands.
+
+## M1 fifteenth session — six levers measured; the E1 banking shape and its house-chain cost (2026-12-22)
+
+Six edit-and-run probes on seed-1 4320 (no repo change kept; tree back at baseline
+`a8029c0ea6b8ce20`, verify green). All numbers are **verified** (our build, `oe run`
++ `tools/oe-metrics` per run).
+
+- **verified**: banking (eat-suppression for fish-only carriers + bank-walk + fisher
+  sustain un-gate) is alive — fish 17 banked by day 26 vs the Fish column's 0 every
+  day at baseline — but it costs the house chain (houses 1→0) and shifts the deaths
+  later (16-17 survivors). Mechanism (**theory**, consistent with the ledger): the
+  bank-walks eat storehouse food (the routine meal takes food first), the early food
+  margin dies, the `stockFoodAt ≥ 12` errand buffer locks out the stone errand, no
+  `propose` ever fires (run log: 0 propose events vs the baseline's 2).
+- **ruled out** (measured, this session): pantry-rescue walks at hunger ≥80 (12 surv,
+  food 20→8 by day 4) and at ≥92 with a health-margin gate (8 deaths vs 3) — the
+  rescue walks pull foragers off the bushes and the storehouse is usually empty;
+  errand/work hunger gates at 85 (10-12 surv, deaths by day 2-6) — the 70 gate
+  protects workers, re-confirming §sixth's "ungated errands" from the health side;
+  `stockFoodAt` 12→6 (13 surv); farmer share 1/6→1/3 — crops do not scale with
+  hands (supply 85-91 = baseline), the harvest ceiling is asks, not farmers.
+- **verified**: chaos sensitivity is real at single-tick scale — the same edit set
+  with deposit gate 2 vs 4 gave fish 17 vs 2 and survivors 17 vs 10 across runs.
+  Single-lever seed-1 measurement cannot rank shapes; this is why fifteen sessions
+  of one-edit probes all landed at or below baseline without converging.
+- **theory** (untried follow-up, cheapest first): gate the fisher-sustain un-gate on
+  `Food ≥ 12` (fish while the errand buffer holds, forage when it does not) to keep
+  the house chain alive under banking; then the §fourteenth chain build (storehouse#2
+  + hut + errand funding + couple scores) is the only derived path to all four legs.
