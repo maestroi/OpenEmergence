@@ -1082,3 +1082,13 @@ un-gated engine.go:438), `OE_SURPLUS_K` (surplus line multiplier, engine.go:381)
   red is M1's red by design (cause-removal: both gates forced open → births 4; the
   score gate survives food-gate removal — HINTS §M5b(1)). The lead should block M5b
   behind M1 (same item-vs-check judgment as M2b, blocked e83ab11).
+
+## M1 re-filed session — shape-(4) reconstruction: the sustain un-gate is the lever, and the Food≥12 gate does not preserve the house chain (2026-12-22)
+
+All numbers **verified** (our build, /tmp copies, seed-1 4320; scripts /tmp/opencode/sweep2.py):
+
+- **verified**: take-materials-only alone, +hold4, +roomfix, +(3b) engine suppress — each bit-identical to baseline (`state: a8029c0ea6b8ce20`, surv 17). The suppress never fires standalone: fishers hold no CarryFish>0 at hunger>70 (eat-own-catch takes the catch first), so without the sustain un-gate banking never starts.
+- **verified**: any fisher sustain un-gate (Food≥12&&Energy≥20, food≥12, energy≥20, fisher-only) with suppress → house 0, fish 0, surv 16-17 — the un-gate kills the house chain (§fifteenth's E1 finding), and **the §15 `Food ≥ 12` gate does NOT preserve it**: food stays ≥12 through the house-1 phase, so the gate never returns fishers to forage while the chain is up. The item's untried lever measures dead as a chain-preserver.
+- **verified**: the one banking reconstruction that banks (take-fix + G1 gate + hold4 + roomfix + adjacent-deposit, no suppress): surv 11 (`981ada4eace68fb8`), fish 20, **Food+Fish peaks 40 = the birth gate** — the ledger arithmetic closes — but house lands day 24 (breaks the day-20 ratchet) and surv 11 < 16 floor. Not landable; the shape-(4) recorded numbers (surv 15, house 2 by day 28) do not reproduce on the committed tree (chaos sensitivity, §fifteenth).
+- **theory**: the sustain un-gate trades the house chain for the ledger (hands leave the errands); no reconstructable shape keeps house-1 ≤ day 20 AND banks fish. The four legs stay one closed loop.
+- TDD test `internal/llm/m1_sustain_test.go` (four legs) recreated red-first ("3 starved / 1 house / pop 20 / surv 17") and removed before commit (LESSONS); verbatim in NOTES.md 2026-12-22 M1-re-filed session.

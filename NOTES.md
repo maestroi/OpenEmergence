@@ -46,3 +46,65 @@
 - The item's named defect ("the 2026-12-22 close never touched the script" / QA NOTES:27 "G4M5.sh still retires the run-level legs … never asserts births > 0") does not exist: b076d5f is the tree's latest commit on `checks/G4M5.sh` and adds leg 4 — `jq -e 'any(.days[]; .births > 0)'` + `grep "have a child"` (lines 69-72) — with CHECKS.md's M5 bullet updated (lines 92-93). The QA note predates that commit; the loop's own run and my re-run both show the restored leg present and failing, not missing.
 - Ran the item's check myself: `sh checks/G4M5.sh` → three landed legs PASS then `FAIL: no day row carries births > 0 (GOAL 'Families and births'; red until M1 opens the birth gate); max births/day 0`, rc 1. `./verify.sh` rc 0 `verify: OK` (no product change since the last green note-only commit). The red leg rides M1 (the lead's focus, whole-economy rework; every single lever measured dead, DIRECTION Watch/§Rulings); DIRECTION parks M5b behind M1 ("Then M5b … red until M1"). No product source changed; stopped with premise false rather than re-running blocked M1 inside M5b (M2b precedent ef47357). Wiki [[Villager list]] bullet corrected (QA reopen ruled out).
 - [openloop] attempt 1 on "M5b Births land on the run — restore `checks/G4M5.sh` to demand the seed-1 4320 run's day" failed (its changes are saved in /home/openloop/openloop-projects/openemergence/.git/openloop-attempt-20261222-134839.656971556.patch): 2 sessions kept progress on this item without meeting its check
+
+## M1 (re-filed) session (2026-12-22) — shape-(4) reconstruction sweep: the sustain un-gate is the dominant lever and every variant loses the house chain; the Food≥12 gate does not preserve it
+- TDD test `internal/llm/m1_sustain_test.go` (TestM1VillageSustainsInStockRun, seed-1 4320, the four GOAL legs) recreated and seen red for the recorded reason — `go test ./internal/llm -run 'TestM1VillageSustainsInStockRun$' -count=1 -v` → "3 villagers starved … only 1 houses built … population peaked at 20 … survivors 17 < 25" (8.4s). Removed before commit per LESSONS (a red test that cannot go green this increment); verbatim content below for the next session.
+- Reconstruction sweep on /tmp copies (tree untouched; baseline re-confirmed: `oe-base run --seed 1 --ticks 4320` → `survivors: 17`, `state: a8029c0ea6b8ce20`; scripts /tmp/opencode/sweep2.py, copies /tmp/opencode/orig|sweep1): w1 take-only = bit-identical no-op (a8029c0e); w2 +hold4, w3 +roomfix, w4 +(3b) suppress = all bit-identical no-op (suppress never fires — fishers hold no CarryFish>0 at hunger>70); w5/w6 + any fisher sustain un-gate (Food≥12&&Energy≥20 / fisher-only) = house 0, fish 0, surv 16-17 (states 5240a9f3/c7387bf2) — **the sustain un-gate kills the house chain; the §15 `Food ≥ 12` gate does NOT preserve it** (food stays ≥12 through the house-1 phase, so the gate never switches fishers back to forage while the chain is up).
+- The one banking variant that banks (m1fix copy: take-materials-only + sustain G1 gate + hold4 + roomfix + adjacent-deposit, no engine suppress): `survivors: 11`, `state: 981ada4eace68fb8`, fish 20 banked, **Food+Fish peaks 40 = the birth gate** (the item's ledger arithmetic holds) — but house lands day 24 (breaks the day-20 ratchet `TestHouseFinishesByDay20InStockRun`) and surv 11 < the 16 floor. Not landable.
+- Corrected understanding (supersedes the item's premise note): the ledger gap closes under the sustain gate (36→40 measured), but the bank-walk's hand cost kills the house chain and the survivors — the gate trades the chain for the ledger instead of preserving both; no reconstructable shape keeps house-1 ≤ day 20 AND banks fish. The four legs stay one closed loop; the item's shape-(4) recorded numbers (surv 15, house 2 by day 28) do not reproduce on the committed tree (best reconstruction surv 11 / house day 24) — chaos sensitivity (§fifteenth) again.
+- Verbatim test (recreate when the fix lands):
+```go
+package llm
+
+import (
+	"testing"
+
+	"openemergence/internal/sim"
+)
+
+func TestM1VillageSustainsInStockRun(t *testing.T) {
+	w := sim.NewWorld(1)
+	w.SetBrain(NewStub(1))
+	popMax := 0
+	for day := 0; day < 30; day++ {
+		for i := 0; i < sim.DayTicks; i++ {
+			w.Tick()
+		}
+		alive := 0
+		for _, v := range w.Villagers() {
+			if !v.Dead {
+				alive++
+			}
+		}
+		if alive > popMax {
+			popMax = alive
+		}
+	}
+	starved, alive := 0, 0
+	for _, v := range w.Villagers() {
+		if v.Dead {
+			starved++
+			continue
+		}
+		alive++
+	}
+	houses := 0
+	for _, b := range w.Buildings() {
+		if b.Kind == "house" && b.Done {
+			houses++
+		}
+	}
+	if starved > 0 {
+		t.Errorf("%d villagers starved in the seed-1 4320 run (GOAL outcome 1: nobody starved)", starved)
+	}
+	if houses < 3 {
+		t.Errorf("only %d houses built (GOAL outcome 1: at least 3)", houses)
+	}
+	if popMax < 25 {
+		t.Errorf("population peaked at %d (GOAL outcome 1: at least 25 from 20)", popMax)
+	}
+	if alive < 25 {
+		t.Errorf("survivors %d < 25 (GOAL outcome 1)", alive)
+	}
+}
+```
