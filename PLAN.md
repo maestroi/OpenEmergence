@@ -314,7 +314,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   "village panel" README.md && grep -qi "villager list" README.md && grep -qi propose README.md &&
   grep -qi births README.md && grep -qi quarrier README.md && grep -qi storehouse ARCHITECTURE.md
   && grep -qi "village panel" TRY-IT.md)
-- [ ] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
+- [x] M9 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the
   way the README says and uses it like a first-time person (serves a village, opens the page,
   watches the village stand — panel, list, buildings; the births legs are retired pending a GOAL
   amendment, §Rulings — and plays with rain, speed and resume), and judges whether it is what such
