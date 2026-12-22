@@ -222,21 +222,21 @@ above, re-confirmed): the levers that would lift food past the cap — a second
 storehouse (cap 200) and farm plots (+8 field tiles) — need proactive material
 stockpiling, which the engine gates behind open sites (chop only when a site
 needs wood; quarry only to stone < 4), a chicken-and-egg the §ruled-out farm
-plot entry already measured. **verified** (source + our build, re-confirmed
-independently 2026-12-21): the plentiful-day leg is arithmetically
-unsatisfiable on a correct product — a dichotomy, not a measurement gap. Cap
-100 (`StorehouseCap` sim.go:65, one storehouse village.go:11, deposit refused
-over `villageFree` engine.go:939) ⇒ Food ≤ 100 ⇒ at pop ≥ 20 (no aging deaths —
-GOAL non-goal; births measured impossible, maxScore 25 < 50) `food/pop ≤ 100/20
-= 5.0`, never `> 5` (the check's plentiful band); pop < 20 only via starvation
-(the run's only death cause), which contradicts outcome 1's "nobody starved" in
-the same run the check names. No healthy run fires the band; no run that fires
-it is healthy. `sh checks/G4M2.sh` → rc 1 "job woodcutter is held by nobody on
-any day" (the all-jobs leg fails first; the plentiful leg next — max `food/pop`
-in the run is 1.28, 0 plentiful days). The all-six-jobs leg is fixable in
-isolation (the stub names material roles only in the never-firing plentiful
-band) but does not close the item. It needs a GOAL amendment (constants or
-stock world) like M1, or a yardstick rewrite the lead rules.
+plot entry already measured — **corrected 2026-12-22 (lead review, PLAN
+§Rulings):** the chicken-and-egg is this engine's stub gating, not a GOAL
+constraint. **ruled out** (the 2026-12-21 "arithmetically unsatisfiable — a
+dichotomy" claim, withdrawn 2026-12-22): the ceiling counted only the one
+storehouse village (cap 100 ⇒ food/pop ≤ 5.0 at pop ≥ 20) and missed GOAL's own
+uncapped axes — fish as food (L26, no cap on fishers/huts/tiles) and a second
+storehouse (L36, cap 200) — so `food/pop > 5` is reachable via M1's
+river-geography surplus, not impossible. **verified** (our build, 2026-12-22,
+M2b restoration): `checks/G4M2.sh` carries GOAL outcome 2's comparison again —
+a `stock.food/population > 5` day exists and fisher+farmer's share is smaller
+there than on the <2-days-food days — and is red on the current tree
+(`FAIL: no day with food/pop > 5 exists …; max food/pop 1.5`, rc 1) until M1
+lands; the comparison leg discriminates on synthetic metrics (a plentiful day
+with the higher share → `false`, the lower share → `true`). The five landed
+legs stay as regression floors.
 
 **Update (2026-12-21, M2 increment):** the lead ruled the rewrite (PLAN
 §Rulings — a ruled rewrite of the structurally unpassable leg, not the unruled

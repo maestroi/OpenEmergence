@@ -1,12 +1,14 @@
 #!/bin/sh
 # checks/G4M2.sh — goal-4 M2 yardstick: jobs shift with need. GOAL outcome 2 /
-# ACCEPTANCE M2 (ruled 2026-12-21, PLAN §Rulings): the old plentiful (>5)
-# comparison class is structurally empty (one storehouse, cap 100 ⇒
-# food/pop ≤ 5.0 at pop ≥ 20), so the run legs are outcome 2's verifiable
-# substance on the all-scarce seed-1 run: every job held by someone on some
-# day, fisher+farmer the largest job group on the run's average day, the M1
-# ratchet guards (survivors ≥16, house by day 20), and the village state in
-# the model's user message (fake-model capture). sim TestJobsByNeed pins the
+# ACCEPTANCE M2, restored 2026-12-22 (M2b; the 2026-12-21 "structurally empty
+# >5" rewrite is withdrawn, PLAN §Rulings — GOAL's own numbers are back: fish
+# as food L26 is uncapped and a second storehouse L36 lifts the cap to 200).
+# The run legs are outcome 2's own clauses on the seed-1 4320 run: every job
+# held by someone on some day; a day with food/pop > 5 (the plentiful class)
+# exists and fisher+farmer's share is smaller there than on the <2-days-of-food
+# (scarce) days — red until M1's surplus carries a plentiful day; plus the five
+# landed legs (the M1 ratchet guards, fisher+farmer largest on the average day,
+# the village state in the model's user message). sim TestJobsByNeed pins the
 # need rule (literal name, the false-green-proof gate). Headless, no human
 # action; artifacts under /tmp/opencode; report to
 # $(git rev-parse --git-dir)/openloop-evidence/G4M2.txt.
@@ -66,9 +68,8 @@ for j in woodcutter quarrier fisher farmer builder hauler; do
 done
 ok "every job held by someone on some day"
 
-# Outcome 2's need clause on the all-scarce run (ruled): fisher+farmer is the
-# largest job group on the run's average day (the >5 plentiful class is
-# structurally empty: cap 100 ⇒ food/pop ≤ 5.0 at pop ≥ 20).
+# Fisher+farmer is the largest job group on the run's average day — kept as a
+# regression floor (weak-check note 5) beside the restored GOAL comparison below.
 jq -e '
 	([.days[] | (.jobs.fisher + .jobs.farmer)] | add / length) as $ff |
 	$ff > ([.days[].jobs.woodcutter] | add / length) and
@@ -77,5 +78,21 @@ jq -e '
 	$ff > ([.days[].jobs.hauler] | add / length)' "$M" >/dev/null \
 	|| die "fisher+farmer is not the largest job group on the average day (GOAL outcome 2); $(jq -c '{ff: ([.days[] | (.jobs.fisher + .jobs.farmer)] | add/length), w: ([.days[].jobs.woodcutter]|add/length), q: ([.days[].jobs.quarrier]|add/length), b: ([.days[].jobs.builder]|add/length), h: ([.days[].jobs.hauler]|add/length)}' "$M")"
 ok "fisher+farmer is the largest job group on the run's average day"
+
+# GOAL outcome 2's own comparison (restored 2026-12-22, M2b): a day with
+# food/pop > 5 (the plentiful class) exists — reachable only with M1's surplus
+# + the second storehouse's cap — and fisher+farmer's share is smaller there
+# than on the <2-days-of-food (scarce) days. Red until M1's run carries a
+# plentiful day.
+jq -e 'any(.days[]; .population > 0 and (.stock.food / .population) > 5)' "$M" >/dev/null \
+	|| die "no day with food/pop > 5 exists (GOAL outcome 2's plentiful class; red until M1's surplus + second storehouse); max food/pop $(jq '[.days[] | select(.population > 0) | (.stock.food / .population)] | max' "$M")"
+jq -e 'any(.days[]; .population > 0 and (.stock.food / .population) < 2)' "$M" >/dev/null \
+	|| die "no day with food/pop < 2 exists (GOAL outcome 2's scarce class — the comparison has no other side)"
+pl=$(jq -c '[.days[] | select(.population > 0 and (.stock.food / .population) > 5) | (.jobs.fisher + .jobs.farmer) / .population]' "$M")
+sc=$(jq -c '[.days[] | select(.population > 0 and (.stock.food / .population) < 2) | (.jobs.fisher + .jobs.farmer) / .population]' "$M")
+jq -e -n --argjson pl "$pl" --argjson sc "$sc" \
+	'($pl | add / length) < ($sc | add / length)' >/dev/null \
+	|| die "fisher+farmer share is not smaller on the plentiful (>5) days than on the scarce (<2-days-food) days (GOAL outcome 2); plentiful avg $(printf '%s' "$pl" | jq 'add/length'), scarce avg $(printf '%s' "$sc" | jq 'add/length')"
+ok "plentiful/scarce comparison: a food/pop > 5 day exists, fisher+farmer share lower there"
 
 printf 'G4M2.sh: PASS (all checks)\n' | tee -a "$R"
