@@ -426,3 +426,44 @@ measured barriers, both consequences of the Malthusian trap above.
 
 ## The economy rework refiled a tenth time — premise false re-confirmed on e6962b5 (2026-12-21)
 - **verified** (our build, fresh `go build`): verbatim run reproduces the ceiling exactly — `survivors: 16`, `state: 702aee7002744395`; metrics `births_total 0`, `max stock.food 27` < 32 birth gate; check leg rc 1. **ruled out** stands for the tenth time; no new experiment (six measured dead in the seventh-refile entry); only a human GOAL amendment exits (DIRECTION).
+
+## M1e's food ledger and the fisher's geography, measured (2026-12-22, M1e session)
+
+M1e (PLAN: the withdrawn ceiling's missed ways are the plan) re-opens the
+outcome-1 numbers as an item; these are this session's measurements of the
+seed-1 stock world on the committed take-gate tree (`state:
+702aee7002744395`, survivors 16, house day 19, 4 starved days 16-19).
+
+- **The food ledger (scratch probe, 30 days)**: 2361 eat events — 1582 from
+  carry ("hunger above 70 with food carried"), only 94 from the storehouse,
+  685 hungry. Production is carry-eaten at the source (the §ruled-out
+  revolving door); the storehouse is a thin revolving buffer (20→27 day 8→5
+  day 29). 458 of ~2480 gather events hit an empty bush (18% wasted): 20
+  bushes regrowing every 36 ticks supply ~80 berries/day against ~80 gathers/day
+  — zero slack. The day 16-19 deaths happened with 14-16 food in the
+  storehouse: the starving were far from it and the bushes — a hunger spiral,
+  not storehouse emptiness.
+- **The fisher's geography kills fish-banking**: the shore sits 23-47 tiles
+  from the storehouse (probe: fishers at y≈54-63), fisher hunger runs 70-100
+  (Remy hit 100 and died day ~7), CarryFish reads 0 in every daily snapshot —
+  the catch is eaten where it lands. The `Hunger < 65` bank gate (llm.go:996)
+  was already this item's failed attempt (the comment records the dead Fish
+  column); a bank walk from that distance is a hunger gauntlet. Fish as
+  storehouse food is ruled out by geography, not by the rule.
+- **The plot's wood errand past the food buffer fails the ratchet**: the
+  circular gate (plot is the food solution; the buffer blocks planting food
+  after house1's food crash) was opened as an experiment — measured: survivors
+  15 (`state: c8a6ec8560425a64`, the s7 hash), plot never opened (wood 0→2 in
+  ten days — the errand's supply is too slow). Reverted; the errand gate keeps
+  the buffer.
+- **Plot-first eats house1's wood**: the stock's 10 wood covers plot (4) +
+  house1 (10) = 14 > 10; a day-1 plot leaves 6 wood, buildReady (wood ≥ 10)
+  never fires, and the stone errand (same hands, earlier in the ladder) starves
+  the wood errand — measured s10: house 0, survivors 13. The one-site-at-a-time
+  house-first order (house1 → plot → houses 2-3) is the only ordering that
+  holds the house ≤20 golden and the survivor ratchet together.
+- **Committed**: the take gate (`siteNeedFillsHold || SiteKind == "house"`,
+  commit 2d1354c) — the engine's take fills the free hold with food after site
+  materials, so a small site's take hauls the pantry out (measured: food 20→0
+  day 1); pinned by `TestTakeGateRefusesFoodRide` (red on the old code).
+  Behavior byte-identical on the stock run; verify: OK on the changed tree.
