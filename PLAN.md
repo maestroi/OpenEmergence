@@ -204,10 +204,22 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [ ] fix: `checks/donegate.sh` re-runs yardsticks the DONE gate already runs on their own —
-  `checks/M1.sh` three times, plus `checks/M2.sh` and `checks/M8.sh` (all CHECKS.md bullets) —
-  take the re-runs out and keep the M1–M8 syntax ladders and every ci.yml assertion of its own
+- [ ] fix: shrink `checks/donegate.sh` to its own assertions — the DONE gate runs the
+  yardsticks on their own, so take out the five re-runs it makes (steps 1/3/4: M1 three
+  times, M8, M2) and keep the M1–M8 and M1–M7 syntax ladders plus every ci.yml assertion
+  (YAML parse, push/pull_request/setup-go/verify.sh tokens, no `checks/M` reference);
+  rewrite the header comment so no yardstick-call text remains (the check's grep matches
+  comment text too — the `ladder()` `checks/M$m.sh` strings with `$m` do not match);
+  the script then exits 0 in seconds without running the real gates. Append this
+  milestone's records to MILESTONE-MET — never overwrite it (the 2026-12-22 attempt was
+  rejected for deleting 55 prior lines; NOTES.md)
   (check: sh checks/donegate.sh && ! grep -qE "checks/M[0-9]" checks/donegate.sh)
+- [ ] fix: align the reduced done-gate's test and docs with it — `cmd/openemergence/
+  donegate_test.go`'s TestDonegateYardstickRunsTheWholeDoneGate comment and CHECKS.md's
+  done-gate yardstick bullet still describe the old five-step gate; restate both as the
+  reduced gate (syntax ladders + ci.yml only, yardsticks run by the DONE gate itself),
+  verify.sh green throughout, no human action
+  (check: go test ./cmd/openemergence -run TestDonegateYardstickRunsTheWholeDoneGate -count=1)
 - [ ] M1e The village sustains itself — GOAL outcome 1 at its own numbers: the seed-1 4320-tick
   stub run ends with nobody starved, ≥3 houses and population ≥25 from 20. The withdrawn
   ceiling's missed ways are the plan: fish as food (L26 — carried and storehouse fish already
