@@ -291,7 +291,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   + the second storehouse's cap) and fisher+farmer is a smaller share there than on the
   <2-days-of-food days, beside the five landed legs — red until M1's run carries a plentiful
   day; update CHECKS.md's M2 bullet in the same increment (check: sh checks/G4M2.sh)
-- [ ] M5b Births land on the run — restore `checks/G4M5.sh` to demand the seed-1 4320 run's day
+- [!] M5b Births land on the run — restore `checks/G4M5.sh` to demand the seed-1 4320 run's day
   rows carry `births > 0` and its feed prints a `have a child` line for real (the 2026-12-22
   close never touched the script — §Rulings), beside the visible-lifecycle legs — red until M1's
   banked stock opens the birth gate and the house beds take families; update CHECKS.md's M5
