@@ -1,5 +1,183 @@
 # HINTS
 
+## M1
+
+Increment: "M1 The village sustains itself for 30 game days on the stub — the MVP"
+(check: `sh checks/G4M1.sh`); lineage = every M1* item (M1 open, M1e blocked `- [!]`).
+Investigated on the committed tree (12+ prior attempts). Baseline re-run this session:
+`sh checks/G4M1.sh` rc 1 — `PASS TestVillageWorld`, `PASS metrics day rows`,
+`FAIL villagers starved: Tomas/Rosa/Hugo`.
+
+### Scope notes
+
+- No external reference exists: GOAL.md L20-21 declares OpenEmergence an original
+  game — GOAL.md is the target spec; `openloop firstdiff` and web searches have no
+  target to compare against (ruled out, not skipped).
+- The check itself is strict and stays red by design until M1 lands (PLAN §Rulings).
+
+### (1) Verified arithmetic (code-verified this session, file:line)
+
+- Demand: hunger +1/tick even while sleeping (`engine.go:101-103`), EatRelief 30
+  (`sim.go:32`) → 4.8 meals/villager/day → **96/day at pop 20, 120/day at pop 25**.
+- Berry supply ceiling: 20 bushes, BushCapacity 5 (a buffer, not a cap),
+  BushRegrowEvery 36 (`sim.go:29-30`, `engine.go:165-175`) → steady state
+  **80/day**, regrow-bound.
+- Field: 16 tiles, 288-tick dry ripen; measured ≈13.5-16/day, tending-throughput
+  bound (§eighth session).
+- Fish: 6 ticks/fish = 24/day/fisher, 4 ticks near a hut = 36/day/fisher
+  (GOAL L26); GOAL caps **no** fisher, hut or fish tile.
+- Birth gate: `Food+Fish ≥ 2×Survivors` (`village.go:449`, BirthFoodPerVillager 2),
+  plus mutual score ≥50 (`village.go:387`), a free bed in a shared finished house,
+  3-day per-house cooldown.
+- Eat-own-catch: routine meal fires at hunger > HungerRoutineAt while carrying
+  (`engine.go:390`); the meal eats carried berries first, then carried fish
+  (`engine.go:856`: `if v.Carry <= 0 && v.CarryFish > 0`). The stub's decide
+  sends any hungry fish-carrier to eat in place (`llm.go:141-145`).
+
+### (2) Theories on record, tested against evidence
+
+- **T1 Malthusian break-even** (HINTS §1, §eighth): supply ≈90 vs demand ≈96;
+  all four red legs flow from it. **Supported** — the eighth session's conservation
+  counters close with leak 0; the deficit is structural, not a bug.
+- **T2 the three M1e levers** (berry walk-targeting, plots, metToday) each
+  insufficient. **Supported** by §sixth–eighth measurements; not re-litigated.
+- **T3 geography** (lake §tenth, canal §eleventh) net-negative alone and bundled.
+  **Supported** for those two shapes (forage-zone cutting); does not generalize to
+  "fish unreachable" (see T4).
+- **T4 "pop ≥25 unreachable in this stub"** (§eleventh close). **NOT established** —
+  it is a measurement of this stub's routing, and the lead already withdrew the
+  "arithmetically unreachable" ruling the same day (PLAN §Rulings 2026-12-22:
+  "measurements of this build prove nothing about reachability"). The §eleventh
+  session itself records "Not a false premise (GOAL fish uncapped)". Its own numbers
+  contradict the dead-fish claim: fisher sustain landed **1917 fish actions/30d**
+  (§eleventh) and 306 fish/30d (§fifth) from ONE fisher — throughput ≈10 fish/day,
+  i.e. the catch exists; it is eaten in place and never banked.
+
+### (3) Root cause — the eat-own-catch routine is OURS, not GOAL's
+
+The four red legs are one loop off the food ledger (stock caps ≈29 < the 40
+birth gate, `village.go:449`; the evening-walk meeting rule and the stone
+errand are both gated above the subsistence line, `engine.go:381`), and the
+ledger caps because the one uncapped GOAL food source (fish, L26) is consumed
+as subsistence by a routing rule no GOAL line mandates:
+
+- `engine.go:390` — the routine meal fires at hunger >70 (`HungerRoutineAt`,
+  `sim.go:39`) wherever the villager stands while carrying food OR fish;
+- `engine.go:856` — the meal eats carried fish once carried berries are gone;
+- `llm.go:141-145` — the stub's decide sends any hungry fish-carrier to eat
+  in place;
+- `llm.go:1034` — the fisher's bank gate (`CarryFish >= fishDepositAt(2) &&
+  Hunger < 65`) closes before carry accumulates (meal cycle ≈30 ticks gives
+  ≈0.8 fish; §3 measured the bank-walk as an identical-state-hash no-op:
+  "CarryFish never reaches 2 at hunger <65 — the fisher eats its catch first").
+
+Widening the bank gate alone is provably dead (§5 measured `<90` dead): the
+engine routine at `engine.go:390` needs no decision — it eats the catch
+mid-walk 6 ticks after hunger crosses 70. GOAL L26 only says "eating a fish
+lowers hunger by 30"; L29 says routine eating takes STOREHOUSE food when next
+to one and carrying none. Nothing mandates eating carried fish in place.
+
+Fisher throughput is not the bottleneck (§5: 306 fish/30d with the committed
+sustain rework e7b15df; §11: 1917 fish actions/30d, and camping banked fish to
+23). The surplus per fisher ≈ catch − own meals ≈ 10 − 4.8 ≈ 5.2/day if the
+catch banks; §11 shows banking is mechanically reachable — its failure was the
+hand allocation (hut/builder/quarrier naming pulled hands off the bushes, food
+20→0 by day 9), the zero-slack wall, not banking.
+
+The shared wrong premise across all 12 attempts: **fish = subsistence treated
+as a fact** (geography fixes sought instead), plus §11's "pop 25 unreachable in
+this stub" — a measurement of this stub's routing, and the lead withdrew the
+equivalent "arithmetically unreachable" ruling the same day (PLAN §Rulings
+2026-12-22). GOAL's own numbers leave pop 25 open: fish surplus uncapped, the
+birth gate is a transient stock condition, 3 houses × the 3-day cooldown carry
+5 births inside 30 days. The wall is the hand economy at zero slack — measured
+once (§11), never derived as impossible.
+
+### (3b) The untried shape (not on the dead map) + exact edit draft
+
+Suppress the in-place meal for fish CARRIERS so they walk to the existing
+storehouse (deposit needs only adjacency, GOAL L29 — no geography change; the
+12-tile rule binds building placement, not walking), deposit, then eat from the
+storehouse via the carry-0 routine branch (`engine.go:394`, already exists).
+Why untried: §3 widened the gate without suppression (hijacked mid-walk); §5's
+eat-order probe reordered berries-vs-fish (no-op — fishers carry no berries);
+§4's shore errand predated sustain + banking; §11's camping banked but kept the
+naming collapse. Hunger budget: fisher starts the walk at ≈65, +16-20 walk
+ticks, arrives ≈85 (under HealthHungerAt 90, `sim.go:42`), deposits, eats
+(−30). Rosa's death was the un-suppressed version of this walk.
+
+```diff
+--- a/internal/sim/engine.go  (routine meal, ~line 390)
+-		if v.Hunger > HungerRoutineAt && (v.Carry > 0 || v.CarryFish > 0) {
++		if v.Hunger > HungerRoutineAt && v.Carry > 0 && v.CarryFish <= 0 {
+ 			events = append(events, w.routineAction(i, Decision{Action: "eat", Reason: "hunger above 70 with food carried"})...)
++		} else if v.Hunger > HungerRoutineAt && v.CarryFish > 0 {
++			// GOAL L29: a fish carrier banks at the storehouse and eats there
++			// (carry 0 → the routine meal below); the in-place meal ate the
++			// catch before it banked. Fallback: no storehouse in reach → eat.
++			if nsx, nsy, ok := w.nearestStorehouseFor(v); ok {
++				events = append(events, w.routineAction(i, Decision{Action: "move_to",
++					Target: fmt.Sprintf("%d,%d", nsx, nsy), Reason: "banking the catch"})...)
++			} else {
++				events = append(events, w.routineAction(i, Decision{Action: "eat", Reason: "hunger above 70 with fish carried"})...)
++			}
+ 		} else if v.Hunger > HungerRoutineAt && v.carryTotal() == 0 && ...
+--- a/internal/llm/llm.go  (fisher bank gate, line 1034)
+-		if v.CarryFish >= fishDepositAt && v.Hunger < 65 {
++		if v.CarryFish >= 1 && v.Hunger < sim.HealthHungerAt {
+```
+
+plus: un-gate the committed sustain work-state (e7b15df) for `Job=="fisher"`
+only (§5's fish-only variant measured 14-16 survivors WITHOUT banking — the
+banking is what makes the throughput positive). `routineAction` routes through
+`execute`, which carries `move_to` (engine.go:710); the engine needs a
+nearest-storehouse helper (the view already computes it, engine.go:1434).
+Roughly 30 lines; it does NOT touch terrain, the stock world, or any constant
+(GOAL L27 safe).
+
+### (4) Verification command
+
+Today: `sh checks/G4M1.sh` → FAIL Tomas/Rosa/Hugo (rc 1), survivors 17,
+`state: a8029c0ea6b8ce20` (re-run this session). Probe on a /tmp copy:
+`go build ./cmd/openemergence && ./oe run --seed 1 --ticks 4320 --metrics m.json`
+then `jq '[.days[].stock.fish]|max' m.json` (expect ≥10 if fish banks; 0-23
+today) and `grep '^survivors:' ` (expect ≥20; <17 means the walk kills the
+fishers). Final gate: `sh checks/G4M1.sh` all four legs + `./verify.sh` green.
+
+### (5) Dead ends (carried from HINTS §M1e(5) + wiki; do not repeat)
+
+fisher bank-walk (gate-widened, without eat-suppression), hungry-fisher
+errand (§4), farm-plot bootstrap errand (×3), pantry errand, dedicated-farmer
+cycle, hungry storehouse walk, day-1 errand gate, farmer residue, ungated
+sustain (12-13 survivors — without banking), bank-walk distance gate (no-op),
+fishDepositAt 2 vs 8, bank gate <90 (without suppression), berry
+arrival-retarget, lake geography alone (§tenth), canal+routing bundled
+(§eleventh, 13 vs 17), plot-first phase order, unbuffered stone errand,
+day-2 single plot, shore-locked fisher (§7: ledger-neutral 1:1 swap), fisher
+eat-order berries-before-fish (§7: no-op — fishers carry no berries).
+
+VERDICT: unknown — the root cause is pinned (eat-own-catch routing, file:line
+above) and one untried edit shape is drafted, but the zero-slack hand economy
+has been measured to collapse every banking variant once (§11), so no single
+edit is confidently known to pass all four legs.
+
+**Next experiment (throwaway probe on a /tmp copy, no repo change):** apply the
+(3b) diff — engine eat-suppression for fish carriers + bank-walk fallback +
+`CarryFish >= 1 && Hunger < HealthHungerAt` gate + sustain un-gated for
+`Job=="fisher"` only — and run seed-1 4320 with metrics. Outcomes:
+- **(a)** `max(stock.fish) ≥ 10` and `survivors ≥ 20`: fish banking is a live
+  ledger route; the rework proceeds as geography-free (bundle with the
+  evening-walk gate and errand convergence for the house chain) — the check's
+  pop ≥25 premise has an engine path.
+- **(b)** fishers die on the bank-walk (`survivors < 17`, hunger-100 deaths at
+  the shore/storehouse leg) or `stock.fish ≤ 5`: the walk's hunger budget
+  (≈85 arrival vs HealthHungerAt 90) is too tight and the §11 hand-economy wall
+  stands — escalate to the lead's item-vs-check judgment: pop ≥25 on seed-1
+  needs geography or constants beyond the session budget (a GOAL amendment is a
+  human/lead act), and the "unreachable" measurement becomes a derivation worth
+  ruling on.
+Either outcome retires the "fish = subsistence is forced" premise for good.
+
 ## M1e
 
 Increment: "M1e The village sustains itself — lift the food ledger and the meeting

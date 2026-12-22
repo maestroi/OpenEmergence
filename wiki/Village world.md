@@ -833,3 +833,48 @@ routing half as fisher sustain + hut, and measured the combination.
   −4 survivors must be outweighed by banked fish, which the deposit-range wall
   makes uncertain. wiki [[Village world]] §fifth–tenth sessions map the dead
   routings; this session closes the geography+routing side.
+
+## M1 diagnosis — eat-own-catch is our routing, not GOAL's (twelfth session, 2026-12-22)
+
+A no-edit diagnosis session after 12 failed attempts; it re-tested the recorded
+theories instead of adding a lever. See HINTS §M1 for the full draft edit.
+
+- **verified** (our build, code read, file:line): the ledger caps at ≈29 < the
+  40 birth gate because the one uncapped GOAL food source (fish) is eaten in
+  place by a routing rule no GOAL line mandates: the routine meal fires at
+  hunger >70 while carrying (`engine.go:390`, HungerRoutineAt `sim.go:39`),
+  eats carried fish once berries are gone (`engine.go:856`), the stub decide
+  sends hungry fish-carriers to eat (`llm.go:141-145`), and the fisher's bank
+  gate (`CarryFish >= 2 && Hunger < 65`, `llm.go:1034`) closes before carry
+  accumulates — §third's identical-hash no-op is this mechanism measured.
+  Widening the gate alone is provably dead (§fifth measured `<90`): the
+  engine routine needs no decision and eats the catch mid-walk.
+- **verified** (GOAL.md L26/L29): GOAL mandates only "eating a fish lowers
+  hunger by 30" and "routine eating takes food from the storehouse when next
+  to it and carrying none" — it never mandates eating carried fish in place.
+  The eat-own-catch rule is a build choice, so the "fish = subsistence"
+  premise every session shared is ours to change, not geography's.
+- **theory**: the untried shape (not on the dead map — §third widened gates
+  without suppression, §seventh's eat-order probe had no berries, §fourth's
+  errand predated sustain): suppress the in-place meal for fish CARRIERS so
+  they walk to the existing storehouse (deposit needs only adjacency; the
+  12-tile rule binds placement, not walking), deposit, eat from the storehouse
+  via the carry-0 branch (`engine.go:394`); gate `CarryFish >= 1 && Hunger <
+  HealthHungerAt`; un-gate the committed sustain (e7b15df) for job-fishers
+  only. Fisher throughput is not the bottleneck (§fifth 306 fish/30d; §eleventh
+  camped 23 fish banked — its failure was hand allocation, the zero-slack wall).
+- **theory** (derivation, matches the lead's withdrawn ruling, PLAN §Rulings
+  2026-12-22): pop 25 stays arithmetically open — fish surplus ≈5.2/day/fisher
+  uncapped, the birth gate is a transient stock condition, 3 houses × the 3-day
+  cooldown carry 5 births in 30 days. The wall is the hand economy at zero
+  slack, measured once (§eleventh: naming pulled hands off the bushes, food
+  20→0 day 9), never derived as impossible.
+- **ruled out** (correction to §eleventh's close): "pop ≥25 unreachable in this
+  stub" stands only as a measurement of this stub's routing; it is not a
+  reachability result and must not be cited as one (the same class the lead
+  withdrew on 2026-12-22).
+- Next experiment (HINTS §M1 verdict): the suppression probe on a /tmp copy —
+  (a) `max(stock.fish) ≥ 10` + survivors ≥20 → fish is a live ledger route,
+  rework proceeds geography-free; (b) survivors <17 / fish ≤5 → the walk's
+  hunger budget (≈85 arrival vs HealthHungerAt 90) is too tight, escalate to
+  the item-vs-check judgment.
