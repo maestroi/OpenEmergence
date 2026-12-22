@@ -1035,3 +1035,36 @@ decisions. Branch-1 confirmed from the sleep side and from the walk side:
   (`cmd/openemergence/m1_sustain_test.go`, seed-1 4320: starved 0, houses ≥3,
   popMax ≥25, survivors ≥25) was removed with the revert — recreate it verbatim
   when the fix lands (NOTES 2026-12-22, sixteenth session).
+
+## M2b's chain-entry experiment fires (b): no entry on the current tree (2026-12-22, M2b session)
+
+HINTS §M2b(2) named the smallest experiment that decides whether M1's chain
+(storehouse #2 → errand funding → hut → fisher banking) has an entry. Ran it on
+a /tmp copy (`/tmp/opencode/m2bchain`, knobs off byte-identical to the real
+tree: parity `state: a8029c0ea6b8ce20` on seed-1 4320): `OE_PHASE2` (phase
+order offers storehouse #2 right after house-1, engine.go:1397 case),
+`OE_ERRAND` (wood-errand buffer bypass from day ≥5 for `nameHash%6==0`,
+plan.go:233), `OE_BANK3B` (fish-carrier eat-suppression engine.go:390, deposit
+gate `CarryFish>=1 && Hunger<90` llm.go:1034/plan.go:438, fisher sustain
+un-gated engine.go:438), `OE_SURPLUS_K` (surplus line multiplier, engine.go:381).
+
+- **verified** (our build, seed-1 4320, full chain PHASE2+ERRAND+BANK3B+
+  SURPLUS_K=1.5): survivors 13, 7 starved deaths, wood 0 for the whole run,
+  storehouse #2's site never opens (`open_sites` 0 from day 17), `stock.fish`
+  never leaves 0, max food 29 (food/pop 1.53). Mechanism: `buildReady`
+  (plan.go:346) needs 15 wood/6 stone in the village before #2's site proposes;
+  the bypassed errand hands gate `Hunger < 70`, and the food crash to 0 on
+  house-1's completion day (16-17) never opens it — the zero-slack derivation
+  (§fourteenth) holds.
+- **verified** (our build): PHASE2+ERRAND alone — surv 17, house day 19 (the
+  ratchet barely holds), #2 never completes, fish 0. BANK3B+SURPLUS_K=1.5
+  alone — surv 13, fish 0: the sweep's fish-7 banking shape does not
+  reproduce; the 16-tile commute eats the catch before the 70-90 suppression
+  window closes.
+- **theory** (HINTS §M2b(2) verdict (b)): the chain has no entry on the current
+  tree; M2b's plentiful leg (food/pop > 5) needs M1's banked-fish economy, M1
+  is the blocked `- [!]` item, and DIRECTION parks M2b/M5b behind M1. The loop
+  keeps assigning M2b whose check cannot pass before M1 lands — the lead's
+  item-vs-check judgment is needed (block M2b behind M1 in PLAN, or amend
+  GOAL). A check-weakening rewrite stays barred (QA false-close precedent,
+  NOTES 2026-12-22).
