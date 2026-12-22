@@ -242,13 +242,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   bootstrap errand, pantry errand, dedicated-farmer cycle, hungry-fisher
   errand, ungated sustain, bank-walk, hungry storehouse walk, day-1 errand,
   farmer residue) (check: sh checks/G4M1.sh)
-- [x] M2b The need rule's plentiful class — GOAL outcome 2 restored: on the seed-1 4320 run a
-  day with `food/pop > 5` exists and fisher+farmer is a smaller share there than on the
-  <2-days-of-food days; every job held on some day; `checks/G4M2.sh` is restored to those legs
-  (rides M1e's food surplus and a second storehouse for the cap) (check: sh checks/G4M2.sh)
-- [x] M5b Births land — the seed-1 4320 run's day rows carry `births > 0` and its feed prints
-  a `have a child` line; `checks/G4M5.sh` is restored to the births leg beside the visible
-  lifecycle (rides M1e's storehouse ≥2 food/villager and the house beds) (check: sh checks/G4M5.sh)
 - [x] fix: the selected villager's panel shows no job, no home (`sleeps outside`) and no family for job-none villagers — M7's promise holds only for a villager that already has a job (check: node -e 'const{spawn}=require("child_process");const srv=spawn("./openemergence",["serve","--seed","1","--port","8792"],{stdio:"ignore"});const ch=spawn(process.env.HOME+"/.local/bin/chrome-headless-shell",["--no-sandbox","--remote-debugging-port=9412","about:blank"],{stdio:"ignore"});setTimeout(async()=>{const r=await(await fetch("http://127.0.0.1:9412/json")).json();const ws=new WebSocket(r.find(t=>t.type==="page").webSocketDebuggerUrl);await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no});let i=0;const p=new Map();const send=(m,q)=>new Promise((ok,no)=>{const k=++i;p.set(k,[ok,no]);ws.send(JSON.stringify({id:k,method:m,params:q||{}}))});ws.onmessage=e=>{const m=JSON.parse(e.data);if(p.has(m.id)){const[a,b]=p.get(m.id);p.delete(m.id);m.error?b(m.error):a(m.result)}};await send("Page.enable");await send("Page.navigate",{url:"http://127.0.0.1:8792/"});await new Promise(x=>setTimeout(x,4000));await send("Runtime.evaluate",{expression:`document.getElementById("vrow-0").click()`});await new Promise(x=>setTimeout(x,800));const v=await send("Runtime.evaluate",{expression:`/sleeps outside|Job ·|Family/.test(((document.getElementById("sel")||{}).innerText||""))`,returnByValue:true});console.log("jobhomefamily:"+v.result.value);srv.kill();ch.kill();process.exit(v.result.value?0:1)},1500)')
 - [x] [ux] re-check: re-run the two fault steps that showed them — serve, click Save, read `#saved`; serve, click the first villager row, read the selected panel for job / `sleeps outside` / family (shots 09-save-again.png, 13-phone-selected.png)
 - [x] M8 Old goals hold, CI, docs, version — completes M8: goal 3's checks plus outcomes 1, 2, 3

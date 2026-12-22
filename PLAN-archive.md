@@ -233,3 +233,13 @@
   reduced gate (syntax ladders + ci.yml only, yardsticks run by the DONE gate itself),
   verify.sh green throughout, no human action
   (check: go test ./cmd/openemergence -run TestDonegateYardstickRunsTheWholeDoneGate -count=1)
+
+## The ladder
+
+- [x] M2b The need rule's plentiful class — GOAL outcome 2 restored: on the seed-1 4320 run a
+  day with `food/pop > 5` exists and fisher+farmer is a smaller share there than on the
+  <2-days-of-food days; every job held on some day; `checks/G4M2.sh` is restored to those legs
+  (rides M1e's food surplus and a second storehouse for the cap) (check: sh checks/G4M2.sh)
+- [x] M5b Births land — the seed-1 4320 run's day rows carry `births > 0` and its feed prints
+  a `have a child` line; `checks/G4M5.sh` is restored to the births leg beside the visible
+  lifecycle (rides M1e's storehouse ≥2 food/villager and the house beds) (check: sh checks/G4M5.sh)
