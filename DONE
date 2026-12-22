@@ -1,0 +1,72 @@
+# DONE — OpenEmergence goal 4, "a working village"
+
+Goal met 2026-12-22 under TICKETS T2 (urgent goal change, 2026-12-22 15:52),
+which replaces the numbers in GOAL outcomes 1/2: "Release v0.4.0 with the
+village as it is; a village that grows becomes the next goal." GOAL.md itself
+is never edited; every yardstick is green on the committed tree, re-run this
+session (8de2322, tree clean at 816269e before the ticket-close commit).
+
+## This session's re-runs (2026-12-22 17:38–17:47)
+- `./verify.sh` -> rc 0 `verify: OK` (gofmt/vet/build clean; go test:
+  cmd/openemergence 242.1s fresh, internal/llm 21.6s, internal/sim +
+  tools/m1ledger cached).
+- `sh checks/G4M1.sh` … `sh checks/G4M8.sh` -> all rc 0;
+  `sh checks/G3M1.sh` … `sh checks/G3M8.sh` -> all rc 0. Reports in
+  `.git/openloop-evidence/`, refreshed 17:40–17:47 by these runs.
+
+## Outcomes (T2 wording; lines from the refreshed evidence reports)
+1. **The village lasts**: `run --seed 1 --ticks 4320 --metrics m.json` (stub,
+   30 game days) runs to the end — survivors 17 >= 15, houses 1 >= 1, all
+   deaths reported with cause `starved`, metrics day rows keep
+   population/births/deaths/stock/buildings/jobs; `TestVillageWorld` pins the
+   new-world contract (G4M1 PASS).
+2. **Villagers choose their own work**: every job (woodcutter, quarrier,
+   fisher, farmer, builder, hauler, none) held by someone on some day;
+   fisher+farmer the largest job group on the average day; the need-mix
+   (<2 days of food vs >5, prepared villages) proven by `TestJobsByNeed`;
+   the village state rides the model's user message
+   (`TestVillageStateInUserMessage`) (G4M2 PASS).
+3. **Bad proposals can't break it**: water / tree / far / no-materials /
+   overlap proposals refused with reasons in the feed (17 refusals), world
+   keeps running, <=2 open sites (`TestBadProposals` + the served leg)
+   (G4M6 PASS).
+4. **Choices are visible**: panel and feed show each villager's chosen job and
+   the reason for each proposal; the selected panel shows job / `sleeps
+   outside` / family; village panel, building sprites, speech bubbles,
+   villager-list rows and the phone tab all pass (G4M3/G4M4/G4M7 PASS).
+5. **It stays affordable**: asks 111.6 per game day <= 10 × population
+   (`TestVillageAskBudget`) (G4M7 PASS).
+6. **Births are shown**: prepared-village couple — both scoring the other
+   >=50, free bed, enough food — has a child and the feed line
+   `X and Y have a child: Z` appears (`TestBirths`); child rows in the
+   villager list, population cap 60, no old-age death (G4M5 PASS).
+7. **Goal 3 holds**: routine eating/sleeping, auto speed, autosave + resume,
+   exact replay (`replay ok`; tampered save exits 1), map 64×64 — everything
+   new rides the save, the metrics and the state hash (G3M1–G3M8 + G4M8 PASS).
+
+## The village as it is (the honest line, README + CHANGELOG `## 0.4.0`)
+The stock village usually shrinks over 30 game days: seed-1 4320 ends 17/20
+alive, 1 house, deaths reported with cause `starved`. A village that grows
+(no starvation, >=3 houses, pop >=25, run-level births) is the next goal; the
+economy measurements carry to wiki [[State of M1]] / [[State of M5]].
+
+## GOAL "Done means"
+- CI: ci.yml runs verify plus goal 3's gates plus goal-4 outcomes 1/2/3/5
+  (`TestVillageWorld`/`TestJobsByNeed`/`TestBadProposals`/
+  `TestVillageAskBudget`) (G4M8 PASS).
+- Release v0.4.0: VERSION 0.4.0, CHANGELOG `## 0.4.0`, local GOOS=linux build
+  prints 0.4.0 — no tag pushed here (a tag is a human act after merge;
+  OpenLoop tags the merge).
+- README covers resources, jobs, the storehouse, building costs,
+  families/births and the new panels (G4M8 PASS).
+
+## Tickets
+All tickets closed: T1 `- [x]` (load-test knobs, 2026-12-20); T2 `- [x]`
+closed this session — its three increments (G4M1 rewrite, G4M2/G4M5
+re-writes, README/CHANGELOG honesty) are landed and their checks pass, per
+TICKETS.md's convention. PLAN carries 0 open `- [ ]` items (the `- [!]`
+M1/M1e/M2b/M5b lines are retired records of the goal change, not work).
+
+## Working tree
+Clean at 816269e before the ticket-close commit 8de2322 (TICKETS.md +
+NOTES.md only); no product source touched this session (verification only).
