@@ -237,6 +237,17 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   4 sessions) is the per-day ledger hand-decode the M1e probes ran repeatedly — a different job from
   the parked serve-waiting (oe-probe covers that; that park holds); `tools/oe-metrics` sits above
   M1, and sessions use oe-probe/`openloop play` instead of hand-rolled curl/sleep.
+- **The `regression [M2 jobs-shift yardstick]` item is deleted as a false-premise duplicate**
+  (2026-12-22, lead review): the loop's "passed at ac22007, fails since d81cfdf" record inverts
+  causation — at ac22007 `checks/G4M2.sh` carried the 2026-12-21 "structurally-empty >5" weakening
+  rewrite that the 2026-12-22 ceiling ruling withdrew; d81cfdf is the M2b restoration that put GOAL
+  outcome 2's comparison back (NOTES ef47357/c15b69d "premise false"), and its red leg
+  (`no day with food/pop > 5 exists …; max food/pop 1.5`, loop-recorded 1m ago) is the recorded
+  GOAL gap until M1's surplus. "Fix it without losing what that change added" is exactly M1's
+  economy rework; the item's check equals blocked M2b's and M2b/M1 are `- [!]` (unedited), so the
+  duplicate is deleted, not merged; no fix item added (an equivalent blocked line exists, and
+  restating blocked M1 as a fix chain is barred). M5b stays the sole unchecked rung (births-leg
+  restoration, red-first script edit, red until M1); DIRECTION Focus names M1 as the one thing.
 
 ## The ladder
 
@@ -280,7 +291,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   + the second storehouse's cap) and fisher+farmer is a smaller share there than on the
   <2-days-of-food days, beside the five landed legs — red until M1's run carries a plentiful
   day; update CHECKS.md's M2 bullet in the same increment (check: sh checks/G4M2.sh)
-- [ ] regression [M2 jobs-shift yardstick]: check `sh checks/G4M2.sh` passed at ac22007 but fails since d81cfdf "M2b: restore checks/G4M2.sh to GOAL outcome 2's plentiful/scarce comparison". Read `git show d81cfdf`, find why that change broke it and fix it without losing what that change added. (check: `sh checks/G4M2.sh`)
 - [ ] M5b Births land on the run — restore `checks/G4M5.sh` to demand the seed-1 4320 run's day
   rows carry `births > 0` and its feed prints a `have a child` line for real (the 2026-12-22
   close never touched the script — §Rulings), beside the visible-lifecycle legs — red until M1's
