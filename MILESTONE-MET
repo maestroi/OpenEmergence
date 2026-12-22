@@ -44,3 +44,12 @@ rc=0
 $ node -e '<item check verbatim: serve --seed 1 --port 8792 + chrome-headless-shell CDP, click vrow-0, read #sel>'
 jobhomefamily:true
 rc=0
+
+[M8] Old goals hold, CI, docs, version (2026-12-22) — check: sh checks/G4M8.sh
+$ sh checks/G4M8.sh
+PASS: ci.yml: goal-3 gates + goal-4 outcome gates 1/2/3/5, no checks/M
+PASS: replay exact on the serve save, tampered save exits 1, save rides buildings/job, map 64x64
+PASS: VERSION 0.4.0 + CHANGELOG ## 0.4.0 + local release build prints 0.4.0 (no tag pushed)
+PASS: README: resources, jobs, storehouse, buildings, births, village panel, villager list
+G4M8.sh: PASS (all checks)
+rc=0
