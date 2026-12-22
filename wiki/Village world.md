@@ -534,3 +534,41 @@ build (throwaway, reverted), not a reachability proof.
   site (the house) while a zero-material plot is open — decoupling the errand's
   material target from the current `BuildKind` — or a GOAL amendment. Tree left
   at baseline (verify: OK); M1e stays open.
+
+## M1e's decoupling rework measured (2026-12-22, second M1e session)
+
+- **verified** (our build, committed e06c719): the errand decoupling — the
+  material errands stock `errandTarget` (the house chain's cost, 10 wood /
+  4 stone; the storehouse's cost in the capacity phase) regardless of the
+  open site, and the proactive stockpile runs ahead of site needs
+  (`siteIdleForErrand`: no site open, or the open site's materials delivered —
+  the build phase). The stone errand no longer starves behind a zero-material
+  farm_plot BuildKind (the fourth variant's dead routing). Measured on the
+  seed-1 4320-tick stub run: survivors 16→17 (Oskar saved), G4M1 still red
+  (3 starved days 7/8/20, house 1, pop 20, births 0).
+- **verified** (our build): the errand's quarry work spreads — 154 quarry
+  events gave 7 stones (22 ticks a stone against the 6-tick rule). The
+  walk-home errand re-targets NearestRock from the storehouse each replan,
+  and the need-ask at hunger 70 pulls the hand off mid-errand: the plan's
+  steps 5-6 never execute (a stay-on-tile errand [walk, quarry×5] is
+  byte-identical to the old [walk, quarry×3, home, deposit] — same state
+  hash a8029c0ea6b8ce20). The stub cannot see rockWork; convergence needs an
+  engine/view lever, not a stub one.
+- **ruled out** (measured, reverted): the hungry storehouse walk at hunger 70
+  (soup-kitchen drain — food 20→0 by day 4, house 0, 17 survivors) and at
+  hunger 85 (3 starved, house 0 — the walk kills the walker en route). The
+  day-1 errand gate (14 survivors, 5 starved — early errands pull hands off
+  the day 0-2 food establishment). The food buffer 12→8 (no-op — the stock
+  never sits in [8,12) at errand time; identical hash). The hunger-headroom
+  errand gate <45 (15 survivors, 5 starved). The farmer residue (jobForNeed
+  case 2 → farmer: 13 survivors, 7 starved — every hand forages).
+- **theory** (derivation from GOAL's numbers, not a measurement): pop 25
+  needs ~5 births; births need storehouse food+fish ≥ 2×pop and house beds.
+  The food supply caps at berries 80/day + field 16/day + 3 plots × 8 = 120/day
+  — exactly pop-25 demand with zero margin, and realistically ~100 after the
+  measured 18% empty-bush waste (engine-side). Pop 25 is out of reach within
+  the stub boundary; it needs an engine/view lever (more build tiles in the
+  view — the plot tile while the house is the phase — or the phase order's
+  plot cap lifted; GOAL caps no building) or an engine-side berry-efficiency
+  fix. The house1 chain (day 19) + the house take-ride food crash then block
+  the plot's wood errand — the chain needs the food lever first.
