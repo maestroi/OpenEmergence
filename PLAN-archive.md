@@ -243,3 +243,12 @@
 - [x] M5b Births land — the seed-1 4320 run's day rows carry `births > 0` and its feed prints
   a `have a child` line; `checks/G4M5.sh` is restored to the births leg beside the visible
   lifecycle (rides M1e's storehouse ≥2 food/villager and the house beds) (check: sh checks/G4M5.sh)
+
+## The ladder
+
+- [x] tool: `tools/oe-metrics METRICS.json` prints the per-day ledger the M1e probes
+  hand-jq'd 27 times in 4 sessions — per day: stock food/wood/stone/fish, births, deaths
+  with causes, the jobs map, houses; plus the run totals and a supply-vs-demand row at
+  hunger +1/tick / EatRelief 30 — the M1 ledger rework probes the same document every
+  run; usage in TOOLS.md; it exits non-zero on a missing/malformed file
+  (check: go build -o /tmp/opencode/oe-g4t ./cmd/openemergence && /tmp/opencode/oe-g4t run --seed 1 --ticks 1440 --metrics /tmp/opencode/oe-m-t.json >/dev/null 2>&1 && tools/oe-metrics /tmp/opencode/oe-m-t.json | grep -q "food" && tools/oe-metrics /tmp/opencode/oe-m-t.json | grep -q "births" && ! tools/oe-metrics /tmp/opencode/oe-m-t-missing.json)
