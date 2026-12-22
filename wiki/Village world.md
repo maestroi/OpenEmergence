@@ -467,3 +467,52 @@ seed-1 stock world on the committed take-gate tree (`state:
   materials, so a small site's take hauls the pantry out (measured: food 20→0
   day 1); pinned by `TestTakeGateRefusesFoodRide` (red on the old code).
   Behavior byte-identical on the stock run; verify: OK on the changed tree.
+
+## M1e's farm-plot lever, measured dead (2026-12-22, M1e session)
+
+The item's named lever — the farm plot (GOAL L38, +8 field tiles a plot, the
+one food source the field logic tends without pulling a hand off the bushes) —
+was tried three ways on the seed-1 stock world; each measure is a probe of our
+build (throwaway, reverted), not a reachability proof.
+
+- **ruled out** (measured, reverted): plot-first via the take. The phase order
+  puts the plot behind house1; opening it first (engine phase `plots < 1 &&
+  plotReady` before the house-waiting case) lets the plot take its 4 wood from
+  the stock's 10 on day 0. Two drains follow: (1) the engine's take rides the
+  pantry — the plot's 4-wood take fills the free hold with 6 food, and parallel
+  takes (MaxAsksPerTick 3) over-haul (3 takes carry the stock's 10 wood for a
+  4-wood site); (2) once the materials are delivered the site still stands open
+  (`WoodNeed` 0, not `Done`), so the take keeps riding food while the village
+  builds — **17 villagers mass-routine-eat the storehouse at tick 141** (the
+  open site keeps them home, carry 0, hunger > 70, beside the storehouse), food
+  20→0 on day 0, and the village starves before the plot's crops (ripe day 2)
+  land: 3–5 deaths day 1–6, survivors 15–17.
+- The take's food ride is fixable in the engine (haul only what the sites have
+  yet to receive — cap materials by the village-wide carried totals, gate the
+  food ride on `len(openSites) == 0`); the no-ride take stopped the over-haul
+  and the ride (wood 10→6, one 4-wood take, food intact day 0–1). **But** the
+  day-0 plot still idles the foragers into the mass-eat, and a day-gate
+  (`w.tick >= 2*DayTicks`, plot opens day 2) keeps days 0–1 baseline (food 20,
+  no deaths day 0–1) — then the plot site opens day 2 and **is never built**
+  (`Work` 0 at day 29).
+- **ruled out** (measured, reverted): the hunger↔build chicken-and-egg. The
+  open plot site blocks the stone errand (`OpenSites == 0` gate), so stone
+  stays 0 and no house follows; and the plot needs a fed builder — the walk-to-
+  ready-site gate is `Hunger < 70` and the build gate `Hunger < 90`, so a
+  food-bound village (hunger 70+ by the site's turn) never sends a hand. The
+  engine's build rule has **no** hunger condition (engine.go:1056-1086), so the
+  gate is the stub's; loosening the walk to `Hunger < 90` is the measured
+  careless-model collapse (the 16-tile field errand, 7 survivors — wiki
+  [[Careless model starvation]]). The village is too hungry to build the plot
+  that would feed it, and the plot cannot feed it until it is built.
+- **verified** (our build, this session): the village sits at the Malthusian
+  break-even — demand ≈96 food/day (20 × 144 ticks ÷ EatRelief 30) against
+  berries 80/day (20 × 1/36) + field ≈16/day = 96. The stock never exceeds 27
+  (the birth gate needs 2×pop = 40). Every plot variant lands 15–17 survivors,
+  the baseline 16; no GOAL lever (fish — shore 17 tiles, geographically dead;
+  plots — hunger↔build; storehouses — capacity, not supply) lifts the village
+  off break-even in this engine. **This is a measurement of our build, not a
+  reachability ruling** (the 2026-12-21 ceiling ruling stays withdrawn); the
+  exit a later session should test is a stub that builds the plot with a
+  short-walk hunger guard the collapse measurement did not cover, or a GOAL
+  amendment. Tree left at baseline d10501d (verify: OK); M1e stays open.
