@@ -301,7 +301,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [!] M1 (re-filed) The village sustains itself for 30 game days on the stub — the MVP,
+- [x] M1 (re-filed) The village sustains itself for 30 game days on the stub — the MVP,
   completing ACCEPTANCE M1 / GOAL outcome 1. The `- [!]` M1/M1e lines below stay as records:
   the river-geography chain they name (storehouse #2 → errand funding → hut → banked fish)
   measured no-entry (chain-entry experiment fired (b): surv 13, wood 0 all run, fish 0, #2's
