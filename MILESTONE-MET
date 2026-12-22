@@ -23,3 +23,13 @@ rc=0 (2026-12-21, a9772d7): the served seed-1 DOM carries no ">V<number><" — a
 M6 Bad proposals refused
 sh checks/G4M6.sh
 rc=0 (2026-12-21, tree 991b5ce+CHECKS bullet): `PASS: cmd unit gate: TestBadProposals`, `PASS: proposal targets read from the live map: {"water":[45,1],"tree":[20,4],"far":[0,0],"g1":[17,16],"g2":[24,28],"g3":[30,40]}`, `PASS: 17 refusals in the feed, tick 0 -> 2, sites []`, `G4M6.sh: PASS (all checks)` (.git/openloop-evidence/G4M6.txt). TestBadProposals (cmd, httptest fake — never a real model) cycles eight scenarios against the stock seed-1 world: water/tree/>12-tiles/no-materials refusals carry the engine's reasons on the feed with the model mark, the huts open exactly 2 sites, the cap refusal fires, no building ever stands on a bad tile, and 520 feed events land in the 200 ticks after the refusals (the world keeps running). Seen red: pre-M6 gate `TestBadProposals did not report PASS`; the test itself red twice on its tile choice (rock overlay, then storehouse-footprint overlap); negative control — engine proposeReason stubbed "" (reverted): `tick 1: 20 sites open at once, past the cap 2` rc 1. ./verify.sh → verify: OK (cmd 262.7s).
+
+M7 — choices and cost visible (2026-12-22)
+
+$ sh checks/G4M7.sh -> rc 0
+PASS: cmd unit gate: TestVillageAskBudget
+PASS: ask budget: 112.5 per game day <= 10 x population
+PASS: selected panel: job fisher + 'sleeps outside' + family Ana; feed: proposal with reason
+G4M7.sh: PASS (all checks)
+
+$ ./verify.sh -> rc 0, "verify: OK"

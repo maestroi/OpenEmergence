@@ -34,3 +34,4 @@
 - [[Village panel]] — goal-4 M3a, #village-panel renderVillage, stock/births/deaths/sites lines, g4-m3a.json fixture, mapshot proof
 - [[Villager list]] — goal-4 M4/M5, #villager-list rows (name/job/action/needBar bars), vrow-<id> click-select, phone #tabs Villagers tab, g4-m4/g4-m5.json fixtures, child `child` marker, oe-mapshot created-element ids
 - [[Bad proposals]] — goal-4 M6, GOAL outcome 3, propose `<kind>,<x>,<y>`, refusal order cap→footprint→distance→materials, rock/stump overlays + storehouse footprint not in tile values, SiteCap 2, TestBadProposals, G4M6.sh
+- [[M7 choices and cost]] — goal-4 M7, GOAL outcome 5, asks 112.5/day ≤ 10×pop, TestVillageAskBudget, renderSel job/home/sleeps outside/family, g4-m7.json fixture, G4M7.sh closed

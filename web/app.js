@@ -258,6 +258,15 @@ function renderSel(s) {
   if (step) identity.appendChild(element('span', 'Plan step ' + (v.plan.current+1) + ' · ' +
     describe(step.action,step.target,s,v), 'action'));
   identity.appendChild(element('span', 'Food · carry ' + v.carry, 'action'));
+  // goal-4 M7 (PLAN contract): the selected panel shows the chosen job, the
+  // home — `sleeps outside` while home is null — and the family names.
+  identity.appendChild(element('span', 'Job · ' + (v.job || 'none'), 'action'));
+  const home = v.home == null ? 'sleeps outside'
+    : 'home · ' + ((s.buildings || [])[v.home]?.kind || ('#' + v.home));
+  identity.appendChild(element('span', home, 'action'));
+  if (v.family?.length) {
+    identity.appendChild(element('span', 'Family · ' + v.family.join(', '), 'action'));
+  }
   title.appendChild(identity);
   const nodes = [title];
   for (const label of ['Fullness','Energy','Health']) {
