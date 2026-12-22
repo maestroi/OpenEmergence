@@ -301,7 +301,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [ ] (T2) The village-survives yardstick matches the new goal — rewrite `checks/G4M1.sh` to TICKETS
+- [x] (T2) The village-survives yardstick matches the new goal — rewrite `checks/G4M1.sh` to TICKETS
   T2's outcome 1: the seed-1 4320 run runs to the end, ≥15 of 20 villagers alive, ≥1 house built,
   starvation deaths allowed and reported with their cause, the metrics day-row columns unchanged
   (population/births/deaths/stock/buildings/jobs), the `TestVillageWorld` gate stays; today's tree
