@@ -705,3 +705,46 @@ independent of the food ledger, so no food lever alone reaches pop ≥25.
   rule out pop 25 (fish throughput uncapped, plots repeatable); the stub's routing
   does. The exit is the lead's item-vs-check judgment (HINTS E2: escalate), not a
   session's ruling.
+## M1e's ledger is food-bound by construction; the plot lever is net-negative (2026-12-22, eighth session)
+
+- **verified** (our build, throwaway probes on a /tmp copy with engine
+  conservation counters, tree untouched at ea64527 `state: a8029c0ea6b8ce20`,
+  17 survivors): the seed-1 food ledger balances at break-even, not surplus.
+  Over 30 days: production ≈80/day (berries ≈64 + crops ≈13.5 + fish ≈2.5),
+  eaten ≈79/day, demand ≈96/day at pop 20 (hunger +1/tick, EatRelief 30 →
+  4.8 meals/villager/day). Stock creeps 20→27 then crashes to 0-6 once house1
+  lands (the build phase pulls hands off the bushes; the stone errand is
+  food-buffer-gated at `stockFoodAt` 12 and dies with the stock). Conservation
+  closes exactly (leak 0 every day) — the deficit is structural, not a leak.
+- **verified** (our build, new this session): the farm-plot lever is
+  **net-negative**, killing its premise in this stub. Adding 16 field tiles
+  (simulating two finished plots, 32 tiles total) leaves crops at ≈13.5/day
+  (the harvest ceiling is fixed by farmer visit frequency, not tile count)
+  while berries fall ≈64→≈60/day (the extra tending pulls hands off the
+  bushes) — survivors 16 vs the 17 baseline, stock 0-23 vs 20-27. More tiles
+  do not raise the harvest ceiling; they only divert foraging hands. This
+  extends the §seventh-session "field runs near its ceiling (~17/day vs 16
+  theoretical)": the ceiling is tending throughput, and plots cannot lift it.
+- **verified** (our build): spawn hunger is 20 (sim.go:568) — the early window
+  is calm, not a hunger crisis, so spawn is not the lever. Nearest water to
+  the field (31,31) is 20 tiles (the river is south, y 44-62); fishing is
+  geographically dead on seed-1 (the §fifth-session shore-commute, re-confirmed).
+- **ruled out** (our build, measured): the item's three named levers are each
+  insufficient — berry walk-targeting is ledger-neutral (§sixth session: the
+  440 empty gathers are adjacent empty-bush probes whose waste is ask-time,
+  not berries; `gatherableFor` already targets berry bushes), farm plots are
+  net-negative (above), and the `metToday` meeting rule is gated above the
+  subsistence line (`Food+Fish > 2×alive`) that the capped ledger never opens
+  (§sixth session: ungated it regresses 17→15). The four check legs are one
+  closed loop (ledger → birth gate → meetings → births) and no GOAL-permitted
+  lever lifts `max(Food+Fish)` above ≈29 (< the 40 birth gate) with survivors
+  ≥20. G4M1 stays red. **This is a measurement of this build, not a
+  reachability proof**: GOAL's own numbers do not rule out pop 25 (fish
+  throughput uncapped, plots repeatable — GOAL caps neither), so this is not a
+  premise-false ruling; the limit is this build's seed-1 geography (water 20
+  tiles) and break-even economy (berries 80 cap + field 16 ceiling vs 96
+  demand). Lifting the ledger to pop 25 needs an engine/economy rework —
+  village-and-river geography that makes fish reachable, or equilibrium
+  constants above goal-1's — which deviates from GOAL's "berries and crops
+  work as in goal 1" and needs the lead's item-vs-check judgment (HINTS E2
+  escalation), not a session's stub edit.
