@@ -247,28 +247,25 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   run; usage in TOOLS.md; it exits non-zero on a missing/malformed file
   (check: go build -o /tmp/opencode/oe-g4t ./cmd/openemergence && /tmp/opencode/oe-g4t run --seed 1 --ticks 1440 --metrics /tmp/opencode/oe-m-t.json >/dev/null 2>&1 && tools/oe-metrics /tmp/opencode/oe-m-t.json | grep -q "food" && tools/oe-metrics /tmp/opencode/oe-m-t.json | grep -q "births" && ! tools/oe-metrics /tmp/opencode/oe-m-t-missing.json)
 - [ ] M1 The village sustains itself for 30 game days on the stub — the MVP, completing
-  ACCEPTANCE M1 / GOAL outcome 1 at its own numbers: the seed-1 4320-tick run ends nobody
-  starved, ≥3 houses, pop ≥25 from 20. The blocked M1e's three levers are measured
-  insufficient (wiki [[Village world]] §seventh/eighth session); this item takes the exit they
-  leave — the eighth session's "village-and-river geography that makes fish reachable": the
-  ledger breaks even on berries (80/day cap) + field (≈16 ceiling) vs ≈96/day demand while
-  GOAL's one uncapped food source is fish (L26: 6 ticks/1 fish, 4 within 5 tiles of a hut —
-  GOAL caps neither fishers, fish tiles nor huts) and the river sits 20 tiles south (y 44-62).
-  Rework the stub's village geography so fish banks: an early second storehouse near the river
-  (L36: 15 wood/6 stone, +100 cap — the withdrawn ruling's own reachability way), a fishing hut
-  within 5 tiles of fishable grass and ≤12 of it (L37: 8 wood), fisher and house placement
-  shore-side so the 16-tile commute dies (L35: beds go to sleep-outside villagers, families
-  first), catch deposited to the adjacent shore storehouse (L29) so `Food+Fish` passes the 40
-  birth gate (village.go:449) and the closed loop (ledger → birth gate → meetings → births)
-  opens from the banked side. Not the measured-dead routings (fisher commute/bank-walk/
-  hungry-fisher, shore-locked fisher, eat-order, plot bootstrap ×3, pantry errand,
-  dedicated-farmer cycle, day-1 errand, farmer residue, ungated sustain, berry retarget — wiki
-  [[Village world]] + HINTS §(5)); no constants above goal-1's (GOAL L27 pins berries/crops;
-  the goal-1/3 checks pin the economy). The stock world's start (20 villagers, one storehouse
+  ACCEPTANCE M1 / GOAL outcome 1: rework `internal/sim`'s village economy as a whole
+  (`internal/sim/village.go` + `internal/sim/engine.go` — world geography, job/stub routings,
+  sustain and birth gates together) so the food ledger balances at GOAL's own numbers and the
+  seed-1 4320-tick stub run ends nobody starved, ≥3 houses, pop ≥25 from 20. This area already
+  took eight M1e sessions and three failed attempts (NOTES 2026-12-22, wiki [[Village world]]
+  §fifth–eighth session; the latest attempt patch touched village.go/engine.go and G4M1 is
+  still red): every single-lever exit is measured insufficient, so this is one whole-economy
+  rework, not its pieces — the ledger must close on berries (80/day cap) + field (≈16 ceiling)
+  plus GOAL's one uncapped source, fish (L26: no cap on fishers, fish tiles or huts), with the
+  river-side geography (early second storehouse L36, fishing hut L37, shore-side fisher/house
+  L35, deposit to the adjacent shore storehouse L29) banking fish past the 40 birth gate
+  (village.go) so the ledger → birth gate → meetings → births loop opens from the banked side.
+  Constants stay at goal-1's (GOAL L27), the stock world's start (20 villagers, one storehouse
   20 food + 10 wood, no houses) and every landed floor stay — `./verify.sh` green
   (TestSustained*, TestHouseFinishesByDay20InStockRun, TestHousematesMeetAtNight,
-  TestVillageWorld) — and the meeting rule's gate opens with the banked stock (sixth session:
-  it unlocks exactly at food > 2×pop) (check: sh checks/G4M1.sh)
+  TestVillageWorld) — and no measured-dead routing is repeated (fisher commute/bank-walk/
+  hungry-fisher, shore-locked fisher, eat-order, plot bootstrap ×3, pantry errand,
+  dedicated-farmer cycle, day-1 errand, farmer residue, ungated sustain, berry retarget — wiki
+  [[Village world]] + HINTS §(5)) (check: sh checks/G4M1.sh)
 - [ ] M2b The need rule's plentiful class, proven on the run — restore `checks/G4M2.sh` to GOAL
   outcome 2's own comparison for real (the 2026-12-22 close never touched the script —
   §Rulings): add the leg that a day with `food/pop > 5` exists (reachable only with M1's surplus
