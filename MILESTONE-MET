@@ -53,3 +53,10 @@ PASS: VERSION 0.4.0 + CHANGELOG ## 0.4.0 + local release build prints 0.4.0 (no 
 PASS: README: resources, jobs, storehouse, buildings, births, village panel, villager list
 G4M8.sh: PASS (all checks)
 rc=0
+
+[fix] donegate de-dup (2026-12-22, f3aa01c) — check: sh checks/donegate.sh && ! grep -qE "checks/M[0-9]" checks/donegate.sh
+$ sh checks/donegate.sh && ! grep -qE "checks/M[0-9]" checks/donegate.sh
+PASS: M1–M8 syntax ladder
+PASS: ci.yml: YAML + push/pull_request/setup-go/verify.sh, no checks/M
+donegate.sh: PASS (all checks)
+rc=0
