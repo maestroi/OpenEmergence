@@ -76,7 +76,12 @@
   green after; /tmp git-init copy with a goal-2 yardstick deleted → `FAIL:
   checks/M8.sh missing` rc 1; all three `TestDonegate*` pass). The item's
   check: `sh checks/donegate.sh && ! grep -qE "checks/M[0-9]" checks/donegate.sh`
-  → rc 0 on this tree.
+  → rc 0 on this tree. The test/docs alignment follow-up (ef1d08c, comment-only)
+  restated `donegate_test.go`'s `TestDonegateYardstickRunsTheWholeDoneGate`
+  comment and skip message as the reduced gate (the CHECKS.md bullet and this
+  article were already aligned in f3aa01c); the headlessChrome skip stays —
+  `TestDonegateTestSkipsWithoutHeadlessChrome` pins it. **verified** (our
+  build: the item check PASSes, 0.06s).
 - Goal-3 yardsticks (2026-12-19, PLAN `[checks]` item): `checks/G3M1.sh`…
   `G3M8.sh`, one per goal-3 ACCEPTANCE milestone; reports
   `.git/openloop-evidence/G3M<m>.txt`, artifacts /tmp/opencode, serve jobs via
