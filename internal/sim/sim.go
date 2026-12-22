@@ -8,6 +8,7 @@ import (
 	"hash/fnv"
 	"math"
 	"math/rand"
+	"sort"
 )
 
 const (
@@ -50,6 +51,22 @@ const (
 	CropRipeTicks   = 288 // a planted field tile ripens in 288 ticks dry (144
 	// while it rains: crops grow twice as fast, L9/L25)
 	HarvestFood = 2 // a ripe tile gives 2 food when harvested (L25)
+	// Goal-4 M1b (GOAL.md "Resources"): the gather work cycles. One work tick
+	// is one decided action (chop/quarry/fish); the resource pays when its
+	// cycle completes.
+	ChopWork         = 4   // 4 ticks of chopping give 2 wood
+	ChopWood         = 2   // wood per completed chop cycle
+	StumpRegrowDays  = 2   // a stump grows back into a tree after 2 game days
+	QuarryWork       = 6   // 6 ticks of quarrying give 1 stone
+	RockStonePerTile = 10  // a rock tile holds 10 stone, then becomes grass
+	FishWork         = 6   // 6 ticks of fishing give 1 fish
+	FishWorkHut      = 4   // 4 ticks within 5 tiles of a fishing hut
+	FishingHutRange  = 5   // "within 5 tiles": Chebyshev distance to the hut footprint
+	StorehouseCap    = 100 // one storehouse holds 100 items — the village capacity
+	RockOutcropMin   = 2   // the terrain carries 2–4 rock outcrops…
+	RockOutcropMax   = 4
+	RockBlobMin      = 6 // …of 6–20 rock tiles (GOAL "Stone")
+	RockBlobMax      = 20
 )
 
 // The farm field: FieldSize x FieldSize = 16 tiles (GOAL.md L25) at a fixed
@@ -88,6 +105,64 @@ type VillagerView struct {
 	// AdjacentVillager is the ID of an orthogonally adjacent villager, -1
 	// when there is none.
 	AdjacentVillager int
+	// IsChild marks a child (goal-4 M1d, GOAL "Families and births"): it eats
+	// and sleeps, never works.
+	IsChild bool
+	// Goal-4 M1b (GOAL.md "Resources"/"Storehouse"): the village work the
+	// stub and the model can see — what the villager carries beside food
+	// (wood, stone, fish), the resources next to it (a chopable tree, a rock
+	// tile, the shore, a finished storehouse) and the nearest tile each can
+	// be acted from (-1,-1 when none is reachable).
+	CarryWood          int
+	CarryStone         int
+	CarryFish          int
+	AdjacentTree       bool
+	AdjacentRock       bool
+	NearWater          bool
+	AdjacentStorehouse bool
+	NearestWaterX      int
+	NearestWaterY      int
+	NearestTreeX       int
+	NearestTreeY       int
+	NearestStorehouseX int
+	NearestStorehouseY int
+	// Goal-4 M1c (GOAL "Buildings"): the village's construction work — the
+	// open sites (count, the nearest one's walkable tile and what it still
+	// needs), who sleeps outside, the building the village most needs and
+	// the first tile it may open one on ("" / -1 when nothing may), and the
+	// storehouse stock the proposals gate on.
+	OpenSites     int
+	SiteAdjacent  bool
+	SiteReady     bool
+	SiteNeedWood  int
+	SiteNeedStone int
+	SiteX, SiteY  int
+	// SiteKind is the nearest open site's building kind ("" when no site) —
+	// M1e: the take case hauls for the house's small second material trip
+	// (its 4 stone) even though the need does not fill the hold, while the
+	// plot's 4-wood trip (a food ride) is left to the chop errands.
+	SiteKind        string
+	SleepingOutside int
+	// Villagers is the living population (Goal-4 M1c): the labor pool the stub
+	// weighs its construction errands against — a village only stocks building
+	// materials while it has hands to spare for the foragers (GOAL: the village
+	// eats before it builds).
+	Villagers      int
+	BuildKind      string
+	BuildX, BuildY int
+	VillageFood    int
+	VillageWood    int
+	VillageStone   int
+	// VillageFish is the storehouse's fish column (M1 economy rework, GOAL
+	// "Fish": a fish eases hunger like a berry — the storehouse's food is
+	// food+fish, and the need bands weigh the food the village holds).
+	VillageFish  int
+	NearestRockX int
+	NearestRockY int
+	// Goal-4 M1c (GOAL "Buildings"): the game day (tick / DayTicks). The stub
+	// paces its material stocking with it — the first game days are the food
+	// panic, and the village eats before it builds (GOAL: self-preservation).
+	Day int
 	// M7 (GOAL.md L28): what the model's user message needs beyond the
 	// action view — the personality line, the game clock, nearby terrain and
 	// the villager's recent decisions.
@@ -115,11 +190,23 @@ type VillagerView struct {
 	// memories stay empty, so every adjacent empty bush stays visible.
 	AdjacentEmptyBush bool
 	EmptyBushes       [][2]int
+	// Goal-4 M1d-pre (GOAL "Jobs"): the villager's current job ("none" until
+	// one is named) — what the stub routes its work by and the model's user
+	// message carries (M2).
+	Job string
+	// Goal-4 M2 (GOAL "Jobs"/"What the model is told"): how many living
+	// villagers hold each job — the village state the model's user message
+	// carries (stock, sites and their needs, population, sleeping outside,
+	// job counts).
+	Jobs map[string]int
 }
 
 // Decision is what a Brain answers. Source names where the decision came
-// from (stub/model/fallback — PLAN save contract: decisions[].source).
-type Decision struct{ Action, Target, Say, Reason, Source string }
+// from (stub/model/fallback — PLAN save contract: decisions[].source). Job
+// names the job the decision works by (GOAL "Jobs": woodcutter, quarrier,
+// fisher, farmer, builder, hauler, none) — the engine routes it onto the
+// villager ("" leaves the job unchanged).
+type Decision struct{ Action, Target, Say, Reason, Source, Job string }
 
 // Brain decides at events only; sim never calls it every tick.
 type Brain interface {
@@ -171,15 +258,28 @@ type RecentDecision struct {
 }
 
 type Villager struct {
-	ID           int
-	Name         string
-	Personality  string
-	X, Y         int
-	Hunger       int
-	Energy       int
-	Health       int
-	Carry        int
+	ID          int
+	Name        string
+	Personality string
+	X, Y        int
+	Hunger      int
+	Energy      int
+	Health      int
+	Carry       int // food carried (berries, crops, fish are food items)
+	// Goal-4 M1b (GOAL "Resources"): a villager carries up to 10 items of any
+	// kind — Carry (food), CarryWood and CarryStone are the rest; fish count
+	// as food. The three together never pass CarryCap.
+	CarryWood    int
+	CarryStone   int
+	CarryFish    int
+	Home         int    // goal-4 M1c: the building index of the villager's bed, -1 when it sleeps outside
+	IsChild      bool   // goal-4 M1d (GOAL "Families and births"): a child eats, never works, and becomes an adult after 4 game days
+	bornTick     int    // goal-4 M1d: the tick the child was born (0 for an adult)
+	fishWork     int    // fish ticks banked toward the next fish (per villager)
+	workKind     string // M1e (GOAL "Fish"/"Resources"/"Buildings"): the multi-tick work this villager is mid-way through ("fish", "chop", "quarry", "build") — the work advances a tick at a time while the villager stays at it, without spending an ask per work tick
+	workTile     int    // the tile the work targets (tree/rock index, site index; -1 for fish)
 	Action       string
+	Job          string // goal-4 jobs (GOAL "Jobs"): "none" until a job is named (M2)
 	Dead         bool
 	Sleeping     bool
 	path         [][2]int
@@ -225,10 +325,11 @@ type Event struct {
 	Source   string
 }
 
-// ActionNames are the nine actions a villager can take (GOAL.md goal-2
-// "Relationships" adds `give` to goal 1's eight). The metrics report counts
-// every one of them each day, zero included.
-var ActionNames = []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give"}
+// ActionNames are the actions a villager can take (GOAL.md goal-2
+// "Relationships" adds `give`; goal-4 M1b adds the village resources —
+// chop, quarry, fish — and the storehouse's deposit/take). The metrics report
+// counts every one of them each day, zero included.
+var ActionNames = []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give", "chop", "quarry", "fish", "deposit", "take", "propose", "deliver", "build"}
 
 // DayStat is one game day of the metrics report (GOAL.md L16): the
 // population and the food stored (berries on the map's bushes) at the day's
@@ -238,53 +339,98 @@ type DayStat struct {
 	Population int
 	Food       int
 	Actions    map[string]int
+	// Buildings counts the village's finished buildings per kind and its
+	// open sites at the day's end (goal-4 M1c, PLAN metrics contract).
+	Buildings map[string]int
+	// Births counts the children born in the game day (goal-4 M1d, GOAL
+	// "Families and births": the metrics row carries them).
+	Births int
+	// Stock is the storehouse stock at the day's end (goal-4 M1d-pre, GOAL
+	// outcome 1 / PLAN metrics contract: `stock:{food,wood,stone,fish}` — the
+	// storehouse, not the map's berries; the birth threshold's source).
+	Stock Village
+	// Deaths lists the villagers that died in the game day with their cause
+	// (GOAL outcome 1: "deaths with their cause").
+	Deaths []Death
+	// Jobs counts the living villagers holding each job at the day's end
+	// (GOAL outcome 1: "how many villagers hold each job"; every job name in
+	// ActionJobs, so a row never omits a job).
+	Jobs map[string]int
 }
 
 type World struct {
-	seed          int64
-	tick          int
-	tiles         []int
-	river         []riverRow   // the river's band rows, edge to opposite edge
-	riverVertical bool         // true: rows span x; false: columns span y
-	fordAt        map[int]bool // ford tiles (grass across the river)
-	bushAt        map[int]int  // tile index -> bush index
-	villagers     []Villager
-	bushes        []Bush
-	field         []FieldTile // the farm field tiles (GOAL.md L25): FieldSize² at scale 1, scaled by T1's --resource-scale
-	fieldSize     int         // T1: field side in tiles (4 at scale 1)
-	regrowEvery   int         // T1: berries regrow into every bush this often (36 at scale 1)
-	bushCap       int         // T1: berries a bush holds (5 at scale 1)
-	resScale      float64     // T1: the --resource-scale F this world was built with (1 = stock)
-	rainUntil     int         // last tick on which it rains; 0 = never/dry
-	rng           *rand.Rand
-	brain         Brain
-	feed          []Event
-	deaths        []Death        // M5 (GOAL outcome 6): every villager that died, in order
-	decisions     []SaveDecision // every decision with its tick (GOAL.md L32)
-	decisionBase  int            // M7: ticks <= this are not in the log (autosave windowing)
-	planLog       []SavePlan     // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
-	godLog        []SaveGod      // every god action with its tick (GOAL.md L32)
-	hashes        []uint64       // StateHash after each tick (M6 replay diffs)
-	states        []uint64       // the raw StateHash per tick (M6: a windowed replay re-pins every tick's digest, not just the last)
-	dayStats      []DayStat      // completed game days, in order
-	dayActions    map[string]int // actions decided in the current day
-	relations     [][]int        // M4b: relations[i][j] is i's one-sided score of j, −100..100 from 0
-	sourceCounts  map[string]int // M5: recorded decisions by source (GOAL outcome 5's metrics)
-	daySources    map[string]int // M2a: recorded decisions by source in the current day
-	lastDaySrc    map[string]int // M2a: the last completed game day's sources (the model panel's shares)
-	dayRoutines   int            // M2a: routine actions in the current day
-	lastDayRouts  int            // M2a: routine actions in the last completed game day
-	classCounts   map[string]int // M1a: run totals of the four action classes (GOAL outcome 2)
-	askCounts     map[string]int // M1a: asks by kind (GOAL outcome 1)
-	lastAsk       []int          // M1b-2: tick of each villager's last model ask (the 6-tick spacing)
-	metToday      [][]bool       // M1b-2: met[i][j] — i came next to j today (the meeting rule)
-	memoryOff     bool           // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
+	seed           int64
+	tick           int
+	tiles          []int
+	river          []riverRow   // the river's band rows, edge to opposite edge
+	riverVertical  bool         // true: rows span x; false: columns span y
+	fordAt         map[int]bool // ford tiles (grass across the river)
+	bushAt         map[int]int  // tile index -> bush index
+	villagers      []Villager
+	bushes         []Bush
+	field          []FieldTile // the farm field tiles (GOAL.md L25): FieldSize² at scale 1, scaled by T1's --resource-scale
+	fieldSize      int         // T1: field side in tiles (4 at scale 1)
+	regrowEvery    int         // T1: berries regrow into every bush this often (36 at scale 1)
+	bushCap        int         // T1: berries a bush holds (5 at scale 1)
+	resScale       float64     // T1: the --resource-scale F this world was built with (1 = stock)
+	rainUntil      int         // last tick on which it rains; 0 = never/dry
+	rng            *rand.Rand
+	brain          Brain
+	feed           []Event
+	deaths         []Death        // M5 (GOAL outcome 6): every villager that died, in order
+	decisions      []SaveDecision // every decision with its tick (GOAL.md L32)
+	decisionBase   int            // M7: ticks <= this are not in the log (autosave windowing)
+	planLog        []SavePlan     // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
+	godLog         []SaveGod      // every god action with its tick (GOAL.md L32)
+	hashes         []uint64       // StateHash after each tick (M6 replay diffs)
+	states         []uint64       // the raw StateHash per tick (M6: a windowed replay re-pins every tick's digest, not just the last)
+	dayStats       []DayStat      // completed game days, in order
+	dayActions     map[string]int // actions decided in the current day
+	relations      [][]int        // M4b: relations[i][j] is i's one-sided score of j, −100..100 from 0
+	sourceCounts   map[string]int // M5: recorded decisions by source (GOAL outcome 5's metrics)
+	daySources     map[string]int // M2a: recorded decisions by source in the current day
+	lastDaySrc     map[string]int // M2a: the last completed game day's sources (the model panel's shares)
+	dayRoutines    int            // M2a: routine actions in the current day
+	lastDayRouts   int            // M2a: routine actions in the last completed game day
+	classCounts    map[string]int // M1a: run totals of the four action classes (GOAL outcome 2)
+	askCounts      map[string]int // M1a: asks by kind (GOAL outcome 1)
+	lastAsk        []int          // M1b-2: tick of each villager's last model ask (the 6-tick spacing)
+	metToday       [][]bool       // M1b-2: met[i][j] — i came next to j today (the meeting rule)
+	memoryOff      bool           // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
+	village        Village        // goal-4: the storehouse stock (GOAL "Storehouse")
+	buildings      []Building     // goal-4: the village's buildings (GOAL "Buildings")
+	births         int            // goal-4 M1d: children born so far (GOAL "Families and births")
+	birthDay       int            // goal-4 M1d: children born in the current game day (the metrics row)
+	birthCooldown  map[int]int    // goal-4 M1d: building index -> tick of its last birth (once every 3 game days per house)
+	proposeRefusal string         // goal-4 M1c: why the last propose was refused (feed)
+	// goal-4 M1c: the kind of building that finished on the action just
+	// applied, so applyDecision can carry the decision's own feed line as
+	// "<kind> finished" (GOAL: the feed shows the house rise) — one event,
+	// one counted action, no parity break. Transient — never saved, hashed.
+	finishKind string
+	// Goal-4 M1b (GOAL "Resources"): rock outcrops (tile -> stone held, 10
+	// each, the tile is grass under the rock), stumps (tile -> tick it grows
+	// back into a tree) and the work in flight (chop ticks per tree, quarry
+	// ticks per rock tile).
+	rockAt   map[int]int
+	rockRng  *rand.Rand // the outcrops' own stream (the landscape rng never moves)
+	wdist    []int      // lazy BFS distance to the nearest water per tile (shore placement; never saved)
+	stumpAt  map[int]int
+	treeWork map[int]int
+	rockWork map[int]int
 }
 
-var names = []string{"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia"}
+// names is the GOAL.md L31 fixed name list — it covers the stock world's 20
+// villagers so every surface a person reads (list, map labels, feed) shows a
+// real name, never a V<number> placeholder.
+var names = []string{
+	"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia",
+	"Luna", "Isla", "Dina", "Rosa", "Ada", "Hugo", "Kaya", "Eero", "Otto", "Nils",
+}
 
-// namesFor returns the first n spawn names (T1's --villagers N): the stock
-// list of 10, then generated V11, V12, … so load tests stay unique.
+// namesFor returns the first n spawn names (T1's --villagers N): the fixed
+// list of 20, then generated V21, V22, … so load tests past the list stay
+// unique (the stock 20 never reach the fallback).
 func namesFor(n int) []string {
 	if n <= len(names) {
 		return names[:n]
@@ -315,20 +461,24 @@ func personalityFor(seed int64, name string) string {
 
 // NewWorld builds a seeded 64x64 map with GOAL.md "Terrain"'s landscape
 // (lakes, the river, forests), 20 berry bushes on grass next to a forest and
-// 10 named villagers starting near the middle on grass at GOAL.md L25's
-// start: hunger 20, energy 80, health 100, 3 berries.
-func NewWorld(seed int64) *World { return NewWorldScaled(seed, 10, 1) }
+// the goal-4 stock village (GOAL.md "How a person uses it"): 20 named
+// villagers starting near the middle on grass with hunger 20, energy 80,
+// health 100, 3 berries, no job, and one finished storehouse beside the
+// field holding 20 food + 10 wood — no houses.
+func NewWorld(seed int64) *World { return NewWorldScaled(seed, 20, 1) }
 
 // NewWorldScaled builds the stock world with the T1 load-test knobs:
-// `villagers` villagers (default 10) and a resource scale `F` (default 1)
-// that multiplies every resource source — bush count, bush regrowth and
-// field tiles (TICKETS T1) — so a load test measures the model, not a
-// shortage. With (10, 1) the world and its state hash are exactly the
-// stock world's; the knobs travel through the save document (VillagerCount,
-// ResourceScale) so replay and --load keep parity on scaled runs.
+// `villagers` villagers (the stock world's 20 per GOAL.md goal 4) and a
+// resource scale `F` (default 1) that multiplies every resource source —
+// bush count, bush regrowth and field tiles (TICKETS T1) — so a load test
+// measures the model, not a shortage. With (20, 1) the world and its state
+// hash are exactly the stock world's; the knobs travel through the save
+// document (VillagerCount, ResourceScale) so replay and --load keep parity
+// on scaled runs. Every world gets the stock village: one finished
+// storehouse beside the field holding 20 food + 10 wood.
 func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 	if villagers <= 0 {
-		villagers = 10
+		villagers = 20
 	}
 	if resourceScale <= 0 {
 		resourceScale = 1
@@ -358,12 +508,13 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 		bushCap = 1
 	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, fieldSize: fieldSide, regrowEvery: regrowEvery, bushCap: bushCap, resScale: resourceScale}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, regrowEvery: regrowEvery, bushCap: bushCap, resScale: resourceScale}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
 	w.generateLakes()
 	w.generateForests()
+	w.generateRocks() // goal-4 M1b (GOAL "Stone"): 2-4 rock outcrops of 6-20 tiles
 	// Carve the farm field (GOAL.md L25: 4x4 = 16 tiles, scaled by F) out of
 	// the terrain: a fixed block near the centre, always grass so villagers
 	// can reach it.
@@ -386,6 +537,10 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 		w.bushAt[i] = len(w.bushes)
 		w.bushes = append(w.bushes, Bush{X: i % MapSize, Y: i / MapSize, Berries: bushCap})
 	}
+	// The stock village's storehouse stands beside the field (GOAL.md goal
+	// 4: one storehouse holding 20 food + 10 wood, no houses), before the
+	// villagers spawn so the record is deterministic from the terrain.
+	w.placeStorehouse()
 	// Villager starts: near the middle on grass (GOAL.md L29: the field and
 	// the starts are near the middle), distinct, off the field and bushes.
 	c := MapSize / 2
@@ -411,7 +566,7 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 		j := starts[i]
 		w.villagers = append(w.villagers, Villager{
 			ID: i, Name: name, Personality: personalityFor(seed, name), X: j % MapSize, Y: j / MapSize,
-			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle",
+			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle", Job: "none", Home: -1, workTile: -1,
 		})
 	}
 	w.initRelations() // M4b: every pair starts at 0
@@ -639,7 +794,39 @@ func (w *World) daySnapshot(day int) DayStat {
 	for _, a := range ActionNames {
 		actions[a] = w.dayActions[a]
 	}
-	return DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions}
+	buildings := map[string]int{"house": 0, "storehouse": 0, "fishing_hut": 0, "farm_plot": 0, "open_sites": 0}
+	for _, b := range w.buildings {
+		if b.Done {
+			buildings[b.Kind]++
+		} else {
+			buildings["open_sites"]++
+		}
+	}
+	// goal-4 M1d-pre (GOAL outcome 1 / PLAN metrics contract): the storehouse
+	// stock, the day's deaths with their cause and the living villagers per
+	// job ride the row too.
+	deaths := []Death{}
+	lo, hi := day*DayTicks, (day+1)*DayTicks
+	for _, d := range w.deaths {
+		if d.Tick > lo && d.Tick <= hi {
+			deaths = append(deaths, d)
+		}
+	}
+	jobs := make(map[string]int, len(JobNames))
+	for _, j := range JobNames {
+		jobs[j] = 0
+	}
+	for i := range w.villagers {
+		if w.villagers[i].Dead {
+			continue
+		}
+		j := w.villagers[i].Job
+		if j == "" {
+			j = "none"
+		}
+		jobs[j]++
+	}
+	return DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Deaths: deaths, Jobs: jobs}
 }
 
 // StateHash covers every villager's needs, position and inventory, every
@@ -658,6 +845,13 @@ func (w *World) StateHash() uint64 {
 		putInt(h, int64(v.Energy))
 		putInt(h, int64(v.Health))
 		putInt(h, int64(v.Carry))
+		putInt(h, int64(v.CarryWood))
+		putInt(h, int64(v.CarryStone))
+		putInt(h, int64(v.CarryFish))
+		putInt(h, int64(v.fishWork))
+		putInt(h, int64(v.Home))
+		putByte(h, b2(v.IsChild)) // goal-4 M1d: the child rides the hash (GOAL Conventions)
+		putInt(h, int64(v.bornTick))
 		putByte(h, b2(v.Dead))
 		putInt(h, int64(len(v.Action)))
 		h.Write([]byte(v.Action))
@@ -672,6 +866,37 @@ func (w *World) StateHash() uint64 {
 		putInt(h, int64(f.Y))
 		putByte(h, b2(f.Planted))
 		putInt(h, int64(f.Growth))
+	}
+	// The goal-4 village rides the state hash (GOAL "Conventions"): the
+	// storehouse stock, the buildings and every villager's job.
+	putInt(h, int64(w.village.Food))
+	putInt(h, int64(w.village.Wood))
+	putInt(h, int64(w.village.Stone))
+	putInt(h, int64(w.village.Fish))
+	for _, b := range w.buildings {
+		putInt(h, int64(len(b.Kind)))
+		h.Write([]byte(b.Kind))
+		putInt(h, int64(b.X))
+		putInt(h, int64(b.Y))
+		putByte(h, b2(b.Done))
+		// M1c: the site's remaining materials and banked work ride the hash.
+		putInt(h, int64(b.WoodNeed))
+		putInt(h, int64(b.StoneNeed))
+		putInt(h, int64(b.Work))
+	}
+	// M1b: the rock outcrops, the stumps and the work in flight ride the hash
+	// too (GOAL "Conventions": everything new rides the state hash).
+	putResourceMap(h, w.rockAt)
+	putResourceMap(h, w.stumpAt)
+	putResourceMap(h, w.treeWork)
+	putResourceMap(h, w.rockWork)
+	// goal-4 M1d: the birth count and the per-house cooldown ride the hash
+	// too (GOAL "Conventions": everything new rides the state hash).
+	putInt(h, int64(w.births))
+	putResourceMap(h, w.birthCooldown)
+	for _, v := range w.villagers {
+		putInt(h, int64(len(v.Job)))
+		h.Write([]byte(v.Job))
 	}
 	// GOAL.md L52: the state hash covers memories and relationship scores.
 	for _, v := range w.villagers {
@@ -710,6 +935,7 @@ func decisionDigest(ds []SaveDecision) uint64 {
 		putStr(h, d.Say)
 		putStr(h, d.Reason)
 		putStr(h, d.Source)
+		putStr(h, d.Job) // goal-4 M1d-pre: the named job rides the digest (GOAL "Conventions")
 	}
 	return h.Sum64()
 }
@@ -737,6 +963,22 @@ func putInt(h hash.Hash64, x int64) {
 }
 
 func putByte(h hash.Hash64, b byte) { h.Write([]byte{b}) }
+
+// putResourceMap mixes a tile-keyed resource map (rock, stump, work in
+// flight) into the hash in tile order — deterministic for the state hash
+// and the replay comparison (GOAL "Conventions").
+func putResourceMap(h hash.Hash64, m map[int]int) {
+	keys := make([]int, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Ints(keys)
+	putInt(h, int64(len(keys)))
+	for _, k := range keys {
+		putInt(h, int64(k))
+		putInt(h, int64(m[k]))
+	}
+}
 
 func b2(b bool) byte {
 	if b {

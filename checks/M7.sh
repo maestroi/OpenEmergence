@@ -41,20 +41,27 @@ grep -q 'trimpath' .github/workflows/release.yml || die "release.yml build lacks
 grep -q 'CHANGELOG' .github/workflows/release.yml || die "release.yml lacks the CHANGELOG-notes step"
 ok "release.yml: tag-vs-VERSION, linux build, CHANGELOG notes"
 
-# Manifest pin re-recorded 0.2.0 -> 0.3.0 when GOAL M8 bumped VERSION (the
+# Manifest pin re-recorded 0.3.0 -> 0.4.0 when GOAL-4 M8 bumped VERSION (the
 # old pin went red on the new manifest; the check still dies on any mismatch).
-[ "$(cat VERSION)" = "0.3.0" ] || die "VERSION says $(cat VERSION), must say 0.3.0"
-grep -q '^## 0.3.0' CHANGELOG.md || die "CHANGELOG lacks the '## 0.3.0' section"
-ok "VERSION 0.3.0 + CHANGELOG section"
+[ "$(cat VERSION)" = "0.4.0" ] || die "VERSION says $(cat VERSION), must say 0.4.0"
+grep -q '^## 0.4.0' CHANGELOG.md || die "CHANGELOG lacks the '## 0.4.0' section"
+ok "VERSION 0.4.0 + CHANGELOG section"
 
 for w in phone memor relational give --llm-parallel --llm-timeout llama; do
 	grep -qi -- "$w" README.md || die "README does not cover '$w'"
 done
 ok "README covers phone, memory, relationships, give, --llm-parallel/--llm-timeout, llama-server"
 
-! git ls-files | grep -qE '(^openemergence$|world-save\.json$|\.png$|metrics[^/]*\.json$)' \
+# PLAN Rulings (fix item 2026-12-21): the human merge of PR #5 (5463806)
+# brought the GOAL-mandated atlas web/art/*.png (+ atlas.json, loaded at
+# runtime via art.js) and the docs screenshots docs/{village,spectator}/*.png
+# the docs READMEs embed — those stay tracked source art. Any other committed
+# binary/save/metrics file, stray PNG included, still dies here.
+git ls-files | grep -E '\.png$' | grep -vE '^(web/art|docs)/' | grep -q . \
+	&& die "a stray PNG outside web/art/ or docs/ is committed"
+! git ls-files | grep -qE '(^openemergence$|world-save\.json$|metrics[^/]*\.json$)' \
 	|| die "a binary/save/metrics file is committed"
-ok "no binaries/saves/metrics committed"
+ok "no stray binaries/saves/metrics committed (atlas + docs art tracked)"
 
 ./verify.sh >/tmp/opencode/oe-m7-g2-verify.log 2>&1 \
 	|| { tail -5 /tmp/opencode/oe-m7-g2-verify.log >> "$R"; die "verify.sh failed"; }

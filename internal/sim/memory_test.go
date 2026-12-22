@@ -125,6 +125,7 @@ func TestMemoryMeal(t *testing.T) {
 func TestMemoryMeetingAndSpeech(t *testing.T) {
 	w := NewWorld(1)
 	w.SetBrain(memTalkBrain{})
+	moveOthersFar(w, 0, 1) // strangers spawned next to v0 would meet and talk too
 	v0, v1 := &w.villagers[0], &w.villagers[1]
 	// v0 keeps its start; find a passable tile next to it for v1 to walk to.
 	tx, ty := -1, -1
@@ -173,6 +174,27 @@ func contains(s, sub string) bool {
 		}
 	}
 	return false
+}
+
+// moveOthersFar places every villager except the kept IDs on tiles far from
+// the central spawn window (and ≥2 tiles apart from each other), so the
+// test's own adjacency is the only one — the 20-villager stock spawns
+// strangers next to the test villagers otherwise.
+func moveOthersFar(w *World, keep ...int) {
+	far := [][2]int{{1, 1}, {1, 3}, {3, 1}, {1, 5}, {5, 1}, {3, 3}, {5, 3}, {3, 5}}
+	kept := map[int]bool{}
+	for _, i := range keep {
+		kept[i] = true
+	}
+	k := 0
+	for i := range w.villagers {
+		if kept[i] {
+			continue
+		}
+		w.villagers[i].X, w.villagers[i].Y = far[k%len(far)][0], far[k%len(far)][1]
+		w.villagers[i].path = nil
+		k++
+	}
 }
 
 // TestMemoryEmptyBushWithTile: a bush found empty is remembered with its

@@ -25,6 +25,13 @@ import (
 // MaxAsksPerTick asks per villager per tick bounds instant-action chains.
 func (w *World) Tick() []Event {
 	w.tick++
+	// Goal-4 M1b (GOAL "Wood"): a stump grows back into a tree after 2 game
+	// days (the tile was a tree all along — the stump only blocks chopping).
+	for i, regrow := range w.stumpAt {
+		if regrow <= w.tick {
+			delete(w.stumpAt, i)
+		}
+	}
 	// M6: decisions recorded during this tick (mixed into its state hash).
 	n0 := len(w.decisions)
 	var events []Event
@@ -96,7 +103,15 @@ func (w *World) Tick() []Event {
 		}
 		if v.Sleeping {
 			if v.Energy < 100 {
-				v.Energy += 3
+				// GOAL goal-4 "Buildings": a bed restores 4 energy a tick
+				// instead of 3 — the villager's own house bed when it has one.
+				rec := OutsideEnergyPerTick
+				if v.Home >= 0 && v.Home < len(w.buildings) {
+					if hb := w.buildings[v.Home]; hb.Kind == "house" && hb.Done {
+						rec = BedEnergyPerTick
+					}
+				}
+				v.Energy += rec
 				if v.Energy > 100 {
 					v.Energy = 100
 				}
@@ -114,6 +129,15 @@ func (w *World) Tick() []Event {
 			v.Dead = true
 			v.Action = "grave"
 			v.path = nil
+			// Goal-4 M1c (GOAL "Buildings"/"Storehouse"): a villager's carried
+			// materials go back to the village storehouse when they die — the
+			// shared stock does not lose what a carrier was hauling, so a site
+			// is never stranded by the death of its hauler.
+			w.village.Food += v.Carry
+			w.village.Wood += v.CarryWood
+			w.village.Stone += v.CarryStone
+			w.village.Fish += v.CarryFish
+			v.Carry, v.CarryWood, v.CarryStone, v.CarryFish = 0, 0, 0, 0
 			// M5 (GOAL outcome 6): a death stays listed — the record goes
 			// into /api/state's deaths[] (the panel's death list) and the
 			// feed says "Ana died: starved".
@@ -193,10 +217,12 @@ func (w *World) Tick() []Event {
 			// The walk ended: a held plan goes back to its current step (an
 			// arrival is not an ask event — GOAL "When the model is asked").
 			// On a plan-event tick the clock re-plans below, so the old plan
-			// is not continued into the new day. A brain that holds recorded
-			// decisions (a replay) had the recorded run's plan flow run a step
-			// at this arrival — consume that decision here so the replay stays
-			// in order (M6); a live brain is never asked on arrival.
+			// is not continued into the new day. Only the plan flow runs a
+			// step at this arrival, live and replay alike (M6): a recorded
+			// decision without a plan is consumed where the live run applied
+			// it — the meeting/need asks below — so the two orders cannot
+			// swap (the seed-3 rain-replay golden caught the swap: two
+			// walkers planting one tile applied plant in a different order).
 			if !planEvent && (v.plan != nil || w.brainHasRecordedFor(v.Name)) {
 				events = append(events, w.askMany(i, &asks, false)...)
 			}
@@ -250,6 +276,52 @@ func (w *World) Tick() []Event {
 			}
 		}
 	}
+	// M1e (GOAL "Families and births", the meeting rule): housemates actually
+	// meet daily — at 21:00 a villager with a finished house bed walks home
+	// (the bed is in the house), so the house's residents share the evening
+	// beside each other and the meeting ask fires: the talk scores climb
+	// toward BirthScoreMin. The measured blocker this lifts: the house-1
+	// residents topped out at 15/50 mutual while they scattered on food work,
+	// and a scattered pair meets at most once a day (metToday). Gated above
+	// the subsistence line (the sustain rework's gate, GOAL's birth number):
+	// a food-bound village cannot spare its evenings — the ungated walk pulled
+	// the house's residents off the last forage and the late run lost two more
+	// hands (measured: 15 vs 17 survivors). Above the line the work the
+	// evening asks for is affordable. Children sleep outside (GOAL) and never
+	// walk home; a nap ends for the evening meet; a walker finishes its
+	// current walk first; hunger at the health line keeps a hand home.
+	if tod == 126 {
+		alive := 0
+		for i := range w.villagers {
+			if !w.villagers[i].Dead {
+				alive++
+			}
+		}
+		if w.village.Food+w.village.Fish > 2*alive {
+			for bi, b := range w.buildings {
+				if b.Kind != "house" || !b.Done {
+					continue
+				}
+				k := 0
+				for i := range w.villagers {
+					v := &w.villagers[i]
+					if v.Dead || v.IsChild || v.Home != bi || len(v.path) > 0 || v.Hunger >= HealthHungerAt {
+						continue
+					}
+					tx, ty := b.X+(k%2), b.Y+(k/2)
+					k++
+					if v.X == tx && v.Y == ty {
+						continue // already home
+					}
+					if p := w.pathTo(v.X, v.Y, tx, ty); len(p) > 0 {
+						v.path = p
+						v.Action = "move_to"
+						v.Sleeping = false
+					}
+				}
+			}
+		}
+	}
 	// M4b (GOAL outcome 5, "When the model is asked"): model-first ask
 	// cadence — when a model brain's day plan was unusable or finished, the
 	// villager holds no plan and the game asks the model for the next action
@@ -290,6 +362,17 @@ func (w *World) Tick() []Event {
 	// wakes the sleepers whatever happened before. A walker finishes its
 	// walk first (the M1a rhythm: the action ends, then the rest); a nap
 	// ends at the next scheduled event, like M1a's energy-crossing sleep.
+	// M1e (GOAL "Fish"/"Resources"/"Buildings", the ask-economy rework): the
+	// village's stock above the subsistence line — GOAL's own birth number,
+	// "the storehouse holds at least 2 food per villager" — is what makes
+	// multi-tick work sustainable, and only in a village with hands to spare
+	// (the errand gate's 15: the stock world and larger; a small mechanics
+	// world keeps every hand on the forage and the meetings). Below the line,
+	// work yields to the forage that feeds the village (the ledger's break-even
+	// trap: a fisher pulled off the bushes loses more berries than his shore
+	// commute banks — measured on seed 1) unless Economy.SustainMode opens a
+	// gate around it (internal/sim/economy.go); above it, the work the ask
+	// budget starts carries tick by tick.
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		if v.Dead {
@@ -298,8 +381,35 @@ func (w *World) Tick() []Event {
 		if asks[i] > 0 {
 			continue // this tick's ask owns the villager
 		}
-		if v.Hunger > HungerRoutineAt && v.Carry > 0 {
+		if v.Hunger > HungerRoutineAt && (v.Carry > 0 || v.CarryFish > 0) && !w.SuppressRoutineEat(i) {
+			// GOAL goal-4 "Fish": a fish eases hunger like a berry — the
+			// routine meal takes carried fish too (execute eats fish first).
 			events = append(events, w.routineAction(i, Decision{Action: "eat", Reason: "hunger above 70 with food carried"})...)
+		} else if v.Hunger > HungerRoutineAt && v.carryTotal() == 0 && w.nextToStorehouse(v.Y*MapSize+v.X) && (w.village.Food > 0 || w.village.Fish > 0) {
+			// GOAL goal-4 "Storehouse": routine eating takes food from the
+			// storehouse when the villager is next to it and carries none.
+			// M1 economy rework (GOAL "Fish"): a fish eases hunger like a
+			// berry, so the storehouse's fish is food too — the meal takes
+			// the food first and the fish once the food is gone, and a
+			// fisher's deposited catch feeds the village instead of sitting
+			// in a dead column.
+			if w.village.Food > 0 {
+				w.village.Food--
+			} else {
+				w.village.Fish--
+			}
+			v.Hunger -= EatRelief
+			if v.Hunger < 0 {
+				v.Hunger = 0
+			}
+			v.Action = "eat"
+			v.Sleeping = false
+			ev := Event{Tick: w.tick, Villager: v.Name, Action: "eat", Reason: "storehouse food", Source: "routine"}
+			w.pushFeed(ev)
+			w.dayActions["eat"]++
+			w.dayRoutines++
+			w.classCounts["routine"]++
+			events = append(events, ev)
 		}
 		if v.Sleeping && !night && v.Energy >= EnergyWakeAt {
 			// A daytime nap ends when energy has recovered (GOAL "When
@@ -311,6 +421,19 @@ func (w *World) Tick() []Event {
 		if !v.Sleeping && len(v.path) == 0 && (night || v.Energy < EnergyRoutineAt) {
 			events = append(events, w.routineAction(i, Decision{Action: "sleep", Reason: "night or energy below 15"})...)
 		}
+		// M1e (GOAL counts work in ticks): a villager mid-way through multi-tick
+		// work (fish 6, chop 4, quarry 6, build 1 work a tick) that no ask owned
+		// this tick carries the work one more tick — the ask economy (at most 10
+		// asks a villager a day, GOAL outcome 5) starts the work, the ticks carry
+		// it, routine like eating and sleeping. The gate is Economy.SustainAllows
+		// (internal/sim/economy.go): above the village's subsistence line work
+		// outranks the forage; below it the mode gate decides (mode 0, the
+		// committed default, keeps the work latent); the work ends when the
+		// villager moves, sleeps, its hunger passes the routine meal line
+		// (70 — the line the role routing works under), or the target is gone.
+		if w.SustainAllows(i) && !v.Sleeping && v.workKind != "" && len(v.path) == 0 && v.Hunger <= HungerRoutineAt {
+			events = append(events, w.sustainWork(i)...)
+		}
 	}
 	// M1b-2 (GOAL L28): a villager that wakes after 06:00 — a day nap ended by
 	// a routine meal or an applied action — earns a fresh day plan, the same as
@@ -320,8 +443,8 @@ func (w *World) Tick() []Event {
 	if tod > 36 && tod < 132 {
 		for i := range w.villagers {
 			v := &w.villagers[i]
-			if v.Dead || !wasSleeping[i] || v.Sleeping || asks[i] > 0 {
-				continue
+			if v.Dead || !wasSleeping[i] || v.Sleeping || asks[i] > 0 || w.isHomeWalk(i) {
+				continue // the evening walk home finishes before the day wake re-plans it
 			}
 			v.plan, v.planIdx = nil, -1
 			events = append(events, w.askMany(i, &asks, false)...)
@@ -358,6 +481,8 @@ func (w *World) Tick() []Event {
 				w.metToday[i][j] = false
 			}
 		}
+		w.birthDay = 0                                 // goal-4 M1d: the day's birth count starts fresh
+		events = append(events, w.dayTurnVillage()...) // goal-4 M1d: children grow, qualifying houses birth
 	}
 	// M6: the per-tick state hash goes into the save, so a replay can report
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
@@ -435,7 +560,9 @@ func (w *World) askMany(i int, asks *[]int, wantDecision bool) []Event {
 				return append(out, evs...)
 			}
 			if d.Action != "eat" && d.Action != "gather" &&
-				d.Action != "plant" && d.Action != "harvest" {
+				d.Action != "plant" && d.Action != "harvest" &&
+				d.Action != "fish" && // goal-4 M1d-pre: fishing chains in a plan — six ticks of work give one fish (GOAL "Fish"), so a fisher's plan banks its fish ticks in one arrival instead of one fish per ask
+				d.Action != "build" { // M1 economy rework: build chains in a plan like fishing — 1 work a tick (GOAL "Buildings"), and the food-bound village's site was stall-bound at one work per meeting; a chain banks the plan's work ticks at the trigger that finds the villager beside the ready site
 				return out // move_to/sleep/talk/give/idle: the next event continues
 			}
 			continue // an instant step chains into the next one
@@ -589,6 +716,28 @@ func (w *World) routineAction(i int, d Decision) []Event {
 	return []Event{ev}
 }
 
+// sustainWork advances one work tick for a villager still at its work (M1e,
+// GOAL "Fish"/"Resources"/"Buildings": work is counted in ticks — 6 fish ticks
+// give 1 fish, 4 chop ticks 2 wood, 6 quarry ticks 1 stone, build adds 1 work a
+// tick). The ask started the work; the quiet ticks carry it, marked routine.
+// A refusal means the target is gone (tree felled, rock spent, site done): the
+// work state clears and the next event asks again.
+func (w *World) sustainWork(i int) []Event {
+	v := &w.villagers[i]
+	kind := v.workKind
+	w.finishKind = ""
+	evs := w.routineAction(i, Decision{Action: kind, Reason: "the work continues"})
+	if len(evs) == 0 {
+		v.workKind, v.workTile = "", -1
+		return nil
+	}
+	if w.finishKind != "" { // a build completed on this tick (GOAL "Buildings")
+		evs[len(evs)-1].Reason = w.finishKind + " finished"
+		w.finishKind = ""
+	}
+	return evs
+}
+
 // pushFeed appends one feed event and trims the feed to its last 50 (the
 // same trim applyDecision gives recorded decisions).
 func (w *World) pushFeed(ev Event) {
@@ -608,6 +757,14 @@ func (w *World) pushFeed(ev Event) {
 // wherever it came from.
 func (w *World) applyDecision(i int, d Decision, class string) ([]Event, bool) {
 	v := &w.villagers[i]
+	w.finishKind = "" // only this action's completion is reported below
+	// Goal-4 M1d-pre (GOAL "Jobs"): a decision that names a job routes it onto
+	// the villager — the naming is the decision's content, so it holds even
+	// when the action itself is refused. A child never works and an unknown
+	// name is refused (the job stays what it was).
+	if d.Job != "" && validJob(d.Job) && !v.IsChild {
+		v.Job = d.Job
+	}
 	applied := w.execute(i, d)
 	// M4c: a refused gather says why on the feed — "bush empty" is the
 	// failure outcome 4's comparison counts (GOAL.md: gathers that fail
@@ -615,6 +772,20 @@ func (w *World) applyDecision(i int, d Decision, class string) ([]Event, bool) {
 	reason := d.Reason
 	if !applied && d.Action == "gather" {
 		reason += w.gatherRefusal(i)
+	}
+	// Goal-4 M1c: a refused proposal says why (GOAL "Buildings": the refusal
+	// carries a reason; M6's feed gate reads it).
+	if !applied && d.Action == "propose" && w.proposeRefusal != "" {
+		if reason != "" {
+			reason += ", "
+		}
+		reason += w.proposeRefusal
+	}
+	// goal-4 M1c: a building that finished on this action carries the
+	// decision's own feed line as "<kind> finished" (GOAL "Buildings": the
+	// feed shows the house rise) — one event, one counted action.
+	if w.finishKind != "" {
+		reason = w.finishKind + " finished"
 	}
 	ev := Event{Tick: w.tick, Villager: v.Name, Action: d.Action, Reason: reason, Source: d.Source}
 	w.feed = append(w.feed, ev)
@@ -626,6 +797,7 @@ func (w *World) applyDecision(i int, d Decision, class string) ([]Event, bool) {
 	w.decisions = append(w.decisions, SaveDecision{
 		Tick: w.tick, Villager: v.Name, Action: d.Action,
 		Target: d.Target, Say: d.Say, Reason: d.Reason, Source: d.Source,
+		Job: d.Job, // goal-4 M1d-pre: the named job rides the save (GOAL "Conventions")
 	})
 	v.recent = append(v.recent, RecentDecision{Tick: w.tick, Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason})
 	if len(v.recent) > 10 {
@@ -670,13 +842,21 @@ func (w *World) execute(i int, d Decision) bool {
 	if d.Action != "gather" {
 		v.gatherIntent = false // a new decision supersedes a walk's gather intent
 	}
+	if d.Action != "fish" {
+		v.fishWork = 0 // banked fish ticks belong to the current fishing spot
+	}
 	switch d.Action {
 	case "eat":
-		if v.Carry <= 0 {
+		// GOAL goal-4 "Fish": a fish eases hunger like a berry — the meal
+		// takes carried fish first, then any other carried food.
+		if v.Carry <= 0 && v.CarryFish > 0 {
+			v.CarryFish--
+		} else if v.Carry > 0 {
+			v.Carry--
+		} else {
 			v.Action = "idle"
 			return false
 		}
-		v.Carry--
 		v.Hunger -= EatRelief
 		if v.Hunger < 0 {
 			v.Hunger = 0
@@ -714,7 +894,7 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		w.bushes[bi].Berries--
 		v.gatherIntent = false
-		if v.Carry < CarryCap {
+		if v.carryTotal() < CarryCap {
 			v.Carry++
 		}
 		v.Action = "gather"
@@ -751,7 +931,7 @@ func (w *World) execute(i int, d Decision) bool {
 			return false
 		}
 		ai := w.adjacentVillager(i)
-		if ai < 0 || w.villagers[ai].Carry >= CarryCap {
+		if ai < 0 || w.villagers[ai].carryTotal() >= CarryCap {
 			v.Action = "idle"
 			return false
 		}
@@ -774,19 +954,241 @@ func (w *World) execute(i int, d Decision) bool {
 		return true
 	case "harvest":
 		fi := w.fieldAt(v.X, v.Y)
-		if fi < 0 || !w.field[fi].Ripe() || v.Carry >= CarryCap {
+		if fi < 0 || !w.field[fi].Ripe() || v.carryTotal() >= CarryCap {
 			v.Action = "idle" // not ripe, not on the field, or hands full
 			return false
 		}
 		add := HarvestFood
-		if v.Carry+add > CarryCap {
-			add = CarryCap - v.Carry
+		if v.carryTotal()+add > CarryCap {
+			add = CarryCap - v.carryTotal()
 		}
 		v.Carry += add
 		w.field[fi].Planted = false // the tile is bare again
 		w.field[fi].Growth = 0
 		v.Action = "harvest"
 		v.Sleeping = false
+		return true
+	case "chop":
+		// GOAL goal-4 "Wood": 4 ticks of work on one adjacent tree give 2
+		// wood and leave a stump that grows back after 2 game days.
+		ti := w.adjacentTree(v.Y*MapSize + v.X)
+		if ti < 0 || v.carryTotal()+ChopWood > CarryCap {
+			v.Action = "idle" // no tree next to it, or the wood would overflow
+			return false
+		}
+		w.treeWork[ti]++
+		v.Action = "chop"
+		v.Sleeping = false
+		v.workKind, v.workTile = "chop", ti // M1e: the work continues tick by tick at the tree
+		if w.treeWork[ti] >= ChopWork {
+			delete(w.treeWork, ti)
+			v.CarryWood += ChopWood
+			w.stumpAt[ti] = w.tick + StumpRegrowDays*DayTicks
+			v.workKind, v.workTile = "", -1
+		}
+		return true
+	case "quarry":
+		// GOAL goal-4 "Stone": 6 ticks of work on one adjacent rock tile
+		// give 1 stone; the tile holds 10 stone, then becomes grass.
+		ri := w.adjacentRock(v.Y*MapSize + v.X)
+		if ri < 0 || v.carryTotal()+1 > CarryCap {
+			v.Action = "idle"
+			return false
+		}
+		w.rockWork[ri]++
+		v.Action = "quarry"
+		v.Sleeping = false
+		v.workKind, v.workTile = "quarry", ri // M1e: the work continues tick by tick at the rock tile
+		if w.rockWork[ri] >= QuarryWork {
+			delete(w.rockWork, ri)
+			v.CarryStone++
+			w.rockAt[ri]--
+			if w.rockAt[ri] <= 0 {
+				delete(w.rockAt, ri) // the tile is grass again
+			}
+			v.workKind, v.workTile = "", -1
+		}
+		return true
+	case "fish":
+		// GOAL goal-4 "Fish": from a tile next to water, 6 ticks give 1
+		// fish — 4 within 5 tiles of a fishing hut (M1c builds them).
+		if !w.nextToWater(v.Y*MapSize+v.X) || v.carryTotal()+1 > CarryCap {
+			v.Action = "idle"
+			return false
+		}
+		need := FishWork
+		if w.nearFishingHut(v.Y*MapSize + v.X) {
+			need = FishWorkHut
+		}
+		v.fishWork++
+		v.Action = "fish"
+		v.Sleeping = false
+		v.workKind, v.workTile = "fish", -1 // M1e: the work continues tick by tick at the shore
+		if v.fishWork >= need {
+			v.fishWork = 0
+			v.CarryFish++ // the shore-stay fisher banks the next fish tick by tick (workKind stands)
+		}
+		return true
+	case "deposit":
+		// GOAL goal-4 "Storehouse": carried items go into an adjacent
+		// storehouse; a deposit that does not fit the village capacity (the
+		// sum of its storehouses, 100 items each) is refused.
+		if !w.nextToStorehouse(v.Y*MapSize+v.X) || v.carryTotal() == 0 || v.carryTotal() > w.villageFree() {
+			v.Action = "idle"
+			return false
+		}
+		w.village.Food += v.Carry
+		w.village.Wood += v.CarryWood
+		w.village.Stone += v.CarryStone
+		w.village.Fish += v.CarryFish
+		v.Carry, v.CarryWood, v.CarryStone, v.CarryFish = 0, 0, 0, 0
+		v.Action = "deposit"
+		v.Sleeping = false
+		return true
+	case "take":
+		// GOAL goal-4 "Storehouse": take up to 10 from an adjacent
+		// storehouse — haul-first (M1c): what the village's open sites
+		// still need goes to the carrier before food, so the storehouse's
+		// materials reach the sites without new chop/quarry trips.
+		if !w.nextToStorehouse(v.Y*MapSize + v.X) {
+			v.Action = "idle"
+			return false
+		}
+		n := CarryCap - v.carryTotal()
+		if n <= 0 {
+			v.Action = "idle"
+			return false
+		}
+		needWood, needStone := 0, 0
+		for _, si := range w.openSites() {
+			needWood += w.buildings[si].WoodNeed
+			needStone += w.buildings[si].StoneNeed
+		}
+		tw := 0
+		if d := needWood - v.CarryWood; d > 0 {
+			tw = d
+			if tw > n {
+				tw = n
+			}
+			if tw > w.village.Wood {
+				tw = w.village.Wood
+			}
+		}
+		ts := 0
+		if d := needStone - v.CarryStone; d > 0 {
+			ts = d
+			if ts > n-tw {
+				ts = n - tw
+			}
+			if ts > w.village.Stone {
+				ts = w.village.Stone
+			}
+		}
+		tf := n - tw - ts
+		if Economy.TakeMatOnly {
+			// M1 (NOTES 2026-12-22, sixteenth session shape (4)): a
+			// construction take hauls only what the open sites still need —
+			// the food ride drained the pantry on small sites (the measured
+			// take→deposit revolving door's late form).
+			tf = 0
+		}
+		if tf > w.village.Food {
+			tf = w.village.Food
+		}
+		if tw+ts+tf <= 0 {
+			v.Action = "idle"
+			return false
+		}
+		w.village.Wood -= tw
+		w.village.Stone -= ts
+		w.village.Food -= tf
+		v.CarryWood += tw
+		v.CarryStone += ts
+		v.Carry += tf
+		v.Action = "take"
+		v.Sleeping = false
+		return true
+	case "propose":
+		// GOAL goal-4 "Buildings": propose (a building type and a tile)
+		// opens a construction site under the placement rules, and is
+		// refused with a reason when they do not hold (the feed carries
+		// the reason — w.proposeRefusal, applied by applyDecision).
+		kind, px, py, ok := parsePropose(d.Target)
+		w.proposeRefusal = ""
+		if !ok {
+			w.proposeRefusal = "unknown building kind"
+			v.Action = "idle"
+			return false
+		}
+		if r := w.proposeReason(kind, px, py); r != "" {
+			w.proposeRefusal = r
+			v.Action = "idle"
+			return false
+		}
+		spec := buildingSpecs[kind]
+		w.buildings = append(w.buildings, Building{Kind: kind, X: px, Y: py, WoodNeed: spec.wood, StoneNeed: spec.stone})
+		v.Action = "propose"
+		v.Sleeping = false
+		return true
+	case "deliver":
+		// GOAL goal-4 "Buildings": a builder delivers materials from what
+		// it carries to the site it stands next to.
+		si := w.siteAdjacentTo(v.Y*MapSize + v.X)
+		if si < 0 {
+			v.Action = "idle"
+			return false
+		}
+		b := &w.buildings[si]
+		mw, ms := b.WoodNeed, b.StoneNeed
+		if mw > v.CarryWood {
+			mw = v.CarryWood
+		}
+		if ms > v.CarryStone {
+			ms = v.CarryStone
+		}
+		if mw == 0 && ms == 0 {
+			v.Action = "idle"
+			return false // nothing carried that the site still needs
+		}
+		b.WoodNeed -= mw
+		b.StoneNeed -= ms
+		v.CarryWood -= mw
+		v.CarryStone -= ms
+		v.Action = "deliver"
+		v.Sleeping = false
+		return true
+	case "build":
+		// GOAL goal-4 "Buildings": once all materials are there, build
+		// adds 1 work a tick; the building is done when its work is
+		// complete — the house's beds go to the sleep-outside villagers
+		// and the farm plot adds its 8 field tiles.
+		si := w.siteAdjacentTo(v.Y*MapSize + v.X)
+		if si < 0 {
+			v.Action = "idle"
+			return false
+		}
+		b := &w.buildings[si]
+		if b.WoodNeed+b.StoneNeed > 0 {
+			v.Action = "idle"
+			return false // materials missing
+		}
+		b.Work++
+		v.Action = "build"
+		v.Sleeping = false
+		v.workKind, v.workTile = "build", si // M1e: the work continues tick by tick at the site
+		if b.Work >= buildingSpecs[b.Kind].work {
+			b.Done = true
+			v.workKind, v.workTile = "", -1
+			// applyDecision carries this decision's feed line as "<kind>
+			// finished" (one event, one counted action — GOAL "Buildings").
+			w.finishKind = b.Kind
+			if b.Kind == "house" {
+				w.assignBeds(si)
+			}
+			if b.Kind == "farm_plot" {
+				w.addPlotTiles(si)
+			}
+		}
 		return true
 	case "move_to":
 		x, y, ok := parsePoint(d.Target)
@@ -802,6 +1204,7 @@ func (w *World) execute(i int, d Decision) bool {
 		v.path = path
 		v.Action = "move_to"
 		v.Sleeping = false
+		v.workKind, v.workTile = "", -1 // M1e: work ends when the villager walks off it
 		return true
 	default: // idle and anything unknown
 		if d.Action == "idle" && v.Sleeping {
@@ -866,17 +1269,215 @@ func (w *World) view(i int) VillagerView {
 			break
 		}
 	}
+	// Goal-4 M1b (GOAL.md "Resources"/"Storehouse"): the village work view —
+	// the resources next to the villager and the nearest tile each can be
+	// acted from (the stub walks to the shore, a tree or the storehouse).
+	adjTree, adjRock, nearWater := false, false, false
+	for _, d := range dirs {
+		x, y := v.X+d[0], v.Y+d[1]
+		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+			continue
+		}
+		j := y*MapSize + x
+		if w.tiles[j] == Tree && !w.isStump(j) {
+			adjTree = true
+		}
+		if n, ok := w.rockAt[j]; ok && n > 0 {
+			adjRock = true
+		}
+		if w.tiles[j] == Water {
+			nearWater = true
+		}
+	}
+	adjStore := w.nextToStorehouse(v.Y*MapSize + v.X)
+	nwX, nwY, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
+		return w.nextToWater(y*MapSize + x)
+	})
+	ntX, ntY, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
+		return w.adjacentTree(y*MapSize+x) >= 0
+	})
+	nsX, nsY, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
+		return w.nextToStorehouse(y*MapSize + x)
+	})
+	nrX, nrY, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
+		return w.adjacentRock(y*MapSize+x) >= 0
+	})
+	// Goal-4 M1c (GOAL "Buildings"): the village's construction work the
+	// stub and the model see — the open sites, the nearest one's walkable
+	// tile and what it still needs, who sleeps outside, and the building
+	// the village most needs (a house while anyone sleeps outside) with the
+	// first tile it may open one on.
+	sites := w.openSites()
+	siteX, siteY, siteAdj, siteReady, siteNW, siteNS := -1, -1, false, false, 0, 0
+	siteKind := ""
+	if len(sites) > 0 {
+		best, bestSite := 1<<30, -1
+		for _, si := range sites {
+			b := w.buildings[si]
+			fw, fh, _ := BuildingSpan(b.Kind)
+			// the walkable tile beside the footprint nearest the villager
+			for dy := -1; dy <= fh; dy++ {
+				for dx := -1; dx <= fw; dx++ {
+					tx, ty := b.X+dx, b.Y+dy
+					if tx < 0 || ty < 0 || tx >= MapSize || ty >= MapSize || !w.passable(tx, ty) {
+						continue
+					}
+					onRing := (dx >= 0 && dx < fw && (dy == -1 || dy == fh)) || (dy >= 0 && dy < fh && (dx == -1 || dx == fw))
+					if !onRing {
+						continue
+					}
+					if d := abs(tx-v.X) + abs(ty-v.Y); d < best {
+						best, bestSite, siteX, siteY = d, si, tx, ty
+					}
+				}
+			}
+		}
+		siteAdj = w.siteAdjacentTo(v.Y*MapSize+v.X) >= 0
+		if bestSite >= 0 {
+			b := w.buildings[bestSite]
+			siteReady = b.WoodNeed+b.StoneNeed == 0
+			siteNW, siteNS = b.WoodNeed, b.StoneNeed
+			siteKind = b.Kind
+		}
+	}
+	sleepingOutside, villagers := 0, 0
+	// Goal-4 M2 (GOAL "What the model is told"): how many living villagers
+	// hold each job — the village state the model's user message carries.
+	jobs := map[string]int{}
+	for i := range w.villagers {
+		if !w.villagers[i].Dead {
+			villagers++
+			if w.villagers[i].Home < 0 {
+				sleepingOutside++
+			}
+			j := w.villagers[i].Job
+			if j == "" {
+				j = "none"
+			}
+			jobs[j]++
+		}
+	}
+	buildKind := ""
+	buildX, buildY := -1, -1
+	// The stub proposes the next building only when the open sites no longer
+	// need materials — one site at a time, so the village's hands finish it
+	// (GOAL allows two; the engine caps them, the stub just does not split
+	// its labour). The house comes first while anyone sleeps outside (GOAL
+	// "Buildings": the house's beds are what the village sleeps outside for).
+	// M1e (GOAL outcome 1, the withdrawn ceiling's missed lever): the house
+	// comes first while anyone sleeps outside (the stock's 10 wood covers its
+	// need from day 0, so the site opens as soon as the stone stockpiles —
+	// measured house day 12 on cdc9ee5), and the village expands — farm plots
+	// (repeatable, +8 field tiles a plot: the scalable crop food, GOAL L38),
+	// then a storehouse once the stock nears its capacity (+100 a storehouse,
+	// GOAL L36) and the third plot. One site at a time: the open site's needs
+	// own the hands until it is done (measured: a plot site opened before the
+	// house chain blocked its errands — no house by day 20 — and the M5 field
+	// golden lost its rain margin).
+	houses, plots, storehouses, huts := 0, 0, 0, 0
+	for _, b := range w.buildings {
+		if !b.Done {
+			continue
+		}
+		switch b.Kind {
+		case "house":
+			houses++
+		case "farm_plot":
+			plots++
+		case "storehouse":
+			storehouses++
+		case "fishing_hut":
+			huts++
+		}
+	}
+	sitesBusy := false
+	for _, si := range sites {
+		if b := w.buildings[si]; b.WoodNeed+b.StoneNeed > 0 {
+			sitesBusy = true
+			break
+		}
+	}
+	if !sitesBusy {
+		switch {
+		case sleepingOutside > 0 && houses < 1:
+			buildKind = "house"
+		case Economy.HutChain == 1 && huts < 1 && storehouses < 2:
+			buildKind = "storehouse" // the M1 chain's second storehouse, shore-side
+		case Economy.HutChain == 1 && huts < 1 && storehouses >= 2:
+			buildKind = "fishing_hut" // the shore hut: 4-tick fish within 5 (GOAL L37)
+		case plots < 2:
+			buildKind = "farm_plot"
+		case sleepingOutside > 0 && houses < 3:
+			buildKind = "house"
+		case Economy.HutChain == 2 && huts < 1 && storehouses < 2:
+			buildKind = "storehouse"
+		case Economy.HutChain == 2 && huts < 1 && storehouses >= 2:
+			buildKind = "fishing_hut"
+		case w.villageFree() < 30:
+			buildKind = "storehouse"
+		case plots < 3:
+			buildKind = "farm_plot"
+		}
+		if buildKind != "" {
+			if Economy.Shore == 1 && (buildKind == "storehouse" || buildKind == "fishing_hut") {
+				// The chain's placement: the legal tile closest to water — the
+				// 12-tile rule binds placement, not walking (NOTES 2026-12-22,
+				// twelfth session), and the shore commute is the fish ledger's
+				// wall (thirteenth session).
+				buildX, buildY = w.firstBuildTileShore(buildKind)
+			} else {
+				buildX, buildY = w.firstBuildTile(buildKind)
+			}
+		}
+	}
 	return VillagerView{
-		Name: v.Name, Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
+		IsChild: w.villagers[i].IsChild,
+		Name:    v.Name, Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 		Carry: v.Carry, Night: w.IsNight(), X: v.X, Y: v.Y,
+		Job:          v.Job, // goal-4 M1d-pre (GOAL "Jobs"): the villager's current job
 		AdjacentBush: w.adjacentBushFor(i) >= 0,
 		NearestBushX: nx, NearestBushY: ny,
-		OnField:           onField,
-		FieldPlanted:      planted,
-		FieldRipe:         ripe,
-		NearestFieldX:     nfx,
-		NearestFieldY:     nfy,
-		AdjacentVillager:  w.adjacentVillager(i),
+		OnField:            onField,
+		FieldPlanted:       planted,
+		FieldRipe:          ripe,
+		NearestFieldX:      nfx,
+		NearestFieldY:      nfy,
+		AdjacentVillager:   w.adjacentVillager(i),
+		CarryWood:          v.CarryWood,
+		CarryStone:         v.CarryStone,
+		CarryFish:          v.CarryFish,
+		AdjacentTree:       adjTree,
+		AdjacentRock:       adjRock,
+		NearWater:          nearWater,
+		AdjacentStorehouse: adjStore,
+		NearestWaterX:      nwX,
+		NearestWaterY:      nwY,
+		NearestTreeX:       ntX,
+		NearestTreeY:       ntY,
+		NearestStorehouseX: nsX,
+		NearestStorehouseY: nsY,
+		// Goal-4 M1c (GOAL "Buildings"): the village's construction work.
+		OpenSites:         len(sites),
+		SiteAdjacent:      siteAdj,
+		SiteReady:         siteReady,
+		SiteNeedWood:      siteNW,
+		SiteNeedStone:     siteNS,
+		SiteX:             siteX,
+		SiteY:             siteY,
+		SiteKind:          siteKind,
+		SleepingOutside:   sleepingOutside,
+		Villagers:         villagers,
+		Jobs:              jobs,
+		BuildKind:         buildKind,
+		BuildX:            buildX,
+		BuildY:            buildY,
+		VillageFood:       w.village.Food,
+		VillageWood:       w.village.Wood,
+		VillageStone:      w.village.Stone,
+		VillageFish:       w.village.Fish,
+		NearestRockX:      nrX,
+		NearestRockY:      nrY,
+		Day:               w.tick / DayTicks,
 		Personality:       v.Personality,
 		Time:              w.clockString(w.tick),
 		TileUnder:         w.tileName(v.Y*MapSize + v.X),
@@ -931,6 +1532,126 @@ func (w *World) clockString(tick int) string {
 }
 
 var dirs = [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+
+// Goal-4 M1b (GOAL.md "Resources"/"Storehouse"): the village helpers — the
+// resource overlays, the carry total and the storehouse adjacency.
+
+// isStump reports whether a chopped tree stands on tile i as a stump (it
+// grows back into a tree StumpRegrowDays later).
+func (w *World) isStump(i int) bool { _, ok := w.stumpAt[i]; return ok }
+
+// carryTotal is what the villager carries of any kind — the cap is 10 items
+// across food, wood and stone (GOAL "Resources").
+func (v *Villager) carryTotal() int { return v.Carry + v.CarryWood + v.CarryStone + v.CarryFish }
+
+// adjacentTree returns an orthogonally adjacent chopable tree tile (a stump
+// is not a tree), -1 when none.
+func (w *World) adjacentTree(i int) int {
+	x, y := i%MapSize, i/MapSize
+	for _, d := range dirs {
+		nx, ny := x+d[0], y+d[1]
+		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+			continue
+		}
+		j := ny*MapSize + nx
+		if w.tiles[j] == Tree && !w.isStump(j) {
+			return j
+		}
+	}
+	return -1
+}
+
+// adjacentRock returns an orthogonally adjacent rock tile still holding
+// stone, -1 when none.
+func (w *World) adjacentRock(i int) int {
+	x, y := i%MapSize, i/MapSize
+	for _, d := range dirs {
+		nx, ny := x+d[0], y+d[1]
+		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+			continue
+		}
+		j := ny*MapSize + nx
+		if n, ok := w.rockAt[j]; ok && n > 0 {
+			return j
+		}
+	}
+	return -1
+}
+
+// nextToWater reports whether the villager stands on a tile orthogonally
+// adjacent to water — the shore a fisher works from (GOAL "Fish").
+func (w *World) nextToWater(i int) bool {
+	x, y := i%MapSize, i/MapSize
+	for _, d := range dirs {
+		nx, ny := x+d[0], y+d[1]
+		if nx >= 0 && ny >= 0 && nx < MapSize && ny < MapSize && w.tiles[ny*MapSize+nx] == Water {
+			return true
+		}
+	}
+	return false
+}
+
+// nearFishingHut reports whether a finished fishing hut stands within
+// FishingHutRange tiles (Chebyshev, to the hut's footprint) — fishing near
+// one takes FishWorkHut ticks instead of FishWork.
+func (w *World) nearFishingHut(i int) bool {
+	x, y := i%MapSize, i/MapSize
+	for _, b := range w.buildings {
+		if b.Kind != "fishing_hut" || !b.Done {
+			continue
+		}
+		dx, dy := x-b.X, y-b.Y
+		if dx < 0 {
+			dx = -dx
+		}
+		if dy < 0 {
+			dy = -dy
+		}
+		if dx <= FishingHutRange+1 && dy <= FishingHutRange+1 {
+			return true
+		}
+	}
+	return false
+}
+
+// nextToStorehouse reports whether the villager stands orthogonally adjacent
+// to a finished storehouse's footprint — the tiles deposit/take and the
+// routine storehouse meal work from (GOAL "Storehouse").
+func (w *World) nextToStorehouse(i int) bool {
+	x, y := i%MapSize, i/MapSize
+	for _, b := range w.buildings {
+		if b.Kind != "storehouse" || !b.Done {
+			continue
+		}
+		for _, d := range dirs {
+			nx, ny := x+d[0], y+d[1]
+			if nx >= b.X && nx <= b.X+1 && ny >= b.Y && ny <= b.Y+1 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// villageCapacity is the sum of the village's storehouses (100 items each,
+// GOAL "Storehouse"); villageFree is the room a deposit may still fill.
+func (w *World) villageCapacity() int {
+	n := 0
+	for _, b := range w.buildings {
+		if b.Kind == "storehouse" && b.Done {
+			n++
+		}
+	}
+	return n * StorehouseCap
+}
+
+func (w *World) villageFree() int {
+	free := w.villageCapacity() - (w.village.Food + w.village.Wood + w.village.Stone + w.village.Fish)
+	if free < 0 {
+		return 0
+	}
+	return free
+}
 
 // isBush reports whether a bush stands on tile i (a missing map key is not
 // a bush — the zero value would read as one).
@@ -1234,6 +1955,22 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 func (w *World) adjacent(i, j int) bool {
 	a, b := &w.villagers[i], &w.villagers[j]
 	return abs(a.X-b.X)+abs(a.Y-b.Y) == 1
+}
+
+// isHomeWalk reports whether villager i is walking to its own finished
+// house's footprint — the evening walk home (M1e's meeting rule), the one
+// walk the day-wake re-plan does not interrupt.
+func (w *World) isHomeWalk(i int) bool {
+	v := &w.villagers[i]
+	if len(v.path) == 0 || v.Home < 0 || v.Home >= len(w.buildings) {
+		return false
+	}
+	b := w.buildings[v.Home]
+	if b.Kind != "house" || !b.Done {
+		return false
+	}
+	p := v.path[len(v.path)-1]
+	return abs(p[0]-b.X)+abs(p[1]-b.Y) <= 2
 }
 
 func wasAdjacent(pos [][2]int, i, j int) bool {

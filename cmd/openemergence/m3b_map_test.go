@@ -62,7 +62,7 @@ func TestM3BAppJSDrawsMapHeadless(t *testing.T) {
 	}
 	var sum struct {
 		Sprites   map[string]int `json:"sprites"`
-		FillTexts int            `json:"fillTexts"`
+		FillTexts []string       `json:"fillTexts"` // the drawn strings since goal-4 M3b
 		Pixi      struct {
 			Graphics      int `json:"graphics"`
 			StageChildren int `json:"stageChildren"`
@@ -88,7 +88,7 @@ func TestM3BAppJSDrawsMapHeadless(t *testing.T) {
 		t.Errorf("map must draw through PIXI.Graphics onto the stage: graphics %d, stage children %d, want >= 1 / >= 2",
 			sum.Pixi.Graphics, sum.Pixi.StageChildren)
 	}
-	if sum.FillTexts < 10 {
-		t.Errorf("villager names: want >= 10 fillText, got %d", sum.FillTexts)
+	if len(sum.FillTexts) < 10 {
+		t.Errorf("villager names: want >= 10 fillText, got %d", len(sum.FillTexts))
 	}
 }

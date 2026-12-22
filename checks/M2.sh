@@ -38,7 +38,7 @@ go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 if curl -sf --max-time 1 "http://localhost:$PORT/" >/dev/null 2>&1; then
 	die "port $PORT already in use (stale serve?)"
 fi
-"$BIN" serve --seed 1 --port "$PORT" >/tmp/opencode/oe-m2-g2.log 2>&1 &
+"$BIN" serve --seed 1 --villagers 10 --port "$PORT" >/tmp/opencode/oe-m2-g2.log 2>&1 &
 PIDS="$PIDS $!"
 sleep 2
 
@@ -51,35 +51,55 @@ const { chromium } = require(process.env.PWDIR);
   const p = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   await p.goto(process.env.OE_URL + "/", { waitUntil: "load" });
   await p.waitForSelector("canvas", { timeout: 5000 });
+  // PR #5 spectator layout: the page is ready once the name layout ran.
+  await p.waitForFunction(() => window.__nameBoxes && window.__nameBoxes.length >= 10, { timeout: 20000 });
   const r = await p.evaluate(() => {
     const cv = document.querySelector("canvas");
     const cr = cv.getBoundingClientRect();
     const pause = document.getElementById("pause").getBoundingClientRect();
-    const sel = document.getElementById("sel").getBoundingClientRect();
-    const feed = document.getElementById("feed").getBoundingClientRect();
     return {
       sw: document.documentElement.scrollWidth, iw: window.innerWidth,
-      btn: [...document.querySelectorAll("button")].every(x => x.getBoundingClientRect().height >= 44),
+      // Hidden buttons (closed inspector tabs, Follow) are not touch targets.
+      btn: [...document.querySelectorAll("button")].every(x => {
+        const b = x.getBoundingClientRect();
+        return b.width === 0 || b.height >= 44;
+      }),
       mapWide: cr.width >= window.innerWidth - 20,
-      order: cr.bottom <= pause.top + 2 && pause.bottom <= sel.top + 2 && sel.bottom <= feed.top + 2,
+      // Header controls sit above the map; selection/feed live in the
+      // inspector tabs now, so the old map/controls/sel/feed column order
+      // is replaced by controls-above-map.
+      order: pause.bottom <= cr.top + 2,
     };
   });
   if (!(r.sw <= r.iw)) fail(`horizontal scroll at 390x844: scrollWidth ${r.sw} > innerWidth ${r.iw}`);
-  if (!r.btn) fail("a button is under 44 CSS px tall");
+  if (!r.btn) fail("a visible button is under 44 CSS px tall");
   if (!r.mapWide) fail("map does not fill the phone width");
-  if (!r.order) fail("phone order wrong: map / controls / selected villager / feed");
-  // Tap a villager within one tile: selects it. Tap empty ground: clears.
+  if (!r.order) fail("phone order wrong: header controls above the map");
+  // Tap a villager: the phone camera starts centred on the world centre at
+  // zoom 1, so world px map through the canvas half-sizes (stage = size/2 - 512).
   const st = await (await fetch(process.env.OE_URL + "/api/state")).json();
-  const v = st.villagers[0];
+  const vis = st.villagers.filter(v =>
+    v.x * 16 + 8 > 512 - 165 && v.x * 16 + 8 < 512 + 165 &&
+    v.y * 16 + 16 > 512 - 312 && v.y * 16 + 16 < 512 + 312);
+  if (!vis.length) fail("no villager inside the starting camera view");
+  const v = vis[0];
+  // Empty ground: the visible point farthest from every villager.
+  let far = null, fd = -1;
+  for (let wx = 340; wx <= 680; wx += 20) for (let wy = 210; wy <= 810; wy += 20) {
+    const d = Math.min(...st.villagers.map(u => (u.x * 16 - wx) ** 2 + (u.y * 16 - wy) ** 2));
+    if (d > fd) { fd = d; far = [wx, wy]; }
+  }
   const box = await p.evaluate(() => {
     const cr = document.querySelector("canvas").getBoundingClientRect();
-    return { x: cr.x, y: cr.y, ts: cr.width / 64 };
+    return { x: cr.x, y: cr.y, w: cr.width, h: cr.height };
   });
-  await p.touchscreen.tap(box.x + (v.x + 0.5) * box.ts, box.y + (v.y + 0.5) * box.ts);
+  const sx = (wx, wy) => box.x + wx * 16 + 8 + box.w / 2 - 512;
+  const sy = (wx, wy) => box.y + wy * 16 + 16 + box.h / 2 - 512;
+  await p.touchscreen.tap(sx(v.x, v.y), sy(v.x, v.y));
   await p.waitForTimeout(300);
   let selText = await p.evaluate(() => document.getElementById("sel").textContent);
   if (!selText.includes(v.name)) fail(`tap on ${v.name} did not select it (sel: "${selText}")`);
-  await p.touchscreen.tap(box.x + 0.5 * box.ts, box.y + 0.5 * box.ts); // empty ground (0,0)
+  await p.touchscreen.tap(sx(far[0] / 16, far[1] / 16), sy(far[0] / 16, far[1] / 16)); // empty ground
   await p.waitForTimeout(300);
   selText = await p.evaluate(() => document.getElementById("sel").textContent);
   if (selText.trim() !== "") fail(`empty-ground tap did not clear selection (sel: "${selText}")`);
@@ -90,8 +110,10 @@ const { chromium } = require(process.env.PWDIR);
   await d.waitForSelector("canvas", { timeout: 5000 });
   const dr = await d.evaluate(() => {
     const cr = document.querySelector("canvas").getBoundingClientRect();
-    const pr = document.getElementById("panel").getBoundingClientRect();
-    return { mapLeft: cr.x <= 20, panelRight: pr.x >= cr.x + cr.width - 40, sw: document.documentElement.scrollWidth, iw: window.innerWidth };
+    // PR #5: the desktop right rail is the village overview (#village-shell);
+    // the inspector #panel starts closed on every width.
+    const pr = document.getElementById("village-shell").getBoundingClientRect();
+    return { mapLeft: cr.x <= 20, panelRight: pr.x >= cr.x + cr.width - 40 && pr.width > 100, sw: document.documentElement.scrollWidth, iw: window.innerWidth };
   });
   if (!dr.mapLeft || !dr.panelRight) fail(`desktop layout not map-left/panel-right: ${JSON.stringify(dr)}`);
   if (!(dr.sw <= dr.iw)) fail("horizontal scroll at 1280x800");

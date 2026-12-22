@@ -361,6 +361,10 @@ type villagerJSON struct {
 	Memories  []memoryJSON   `json:"memories"`  // M4a: newest first, ≤20 (GOAL.md L9)
 	Relations []relationJSON `json:"relations"` // M4b: friends/rivals with scores (GOAL.md L9, PLAN contract)
 	Plan      planJSON       `json:"plan"`      // M2a: today's day plan with the current step (GOAL "Day plan")
+	Job       string         `json:"job"`       // goal-4 M1a: the villager's job ("none" until one is named, M2)
+	IsChild   bool           `json:"is_child"`  // goal-4 M1a: false until births land (M1d/M5)
+	Home      *int           `json:"home"`      // goal-4 M1a: null until houses land (M1c) — a building index or null
+	Family    []string       `json:"family"`    // goal-4 M1a: empty until families land (M5)
 }
 
 // planStepJSON is one step of a villager's day plan (M2a, GOAL "Day plan
@@ -442,10 +446,46 @@ type stateJSON struct {
 	Bushes    []bushJSON     `json:"bushes"`
 	Field     []fieldJSON    `json:"field"`
 	Villagers []villagerJSON `json:"villagers"`
-	Deaths    []deathJSON    `json:"deaths"` // M5 (GOAL outcome 6): deaths stay listed; empty while nobody died
+	Village   villageJSON    `json:"village"`   // goal-4 M1a: the village block the panel reads (GOAL "How a person uses it")
+	Buildings []buildingJSON `json:"buildings"` // goal-4 M1a: the village's buildings (GOAL "Buildings")
+	Deaths    []deathJSON    `json:"deaths"`    // M5 (GOAL outcome 6): deaths stay listed; empty while nobody died
 	Feed      []string       `json:"feed"`
 	Model     modelJSON      `json:"model"` // M2a: the model panel's state
 	Pace      paceJSON       `json:"pace"`  // M6a (GOAL.md L6): the current day-length pace
+}
+
+// villageJSON is the top-level village block (PLAN contract, goal-4 M1a):
+// the storehouse stock, the population with births and deaths so far, the
+// villagers sleeping outside and the open construction sites with their
+// progress (sites land with M1c; the panel itself is M3).
+type villageJSON struct {
+	Food            int        `json:"food"`
+	Wood            int        `json:"wood"`
+	Stone           int        `json:"stone"`
+	Fish            int        `json:"fish"`
+	Population      int        `json:"population"`
+	Births          int        `json:"births"`
+	Deaths          int        `json:"deaths"`
+	SleepingOutside int        `json:"sleeping_outside"`
+	Sites           []siteJSON `json:"sites"`
+}
+
+// siteJSON is one open construction site (PLAN contract; M1c fills progress
+// and need — the list stays empty until then).
+type siteJSON struct {
+	Kind     string `json:"kind"`
+	X        int    `json:"x"`
+	Y        int    `json:"y"`
+	Progress int    `json:"progress"`
+	Need     string `json:"need"`
+}
+
+// buildingJSON is one village building (PLAN contract, goal-4 M1a).
+type buildingJSON struct {
+	Kind string `json:"kind"`
+	X    int    `json:"x"`
+	Y    int    `json:"y"`
+	Done bool   `json:"done"`
 }
 
 // paceOfCtrl reports ctrl's pace, defaulting to the fixed 72s day.
@@ -475,6 +515,40 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		Tiles:  w.Tiles(),
 		Feed:   []string{},
 		Deaths: []deathJSON{}, // M5: the deaths[] list is always there, empty while nobody died
+		// goal-4 M1a: the village block the panel reads — the storehouse
+		// stock, the population with births and deaths so far, everyone
+		// sleeping outside (no houses yet) and no open sites (M1c).
+		Village:   villageJSON{Sites: []siteJSON{}},
+		Buildings: []buildingJSON{},
+	}
+	stock := w.VillageStock()
+	pop := w.Survivors()
+	st.Village.Food, st.Village.Wood = stock.Food, stock.Wood
+	st.Village.Stone, st.Village.Fish = stock.Stone, stock.Fish
+	st.Village.Population = pop
+	st.Village.Births = w.Births() // goal-4 M1d: the children born so far (GOAL "Families and births")
+	st.Village.Deaths = len(w.Deaths())
+	sleepingOutside := 0
+	for _, v := range w.Villagers() {
+		if !v.Dead && v.Home < 0 {
+			sleepingOutside++
+		}
+	}
+	st.Village.SleepingOutside = sleepingOutside
+	for _, b := range w.Buildings() {
+		st.Buildings = append(st.Buildings, buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done})
+		if !b.Done { // goal-4 M1c: the open sites with their progress and need
+			_, _, work, _ := sim.BuildingSpec(b.Kind)
+			need := ""
+			if b.WoodNeed > 0 || b.StoneNeed > 0 {
+				need = fmt.Sprintf("wood %d, stone %d", b.WoodNeed, b.StoneNeed)
+			}
+			progress := b.Work * 100 / work
+			if b.WoodNeed > 0 || b.StoneNeed > 0 {
+				progress = 0 // the work waits for the materials
+			}
+			st.Village.Sites = append(st.Village.Sites, siteJSON{Kind: b.Kind, X: b.X, Y: b.Y, Progress: progress, Need: need})
+		}
 	}
 	for _, d := range w.Deaths() { // M5 (GOAL outcome 6): deaths stay listed
 		st.Deaths = append(st.Deaths, deathJSON{Name: d.Name, Tick: d.Tick, Cause: d.Cause})
@@ -519,6 +593,10 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Memories:  memoriesOf(w, i),
 			Relations: relationsOf(w, i),
 			Plan:      plan,
+			Job:       v.Job,
+			IsChild:   v.IsChild, // goal-4 M1d: children are born (GOAL "Families and births")
+			Home:      homeOf(v.Home),
+			Family:    []string{}, // families land with M5
 		})
 	}
 	for _, e := range w.Feed() {
@@ -530,6 +608,11 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			st.Feed = append(st.Feed, fmt.Sprintf("%s plans: %s%s", e.Villager, e.Reason, llm.SourceMark(e.Source, e.Reason)))
 			continue
 		}
+		if e.Action == "birth" {
+			// goal-4 M1d (GOAL "Families and births"): "Ana and Oskar have a child: Lio".
+			st.Feed = append(st.Feed, fmt.Sprintf("%s%s", e.Reason, llm.SourceMark(e.Source, e.Reason)))
+			continue
+		}
 		if e.Action == "died" {
 			// M5 (GOAL outcome 6): the feed says "Ana died: starved".
 			st.Feed = append(st.Feed, fmt.Sprintf("%s died: %s", e.Villager, e.Reason))
@@ -538,6 +621,16 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		st.Feed = append(st.Feed, fmt.Sprintf("%s: %s (%s)%s", e.Villager, e.Action, e.Reason, llm.SourceMark(e.Source, e.Reason)))
 	}
 	return st
+}
+
+// homeOf turns a villager's home index into the /api/state pointer (nil =
+// sleeps outside, goal-4 M1c).
+func homeOf(home int) *int {
+	if home < 0 {
+		return nil
+	}
+	h := home
+	return &h
 }
 
 // memoriesOf lists villager i's memories newest first (M4a: GOAL.md L9 —

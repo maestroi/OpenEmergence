@@ -4,6 +4,15 @@ Goal-2 M2/M2a: the page on a phone (<700 CSS px) — map fills the width at top,
 under it, then selected villager, then feed; no sideways scrolling; buttons ≥44 CSS px. At
 1280×800 the desktop layout: map left, panel right.
 
+- **verified (PR #5 merged 2026-12-21, our build)**: the merged spectator UI restructures both
+  layouts — header (time/controls/camera/Inspector) above a camera-view map (phone zoom 1 centred
+  on world 512,512; desktop zoom 2); selection + feed + model panel live in the `#panel` inspector
+  tabs (Villager/Feed/Villagers, closed by default, `#pace` hidden ≤850px); the desktop right rail
+  is `#village-shell` (empty until goal-4 M3a). `checks/M2.sh` re-recorded the same day: visible
+  buttons ≥44 (hidden inspector buttons excluded), controls-above-map order, camera-mapped taps,
+  `#village-shell` right — `sh checks/M2.sh` PASS. The old "map/controls/sel/feed column, every
+  button ≥44, panel-right" claims below describe the pre-merge page.
+
 - **verified**: `web/index.html` carries `<meta name="viewport" content="width=device-width,
   initial-scale=1">` (GOAL.md's exact string) and an `@media (max-width: 699px)` block: `#layout`
   column, `#panel` `align-self: stretch` (width:100% + 8px margin overflowed by 8px — scrollWidth

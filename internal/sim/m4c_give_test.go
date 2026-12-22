@@ -71,6 +71,7 @@ func TestGiveRefusedWithoutCarry(t *testing.T) {
 // TestGiveRefusedWithoutAdjacentVillager: give needs an adjacent villager.
 func TestGiveRefusedWithoutAdjacentVillager(t *testing.T) {
 	w := NewWorld(1)
+	moveOthersFar(w, 0)                       // v0's spawn has no neighbour among the 20 stock spawns
 	w.villagers[1].X, w.villagers[1].Y = 2, 2 // far from v0's spawn
 	w.SetBrain(&memScript{ds: []Decision{{Action: "give", Reason: "sharing"}, {Action: "idle", Reason: "wait"}}})
 	w.Tick()

@@ -10,7 +10,7 @@ import "testing"
 // the day (energy below 15) wakes when its energy recovers, and the
 // waking villager is asked a day plan.
 func TestAskRulesWake(t *testing.T) {
-	w := NewWorld(1)
+	w := NewWorldScaled(1, 10, 1) // goal-2 ask goldens ride the 10-villager world (stock is 20 per GOAL-4)
 	b := &recordBrain{}
 	w.SetBrain(b)
 	spreadVillagers(w)

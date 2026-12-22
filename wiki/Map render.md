@@ -41,6 +41,39 @@ M3b: the page draws the world — the 64×64 map and the named villagers — fro
   attempt (pid 3876050, exe deleted) squatted the item check's port and
   served the old app.js — the first verbatim run failed at `grep Graphics`;
   killed by exact PID, then the check passed (exit 0).
+## Goal-4 M3b: atlas buildings, sites, children and speech (2026-12-21)
+
+- **verified (our build)**: `buildings(s)` in `web/app.js` (called from
+  `drawMap`, own change key) draws done buildings from `s.buildings` with
+  `art.sprite(kind)` (atlas `house`/`storehouse`/`fishing_hut`/`farm_plot`,
+  bottom-centre anchored on the footprint) plus a `PIXI.Text` name above,
+  and open sites from `village.sites` with the `<kind>_site` sprite + a
+  two-rect progress bar; children (`v.is_child`) draw `child_<dir>_idle`
+  atlas sprites (direction swap in the frame loop); a talking villager
+  (`speaking()`: action `talk`, last tick == state tick) draws the atlas
+  `bubble` + its `last[-1].say` line over the head, kept 3 s by a
+  `speakUntil` timestamp. Boot now awaits `art.ready` (the atlas loader).
+  Proven headlessly: `node tools/oe-mapshot web/app.js
+  checks/fixtures/g4-m3b.json` — census house 1 / house_site 1 / bubble 1 /
+  storehouse 1 / child 1, name texts `house`+`storehouse`;
+  `TestG4M3bMapSpritesHeadless` pins it (red pre-implementation: 0 of each).
+- **verified (our build)**: `tools/oe-mapshot` now runs `web/art.js` after
+  `art/manifest.js` (the real page's index.html order), serves
+  `/art/atlas.json`, and reports `fillTexts` as the drawn strings (v8 passes
+  `{text,style}` — the shim reads `.text`); the old goal-3 map test's parse
+  followed (`len >= 10`). Fixture `checks/fixtures/g4-m3b.json` = the real
+  seed-1 capture + a done house, a talking Mira and one child (test data).
+- **note**: no `/api/state` or ARCHITECTURE.md change — buildings, sites,
+  `is_child` and `last[].say` all ride the M1a/M1c/M1d state contract.
+- **verified (our build + yardstick)**: M3 closes — `sh checks/G4M3.sh` rc 0
+  (2026-12-21, tree e348fce): the served-page census holds bubble 1 through a
+  talk entry in villager 0's `last[]`. The script's old top-level
+  `villagers[].say` injection was an invented premise (PLAN §Rulings
+  2026-12-21); repaired in place keeping every assertion, negative control
+  (old shape re-injected) fails rc 1 `missing building/site/bubble sprites`.
+  G4M4.sh's header still names the same invented `say` field — repair when
+  the M4 item is reached.
+
 ## Name overlap layout (M8a)
 
 - **verified (GOAL.md "Conventions", our build)**: `layoutNames` in `web/app.js`
@@ -48,6 +81,13 @@ M3b: the page draws the world — the 64×64 map and the named villagers — fro
   already-placed one moves up until clear (villagers-array order = later) —
   and records them on `window.__nameBoxes` (`{x,y,w,h}` CSS px, viewport
   coords). `TestM8aNameBoxes` (real Chromium 390×844, `serve --seed 1`)
-  asserts ≥10 boxes, all in-viewport, pairwise non-overlapping: PASS after;
+  asserts ≥10 boxes, pairwise non-overlapping, a box touching the viewport
+  fully inside and ≥1 name on screen: PASS after;
   red before (`__nameBoxes` never set); negative control (up-shift disabled in
   a /tmp worktree) → overlap leg fails on the seed-1 field scene, rc 1.
+- **verified (our build, 2026-12-21)**: PR #5's camera pan (`app.stage.x/y`,
+  phone zoom 1) was missing from the recording — boxes landed at raw world
+  coordinates (x ≥ 456 at 390 wide). `layoutNames` now maps through
+  `app.stage.x/y + left*mapScale`; `TestNameBoxesTrackCamera` pins it (box
+  nearest the viewport centre within 80px — red pre-fix at d=291). Off-view
+  villagers still map outside the viewport, hence the re-recorded M8a clause.

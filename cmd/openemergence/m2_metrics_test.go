@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-var feedLine = regexp.MustCompile(`^[A-Za-z]+: [a-z_]+ \(.+\)$`)
+var feedLine = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*: [a-z_]+ \(.+\)$`)
 
 // captureRun runs the run command with stdout captured.
 func captureRun(t *testing.T, args ...string) (string, int) {
@@ -77,16 +77,18 @@ func TestRunMetricsPerDayReport(t *testing.T) {
 	if len(doc.Days) != 3 {
 		t.Fatalf("want 3 day rows for 300 ticks, got %d", len(doc.Days))
 	}
-	// GOAL.md goal 2 adds the `give` action: the metrics now carry exactly
-	// the nine (this was goal 1's eight until M4c).
-	wantActions := []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give"}
+	// GOAL.md goal 4 M1c adds the village construction (propose/deliver/
+	// build): the metrics now carry exactly the seventeen (fourteen until
+	// M1c, nine until M1b, eight before that).
+	wantActions := []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give",
+		"chop", "quarry", "fish", "deposit", "take", "propose", "deliver", "build"}
 	total := 0
 	for i, d := range doc.Days {
 		if d.Day != i {
 			t.Errorf("row %d: day %d, want %d", i, d.Day, i)
 		}
-		if d.Population != 10 {
-			t.Errorf("day %d: population %d, want 10 (all survive)", i, d.Population)
+		if d.Population != 20 {
+			t.Errorf("day %d: population %d, want 20 (all survive)", i, d.Population)
 		}
 		if d.Food < 0 || d.Food > 100 {
 			t.Errorf("day %d: food %d outside the map's 20 bushes x 5 berries", i, d.Food)

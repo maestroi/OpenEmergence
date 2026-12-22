@@ -87,6 +87,9 @@ const {chromium} = require('$PWDIR/playwright-core');
   const p = await b.newPage({viewport: {width: 390, height: 844}});
   await p.goto(process.env.OE_PROBE_URL + '/', {waitUntil: 'domcontentloaded'});
   await p.waitForFunction(() => document.body && document.body.innerText.length > 50, {timeout: 20000});
+  // PR #5 merged the inspector: on the phone #model lives in the Feed tab of
+  // a closed panel (hidden from innerText), so open it first.
+  await p.click('#inspect');
   // The model panel says shares (model/routine/fallback percents) or stub,
   // and the phone layout has no horizontal scroll (GOAL conventions).
   const ok = await p.waitForFunction(() => {
@@ -184,11 +187,11 @@ trap cleanup EXIT
 
 # The three legs are independent (own ports, own fakes) and run in parallel so
 # the yardstick fits twice inside the loop's 10-minute item-check budget.
-tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" --llm "http://127.0.0.1:$FAST/v1" --model fake \
+tools/oe-probe "$BIN" serve --seed 1 --villagers 10 --port "$PORT" --llm "http://127.0.0.1:$FAST/v1" --model fake \
 	-- /tmp/opencode/g3-m4-assert-fast.sh >/tmp/opencode/g3-m4-fast.out 2>&1 & FP=$!
 tools/oe-probe "$BIN" serve --seed 1 --port "$PPORT" --llm "http://127.0.0.1:$FAST/v1" --model fake \
 	-- /tmp/opencode/g3-m4-phone.sh >/tmp/opencode/g3-m4-phone.out 2>&1 & PP=$!
-tools/oe-probe "$BIN" serve --seed 1 --port "$SPORT" --llm "http://127.0.0.1:$SLOW/v1" --model fake \
+tools/oe-probe "$BIN" serve --seed 1 --villagers 10 --port "$SPORT" --llm "http://127.0.0.1:$SLOW/v1" --model fake \
 	-- /tmp/opencode/g3-m4-assert-slow.sh >/tmp/opencode/g3-m4-slow.out 2>&1 & SP=$!
 FRC=0; PRC=0; SRC=0
 wait $FP || FRC=$?

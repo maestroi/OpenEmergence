@@ -20,7 +20,7 @@ go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 
 # GOAL outcome 1: <=80 asks per game day; outcome 2: classes counted, most
 # daytime actions are plan steps or routines (not single decisions).
-"$BIN" run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1.json \
+"$BIN" run --seed 1 --ticks 1440 --villagers 10 --metrics /tmp/opencode/g3-m1.json \
 	>/tmp/opencode/g3-m1-run.log 2>&1 \
 	|| { sed -n '1,5p' /tmp/opencode/g3-m1-run.log >> "$R"; die "run --ticks 1440 exited non-zero"; }
 grep -q "^seed 1$" /tmp/opencode/g3-m1-run.log || die "run did not print 'seed 1'"
@@ -38,7 +38,7 @@ jq -e '(.classes.plan_step + .classes.routine) > (.classes.decision + .classes.f
 ok "run 1440: asks $(jq -c '.asks' "$M"), classes $(jq -c '.classes' "$M") — <=80/day, plan+routine majority"
 
 # GOAL outcome 1: all 10 villagers still alive after 10000 ticks.
-"$BIN" run --seed 1 --ticks 10000 >/tmp/opencode/g3-m1-10k.log 2>&1 \
+"$BIN" run --seed 1 --ticks 10000 --villagers 10 >/tmp/opencode/g3-m1-10k.log 2>&1 \
 	|| { sed -n '1,5p' /tmp/opencode/g3-m1-10k.log >> "$R"; die "run --ticks 10000 exited non-zero"; }
 grep -q "^survivors: 10$" /tmp/opencode/g3-m1-10k.log \
 	|| die "not all 10 alive at 10000 ticks: $(grep '^survivors:' /tmp/opencode/g3-m1-10k.log)"

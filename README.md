@@ -171,10 +171,67 @@ and `replay ok`, or the first tick where the state differs.
 
 The full rules are GOAL.md's "Facts about the target".
 
+## The village
+
+A new world starts with 20 villagers, one storehouse beside the field holding
+20 food and 10 wood, and no houses.
+
+- **Resources**: wood from `chop`ing a tree (4 ticks → 2 wood; the tree
+  becomes a stump that regrows after 2 game days), stone from `quarry`ing a
+  rock tile (6 ticks → 1 stone; a tile holds 10, then becomes grass), and
+  fish from `fish`ing a grass tile next to water (6 ticks → 1 fish, 4 within
+  5 tiles of a fishing hut). Eating a fish lowers hunger by 30, like a berry
+  or a crop.
+- **Jobs**: each villager names its job in its day plan — woodcutter,
+  quarrier, fisher, farmer, builder, hauler or none — and it can change from
+  one day to the next. The stub chooses by need; a model server gets the
+  village state (stock, open sites and what they need, population,
+  villagers sleeping outside, job counts).
+- **Storehouse**: `deposit` puts carried items into an adjacent storehouse
+  (100 items each; the village capacity is the sum of its storehouses) and
+  `take` takes up to 10; a deposit that doesn't fit is refused. Routine
+  eating takes food from a storehouse when a villager is next to it and
+  carries none.
+- **Buildings**: house (10 wood, 4 stone, 12 work; sleeps 4, a bed restores
+  4 energy/tick), storehouse (15/6/20; +100 capacity), fishing hut (8/0/10;
+  faster fishing within 5 tiles) and farm plot (4/0/6; 8 more field tiles).
+  Each is 2×2 on grass (farm plot 4×2), not touching water, trees, rock or
+  another building, with its nearest tile ≤12 from a storehouse. A villager
+  `propose`s a building type and a tile: the site opens if the rules hold
+  and is refused with a reason if not (at most 2 sites open at once).
+  Builders `deliver` materials from what they carry and `build` 1 work a
+  tick; a new house's beds go to villagers sleeping outside, families first.
+- **Families and births**: two adults scoring each other ≥50, sharing a
+  house with a free bed while the storehouse holds ≥2 food per villager,
+  have a child (at most once every 3 game days per house). A child eats but
+  never works and becomes an adult with a job after 4 game days; the
+  population cap is 60.
+- **The page**: the **village panel** shows the storehouse stock
+  (`food 34 · wood 12 · stone 5 · fish 3`), the population with births and
+  deaths so far, and the open sites with progress; the **villager list**
+  shows one row per villager (name, job, current action, hunger/energy/
+  health bars) and a row click selects that villager like a map tap (a tab
+  under the map on a phone). Buildings draw with atlas sprites (`house`,
+  `storehouse`, `fishing_hut`, `farm_plot`) and their name, sites with the
+  matching `_site` sprite and a progress bar, children with `child_*`, and
+  speech in the `bubble` over the head. `run --metrics m.json` reports the
+  per-day population, births, deaths with cause, stock, buildings and job
+  counts. Everything new rides the save, the metrics and the state hash.
+
+**What the village usually does**: an honest note — in this build the stock
+village usually shrinks over 30 game days rather than growing. The stock
+seed-1 stub run (`run --seed 1 --ticks 4320`) ends with 17 of 20 villagers
+alive and 1 house built, the deaths reported with their cause
+(`Tomas died: starved`). A village that grows to 25+ is the next goal; the
+supply-vs-demand numbers in Supply and load show why the stock map runs
+short.
+
 ## Supply and load
 
-`run` and `serve` take `--villagers N` (default 10) and `--resource-scale F`
-(default 1) so a load test measures the model, not a shortage. One game day is
+`run` and `serve` take `--villagers N` (default 20 — the goal-4 stock world:
+20 villagers, one storehouse beside the field with 20 food + 10 wood) and
+`--resource-scale F` (default 1) so a load test measures the model, not a
+shortage. One game day is
 144 ticks and every villager needs 4.8 food per game day (hunger +1/tick, one
 food item relieves 30). Per game day the stock map (F = 1) supplies 80 berries
 from its 20 bushes (each regrows one berry every 36 ticks) plus 16 food from

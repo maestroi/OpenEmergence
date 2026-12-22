@@ -16,6 +16,15 @@
   counts, not a colour count — LESSONS) + vendored-file/static greps + serve
   lines + SIGTERM port close. It can fail: sabotaged copy (no `PIXI.Application`
   in app.js) → exit 1; uniform-image census → `FAIL: census: map not drawn`.
+- **verified (our build, 2026-12-21)**: PR #5 (graphics-basic, merge 5463806)
+  replaced flat tile colours with atlas sprites, so the M1/M3 censuses were
+  re-recorded against the merged palette: the world is paused near tick 0
+  (night tint `0x101947 @ .56`) and the counts match the night blends
+  (atlas ⊕ tint, ±3) of `web/art` — meadow grass `(168,207,104)→(83,105,86)`,
+  grove canopies `(38,96,84)/(36,72,80)`, edges water-bank `(244,207,135)→(116,105,99)`
+  (water tiles draw banked over, so the bank is the lake signature). Capture
+  needs `--enable-unsafe-swiftshader --virtual-time-budget` (WebGL atlas draw;
+  a plain `--disable-gpu` shot is blank). `sh checks/M1.sh` / `M3.sh` → PASS.
   **verified** (both controls run).
 - M4–M7 compare against GOAL.md/ACCEPTANCE.md reference values (save-contract
   keys `memories`/`relations`/`decisions[].source`/`hashes`, feed source
@@ -54,18 +63,25 @@
   command → "gate: every acceptance check passes" rc 0 and all 5 listed checks
   exit 0 on the current tree. **verified** (commands run in-tree 2026-12-19;
   the loop's commits since the green touched only notes/playbook).
-- `checks/donegate.sh` (2026-12-19, PLAN `[checks]` item) re-runs the whole
-  done-gate set in one backtick-free entry — M1; M1–M8 syntax-then-run ladder
-  + M1; M8; M1–M7 ladder + M1 + M2; ci.yml YAML + push/pull_request/setup-go/
-  verify.sh greps, no `checks/M` — first failing assertion fails it; report
-  `.git/openloop-evidence/donegate.txt`. **verified** (in-tree run → rc 0,
-  five PASS rungs; /tmp copy with `checks/M8.sh` deleted → `FAIL:
-  checks/M8.sh missing` rc 1; TDD test red before the script existed). The
-  item's literal rung-4 `! sh checks/M2.sh` demand is **ruled out**: M2 is
-  green on this tree (`sh checks/M2.sh` → rc 0, GOAL "Success looks like" 2)
-  and CHECKS.md retires that entry "superseded by M2 yardstick script", so
-  the rung runs M2 green — contradiction handled per the regression rule,
-  NOTES.md records it.
+- `checks/donegate.sh` (2026-12-19, PLAN `[checks]` item; de-duplicated
+  2026-12-22, fix item): the old shape re-ran the whole done-gate set — M1 ×3,
+  M2, M8 — which is **ruled out**: the DONE gate re-runs every yardstick on its
+  own, so the script now runs no yardstick and keeps only the uncovered
+  surfaces — the M1–M8 syntax ladder (`test -f` + `sh -n`, m=1..8) and the
+  ci.yml assertions (YAML parse, push/pull_request/setup-go/verify.sh greps,
+  no `checks/M` reference) — first failing assertion fails it; report
+  `.git/openloop-evidence/donegate.txt`. **verified** (our build: in-tree run →
+  rc 0, 0.05s, two PASS rungs; `cmd/openemergence/donedup_test.go` red on the
+  pre-fix tree — `donegate.sh still references a yardstick ("checks/M1")` —
+  green after; /tmp git-init copy with a goal-2 yardstick deleted → `FAIL:
+  checks/M8.sh missing` rc 1; all three `TestDonegate*` pass). The item's
+  check: `sh checks/donegate.sh && ! grep -qE "checks/M[0-9]" checks/donegate.sh`
+  → rc 0 on this tree. The test/docs alignment follow-up (ef1d08c, comment-only)
+  restated `donegate_test.go`'s `TestDonegateYardstickRunsTheWholeDoneGate`
+  comment and skip message as the reduced gate (the CHECKS.md bullet and this
+  article were already aligned in f3aa01c); the headlessChrome skip stays —
+  `TestDonegateTestSkipsWithoutHeadlessChrome` pins it. **verified** (our
+  build: the item check PASSes, 0.06s).
 - Goal-3 yardsticks (2026-12-19, PLAN `[checks]` item): `checks/G3M1.sh`…
   `G3M8.sh`, one per goal-3 ACCEPTANCE milestone; reports
   `.git/openloop-evidence/G3M<m>.txt`, artifacts /tmp/opencode, serve jobs via
@@ -90,4 +106,54 @@
   exactly 3 (our build, measured). The same fix added the outcome-3 gate
   (`TestSlotsLine$|TestNoPropsSlots$` vs `^2$`) that GOAL outcome 3 lacked.
   Proof is the real runner: `openloop ci` → `ci: green` (2026-12-20).
-- Related: [[Walking skeleton]], [[Serve probe]].
+- M7.sh's "no binaries/saves/metrics committed" clause (line 55) greps
+  `\.png$` over `git ls-files` — written at 92a1551 (2026-12-20) when 0 PNGs
+  were tracked. PR #5 (merge 5463806, 2026-12-21, a human act) added 24 legit
+  PNGs (web/art atlas sheets the page loads at runtime via `art.js`, docs
+  screenshots), so the clause has failed on every commit since the merge —
+  including dcb7868, before the "[fix] re-record page assertions" item's first
+  commit (8b7c03e touches no M7/png surface). **verified** (`git ls-tree -r`:
+  92a1551 → 0 png, 5463806^1 → 0, 5463806 → 24; `sh checks/M7.sh` → `FAIL: a
+  binary/save/metrics file is committed`). The loop's "M7 passed before this
+  item" baseline predates the merge. The "[fix] re-record page asserts" item
+  (PLAN Rulings 2026-12-21) then aligned the gate in place: tracked PNGs are
+  allowed only under `web/art/` (the GOAL-mandated atlas) and `docs/` (screenshots
+  the docs READMEs embed); any other committed PNG, binary, save or metrics file
+  still dies. **verified**: staged root `stray-test.png` → `FAIL: a stray PNG
+  outside web/art/ or docs/ is committed` rc 1. G3M8.sh's equivalent clause
+  deliberately omits `\.png$`.
+- Goal-4 yardsticks (2026-12-21, PLAN `[checks]` item): `checks/G4M1.sh`…
+  `G4M8.sh`, one per goal-4 ACCEPTANCE milestone; reports
+  `.git/openloop-evidence/G4M<m>.txt`, artifacts /tmp/opencode, serve jobs via
+  `tools/oe-probe` (ports 8943-8948), page jobs via `tools/oe-mapshot` on a
+  live `/api/state` extended to the goal-4 contract, fake python OpenAI server
+  only for G4M6 (targets read from the live seed-1 map, never hard-coded).
+  Each pins GOAL/ACCEPTANCE reference values; unit gates use the literal-name
+  `^--- PASS` pattern (TestVillageWorld, TestJobsByNeed, TestBadProposals,
+  TestVillageAskBudget). **verified** all 8 red on the pre-goal-4 tree for
+  their missing feature (FAIL lines in NOTES.md 2026-12-21); goal 2's and
+  goal-3's checks and ci.yml untouched. CHECKS.md documents them as prose
+  (red yardsticks are not gate bullets until they close).
+- Done-gate regression triage (2026-12-22): five goal-1-era gate entries
+  (`plan M2a/M2b/M3b/M2a-phone/M1b-2`) failed the DONE gate because they
+  measure the goal-1 stock world (10 villagers, `survivors: 10`, asks ≤80/day
+  total, every button ≥44px) and GOAL-4 starts "20 villagers" with outcome 5's
+  10-per-villager-day cap. **verified** (our build): `run --seed 1 --ticks 600`
+  → `survivors: 20`, @3000 → 17; `/api/state` `len(villagers)==20`, tiles 4096;
+  `asks.per_day` 122.8 (= 6.1/villager ≤ 10); phone 390×844 scrollWidth 390 ==
+  innerWidth 390 with `#personTab/#close/#follow` at height 0 (GOAL-mandated
+  hidden tabs). Retired via CHECKS.md bullets; successors green: M2 yardstick
+  script, M1 economy ratchet, M3 village panels on map, M7 choices and cost
+  visible. The `plan fix: refresh the prebuilt` entry was a stale root binary
+  (0.3.0 vs VERSION 0.4.0) — rebuild fixes it, no retirement.
+- Retirement-mechanics **verified** against `openloop`'s strings: its parser
+  regex is `\*\*([^*]+)\*\*\s+retired\s*\(superseded by …\)` — the old name
+  cannot contain `*` (the M2b bullet drops `Needs*` to `Needs` to parse), and
+  `<new>` only retires when it names an active CHECKS.md bullet (measured:
+  "M2 yardstick script" retired its gate; "G4M1 yardstick script" — not a
+  bullet name — did not). A stale `oe-m3b` can squat the gate's port after a
+  failed leg (bind error makes its `kill` report "No such process") — kill by
+  exact PID from `ss -tlnp`.
+- Related: [[Walking skeleton]], [[Serve probe]], [[Village world]] (the
+  goal-4 M1a alignment: yardsticks that measured at 10 villagers now pass
+  `--villagers 10` explicitly, ruling in NOTES.md 2026-12-21).

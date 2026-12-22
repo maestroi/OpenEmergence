@@ -45,12 +45,13 @@ grep -qi 'careless' .github/workflows/ci.yml \
 	|| die "ci.yml references checks/M (the delivery-plumbing gate entry forbids it)"
 ok "ci.yml: verify + Terrain + SlowServer + literal outcome gates 1/3/4/6/7/8, no checks/M"
 
-# Manifest of record + CHANGELOG section (M8 bumps VERSION 0.2.0 -> 0.3.0).
+# Manifest of record + CHANGELOG section (GOAL-4 M8 re-recorded the pin
+# 0.3.0 -> 0.4.0 in the same increment, as the goal-3 M8 did for 0.2.0 -> 0.3.0).
 v=$(cat VERSION)
-[ "$v" = "0.3.0" ] || die "VERSION says $v, must say 0.3.0 (M8 bumps the manifest)"
-awk '/^## 0\.3\.0/{f=1;next} f&&/^## /{f=0} f' CHANGELOG.md | grep -q . \
-	|| die "CHANGELOG lacks a non-empty ## 0.3.0 section"
-ok "VERSION 0.3.0 + CHANGELOG ## 0.3.0 section"
+[ "$v" = "0.4.0" ] || die "VERSION says $v, must say 0.4.0 (GOAL-4 M8 bumps the manifest)"
+awk '/^## 0\.4\.0/{f=1;next} f&&/^## /{f=0} f' CHANGELOG.md | grep -q . \
+	|| die "CHANGELOG lacks a non-empty ## 0.4.0 section"
+ok "VERSION 0.4.0 + CHANGELOG ## 0.4.0 section"
 
 # Release workflow steps, reproduced locally (PLAN Rulings: no tag is pushed).
 grep -q 'tags:' .github/workflows/release.yml || die "release.yml lacks the tag trigger"
@@ -96,7 +97,7 @@ for port in "$PORT"; do
 done
 cat >/tmp/opencode/g3-m8-names.js <<'JS'
 const {chromium}=require('/tmp/opencode/uitest/node_modules/playwright-core');
-(async()=>{const b=await chromium.launch({executablePath:'/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:390,height:844}});await p.goto(process.env.OE_PROBE_URL+'/');await p.waitForFunction(()=>window.__nameBoxes&&window.__nameBoxes.length>=10,{timeout:20000});const ok=await p.evaluate(()=>{const bs=window.__nameBoxes;if(bs.length<10)return false;for(const x of bs){if(x.x<0||x.y<0||x.x+x.w>innerWidth||x.y+x.h>844)return false}for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){const a=bs[i],c=bs[j];if(a.x<c.x+c.w&&c.x<a.x+a.w&&a.y<c.y+c.h&&c.y<a.y+a.h)return false}return true});await b.close();process.exit(ok?0:1)})()
+(async()=>{const b=await chromium.launch({executablePath:'/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:390,height:844}});await p.goto(process.env.OE_PROBE_URL+'/');await p.waitForFunction(()=>window.__nameBoxes&&window.__nameBoxes.length>=10,{timeout:20000});const ok=await p.evaluate(()=>{const bs=window.__nameBoxes;if(bs.length<10)return false;let inside=0;for(const x of bs){const touches=x.x<innerWidth&&x.y<844&&x.x+x.w>0&&x.y+x.h>0;if(!touches)continue;if(x.x<0||x.y<0||x.x+x.w>innerWidth||x.y+x.h>844)return false;inside++}if(!inside)return false;for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){const a=bs[i],c=bs[j];if(a.x<c.x+c.w&&c.x<a.x+a.w&&a.y<c.y+c.h&&c.y<a.y+a.h)return false}return true});await b.close();process.exit(ok?0:1)})()
 JS
 printf '%s\n' "node /tmp/opencode/g3-m8-names.js" >/tmp/opencode/g3-m8-names.sh
 

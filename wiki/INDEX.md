@@ -5,8 +5,9 @@
 - [[Version manifest]] — VERSION, --version, embed, manifest of record
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
 - [[Serve probe]] — tools/oe-probe, OE_PROBE_URL/LOG/PID, port polling, SIGTERM kill, serve-probe job
+- [[Metrics ledger tool]] — tools/oe-metrics, per-day ledger decode, supply-vs-demand at hunger+1/tick / EatRelief 30, exits non-zero on missing/malformed
 - [[Living world serve]] — M3a, serve paces 2 ticks/s, stepWorld, newHandlerLocked, /app.js was missing
-- [[Map render]] — M3b, app.js Graphics/Text helpers, tiles, bushes, villager circles, smooth motion, no farm field in sim; M8a name overlap layout, window.__nameBoxes
+- [[Map render]] — M3b, app.js Graphics/Text helpers, tiles, bushes, villager circles, smooth motion, no farm field in sim; goal-4 M3b atlas buildings/sites/children/bubble; M8a name overlap layout, window.__nameBoxes
 - [[M3 MVP panel]] — M3, side panel day/time, Pause/Play, speed 1×/4×/16×, paceCtrl, /api/pause /api/play /api/speed, oe-mapshot --click/--select
 - [[Spawn night sleep]] — spawn 00:00 night, tick-1 ask event, need re-arm (hunger ≥ 70 / energy < 20 while awake+idle), one-shot edges strand villagers, M2 seed-1 survival
 - [[Event feed and selection]] — M4a, feed strings Name: action (reason), last[] from sim Recent(i), pointertap selection on villager PIXI.Container sprites, oe-mapshot --tap
@@ -30,3 +31,13 @@
 - [[Careless model starvation]] — goal-3 M5 / outcome 6, empty-target model gather fulfilled by the engine (walk + arrival pick, one decision), deaths[] surface, G3M5 green
 - [[Load-test knobs]] — T1, --villagers/--resource-scale on run+serve, NewWorldScaled, bush count F^2 (contention binds, not supply), walker death sentence ruled-out fixes
 - [[Auto pace]] — M6a, --day/--day-min/--day-max, speed selector auto choice, /api/state pace:{mode,day_seconds,text}, panel `1 day = 4 min (auto)`, stub auto = day-min (rung 1); M6b 10s request-window tuning verified
+- [[Village world]] — goal-4 M1a, stock world 20 villagers + storehouse 20 food/10 wood beside the field, Village/Building/Job ride save+hash, /api/state village block, 10→20 blast radius + yardstick alignment
+- [[Village panel]] — goal-4 M3a, #village-panel renderVillage, stock/births/deaths/sites lines, g4-m3a.json fixture, mapshot proof
+- [[Villager list]] — goal-4 M4/M5, #villager-list rows (name/job/action/needBar bars), vrow-<id> click-select, phone #tabs Villagers tab, g4-m4/g4-m5.json fixtures, child `child` marker, oe-mapshot created-element ids
+- [[Bad proposals]] — goal-4 M6, GOAL outcome 3, propose `<kind>,<x>,<y>`, refusal order cap→footprint→distance→materials, rock/stump overlays + storehouse footprint not in tile values, SiteCap 2, TestBadProposals, G4M6.sh
+- [[M7 choices and cost]] — goal-4 M7, GOAL outcome 5, asks 112.5/day ≤ 10×pop, TestVillageAskBudget, renderSel job/home/sleeps outside/family, g4-m7.json fixture, G4M7.sh closed
+- [[Save confirmation]] — #saved innerText, closed details never renders, Save button nav confirmation, role=status aria-live, oe-mapshot textContent blind spot
+
+- [[State of M1]] — read first for M1: what all its attempts show together (rewritten by the loop)
+
+- [[State of M5]] — read first for M5: what all its attempts show together (rewritten by the loop)

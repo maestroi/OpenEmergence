@@ -1,41 +1,21 @@
-# DIRECTION — OpenEmergence goal 3, "villagers who plan their day"
+# DIRECTION
 
-**Focus:** no next increment — the goal is met: DONE re-claimed 2026-12-21 (loop record: 79 pass; the M6 yardstick and the M5-rework gate pass with a temporary local release tag, which counts as passing); the only step left is a human merge, after which OpenLoop tags v0.3.0.
-**Parked:** nothing — every PLAN.md item is `[x]`, no `- [!]`, no feature work queued (M9 blind-play gaps ranked as polish/documented only).
-**Watch:** G3M6's share sits exactly at the 45 threshold (best 45 vs the 47–51 plateau, ceiling 88.9) — any future FAIL there is flake-first (re-run clean before attacking code); the loop's "fails since" attribution misfired three times on docs-only commits — a fresh run of the recorded-FAIL check is the only truth.
+**Focus:** none — the goal is met and DONE is claimed 2026-12-22 (every GOAL.md criterion under T2,
+ACCEPTANCE M1–M8 green, loop record 99 pass + the M6 tag pass). If the DONE gate re-fails a check,
+fix that one leg only.
+
+**Parked:** food-balance/economy work and the strict legs (T2: next goal; wiki [[State of M1]]/
+[[State of M5]] carry the measurements); donegate speed items (it re-runs no yardsticks); new
+`tool:` items — sessions drive via oe-probe/oe-metrics/m1sweep and `openloop play`, not hand-rolled
+sleep/curl/jq.
+
+**Watch:** the REGRESSION detector may re-queue the M2/M5 yardstick duplicates until the gate sees
+G4M2/G4M5 green — they are green; do not re-file.
 
 **Rulings:**
-
-- **Tags, releases and merges are human acts** and wait for this goal to be met. GOAL "Done means"
-  "A release on tag `v0.3.0`: the linux x86_64 binary on GitHub Releases with the CHANGELOG section
-  as notes" and ACCEPTANCE M8's release clause are rewritten to a **local proof**: the release
-  workflow exists and parses, its steps are reproduced locally (tag-vs-VERSION gate, `GOOS=linux`
-  build, CHANGELOG-notes extraction), a local build with the manifest's version prints it, and
-  CHANGELOG has the `## 0.3.0` section. No check pushes a tag, merges a PR or publishes a release.
-- **Goal 3's yardsticks are `checks/G3M1.sh`…`checks/G3M8.sh`** — new names, because goal 2's
-  `checks/M1..M8.sh` + `checks/donegate.sh` are the ground truth goal 3 must keep passing.
-  Reports go to `openloop-evidence/G3M<m>.txt`; the `G3` prefix keeps ci.yml's done-gate
-  `! grep "checks/M"` assertion green — never write the literal `checks/M` into ci.yml.
-- **CI (M8) runs literal-name go test gates** for outcomes 1, 3, 4, 6, 7, 8 (fake servers only)
-  beside goal 2's verify/Terrain/SlowServer steps; Chrome-dependent yardsticks stay out of ci.yml
-  (GitHub runners lack `chrome-headless-shell`). README/CHANGELOG/TRY-IT/ARCHITECTURE conformance
-  is gated twice by design (goal 2 precedent).
-- **The manifest of record is the root `VERSION` file** — source for `--version`, the release
-  workflow and the CHANGELOG section; bumped to `0.3.0` in M8.
-- **A real headless browser exists** on this box, so page milestones are proven by headless proxies
-  and the `[ux]` items are the real blind plays.
-- **Standing M6-closeout ruling:** the G3M6 share clause keeps its 45% threshold and 88.9% ceiling
-  (the >90% reading is ruled out as unreachable — arithmetic, wiki "Auto pace"); the day-lengthening
-  clause is never weakened. The 2026-12-21 fresh run (rc 0, share ≥ 45) confirms the recorded 42 was
-  a near-threshold flake, not a regression; no threshold change was made or needed.
-- **The registry FAILs were stale/flaky, resolved by fresh runs, not trusted:** M5 PASS and
-  donegate PASS (2026-12-21 lead runs), G3M6 PASS (2026-12-21 lead run this review), M6.sh green
-  after the windowed per-tick hash fix. DONE created on that evidence plus the loop's 59 passes.
-- **The loop's "fails since" attribution is false** (three times: ede5cce, 5e96c94 — both
-  docs/plan-only commits); it points at the last commit, never the cause. Re-run the recorded-FAIL
-  check before believing any attribution.
-- **DONE re-claimed 2026-12-21 after the 01:43 done-gate FAIL:** the loop's fresh record passes
-  both tag-only checks (the G3M6 yardstick; the M5-rework gate `sh checks/G3M5.sh && sh checks/G3M5.sh`)
-  with a temporary local release tag — a tag-only failure counts as passing and the DONE gate
-  re-runs them with the tag set. G3M6's share read exactly 45 (≥ 45, ceiling 88.9 unchanged):
-  flake-first on any future FAIL, never lower the threshold.
+- The recorded `M7 yardstick script` FAIL (2026-12-21 03:27, "a binary/save/metrics file is committed") is stale: the gate fix landed 03:57 (fdac887; QA's post-fix whole-surface run recorded verify: OK + 17/17 yardsticks rc 0) and `git ls-files` shows tracked PNGs only under `web/art/` + `docs/`, no tracked binary/save/metrics; no fix item, do not re-run. Re-confirmed 2026-12-21 (lead review): `git ls-files` still 24 PNGs, 0 outside `web/art/`+`docs/`, tree clean at d55c0a9. Re-confirmed again 2026-12-22 (lead review): `git ls-files` PNG scan outside `web/art/`+`docs/` empty. Re-confirmed once more 2026-12-22 (this review): 0 outside `web/art/`+`docs/`.
+- The donegate re-run flag is stale (2026-12-22, lead review read the script): `checks/donegate.sh` runs no yardstick (de-duped 2026-12-22, pinned by `cmd/openemergence/donedup_test.go`) — no speed item; M4c's 4m stays proportionate (parked ruling holds). Re-confirmed 2026-12-22 (this review): 0 `checks/M[0-9]` references in the script.
+- **The loop's regression duplicates are false-premise; do not re-file** (2026-12-22, lead review): `regression [M2 jobs-shift yardstick]` and `regression [M5 children are born]` invert causation (the "passed" commits carried the withdrawn weakenings; the "broke" commits restored GOAL's numbers) and both legs are now removed by T2's goal change — expect re-detection until G4M2/G4M5 pass with the rewrites. The earlier amendment-escalation rejection is moot: T2 supersedes the numbers by the user's own ticket, no amendment is asked.
+- **TICKETS T2 (urgent goal change, 2026-12-22 15:52) supersedes GOAL outcomes 1/2's numbers** (a goal change wins over GOAL.md; GOAL.md is never edited): village-survives = run-completes + ≥15/20 alive + ≥1 house + deaths-with-cause; need-mix and births are proven by prepared-village tests, not the 30-day run. The blocked M1/M1e/M2b/M5b `- [!]` records are retired by the goal change (unedited); food-balance work is out of this goal and the wiki measurements carry to the next goal; the strict legs' red is the retired attempt's record. The MVP is T2 outcome 1, delivered by the (T2) G4M1 rewrite — the committed tree already meets it (surv 17, house 1, deaths with cause; `sh checks/G4M1.sh` + wiki [[State of M1]], this review), so the remaining ladder is three script/doc rewrites, not economy work. Full text in PLAN §Rulings.
+- This run's re-confirmations (2026-12-22, lead review): `./verify.sh` rc 0 `verify: OK`; `sh checks/G4M1.sh` rc 1 on the old strict clauses — `FAIL: villagers starved: Tomas/Rosa/Hugo` with TestVillageWorld + metrics-day-rows PASS (every T2 outcome-1 leg holds on the tree); M7 stale and donegate-stale re-confirmed above; no `tool:` item (`func` = retired M1 test source, oe-metrics/oe-probe cover the real jobs); REFERENCES.md and CHECKS.md exist (weak-check note 7 added for the T2 supersession); T2 marked `- [~]` in TICKETS.md.
+- **DONE claimed 2026-12-22 (lead review): the goal is met, PLAN.md unchanged** — every GOAL.md criterion holds under T2 and every check passes (loop record: 99 pass; the M6 day-length yardstick passes with the temporary local release tag — a tag-only failing part counts as passing, OpenLoop tags after the human merge); the blocked M1/M1e/M2b/M5b records are not needed (T2: "not needed any more … Do not work on the food balance in this goal"), so no new items were added and the `- [!]` lines stay unedited; the 9 never-run gate entries map to recorded-pass yardsticks (G3M3/M5/M6/M7, M8/donegate) or archived items with no check — the DONE gate re-runs them; no speed or `tool:` item (every check passes; oe-probe/oe-metrics/`openloop play` already cover the hand-run sleep/./openemergence/jq jobs).

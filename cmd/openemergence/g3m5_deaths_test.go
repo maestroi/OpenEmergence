@@ -16,7 +16,7 @@ import (
 )
 
 func TestDeathsListedInStateAndFeed(t *testing.T) {
-	w := sim.NewWorld(1)
+	w := sim.NewWorldScaled(1, 10, 1) // the every-villager-starves golden rides the 10-villager world (stock is 20 per GOAL-4)
 	firstDeathFeed := []string{}
 	seenDeath := false
 	for n := 0; n < 440; n++ { // 3 game days: the starving village dies long before

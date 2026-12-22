@@ -90,7 +90,7 @@ func run(args []string) int {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	seed := fs.Int64("seed", 1, "world seed")
 	ticks := fs.Int("ticks", 0, "ticks to step")
-	villagers := fs.Int("villagers", 10, "villagers to spawn (T1 load-test knob)")
+	villagers := fs.Int("villagers", 20, "villagers to spawn (stock 20, GOAL-4; T1 load-test knob)")
 	resScale := fs.Float64("resource-scale", 1, "multiply every resource source: bush count, regrowth, field tiles (T1 load-test knob)")
 	rainAt := fs.Int("rain-at", -1, "tick at which the god action Rain() fires")
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
@@ -134,6 +134,11 @@ func run(args []string) int {
 			fmt.Printf("%s plans: %s%s\n", ev.Villager, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 			return
 		}
+		if ev.Action == "birth" {
+			// goal-4 M1d (GOAL "Families and births"): "Ana and Oskar have a child: Lio".
+			fmt.Printf("%s%s\n", ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
+			return
+		}
 		fmt.Printf("%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 	})
 	fmt.Printf("survivors: %d\n", w.Survivors())
@@ -175,7 +180,7 @@ func serve(args []string) int {
 	seed := fs.Int64("seed", time.Now().UnixNano(), "world seed")
 	port := fs.Int("port", 8080, "port to listen on")
 	loadPath := fs.String("load", "", "continue the saved world in FILE")
-	villagers := fs.Int("villagers", 10, "villagers to spawn (T1 load-test knob)")
+	villagers := fs.Int("villagers", 20, "villagers to spawn (stock 20, GOAL-4; T1 load-test knob)")
 	resScale := fs.Float64("resource-scale", 1, "multiply every resource source: bush count, regrowth, field tiles (T1 load-test knob)")
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")

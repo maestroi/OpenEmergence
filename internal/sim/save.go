@@ -14,7 +14,8 @@ import (
 
 // SaveDecision is one recorded decision: the action a villager took, with
 // its tick, the reason it gave and the source it came from (GOAL.md L32;
-// PLAN save contract: decisions[].source).
+// PLAN save contract: decisions[].source). Job is the job the decision named
+// (goal-4 M1d-pre, GOAL "Jobs"), "" when it named none.
 type SaveDecision struct {
 	Tick     int    `json:"tick"`
 	Villager string `json:"villager"`
@@ -23,6 +24,7 @@ type SaveDecision struct {
 	Say      string `json:"say"`
 	Reason   string `json:"reason"`
 	Source   string `json:"source"`
+	Job      string `json:"job,omitempty"`
 }
 
 // SaveMemory is one remembered event with its owner (PLAN save contract:
@@ -83,17 +85,38 @@ type SaveField struct {
 	Growth  int  `json:"growth"`
 }
 
+// copyIntMap copies a tile-keyed resource map for the save document.
+func copyIntMap(m map[int]int) map[int]int {
+	out := map[int]int{}
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
 // SaveVillager is one villager's full state, so a loaded world continues
 // exactly where the saved one stopped.
 type SaveVillager struct {
-	ID       int      `json:"id"`
-	Name     string   `json:"name"`
-	X        int      `json:"x"`
-	Y        int      `json:"y"`
-	Hunger   int      `json:"hunger"`
-	Energy   int      `json:"energy"`
-	Health   int      `json:"health"`
-	Carry    int      `json:"carry"`
+	ID     int    `json:"id"`
+	Name   string `json:"name"`
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
+	Hunger int    `json:"hunger"`
+	Energy int    `json:"energy"`
+	Health int    `json:"health"`
+	Carry  int    `json:"carry"`
+	// goal-4 M1b (GOAL "Resources"): the carry of any kind — wood, stone and
+	// fish (fish are food items) — and the fish ticks banked toward the next
+	// fish.
+	CarryWood  int `json:"carryWood,omitempty"`
+	CarryStone int `json:"carryStone,omitempty"`
+	CarryFish  int `json:"carryFish,omitempty"`
+	FishWork   int `json:"fishWork,omitempty"`
+	// M1e: the multi-tick work the villager is mid-way through ("" when none)
+	// and its target tile — the save holds the whole world state, so a resumed
+	// villager keeps working at its work.
+	WorkKind string   `json:"workKind,omitempty"`
+	WorkTile int      `json:"workTile,omitempty"`
 	Action   string   `json:"action"`
 	Dead     bool     `json:"dead"`
 	Sleeping bool     `json:"sleeping"`
@@ -109,7 +132,24 @@ type SaveVillager struct {
 	PlanSource string         `json:"planSource,omitempty"`
 	PlanSteps  []PlanStep     `json:"planSteps,omitempty"`
 	PlanIdx    int            `json:"planIdx"`
+	Job        string         `json:"job,omitempty"`      // goal-4: the villager's job ("none" until one is named)
+	Home       *int           `json:"home,omitempty"`     // goal-4 M1c: the bed's building index (nil = sleeps outside; a pre-M1c document reads -1)
+	IsChild    bool           `json:"isChild,omitempty"`  // goal-4 M1d: a child (GOAL "Families and births")
+	BornTick   int            `json:"bornTick,omitempty"` // goal-4 M1d: the tick the child was born
 	Recent     []SaveDecision `json:"recent"`
+}
+
+// SaveBuilding is one village building in the save document (GOAL
+// "Buildings"; M1c: a site's remaining materials and banked work ride the
+// save so a resumed/replayed village keeps its construction state).
+type SaveBuilding struct {
+	Kind      string `json:"kind"`
+	X         int    `json:"x"`
+	Y         int    `json:"y"`
+	Done      bool   `json:"done"`
+	WoodNeed  int    `json:"woodNeed,omitempty"`
+	StoneNeed int    `json:"stoneNeed,omitempty"`
+	Work      int    `json:"work,omitempty"`
 }
 
 // SaveDoc is the whole save file's shape. RNG records the seed the world's
@@ -124,8 +164,16 @@ type SaveDoc struct {
 	RNG           int64          `json:"rng"`
 	RainUntil     int            `json:"rainUntil"`
 	BaseTick      int            `json:"baseTick,omitempty"`      // M7: decisions/plans/hashes cover only ticks > this (0 = full history)
-	VillagerCount int            `json:"villagerCount,omitempty"` // T1: --villagers N (0 = stock 10)
+	VillagerCount int            `json:"villagerCount,omitempty"` // T1: --villagers N (0 = stock)
 	ResourceScale float64        `json:"resourceScale,omitempty"` // T1: --resource-scale F (0 = stock 1)
+	Village       Village        `json:"village"`                 // goal-4: the storehouse stock (GOAL "Storehouse")
+	Buildings     []SaveBuilding `json:"buildings,omitempty"`     // goal-4: the village's buildings (GOAL "Buildings")
+	Births        int            `json:"births,omitempty"`        // goal-4 M1d: children born so far (GOAL "Families and births")
+	BirthCooldown map[int]int    `json:"birthCooldown,omitempty"` // goal-4 M1d: building index -> tick of its last birth
+	Rocks         map[int]int    `json:"rocks,omitempty"`         // goal-4 M1b: tile -> stone held (10 each, GOAL "Stone")
+	Stumps        map[int]int    `json:"stumps,omitempty"`        // goal-4 M1b: tile -> tick it regrows into a tree
+	TreeWork      map[int]int    `json:"treeWork,omitempty"`      // goal-4 M1b: chop ticks banked per tree
+	RockWork      map[int]int    `json:"rockWork,omitempty"`      // goal-4 M1b: quarry ticks banked per rock tile
 	Tiles         []int          `json:"tiles"`
 	Bushes        []SaveBush     `json:"bushes"`
 	Field         []SaveField    `json:"field"`
@@ -147,8 +195,20 @@ func (w *World) Snapshot() SaveDoc {
 		RNG:           w.seed,
 		RainUntil:     w.rainUntil,
 		VillagerCount: len(w.villagers),
+		Village:       w.village,
+		Births:        w.births,
+		BirthCooldown: w.birthCooldown, // goal-4 M1d: the per-house cooldown rides the save
 		Tiles:         append([]int(nil), w.tiles...),
 	}
+	for _, b := range w.buildings {
+		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work})
+	}
+	// goal-4 M1b: the resource overlays and the work in flight ride the save
+	// (GOAL "Conventions": everything new rides the save document).
+	doc.Rocks = copyIntMap(w.rockAt)
+	doc.Stumps = copyIntMap(w.stumpAt)
+	doc.TreeWork = copyIntMap(w.treeWork)
+	doc.RockWork = copyIntMap(w.rockWork)
 	if w.resScale > 0 {
 		doc.ResourceScale = w.resScale
 	}
@@ -162,10 +222,20 @@ func (w *World) Snapshot() SaveDoc {
 		sv := SaveVillager{
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health, Carry: v.Carry,
+			CarryWood: v.CarryWood, CarryStone: v.CarryStone, CarryFish: v.CarryFish,
+			FishWork: v.fishWork,
+			WorkKind: v.workKind, WorkTile: v.workTile,
 			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
+			Job:          v.Job,
+			IsChild:      v.IsChild,
+			BornTick:     v.bornTick,
 			Path:         append([][2]int(nil), v.path...),
 			GatherIntent: v.gatherIntent,
 			PlanIdx:      -1,
+		}
+		if v.Home >= 0 { // goal-4 M1c: the bed's building index
+			home := v.Home
+			sv.Home = &home
 		}
 		if v.plan != nil {
 			sv.PlanGoal = v.plan.Goal
@@ -274,6 +344,18 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		bushAt:    map[int]int{},
 		rainUntil: doc.RainUntil,
 		resScale:  1,
+		village:   doc.Village, // goal-4: the storehouse stock (zero for a pre-storehouse document)
+		// goal-4 M1b: every map NewWorld holds, initialised (a nil map panics
+		// on the first chop/quarry of a resumed world — LESSONS).
+		stumpAt:       copyIntMap(doc.Stumps),
+		treeWork:      copyIntMap(doc.TreeWork),
+		rockWork:      copyIntMap(doc.RockWork),
+		rockAt:        copyIntMap(doc.Rocks),
+		birthCooldown: copyIntMap(doc.BirthCooldown), // goal-4 M1d (a pre-M1d document reads no cooldown)
+		births:        doc.Births,
+	}
+	for _, b := range doc.Buildings {
+		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work})
 	}
 	if doc.ResourceScale > 0 {
 		w.resScale = doc.ResourceScale
@@ -303,12 +385,26 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		w.field = append(w.field, FieldTile{X: f.X, Y: f.Y, Planted: f.Planted, Growth: f.Growth})
 	}
 	for _, sv := range doc.Villagers {
+		job := sv.Job
+		if job == "" { // a pre-goal-4 document: the villager had no job
+			job = "none"
+		}
 		v := Villager{
 			ID: sv.ID, Name: sv.Name, X: sv.X, Y: sv.Y,
 			Hunger: sv.Hunger, Energy: sv.Energy, Health: sv.Health, Carry: sv.Carry,
+			CarryWood: sv.CarryWood, CarryStone: sv.CarryStone, CarryFish: sv.CarryFish,
+			fishWork: sv.FishWork,
+			workKind: sv.WorkKind, workTile: sv.WorkTile,
 			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
+			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,
+			Home:         -1, // a pre-M1c document reads "sleeps outside"
+			IsChild:      sv.IsChild,
+			bornTick:     sv.BornTick,
+		}
+		if sv.Home != nil {
+			v.Home = *sv.Home
 		}
 		if sv.PlanGoal != "" || len(sv.PlanSteps) > 0 {
 			v.plan = &Plan{Goal: sv.PlanGoal, Steps: sv.PlanSteps, Source: sv.PlanSource}

@@ -82,8 +82,10 @@ func TestStubDayPlans(t *testing.T) {
 	}
 
 	// Field ready: farm the field (move to the nearest actionable tile, then
-	// plant or harvest).
-	field := sim.VillagerView{Hunger: 40, Energy: 80, Carry: 5, NearestFieldX: 30, NearestFieldY: 30}
+	// plant or harvest). The goal-4 resource coordinates are -1,-1 (none
+	// reachable — the view's convention) so the field rule is what fires.
+	field := sim.VillagerView{Hunger: 40, Energy: 80, Carry: 5, NearestFieldX: 30, NearestFieldY: 30,
+		NearestWaterX: -1, NearestWaterY: -1, NearestStorehouseX: -1, NearestStorehouseY: -1}
 	p, _ = s.Plan(field)
 	checkPlanShape(t, "field ready", p)
 	if !hasAction(p, "plant") && !hasAction(p, "harvest") {
@@ -98,10 +100,12 @@ func TestStubDayPlans(t *testing.T) {
 		t.Errorf("hungry friend with carry 3 must give: %+v", p)
 	}
 
-	// Nothing urgent: a valid plan anyway (visit/patrol). The field and bush
-	// coordinates are -1,-1 (none reachable) so the visit rule is what fires.
+	// Nothing urgent: a valid plan anyway (visit/patrol). The field, bush and
+	// goal-4 resource coordinates are -1,-1 (none reachable — the view's
+	// convention) so the visit rule is what fires.
 	idle := sim.VillagerView{Hunger: 40, Energy: 80, Carry: 5,
 		NearestBushX: -1, NearestBushY: -1, NearestFieldX: -1, NearestFieldY: -1,
+		NearestWaterX: -1, NearestWaterY: -1, NearestStorehouseX: -1, NearestStorehouseY: -1,
 		AdjacentVillager: 0, AdjacentName: "Tomas"}
 	p, _ = s.Plan(idle)
 	checkPlanShape(t, "visit", p)

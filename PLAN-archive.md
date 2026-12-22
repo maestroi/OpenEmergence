@@ -2,204 +2,286 @@
 
 ## The ladder
 
-- [x] [devops] Delivery plumbing for goal 3 — CI on push + pull_request keeps running `./verify.sh`
-  (gofmt/vet/build/test) plus goal 2's terrain and slow-model steps and will carry M8's outcome
-  gates; release.yml publishes the linux x86_64 binary on a `v*` tag matching `VERSION` with that
-  version's CHANGELOG section as notes — proved locally, never by a tag push (Rulings): both
-  workflows parse, a `GOOS=linux` build prints the manifest version, and a fresh clone builds and
-  prints it; `VERSION` stays the manifest of record (0.2.0 until M8 bumps it to 0.3.0) (check:
-  python3 -c "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" .github/workflows/ci.yml .github/workflows/release.yml && v=$(cat VERSION) && GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/opencode/oe-g3-rel ./cmd/openemergence && /tmp/opencode/oe-g3-rel --version | grep -qxF "$v" && rm -f /tmp/opencode/oe-g3-rel && rm -rf /tmp/opencode/oe-g3-clone && git clone -q . /tmp/opencode/oe-g3-clone && go build -C /tmp/opencode/oe-g3-clone -o oe ./cmd/openemergence && /tmp/opencode/oe-g3-clone/oe --version | grep -qxF "$v" && grep -q pull_request .github/workflows/ci.yml && grep -q verify.sh .github/workflows/ci.yml && grep -q "tags:" .github/workflows/release.yml && grep -q action-gh-release .github/workflows/release.yml)
+- [x] [devops] Delivery plumbing for goal 4 — CI on push + pull_request keeps running `./verify.sh`
+  (gofmt/vet/build/test) plus goal 3's yardsticks and will carry goal 4's outcome gates in M8;
+  release.yml publishes the linux x86_64 binary on a `v*` tag matching `VERSION` with that version's
+  CHANGELOG section as notes — proved locally, never by a tag push (Rulings): both workflows parse,
+  a `GOOS=linux` build prints the manifest version, and a fresh clone builds and prints it;
+  `VERSION` stays the manifest of record (0.3.0 until M8 bumps it to 0.4.0) (check: python3 -c
+  "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" .github/workflows/ci.yml
+  .github/workflows/release.yml && v=$(cat VERSION) && GOOS=linux GOARCH=amd64 go build -trimpath
+  -o /tmp/opencode/oe-g4-rel ./cmd/openemergence && /tmp/opencode/oe-g4-rel --version | grep -qxF
+  "$v" && rm -f /tmp/opencode/oe-g4-rel && rm -rf /tmp/opencode/oe-g4-clone && git clone -q .
+  /tmp/opencode/oe-g4-clone && go build -C /tmp/opencode/oe-g4-clone -o oe
+  ./cmd/openemergence && /tmp/opencode/oe-g4-clone/oe --version | grep -qxF "$v" && grep -q tags:
+  .github/workflows/release.yml && grep -q action-gh-release
+  .github/workflows/release.yml && grep -q pull_request .github/workflows/ci.yml && grep -q
+  verify.sh .github/workflows/ci.yml)
+- [x] [fix] Rework the page-assertion surface against the merged atlas palette as one whole: the
+  committed-file gate in `checks/M7.sh` (the `\.png$` scan over `git ls-files`, line 55) now
+  contradicts the GOAL-mandated atlas `web/art/*.png` + `web/art/atlas.json` that PR #5 merged and
+  `web/app.js` loads at runtime, so the gate is aligned with the product — the atlas stays tracked
+  source art while stray binaries, saves and metrics files stay forbidden — with that ruling
+  recorded in the Rulings above, and the census/page asserts re-recorded against the merged palette
+  in the same increment: the python census blocks of `checks/M1.sh` and `checks/M3.sh`, the color
+  asserts of `checks/M2.sh`, `checks/G3M4.sh`, `checks/G3M6.sh`, `checks/G3M8.sh` where they
+  shifted, and the page tests `TestM3PanelHeadless` (`cmd/openemergence/m3_test.go`) and
+  `cmd/openemergence/m3b_map_test.go` against `web/app.js`; gate change, census re-record and test
+  updates land together so the whole yardstick surface is green at HEAD with the atlas committed
+  (check: ./verify.sh && for c in M1 M2 M3 M4 M5 M6 M7 M8 G3M1 G3M2 G3M3 G3M4 G3M5 G3M6 G3M7
+  G3M8; do sh checks/$c.sh || exit 1; done)
 
 ## The ladder
 
-- [x] [checks] The yardstick before the work: write `checks/G3M1.sh`…`checks/G3M8.sh`, one small
-  script per goal-3 ACCEPTANCE milestone, each encoding that milestone's acceptance headlessly
-  (fake OpenAI-compatible servers — never a real model; `tools/oe-probe` for serve jobs; playwright
-  for page geometry; no human action; artifacts under `/tmp/opencode`; reports to
-  `$(git rev-parse --git-dir)/openloop-evidence/G3M<m>.txt`); all 8 are red on the current tree
-  (goal 3's features do not exist yet) — record the seen failures in NOTES.md; document them in
-  CHECKS.md beside goal 2's yardsticks, which stay green (ACCEPTANCE: "goal 3 must keep passing
-  them"); nothing tests PLAN.md or the loop's own files (check: for i in 1 2 3 4 5 6 7 8; do test -f checks/G3M$i.sh && sh -n checks/G3M$i.sh || exit 1; done)
-- [x] M1a Walking skeleton — stub day plans and the engine's plan loop (thinnest path through every
-  ARCHITECTURE.md module from input to what the user sees): the stub makes day plans from the rules
-  it already follows (gather when food is low, farm when the field is ready, visit a friend); the
-  engine holds each villager's plan (goal + 3–6 steps), runs its steps in order, skips a refused
-  step and notes it in the feed, and asks again when a step fails or the plan is done; metrics gain
-  `classes` and `asks` (Contract); `run --seed 1 --ticks 1440 --metrics m.json` exits 0 with
-  plan-step actions counted (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1a.json | grep -q "^survivors:" && jq -e '.classes.plan_step > 0 and .asks.total > 0' /tmp/opencode/g3-m1a.json >/dev/null && go test ./internal/sim -run TestPlanSteps -count=1 -v | grep -q '^--- PASS')
-- [x] regression [ci]: GitHub CI fails on the pushed branch: workflow "CI" failure (https://github.com/maestroi/OpenEmergence/actions/runs/50550064785): failed job "verify" step "verify (gofmt, go vet, go build, go test)". The failed steps' log is in .git/openloop-ci-failed.log (if present): read it first. Read the workflow file, then reproduce the failing step locally the way the runner runs it (a fresh clone in a temp dir, no terminal: stdin from /dev/null, `setsid`, no TERM; only the tools the workflow installs) and fix the cause in the code or tests; never weaken or skip the check in the workflow. (check: `/home/openloop/.local/bin/openloop ci`)
-- [x] M1b-1 Walking skeleton, rung 2a — routine actions without the model: rebuild the engine
-  pieces the dropped attempt-1 handoff proved (spawn-event tick-1 restore, askMany/planPending,
-  stranded-villager loop; redo from the last green commit, no zz_probe files left behind) and add
-  the routine rules: eat when hunger > 70 and food is carried; sleep 22:00–06:00 or energy < 15;
-  then back to the current plan step — each marked `(routine)` in the feed and counted as `routine`
-  in metrics, so a stub run shows routine actions with no model anywhere — scope guard: the
-  handoff's gather-failure/survival fix (carry stays 0, 7/10 at 1440) is M1's rung (its check is
-  `sh checks/G3M1.sh`), not this one — the single M1b item died on 3 context compactions doing
-  engine+routine+ask+gather at once; stop at the routine rules (check: go build -o
-  /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440
-  --metrics /tmp/opencode/g3-m1b1.json | grep -q "^survivors:" && jq -e '.classes.routine > 0'
-  /tmp/opencode/g3-m1b1.json >/dev/null && go test ./internal/sim -run TestRoutineRules -count=1
-  -v | grep -q '^--- PASS')
-- [x] M1 Headless stub planning — completes M1: `run --seed 1 --ticks 10000` ends with all 10 alive,
-  most daytime actions are plan steps or routines, the ask rules and routine rules are pinned by sim
-  unit tests that pass with no model anywhere (check: sh checks/G3M1.sh)
-- [x] M2a MVP, rung 1 — plans reach the page: `/api/state` carries each villager's plan
-  (`goal`/`steps`/`current`), the feed shows `Mira plans: stock up berries for Ana (model)` each
-  morning and marks routine actions `(routine)`, the selected villager's panel shows today's plan
-  with the current step marked, and with no model the model panel says `stub` (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && go test ./cmd/openemergence -run TestPlanSurface -count=1 -v | grep -q '^--- PASS')
+- [x] [checks] The yardstick before the work: write `checks/G4M1.sh`…`checks/G4M8.sh`, one small
+  script per goal-4 ACCEPTANCE milestone, each encoding that milestone's acceptance headlessly
+  (fake OpenAI-compatible servers — never a real model; `tools/oe-probe` and `tools/oe-mapshot` for
+  page jobs; no human action; artifacts under `/tmp/opencode`; reports to
+  `$(git rev-parse --git-dir)/openloop-evidence/G4M<m>.txt`); all 8 are red on the current tree
+  (goal 4's features do not exist yet) — record the seen failures in NOTES.md; document them in
+  CHECKS.md beside goal 3's yardsticks, which stay green (GOAL outcome 6); goal 3's checks and
+  ci.yml's gates are untouched; nothing tests PLAN.md or the loop's own files (check: for i in 1 2
+  3 4 5 6 7 8; do test -f checks/G4M$i.sh && sh -n checks/G4M$i.sh || exit 1; done)
 
 ## The ladder
 
-- [x] M2 Plans in the browser — completes M2 (the MVP): plan replies parse as
-  `{"goal","steps":[{action,target,why}]}` with 3–6 allowed actions, an empty/invalid plan triggers
-  a decision then the fallback; prompts name carried items with effects and targets as a name, place
-  name or `"x,y"` tile, and the engine accepts `[31, 18]` and `{"x": 31, "y": 18}`; the page shows
-  the plan, the feed's plan/routine lines and the `stub` model panel (check: sh checks/G3M2.sh)
-- [x] [ux] First real play (right after M2, the first milestone that gives a person something to use
-  as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like a
-  person in the real browser — clicks a villager, reads its day plan (goal line + 3–6 steps, current
-  step marked), watches the feed's morning plan lines and `(routine)` marks, sees the model panel
-  say `stub`, uses Pause/Play, the speed selector, Rain and Save — and reports whether this is what
-  a person expects from a village simulation, listing what feels wrong (no check: the play is the
-  check)
-- [x] fix: keep the panel's Pause/Play, speed, Rain and Save controls in one place: the panel's width follows its longest feed or `saved: <path>` line, so every control jumps left (fresh page Pause x=1102 -> after Save x=873, 229 px) and a click at the old Pause position hits the panel background; wrap long panel lines or fix the panel width so the controls do not move (check: node --input-type=module -e ' import {spawn} from "node:child_process"; const sleep=ms=>new Promise(r=>setTimeout(r,ms)); const port=18000+Math.floor(Math.random()*2000), cport=13000+Math.floor(Math.random()*2000); const srv=spawn("./openemergence",["serve","--seed","1","--port",""+port],{stdio:"ignore"}); const ch=spawn("/home/openloop/.local/bin/chrome-headless-shell",["--headless","--disable-gpu","--no-sandbox","--remote-debugging-port="+cport,"--user-data-dir=/tmp/opencode/oe-panelchk-"+process.pid,"--window-size=1280,900","about:blank"],{stdio:"ignore"}); let ok=1; try{ for(let i=0;i<60;i++){try{if((await fetch("http://localhost:"+port+"/api/state")).ok)break}catch{}await sleep(250)} for(let i=0;i<60;i++){try{if((await fetch("http://localhost:"+cport+"/json/version")).ok)break}catch{}await sleep(250)} const list=await (await fetch("http://localhost:"+cport+"/json/list")).json(); const page=list.find(t=>t.type==="page"); const ws=new WebSocket(page.webSocketDebuggerUrl); let id=0;const pend=new Map(); ws.addEventListener("message",ev=>{const m=JSON.parse(ev.data);if(m.id&&pend.has(m.id)){pend.get(m.id)(m);pend.delete(m.id)}}); await new Promise(r=>ws.addEventListener("open",r)); const send=(method,params={})=>new Promise(res=>{const i=++id;pend.set(i,res);ws.send(JSON.stringify({id:i,method,params}))}); await send("Page.navigate",{url:"http://localhost:"+port+"/"}); await sleep(1800); await send("Runtime.evaluate",{expression:`document.querySelector("#pause").click()`}); await sleep(400); const get=async()=>{const r=await send("Runtime.evaluate",{expression:`Math.round(document.querySelector("#pause").getBoundingClientRect().x)`,returnByValue:true});return r.result.result.value}; const a=await get(); await send("Runtime.evaluate",{expression:`document.querySelector("#save").click()`}); await sleep(1000); const b=await get(); console.log("pause button x before/after Save:",a,b); ok=(a!==undefined&&b!==undefined&&Math.abs(a-b)<=1)?0:1; ws.close(); }catch(e){console.log("err",e&&e.message);ok=1} finally{srv.kill("SIGTERM");ch.kill("SIGKILL")} process.exit(ok); ' )
+- [x] M1a-i Walking skeleton, sim leg — the stock world starts with 20 villagers and one
+  storehouse beside the field holding 20 food + 10 wood, no houses (`NewWorld` setup via
+  `placeStorehouse` in `internal/sim/village.go`), pinned by `TestVillageWorld` in
+  `internal/sim/village_test.go` (check: go test ./internal/sim -run TestVillageWorld -count=1)
 
 ## The ladder
 
-- [x] [ux] re-check: the panel controls stay put on a fresh `serve --seed 1` page: pause, read #pause's x, click Save, read it again (1102 -> 873 today); fixed when the button moves <=1 px and a click at its old position still toggles Play/Pause, and long feed/Save lines wrap without widening the panel.
-- [x] M3a Slots: `serve` with a model URL asks the server's slots at `GET /props` (`total_slots`,
-  server root), prints `model server: 8 slots`, and never has more requests open than the server
-  has slots (check: go test ./cmd/openemergence -run TestSlotsLine -count=1 -v | grep -q '^--- PASS')
-- [x] M3b Request fields: every request carries `max_tokens` (300 decision / 600 plan) and
-  `"chat_template_kwargs": {"enable_thinking": false}` unless `--llm-think on`, servers ignoring
-  either still work, an HTTP 503 counts as "no free slot" (not a failed model), and against a fake
-  without `/props` the game prints `model server: slot count unknown, using 2` and uses 2 (check:
-  go test ./internal/llm -run TestRequestFields -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run TestNoPropsSlots -count=1 -v | grep -q '^--- PASS')
+- [x] M1a-ii Walking skeleton, headless-run leg — `run --seed 1 --ticks 144 --metrics` exits 0
+  with a `survivors:` line and a day-0 row of population 20, so a user can see the village world
+  run end to end (check: go build -o /tmp/opencode/oe-g4 ./cmd/openemergence &&
+  /tmp/opencode/oe-g4 run --seed 1 --ticks 144 --metrics /tmp/opencode/g4-m1a.json | grep -q
+  "^survivors:" && jq -e '.days[0].population == 20' /tmp/opencode/g4-m1a.json >/dev/null)
+- [x] M1a-iii Walking skeleton, served leg — `serve --seed 1` serves the page whose `/api/state`
+  carries the `village` block (food 20 / wood 10) and 20 villagers, so the village panel (M3) has
+  its data; the jq filter is the parenthesised assertion CHECKS.md records as intended (the old
+  unparenthesised one errors on any product) (check: go build -o /tmp/opencode/oe-g4
+  ./cmd/openemergence && printf '%s\n' 'curl -s -X POST "$OE_PROBE_URL/api/pause" >/dev/null;
+  curl -s "$OE_PROBE_URL/api/state" | jq -e "(.villagers | length == 20) and (.village.food == 20
+  and .village.wood == 10)"' > /tmp/opencode/g4-m1a-assert.sh && tools/oe-probe /tmp/opencode/oe-g4
+  serve --seed 1 --port 8961 -- /tmp/opencode/g4-m1a-assert.sh)
+- [x] M1b Resources and the storehouse: `chop` (4 ticks → 2 wood, tree → stump regrowing after 2
+  game days), `quarry` (6 ticks → 1 stone, rock tile 10 stone → grass), `fish` (6 ticks → 1 fish;
+  4 within 5 tiles of a fishing hut), `deposit`/`take` with the 100-per-storehouse village capacity
+  and a refused over-full deposit, carry cap 10, routine eating taking food from a storehouse when
+  next to it and carrying none — every number pinned by `TestVillageResources`, and a stub run's
+  feed and day rows show the new actions and the stock moving (check: go build -o
+  /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks 1440
+  --metrics /tmp/opencode/g4-m1b.json > /tmp/opencode/g4-m1b.log 2>&1 && grep -qE ":
+  (chop|quarry|fish|deposit)" /tmp/opencode/g4-m1b.log && jq -e '[.days[].actions] | (map(.fish//0)
+  | add) > 0 and (map(.deposit//0) | add) > 0' /tmp/opencode/g4-m1b.json >/dev/null && go test
+  ./internal/sim -run TestVillageResources -count=1 -v | grep -q '^--- PASS')
 
 ## The ladder
 
-- [x] M3 Slots and request fields — completes M3: at 4× speed against the 0.5 s fake most decisions
-  and plans come from the model, the fake never sees more than 8 requests at once, and the
-  startup line, fields, no-`/props` default and 503 rule all hold together (check: sh checks/G3M3.sh)
-- [x] M4a Model panel, rung 1: the panel shows requests open and waiting, the average reply time and
-  the last game day's shares (`model 82% · routine 12% · fallback 6%`), updates with the rest of
-  the page and works in the phone layout (check: go test ./cmd/openemergence -run TestModelPanel -count=1 -v | grep -q '^--- PASS')
+- [x] M1c Buildings: `propose` opens a site under the placement rules (grass, not touching
+  water/trees/rock/buildings, ≤12 tiles from a storehouse, ≤2 open sites) or is refused with a
+  reason; builders `deliver` materials and `build` 1 work/tick; the four buildings with GOAL's
+  costs and effects (beds to sleep-outside villagers, families first; storehouse +100; hut fishing
+  radius; farm plot 8 more field tiles) — costs, rules and the site cap pinned by `TestBuildings`;
+  a stub run proposes, completes a house and prints `house finished` in the feed (check: go build -o
+  /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks 2880
+  --metrics /tmp/opencode/g4-m1c.json > /tmp/opencode/g4-m1c.log 2>&1 && grep -q "finished"
+  /tmp/opencode/g4-m1c.log && jq -e '[.days[].buildings.house] | max >= 1'
+  /tmp/opencode/g4-m1c.json >/dev/null && go test ./internal/sim -run TestBuildings -count=1 -v |
+  grep -q '^--- PASS')
 
 ## The ladder
 
-- [x] re-verify: goal-2 M6 "Exact replay preserved" (goals/02-openemergence-goal-2-a-living/PLAN.md;
-  CHECKS.md "M6 yardstick script" closed 2026-12-19 "all PASS rc 0") - `sh checks/M6.sh` fails on the
-  committed tree: "FAIL: replay of the serve save exited non-zero" (evidence .git/openloop-evidence/M6.txt
-  06:30 — the save-coverage step passes, the replay step dies; M6 passed 01:58:50, before the M2a/M2/M3/M4a
-  plan-save changes) — restore replay parity for serve saves under goal-3's plan asks: the replayBrain
-  withholding machinery (wiki [[Save and load]] § Replay) predates plan asks, and a finished plan must not
-  chain inside one ask or replay breaks (wiki [[Stub day plans]]); goal-2's yardsticks are goal 3's floor
-  (ACCEPTANCE), so this gates the M4b work below (check: sh checks/M6.sh)
-- [x] M4b-1 Finished step asks the model without crashing: when a model-backed villager finishes
-  its day plan, `internal/sim/engine.go` clears the plan and asks the model for the next action
-  instead of panicking on `v.plan.Source` or letting routine rules fill the day, and the feed
-  marks that act `(model)` (check: go test ./internal/sim -run TestFinishedPlanAsksModel -count=1 -v | grep -q '^--- PASS')
-- [x] M4b-2 Model-first day cadence: when the day plan is unusable the game asks the model for the
-  next action instead of routine rules filling the day, so against the 0.5 s fake at 1× the panel's
-  model share is above 70% and the feed marks those acts `(model)` (check: go test ./cmd/openemergence -run TestFastFakeShare -count=1 -v | grep -q '^--- PASS')
+- [x] M1 economy rework — the village economy as one whole system (the M1d-pre rung is dropped and
+  M1d Births merged into it — see §Rulings). The economy area has already taken several measured
+  fix items (NOTES 2026-12-21: M1d-pre ×3, M1 ×3, the ledger+coordination rework, two reworks of
+  this item), so it is reworked as a whole, not split: `internal/sim`'s ledger + build chain and
+  `internal/llm`'s stub coordination become one economy — one food ledger every surface reads
+  (storehouse Food+Fish in routine eating and the birth gate, committed 5bea1f8; the day rows
+  carry it), job errands that bank surplus inside GOAL's ask budget and pinned constants (fisher
+  banks a 2-fish hold at the storehouse and walks to the shore, farmer harvest-banks via the
+  field→storehouse walk, need bands weigh food+fish, six-step valid errands), and the
+  house-completion chain the ledger rework regressed repaired (wood/stone hauls complete so a site
+  opens and a house finishes — the stale [x] M1c surface is re-verified in the same run). The bar:
+  the seed-1 4320-tick stub run never falls below the 16-survivor goal-3 parity, finishes ≥1
+  house, and the sim/llm suites stay green (the M4 10-villager all-survive world and the seed-1
+  goldens ride verify.sh). GOAL outcome 1's three run thresholds are ruled arithmetically
+  unreachable within the constants GOAL pins (§Rulings 2026-12-21); the 2026-12-21 rewrite that
+  dropped them from `checks/G4M1.sh` is REJECTED as weakening (NOTES) — no yardstick, golden or
+  ratchet is touched here; G4M1.sh stays red until the lead/judge rules it. Read wiki [[Village
+  world]] §ruled-out first — the dead ends are the map, not a wall to re-chase. (check: go build
+  -o /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks 4320
+  --metrics /tmp/opencode/g4-m1.json > /tmp/opencode/g4-m1.log 2>&1 && grep -qE "^survivors:
+  (1[6-9]|[2-9][0-9])" /tmp/opencode/g4-m1.log && jq -e '[.days[].buildings.house] | max >= 1'
+  /tmp/opencode/g4-m1.json >/dev/null && go test ./internal/sim ./internal/llm -count=1)
+- [x] M2 Jobs shift with need: villagers name their job in the day plan (`woodcutter`, `quarrier`,
+  `fisher`, `farmer`, `builder`, `hauler`, `none`), the model's user message carries the village
+  state (stock, sites and their needs, population, sleeping-outside count, job counts), and the
+  stub chooses by need — `TestJobsByNeed` pins the rule (green). Run-level substance, rewritten
+  2026-12-21 (§Rulings — the >5 comparison class is structurally empty: cap 100 ⇒ food/pop ≤ 5.0
+  at pop ≥ 20, so the old leg could never pass): in the seed-1 4320 run every job is held by
+  someone on some day (the stub must name the material roles on real days, not behind the
+  never-firing plentiful band — woodcutter fails today), fisher+farmer is the largest job group on
+  the run's average day (outcome 2's need clause reduced to the all-scarce run, measured max
+  food/pop 1.28), and a fake-model capture shows the village state in the user message.
+  `checks/G4M2.sh` is rewritten in this increment to those legs (check: sh checks/G4M2.sh)
 
 ## The ladder
 
-- [x] M4c rework — deterministic slow-fake gate as a whole: rebuild the M4c yardstick (the slow-fake
-  half of `checks/G3M4.sh` and the serve-shaped `cmd/openemergence/m4c_slowfake_test.go`) so one run
-  passes stably instead of by luck: against the 5 s fake at 1× the model share drops from the fast
-  run, the fallback share rises, timed-out asks are marked `(fallback: timeout)`, and the 390×844 M4
-  yardstick passes, with the share assertions free of wall-clock sampling at tick 150 (bounded
-  polling across completed days / controlled fake latency — no multi-run flakiness)
-  (check: sh checks/G3M4.sh && sh checks/G3M4.sh)
-- [x] [ux] Model steering as a person (after the M3–M4 group): a tester, blind to the author's
+- [x] M3a Village panel and feed — the area as a whole: `web/app.js`'s `renderVillage(s)` (called from `poll`) keeps `#village-panel` reading the M1a `village` block — storehouse stock (`food 34 · wood 12 · stone 5 · fish 3`), population with births and deaths so far, and open sites with their progress — and the feed keeps the proposal/birth/death lines (`Mira proposes a house by the river — the Kiran family sleeps outside (model)`, `house finished`, `Ana and Oskar have a child: Lio`, `Tomas died: starved`); proved headlessly by running the real `web/app.js` against the fixed seed-1 state fixture `checks/fixtures/g4-m3a.json` (deliverable green since d355e33; the prior two failed attempts changed no code — NOTES records the loop's runs dying on this record's wrapped jq string literal, not on the product; the check below is the CHECKS.md bullet on one unwrapped line, verified passing rc 0 on this tree 2026-12-21) (check: node tools/oe-mapshot web/app.js checks/fixtures/g4-m3a.json | jq -e '(.texts["village-panel"] | test("food [0-9]+ · wood [0-9]+ · stone [0-9]+ · fish [0-9]+")) and (.texts["village-panel"] | test("(?i)births")) and (.texts["feed"] | test("proposes"))')
+- [x] M3b Map: buildings, sites and speech — buildings draw with their atlas sprites
+  (`house`, `storehouse`, `fishing_hut`, `farm_plot`) and their name, a construction site uses the
+  matching `_site` sprite with a progress bar, children draw `child_*`, and a villager's line shows
+  over its head for 3 s in the atlas `bubble`, pixel-art look untouched — proved by the mapshot
+  sprite census against the fixture (check: node tools/oe-mapshot web/app.js
+  checks/fixtures/g4-m3b.json | jq -e '.sprites.house >= 1 and .sprites.house_site >= 1 and
+  .sprites.bubble >= 1 and (.fillTexts | tostring | test("(?i)house"))')
+- [x] M3 Village panels on map — completes M3: panel text, atlas building/site sprites with names
+  and progress, speech bubbles and the feed lines all hold together on the served page (check: sh
+  checks/G4M3.sh)
+
+## The ladder
+
+- [x] [ux] First real play (right after M3, the first milestone that gives a person something to use
+  as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like
+  a person in the real browser — watches the village panel's stock and sites, buildings appearing
+  with their names, proposal and birth lines in the feed with reasons, speech bubbles over
+  villagers' heads — and reports whether this is what a person expects from a village simulation,
+  listing what feels wrong (no check: the play is the check)
+- [x] M4 Villager list rows: every villager one row — name, job, current action, small hunger /
+  energy / health bars — with row ids `vrow-<villagerId>`; clicking a row selects that villager
+  exactly like a map tap; desktop always visible, phone a tab under the map in `#tabs` beside the
+  feed — proved headlessly at desktop and 390×844 widths, including the row click, against the
+  real `web/app.js` and the fixture `checks/fixtures/g4-m4.json` (a real seed-1 `/api/state`
+  capture per the M3a/M3b pattern — test data, not a golden of this build's output). The check
+  is the 2026-12-21 strengthening (§Rulings): the old leg 1 `.texts["villager-list"] != null`
+  passed on an empty list, leg 2 never pinned which villager the click selects, and the record
+  carried a stray `)` (the M3a record-typo class); the strengthened legs were dry-run red on the
+  pre-M4 tree (leg 1 `false` rc 1, leg 2 `no #vrow-2 click handler` rc 4) (check: node
+  tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json | jq -e --rawfile fx
+  checks/fixtures/g4-m4.json '(.texts["villager-list"]) as $l | ($fx | fromjson | [.villagers[].name]) as $names | ($names | length == 20) and (all($names[]; . as $n | ($l // "") | contains($n))) and (($l // "") | test("none|woodcutter|quarrier|fisher|farmer|builder|hauler")) and (($l // "") | test("[0-9█░]"))' && node tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json --width 390 --height 844 --click vrow-2 | jq -e --rawfile fx checks/fixtures/g4-m4.json '(.texts["tabs"] // "" | test("Villagers")) and (($fx | fromjson | .villagers[] | select(.id == 2) | .name) as $n | ((.texts["sel"]) // "" | test($n)))')
+
+## The ladder
+
+- [x] M5 Children are born: the visible lifecycle on top of M1d — child rows in the villager list
+  (the map already draws `child_*`, M3b; the list gets a child marker per NOTES), the feed's
+  `died: starved` line, the birth rule pinned by `TestBirths`/`TestStubChildNeverWork` (eats,
+  never works, adult with a job after 4 game days, beds families-first, cap 60), and the 4320-run
+  with no death cause `old age` and pop ≤ 60 — the run-level `births > 0` + feed `have a child`
+  legs are ruled unreachable on this reworked stub (re-measured 2026-12-21: births 0, max food 27
+  < 2×pop; the M1 ceiling stands, §Rulings) and retire pending a GOAL amendment like M1's
+  outcome-1 legs; G4M5.sh is rewritten in this increment to the ruled legs (the M2 precedent —
+  a ruled rewrite, not the REJECT-barred unruled weakening) (check: sh checks/G4M5.sh)
+- [x] [ux] A village with a list and children (after the M4–M5 group): a tester, blind to the
+  author's notes, serves `--seed 1` at 16×, selects villagers from the list and from the map,
+  reads their job and needs bars, watches children arrive and grow and houses fill with beds — and
+  reports whether the village reads as a living community a person can follow, listing what feels
+  wrong (no check: the play is the check)
+- [x] fix: every one of the 20 villagers carries a real name everywhere a person reads it — the
+  served villager list, map labels and feed never show `V<number>` (M4 closed promising "list rows
+  name everyone"; seeds 1 and 7 both render V11..V20; check: sh -c './openemergence serve --seed 1
+  --port 8097 >/dev/null 2>&1 & p=$!; sleep 1; ~/.local/bin/chrome-headless-shell --headless
+  --disable-gpu --dump-dom http://localhost:8097/ 2>/dev/null | grep -qE ">V[0-9]+<"; r=$?; kill $p
+  2>/dev/null; test $r -ne 0')
+- [x] [ux] re-check: re-run the fault step that survives the births-leg retirement — open
+  `serve --seed 1` in a real browser and confirm all 20 list rows carry a name (no `V<number>` in
+  the rendered DOM); the births/pop ≥25 leg retires with M5's ruling (unreachable on the pinned
+  constants pending a human GOAL amendment, §Rulings) (no check: the play is the check)
+- [x] M6 Bad proposals refused: against a fake OpenAI server proposing on water, in trees, >12
+  tiles from a storehouse, without materials, and on top of another site — each refused with a
+  reason in the feed, the world keeps running, and at most 2 sites are open at once (`cmd`
+  `TestBadProposals` and the yardstick) (check: sh checks/G4M6.sh)
+- [x] M7a Choices and cost visible — feed and panel: against a fake model (the G4M6.sh python
+  fake-OpenAI pattern), the feed shows each villager's chosen job and the reason for each
+  proposal, and the selected villager's panel shows its job, its home (or `sleeps outside`) and
+  its family; prove with a new headless test (red before the wiring, green in the same
+  increment) plus `checks/G4M7.sh` (registered in the CHECKS.md yardstick); append the M7a
+  record to MILESTONE-MET — never delete or overwrite the existing M1–M6 lines (LESSONS) (check:
+  sh checks/G4M7.sh)
+- [x] M7b Ask budget holds in the outcome-1 run: villagers ask at most 10 times per villager per
+  game day on average; add `TestVillageAskBudget` (red on the unfixed tree, green in the same
+  increment as whatever enforcement it needs) and assert the average in the yardstick; append
+  the M7b record to MILESTONE-MET without touching the prior records (check: go test
+  ./cmd/openemergence -run 'TestVillageAskBudget$' -count=1)
+
+## The ladder
+
+- [x] [ux] The model-steered village (after the M6–M7 group): a tester, blind to the author's
   notes, runs `serve` against an OpenAI-compatible server (their choice of fake or small real
-  model), watches the model panel live — requests open and waiting, average reply time, shares
-  moving across the day — the feed's `(model)` marks, `thinking…` in the villager panel, the pace
-  display — and reports whether a person can see the model really steering the village, listing
-  what feels wrong (no check: the play is the check)
-- [x] M5 rework — careless-model survival as a whole: rebuild the starvation area (`internal/sim`'s
-  `gatherIntent`/`nearestGatherTileFor` walk-to-nearest-bush path, the routine eat rules, the
-  `Death{Name,Tick,Cause}`/`deaths[]` surface in `/api/state` and the panel) together with its
-  yardstick (`checks/G3M5.sh` and its serve-shaped test) so one run passes stably, not by luck:
-  against the never-eat fake (always `gather`/`move_to`) the model's empty-target gather walks to
-  the nearest bush and picks on arrival within the same decision, survives meeting/plan asks and
-  non-move clears without losing the in-flight walk, and after 3 game days all 10 villagers are
-  alive with `deaths[]` always an array — no walk-only flakiness, no multi-run variance
-  (check: sh checks/G3M5.sh && sh checks/G3M5.sh)
-- [x] (T1) Load-test knobs: `--villagers N` and `--resource-scale F` on `run` and `serve`
-  (defaults 10 and 1); the scale multiplies every resource source — today bush count, bush
-  regrowth and field tiles — so a load test measures the model, not a shortage (check: go
-  build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks
-  1440 --villagers 25 --resource-scale 2 --metrics /tmp/opencode/oe-g3-t1.json | grep -q
-  "^survivors: 25" && go test ./internal/sim -run TestLoadKnobs -count=1 -v | grep -q '^--- PASS')
-- [x] M6a Auto day length, rung 1: the speed selector gains an **auto** choice beside 1×/4×/16× and
-  the panel shows the current pace (e.g. `1 day = 4 min (auto)`); with the stub, `--day auto` runs
-  at `--day-min` (check: go test ./cmd/openemergence -run TestAutoPace -count=1 -v | grep -q '^--- PASS')
-- [x] M6b Auto day length, rung 2: every 10 real seconds the game looks at the model requests —
-  any request waited > 3 s for a slot or more requests wait than there are slots → the day gets
-  25% longer (up to `--day-max`); none waited and fewer than half the slots busy → 25% shorter
-  (down to `--day-min`); with the slow (5 s) fake the day lengthens and more than 90% of decisions
-  and plans still come from the model — no fallback for slowness, only on a timeout or an invalid
-  reply (check: go test ./cmd/openemergence -run TestAutoTune -count=1 -v | grep -q '^--- PASS')
-- [x] M6 closeout rework (M6 Auto day length — completes M6): per NOTES.md the engine legs are done
-  and QA-passed (M6a/M6b), but `checks/G3M6.sh`'s share clause (>90% model decisions against the
-  5s fake) is structurally unreachable — GOAL-internal arithmetic caps best case at 80/(80+10) =
-  88.9% (NOTES 2026-12-20, confirmed twice). Rework the M6 closing as a whole, not a patch: keep
-  every G3M6 leg that pins real behaviour — speed changes never change the world (same decisions
-  at the same ticks at any pace), plans/routine actions/asks in save, metrics and state hash, the
-  day lengthens against the slow fake, no fallback for slowness — and recalibrate the share clause
-  to the documented ceiling: model share ≥ 45% (measured plateau 47–51%) with the arithmetic
-  ceiling recorded beside the threshold in `checks/G3M6.sh` so it can never drift back above the
-  reachable bound (check: sh checks/G3M6.sh)
+  model), watches the model take jobs and propose buildings with visible reasons, bad proposals
+  refused in the feed while the village keeps growing, and the ask budget holding — and reports
+  whether the model's steering reads as a person would expect, listing what feels wrong (no check:
+  the play is the check)
+- [x] fix: the Save button gives no confirmation — clicking Save writes world-save.json but `#saved` stays empty, so a person cannot tell the world was saved (check: node -e 'const{spawn}=require("child_process");const srv=spawn("./openemergence",["serve","--seed","1","--port","8791"],{stdio:"ignore"});const ch=spawn(process.env.HOME+"/.local/bin/chrome-headless-shell",["--no-sandbox","--remote-debugging-port=9411","about:blank"],{stdio:"ignore"});setTimeout(async()=>{const r=await(await fetch("http://127.0.0.1:9411/json")).json();const ws=new WebSocket(r.find(t=>t.type==="page").webSocketDebuggerUrl);await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no});let i=0;const p=new Map();const send=(m,q)=>new Promise((ok,no)=>{const k=++i;p.set(k,[ok,no]);ws.send(JSON.stringify({id:k,method:m,params:q||{}}))});ws.onmessage=e=>{const m=JSON.parse(e.data);if(p.has(m.id)){const[a,b]=p.get(m.id);p.delete(m.id);m.error?b(m.error):a(m.result)}};await send("Page.enable");await send("Page.navigate",{url:"http://127.0.0.1:8791/"});await new Promise(x=>setTimeout(x,4000));await send("Runtime.evaluate",{expression:`document.getElementById("save").click()`});await new Promise(x=>setTimeout(x,1500));const v=await send("Runtime.evaluate",{expression:`((document.getElementById("saved")||{}).innerText||"").trim()`,returnByValue:true});console.log("saved:"+JSON.stringify(v.result.value));srv.kill();ch.kill();process.exit(v.result.value?0:1)},1500)')
 
 ## The ladder
 
-- [x] (T1) Load test at M6 speeds: with the stub, 25 villagers on the stock map run short of food
-  while the scaled map keeps everyone supplied with no model delay, and fixed vs auto day length
-  are compared on the supplied map; README states supply per game day against per-villager demand
-  for every resource (check: go test ./cmd/openemergence -run TestLoadTestSpeeds -count=1 -v |
-  grep -q '^--- PASS' && grep -q -- "--resource-scale" README.md && grep -qi "supply" README.md)
-- [x] M7a Autosave and resume, rung 1: `serve --autosave DIR` writes the whole world at 06:00 every
-  game day and keeps the newest 7; `serve --resume DIR` continues from the newest one — same day,
-  villagers, needs, memories and relationships, never replaying history (check: go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v | grep -q '^--- PASS')
-- [x] M7 Autosave and resume — completes M7: the autosave holds the full world state plus the
-  decisions since the previous autosave and stays under 1 MB for 10 villagers no matter how long
-  the village has run; replay works from any autosave onward; goal 2's exact replay still holds —
-  the save records every plan and decision with its tick, so a replay never calls a model (check:
-  sh checks/G3M7.sh)
-- [x] [ux] A village that keeps going (after the M5–M7 group): a tester, blind to the author's
-  notes, runs a village for several game days at 16× with `--day auto` and `--autosave DIR`, stops
-  the server (Ctrl+C) mid-run and starts `serve --resume DIR`; watches the auto pace adapt, the
-  village continue from the same day/needs/memories/relationships, and plans, routine actions and
-  deaths in the feed and panels — and reports whether "a village that keeps going" is what a person
-  expects from this kind of game, listing what feels wrong (no check: the play is the check)
-- [x] M8a Villager names never draw on top of each other: when two names would overlap the later one
-  moves up until it is clear, and at 390×844 every name stays readable — including around the field
-  at the start of seed 1, where goal 2's page overlapped them (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && printf '%s\n' "const {chromium}=require('/tmp/opencode/uitest/node_modules/playwright-core');(async()=>{const b=await chromium.launch({executablePath:'/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:390,height:844}});await p.goto(process.env.OE_PROBE_URL+'/');await p.waitForFunction(()=>window.__nameBoxes&&window.__nameBoxes.length>=10,{timeout:20000});const ok=await p.evaluate(()=>{const bs=window.__nameBoxes;if(bs.length<10)return false;for(const x of bs){if(x.x<0||x.y<0||x.x+x.w>innerWidth||x.y+x.h>844)return false}for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){const a=bs[i],c=bs[j];if(a.x<c.x+c.w&&c.x<a.x+a.w&&a.y<c.y+c.h&&c.y<a.y+a.h)return false}return true});await b.close();process.exit(ok?0:1)})()" >/tmp/opencode/oe-g3-m8a.js && printf '%s\n' "node /tmp/opencode/oe-g3-m8a.js" >/tmp/opencode/oe-g3-m8a.sh && tools/oe-probe /tmp/opencode/oe-g3 serve --seed 1 --port 8962 -- /tmp/opencode/oe-g3-m8a.sh)
+- [x] fix: shrink `checks/donegate.sh` to its own assertions — the DONE gate runs the
+  yardsticks on their own, so take out the five re-runs it makes (steps 1/3/4: M1 three
+  times, M8, M2) and keep the M1–M8 and M1–M7 syntax ladders plus every ci.yml assertion
+  (YAML parse, push/pull_request/setup-go/verify.sh tokens, no `checks/M` reference);
+  rewrite the header comment so no yardstick-call text remains (the check's grep matches
+  comment text too — the `ladder()` `checks/M$m.sh` strings with `$m` do not match);
+  the script then exits 0 in seconds without running the real gates. Append this
+  milestone's records to MILESTONE-MET — never overwrite it (the 2026-12-22 attempt was
+  rejected for deleting 55 prior lines; NOTES.md)
+  (check: sh checks/donegate.sh && ! grep -qE "checks/M[0-9]" checks/donegate.sh)
+- [x] fix: align the reduced done-gate's test and docs with it — `cmd/openemergence/
+  donegate_test.go`'s TestDonegateYardstickRunsTheWholeDoneGate comment and CHECKS.md's
+  done-gate yardstick bullet still describe the old five-step gate; restate both as the
+  reduced gate (syntax ladders + ci.yml only, yardsticks run by the DONE gate itself),
+  verify.sh green throughout, no human action
+  (check: go test ./cmd/openemergence -run TestDonegateYardstickRunsTheWholeDoneGate -count=1)
 
 ## The ladder
 
-- [x] fix: regression [M6 tamper clause]: fresh `sh checks/M6.sh` (2026-12-21 lead run, after
-  freeing stale QA ports 8974/8978 by exact PID) FAILs `tampered save replayed clean` — a serve
-  save with `decisions[0].tick += 1` replays `replay ok` (state 552f526b…) instead of `tick N
-  differs` exit 1; the clause last passed Dec 20 16:02, before M7's windowed-save replay change
-  (1056f2d, `internal/sim/replay.go` + `save.go`), so plain serve saves (baseTick 0) apparently
-  lost per-tick verification against the decision log. Fix the replay path so a shifted decision
-  tick is caught on plain saves too — keep G3M7's autosave-replay leg and M6's other clauses
-  green (GOAL outcome 9: exact replay, tampered save caught, replay never calls a model).
-  (check: sh checks/M6.sh)
-- [x] M1b-2 Walking skeleton, rung 2b — the ask budget: the ask rules gate every ask (day plan at
-  06:00/waking, decision on a failed step, a finished plan, meeting a friend/rival/unmet villager,
-  hunger > 90 or health < 30 without food; never twice within 6 ticks for one villager except a
-  failed step); metrics count `plan step`/`routine`/`decision`/`fallback` and the ask average stays
-  ≤ 80 per game day (check: go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --metrics /tmp/opencode/g3-m1b2.json | grep -q "^survivors:" && jq -e '.asks.per_day <= 80 and .classes.routine > 0' /tmp/opencode/g3-m1b2.json >/dev/null && go test ./internal/sim -run 'TestAskRules|TestRoutineRules' -count=1 -v | grep -q '^--- PASS')
+- [x] M2b The need rule's plentiful class — GOAL outcome 2 restored: on the seed-1 4320 run a
+  day with `food/pop > 5` exists and fisher+farmer is a smaller share there than on the
+  <2-days-of-food days; every job held on some day; `checks/G4M2.sh` is restored to those legs
+  (rides M1e's food surplus and a second storehouse for the cap) (check: sh checks/G4M2.sh)
+- [x] M5b Births land — the seed-1 4320 run's day rows carry `births > 0` and its feed prints
+  a `have a child` line; `checks/G4M5.sh` is restored to the births leg beside the visible
+  lifecycle (rides M1e's storehouse ≥2 food/villager and the house beds) (check: sh checks/G4M5.sh)
 
 ## The ladder
 
-- [x] regression [ci]: GitHub CI fails on the pushed branch: workflow "CI" failure (latest run 50690118956, lead re-ran `openloop ci` 22:46 — still red): failed job "verify" step "Plan and ask/routine rule gates (outcome 1)". The failed steps' log is in .git/openloop-ci-failed.log: read it first. Read the workflow file, then reproduce the failing step locally the way the runner runs it (a fresh clone in a temp dir, no terminal: stdin from /dev/null, `setsid`, no TERM; only the tools the workflow installs) and fix the cause in the code or tests; never weaken or skip the check in the workflow. QA diagnosis (NOTES 22:26): `go test -run` is unanchored, so `TestAskRules` matches 9 more tests → 11 PASS lines against the `^3$` count guard; and outcome 3 (`TestSlotsLine`, m3a_slots_test.go) has no gate anywhere in ci.yml. Fix: anchor the regex (`TestPlanSteps$|TestAskRules$|TestRoutineRules$`) and add the outcome-3 literal-name gate beside the others. (check: `/home/openloop/.local/bin/openloop ci`)
+- [x] tool: `tools/oe-metrics METRICS.json` prints the per-day ledger the M1e probes
+  hand-jq'd 27 times in 4 sessions — per day: stock food/wood/stone/fish, births, deaths
+  with causes, the jobs map, houses; plus the run totals and a supply-vs-demand row at
+  hunger +1/tick / EatRelief 30 — the M1 ledger rework probes the same document every
+  run; usage in TOOLS.md; it exits non-zero on a missing/malformed file
+  (check: go build -o /tmp/opencode/oe-g4t ./cmd/openemergence && /tmp/opencode/oe-g4t run --seed 1 --ticks 1440 --metrics /tmp/opencode/oe-m-t.json >/dev/null 2>&1 && tools/oe-metrics /tmp/opencode/oe-m-t.json | grep -q "food" && tools/oe-metrics /tmp/opencode/oe-m-t.json | grep -q "births" && ! tools/oe-metrics /tmp/opencode/oe-m-t-missing.json)
 
 ## The ladder
 
-- [x] regression [M6 auto day-length yardstick]: fresh loop FAIL 22:42 — `sh checks/G3M6.sh` "FAIL: model share 43 < 45 against the slow fake" (the day-lengthening leg held; only the share clause is under the 45 threshold — plateau 47–51, ceiling 88.9, evidence .git/openloop-evidence/G3M6.txt). The loop's "broken since ede5cce" attribution is wrong — `git show ede5cce` is a NOTES.md-only commit. Treat as a fresh flake-or-regression signal: re-run clean under low load (2–3 consecutive PASSes); if share stays < 45, attack the cause in the engine's share path (fallback rate for slowness, `ModelShares`) or the check's best-sample window — never lower the 45 threshold or the 88.9 ceiling without a new ruling. (check: `sh checks/G3M6.sh`)
+- [x] (T2) The village-survives yardstick matches the new goal — rewrite `checks/G4M1.sh` to TICKETS
+  T2's outcome 1: the seed-1 4320 run runs to the end, ≥15 of 20 villagers alive, ≥1 house built,
+  starvation deaths allowed and reported with their cause, the metrics day-row columns unchanged
+  (population/births/deaths/stock/buildings/jobs), the `TestVillageWorld` gate stays; today's tree
+  already meets every leg (surv 17, house 1, deaths Tomas/Rosa/Hugo `starved` — wiki [[State of M1]],
+  `sh checks/G4M1.sh` run this review), so this is a script rewrite with no economy work: drop the
+  nobody-starved / ≥3-houses / pop-≥25 legs, assert T2's numbers against the run's own output and the
+  metrics rows; update CHECKS.md's M1 bullet + weak-check note in the same increment (the strict legs
+  are superseded by the goal change, not withdrawn by a reachability ruling) (check: sh checks/G4M1.sh)
+- [x] (T2) Jobs and births shown per the new goal — rewrite `checks/G4M2.sh` (keep every-job-held-on-
+  some-day + `TestJobsByNeed` + the village-state capture; drop the run-level `food/pop > 5` leg; the
+  need-mix proof is a test on two prepared villages — the <2-days-of-food village has more fisher+
+  farmer than the >5 village — `TestJobsByNeed` prepares them or a new test does) and
+  `checks/G4M5.sh` (drop the run-level births>0 / `have a child` legs; the births proof is the
+  prepared-village couple test — a couple each scoring the other ≥50, a house with a free bed,
+  storehouse ≥2 food/villager → a child + the feed line `X and Y have a child: Z`, a feed-line
+  assertion added if `TestBirths` does not carry one; keep the lifecycle legs: child rows, the
+  `died: starved` line, `TestBirths`/`TestStubChildNeverWork`, no-old-age, cap 60); update CHECKS.md's
+  M2/M5 bullets in the same increment; the loop's REGRESSION duplicates of these two checks are
+  false-premise (§Rulings) (check: sh checks/G4M2.sh && sh checks/G4M5.sh)
+- [x] (T2) README and CHANGELOG say honestly that the village usually shrinks — T2's last clause: the
+  README's rules section and the CHANGELOG's `## 0.4.0` section state that the stock village usually
+  shrinks over 30 game days (seed-1 4320: 17 of 20 survive, 1 house) and that a growing village is
+  the next goal; the existing "Supply and load" supply-vs-demand numbers stay (red today: neither
+  file mentions shrinking) (check: grep -qi shrink README.md && grep -qi shrink CHANGELOG.md &&
+  grep -q "## 0.4.0" CHANGELOG.md)
+
+## The ladder
+
+- [x] fix: the selected villager's panel shows no job, no home (`sleeps outside`) and no family for job-none villagers — M7's promise holds only for a villager that already has a job (check: node -e 'const{spawn}=require("child_process");const srv=spawn("./openemergence",["serve","--seed","1","--port","8792"],{stdio:"ignore"});const ch=spawn(process.env.HOME+"/.local/bin/chrome-headless-shell",["--no-sandbox","--remote-debugging-port=9412","about:blank"],{stdio:"ignore"});setTimeout(async()=>{const r=await(await fetch("http://127.0.0.1:9412/json")).json();const ws=new WebSocket(r.find(t=>t.type==="page").webSocketDebuggerUrl);await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no});let i=0;const p=new Map();const send=(m,q)=>new Promise((ok,no)=>{const k=++i;p.set(k,[ok,no]);ws.send(JSON.stringify({id:k,method:m,params:q||{}}))});ws.onmessage=e=>{const m=JSON.parse(e.data);if(p.has(m.id)){const[a,b]=p.get(m.id);p.delete(m.id);m.error?b(m.error):a(m.result)}};await send("Page.enable");await send("Page.navigate",{url:"http://127.0.0.1:8792/"});await new Promise(x=>setTimeout(x,4000));await send("Runtime.evaluate",{expression:`document.getElementById("vrow-0").click()`});await new Promise(x=>setTimeout(x,800));const v=await send("Runtime.evaluate",{expression:`/sleeps outside|Job ·|Family/.test(((document.getElementById("sel")||{}).innerText||""))`,returnByValue:true});console.log("jobhomefamily:"+v.result.value);srv.kill();ch.kill();process.exit(v.result.value?0:1)},1500)')

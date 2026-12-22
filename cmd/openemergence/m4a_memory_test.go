@@ -50,8 +50,8 @@ func TestMemoryInStateNewestFirst(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil {
 		t.Fatal(err)
 	}
-	if len(st.Villagers) != 10 {
-		t.Fatalf("want 10 villagers, got %d", len(st.Villagers))
+	if len(st.Villagers) != 20 {
+		t.Fatalf("want 20 villagers, got %d", len(st.Villagers))
 	}
 	withMem := 0
 	withAte := 0
