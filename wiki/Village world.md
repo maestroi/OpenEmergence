@@ -505,14 +505,32 @@ build (throwaway, reverted), not a reachability proof.
   careless-model collapse (the 16-tile field errand, 7 survivors — wiki
   [[Careless model starvation]]). The village is too hungry to build the plot
   that would feed it, and the plot cannot feed it until it is built.
+- **ruled out** (measured, reverted): errand relaxation — stone/wood errands
+  gated `(OpenSites == 0 || SiteReady)` instead of `OpenSites == 0`. This time
+  the plot **is** built (Done, work 6): the short-walk build guard already in
+  the stub (llm.go:169 — `Hunger < 90`, `Hunger + manhattan <= 8`, Day >= 6)
+  does send a hand, so the chicken-and-egg above was wrong about the walk. But
+  the errand's material gate keys to `BuildKind`, which stays `farm_plot` while
+  the plot site is open (stone need 0; wood need 4 <= stock 6), so the house's
+  4-stone errand never matches and cannot run. Stone sits at 0 until the plot is
+  Done; BuildKind then flips to house and the stone errand finally runs — but
+  food has already fallen under the `stockFoodAt` 12 buffer (measured: food 9 on
+  day 9), the errand is blocked, and **no house ever completes** (golden
+  `TestHouseFinishesByDay20InStockRun` fails: storehouse + Done plot, no house,
+  30 days). This is the "plot-first eats house1" dead end by a new mechanism:
+  one-site-at-a-time keys the errand to the current site, and the plot's
+  zero-material need starves the house's stone errand. Survivors 17 (3 deaths
+  day 4-5) — the plot's +8 tiles do not lift the village off break-even before
+  the house chain breaks.
 - **verified** (our build, this session): the village sits at the Malthusian
   break-even — demand ≈96 food/day (20 × 144 ticks ÷ EatRelief 30) against
   berries 80/day (20 × 1/36) + field ≈16/day = 96. The stock never exceeds 27
   (the birth gate needs 2×pop = 40). Every plot variant lands 15–17 survivors,
   the baseline 16; no GOAL lever (fish — shore 17 tiles, geographically dead;
-  plots — hunger↔build; storehouses — capacity, not supply) lifts the village
+  plots — house-chain break; storehouses — capacity, not supply) lifts the village
   off break-even in this engine. **This is a measurement of our build, not a
   reachability ruling** (the 2026-12-21 ceiling ruling stays withdrawn); the
-  exit a later session should test is a stub that builds the plot with a
-  short-walk hunger guard the collapse measurement did not cover, or a GOAL
-  amendment. Tree left at baseline d10501d (verify: OK); M1e stays open.
+  exit a later session should test is an errand that stocks for the *next*
+  site (the house) while a zero-material plot is open — decoupling the errand's
+  material target from the current `BuildKind` — or a GOAL amendment. Tree left
+  at baseline (verify: OK); M1e stays open.
