@@ -134,6 +134,26 @@
   their missing feature (FAIL lines in NOTES.md 2026-12-21); goal 2's and
   goal-3's checks and ci.yml untouched. CHECKS.md documents them as prose
   (red yardsticks are not gate bullets until they close).
+- Done-gate regression triage (2026-12-22): five goal-1-era gate entries
+  (`plan M2a/M2b/M3b/M2a-phone/M1b-2`) failed the DONE gate because they
+  measure the goal-1 stock world (10 villagers, `survivors: 10`, asks ≤80/day
+  total, every button ≥44px) and GOAL-4 starts "20 villagers" with outcome 5's
+  10-per-villager-day cap. **verified** (our build): `run --seed 1 --ticks 600`
+  → `survivors: 20`, @3000 → 17; `/api/state` `len(villagers)==20`, tiles 4096;
+  `asks.per_day` 122.8 (= 6.1/villager ≤ 10); phone 390×844 scrollWidth 390 ==
+  innerWidth 390 with `#personTab/#close/#follow` at height 0 (GOAL-mandated
+  hidden tabs). Retired via CHECKS.md bullets; successors green: M2 yardstick
+  script, M1 economy ratchet, M3 village panels on map, M7 choices and cost
+  visible. The `plan fix: refresh the prebuilt` entry was a stale root binary
+  (0.3.0 vs VERSION 0.4.0) — rebuild fixes it, no retirement.
+- Retirement-mechanics **verified** against `openloop`'s strings: its parser
+  regex is `\*\*([^*]+)\*\*\s+retired\s*\(superseded by …\)` — the old name
+  cannot contain `*` (the M2b bullet drops `Needs*` to `Needs` to parse), and
+  `<new>` only retires when it names an active CHECKS.md bullet (measured:
+  "M2 yardstick script" retired its gate; "G4M1 yardstick script" — not a
+  bullet name — did not). A stale `oe-m3b` can squat the gate's port after a
+  failed leg (bind error makes its `kill` report "No such process") — kill by
+  exact PID from `ss -tlnp`.
 - Related: [[Walking skeleton]], [[Serve probe]], [[Village world]] (the
   goal-4 M1a alignment: yardsticks that measured at 10 villagers now pass
   `--villagers 10` explicitly, ruling in NOTES.md 2026-12-21).
