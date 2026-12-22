@@ -1,6 +1,6 @@
 # ARCHITECTURE — OpenEmergence
 One Go module `openemergence` (go.mod at root, stdlib-only server). This describes the shipped
-0.2.0 tree as it stands: every module below exists, and the interfaces and HTTP contracts here were
+0.4.0 tree as it stands: every module below exists, and the interfaces and HTTP contracts here were
 checked against the code (internal/sim exports `NewWorld`/`Tick`/`Rain`/`StateHash`/`ReplaySave`/
 `DayStats`/`TerrainCounts`/`Memories`/`Relation`/`Friends`/`Rivals`/`SetMemory`/`Brain`/`Plan`/`PlanStep`/
 `Planner`/`Classes`/`AskCounts`/`Decision`/`DayStat`/`VillagerView`/`Memory` exactly
