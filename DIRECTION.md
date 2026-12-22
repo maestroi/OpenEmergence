@@ -1,10 +1,10 @@
 # DIRECTION — goal 5, "a village you can play with"
 
-**Focus:** the checks scaffold (PLAN item 1: `checks/G5M1–G5M8.sh` red yardsticks, `checks/g5fake.py`, fixtures `g5m5/g5m6.json` — proof: the item's check, red now on the missing `G5M1.sh`), then M1's wired panel (`sh checks/G5M1.sh` green); the MVP is the owner really playing from the panel (items 2–7).
+**Focus:** the checks scaffold (the first ladder item: `checks/G5M1–G5M8.sh` red yardsticks, `checks/g5fake.py`, fixtures `g5m5/g5m6.json` — proof: the item's check, red now on the missing `G5M1.sh`), then M1's wired panel (`sh checks/G5M1.sh` green); the MVP is the owner really playing from the panel (the M2a–M2 and owner-play items).
 
 **Parked:** M5/M6 (compare, Brain panel), M7/M8/CI release plumbing and all `[ux]` plays wait for the MVP and outcomes 2–6 — CI runs outcomes 2 to 7 and a release needs the features; food balance/economy is goal 6's non-goal (TICKETS T2).
 
-**Watch:** `checks/donegate.sh` already runs no yardstick (2026-12-22 dedup fix, pinned by `cmd/openemergence/donedup_test.go`) — the "donegate re-runs 8" note is stale, no speed item; goal-4's strict outcome numbers (no starvation, ≥3 houses, pop ≥25) are superseded by T2 — outcome 7 rides `checks/G4M1.sh` (≥15/20 alive, ≥1 house, deaths-with-cause) only, never re-derive the strict legs.
+**Watch:** the bootstrap's `N. `- [ ] …`` wrapper hid all 27 open milestones from the loop's parser ("plan exhausted" ×3) — the ladder is now plain `- [ ]` lines, keep that format; `checks/donegate.sh` runs no yardstick (script verified) so the "re-runs 8" note is stale and there is no speed item; goal-4's strict outcome numbers are superseded by T2 — outcome 7 rides `checks/G4M1.sh` only.
 
 **Rulings:**
 
@@ -16,3 +16,4 @@
 - **Scaffold check strengthened with a red control** (2026-12-22, lead): its check proved only file existence and `sh -n` (weak criteria); it now ends `&& ! sh checks/G5M1.sh`, so the scaffold must ship a yardstick that really asserts (red until M1 closes) — the item's check is unchanged in spirit and stays inside the time limit.
 - **No speed item this run** (2026-12-22, lead): the loop note's slow checks (`plan regression [ci]` 8m, page-assertion 4m, …) are earlier-goal checks recorded passing (108 pass; the page-assertion one with a temporary local release tag) and the DONE gate re-runs them with hours to spare; `checks/donegate.sh` no longer re-runs any yardstick (its own header and `donedup_test.go` say so), so there is nothing to de-duplicate.
 - **REFERENCES.md created** (2026-12-22, lead): the game is original, so the in-repo files (goals/04, wiki/INDEX.md, checks/G4M1.sh, world-save.json, g4-m*.json fixtures) are the primary references; the bullets list the raw OpenAI OpenAPI spec, the docker compose deploy reference and Traefik's Docker-provider labels — the three external surfaces goal 5 must speak.
+- **Ladder reformatted to plain `- [ ]` lines** (2026-12-22, lead): the bootstrap wrapped every item as `N. `- [ ] …``, so the loop's parser saw zero unchecked items ("plan exhausted" three runs) and no session could start the work; converted in place — same 27 items, same order, same checks, nothing added, merged or dropped. The "#24/#25" numbering in the CI ruling above is now positional (the CI item sits directly above the M8 item). New items must use the plain format.
