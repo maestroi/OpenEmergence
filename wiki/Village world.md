@@ -1068,3 +1068,8 @@ un-gated engine.go:438), `OE_SURPLUS_K` (surplus line multiplier, engine.go:381)
   item-vs-check judgment is needed (block M2b behind M1 in PLAN, or amend
   GOAL). A check-weakening rewrite stays barred (QA false-close precedent,
   NOTES 2026-12-22).
+- **verified** (2026-12-22 follow-up session, commands run): the restoration is the
+  tree's latest commit on `checks/G4M2.sh` (d81cfdf, intact); `sh checks/G4M2.sh` →
+  5 landed legs PASS + designed `FAIL: no day with food/pop > 5 … max food/pop 1.5`
+  rc 1; `./verify.sh` rc 0 (`verify: OK`). The re-assigned item's named defect does
+  not exist — premise false; no product change, check-weakening rewrite still barred.
