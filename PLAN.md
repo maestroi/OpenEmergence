@@ -204,7 +204,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [ ] fix: shrink `checks/donegate.sh` to its own assertions — the DONE gate runs the
+- [x] fix: shrink `checks/donegate.sh` to its own assertions — the DONE gate runs the
   yardsticks on their own, so take out the five re-runs it makes (steps 1/3/4: M1 three
   times, M8, M2) and keep the M1–M8 and M1–M7 syntax ladders plus every ci.yml assertion
   (YAML parse, push/pull_request/setup-go/verify.sh tokens, no `checks/M` reference);
