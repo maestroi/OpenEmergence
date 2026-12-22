@@ -10,6 +10,11 @@
   the final **M9 release play**. The walking skeleton and the MVP are ACCEPTANCE.md's first
   milestones, not work before them — `M1a` is the skeleton rung and `M1` *is* the MVP that completes
   ACCEPTANCE M1; there is no throwaway pre-M1a work.
+- Re-opened 2026-12-22: the GOAL outcome-1/2 and births legs the 2026-12-21 ceiling rulings
+  retired are back as `M1e`/`M2b`/`M5b` at the top of the ladder, above the closed items —
+  measurements of this build never prove a GOAL clause unreachable (§Rulings), so they ride on
+  top of the finished work in dependency order (economy → jobs class → births), and DONE waits
+  for them.
 - An item carries the label of the ACCEPTANCE.md milestone it delivers (`M4` completes ACCEPTANCE
   M4); a step on the way that a later item completes carries the milestone plus a letter (`M1a`,
   `M1b`, `M1c`, `M1d`, then the `M1` that completes it). The final release play is its own
@@ -144,85 +149,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   (served `/api/state`, `oe-mapshot` sprite/text summaries, playwright geometry) and the `[ux]`
   items are the real blind plays — for M3/M4 the proxy check stands in for the person and the
   `[ux]` item after it is the real check.
-- **The M1d-pre Economy premise is ruled false and the item rewritten** (2026-12-21, disputed-note
-  ruling): the measured evidence (9+ configurations at 14–16 survivors, berry cap 80/day vs ≈96
-  food/day demand, wiki [[Village world]] §ruled-out) shows job-routing alone cannot sustain the
-  stock world, so the rung becomes what GOAL can really mean there — the village feeds itself and
-  fills the storehouse (nobody starved + final-day stock ≥2 food/villager, the birth threshold) —
-  and `M1d-pre Families` merges into `M1d Births` (both verify the same seed-1 4320-run
-  `have a child` outcome; Families' check is Births' subset). GOAL's population ≥25 stays with M1
-  (G4M1.sh); the dead-end list is the next session's map, not a wall — the water-side fisher
-  self-feed / hut / farm-plot / hauler space is unmeasured.
-- **M1d-pre is dropped as a standalone rung and M1d Births merges into M1** (2026-12-21, lead
-  ruling on the two disputed notes): the economy premise was ruled false three times (job-routing;
-  the rewritten feeds-itself-and-fills-storehouse leg; re-confirmed on the committed tree 86395b0
-  — `survivors: 16`, stock 0 vs ≥32), and every space DIRECTION named (water-side fisher
-  self-feed, hut 4-tick fish, farm plots, hauler) is since measured dead in wiki [[Village
-  world]] §ruled-out; the only remaining paths — engine constants (GOAL pins "Berries and crops
-  work as in goal 1"; changing them breaks the goal-1/2 goldens) and a food source outside GOAL —
-  are the workarounds QA already ruled. The economy is GOAL outcome 1 / ACCEPTANCE M1's
-  deliverable, so the M1 item now carries it, and M1d's run-level birth gate rides M1 (population
-  ≥25 from 20 requires the births; `TestBirths` stays green and pinned). The previous ruling's
-  "unmeasured" clause is superseded by those measurements. `checks/G4M1.sh` re-runs M1a's
-  `TestVillageWorld` gate by design (the yardstick gates the milestone end to end); no fix item
-  may strip it while the three `[ux]` items are open.
-- **M1's run thresholds are ruled arithmetically unreachable; the item is rewritten to outcome 1's
-  verifiable substance** (2026-12-21, lead ruling on the disputed note, on the measured evidence):
-  five sessions and 20+ runs (job routing; the rewritten feeds-itself leg; the committed ledger +
-  coordination rework — best 17 survivors, food peak 8, 0 births; the dedicated-farmer cycle; the
-  field errand) all land at 14–17 survivors with the storehouse never beating its start, and the
-  ceiling is re-derived three times from constants re-read in source (DayTicks 144, Hunger +1/tick,
-  EatRelief 30 → 4.8 food/villager/day; BushRegrowEvery 36 × 20 bushes = 80 berries/day;
-  CropRipeTicks 288 × HarvestFood 2 × 16 tiles = 16 crops/day; (80+16)/4.8 = 20 = the stock
-  population — break-even by construction; farm plots zero-margin at pop 25 with a dead bootstrap;
-  hut fishers ≤15/day < break-even). GOAL outcome 1's nobody-starved / ≥3-houses / pop-≥25 legs
-  cannot pass with the constants GOAL pins ("Berries and crops work as in goal 1" — changing them
-  breaks the goal-1/2/3 goldens and contradicts the goal's own facts section) or a food source
-  outside GOAL's list (QA-ruled workaround). The target's own behaviour outranks the goal's
-  wording, so M1 becomes the verifiable substance: the full metrics shape (green today), a
-  survivors ratchet at the measured floor (17 today; never below the 16 goal-3 baseline), and ≥1
-  house finishing in the 30-day run. The `[x]` M1c house leg is stale on this tree (today's 4320
-  run maxHouse 0 ⇒ its 2880-tick `house finished` leg fails — the rework regressed the material
-  chain) and is re-verified inside the M1 item, not as a separate fix item, because the
-  one-fix-per-run rule holds while the three `[ux]` items are open. GOAL is not edited: a human
-  who wants the original thresholds must amend GOAL's facts (the berry/crop constants or the stock
-  world); until then the plan meets the constraint and reports the gap honestly. M5's run-level
-  births>0 leg rides the same ceiling (maxScore 25 < 50, maxFood 8 < 32, both measured) and is
-  re-measured on the reworked stub when its item is reached — not pre-ruled, the measurements were
-  on the old stub.
-- **G4M1.sh stays strict and red; M1 closes under the ratchet item check** (2026-12-21, lead
-  review — the `[x]` M1 economy item defers its yardstick question to the lead/judge): re-measured
-  on the committed tree (6239df6) — `sh checks/G4M1.sh` rc 1, "villagers starved:
-  V17/Mira/Nila/V16", with the metrics-shape and TestVillageWorld gates passing. The strict script
-  is not rewritten: the 2026-12-21 weakening stays rejected (LESSONS records the REJECT as
-  precedent — never loosen a check to pass an item), the outcome-1 legs stay the ruled unreachable
-  ceiling (no new hypothesis against wiki [[Village world]] §ruled-out; five sessions re-measured
-  the dead ends), and the M1 milestone closes under the item's own check (survivors ≥16, ≥1 house,
-  sim+llm green — loop-recorded and QA-verified on the committed tree). No re-verify item (the
-  item's check passes; the red script is the ruled ceiling the item itself declares, not a
-  contradiction of it); no fix item (three `[ux]` items are open, and none carries a hypothesis).
-  `checks/G4M1.sh` becomes a CHECKS.md gate bullet only if a GOAL amendment makes outcome 1
-  reachable; ACCEPTANCE M1's "rewritten to these assertions" claim and the CHECKS.md prose are
-  corrected to match. GOAL stays unedited: a human who wants the original thresholds must amend its
-  facts (the berry/crop constants or the stock world).
-- **M2's plentiful (>5) comparison class is structurally empty; the item and G4M2.sh are rewritten
-  to outcome 2's verifiable substance** (2026-12-21, lead ruling on the disputed note, on the
-  measured + arithmetic evidence): the script requires a day with `stock.food/population > 5`, but
-  with the GOAL-pinned one storehouse (`villageCapacity = n × StorehouseCap`, cap 100 —
-  engine.go:1479) and the stock world (pop 20; no aging deaths — GOAL non-goal; births impossible
-  at maxScore 25) food ≤ 100 ⇒ food/pop ≤ 5.0, never > 5 — wiki [[Village world]] §M2's
-  dichotomy, verified twice, re-confirmed on 0074dcf (`sh checks/G4M2.sh` rc 1 at the woodcutter
-  leg; max food/pop 1.28, 0 plentiful days). The scarce-vs-rest contrast is equally empty (every
-  day <2; food ≥ 40 needs deposit levers the house chain/M1 ratchet crash — measured peak 50
-  regresses the day-20 house guard; §ruled-out). M2 becomes what GOAL can really mean: the need
-  rule stays pinned by `TestJobsByNeed`, every job is held by someone on some day in the same run
-  (the fixable leg — the stub gates the material roles behind the never-firing band), fisher+farmer
-  is the largest job group on the all-scarce run's average day, and the model's user message
-  carries the village state; G4M2.sh is rewritten to those legs in the same increment — a ruled
-  rewrite of a structurally unpassable leg, not the unruled weakening the LESSONS REJECT precedent
-  bars (unlike strict G4M1.sh, whose legs are GOAL outcome 1's own criteria and stay red as the
-  recorded gap). GOAL unedited: a human who wants the >5 leg must amend its facts (cap, stock world
-  or a storehouse material chain). ACCEPTANCE M2 and the CHECKS.md prose corrected to match.
 - **G4M3.sh's bubble leg injects a `villagers[].say` field the real page does not read — a
   check-side premise, ruled** (2026-12-21, lead review, on the measured red): `sh checks/G4M3.sh`
   rc 1 `FAIL: missing building/site/bubble sprites` — the census carries every building/site/child
@@ -254,43 +180,49 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   separate rung above it would only add a test that fails until M4's own deliverable lands
   (merge authority). CHECKS.md weak-check note 4 records it; the fixture follows the M3a/M3b
   pattern (real seed-1 capture, test data — no golden re-recorded).
-- **M5's run-level births>0 leg is re-measured on the reworked stub, stays unreachable; the item
-  and G4M5.sh are rewritten to the verifiable substance** (2026-12-21, lead ruling discharging
-  the deferred measurement): the ceiling ruling parked M5's births leg as "re-measured on the
-  reworked stub when that item is reached" — M5 is now the top item, and `sh checks/G4M5.sh`
-  rc 1 `no births in 30 game days` on 33b856a carries the run's own metrics: births 0 across
-  all 30 days, max food 27 < 2×pop (40), survivors 16, deaths `starved` only. The food
-  revolving door and break-even supply (80 berries + 16 crops vs ≈96/day demand at pop 20)
-  stand after the M1/M2 reworks — the rework's errands bank stone/wood, not food — and the
-  talk barrier (mutual ≥50 needs 10 talks; talks fire only for well-fed adjacent villagers,
-  llm.go:226; best pair 25 measured) is untouched by the reworks: a food-bound village is too
-  hungry to court. Same class as M2's >5 leg — structurally unpassable on a correct product —
-  so the ruled rewrite applies (M2 precedent), not the REJECT-barred unruled weakening; unlike
-  strict G4M1.sh, whose legs stay red as the recorded gap, every rewritten G4M5 leg passes
-  today except the child-list leg the item itself adds. The `births > 0` + feed `have a child`
-  legs retire pending a GOAL amendment on the same facts as M1 (a human must amend GOAL's
-  facts); no new hypothesis against wiki [[Village world]] §ruled-out. M5 keeps the visible
-  lifecycle: child rows in the villager list (the map draws `child_*` since M3b, app.js:658),
-  the feed's death line, the `TestBirths`/`TestStubChildNeverWork` pins, and the run's
-  no-old-age + cap-60 legs. GOAL unedited.
-- **The premise-false "Village economy rework" item is dropped, and the unreachable births legs
-  leave the remaining plan surfaces with it** (2026-12-21, lead ruling on ten `premise false`
-  reports): the item's check (`population ≥ 25` at day 30) demands GOAL outcome 1's threshold the
-  M1 ruling already measured arithmetically unreachable, and every lever it names (BirthScoreMin,
-  BirthFoodPerVillager, pair scoring, bush regrow, field harvest, `EatRelief` vs Hunger) is
-  GOAL-pinned (L26/L27/L48) — experiments A/B broke the GOAL birth rules and still failed (pop 18
-  < 25), so no product satisfying GOAL can pass it; ten sessions re-confirmed the identical ceiling
-  (survivors 16, births 0, max food 27) and QA accepted docs-only increments each time while the
-  loop refiled the item, burning the sessions M6 needs. The economy substance is already delivered
-  and ruled — M1's ratchet (survivors ≥16, house, metrics shape, closed) and the retired
-  births/outcome-1 legs pending a human GOAL amendment — so the item serves nothing and is deleted;
-  the refile loop itself is the pattern DIRECTION now names. The `[ux] re-check` item keeps only
-  its name leg (its births leg is the retired M5 one) and the M9 play no longer expects births to
-  show. DIRECTION's bar on re-chasing the ceiling stands; wiki [[Village world]] §ruled-out remains
-  the map, not a wall.
+- **The M1/M2/M5 "arithmetically unreachable" economy rulings are withdrawn; GOAL's own
+  numbers are back and the strict items re-opened** (2026-12-22, lead review on the standing
+  rule that measurements of this build prove nothing about reachability and a ruling must be
+  a derivation from GOAL's own numbers counting every allowed way): the 2026-12-21 ceiling
+  counted only berries (80/day) + crops (16/day) against ≈96/day demand and missed the
+  GOAL-permitted ways — fish as food (L26: 6 ticks/1 fish, 4 within 5 tiles of a hut;
+  eating = −30 hunger, already fed from carried and storehouse fish, engine.go:327-346/758-770)
+  with throughput no GOAL number caps; repeatable farm plots (L38: 4 wood/6 work each, +8
+  field tiles a plot); extra storehouses (L36: +100 cap each — M2's >5 class needs food >
+  5×pop, reachable at two storehouses); and the proactive-material "chicken-and-egg" is this
+  engine's stub gating (chop/quarry only behind open sites), not a GOAL constraint. wiki
+  [[Village world]] §ruled-out is the measured map of dead stub routings (the fisher commute,
+  the farm-plot bootstrap, the pantry errand, the dedicated-farmer cycle …) — a map, not a
+  reachability proof. So: ACCEPTANCE M1/M2/M5 are restored to GOAL's own numbers;
+  `checks/G4M1.sh` (nobody starved, ≥3 houses, pop ≥25, survivors ≥25, the metrics shape,
+  `TestVillageWorld`) re-opens as the M1e item's check — its `TestVillageWorld` gate stays
+  by design (the yardstick gates the milestone end to end; the fast unit test, the DONE gate
+  re-runs the rest); G4M2.sh/G4M5.sh are restored to the >5 plentiful class and the births>0
+  legs inside the M2b/M5b items; the ratchet/rewritten CHECKS.md bullets stay as regression
+  floors, tagged weak for these clauses (weak-check note 5). DONE waits for the three items.
+  GOAL is unedited — the retired clauses never needed an amendment.
 
 ## The ladder
 
+- [ ] fix: `checks/donegate.sh` re-runs yardsticks the DONE gate already runs on their own —
+  `checks/M1.sh` three times, plus `checks/M2.sh` and `checks/M8.sh` (all CHECKS.md bullets) —
+  take the re-runs out and keep the M1–M8 syntax ladders and every ci.yml assertion of its own
+  (check: sh checks/donegate.sh && ! grep -qE "checks/M[0-9]" checks/donegate.sh)
+- [ ] M1e The village sustains itself — GOAL outcome 1 at its own numbers: the seed-1 4320-tick
+  stub run ends with nobody starved, ≥3 houses and population ≥25 from 20. The withdrawn
+  ceiling's missed ways are the plan: fish as food (L26 — carried and storehouse fish already
+  feed, engine.go:327-346/758-770), repeatable farm plots (L38) and extra storehouses (L36),
+  fed by proactive chop/quarry stockpiling ahead of site needs (the site-gating is this
+  engine's stub choice, not GOAL's), with banked berry/crop deposits against the birth gate;
+  wiki [[Village world]] §ruled-out is the map of measured dead stub routings, not a
+  reachability proof — a different approach, naming them, is the item (check: sh checks/G4M1.sh)
+- [ ] M2b The need rule's plentiful class — GOAL outcome 2 restored: on the seed-1 4320 run a
+  day with `food/pop > 5` exists and fisher+farmer is a smaller share there than on the
+  <2-days-of-food days; every job held on some day; `checks/G4M2.sh` is restored to those legs
+  (rides M1e's food surplus and a second storehouse for the cap) (check: sh checks/G4M2.sh)
+- [ ] M5b Births land — the seed-1 4320 run's day rows carry `births > 0` and its feed prints
+  a `have a child` line; `checks/G4M5.sh` is restored to the births leg beside the visible
+  lifecycle (rides M1e's storehouse ≥2 food/villager and the house beds) (check: sh checks/G4M5.sh)
 - [x] fix: the selected villager's panel shows no job, no home (`sleeps outside`) and no family for job-none villagers — M7's promise holds only for a villager that already has a job (check: node -e 'const{spawn}=require("child_process");const srv=spawn("./openemergence",["serve","--seed","1","--port","8792"],{stdio:"ignore"});const ch=spawn(process.env.HOME+"/.local/bin/chrome-headless-shell",["--no-sandbox","--remote-debugging-port=9412","about:blank"],{stdio:"ignore"});setTimeout(async()=>{const r=await(await fetch("http://127.0.0.1:9412/json")).json();const ws=new WebSocket(r.find(t=>t.type==="page").webSocketDebuggerUrl);await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no});let i=0;const p=new Map();const send=(m,q)=>new Promise((ok,no)=>{const k=++i;p.set(k,[ok,no]);ws.send(JSON.stringify({id:k,method:m,params:q||{}}))});ws.onmessage=e=>{const m=JSON.parse(e.data);if(p.has(m.id)){const[a,b]=p.get(m.id);p.delete(m.id);m.error?b(m.error):a(m.result)}};await send("Page.enable");await send("Page.navigate",{url:"http://127.0.0.1:8792/"});await new Promise(x=>setTimeout(x,4000));await send("Runtime.evaluate",{expression:`document.getElementById("vrow-0").click()`});await new Promise(x=>setTimeout(x,800));const v=await send("Runtime.evaluate",{expression:`/sleeps outside|Job ·|Family/.test(((document.getElementById("sel")||{}).innerText||""))`,returnByValue:true});console.log("jobhomefamily:"+v.result.value);srv.kill();ch.kill();process.exit(v.result.value?0:1)},1500)')
 - [x] [ux] re-check: re-run the two fault steps that showed them — serve, click Save, read `#saved`; serve, click the first villager row, read the selected panel for job / `sleeps outside` / family (shots 09-save-again.png, 13-phone-selected.png)
 - [x] M8 Old goals hold, CI, docs, version — completes M8: goal 3's checks plus outcomes 1, 2, 3
