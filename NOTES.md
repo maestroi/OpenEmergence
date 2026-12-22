@@ -100,3 +100,4 @@
   measured-dead map) or berry-contention efficiency (440 empty-bush gathers/30d = 17.5% —
   bushShared avoids adjacency contention, not walk-targeting; +14.7/day if fixed). G4M1
   stays red (17 survivors, house 1, pop 20); MILESTONE-MET untouched. verify: OK (rc=0).
+- [openloop] 3h7m0s of sessions since an item last closed, the latest on "M1e The village sustains itself — rework `internal/sim`'s ask economy and plan": lead, judge whether the item or its check is the problem (a check that re-runs other checks, a premise that is wrong, an item too big for one check) and rewrite it; more of the same approach is not the answer
