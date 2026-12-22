@@ -1,29 +1,32 @@
 # DIRECTION
 
-**Focus:** M7 — choices and cost visible: `TestVillageAskBudget` (literal gate)
-pins asks ≤10 per villager per game day on the seed-1 4320 run, and the page
-shows the selected villager's job, home (or `sleeps outside`) and family, and
-the feed carries each proposal with its reason — G4M7.sh is red by design until
-then (`TestVillageAskBudget` absent, wiki [[Checks yardstick]]); the panel leg
-injects the PLAN /api/state contract fields through oe-mapshot like G4M3/M6.
-Then the M6–M7 `[ux]`, M8 + release prep, M9. Proof: `sh checks/G4M7.sh`.
+**Focus:** the `[devops] Release prep` item — its check fails today on exactly one
+leg: `grep -qi "village panel" TRY-IT.md` (rc 1 on b918c81; the other 10 legs pass:
+CHANGELOG `## 0.4.0`, README storehouse/fishing hut/farm plot/village panel/villager
+list/propose/births/quarrier, ARCHITECTURE storehouse). Add the missing TRY-IT
+coverage and close the item on its full `(check: ...)` in PLAN.md; then the M9 blind
+release play (the play is the check — installs per the README, serves a village,
+watches panel/list/buildings, rain/speed/resume) is the last item, then the DONE gate.
 
-**Parked:** never refile the village-economy/births ceiling — M1/M2/M5 are
-closed on ratchets and ruled rewrites, the retired legs wait on a human GOAL
-amendment (never pre-plan one); never re-run the recorded M7 FAIL (stale —
-re-confirmed a third time this review: tracked files outside `web/art/`+`docs/`
-are only `checks/fixtures/*.json` test data, tree clean at 4594537,
-`verify: OK`); never loosen strict G4M1.sh; no `tool:`/slow-check item — the
-jq/python3/sleep volume was the dropped item's verbatim re-confirmation loop,
-and `tools/oe-probe` already does the serve-waiting job (sessions use it, not
-sleep+curl); the slowest check (M4c slow-fake yardstick, 4m) stays
-proportionate; the donegate de-dup speed item stays parked while the `[ux]`
-item is open (the one-fix-per-run bar; a 19m round is not a bottleneck).
+**Parked:** never refile the village-economy/births ceiling — M1/M2/M5 are closed on
+ratchets and ruled rewrites, the retired legs wait on a human GOAL amendment (never
+pre-plan one); never re-run the recorded M7 FAIL (stale — fourth confirmation: its
+timestamp matches the ruling's 2026-12-21 03:27, pre-fdac887; verify OK on b918c81
+today); never loosen strict G4M1.sh; no `tool:`/slow-check item — oe-probe already
+does the serve-waiting job (sessions use it, not sleep+curl), the jq/python3/curl
+volume was the dropped item's re-confirmation loop, the slowest check (M4c, 4m) stays
+proportionate, and the donegate de-dup speed item stays parked while M9 (`[ux]`) is
+open (one-fix bar; a 19m round is not a bottleneck — verify's own cmd leg is 347s and
+is the evidence script); no `--help` item — GOAL pins goal-3 CLI parity, `unknown
+command "--help"` is goal-3 behaviour (wiki [[Docker and docs]]), M8 closed without
+it; do not start M9 before release prep closes — the play installs "the way the
+README says", so the docs must be true first.
 
-**Watch:** no new pattern — the refile loop ended with the item's drop and the
-last NOTES entries are its tail; M6 closed red→green in one session on its
-named test. The product stays green (verify OK, 92 recorded passes) — the
-suspect is never the product until a bisect says so.
+**Watch:** no new pattern — the [ux] play did its job: it found the two real gaps
+(Save confirmation; job-none sel panel), one fixed and one premise-false, the re-check
+confirmed both gone, and M7/M8 each closed green in one session. The product stays
+green (verify OK re-run today, 94 recorded passes, tree clean at b918c81); the only
+recorded red is the ruled-stale M7 record. Two items left; the ladder is honest.
 
 **Rulings:**
 - The recorded `M7 yardstick script` FAIL (2026-12-21 03:27, "a binary/save/metrics file is committed") is stale: the gate fix landed 03:57 (fdac887; QA's post-fix whole-surface run recorded verify: OK + 17/17 yardsticks rc 0) and `git ls-files` shows tracked PNGs only under `web/art/` + `docs/`, no tracked binary/save/metrics; no fix item, do not re-run. Re-confirmed 2026-12-21 (lead review): `git ls-files` still 24 PNGs, 0 outside `web/art/`+`docs/`, tree clean at d55c0a9.
@@ -35,4 +38,4 @@ suspect is never the product until a bisect says so.
 - **M2's plentiful (>5) comparison class is structurally empty; the item + G4M2.sh are rewritten to outcome 2's verifiable substance** (2026-12-21, lead ruling on the disputed note): cap 100 (one storehouse, engine.go:1479) ⇒ food ≤ 100 ⇒ food/pop ≤ 5.0 at pop ≥ 20 (no aging deaths; births impossible at maxScore 25) — the >5 band can never fire (wiki [[Village world]] §M2 dichotomy, verified twice; re-confirmed on 0074dcf: rc 1 at the woodcutter leg, max food/pop 1.28, 0 plentiful days), and the scarce-vs-rest contrast is equally empty (every day <2; food ≥ 40 needs deposit levers the house chain crashes). M2 keeps `TestJobsByNeed` (pins the rule), the all-jobs leg (fixable — the stub gates material roles behind the never-firing band), fisher+farmer largest on the all-scarce run, and the village state in the model's user message; G4M2.sh is rewritten to those legs in the M2 increment — a ruled rewrite of an unpassable leg, not unruled weakening (the LESSONS REJECT precedent stands for that; strict G4M1.sh's legs stay red as the recorded gap). GOAL unedited — a human must amend its facts for the >5 leg. ACCEPTANCE M2 + CHECKS.md prose corrected to match.
 - **M5's births>0 leg is re-measured on the reworked stub and stays unreachable; the item + G4M5.sh are rewritten to the verifiable substance** (2026-12-21, lead ruling discharging the deferred measurement): `sh checks/G4M5.sh` rc 1 `no births in 30 game days` on 33b856a — births 0 across 30 days, max food 27 < 2×pop (40), survivors 16, deaths `starved` only; the food revolving door + break-even supply stand after the M1/M2 reworks and the talk barrier (well-fed adjacency, llm.go:226) is untouched — structurally unpassable on a correct product, so the M2 ruled-rewrite precedent applies (not the REJECT-barred unruled weakening; unlike strict G4M1.sh, every rewritten leg passes today except the child-list leg the item adds). The `births > 0` + feed `have a child` legs retire pending a GOAL amendment on M1's facts; M5 keeps the visible lifecycle — child rows in the list, the feed death line, the `TestBirths`/`TestStubChildNeverWork` pins, the run's no-old-age + cap-60 legs. GOAL unedited; ACCEPTANCE M5 corrected to match. PLAN §Rulings carries the full record.
 - **The premise-false "Village economy rework" item is dropped** (2026-12-21, lead ruling on ten `premise false` reports): its check demands the M1-ruled-unreachable pop ≥25 leg and its named levers are all GOAL-pinned (L26/L27/L48) — experiments A/B broke the GOAL birth rules and still failed (pop 18 < 25), so no product satisfying GOAL can pass it; ten sessions re-confirmed the identical ceiling (survivors 16, births 0, max food 27) while QA accepted docs-only increments each time. The economy substance lives in M1's ratchet and the retired legs pending a human GOAL amendment, so the item is deleted and the `[ux] re-check`/M9 births expectations retire with it (PLAN §Rulings carries the record; the refile loop is the pattern Watch names). Supersedes the no-tool bullet's stated premise: the jq/python3/sleep volume was this item's verbatim re-confirmation loop, not the item-check workflow — no `tool:` item stands, oe-probe already covers serve-waiting.
-- **M6 closed green; focus moves to M7; no plan change this review** (2026-12-22, lead review): `sh checks/G4M6.sh` rc 0 + `TestBadProposals` green (MILESTONE-MET, QA-verified), `./verify.sh` → `verify: OK` on 4594537. The recorded M7 yardstick FAIL re-confirmed stale a third time (fixtures-only outside `web/art/`+`docs/`, tree clean at 4594537) and an equivalent unchecked line — the M7 item, whose check is `sh checks/G4M7.sh` — already exists, so no fix item even apart from the one-fix-per-run bar while the `[ux]` item is open. G4M7.sh is red by design (`TestVillageAskBudget` absent, wiki [[Checks yardstick]] "all 8 red on the pre-goal-4 tree"); its ask-budget leg (`per_day ≤ 10 × max population`) already passes on today's run (112.5/day ≤ 200), so the item's work is the test + the page legs.
+- **No plan change; only the two final items remain** (2026-12-22, lead review): `./verify.sh` rc 0 on b918c81 (evidence script run once today). The `[devops]` release-prep check rc 1 — sole missing leg `village panel` in TRY-IT.md (the other 10 legs pass) — the item is the equivalent line for its own failure, so no fix item and no weakening. The loop's never-run records are orphaned old item names (M7b "check already passes" + green per log 01:01; M8 green per log 02:29; the M1a legs archived) — no re-verify; the recorded M7 yardstick FAIL matches the stale ruling's timestamp (2026-12-21 03:27, pre-fdac887) — not re-run. The previous review's "focus moves to M7" bullet is dropped as superseded: M7, the two fixes, the re-check, the `[ux]` play and M8 all closed green since (NOTES, log).
