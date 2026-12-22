@@ -1,16 +1,14 @@
 #!/bin/sh
 # checks/G4M2.sh — goal-4 M2 yardstick: jobs shift with need. GOAL outcome 2 /
-# ACCEPTANCE M2, restored 2026-12-22 (M2b; the 2026-12-21 "structurally empty
-# >5" rewrite is withdrawn, PLAN §Rulings — GOAL's own numbers are back: fish
-# as food L26 is uncapped and a second storehouse L36 lifts the cap to 200).
-# The run legs are outcome 2's own clauses on the seed-1 4320 run: every job
-# held by someone on some day; a day with food/pop > 5 (the plentiful class)
-# exists and fisher+farmer's share is smaller there than on the <2-days-of-food
-# (scarce) days — red until M1's surplus carries a plentiful day; plus the five
-# landed legs (the M1 ratchet guards, fisher+farmer largest on the average day,
-# the village state in the model's user message). sim TestJobsByNeed pins the
-# need rule (literal name, the false-green-proof gate). Headless, no human
-# action; artifacts under /tmp/opencode; report to
+# ACCEPTANCE M2 as superseded by TICKETS T2 (2026-12-22 goal change, PLAN
+# §Rulings): the run proves every job is held by someone on some day, and the
+# need-mix proof moves to the prepared-village test — TestJobsByNeed §6 builds
+# a <2-days-of-food village (Food 0) and a >5 village (Food 100) and requires
+# more fisher+farmer in the scarce one. The run-level food/pop > 5 plentiful
+# leg and its plentiful/scarce comparison are dropped with T2 (no longer part
+# of the goal). Kept as regression floors: the M1 ratchet guards, fisher+farmer
+# largest on the average day, the village state in the model's user message.
+# Headless, no human action; artifacts under /tmp/opencode; report to
 # $(git rev-parse --git-dir)/openloop-evidence/G4M2.txt.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -79,20 +77,9 @@ jq -e '
 	|| die "fisher+farmer is not the largest job group on the average day (GOAL outcome 2); $(jq -c '{ff: ([.days[] | (.jobs.fisher + .jobs.farmer)] | add/length), w: ([.days[].jobs.woodcutter]|add/length), q: ([.days[].jobs.quarrier]|add/length), b: ([.days[].jobs.builder]|add/length), h: ([.days[].jobs.hauler]|add/length)}' "$M")"
 ok "fisher+farmer is the largest job group on the run's average day"
 
-# GOAL outcome 2's own comparison (restored 2026-12-22, M2b): a day with
-# food/pop > 5 (the plentiful class) exists — reachable only with M1's surplus
-# + the second storehouse's cap — and fisher+farmer's share is smaller there
-# than on the <2-days-of-food (scarce) days. Red until M1's run carries a
-# plentiful day.
-jq -e 'any(.days[]; .population > 0 and (.stock.food / .population) > 5)' "$M" >/dev/null \
-	|| die "no day with food/pop > 5 exists (GOAL outcome 2's plentiful class; red until M1's surplus + second storehouse); max food/pop $(jq '[.days[] | select(.population > 0) | (.stock.food / .population)] | max' "$M")"
-jq -e 'any(.days[]; .population > 0 and (.stock.food / .population) < 2)' "$M" >/dev/null \
-	|| die "no day with food/pop < 2 exists (GOAL outcome 2's scarce class — the comparison has no other side)"
-pl=$(jq -c '[.days[] | select(.population > 0 and (.stock.food / .population) > 5) | (.jobs.fisher + .jobs.farmer) / .population]' "$M")
-sc=$(jq -c '[.days[] | select(.population > 0 and (.stock.food / .population) < 2) | (.jobs.fisher + .jobs.farmer) / .population]' "$M")
-jq -e -n --argjson pl "$pl" --argjson sc "$sc" \
-	'($pl | add / length) < ($sc | add / length)' >/dev/null \
-	|| die "fisher+farmer share is not smaller on the plentiful (>5) days than on the scarce (<2-days-food) days (GOAL outcome 2); plentiful avg $(printf '%s' "$pl" | jq 'add/length'), scarce avg $(printf '%s' "$sc" | jq 'add/length')"
-ok "plentiful/scarce comparison: a food/pop > 5 day exists, fisher+farmer share lower there"
+# The need-mix proof itself lives in the prepared-village test the gate above
+# runs (TestJobsByNeed §6: a Food-0 village vs a Food-100 village, more
+# fisher+farmer in the scarce one) — T2 moved it off the run, so no run-level
+# food/pop class leg remains here.
 
 printf 'G4M2.sh: PASS (all checks)\n' | tee -a "$R"

@@ -2,6 +2,8 @@
 
 M5 = "children are born" (ACCEPTANCE M5; GOAL "Families and births"). Live item `- [!] M5b`: restore G4M5.sh's run-level births legs (landed b076d5f; red by design until M1). Waiting on it: DONE (waits M1/M2b/M5b) and the REGRESSION re-queue `regression [M5 children are born]` (e83ab11→b076d5f, deleted twice as false-premise). TICKETS T2 (2026-12-22) supersedes the run births clause.
 
+**T2 supersession landed (2026-12-22, (T2) G4M2/G4M5 rewrite):** `checks/G4M5.sh` dropped the run-level `births > 0` / `have a child` legs; the births proof is the prepared-village couple test `TestBirths` (couple ≥50 both ways + house bed + ≥2 food/villager → child + the `have a child` feed line — the test already carries the feed-line assertion, so no Go source changed). **verified** (our build): `sh checks/G4M5.sh` rc 0 — child rows (Bea), TestBirths+TestStubChildNeverWork gates, death line / no old age / cap 60 (max 20, surv 17); negative control — cap leg tightened to ≤19 → `FAIL: population passed the 60 cap: 20` rc 1. The M5b economy work below stays parked measurement for the next goal; the run-level red it chased is no longer a check.
+
 ## Target and today
 - Run legs: a day row births > 0 + feed `have a child` on seed-1 4320. Committed tree: 0 / never (10 re-confirmations: surv 16-17, births 0). Scratch best: 4 (both gates forced). pop ≥25 via births: never (best 20; 18 with rules broken).
 - Lifecycle legs: all green — TestBirths pins every number, TestStubChildNeverWork, child rows rc 0, no old age, cap 60 (max 20), death line `Tomas: died (starved)`. Red is run-level.
