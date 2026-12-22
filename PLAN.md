@@ -331,7 +331,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   increment as whatever enforcement it needs) and assert the average in the yardstick; append
   the M7b record to MILESTONE-MET without touching the prior records (check: go test
   ./cmd/openemergence -run 'TestVillageAskBudget$' -count=1)
-- [ ] [ux] The model-steered village (after the M6–M7 group): a tester, blind to the author's
+- [x] [ux] The model-steered village (after the M6–M7 group): a tester, blind to the author's
   notes, runs `serve` against an OpenAI-compatible server (their choice of fake or small real
   model), watches the model take jobs and propose buildings with visible reasons, bad proposals
   refused in the feed while the village keeps growing, and the ask budget holding — and reports
