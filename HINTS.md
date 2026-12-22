@@ -577,3 +577,195 @@ Next experiment: at each starved death, dump hunger, health, carry, sleeping, st
 - Awake, no reachable berries, storehouse ≥ 20: bush targeting/contention.  
 - Carry > 0: the eat routine at `engine.go:390` did not fire.  
 - Storehouse ~0: the ledger, not routing, killed them.
+
+## M2b
+
+Increment: "M2b The need rule's plentiful class, proven on the run — restore
+`checks/G4M2.sh` to GOAL outcome 2's own comparison" (check: `sh checks/G4M2.sh`).
+The restoration landed (d81cfdf): the script carries GOAL's comparison beside the
+five landed legs and CHECKS.md's M2 bullet is updated. The check is red on one
+leg only, by design: `FAIL: no day with food/pop > 5 exists …; max food/pop 1.5`
+(rc 1, re-run this session). The item says "red until M1's run carries a
+plentiful day" — this section pins why, what the required change is, and why no
+single edit can be pinned.
+
+### (1) Root cause — the plentiful class needs a food surplus the ledger cannot make; file:line
+
+The check's two red legs (plentiful-day existence, plentiful/scarce share
+comparison) hinge on one fact: **no day of the seed-1 4320 run holds
+`stock.food/population > 5`** (max 1.5 — food peaks 27 at pop 20).
+
+- The demand side is pinned by goal-1's constants: hunger +1/tick
+  (`internal/sim/engine.go:101-103`), EatRelief 30 (`internal/sim/sim.go:32`) →
+  `pop × DayTicks/EatRelief` = 96 food/day at pop 20 (`internal/sim/supply.go:35`).
+- The supply side is berry-capped: 20 bushes × 1 berry/36 ticks = 80/day
+  (`internal/sim/sim.go:29-30`, `engine.go:165-175`), measured ~64-69 after the
+  17.5% empty-bush contention waste; field ~13.5/day (tending-bound); fish ~4/day.
+  Conservation closes (wiki §eighth session, leak 0): **supply ≈ 90 vs demand ≈ 96**
+  — the village sits at Malthusian break-even; stock never exceeds 27-29.
+- The cap arithmetic: one storehouse holds 100 items total
+  (`StorehouseCap` `sim.go:65`; `villageCapacity`/`villageFree` `engine.go:1615-1629`;
+  deposit refused over the free room `engine.go:1040`), so `food ≤ 100` and
+  `food/pop ≤ 5.0` at pop 20 — **never > 5** (the check's band is strict). The
+  class needs a second storehouse (cap 200, GOAL L36) **and** a real +80 surplus
+  (~+2.7/day net) — or pop < 20 with food ≥ ~96, the same surplus. GOAL pins the
+  constants (L27) and the stock world (L5); the surplus is the only way in.
+- The need rule is already correct — `jobForNeed` (`internal/llm/llm.go:866-995`)
+  names hauler/woodcutter/builder on plentiful days (`food+fish > 5*pop`,
+  llm.go:874-884) and a sixth fisher + sixth farmer on scarce days
+  (`food < 2*pop`, llm.go:885-993); `TestJobsByNeed` §6 (`village_test.go:88-107`)
+  pins the shape. The comparison leg passes on any run that carries a plentiful
+  day — **the missing leg is purely the run's class, not the rule.**
+- The only uncapped source (fish, GOAL L26) is deposit-dead at scale on seed-1:
+  the nearest water-adjacent grass is Manhattan 17 from the storehouse
+  ((29,28)→(29,11), §M1 round-3 probe 2 — recorded), a direct shore hut is
+  illegal (12-tile rule, GOAL L40), the legal chained storehouse #2 (279 sites,
+  4 hut sites within 5 of water) is unfundable at zero slack (max wood across
+  the run = 10 = the start stock; the wood errand's target is already met before
+  house-1 and its buffer gate dies on house-1's completion day — re-measured
+  below: lifting the buffer gate alone is a bit-identical no-op).
+- And a fish surplus would not trip the leg anyway: the storehouse meal takes
+  **food first, fish once the food is gone** (`engine.go:402-406`), so banked
+  fish raises `stock.fish` while `stock.food` stays flat (sweep: fish 23-40 with
+  food 20-26) — the check reads `stock.food` only. The plentiful class must be a
+  banked **food** surplus (berries/crops beyond consumption) — i.e. the ledger
+  itself must flip positive by ~+3/day.
+
+So M2b's red is M1's red: the check rides M1's surplus by design (PLAN §Rulings:
+"the restored legs ride M1's surplus"; the ladder orders economy → jobs class →
+births), and M1 is the blocked `- [!]` item whose every lever is measured dead
+(§M1 above, §M1e below, wiki [[Village world]]).
+
+### (2) The exact edit — cannot be pinned; the required behaviour and the smallest experiment
+
+A 27-setting sweep of the free ledger gates (below) found **no setting above
+food/pop 1.5** — the value space is exhausted; the product lacks the behaviour,
+not a value. The behaviour M2b needs is M1's chain, in this order:
+
+1. **Open storehouse #2's site after house-1** — the view's phase order
+   (`engine.go:1393-1409`) offers house → plot → house → storehouse only when
+   `villageFree() < 30`; #2's site must open while the errand can still fund it.
+2. **Fund the errand through the food crash** — the wood errand
+   (`internal/llm/plan.go:233`) waits on `food+fish >= stockFoodAt` (12,
+   `llm.go:93`); food crashes to 0-6 on house-1's completion day, so #2's 15 wood
+   never stocks. The errand's target keys to the next phase (`errandTarget`,
+   `llm.go:105-110` — keep e06c719's decoupling), so (1) alone retargets it to
+   15 wood/6 stone; the funding is the buffer bypass (measured this session:
+   buffer-only lift is a no-op because the target is met pre-house-1 — the
+   `errandWood` wall; phase-order + funding must land together).
+3. **Hut on a chained site** (4 legal sites, §M1 round-3) → 4 ticks/fish →
+   24-36/day — the only throughput that flips the ledger (supply 101-113 vs 96).
+4. **Fisher banking at scale** — the (3b) shape (eat-suppression for fish
+   carriers + bank-walk, `engine.go:390-394`; gate `CarryFish >= 1 &&
+   Hunger < HealthHungerAt`, `llm.go:1034`/`plan.go:438`; fisher sustain un-gated,
+   `engine.go:438`) **plus** a sustain rescue that keeps the ratchet legs green
+   (measured: (3b) alone breaks them on the current tree — surv 15, house20
+   false; `OE_SURPLUS_K=1.5` rescues seed-1 but is a lucky fit: surv 14 on
+   seeds 2/3/42).
+5. Then `stock.food` crosses 100 (~day 10-20), the plentiful class exists, and
+   the comparison leg passes through the need rule that already works.
+
+This is a multi-session whole-economy build — the M1 item — not an edit. The
+smallest experiment that decides whether the chain has an entry (on a /tmp copy,
+tree untouched): **phase-order probe with the errand funding** — offer storehouse
+#2 after house-1 (`engine.go:1397` case ahead of the plot case) AND bypass the
+wood errand's buffer from day ≥ 5 (one hand, `nameHash%6==0`, the §M1 round-3
+shape), on the `OE_BANK3B=1 OE_SURPLUS_K=1.5` tree; run seed-1 4320:
+
+- **(a)** #2's site opens, wood stocks to 15, fish banks ≥ 18/day and
+  `max(stock.food) > 100` with survivors ≥ 16 and house by day 20 → the chain
+  has an entry; M2b closes by landing the chain (then `sh checks/G4M2.sh` legs
+  5/7 flip — verify the plentiful day is **food**-driven, not fish-driven).
+- **(b)** #2 never opens, or food crashes to 0 before day ~15, or survivors < 16
+  → the zero-slack derivation holds (§M1 round-3's 5-step close) — M2b is blocked
+  behind M1 and the loop needs the lead's item-vs-check judgment: block M2b behind
+  M1 in PLAN (its own text says "red until M1's run carries a plentiful day"), or
+  a GOAL amendment. **A check-weakening rewrite is barred** (QA rejected the
+  "fisher+farmer largest on the average day" substitute as a false close —
+  NOTES 2026-12-22; the 2026-12-22 false-close precedent; LESSONS REJECT).
+
+### (3) Verification command and expected output
+
+`sh checks/G4M2.sh` — today: five PASS then
+`FAIL: no day with food/pop > 5 exists (GOAL outcome 2's plentiful class; red
+until M1's surplus + second storehouse); max food/pop 1.5`, rc 1 (report at
+`.git/openloop-evidence/G4M2.txt`). A closing change flips the last two legs:
+`PASS: plentiful/scarce comparison: a food/pop > 5 day exists, fisher+farmer
+share lower there` then `G4M2.sh: PASS (all checks)`, rc 0 — with the ratchet
+legs staying green (survivors ≥ 16, house by day 20) and `./verify.sh` green
+(`TestHouseFinishesByDay20InStockRun`, `TestSustained*`, `TestJobsByNeed`,
+`TestVillageWorld` are the regression floors).
+
+### (4) The sweep — free numbers, ranges, best settings (this session, /tmp copy)
+
+Method: the tree copied to `/tmp/opencode/m2bsweep`, every free ledger gate moved
+behind an env knob (`internal/sim/sweep.go`; defaults byte-identical to today —
+parity verified: same `state: a8029c0ea6b8ce20`, same metrics as the real tree),
+one build, 27 settings on seed-1 4320 + 6 confirmations on seeds 2/3/42, half
+the cores (`tools/m2bsweep.sh`, `tools/sweep-run.sh` in the copy). Target metric:
+max `stock.food/population` (the plentiful leg's bar is > 5).
+
+Free numbers (real-tree file:line) and ranges tried:
+
+| knob | file:line | default | range tried | result |
+|---|---|---|---|---|
+| `stockFoodAt` (errand food buffer) | `llm.go:93` | 12 | 6,8,10,14,16,20 | 8/10/14 bit-identical no-op; 6/16/20 reshuffle surv 15/16/15, food/pop stays 1.5; 20 breaks house20 |
+| `fishDepositAt` | `llm.go:848` | 2 | 1,4,8 | bit-identical no-op (fish never accumulates without (3b) — re-confirms NOTES) |
+| bank hunger gate | `llm.go:1034`, `plan.go:438` | 65 | 55,75,85 | bit-identical no-op (same reason) |
+| `villageSurplus` alive floor | `engine.go:381` | 15 | 10,20 | bit-identical no-op |
+| `villageSurplus` multiplier | `engine.go:381` | 2 | 1,1.5,3 | 3 no-op; 1.5 surv 14; 1 collapse surv 13, food/pop 1.15 |
+| (3b) banking shape | `engine.go:390-394/438`, `llm.go:1034` | off | on | fish 0→7, surv 17→15, **house20 false** — breaks the ratchet on the current tree |
+| errand bootstrap (wood, buffer bypass) | `plan.go:233` | off | on | bit-identical no-op — the `errandWood` target wall (10 = start stock pre-house-1), not the buffer |
+
+Best settings by target, and the confirmation seeds (the sweep used seed 1 only):
+
+- baseline: food/pop 1.5, food 27, fish 0, surv 17, house20 true.
+- `OE_BANK3B=1 OE_SURPLUS_K=1.5` (best rescue): seed-1 food/pop 1.37, fish 13,
+  surv 16, house20 true — **lucky fit**: seeds 2/3/42 → surv 14/14/14,
+  house20 false/false/true, food/pop 1.19/1.0/1.0 (fish 23/40/23 banked, food
+  flat 22/20/20 — the food-first meal at `engine.go:402-406` keeps `stock.food`
+  flat while fish piles up).
+- Confirmation baselines (seeds 2/3/42): surv 14/13/17, food/pop 1.22/1.31/1.17.
+
+**Verdict: no setting comes close to food/pop > 5 (max 1.5, the baseline).**
+The value space is exhausted; the product lacks the behaviour — a fish economy
+that banks at scale (hut-level throughput, geographically dead on seed-1 without
+the chained #2) — i.e. M1's chain. The sweep measures this build; it does not
+prove the target unreachable (GOAL fish uncapped, L26).
+
+### (5) Pitfalls and dead ends (from NOTES.md / wiki / this sweep — do not repeat)
+
+- **Do not weaken the check.** The plentiful leg is GOAL outcome 2's own clause;
+  QA rejected the "largest job group on the average day" substitute as a false
+  close (NOTES 2026-12-22 re-opening), and the 2026-12-22 false-close precedent
+  bars unruled rewrites. Its red is the recorded GOAL gap, not a bug to shave.
+- **Do not retry the measured-dead levers** (§M1/§M1e above + wiki): bank-walk
+  alone (6/day short), (3b) + walk-targeting (surv 14), canal/lake geography
+  (net-negative ×2 — forage-cutting), farm plots ×3 (net-negative), hungry
+  storehouse walk (catastrophe, surv 12), ungated sustain (surv 12-13),
+  `fishDepositAt` 2 vs 8 / bank gate <90 (no-op — re-confirmed by this sweep),
+  `stockFoodAt` 6/8/12 (no-op or collapse), day-1/day-2 errand gates, farmer
+  residue, berry arrival-retarget/fullest-bush window, geography-alone (breaks
+  `TestTerrainLakes` + the day-20 house chain + the M5 margin).
+- **(3b) alone breaks the ratchet legs on the current tree** (surv 15, house20
+  false) — any banking shape must keep house-1 by day 20 and surv ≥ 16; the
+  `OE_SURPLUS_K=1.5` rescue is a seed-1 lucky fit (surv 14 on the other seeds),
+  not a fix.
+- **The plentiful class must be food-driven.** The stub's plentiful band reads
+  `food+fish > 5*pop` (`llm.go:874`) but the check reads `stock.food` only; the
+  meal eats food before fish (`engine.go:402-406`), so banked fish raises
+  `stock.fish`, not the leg. A fish-only surplus fails the leg with the stub
+  already in its plentiful band.
+- **The errand's material target must stay decoupled from the open site's
+  BuildKind** (`errandTarget`, e06c719) and the take gate
+  (`siteNeedFillsHold || SiteKind == "house"`, `llm.go:272`) must stay (a small
+  site's take rides the pantry — food 20→0 day 1, measured).
+- **Constants are not free**: EatRelief 30, hunger +1/tick, bush regrow 36, the
+  stock world (20 villagers, 20 food + 10 wood) are GOAL-pinned (L27/L5) and
+  pinned by the goal-1/3 checks — never change them in the product; a scratch
+  copy may vary them only to report which one holds the target back (NOTES.md
+  standing rule).
+- Append-only records: NOTES.md/MILESTONE-MET/HINTS.md are appended, never
+  overwritten (LESSONS REJECT precedent). Artifacts under /tmp/opencode, never
+  the repo. The sweep copy lives at `/tmp/opencode/m2bsweep` (scripts under its
+  `tools/`); the real tree is untouched.
