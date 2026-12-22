@@ -220,14 +220,19 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   reduced gate (syntax ladders + ci.yml only, yardsticks run by the DONE gate itself),
   verify.sh green throughout, no human action
   (check: go test ./cmd/openemergence -run TestDonegateYardstickRunsTheWholeDoneGate -count=1)
-- [ ] M1e The village sustains itself — GOAL outcome 1 at its own numbers: the seed-1 4320-tick
-  stub run ends with nobody starved, ≥3 houses and population ≥25 from 20. The withdrawn
-  ceiling's missed ways are the plan: fish as food (L26 — carried and storehouse fish already
-  feed, engine.go:327-346/758-770), repeatable farm plots (L38) and extra storehouses (L36),
-  fed by proactive chop/quarry stockpiling ahead of site needs (the site-gating is this
-  engine's stub choice, not GOAL's), with banked berry/crop deposits against the birth gate;
-  wiki [[Village world]] §ruled-out is the map of measured dead stub routings, not a
-  reachability proof — a different approach, naming them, is the item (check: sh checks/G4M1.sh)
+- [ ] M1e The village sustains itself — rework the `internal/llm` stub's material-errand
+  gating as a whole: the errands key their stone/wood target to the current `BuildKind`
+  (llm.go's `stoneNeed(v.BuildKind)`/`woodNeed(v.BuildKind)` cases and plan.go's matching
+  errand steps), so a zero-material farm plot starves the house's 4-stone errand and the
+  house chain never completes (NOTES 2026-12-22: four measured variants, all 15–17
+  survivors at Malthusian break-even). Decouple the material target from the current site
+  — stock for the *next* site (the house) while a zero-material plot is open — and run
+  proactive chop/quarry stockpiling ahead of site needs (the site-gating is the stub's
+  choice, not GOAL's), keeping the landed take gate (`siteNeedFillsHold`) and lifting the
+  food ledger out of the hunger spiral; the seed-1 4320-tick stub run then ends with
+  nobody starved, ≥3 houses and population ≥25 from 20 — GOAL outcome 1 at its own
+  numbers, with wiki [[Village world]] §ruled-out naming the measured dead routings this
+  rework must not repeat (check: sh checks/G4M1.sh)
 - [ ] M2b The need rule's plentiful class — GOAL outcome 2 restored: on the seed-1 4320 run a
   day with `food/pop > 5` exists and fisher+farmer is a smaller share there than on the
   <2-days-of-food days; every job held on some day; `checks/G4M2.sh` is restored to those legs
