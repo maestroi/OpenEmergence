@@ -40,6 +40,10 @@ and grow when there is food and housing — all without orders from the player.
   selects that villager, a phone tab under the map), buildings and sites
   drawn with atlas sprites and speech bubbles. Everything new rides the
   save, the metrics and the state hash — replay stays exact.
+- **An honest note**: the stock village usually shrinks over 30 game days —
+  the seed-1 4320-tick stub run ends with 17 of 20 villagers alive and
+  1 house built, starvation deaths reported with their cause. A growing
+  village is the next goal.
 
 ## 0.3.0
 

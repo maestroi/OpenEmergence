@@ -218,6 +218,14 @@ A new world starts with 20 villagers, one storehouse beside the field holding
   per-day population, births, deaths with cause, stock, buildings and job
   counts. Everything new rides the save, the metrics and the state hash.
 
+**What the village usually does**: an honest note — in this build the stock
+village usually shrinks over 30 game days rather than growing. The stock
+seed-1 stub run (`run --seed 1 --ticks 4320`) ends with 17 of 20 villagers
+alive and 1 house built, the deaths reported with their cause
+(`Tomas died: starved`). A village that grows to 25+ is the next goal; the
+supply-vs-demand numbers in Supply and load show why the stock map runs
+short.
+
 ## Supply and load
 
 `run` and `serve` take `--villagers N` (default 20 — the goal-4 stock world:
