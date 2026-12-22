@@ -39,3 +39,5 @@
 - [[Save confirmation]] — #saved innerText, closed details never renders, Save button nav confirmation, role=status aria-live, oe-mapshot textContent blind spot
 
 - [[State of M1]] — read first for M1: what all its attempts show together (rewritten by the loop)
+
+- [[State of M5]] — read first for M5: what all its attempts show together (rewritten by the loop)
