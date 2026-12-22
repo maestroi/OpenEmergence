@@ -214,7 +214,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   milestone's records to MILESTONE-MET — never overwrite it (the 2026-12-22 attempt was
   rejected for deleting 55 prior lines; NOTES.md)
   (check: sh checks/donegate.sh && ! grep -qE "checks/M[0-9]" checks/donegate.sh)
-- [ ] fix: align the reduced done-gate's test and docs with it — `cmd/openemergence/
+- [x] fix: align the reduced done-gate's test and docs with it — `cmd/openemergence/
   donegate_test.go`'s TestDonegateYardstickRunsTheWholeDoneGate comment and CHECKS.md's
   done-gate yardstick bullet still describe the old five-step gate; restate both as the
   reduced gate (syntax ladders + ci.yml only, yardsticks run by the DONE gate itself),
