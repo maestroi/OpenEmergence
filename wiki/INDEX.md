@@ -5,6 +5,7 @@
 - [[Version manifest]] — VERSION, --version, embed, manifest of record
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
 - [[Serve probe]] — tools/oe-probe, OE_PROBE_URL/LOG/PID, port polling, SIGTERM kill, serve-probe job
+- [[Metrics ledger tool]] — tools/oe-metrics, per-day ledger decode, supply-vs-demand at hunger+1/tick / EatRelief 30, exits non-zero on missing/malformed
 - [[Living world serve]] — M3a, serve paces 2 ticks/s, stepWorld, newHandlerLocked, /app.js was missing
 - [[Map render]] — M3b, app.js Graphics/Text helpers, tiles, bushes, villager circles, smooth motion, no farm field in sim; goal-4 M3b atlas buildings/sites/children/bubble; M8a name overlap layout, window.__nameBoxes
 - [[M3 MVP panel]] — M3, side panel day/time, Pause/Play, speed 1×/4×/16×, paceCtrl, /api/pause /api/play /api/speed, oe-mapshot --click/--select
