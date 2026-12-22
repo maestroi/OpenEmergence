@@ -50,6 +50,16 @@
   (144 ticks/day): demand = ceil(pop*144/30) food items, supply = stock.food delta
   + eat actions (day 0 baseline: its own stock). Exits non-zero on a missing/
   malformed file (usage error rc 2). Pinned by `TestOeMetricsTool`.
+- `tools/m1dump [seed] [ticks]` — the M1 death-state probe: runs the stub world
+  and at each starved death dumps hunger/health/carry/sleeping/action/job, the
+  storehouse stock, the nearest berry bush with berries and its Manhattan
+  distance, the nearest water, and the dead villager's last decisions
+  (the consultant's next-experiment dump). `tools/m1map [seed]` prints the
+  64×64 geography (~ water, # field, o/- bush with/without berries, @ starts).
+  `tools/m1ledger [ticks]` prints the per-day storehouse ledger (food/fish
+  in from deposits, out to meals/takes). `tools/m1fish` tracks every Fish-
+  column change with the actors; `tools/m1carry` prints each villager's
+  CarryFish high-water mark. All four M1 economy probes; no test pins them.
 - `tools/oe-mapshot <app.js> <state.json> [--click <id>] [--clickat <id> <x> <y>] [--tap <x> <y>] [--select <id> <value>] [--reply <url> <json>]` — runs a page
   script headlessly (node `vm` + recording DOM shim, fixed `/api/state`, 3 pumped rAF frames) and
   prints a JSON draw-op summary `{rects, arcs, fillTexts, drawImages, clears, pixi, canvas,

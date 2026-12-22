@@ -985,3 +985,53 @@ Six edit-and-run probes on seed-1 4320 (no repo change kept; tree back at baseli
   `Food ≥ 12` (fish while the errand buffer holds, forage when it does not) to keep
   the house chain alive under banking; then the §fourteenth chain build (storehouse#2
   + hut + errand funding + couple scores) is the only derived path to all four legs.
+
+## M1 sixteenth session — the death dump ran; the ledger measured end-to-end; the commute tax confirmed from the fisher side (2026-12-22)
+
+The consultant's next-experiment dump ran (`tools/m1dump`, new): at each starved
+death it prints hunger/health/carry/sleeping/job, the storehouse stock, the
+nearest bush-with-berries and its distance, the nearest water, and the last
+decisions. Branch-1 confirmed from the sleep side and from the walk side:
+
+- **verified** (our build, dump): Tomas (day 7) died **sleeping** — hunger 100,
+  health 0, storehouse food 23, a berry bush with 2 berries one tile away; his
+  last acts were empty gathers and "seeking food" walks. Rosa (day 8) and Hugo
+  (day 19) died awake, bouncing between distant/empty bushes (3,55 / 35,60 /
+  19,5) while the storehouse held 23/23/14. The geography: the SE water sits
+  inside the forage zone (`tools/m1map`: water at y 42-59, bushes y 42-59,
+  storehouse (29,28) — the shore is 6-9 tiles from the death sites, 20-30 from
+  the storehouse).
+- **verified** (our build, `oe run --seed 1 --ticks 4320`, tree reverted after):
+  six shapes measured on seed-1, all at or below the 17-survivor baseline:
+  (1) wake-at-hunger-90 + construction-take materials-only + fish-sustain
+  un-gated: 15 surv — fish flows (fi ≤154/day) but the forage hands collapse
+  (gather 100→43) and Ana exhausts (sustain had no energy gate);
+  (2) job-gated + energy-gated sustain, deposit hold 6: 16 surv — fish banks
+  8-16 early then is eaten as food→0;
+  (3) hold 10 + the room-gate fix (a full-hold fisher is the carry cap; the +1
+  room gate locked it out of the storehouse — `routeJob` broke on `!room`
+  before the deposit branch) + adjacent-deposit (the bank walk eats on the
+  way, so the deposit must not re-gate on the hold): fish banks 6, deposits
+  1-5/day, day-14 mass die-off (4 deaths with food 13 in the storehouse);
+  (4) hold 4: fish 16-20 banked, **house 2 by day 28** (wood errands flow once
+  the take-fix holds the buffer), 15 surv — the per-day ledger
+  (`tools/m1ledger`): berry deposits +2-6/day, fish deposits ~5/day average,
+  Food+Fish peaks 36 < the 40 birth gate;
+  (5) scarce band two sixths fisher (jobForNeed case 2): 13 surv — deposits do
+  NOT scale with fisher count: the commute (20-30 tiles each way) caps catch at
+  ~6-8/fisher/day, under the fisher meal budget (4.8) + forage interruptions;
+  more fishers eat the catch they haven't banked.
+- **verified** (our build, `tools/m1carry`): fishers reach CarryFish=10
+  (Rosa/Eero/Remy) — the hold fills; the bank walk and the eat-own-catch
+  routine are where the catch is lost, not the shore.
+- **theory** (derivation, re-confirmed): with the shore 20-30 tiles from the
+  storehouse, no-hut fish throughput is commute-capped and the ledger cannot
+  reach the 40 birth gate; the hut chain (storehouse#2 + hut, §fourteenth's
+  279 legal #2 sites / 4 hut sites) remains the only derived path, and it is
+  unfundable in the stub (no propose phase for #2, wood-gated errands).
+  Not a false premise — the work, over one session, for the sixteenth time.
+- Tools kept: `tools/m1dump`, `tools/m1map`, `tools/m1ledger`, `tools/m1fish`,
+  `tools/m1carry` (TOOLS.md). The red-first 4-leg test
+  (`cmd/openemergence/m1_sustain_test.go`, seed-1 4320: starved 0, houses ≥3,
+  popMax ≥25, survivors ≥25) was removed with the revert — recreate it verbatim
+  when the fix lands (NOTES 2026-12-22, sixteenth session).
