@@ -108,3 +108,4 @@ func TestM1VillageSustainsInStockRun(t *testing.T) {
 	}
 }
 ```
+- [continue] "M1 (re-filed) The village sustains itself for 30 game days on the stub — the MVP,": t-deposit) reaches Food+Fish 40 = the birth gate but lands house day 24 (breaks the day-20 ratchet) at surv 11. | - Best shape found: fisher-sustain gated on **no open site** (surv 18, house day 14, fish 19 banked on seed-1) — but it is a seed-1 lucky fit (seed 3: no house by day 30, surv 14), so per the OE_SURPLUS_K precedent it is not landed. |  | **Next:** the four legs remain one closed loop; a landable fix needs a banking shape that keeps house-1 ≤ day 20 on seeds 1/2/3/42 simultaneously — the sweep scripts and the verbatim test are in NOTES.md/wiki [[Village world]] for the next session.
