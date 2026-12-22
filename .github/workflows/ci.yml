@@ -84,6 +84,17 @@ jobs:
       # fails a rename or a miss too.
       - name: Jobs-by-need and village-message gates (outcome 2)
         run: go test ./internal/llm -run 'TestJobsByNeedMaterialJobs$|TestJobsByNeedMaterialGates$|TestVillageStateInUserMessage$|TestVillageStateNoSitesMessage$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^4$'
+      # GOAL "Done means" + goal-4 outcomes 1 and 2 (PLAN M8): the village
+      # world (stock world, resources, buildings, births) and the jobs-by-need
+      # rule, both in sim. Literal names, anchored with $; the count guard
+      # fails a rename or a miss too.
+      - name: Village world and jobs-by-need gates (goal-4 outcomes 1, 2)
+        run: go test ./internal/sim -run 'TestVillageWorld$|TestJobsByNeed$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$'
+      # GOAL "Done means" + goal-4 outcomes 3 and 5 (PLAN M8): bad proposals
+      # refused with reasons against a fake OpenAI server, and the ask budget
+      # (≤10 per villager per game day on the seed-1 4320 run). Literal names.
+      - name: Bad proposals and ask budget gates (goal-4 outcomes 3, 5)
+        run: go test ./cmd/openemergence -run 'TestBadProposals$|TestVillageAskBudget$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$'
       # GOAL "Done means" + outcome 3: slots are used — serve asks GET /props
       # on the server root for total_slots and never exceeds them (8 slots,
       # 8 concurrent max); without /props it uses 2. Literal names; the

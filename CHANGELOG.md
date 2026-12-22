@@ -4,6 +4,43 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.4.0
+
+The working village: villagers gather wood, stone and fish into a shared
+storehouse, choose their own jobs, propose buildings and carry the materials,
+and grow when there is food and housing — all without orders from the player.
+
+- **Resources**: `chop` a tree (4 ticks → 2 wood; the tree becomes a stump
+  that regrows after 2 game days), `quarry` a rock tile (6 ticks → 1 stone;
+  a tile holds 10, then becomes grass) and `fish` from a grass tile next to
+  water (6 ticks → 1 fish, 4 within 5 tiles of a fishing hut). Eating a fish
+  lowers hunger by 30, like a berry or a crop. A villager carries 10 items.
+- **Storehouse**: `deposit` puts carried items into an adjacent storehouse
+  (100 items each; the village capacity is the sum), `take` takes up to 10;
+  a deposit that doesn't fit is refused. Routine eating takes food from a
+  storehouse when a villager is next to it and carries none.
+- **Jobs**: woodcutter, quarrier, fisher, farmer, builder, hauler or none —
+  named in the day plan and changeable daily; the model gets the village
+  state (stock, open sites and what they need, population, sleeping-outside
+  count, job counts) and the stub chooses by need.
+- **Buildings**: house (10 wood, 4 stone, 12 work; sleeps 4, beds restore 4
+  energy/tick), storehouse (15/6/20; +100 capacity), fishing hut (8/0/10)
+  and farm plot (4/0/6; 8 more field tiles) — 2×2 on grass (farm plot 4×2),
+  not touching water/trees/rock/buildings, ≤12 tiles from a storehouse, at
+  most 2 open sites. `propose` opens a site or refuses with a reason;
+  builders `deliver` materials and `build` 1 work/tick; new house beds go to
+  villagers sleeping outside, families first.
+- **Families and births**: two adults scoring each other ≥50, sharing a house
+  with a free bed while the storehouse holds ≥2 food per villager, have a
+  child (once per 3 game days per house). A child eats but never works and
+  becomes an adult with a job after 4 game days; the population cap is 60.
+- **The page**: a village panel (`food 34 · wood 12 · stone 5 · fish 3`,
+  population with births and deaths, open sites with progress), a villager
+  list (name, job, current action, hunger/energy/health bars; a row click
+  selects that villager, a phone tab under the map), buildings and sites
+  drawn with atlas sprites and speech bubbles. Everything new rides the
+  save, the metrics and the state hash — replay stays exact.
+
 ## 0.3.0
 
 The planning village: each villager asks the model for a day plan each
