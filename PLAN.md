@@ -291,24 +291,6 @@ update ARCHITECTURE.md in the same increment (LESSONS).
 
 ## The ladder
 
-- [x] [ux] First real play (right after M3, the first milestone that gives a person something to use
-  as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like
-  a person in the real browser — watches the village panel's stock and sites, buildings appearing
-  with their names, proposal and birth lines in the feed with reasons, speech bubbles over
-  villagers' heads — and reports whether this is what a person expects from a village simulation,
-  listing what feels wrong (no check: the play is the check)
-- [x] M4 Villager list rows: every villager one row — name, job, current action, small hunger /
-  energy / health bars — with row ids `vrow-<villagerId>`; clicking a row selects that villager
-  exactly like a map tap; desktop always visible, phone a tab under the map in `#tabs` beside the
-  feed — proved headlessly at desktop and 390×844 widths, including the row click, against the
-  real `web/app.js` and the fixture `checks/fixtures/g4-m4.json` (a real seed-1 `/api/state`
-  capture per the M3a/M3b pattern — test data, not a golden of this build's output). The check
-  is the 2026-12-21 strengthening (§Rulings): the old leg 1 `.texts["villager-list"] != null`
-  passed on an empty list, leg 2 never pinned which villager the click selects, and the record
-  carried a stray `)` (the M3a record-typo class); the strengthened legs were dry-run red on the
-  pre-M4 tree (leg 1 `false` rc 1, leg 2 `no #vrow-2 click handler` rc 4) (check: node
-  tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json | jq -e --rawfile fx
-  checks/fixtures/g4-m4.json '(.texts["villager-list"]) as $l | ($fx | fromjson | [.villagers[].name]) as $names | ($names | length == 20) and (all($names[]; . as $n | ($l // "") | contains($n))) and (($l // "") | test("none|woodcutter|quarrier|fisher|farmer|builder|hauler")) and (($l // "") | test("[0-9█░]"))' && node tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json --width 390 --height 844 --click vrow-2 | jq -e --rawfile fx checks/fixtures/g4-m4.json '(.texts["tabs"] // "" | test("Villagers")) and (($fx | fromjson | .villagers[] | select(.id == 2) | .name) as $n | ((.texts["sel"]) // "" | test($n)))')
 - [x] M5 Children are born: the visible lifecycle on top of M1d — child rows in the villager list
   (the map already draws `child_*`, M3b; the list gets a child marker per NOTES), the feed's
   `died: starved` line, the birth rule pinned by `TestBirths`/`TestStubChildNeverWork` (eats,
