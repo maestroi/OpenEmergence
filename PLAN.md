@@ -5,17 +5,19 @@
 - Order: **walking skeleton first** (`M1a` — the thinnest path through every ARCHITECTURE.md module
   from input to what the user sees: `cmd` → `sim` new world (20 villagers, one storehouse with 20
   food + 10 wood) → `llm` stub → `run` metrics/survivors and `serve` → `web` village panel), **then
-  the MVP** (`M1` — the village sustains itself for 30 game days on the stub), **then deepen**
-  (M2…M7, milestone by milestone), **polish and exact conformance last** (M8 + release prep), and
-  the final **M9 release play**. The walking skeleton and the MVP are ACCEPTANCE.md's first
-  milestones, not work before them — `M1a` is the skeleton rung and `M1` *is* the MVP that completes
-  ACCEPTANCE M1; there is no throwaway pre-M1a work.
-- Re-opened 2026-12-22 (re-filed again this review): the GOAL outcome-1/2 and births legs the 2026-12-21
-  ceiling rulings retired ride at the top of the ladder — the MVP `M1` (re-filed: the river-geography
-  chain the first re-file named measured no-entry, §Rulings; the live item builds from the sixteenth
-  session's shape (4)), `M2b` and `M5b` (the script-leg restorations, now `- [!]` records behind the
-  MVP), above the closed items, in dependency order (economy → jobs class → births); DONE waits for
-  them. The loop's false-premise `regression` duplicates are deleted again (§Rulings).
+  the MVP** (T2's village-survives yardstick: ≥15 of 20 alive, ≥1 house, run completes, deaths with
+  cause), **then deepen** (M2…M7, milestone by milestone), **polish and exact conformance last**
+  (M8 + release prep), and the final **M9 release play**. The walking skeleton and the MVP are
+  ACCEPTANCE.md's first milestones, not work before them — `M1a` is the skeleton rung (closed) and the
+  MVP is now T2 outcome 1, delivered by the (T2) G4M1 rewrite at the top of the ladder.
+- Re-opened 2026-12-22 (T2 goal change): TICKETS T2 (urgent, 2026-12-22 15:52) replaces GOAL outcomes
+  1/2's numbers and the ACCEPTANCE M1/M2/M5 clauses that repeat them — the village-survives bar is
+  ≥15/20 alive + ≥1 house + run-completes + deaths-with-cause, and the need-mix/births proofs move to
+  prepared-village tests. The three (T2) increments at the top of the ladder rewrite the yardsticks to
+  those numbers (the committed tree already meets the new bar: surv 17, house 1, deaths Tomas/Rosa/Hugo
+  starved — `sh checks/G4M1.sh` this review); the blocked M1/M1e/M2b/M5b `- [!]` records are retired
+  by the goal change (left unedited), and food-balance work is out of this goal — the wiki
+  [[State of M1]]/[[State of M5]] measurements carry to the next goal (§Rulings).
 - An item carries the label of the ACCEPTANCE.md milestone it delivers (`M4` completes ACCEPTANCE
   M4); a step on the way that a later item completes carries the milestone plus a letter (`M1a`,
   `M1b`, `M1c`, `M1d`, then the `M1` that completes it). The final release play is its own
@@ -265,9 +267,66 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   at the top of the ladder with the different approach the measurements leave (the sixteenth
   session's shape (4) — house ≥2 + fish banked — plus the §15 untried fisher-sustain `Food ≥ 12`
   gate, TDD-first, sweep-ranked); the `- [!]` M1/M1e/M2b/M5b lines stay unedited as records.
+- **TICKETS T2 (urgent goal change, 2026-12-22 15:52) supersedes GOAL outcomes 1/2's numbers and the
+  ACCEPTANCE M1/M2/M5 clauses that repeat them** (a goal change wins where it contradicts GOAL.md;
+  GOAL.md itself is never edited): outcome 1 = the seed-1 4320 run runs to the end with ≥15 of 20
+  villagers alive and ≥1 house built, starvation deaths allowed and reported with their cause, the
+  metrics columns unchanged; outcome 2 = every job held by someone on some day in that run, the
+  need-mix shown by a test on two prepared villages (<2-days-of-food village: more fish+farm than the
+  >5 village); outcome 3 = births shown by a prepared-village couple test + the `X and Y have a child:
+  Z` feed line, the 30-day run needs no birth. No longer part of the goal: nobody starves, 3 houses,
+  pop 25, a run-level birth or a run-level >5 day. The blocked M1/M1e/M2b/M5b `- [!]` records are
+  retired by the goal change (left unedited); food-balance work is out of this goal — the wiki
+  [[State of M1]]/[[State of M5]] measurements carry to the next goal. ACCEPTANCE.md's M1/M2/M5 are
+  rewritten to T2's wording in the same pass. The 2026-12-22 restoration of the strict legs (the
+  ceiling-ruling withdrawal) is superseded: those legs are gone because the goal no longer demands
+  them, not by any reachability ruling — `checks/G4M1.sh`'s old strict numbers stay as the record of
+  the retired attempt. The MVP is now T2 outcome 1, delivered by the (T2) G4M1 rewrite; the three
+  (T2) increments are the whole remaining ladder (the `- [!]` records below are retired, not work).
+- **The loop's REGRESSION re-queue of the M2/M5 yardsticks is a false-premise duplicate, third time**
+  (2026-12-22, lead review): `M2 jobs-shift yardstick` (no day with food/pop > 5, max 1.5) and
+  `M5 children are born` (no births > 0) are red on the old strict legs T2 removes; the log's own
+  triage records both as "got stricter, nothing broke" (they fail on ac22007/e83ab11 too — the
+  "passed" commits carried the withdrawn weakenings, the "broke" commits restored GOAL's numbers, now
+  superseded by the user's ticket). The (T2) rewrite items retire the legs; do not re-file the
+  duplicates until G4M2/G4M5 pass with the rewrites.
+- **This review's re-confirmations (2026-12-22, lead)**: `./verify.sh` rc 0 `verify: OK`;
+  `sh checks/G4M1.sh` rc 1 on the old strict clauses — `FAIL: villagers starved: Tomas/Rosa/Hugo`
+  with `TestVillageWorld` + metrics-day-rows PASS (surv 17, house 1 per wiki [[State of M1]]; deaths
+  carry cause `starved`, so every T2 outcome-1 leg holds on the committed tree — the (T2) increment is
+  a script rewrite); the M7 yardstick FAIL record stays stale (`git ls-files` 0 PNGs outside
+  `web/art/`+`docs/`); `checks/donegate.sh` 0 `checks/M[0-9]` refs (speed flag stale again); no
+  `tool:` item — the loop's `func` count (17 calls) is the retired M1 Go-test source in NOTES.md, not
+  a hand job, and oe-metrics/oe-probe/m1sweep already cover the real decode/drive/sweep jobs.
 
 ## The ladder
 
+- [ ] (T2) The village-survives yardstick matches the new goal — rewrite `checks/G4M1.sh` to TICKETS
+  T2's outcome 1: the seed-1 4320 run runs to the end, ≥15 of 20 villagers alive, ≥1 house built,
+  starvation deaths allowed and reported with their cause, the metrics day-row columns unchanged
+  (population/births/deaths/stock/buildings/jobs), the `TestVillageWorld` gate stays; today's tree
+  already meets every leg (surv 17, house 1, deaths Tomas/Rosa/Hugo `starved` — wiki [[State of M1]],
+  `sh checks/G4M1.sh` run this review), so this is a script rewrite with no economy work: drop the
+  nobody-starved / ≥3-houses / pop-≥25 legs, assert T2's numbers against the run's own output and the
+  metrics rows; update CHECKS.md's M1 bullet + weak-check note in the same increment (the strict legs
+  are superseded by the goal change, not withdrawn by a reachability ruling) (check: sh checks/G4M1.sh)
+- [ ] (T2) Jobs and births shown per the new goal — rewrite `checks/G4M2.sh` (keep every-job-held-on-
+  some-day + `TestJobsByNeed` + the village-state capture; drop the run-level `food/pop > 5` leg; the
+  need-mix proof is a test on two prepared villages — the <2-days-of-food village has more fisher+
+  farmer than the >5 village — `TestJobsByNeed` prepares them or a new test does) and
+  `checks/G4M5.sh` (drop the run-level births>0 / `have a child` legs; the births proof is the
+  prepared-village couple test — a couple each scoring the other ≥50, a house with a free bed,
+  storehouse ≥2 food/villager → a child + the feed line `X and Y have a child: Z`, a feed-line
+  assertion added if `TestBirths` does not carry one; keep the lifecycle legs: child rows, the
+  `died: starved` line, `TestBirths`/`TestStubChildNeverWork`, no-old-age, cap 60); update CHECKS.md's
+  M2/M5 bullets in the same increment; the loop's REGRESSION duplicates of these two checks are
+  false-premise (§Rulings) (check: sh checks/G4M2.sh && sh checks/G4M5.sh)
+- [ ] (T2) README and CHANGELOG say honestly that the village usually shrinks — T2's last clause: the
+  README's rules section and the CHANGELOG's `## 0.4.0` section state that the stock village usually
+  shrinks over 30 game days (seed-1 4320: 17 of 20 survive, 1 house) and that a growing village is
+  the next goal; the existing "Supply and load" supply-vs-demand numbers stay (red today: neither
+  file mentions shrinking) (check: grep -qi shrink README.md && grep -qi shrink CHANGELOG.md &&
+  grep -q "## 0.4.0" CHANGELOG.md)
 - [!] M1 (re-filed) The village sustains itself for 30 game days on the stub — the MVP,
   completing ACCEPTANCE M1 / GOAL outcome 1. The `- [!]` M1/M1e lines below stay as records:
   the river-geography chain they name (storehouse #2 → errand funding → hut → banked fish)

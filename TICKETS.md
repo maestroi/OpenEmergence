@@ -12,7 +12,7 @@ User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.
   3. M6a (auto speed) gets a load-test check: first, with the stub, 25 villagers on the stock map and on a scaled map, recording which one keeps everyone supplied with no model delay; then fixed vs auto speed compared on the map that stays supplied.
   4. For goal 4 (record as a ruling until then): with births on, the population grows during a test, so the load test either turns births off or records population over time.
 
-- [ ] T2 · goal change · urgent · 2026-12-22 15:52
+- [~] T2 · goal change · urgent · 2026-12-22 15:52 -> (T2) village-survives yardstick; (T2) jobs-and-births shown; (T2) honest README/CHANGELOG
   Release v0.4.0 with the village as it is; a village that grows becomes the next goal.
   
   This replaces the numbers in outcomes 1 and 2 of GOAL.md, and the places in ACCEPTANCE.md and the checks that repeat them:
