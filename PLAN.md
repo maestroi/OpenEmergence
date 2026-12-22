@@ -274,7 +274,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   plot bootstrap, pantry errand, dedicated-farmer cycle, day-1 errand, farmer residue,
   ungated sustain, berry retarget, geography-alone, forage-cutting canal — wiki [[Village
   world]] + HINTS §(5)) (check: sh checks/G4M1.sh)
-- [ ] M2b The need rule's plentiful class, proven on the run — restore `checks/G4M2.sh` to GOAL
+- [!] M2b The need rule's plentiful class, proven on the run — restore `checks/G4M2.sh` to GOAL
   outcome 2's own comparison for real (the 2026-12-22 close never touched the script —
   §Rulings): add the leg that a day with `food/pop > 5` exists (reachable only with M1's surplus
   + the second storehouse's cap) and fisher+farmer is a smaller share there than on the
