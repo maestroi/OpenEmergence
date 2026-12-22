@@ -1,15 +1,17 @@
 #!/bin/sh
 # checks/G4M5.sh — goal-4 M5 yardstick: children are born (the visible
-# lifecycle). Ruled rewrite 2026-12-21 (PLAN §Rulings, M2 precedent — the
-# run-level `births > 0` + feed `have a child` legs are structurally
-# unreachable on the reworked stub: re-measured births 0 across 30 days,
-# max food 27 < 2×pop; they retire pending a GOAL amendment). The legs this
-# script holds: the child rows in #villager-list (the map draws child_* since
-# M3b; the list gets the child marker), the birth-rule unit pins
-# (TestBirths / TestStubChildNeverWork), the feed's `died: starved` line, and
-# the 4320-run's no-old-age death + pop ≤ 60 legs (GOAL "Families and
-# births" / Non-goals). Headless, no human action; artifacts under
-# /tmp/opencode; report to $(git rev-parse --git-dir)/openloop-evidence/G4M5.txt.
+# lifecycle). GOAL "Families and births" / ACCEPTANCE M5, restored 2026-12-22
+# (M5b; the 2026-12-21 "structurally unreachable" retirement is withdrawn,
+# PLAN §Rulings — the withdrawn ceiling missed the GOAL-permitted ways, so the
+# run-level legs are back). The run legs are the births clause on the seed-1
+# 4320 run: a day row carries births > 0 and the feed prints a `have a child`
+# line — red until M1's banked stock opens the birth gate and the house beds
+# take families; beside the landed legs (the child rows in #villager-list —
+# the map draws child_* since M3b, the list gets the child marker; the
+# birth-rule unit pins TestBirths / TestStubChildNeverWork; the feed's
+# `died: starved` line; the 4320-run's no-old-age death + pop ≤ 60 — GOAL
+# Non-goals). Headless, no human action; artifacts under /tmp/opencode; report
+# to $(git rev-parse --git-dir)/openloop-evidence/G4M5.txt.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1
@@ -58,5 +60,16 @@ jq -e '[.days[].deaths[]?.cause] | index("old age") == null' "$M" >/dev/null \
 jq -e '([.days[].population] | max) <= 60' "$M" >/dev/null \
 	|| die "population passed the 60 cap: $(jq -c '[.days[].population] | max' "$M")"
 ok "feed starvation death line, no old-age death, cap 60 held (max $(jq -c '[.days[].population] | max' "$M"), $(sed -n 's/^survivors: //p' /tmp/opencode/g4-m5-run.log | sed 's/^/survivors /'))"
+
+# 4. GOAL "Families and births" births clause on the same run (restored
+#    2026-12-22, M5b): a day row carries births > 0 and the feed prints the
+#    `have a child` line ("Ana and Oskar have a child: Lio", main.go's birth
+#    event). Red until M1's banked stock opens the birth gate and the house
+#    beds take families (PLAN §Rulings 2026-12-22).
+jq -e 'any(.days[]; .births > 0)' "$M" >/dev/null \
+	|| die "no day row carries births > 0 (GOAL 'Families and births'; red until M1 opens the birth gate); max births/day $(jq '[.days[].births] | max' "$M")"
+grep -q "have a child" /tmp/opencode/g4-m5-run.log \
+	|| die "the feed never printed a \`have a child\` line (GOAL 'Families and births'; red until M1's run carries births)"
+ok "births land on the run: a day row with births > 0, the feed's \`have a child\` line"
 
 printf 'G4M5.sh: PASS (all checks)\n' | tee -a "$R"

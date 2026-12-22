@@ -52,4 +52,10 @@ Goal-4 M4: the `#villager-list` rail — one row per villager
   list's lifecycle surface is the text marker; the sprite lives on the map.
   The job column stays text too — an atlas job icon alone can never satisfy
   the M4 check's `none|woodcutter|…` textContent leg (the first icon-only
-  draft failed the test for exactly this).
+  draft failed the test for exactly this).- **G4M5.sh run-level births legs restored (M5b, 2026-12-22)**: the script now
+  also demands a day row with `births > 0` and a feed `have a child` line on
+  the seed-1 4320 run, beside the landed legs. **verified** (our build): red by
+  design until M1 — `sh checks/G4M5.sh` rc 1, `FAIL: no day row carries births
+  > 0 …; max births/day 0` after three landed legs PASS; legs falsified on
+  synthetic metrics/feed (zero-births rows → rc 1, births>0 → rc 0; birthless
+  feed → rc 1, birth line → rc 0).
