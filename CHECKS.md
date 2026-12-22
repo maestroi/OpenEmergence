@@ -105,6 +105,16 @@ precedent); the page legs pin the goal-4 contract the M3/M4/M6/M7 items wire
 (a talk entry in `last[]` with `say` as the bubble trigger — the page reads
 `v.last[-1].say` on `v.action==="talk"`, not a top-level `villagers[].say`;
 propose targets `<kind>,<x>,<y>`, `village.sites` in `/api/state`).
+G4M8 turned green with M8 (2026-12-22): ci.yml carries the goal-4 outcome
+gates (`TestVillageWorld`/`TestJobsByNeed` in sim; `TestBadProposals`/
+`TestVillageAskBudget` in cmd) beside goal 3's literal gates, VERSION is
+0.4.0 with the CHANGELOG's `## 0.4.0` section (the `m7_version_test.go`,
+`checks/M7.sh` and `checks/G3M8.sh` pins re-recorded in the same increment,
+as GOAL-3 M8 did for 0.2.0→0.3.0), the release steps are reproduced locally
+(GOOS=linux build prints 0.4.0, no tag pushed), replay stays exact on the
+serve save (tampered exits 1, the save rides `buildings`/`job`, map 64×64)
+and README covers the village. G4M1 stays strict and red as the recorded
+outcome-1 gap (PLAN §Rulings).
 
 - **M1 yardstick script** (M1): `sh checks/M1.sh` (exit 0 = pass. Vendored `web/vendor/pixi.min.js` + MIT LICENSE, no `package.json`, no `getContext`/CDN URL in the hand-written `web/index.html`/`web/app.js`, `PIXI.Application/Graphics/Text/Container` in `app.js`; `serve --seed 1 --villagers 10` prints `seed 1` + the open line, `/api/state` carries 10 named villagers (the 2026-12-21 M1a alignment: the stock world is 20 per GOAL-4, so this goal-2 yardstick pins the 10-villager world it measured explicitly); headless-Chrome census counts the merged atlas palette at the night blend (paused near tick 0: grass/tree/water-bank pixels, ±3 of atlas ⊕ 0x101947@.56 — re-recorded 2026-12-21 after PR #5 replaced flat tile colours; `--enable-unsafe-swiftshader --virtual-time-budget` for the WebGL atlas draw) — a colour count alone cannot see the map; SIGTERM closes the port)
 - **M2 yardstick script** (M2): `sh checks/M2.sh` (exit 0 = pass — M2 closed, green on this tree 2026-12-19. `viewport` meta; playwright-core at 390×844: no horizontal scroll, every **visible** button ≥44 CSS px (the closed inspector hides buttons — PR #5), map fills the width, header controls above the map (sel/feed moved into the inspector tabs), camera-mapped touch tap selects a villager and an empty visible point clears; at 1280×800 map-left/village-rail-right (#village-shell). Re-recorded 2026-12-21 for the merged spectator layout. Seen to fail on the pre-M2 tree: `tap on Mira did not select it (sel: "")` — the full-viewport canvas put the tap math off-tile. ci.yml re-runs it wherever the playwright machinery exists)
