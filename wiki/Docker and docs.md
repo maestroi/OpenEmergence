@@ -27,7 +27,17 @@
   module list re-checked against internal/sim exports (all present).
   **verified** (`sed -n 1,5p ARCHITECTURE.md`; grep of the sim exports;
   `./verify.sh` → `verify: OK`).
-- Related: [[Checks yardstick]], [[Walking skeleton]], [[Version manifest]].
+- T2 docs honesty (2026-12-22): README "The village" section and CHANGELOG
+  `## 0.4.0` now state the stock village usually shrinks over 30 game days
+  (seed-1 4320: 17/20 alive, 1 house, deaths with cause) and that a growing
+  village is the next goal; the Supply-and-load numbers stay untouched.
+  **verified** — item check
+  `grep -qi shrink README.md && grep -qi shrink CHANGELOG.md && grep -q
+  "## 0.4.0" CHANGELOG.md` rc 0 after the edit, rc 1 before (no mention
+  then); the 17/20 + 1 house figures are the wiki [[State of M1]]
+  measurements of our build's seed-1 run.
+- Related: [[Checks yardstick]], [[Walking skeleton]], [[Version manifest]],
+  [[State of M1]].
   Goal 2 deleted goal 1's `checks/M8.sh` with the rest of goal 1's yardsticks,
   then the done-gate regression (2026-12-19) revived the path as a goal-2
   delivery-plumbing yardstick (same subject matter: CI, Docker, docs) —
