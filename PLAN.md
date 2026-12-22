@@ -307,7 +307,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   costs, families/births and the new panels; `VERSION` is bumped to `0.4.0` with the CHANGELOG's
   `## 0.4.0` section and the release workflow's steps are proven locally (a local build with the
   manifest's version prints it — no tag is pushed) (check: sh checks/G4M8.sh)
-- [ ] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
+- [x] [devops] Release prep: README covers every user-facing feature of GOAL.md, CHANGELOG.md has
   this goal's section for a version newer than the last release, ARCHITECTURE.md and TRY-IT.md
   match the code (check: v=$(cat VERSION) && grep -q "^## $v" CHANGELOG.md && grep -qi storehouse
   README.md && grep -qi "fishing hut" README.md && grep -qi "farm plot" README.md && grep -qi
