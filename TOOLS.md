@@ -43,6 +43,13 @@
   port to close, and exits 0 only when the assertions exit 0 (usage errors exit 2).
   Example: `tools/oe-probe ./openemergence serve --seed 1 --port 8940 -- my-check.sh`
   where `my-check.sh` may `curl -sf "$OE_PROBE_URL/api/state"` and read `"$OE_PROBE_LOG"`.
+- `tools/oe-metrics METRICS.json` — prints the per-day ledger of a `run --metrics`
+  document (the M1e probes' hand-decode): per day population, storehouse stock
+  food/wood/stone/fish, births, deaths with causes, the jobs map and house count;
+  then run totals; then a supply-vs-demand row at hunger +1/tick / EatRelief 30
+  (144 ticks/day): demand = ceil(pop*144/30) food items, supply = stock.food delta
+  + eat actions (day 0 baseline: its own stock). Exits non-zero on a missing/
+  malformed file (usage error rc 2). Pinned by `TestOeMetricsTool`.
 - `tools/oe-mapshot <app.js> <state.json> [--click <id>] [--clickat <id> <x> <y>] [--tap <x> <y>] [--select <id> <value>] [--reply <url> <json>]` — runs a page
   script headlessly (node `vm` + recording DOM shim, fixed `/api/state`, 3 pumped rAF frames) and
   prints a JSON draw-op summary `{rects, arcs, fillTexts, drawImages, clears, pixi, canvas,

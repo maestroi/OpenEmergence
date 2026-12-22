@@ -1,0 +1,48 @@
+#!/bin/sh
+# oe-metrics — print the per-day ledger of a `run --metrics FILE` JSON document
+# (PLAN's tool item: the hand-jq'd M1e probes decode). Per day: population,
+# storehouse stock food/wood/stone/fish, births, deaths with causes, the jobs
+# map and the house count; then run totals; then a supply-vs-demand row at
+# hunger +1/tick, EatRelief 30, 144 ticks/day (sim.go DayTicks/EatRelief):
+# demand = ceil(pop*144/30) food items; supply = stock.food delta + eat actions
+# (day 0 baseline: its own stock, so supply = eat). Exits non-zero on a
+# missing/malformed file or a usage error. Usage: tools/oe-metrics METRICS.json
+set -eu
+
+if [ $# -ne 1 ]; then
+	echo "usage: tools/oe-metrics METRICS.json" >&2
+	exit 2
+fi
+f=$1
+if [ ! -f "$f" ]; then
+	echo "oe-metrics: no such file: $f" >&2
+	exit 1
+fi
+if ! jq -e 'type == "object" and (.days | type == "array")' "$f" >/dev/null 2>&1; then
+	echo "oe-metrics: malformed metrics JSON: $f" >&2
+	exit 1
+fi
+
+jq -r '
+  .days as $d |
+  def jobsline: "jobs " + ([.jobs | keys_unsorted[] as $k | "\($k):\(.[$k])"] | join(" "));
+  def deathsline: (if (.deaths | length) == 0 then "deaths -"
+    else "deaths " + ([.deaths[] | "\(.name):\(.cause)"] | join(",")) end);
+  def sup($i): if $i == 0 then ($d[0].actions.eat // 0)
+    else (($d[$i].stock.food - $d[$i - 1].stock.food) + ($d[$i].actions.eat // 0)) end;
+  def dem($i): ((($d[$i].population * 144) / 30) | ceil);
+  {
+    header: "oe-metrics: \($d | length) game days (stock food/wood/stone/fish)",
+    dayrows: [$d[] | "day \(.day): pop \(.population) stock \(.stock.food)/\(.stock.wood)/\(.stock.stone)/\(.stock.fish) births \(.births) \(deathsline) \(jobsline) houses \(.buildings.house // 0)"],
+    totals: "totals: days \($d | length) births \([$d[].births] | add // 0) deaths \([$d[].deaths | length] | add // 0) final pop \($d[-1].population // 0) final stock \($d[-1].stock.food // 0)/\($d[-1].stock.wood // 0)/\($d[-1].stock.stone // 0)/\($d[-1].stock.fish // 0) houses \($d[-1].buildings.house // 0)",
+    ledger: [range(0; $d | length) as $i | {day: $d[$i].day, sup: sup($i), dem: dem($i)}],
+    tsup: ([range(0; $d | length) as $i | sup($i)] | add // 0),
+    tdem: ([range(0; $d | length) as $i | dem($i)] | add // 0)
+  } |
+  .header,
+  (.dayrows[]),
+  .totals,
+  "supply-vs-demand (hunger +1/tick, EatRelief 30, 144 ticks/day):",
+  (.ledger[] | "day \(.day): supply \(.sup) vs demand \(.dem) (deficit \(.sup - .dem))"),
+  "totals: supply \(.tsup) vs demand \(.tdem) (deficit \(.tsup - .tdem))"
+' "$f"
