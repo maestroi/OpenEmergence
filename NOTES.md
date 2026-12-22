@@ -102,3 +102,16 @@
   stays red (17 survivors, house 1, pop 20); MILESTONE-MET untouched. verify: OK (rc=0).
 - [openloop] 3h7m0s of sessions since an item last closed, the latest on "M1e The village sustains itself — rework `internal/sim`'s ask economy and plan": lead, judge whether the item or its check is the problem (a check that re-runs other checks, a premise that is wrong, an item too big for one check) and rewrite it; more of the same approach is not the answer
 - [continue] "M1e The village sustains itself — rework `internal/sim`'s ask economy and plan": Reviewing the M1e diff — checking for cheats, damage, or unrelated changes.Acceptable — no rejection.
+
+## M1e — the meeting rule lands latent; the berry walk-target is ledger-neutral (2026-12-22, sixth session)
+- TDD engine lever (483049f, verify OK): the 21:00 evening walk-home (housemates
+  co-locate at the house, naps wake, day-wake spares a home walk) gated above the
+  subsistence line — `TestHousematesMeetAtNight` red on the old tree, green here;
+  ungated it regresses seed-1 to 15 (residents off the last forage, +2 late
+  deaths), gated seed-1 is bit-identical (`state: a8029c0ea6b8ce20`, 17). The
+  rule unlocks exactly with the birth gate (food > 2×pop).
+- The berry walk-targeting (fullest-bush view window; arrival-retarget past an
+  empty bush) measured ledger-neutral-to-worse and broke the house chain in one
+  shape — reverted; empty gathers 440→400 is not the +14.7/day. G4M1 stays red;
+  next lever: farm plots via the view/phase (a plot tile offered beside the
+  house phase), the food lever the birth gate needs.

@@ -649,3 +649,30 @@ independent of the food ledger, so no food lever alone reaches pop ≥25.
   plots < 2 then < 3, but the bootstrap errand is on the dead-routing map) or berry-contention
   efficiency (440 empty gathers/30d = 17.5%; bushShared avoids adjacency contention, not
   walk-targeting; +14.7/day). Neither is the ask economy — G4M1's pop ≥25 needs one of them.
+
+## M1e's meeting rule and walk-targeting, measured (2026-12-22, sixth session)
+
+- **verified** (our build, TDD 483049f): the evening walk-home lands latent — at
+  21:00 (`tod == 126`) housemates with a finished bed walk to the house
+  footprint (residents spread over its 2×2 tiles, naps end for the meet, the
+  day-wake re-plan does not interrupt a home walk — `isHomeWalk`), gated above
+  the subsistence line (`Food+Fish > 2×alive`, the sustain rework's gate).
+  Ungated it regresses seed-1 (15 vs 17 survivors: the residents stop the last
+  forage, +2 late deaths day 25-26); gated, seed-1 is bit-identical
+  (`state: a8029c0ea6b8ce20`, 17). `TestHousematesMeetAtNight` red on the old
+  tree (0 walkers), green here. The rule is live exactly when the birth gate
+  is (food > 2×pop) — meetings and births unlock together.
+- **ruled out** (our build, measured, reverted): the berry walk-targeting as
+  arrival-retarget (a hungry walk ending beside an empty bush continues to the
+  next berry bush). Empty gathers 440→400/30d, ledger neutral at best: the
+  fullest-bush view window (d0+6) broke the house chain (no house by day 30 —
+  the errand hands' bush gate moved) and the arrival retarget wobbled the
+  knife-edge run 15-17 survivors depending on a give-window adjacency gate
+  (M4Full's give golden: the retarget pushed the first give past tick 10000).
+  The 440 empty gathers are not the +14.7/day the theory named — the ledger is
+  break-even by construction, not by walk waste. Tree back at baseline; the
+  berry lever needs a different shape (or the plot lever carries the ledger).
+- **theory** (unchanged): pop 25 needs the plot lever (+8 food/day each) to
+  clear the birth gate, and 3 houses for the per-house birth cooldown to reach
+  5 births inside 30 days — the meeting rule is necessary but not sufficient;
+  G4M1 stays red (17 survivors, house 1, pop 20, births 0).
