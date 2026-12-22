@@ -781,3 +781,55 @@ geography half alone (tree e55f5af, baseline `verify: OK`).
   house golden is dead unless the rework lifts the chain back over it. This is
   the whole-economy rework the M1 item asks for; it exceeds one session's
   budget (the ninth session's judgment re-confirmed from the geography side).
+## M1's canal+routing rework, measured net-negative; the wall closes from the geography side (2026-12-22, eleventh session)
+
+The item names "world geography + job/stub routings + sustain and birth gates
+together"; this session built the geography half as a clean-grass canal and the
+routing half as fisher sustain + hut, and measured the combination.
+
+- **verified** (our build, `generateCanal` in terrain.go — a BFS waterway from
+  the nearest river-band tile to within 3 of the field centre, dug after the
+  starts stand so nothing shifts, avoiding trees/bushes/rocks/fords/field/
+  building-footprints/villager-starts, reverted whole if it splits the grass):
+  the canal is mechanically sound — every terrain test stays green (lakes 2-4,
+  forests 3-6, 20 bushes, grass connected, no lone water) and `TestCanalShore-
+  NearField` passes (seeds 1-10 nearest water ≤6 vs 9-20 before). Economically
+  it is **net-negative on seed 1**: 4320-tick stub → **13 survivors vs the 17
+  baseline** (the 1-wide water strip at x=34 cuts the forage zone east of the
+  field; +4 deaths). Geography that brings the shore close also cuts the forage
+  paths that feed the village — the §tenth-session lake finding, re-confirmed
+  with a better-placed canal.
+- **verified** (our build): the fisher routing works mechanically and fails on
+  eat-own-catch. Fisher sustain (fish-work carries the quiet ticks below the
+  subsistence line for `Job=="fisher"`) landed 1917 fish actions/30d (Remy
+  fishing continuously) — but the fisher eats its own catch (the routine meal,
+  hunger >70 && CarryFish >0, takes carried fish first) and deposited only 57
+  times/30d; `fishDepositAt` 2→8 broke `TestStubFisherBanksCatch` (it pins the
+  4-fish deposit hold). The fishing hut (build ladder, `shoreBuildTile`) built
+  (wood 10→2) and fish banked to 23, but the hut + builder/quarrier naming
+  pulled hands off the bushes — berries collapsed (food 20→0 by day 9), 13
+  survivors. The catch is subsistence, not surplus (§fifth session, re-confirmed).
+- **verified** (derivation from GOAL's numbers, the close): the fisher cannot
+  bank without a net-negative canal. Deposit needs a storehouse within
+  `BuildStorehouseRange` 12 tiles (GOAL "nearest tile ≤12 from a storehouse");
+  the far shore is 19 tiles, so a shore storehouse there is refused ("far from
+  the storehouse"); the canal shore (9-10 tiles) is legal but the canal costs 4
+  survivors. So every fish-banking route is either illegal or net-negative.
+- **ruled out** (our build, measured + derived): the food ledger cannot open.
+  Stock caps ~27 (berries 80/day + field 16 ceiling vs ~96 demand) < the 40
+  birth gate; fish (eat-own-catch + deposit-range wall), plots (tending ceiling,
+  §eighth) and berries (foragers self-subsist; walk-targeting ledger-neutral,
+  §sixth) are all dead. Births are doubly gated: the ledger (stock ≥40) never
+  opens, and meetings top out at 3 talks/30d → score 15 < 50 (§third) — the
+  evening-walk meeting fix is gated above the ledger that never opens and
+  regresses 17→15 ungated (§sixth). Houses ≥3 is stone-errand-bound (~0.25/day,
+  §second). pop ≥25 is unreachable in this stub.
+- **Not a false premise**: GOAL's fish is uncapped, so pop 25 is not ruled out
+  by GOAL's own numbers — it is the work, and the work exceeds the session
+  budget for the eleventh time. Tree reverted to baseline (`state:
+  a8029c0ea6b8ce20`, 17 survivors). The only untried combination left is canal
+  + fisher camping + a ≤12-tile shore storehouse + errand convergence (stone) +
+  an ungated evening-walk with the per-villager hunger gate — and the canal's
+  −4 survivors must be outweighed by banked fish, which the deposit-range wall
+  makes uncertain. wiki [[Village world]] §fifth–tenth sessions map the dead
+  routings; this session closes the geography+routing side.
