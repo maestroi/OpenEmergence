@@ -319,11 +319,18 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   tiles from a storehouse, without materials, and on top of another site — each refused with a
   reason in the feed, the world keeps running, and at most 2 sites are open at once (`cmd`
   `TestBadProposals` and the yardstick) (check: sh checks/G4M6.sh)
-- [ ] M7 Choices and cost visible: against a fake model the panel and feed show each villager's
-  chosen job and the reason for each proposal, the selected villager's panel shows its job, its
-  home (or `sleeps outside`) and its family, and in the outcome-1 run villagers ask at most 10
-  times per villager per game day on average (`TestVillageAskBudget` and the yardstick) (check: sh
-  checks/G4M7.sh)
+- [ ] M7a Choices and cost visible — feed and panel: against a fake model (the G4M6.sh python
+  fake-OpenAI pattern), the feed shows each villager's chosen job and the reason for each
+  proposal, and the selected villager's panel shows its job, its home (or `sleeps outside`) and
+  its family; prove with a new headless test (red before the wiring, green in the same
+  increment) plus `checks/G4M7.sh` (registered in the CHECKS.md yardstick); append the M7a
+  record to MILESTONE-MET — never delete or overwrite the existing M1–M6 lines (LESSONS) (check:
+  sh checks/G4M7.sh)
+- [ ] M7b Ask budget holds in the outcome-1 run: villagers ask at most 10 times per villager per
+  game day on average; add `TestVillageAskBudget` (red on the unfixed tree, green in the same
+  increment as whatever enforcement it needs) and assert the average in the yardstick; append
+  the M7b record to MILESTONE-MET without touching the prior records (check: go test
+  ./cmd/openemergence -run 'TestVillageAskBudget$' -count=1)
 - [ ] [ux] The model-steered village (after the M6–M7 group): a tester, blind to the author's
   notes, runs `serve` against an OpenAI-compatible server (their choice of fake or small real
   model), watches the model take jobs and propose buildings with visible reasons, bad proposals
