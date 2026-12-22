@@ -326,7 +326,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   increment) plus `checks/G4M7.sh` (registered in the CHECKS.md yardstick); append the M7a
   record to MILESTONE-MET — never delete or overwrite the existing M1–M6 lines (LESSONS) (check:
   sh checks/G4M7.sh)
-- [ ] M7b Ask budget holds in the outcome-1 run: villagers ask at most 10 times per villager per
+- [x] M7b Ask budget holds in the outcome-1 run: villagers ask at most 10 times per villager per
   game day on average; add `TestVillageAskBudget` (red on the unfixed tree, green in the same
   increment as whatever enforcement it needs) and assert the average in the yardstick; append
   the M7b record to MILESTONE-MET without touching the prior records (check: go test
