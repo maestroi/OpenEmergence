@@ -201,28 +201,47 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   legs inside the M2b/M5b items; the ratchet/rewritten CHECKS.md bullets stay as regression
   floors, tagged weak for these clauses (weak-check note 5). DONE waits for the three items.
   GOAL is unedited — the retired clauses never needed an amendment.
+- **The M1e item's named exits are rewritten to the levers the measurements leave**
+  (2026-12-22, lead review after 3h7m without a close, on the loop's ask to judge
+  item vs check): the item named the shore-staying-fisher / ask-economy exits, but
+  the fifth M1e session measured them dead as the ledger fix — ungated sustain
+  regresses seed-1 to 12-13 survivors, gated is bit-identical latent, the fisher's
+  bottleneck is the 16-tile commute + eat-own-catch (wiki [[Village world]] §fifth
+  session). The check is not the problem — `sh checks/G4M1.sh` is strict, its red
+  (3 starved: Tomas/Rosa/Hugo; re-run this review) is the recorded GOAL gap and is
+  never loosened — the exits were. The item keeps its milestone shape and check and
+  now names the wiki theory's untried levers: engine-side berry walk-targeting
+  (+14.7/day), farm plots via the view/phase lever (GOAL caps no building), and the
+  `metToday` meeting rule (the second measured birth blocker, fix untried). More of
+  the ask-economy approach is not the answer.
 
 ## The ladder
 
-- [ ] M1e The village sustains itself — rework `internal/sim`'s ask economy and plan
-  priority as a whole, where NOTES 2026-12-22 measured both birth blockers to be
-  independent of the food ledger and of every stub-side lever: the ask economy starves
-  the fisher (`askMany`/`askDecision` in engine.go, `askReady` in sim.go — ~1 fish tick
-  per 60 ticks, the fish6 plan interrupted, the 06:00 replan routes a hungry fisher to
-  forage; the hungry-fisher shore errand measured dead at 15 survivors) and the
-  adjacency + once-per-day `metToday` meeting rule caps couple scores at 25 against
-  BirthScoreMin 50 (75 talks/30 days over ~190 pairs; house-1 residents top out at 15).
-  Give the engine the behaviour the wiki [[Village world]] §M1e/§ruled-out names: a
-  shore-staying fisher whose fishing plan survives the ask budget (fish as food —
-  PLAN §Rulings' "fish throughput uncapped"), and pairs that share work or homes
-  actually meeting daily so relations reach ≥50 and births land — lifting the food
-  ledger out of break-even so pop ≥25 has surplus; the seed-1 4320-tick stub run then
-  ends with nobody starved, ≥3 houses and population ≥25 from 20 — GOAL outcome 1 at
-  its own numbers — without repeating any measured dead routing (fisher commute,
-  farm-plot bootstrap, pantry errand, dedicated-farmer cycle, hungry-fisher errand)
-  and keeping the landed `internal/llm` decoupling (e06c719) and take gate
-  (`siteNeedFillsHold`) as a regression floor, verify.sh green throughout
-  (check: sh checks/G4M1.sh)
+- [ ] M1e The village sustains itself — lift the food ledger and the meeting
+  rule together: five M1e sessions (NOTES/wiki 2026-12-22) measured the ask-
+  economy and fisher exits dead as the ledger fix (ungated sustain regresses
+  seed-1 to 12-13 survivors, gated is bit-identical latent; the fisher's
+  bottleneck is the 16-tile shore commute + eat-own-catch; no sustain scope or
+  deposit gate lifts the ledger — wiki [[Village world]] §fifth session) and
+  the exits they leave untried name pop-25's +24/day gap (~96/day supply vs
+  ~120 demand): (1) engine-side berry-contention efficiency — walk-targeting
+  (440 empty-bush gathers/30d = 17.5% waste; bushShared avoids adjacency
+  contention, not walk-targeting; +14.7/day measured potential), (2) farm plots
+  (+8 food/day each) via the engine/view lever the wiki theory names — build
+  tiles in the view beyond the current phase, or the phase order's plot cap
+  lifted (GOAL caps no building) — not the measured-dead gated/BuildKind-keyed
+  bootstrap errand, and (3) the `metToday` once-per-day meeting cap, the second
+  measured birth blocker independent of the ledger (house-1 residents top out
+  at 15/50 mutual, village-wide max 25, births 0): pairs that share work or
+  homes must actually meet daily so both-side scores reach BirthScoreMin 50.
+  The seed-1 4320-tick stub run then ends with nobody starved, ≥3 houses and
+  population ≥25 from 20 — GOAL outcome 1 at its own numbers — keeping the
+  landed floors as regression floors (e06c719 errand decoupling, 2d1354c take
+  gate, e7b15df sustain work + `TestSustained*`, `verify.sh` green) and
+  repeating none of the measured dead routings (fisher commute, farm-plot
+  bootstrap errand, pantry errand, dedicated-farmer cycle, hungry-fisher
+  errand, ungated sustain, bank-walk, hungry storehouse walk, day-1 errand,
+  farmer residue) (check: sh checks/G4M1.sh)
 - [ ] M2b The need rule's plentiful class — GOAL outcome 2 restored: on the seed-1 4320 run a
   day with `food/pop > 5` exists and fisher+farmer is a smaller share there than on the
   <2-days-of-food days; every job held on some day; `checks/G4M2.sh` is restored to those legs
