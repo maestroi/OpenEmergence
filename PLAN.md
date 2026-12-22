@@ -319,7 +319,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   tiles from a storehouse, without materials, and on top of another site — each refused with a
   reason in the feed, the world keeps running, and at most 2 sites are open at once (`cmd`
   `TestBadProposals` and the yardstick) (check: sh checks/G4M6.sh)
-- [ ] M7a Choices and cost visible — feed and panel: against a fake model (the G4M6.sh python
+- [x] M7a Choices and cost visible — feed and panel: against a fake model (the G4M6.sh python
   fake-OpenAI pattern), the feed shows each villager's chosen job and the reason for each
   proposal, and the selected villager's panel shows its job, its home (or `sleeps outside`) and
   its family; prove with a new headless test (red before the wiring, green in the same
