@@ -204,3 +204,13 @@
   increment as whatever enforcement it needs) and assert the average in the yardstick; append
   the M7b record to MILESTONE-MET without touching the prior records (check: go test
   ./cmd/openemergence -run 'TestVillageAskBudget$' -count=1)
+
+## The ladder
+
+- [x] [ux] The model-steered village (after the M6–M7 group): a tester, blind to the author's
+  notes, runs `serve` against an OpenAI-compatible server (their choice of fake or small real
+  model), watches the model take jobs and propose buildings with visible reasons, bad proposals
+  refused in the feed while the village keeps growing, and the ask budget holding — and reports
+  whether the model's steering reads as a person would expect, listing what feels wrong (no check:
+  the play is the check)
+- [x] fix: the Save button gives no confirmation — clicking Save writes world-save.json but `#saved` stays empty, so a person cannot tell the world was saved (check: node -e 'const{spawn}=require("child_process");const srv=spawn("./openemergence",["serve","--seed","1","--port","8791"],{stdio:"ignore"});const ch=spawn(process.env.HOME+"/.local/bin/chrome-headless-shell",["--no-sandbox","--remote-debugging-port=9411","about:blank"],{stdio:"ignore"});setTimeout(async()=>{const r=await(await fetch("http://127.0.0.1:9411/json")).json();const ws=new WebSocket(r.find(t=>t.type==="page").webSocketDebuggerUrl);await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no});let i=0;const p=new Map();const send=(m,q)=>new Promise((ok,no)=>{const k=++i;p.set(k,[ok,no]);ws.send(JSON.stringify({id:k,method:m,params:q||{}}))});ws.onmessage=e=>{const m=JSON.parse(e.data);if(p.has(m.id)){const[a,b]=p.get(m.id);p.delete(m.id);m.error?b(m.error):a(m.result)}};await send("Page.enable");await send("Page.navigate",{url:"http://127.0.0.1:8791/"});await new Promise(x=>setTimeout(x,4000));await send("Runtime.evaluate",{expression:`document.getElementById("save").click()`});await new Promise(x=>setTimeout(x,1500));const v=await send("Runtime.evaluate",{expression:`((document.getElementById("saved")||{}).innerText||"").trim()`,returnByValue:true});console.log("saved:"+JSON.stringify(v.result.value));srv.kill();ch.kill();process.exit(v.result.value?0:1)},1500)')
