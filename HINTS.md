@@ -2,6 +2,83 @@
 
 ## M1
 
+### Round 2 opener (session 2, 2026-12-22)
+
+Round 1 pinned the root cause (eat-own-catch routing, §3 above) and drafted a
+next experiment: apply the (3b) diff on a /tmp copy, run seed-1 4320, check
+`max(stock.fish)` and `survivors`. Round 2 executes that probe and reports
+outcome (a) or (b). GOAL.md re-read this round: L26 (fish 6 ticks / 4 near
+hut), L29 (deposit adjacent; routine eating takes storehouse food when next to
+it AND carrying none; capacity = sum of storehouses, 100 each), L48 (birth
+gate 2 food/villager, score ≥50 both, free bed, 3-day cooldown per house).
+No external target — original game (GOAL L20-21), so no web/reference compare
+is possible; wiki [[Village world]] §twelfth-session carries round 1's
+diagnosis.
+
+### Round 2 findings — the (3b) probe ran; result (b), and the binder moved
+
+Probe applied verbatim on a /tmp copy (`/tmp/opencode/m1probe`, tree untouched):
+engine eat-suppression for fish carriers + bank-walk fallback + `CarryFish>=1
+&& Hunger<HealthHungerAt` gate + sustain un-gated for `Job=="fisher"`.
+`oe-probe run --seed 1 --ticks 4320 --metrics m.json` (8s/run), vs the
+committed-tree baseline:
+
+| metric | baseline | probe |
+|---|---|---|
+| survivors | 17 | 17 |
+| starved | Tomas/Rosa/Hugo | Remy/Juno/Hugo |
+| fish actions/30d | 115 | **381** (3.3×) |
+| move_to/30d | 1172 | 2206 (1.9×) |
+| deposits | ~0 | 53 |
+| max(stock.fish) | ≤4 | 4 |
+| food trajectory | caps 20-29 | 28 → 0 by day ~21 |
+| houses / pop | 1 / 20 | 1 / 20 |
+
+- **Round 1's outcome (b), half confirmed, half falsified.** Fishers do NOT
+  die on the bank-walk (17 survivors, same as baseline) — the hunger-budget
+  fear is falsified. Banking is mechanically live (381 fish actions, 53
+  deposits, Fish column moves). But the ledger stays ≈6/day negative: supply
+  ≈ berries 64 + crops 13.5 + fish 12.7 ≈ 90 vs demand 96 (§eighth-session
+  conservation, our build: …).
+- **New measurement: the bank-walk's tick cost is the throughput cap.** 381
+  fish actions = 2286 fishing ticks / 30d ≈ 76 ticks/day of fishing across
+  2-3 fishers ≈ 5 fish/fisher/day vs the 24/day theoretical (6 ticks/fish,
+  144 ticks/day). move_to doubled: each bank trip is a ~32-tile round walk
+  (storehouse 16-23 tiles from the shore), so fishers spend ~70% of ticks
+  walking. Fixing eat-own-catch un-capped the source but the commute eats the
+  surplus — the §fifth-session "16-tile commute" bottleneck, now measured on
+  the banking shape too.
+- **What would flip the ledger** (GOAL-legal, uncapped): fish throughput per
+  walker-tick. Shore-side fishing hut (4 ticks/fish → 36/day) needs the hut
+  within 12 tiles of a storehouse (GOAL L40) — the far shore is 19 (§eleventh
+  wall) — or more fishers sharing the commute. Neither is a one-line edit;
+  the canal/lake geographies that would legalise a shore hut measured
+  net-negative (§tenth/§eleventh).
+- **Untested combination:** the probe's banking + the berry walk-targeting
+  lever (§sixth-session measured potential +14.7/day; later sessions called it
+  ledger-neutral WITHOUT banking). 90 + 14.7 = 105 > 96 would flip the ledger
+  with fish alone at today's throughput. This combination is not on the dead
+  map and is the cheapest remaining probe (both halves already drafted).
+
+### Round 2 verdict inputs
+
+- Root cause (updated): the binder is **total supply ≈90/day vs demand 96/day**
+  (engine.go:381 `villageSurplus` gate sits above it, so the evening-walk and
+  sustain levers stay shut; village.go:449 birth gate 2×pop stays shut). Eat-
+  own-catch (engine.go:390/856, llm.go:141/1034) is real and the (3b) diff
+  fixes it, but fixes only 12.7 of the missing ~30 fish/day; the bank-walk
+  commute (storehouse 16-23 tiles from shore, GOAL L40 12-tile building rule)
+  caps fish throughput at ~5/fisher/day.
+- Dead end added: **bank-walk alone** (3b diff verbatim): fish 3.3×, deposits
+  53, survivors 17, food 0 by day 21 — ledger still ~6/day short. Not a
+  close: it is the throughput half that is missing.
+- Verification of the next experiment: /tmp copy, apply (3b) + berry
+  walk-targeting, `oe run --seed 1 --ticks 4320 --metrics m.json`; read
+  `jq '[.days[].stock.food]|max'` (expect >40 if the ledger flips) and
+  `survivors:` (expect ≥20). Outcomes in the verdict below.
+
+### Round 1 (session 12)
+
 Increment: "M1 The village sustains itself for 30 game days on the stub — the MVP"
 (check: `sh checks/G4M1.sh`); lineage = every M1* item (M1 open, M1e blocked `- [!]`).
 Investigated on the committed tree (12+ prior attempts). Baseline re-run this session:
@@ -154,9 +231,13 @@ fishDepositAt 2 vs 8, bank gate <90 (without suppression), berry
 arrival-retarget, lake geography alone (§tenth), canal+routing bundled
 (§eleventh, 13 vs 17), plot-first phase order, unbuffered stone errand,
 day-2 single plot, shore-locked fisher (§7: ledger-neutral 1:1 swap), fisher
-eat-order berries-before-fish (§7: no-op — fishers carry no berries).
+eat-order berries-before-fish (§7: no-op — fishers carry no berries),
+bank-walk alone (Round 2 probe: (3b) diff verbatim — fish 115→381/30d, 53
+deposits, Fish max 4, survivors 17, food 0 by day 21; ledger still ~6/day
+short — the commute, not the eat rule, caps throughput).
 
-VERDICT: unknown — the root cause is pinned (eat-own-catch routing, file:line
+VERDICT (round 1, superseded by the Round 2 verdict below): unknown — the root
+cause is pinned (eat-own-catch routing, file:line
 above) and one untried edit shape is drafted, but the zero-slack hand economy
 has been measured to collapse every banking variant once (§11), so no single
 edit is confidently known to pass all four legs.
@@ -177,6 +258,34 @@ edit is confidently known to pass all four legs.
   human/lead act), and the "unreachable" measurement becomes a derivation worth
   ruling on.
 Either outcome retires the "fish = subsistence is forced" premise for good.
+
+### Round 2 verdict (session 13)
+
+The Round 1 experiment ran (table above): result (b) on the `stock.fish ≤ 5`
+branch — banking live (381 fish actions, 53 deposits), fishers alive, but the
+ledger ~6/day short and food 0 by day 21. The "fish = subsistence is forced"
+premise is retired for good; the binder is now measured: supply ≈90 vs demand
+96, fish throughput capped at ~5/fisher/day by the 32-tile bank commute
+(storehouse 16-23 tiles from shore; GOAL L40's 12-tile rule keeps a shore hut
+illegal on the far shore, and the canal/lake geographies that would legalise
+it measured net-negative §tenth/§eleventh).
+
+VERDICT: unknown — **next experiment:** on a /tmp copy apply the (3b) diff
+(already drafted, measured above) PLUS berry walk-targeting (the §sixth
+session's +14.7/day-potential lever: stop walking villagers to empty/
+contested bushes on arrival — the 440 empty-bush gathers/30d, 17.5% waste);
+run seed-1 4320 with metrics; read `jq '[.days[].stock.food]|max'` and
+`survivors:`.
+- **(a)** max food > 40 and survivors ≥ 20: the ledger flips on the
+  untried combination (berries × banking); proceed to the births/houses half
+  (score ≥50 meetings, beds, 3 houses = stone errand) — the check's pop ≥25
+  has a derived path and the item is a multi-session whole-economy rework,
+  not a dead end.
+- **(b)** food still declines: berry potential was ledger-neutral for a
+  reason the §sixth measurement missed; the only uncapped source left is fish
+  ticks-per-walker (hut/canal geography, measured net-negative twice) →
+  escalate to the lead's item-vs-check judgment with the derived numbers
+  (supply 90.2 vs demand 96; every GOAL-legal source measured).
 
 ## M1e
 

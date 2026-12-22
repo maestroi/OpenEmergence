@@ -878,3 +878,35 @@ theories instead of adding a lever. See HINTS §M1 for the full draft edit.
   rework proceeds geography-free; (b) survivors <17 / fish ≤5 → the walk's
   hunger budget (≈85 arrival vs HealthHungerAt 90) is too tight, escalate to
   the item-vs-check judgment.
+
+## M1 banking probe ran — result (b): banking lives, the commute caps it (thirteenth session, 2026-12-22)
+
+Round 2 of the diagnosis (no repo change; /tmp copy `/tmp/opencode/m1probe`).
+Applied §twelfth's drafted diff verbatim (engine eat-suppression for fish
+carriers + bank-walk fallback + `CarryFish>=1 && Hunger<HealthHungerAt` +
+sustain un-gated for job-fisher) and ran seed-1 4320 with metrics.
+
+- **verified** (our build, probe run, 8s/run): banking is mechanically live —
+  fish actions 115→381/30d (3.3×), 53 deposits, the Fish column moves (max 4).
+  Fishers do NOT die on the bank-walk: survivors 17 = baseline (the §twelfth
+  hunger-budget fear, ≈85 arrival vs HealthHungerAt 90, is falsified; deaths
+  moved Tomas/Rosa/Hugo → Remy/Juno/Hugo, none on the walk leg).
+- **verified** (our build, probe run): the ledger stays ~6/day negative —
+  food 28→0 by day ~21, 3 starved, houses 1, pop 20, births 0. Supply ≈
+  berries 64 + crops 13.5 + fish 12.7 ≈ 90 vs demand 96 (§eighth's
+  conservation, re-confirmed on the banking shape).
+- **verified** (our build, probe run): the bank commute is the throughput cap —
+  move_to 1172→2206/30d; 381 fish actions = ~76 fishing ticks/day across 2-3
+  fishers ≈ 5 fish/fisher/day vs the 24/day theoretical (6 ticks/fish, 144
+  ticks/day). Each bank trip is a ~32-tile round walk (storehouse 16-23 tiles
+  from the shore); fishers spend ~70% of ticks walking. The §fifth commute
+  bottleneck, measured on the banking shape.
+- **theory**: the only untried combination is banking + berry walk-targeting
+  (§sixth's +14.7/day potential, later called ledger-neutral WITHOUT banking):
+  90+14.7 = 105 > 96 flips the ledger at today's fish throughput. HINTS §M1
+  Round 2 verdict carries the probe and its two outcome branches.
+- **ruled out**: bank-walk alone as the M1 fix (this probe); "fishers die on
+  the bank-walk" (§twelfth's (b) branch — falsified, survivors 17).
+- Shore-hut throughput remains geography-walled: GOAL L40 keeps a hut within 12
+  tiles of a storehouse, the far shore is 19 (§eleventh), and the canal/lake
+  geographies that would legalise one measured net-negative (§tenth/§eleventh).
