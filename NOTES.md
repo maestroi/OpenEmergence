@@ -43,3 +43,21 @@
 ## M1e — the decoupling rework lands; the check stays red on food (2026-12-22)
 - Committed e06c719: the errands stock `errandTarget` (the house chain's 10 wood / 4 stone; the storehouse's in the capacity phase) decoupled from the open site's BuildKind, and the proactive stockpile runs ahead of site needs (`siteIdleForErrand`). TDD: `internal/llm/m1e_errand_test.go` (5 tests, red on the pre-rework tree — e.g. `the stone errand starved behind the zero-material plot`, `the stockpile did not run ahead of the building plot site`). Measured seed-1 4320 (`oe run --seed 1 --ticks 4320`): survivors 16→17 (Oskar saved); `sh checks/G4M1.sh` red — `FAIL: villagers starved … Tomas/Rosa/Hugo` (3, was 4), house 1 < 3, pop 20 < 25. Full `go test ./internal/llm` ok (18.8s); ./verify.sh → verify: OK (rc=0).
 - Measured dead this session (all reverted; wiki [[Village world]] §M1e's decoupling rework): the hungry storehouse walk (hunger 70: soup-kitchen drain, food 20→0 day 4, house 0; hunger 85: 3 starved, house 0), the day-1 errand gate (14 survivors), the food buffer 8 (no-op — identical hash), the hunger-headroom <45 errand gate (15/5), the farmer residue (13/7). The errand's quarry work spreads 22 ticks/stone (the need-ask at hunger 70 pulls hands off mid-errand; the plan's steps 5-6 never execute — a stay-on-tile errand is byte-identical). Pop 25 needs a food surplus beyond the 3-plot cap (supply 120 = pop-25 demand, zero margin; realistic ~100 after the 18% empty-bush waste) — an engine/view lever, not a stub one. M1e stays open; MILESTONE-MET untouched.
+
+## M1e — the two independent birth blockers measured; the fisher gate is a no-op (2026-12-22)
+- Scratch probe (seed-1 4320, throwaway — reproduce: NewWorldScaled(1,20,1) + llm.NewStub(1), 4320
+  Ticks, then Relation() over Villagers()): the birth rule needs a couple scoring each other ≥50 —
+  the house-1 residents top out at 15/50, village-wide max 25, 75 talks/30 days across ~190 pairs.
+  Talks need adjacency and a pair's meeting ask fires once per day (metToday) — ten daily meetings
+  needed, and the residents scatter on food work. Births are blocked by relations independently of
+  food/beds/houses: no food-only lever reaches pop ≥25.
+- Fisher lever measured no-op and reverted (identical hash a8029c0ea6b8ce20): the bank-walk distance
+  gate never fires (CarryFish <2 at hunger <65 — the fisher eats its catch). The fisher's real
+  bottleneck is the ask economy (~1 fish tick/60 ticks for Eero: 3 asks/tick over 20 villagers,
+  fish6 interrupted, the 06:00 replan routes a fisher who wakes hungry to forage). A shore-stay
+  fisher is an ask-economics/plan-priority rework, not a gate — left untried (wiki §M1e's two
+  independent birth blockers).
+- Food ledger re-confirmed at break-even: ~90/day supply (69 berries + 17 field + 3.8 fish, 17.5%
+  gather contention waste) vs ~93/day demand at pop 18-20; pop 25 needs 116/day — fish scaled +
+  3 plots, both measured dead/no-op at the stub. G4M1 stays red (3 starved, house 1, pop 20);
+  MILESTONE-MET untouched. verify: OK (rc=0).

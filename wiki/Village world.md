@@ -572,3 +572,42 @@ build (throwaway, reverted), not a reachability proof.
   plot cap lifted; GOAL caps no building) or an engine-side berry-efficiency
   fix. The house1 chain (day 19) + the house take-ride food crash then block
   the plot's wood errand — the chain needs the food lever first.
+
+## M1e's two independent birth blockers, measured (2026-12-22, third M1e session)
+
+The decoupling (e06c719) holds at 17 survivors; the check stays red. This
+session measured the two blockers the food-only analyses missed — both are
+independent of the food ledger, so no food lever alone reaches pop ≥25.
+
+- **verified** (scratch probe, seed-1 4320, throwaway): the birth rule needs
+  a couple — two adults homed in one done house each scoring the other ≥50
+  (BirthScoreMin), the house's unpaired-adult count <4 (houseBedUsage), and
+  storehouse Food+Fish ≥ 2×survivors (40-50). Measured end state: the
+  house-1 residents (Mira/Ana/Kiran/Bea) top out at **15/50** mutual
+  (Kiran↔Bea 5/15 — three mutual talks, one poisoned by a −10 berry theft);
+  the village-wide max is **25** (Tomas↔Juno). 75 talks in 30 days across
+  ~190 pairs. Births are blocked by relations, not only by food/beds.
+- **verified** (derivation from the engine's meeting rule + the feed): talks
+  need adjacency, and a pair's meeting ask fires **once per day** (metToday —
+  "a villager met today is not asked again the same day"). Ten mutual talks
+  to 50 = ten daily meetings between the same pair — the residents must be
+  co-located daily. They scatter on food work (farmer/woodcutter/hauler/
+  forage); co-location would pull hands off the bushes that feed them — the
+  same circularity as the plot ratchet, now on the social axis.
+- **ruled out** (measured, reverted): the fisher bank-walk gate (distance ≤10)
+  + health-line trek gate — **no-op**: identical state hash a8029c0ea6b8ce20.
+  The bank walk never fires (CarryFish never reaches fishDepositAt 2 at
+  hunger <65 — the fisher eats its catch first). The fisher's real bottleneck
+  is the ask economy: Eero gets ~1 fish tick per 60 ticks (feed trace) — 3
+  asks/tick spread over 20 villagers, the fish6 plan interrupted, and the
+  06:00 replan routes a fisher who wakes hungry (hunger 70+, sleep adds +1/tick)
+  to the forage case, so fishing steps rarely run. ~1.5 fish/fisher/day
+  measured; the shore-stay rework it would need is an ask-economics/plan-
+  priority change, not a gate. PLAN §Rulings' "fish throughput uncapped" way
+  stands untried at the engine level — the stub's fisher cannot reach it.
+- **verified** (feed count, 30 days): the food ledger's supply ≈ demand —
+  gathers 2511 (440 empty, 17.5% contention waste) ≈ 69 berries/day +
+  harvests 257 ≈ 17 field food/day + 115 fish ≈ 3.8/day ≈ **90/day** against
+  ~93/day demand at pop 18-20 (4.8 meals/villager/day: hunger +1/tick,
+  EatRelief 30). Pop 25 needs 116/day: fish scaled (above) + 3 plots (+24,
+  the plot ratchet measured dead three ways) — no stub lever closes it.
