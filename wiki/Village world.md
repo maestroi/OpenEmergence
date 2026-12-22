@@ -625,3 +625,27 @@ independent of the food ledger, so no food lever alone reaches pop ≥25.
   at baseline (`state: a8029c0ea6b8ce20`, survivors 17); the fish-as-food way
   stays untried only as an ask-economics/plan-priority **engine** rework —
   the last stub-side lever the dead-routing map names is measured.
+
+## M1e's ask-economy rework lands latent; the fisher's bottleneck is the commute (2026-12-22, fifth M1e session)
+
+- **verified** (our build, TDD e7b15df): the ask economy DOES starve the fisher's fishing —
+  work ticks were ask-bound, so a fish6 plan was interrupted (~1 fish tick/60 ticks). The
+  rework carries multi-tick work in a work state the quiet ticks advance (GOAL counts work
+  in ticks): with sustain active the fisher lands 306 fish/30d vs baseline 14. Gated above
+  the subsistence line (stock > 2 food/villager, village 15+), seed-1 stays bit-identical
+  to baseline (`state: a8029c0ea6b8ce20`, 17 survivors) — the rework is latent there.
+- **ruled out** (our build, measured): the ask economy is NOT the ledger fix. Ungated sustain
+  regresses seed-1 (full 12-13, fish-only 14-16 survivors vs baseline 17). The fisher's
+  bottleneck is the 16-tile shore commute (nearest water-adjacent grass 16 tiles from the
+  storehouse) + GOAL's eat-own-catch routine (hunger >70 takes carried fish first): fishing
+  is subsistence, not surplus — a fisher off the bushes loses ~4.5 berries/day, banks ~2-3
+  fish he eats. No scope/deposit-gate combination lifts the ledger (fishDepositAt 2 vs 8,
+  bank gate <65 vs <90 all measured). The third session's "the fisher's real bottleneck is
+  the ask economy" is corrected: it was the ask economy for fishing THROUGHPUT, but the
+  LEDGER bottleneck is the berry cap.
+- **theory** (derivation from GOAL's numbers): the ledger is berry-capped at 80/day (20
+  bushes × 4) + 16 field = 96/day ≈ pop-20 demand. Pop 25 needs 120/day (+24). The only
+  GOAL levers that close it: farm plots (+8/day each — the stub's view already proposes
+  plots < 2 then < 3, but the bootstrap errand is on the dead-routing map) or berry-contention
+  efficiency (440 empty gathers/30d = 17.5%; bushShared avoids adjacency contention, not
+  walk-targeting; +14.7/day). Neither is the ask economy — G4M1's pop ≥25 needs one of them.

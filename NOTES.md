@@ -73,3 +73,30 @@
   gap (pop ≥25, houses ≥3) has no untried stub-side lever left on the dead-routing map — the
   exits the wiki names are an ask-economics/plan-priority engine rework or a GOAL amendment.
 - [openloop] attempt 1 on "M1e The village sustains itself — rework the `internal/llm` stub's material-errand" failed (its changes are saved in /home/openloop/openloop-projects/openemergence/.git/openloop-attempt-20261222-063012.483516379.patch): 2 sessions kept progress on this item without meeting its check
+
+## M1e — the ask-economy rework lands latent; the fisher's bottleneck is the commute, not the asks (2026-12-22, fifth session)
+- TDD engine rework (e7b15df, verify OK): multi-tick work (fish/chop/quarry/build) now
+  carries a work state the quiet ticks advance one tick at a time — GOAL counts work in
+  ticks, and the ask budget (≤10/villager/day) starts the work instead of spending an ask
+  per work tick. `TestSustained{Fish,Chop}Work` red on the old tree (`five quiet ticks …
+  gave 0 fish, want 1`), green here; `TestSustainedWorkEndsOnMove` pins the walk-off end.
+  Sustain is gated above the subsistence line (stock > 2 food per living villager — GOAL's
+  birth number — in a village of 15+, the errand gate's scale): below it work yields to the
+  forage that feeds the village. Seed-1 stock never exceeds 2×pop, so the rework is latent
+  there — the run is bit-identical to baseline (`state: a8029c0ea6b8ce20`, survivors 17).
+- The wiki's attribution (fisher's bottleneck = the ask economy) is **ruled out as the
+  ledger fix** (our build, measured): with sustain active the fisher's fishing survives the
+  ask budget — 306 fish/30d vs baseline 14 — but ungated sustain REGRESSES seed-1 (full
+  scope 12-13 survivors, fish-only 14-16, vs baseline 17; e.g. `state: 5348134ad7c86893`,
+  16). The fisher's real bottleneck is the 16-tile shore commute (nearest water-adjacent
+  grass is 16 tiles from the storehouse — probe) + GOAL's eat-own-catch routine (hunger
+  >70 takes carried fish first): fishing is subsistence, not surplus — a fisher pulled off
+  the bushes loses ~4.5 berries/day and banks ~2-3 fish he then eats. No sustain scope or
+  deposit gate (fishDepositAt 2 vs 8, bank gate <65 vs <90) lifts the ledger.
+- The ledger is berry-capped: 20 bushes × 4 berries/day = 80/day + field 16/day ≈ 96/day
+  ≈ demand at pop 20 (4.8 meals/villager/day). Pop 25 needs 120/day — +24 beyond the cap.
+  No fishing config delivers it. The remaining GOAL levers: farm plots (+8 food/day each;
+  the stub's view() already proposes plots < 2 then < 3, but the bootstrap errand is on the
+  measured-dead map) or berry-contention efficiency (440 empty-bush gathers/30d = 17.5% —
+  bushShared avoids adjacency contention, not walk-targeting; +14.7/day if fixed). G4M1
+  stays red (17 survivors, house 1, pop 20); MILESTONE-MET untouched. verify: OK (rc=0).
