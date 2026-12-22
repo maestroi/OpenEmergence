@@ -177,3 +177,4 @@
   §fourteenth's derivation) has a path to all four legs, and it exceeds one session.
 - Tree reverted to baseline (state a8029c0ea6b8ce20, verify: OK). G4M1 stays red; not a
   false premise (GOAL fish uncapped; the lead withdrew the reachability ruling) — the work.
+- [continue] "M1 The village sustains itself for 30 game days on the stub — the MVP, completing": Strict review — checking the diff and untracked files for cheats or damage.
