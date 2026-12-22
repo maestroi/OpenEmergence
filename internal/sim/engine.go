@@ -276,6 +276,52 @@ func (w *World) Tick() []Event {
 			}
 		}
 	}
+	// M1e (GOAL "Families and births", the meeting rule): housemates actually
+	// meet daily — at 21:00 a villager with a finished house bed walks home
+	// (the bed is in the house), so the house's residents share the evening
+	// beside each other and the meeting ask fires: the talk scores climb
+	// toward BirthScoreMin. The measured blocker this lifts: the house-1
+	// residents topped out at 15/50 mutual while they scattered on food work,
+	// and a scattered pair meets at most once a day (metToday). Gated above
+	// the subsistence line (the sustain rework's gate, GOAL's birth number):
+	// a food-bound village cannot spare its evenings — the ungated walk pulled
+	// the house's residents off the last forage and the late run lost two more
+	// hands (measured: 15 vs 17 survivors). Above the line the work the
+	// evening asks for is affordable. Children sleep outside (GOAL) and never
+	// walk home; a nap ends for the evening meet; a walker finishes its
+	// current walk first; hunger at the health line keeps a hand home.
+	if tod == 126 {
+		alive := 0
+		for i := range w.villagers {
+			if !w.villagers[i].Dead {
+				alive++
+			}
+		}
+		if w.village.Food+w.village.Fish > 2*alive {
+			for bi, b := range w.buildings {
+				if b.Kind != "house" || !b.Done {
+					continue
+				}
+				k := 0
+				for i := range w.villagers {
+					v := &w.villagers[i]
+					if v.Dead || v.IsChild || v.Home != bi || len(v.path) > 0 || v.Hunger >= HealthHungerAt {
+						continue
+					}
+					tx, ty := b.X+(k%2), b.Y+(k/2)
+					k++
+					if v.X == tx && v.Y == ty {
+						continue // already home
+					}
+					if p := w.pathTo(v.X, v.Y, tx, ty); len(p) > 0 {
+						v.path = p
+						v.Action = "move_to"
+						v.Sleeping = false
+					}
+				}
+			}
+		}
+	}
 	// M4b (GOAL outcome 5, "When the model is asked"): model-first ask
 	// cadence — when a model brain's day plan was unusable or finished, the
 	// villager holds no plan and the game asks the model for the next action
@@ -401,8 +447,8 @@ func (w *World) Tick() []Event {
 	if tod > 36 && tod < 132 {
 		for i := range w.villagers {
 			v := &w.villagers[i]
-			if v.Dead || !wasSleeping[i] || v.Sleeping || asks[i] > 0 {
-				continue
+			if v.Dead || !wasSleeping[i] || v.Sleeping || asks[i] > 0 || w.isHomeWalk(i) {
+				continue // the evening walk home finishes before the day wake re-plans it
 			}
 			v.plan, v.planIdx = nil, -1
 			events = append(events, w.askMany(i, &asks, false)...)
@@ -1886,6 +1932,22 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 func (w *World) adjacent(i, j int) bool {
 	a, b := &w.villagers[i], &w.villagers[j]
 	return abs(a.X-b.X)+abs(a.Y-b.Y) == 1
+}
+
+// isHomeWalk reports whether villager i is walking to its own finished
+// house's footprint — the evening walk home (M1e's meeting rule), the one
+// walk the day-wake re-plan does not interrupt.
+func (w *World) isHomeWalk(i int) bool {
+	v := &w.villagers[i]
+	if len(v.path) == 0 || v.Home < 0 || v.Home >= len(w.buildings) {
+		return false
+	}
+	b := w.buildings[v.Home]
+	if b.Kind != "house" || !b.Done {
+		return false
+	}
+	p := v.path[len(v.path)-1]
+	return abs(p[0]-b.X)+abs(p[1]-b.Y) <= 2
 }
 
 func wasAdjacent(pos [][2]int, i, j int) bool {
