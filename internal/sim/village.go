@@ -365,6 +365,75 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 	return bestX, bestY
 }
 
+// waterDistMap returns the BFS distance to the nearest water tile for every
+// tile (the shore-side placement helper; computed lazily — water never
+// changes, and the map is never saved).
+func (w *World) waterDistMap() []int {
+	if w.wdist != nil {
+		return w.wdist
+	}
+	dist := make([]int, MapSize*MapSize)
+	for i := range dist {
+		dist[i] = -1
+	}
+	q := make([]int, 0, MapSize*MapSize)
+	for j, t := range w.tiles {
+		if t == Water {
+			dist[j] = 0
+			q = append(q, j)
+		}
+	}
+	for len(q) > 0 {
+		j := q[0]
+		q = q[1:]
+		x, y := j%MapSize, j/MapSize
+		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+			nx, ny := x+d[0], y+d[1]
+			if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+				continue
+			}
+			k := ny*MapSize + nx
+			if dist[k] < 0 {
+				dist[k] = dist[j] + 1
+				q = append(q, k)
+			}
+		}
+	}
+	w.wdist = dist
+	return dist
+}
+
+// firstBuildTileShore returns the legal tile for kind whose footprint sits
+// closest to water (the M1 chain's shore-side placement: a storehouse within
+// BuildStorehouseRange of the water the hut scales, GOAL L36/L37/L40).
+func (w *World) firstBuildTileShore(kind string) (int, int) {
+	fw, fh, ok := BuildingSpan(kind)
+	if !ok {
+		return -1, -1
+	}
+	dist := w.waterDistMap()
+	bestX, bestY, bestD := -1, -1, 1<<30
+	for y := 0; y <= MapSize-fh; y++ {
+		for x := 0; x <= MapSize-fw; x++ {
+			if w.proposeReason(kind, x, y) != "" {
+				continue
+			}
+			d := 1 << 30
+			for dy := 0; dy < fh; dy++ {
+				for dx := 0; dx < fw; dx++ {
+					if v := dist[(y+dy)*MapSize+(x+dx)]; v >= 0 && v < d {
+						d = v
+					}
+				}
+			}
+			if d < bestD {
+				bestX, bestY, bestD = x, y, d
+			}
+		}
+	}
+	return bestX, bestY
+}
+
 // assignBeds gives the finished building's beds to the villagers who sleep
 // outside, first by ID (GOAL "Buildings": families first arrives with M5's
 // families — no family exists yet, so the order is the spawn order).

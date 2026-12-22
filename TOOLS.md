@@ -60,6 +60,10 @@
   in from deposits, out to meals/takes). `tools/m1fish` tracks every Fish-
   column change with the actors; `tools/m1carry` prints each villager's
   CarryFish high-water mark. All four M1 economy probes; no test pins them.
+- `tools/m1sweep/sweep.py BIN SEEDS [axis=v,v ...]` — ranks the M1 economy
+  knob shapes (sim.Economy env overrides) on the 4320-tick runs: the four
+  GOAL outcome-1 legs + the day-20 house floor, many combos in parallel on
+  half the cores (NOTES 2026-12-22, M1 re-filed session).
 - `tools/oe-mapshot <app.js> <state.json> [--click <id>] [--clickat <id> <x> <y>] [--tap <x> <y>] [--select <id> <value>] [--reply <url> <json>]` — runs a page
   script headlessly (node `vm` + recording DOM shim, fixed `/api/state`, 3 pumped rAF frames) and
   prints a JSON draw-op summary `{rects, arcs, fillTexts, drawImages, clears, pixi, canvas,

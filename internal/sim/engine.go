@@ -370,15 +370,9 @@ func (w *World) Tick() []Event {
 	// world keeps every hand on the forage and the meetings). Below the line,
 	// work yields to the forage that feeds the village (the ledger's break-even
 	// trap: a fisher pulled off the bushes loses more berries than his shore
-	// commute banks — measured on seed 1); above it, the work the ask budget
-	// starts carries tick by tick.
-	alive := 0
-	for i := range w.villagers {
-		if !w.villagers[i].Dead {
-			alive++
-		}
-	}
-	villageSurplus := alive >= 15 && w.village.Food+w.village.Fish > 2*alive
+	// commute banks — measured on seed 1) unless Economy.SustainMode opens a
+	// gate around it (internal/sim/economy.go); above it, the work the ask
+	// budget starts carries tick by tick.
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		if v.Dead {
@@ -387,7 +381,7 @@ func (w *World) Tick() []Event {
 		if asks[i] > 0 {
 			continue // this tick's ask owns the villager
 		}
-		if v.Hunger > HungerRoutineAt && (v.Carry > 0 || v.CarryFish > 0) {
+		if v.Hunger > HungerRoutineAt && (v.Carry > 0 || v.CarryFish > 0) && !w.SuppressRoutineEat(i) {
 			// GOAL goal-4 "Fish": a fish eases hunger like a berry — the
 			// routine meal takes carried fish too (execute eats fish first).
 			events = append(events, w.routineAction(i, Decision{Action: "eat", Reason: "hunger above 70 with food carried"})...)
@@ -431,11 +425,13 @@ func (w *World) Tick() []Event {
 		// work (fish 6, chop 4, quarry 6, build 1 work a tick) that no ask owned
 		// this tick carries the work one more tick — the ask economy (at most 10
 		// asks a villager a day, GOAL outcome 5) starts the work, the ticks carry
-		// it, routine like eating and sleeping. Only above the village's
-		// subsistence line (villageSurplus) does work outrank the forage; it ends
-		// when the villager moves, sleeps, its hunger passes the routine meal
-		// line (70 — the line the role routing works under), or the target is gone.
-		if villageSurplus && !v.Sleeping && v.workKind != "" && len(v.path) == 0 && v.Hunger <= HungerRoutineAt {
+		// it, routine like eating and sleeping. The gate is Economy.SustainAllows
+		// (internal/sim/economy.go): above the village's subsistence line work
+		// outranks the forage; below it the mode gate decides (mode 0, the
+		// committed default, keeps the work latent); the work ends when the
+		// villager moves, sleeps, its hunger passes the routine meal line
+		// (70 — the line the role routing works under), or the target is gone.
+		if w.SustainAllows(i) && !v.Sleeping && v.workKind != "" && len(v.path) == 0 && v.Hunger <= HungerRoutineAt {
 			events = append(events, w.sustainWork(i)...)
 		}
 	}
@@ -1089,6 +1085,13 @@ func (w *World) execute(i int, d Decision) bool {
 			}
 		}
 		tf := n - tw - ts
+		if Economy.TakeMatOnly {
+			// M1 (NOTES 2026-12-22, sixteenth session shape (4)): a
+			// construction take hauls only what the open sites still need —
+			// the food ride drained the pantry on small sites (the measured
+			// take→deposit revolving door's late form).
+			tf = 0
+		}
 		if tf > w.village.Food {
 			tf = w.village.Food
 		}
@@ -1371,7 +1374,7 @@ func (w *World) view(i int) VillagerView {
 	// own the hands until it is done (measured: a plot site opened before the
 	// house chain blocked its errands — no house by day 20 — and the M5 field
 	// golden lost its rain margin).
-	houses, plots := 0, 0
+	houses, plots, storehouses, huts := 0, 0, 0, 0
 	for _, b := range w.buildings {
 		if !b.Done {
 			continue
@@ -1381,6 +1384,10 @@ func (w *World) view(i int) VillagerView {
 			houses++
 		case "farm_plot":
 			plots++
+		case "storehouse":
+			storehouses++
+		case "fishing_hut":
+			huts++
 		}
 	}
 	sitesBusy := false
@@ -1394,17 +1401,33 @@ func (w *World) view(i int) VillagerView {
 		switch {
 		case sleepingOutside > 0 && houses < 1:
 			buildKind = "house"
+		case Economy.HutChain == 1 && huts < 1 && storehouses < 2:
+			buildKind = "storehouse" // the M1 chain's second storehouse, shore-side
+		case Economy.HutChain == 1 && huts < 1 && storehouses >= 2:
+			buildKind = "fishing_hut" // the shore hut: 4-tick fish within 5 (GOAL L37)
 		case plots < 2:
 			buildKind = "farm_plot"
 		case sleepingOutside > 0 && houses < 3:
 			buildKind = "house"
+		case Economy.HutChain == 2 && huts < 1 && storehouses < 2:
+			buildKind = "storehouse"
+		case Economy.HutChain == 2 && huts < 1 && storehouses >= 2:
+			buildKind = "fishing_hut"
 		case w.villageFree() < 30:
 			buildKind = "storehouse"
 		case plots < 3:
 			buildKind = "farm_plot"
 		}
 		if buildKind != "" {
-			buildX, buildY = w.firstBuildTile(buildKind)
+			if Economy.Shore == 1 && (buildKind == "storehouse" || buildKind == "fishing_hut") {
+				// The chain's placement: the legal tile closest to water — the
+				// 12-tile rule binds placement, not walking (NOTES 2026-12-22,
+				// twelfth session), and the shore commute is the fish ledger's
+				// wall (thirteenth session).
+				buildX, buildY = w.firstBuildTileShore(buildKind)
+			} else {
+				buildX, buildY = w.firstBuildTile(buildKind)
+			}
 		}
 	}
 	return VillagerView{

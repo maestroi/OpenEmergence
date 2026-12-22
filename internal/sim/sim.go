@@ -414,6 +414,7 @@ type World struct {
 	// ticks per rock tile).
 	rockAt   map[int]int
 	rockRng  *rand.Rand // the outcrops' own stream (the landscape rng never moves)
+	wdist    []int      // lazy BFS distance to the nearest water per tile (shore placement; never saved)
 	stumpAt  map[int]int
 	treeWork map[int]int
 	rockWork map[int]int

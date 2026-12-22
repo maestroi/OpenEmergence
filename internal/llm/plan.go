@@ -62,6 +62,17 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 	bush := sim.PlanStep{Action: "move_to", Target: point(v.NearestBushX, v.NearestBushY), Why: "seeking food"}
 	field := sim.PlanStep{Action: "move_to", Target: point(v.NearestFieldX, v.NearestFieldY), Why: "tending the field"}
 	switch {
+	case hungry && v.Carry == 0 && v.CarryFish > 0 && sim.Economy.SuppressEat && v.Hunger < sim.HealthHungerAt && v.NearestStorehouseX >= 0:
+		// M1 (NOTES 2026-12-22, twelfth session): GOAL never mandates eating
+		// the catch in place — a fish-only carrier under the health line banks
+		// it at the storehouse and eats from there (Economy.SuppressEat).
+		if v.AdjacentStorehouse {
+			return []sim.PlanStep{{Action: "deposit", Why: "banking the catch"}}, "bank the catch"
+		}
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "banking the catch"},
+			{Action: "deposit", Why: "banking the catch"},
+		}, "bank the catch"
 	case hungry && (v.Carry > 0 || v.CarryFish > 0):
 		// Goal-4 M1d-pre (GOAL "Fish"): a fish eases hunger like a berry —
 		// the meal takes the fish first, so a fish-full villager eats its own
@@ -435,7 +446,7 @@ func (s *Stub) roleSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		if v.Night || v.Energy < 40 {
 			break
 		}
-		if v.CarryFish >= fishDepositAt && v.Hunger < 65 {
+		if v.CarryFish >= fishHold(v) && v.Hunger < sim.Economy.BankHungerAt {
 			if v.AdjacentStorehouse {
 				return []sim.PlanStep{{Action: "deposit", Why: "banking the catch"}}, "bank the catch"
 			}

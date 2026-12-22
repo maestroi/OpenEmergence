@@ -138,6 +138,27 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 		}
 		return sim.Decision{Action: "idle", Reason: "a child plays"}
 	}
+	if hungry && v.Carry == 0 && v.CarryFish > 0 && sim.Economy.SuppressEat && v.Hunger < sim.HealthHungerAt {
+		// M1 (NOTES 2026-12-22, twelfth session): GOAL never mandates eating
+		// the catch in place — a fish-only carrier under the health line walks
+		// it to the storehouse (deposit needs only adjacency) and eats from
+		// the storehouse; the catch feeds the ledger, not the belly.
+		job := ""
+		if v.Job == "fisher" {
+			job = "fisher"
+		}
+		if v.AdjacentStorehouse {
+			return sim.Decision{Action: "deposit", Reason: "banking the catch", Job: job}
+		}
+		if v.NearestStorehouseX >= 0 {
+			return sim.Decision{
+				Action: "move_to",
+				Target: fmt.Sprintf("%d,%d", v.NearestStorehouseX, v.NearestStorehouseY),
+				Reason: "banking the catch",
+				Job:    job,
+			}
+		}
+	}
 	if hungry && (v.Carry > 0 || v.CarryFish > 0) {
 		// Goal-4 M1d-pre (GOAL "Fish"): a fish eases hunger like a berry —
 		// the meal takes the fish first, so a fish-full villager eats its own
@@ -841,11 +862,19 @@ func SourceMark(source, reason string) string {
 	return ""
 }
 
-// fishDepositAt is the hold of fish a fisher banks at the storehouse (M1
-// economy rework, GOAL "Storehouse"/"Fish"): the catch feeds the village and
-// the birth gate once it is banked, so a fisher carries a hold's fish to the
-// storehouse instead of eating its own catch.
-const fishDepositAt = 2
+// fishHold is the hold of fish a fisher banks at the storehouse (M1 economy
+// rework, GOAL "Storehouse"/"Fish"): the catch feeds the village and the
+// birth gate once it is banked, so a fisher carries a hold's fish to the
+// storehouse instead of eating its own catch. The number is Economy.FishHold
+// (internal/sim/economy.go) — a free routing number the sweep varies.
+func fishHold(v sim.VillagerView) int {
+	if sim.Economy.AdjDeposit && v.AdjacentStorehouse {
+		// The bank walk eats on the way, so the deposit at the storehouse
+		// does not re-gate on the hold (NOTES 2026-12-22, sixteenth session).
+		return 1
+	}
+	return sim.Economy.FishHold
+}
 
 // jobForNeed is GOAL outcome 2's stub rule: the job a villager holds follows
 // the storehouse's need. A scarce storehouse (under 2 food per villager) puts
@@ -1024,14 +1053,23 @@ func (s *Stub) routeJob(v sim.VillagerView, room bool) sim.Decision {
 		// stands, never commute, eat its own catch) left the catch in the
 		// fisher's belly and the Fish column dead; the ledger rework gives
 		// the banked fish its value, so the commute is worth its walk.
-		if v.Night || v.Energy < 20 || !room {
+		if v.Night || v.Energy < 20 {
 			break
 		}
 		// M1e (GOAL "Fish"): the fisher banks its catch before hunger forces
 		// the eat-own-catch rule — a trip started at hunger 65+ lands the
 		// fisher eating its own deposit (measured: the Fish column stayed 0
-		// for the whole run, "banking" never fired).
-		if v.CarryFish >= fishDepositAt && v.Hunger < 65 {
+		// for the whole run, "banking" never fired). The hold and the hunger
+		// line are Economy knobs; RoomFix runs the deposit check before the
+		// carry-room check (a full-hold fisher is the carry cap — the +1 room
+		// gate locked it out of the storehouse; NOTES 2026-12-22, sixteenth
+		// session shape (4)). Defaults keep the committed order.
+		hold := fishHold(v)
+		banking := v.CarryFish >= hold && v.Hunger < sim.Economy.BankHungerAt
+		if !sim.Economy.RoomFix && !room {
+			break
+		}
+		if banking {
 			if v.AdjacentStorehouse {
 				return sim.Decision{Action: "deposit", Reason: "banking the catch", Job: "fisher"}
 			}
@@ -1043,6 +1081,9 @@ func (s *Stub) routeJob(v sim.VillagerView, room bool) sim.Decision {
 					Job:    "fisher",
 				}
 			}
+		}
+		if !room {
+			break
 		}
 		if v.NearWater {
 			return sim.Decision{Action: "fish", Reason: "fishing by the river", Job: "fisher"}

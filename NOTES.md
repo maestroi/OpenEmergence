@@ -109,3 +109,67 @@ func TestM1VillageSustainsInStockRun(t *testing.T) {
 }
 ```
 - [continue] "M1 (re-filed) The village sustains itself for 30 game days on the stub — the MVP,": t-deposit) reaches Food+Fish 40 = the birth gate but lands house day 24 (breaks the day-20 ratchet) at surv 11. | - Best shape found: fisher-sustain gated on **no open site** (surv 18, house day 14, fish 19 banked on seed-1) — but it is a seed-1 lucky fit (seed 3: no house by day 30, surv 14), so per the OE_SURPLUS_K precedent it is not landed. |  | **Next:** the four legs remain one closed loop; a landable fix needs a banking shape that keeps house-1 ≤ day 20 on seeds 1/2/3/42 simultaneously — the sweep scripts and the verbatim test are in NOTES.md/wiki [[Village world]] for the next session.
+
+## M1 (re-filed) session (2026-12-22) — the knob space swept to its ceiling; the hut chain built and measured: it opens and funds under sustain-4, then stalls at the builder/food side; no shape passes the four legs
+
+- Committed the sweep infrastructure the item prescribes: `internal/sim/economy.go` — the free ledger numbers in one struct (`Economy`, env overrides `OE_*`), defaults keep the committed behaviour (**verified**: `oe run --seed 1 --ticks 4320` with defaults → `state: a8029c0ea6b8ce20`, `survivors: 17`, bit-identical); `tools/m1sweep/sweep.py` ranks shapes on the four GOAL outcome-1 legs + the day-20 house floor, half-cores parallel; `internal/sim/economy_test.go` pins the gates (red on the pre-knob tree — no `Economy`/`SustainAllows`/`firstBuildTileShore` — green here).
+- **Sweep 1** (120 shapes: sustain{0-4}×sustf×hold{2,4,6}×bankh{65,80}×suppress, roomfix/adjdep/takemat on; seed 1, `tools/m1sweep/seed1.txt`): the ceiling is **ff 33 / surv 17 / births 0** (sustain4+sustf1+hold4: surv 17, house1@17, starv 2, fish 22). Best legs1 = `sustain4 sustf0 hold2 bankh80 suppress1`: **house 3@day 9** but starv 8, surv 12, births 0 — the fast-build shape raises three houses and starves the village. No shape passes four legs; the knob space (sustain gating + banking) is exhausted — the missing behaviour is the hut's 4-tick fish with a short commute, the one uncapped food axis (GOAL L26/L37).
+- Built the hut chain: `OE_HUT` (1 = after house-1, 2 = after house-3) phase cases + `OE_SHORE` (`firstBuildTileShore` — the legal tile whose footprint sits closest to water; `errandTarget` already stocks the storehouse cost 15/6). **Sweep 2** (288 runs, `seed1-hut.txt`): same ceiling — no shape ranks above legs1.
+- **verified** (our build, `OE_HUT=1 OE_SHORE=1 OE_SUSTAIN=4 OE_SUPPRESS=1 OE_BANKH=80 OE_TAKEMAT=1 OE_ROOMFIX=1 OE_ADJDEP=1` seed-1 4320): the chain is mechanically alive and funds itself — fish **13 banked by day 4** (suppress+sustain-4 banking works), house-1 day 9, the wood errand chops 4→14 by day 17 (sustain-4 errand flow — the session-fourteen wood wall does not hold under sustain-4), **#2's site opens ~day 18** (wood 15/stone 8 ready) — but **#2 never completes** (sites 1 through day 29, house 1): the site stalls with food 0 (the banked fish 13→0 fed the crash; no fed builder). The funding wall moved from wood to the builder/food side — the chain needs a food source to complete itself.
+- The red-first four-leg test (`internal/llm/m1_sustain_test.go`, recreated verbatim this session, seen red: "3 starved / 1 house / pop 20 / surv 17") was removed before commit (LESSONS) — recreate verbatim below when a shape passes:
+```go
+package llm
+
+import (
+	"testing"
+
+	"openemergence/internal/sim"
+)
+
+func TestM1VillageSustainsInStockRun(t *testing.T) {
+	w := sim.NewWorld(1)
+	w.SetBrain(NewStub(1))
+	popMax := 0
+	for day := 0; day < 30; day++ {
+		for i := 0; i < sim.DayTicks; i++ {
+			w.Tick()
+		}
+		alive := 0
+		for _, v := range w.Villagers() {
+			if !v.Dead {
+				alive++
+			}
+		}
+		if alive > popMax {
+			popMax = alive
+		}
+	}
+	starved, alive := 0, 0
+	for _, v := range w.Villagers() {
+		if v.Dead {
+			starved++
+			continue
+		}
+		alive++
+	}
+	houses := 0
+	for _, b := range w.Buildings() {
+		if b.Kind == "house" && b.Done {
+			houses++
+		}
+	}
+	if starved > 0 {
+		t.Errorf("%d villagers starved in the seed-1 4320 run (GOAL outcome 1: nobody starved)", starved)
+	}
+	if houses < 3 {
+		t.Errorf("only %d houses built (GOAL outcome 1: at least 3)", houses)
+	}
+	if popMax < 25 {
+		t.Errorf("population peaked at %d (GOAL outcome 1: at least 25 from 20)", popMax)
+	}
+	if alive < 25 {
+		t.Errorf("survivors %d < 25 (GOAL outcome 1)", alive)
+	}
+}
+```
+- **Next** (the loop closes only if the ledger holds ≥40 for ~10 days — relations need 10 daily meetings to 50 — with houses ≥3; no measured shape is within ff 7 of the gate): (a) complete #2/the hut under sustain-4 — the day-18 stall is the take-gate/`SiteKind == "house"` haul gate and the fed-builder window at food 0; (b) fisher camping at a finished hut (4-tick fish, ~10-tile bank walk vs the measured 32-tile commute); (c) the fast-build shape's 8-starvation food protection (house 3@day 9 proves the errands can flow — its deaths are the §sixteenth hunger spiral). **Not a false premise**: GOAL's fish is uncapped and the chain funds under sustain-4 — the gap is this build's measured ceiling, not a GOAL number ruling pop 25 out.

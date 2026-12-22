@@ -1092,3 +1092,38 @@ All numbers **verified** (our build, /tmp copies, seed-1 4320; scripts /tmp/open
 - **verified**: the one banking reconstruction that banks (take-fix + G1 gate + hold4 + roomfix + adjacent-deposit, no suppress): surv 11 (`981ada4eace68fb8`), fish 20, **Food+Fish peaks 40 = the birth gate** — the ledger arithmetic closes — but house lands day 24 (breaks the day-20 ratchet) and surv 11 < 16 floor. Not landable; the shape-(4) recorded numbers (surv 15, house 2 by day 28) do not reproduce on the committed tree (chaos sensitivity, §fifteenth).
 - **theory**: the sustain un-gate trades the house chain for the ledger (hands leave the errands); no reconstructable shape keeps house-1 ≤ day 20 AND banks fish. The four legs stay one closed loop.
 - TDD test `internal/llm/m1_sustain_test.go` (four legs) recreated red-first ("3 starved / 1 house / pop 20 / surv 17") and removed before commit (LESSONS); verbatim in NOTES.md 2026-12-22 M1-re-filed session.
+
+## M1 re-filed session 2 — the knob space swept to its ceiling; the hut chain funds under sustain-4 and stalls at the builder/food side (2026-12-22)
+
+The re-filed item's sweep discipline run to exhaustion on the committed tree
+(defaults bit-identical: `state: a8029c0ea6b8ce20`, surv 17).
+
+- **verified** (our build, `tools/m1sweep` sweep 1, 120 shapes on seed 1):
+  with the free ledger numbers in one struct (`internal/sim/economy.go`,
+  `OE_*` overrides — sustain mode {surplus, no-site, Food≥12, both, always}
+  × fisher-only × hold {2,4,6} × bank hunger {65,80} × eat-suppression +
+  roomfix/adjdep/takemat), the ceiling is **ff 33 / surv 17 / births 0**; the
+  best legs1 shape (`sustain4 sustf0 hold2 bankh80 suppress1`) raises
+  **house 3@day 9** but starves 8 (surv 12, births 0). No shape passes the
+  four legs — the sustain-gating + banking space is exhausted.
+- **verified** (our build, hut chain built: `OE_HUT` phase cases +
+  `OE_SHORE` `firstBuildTileShore`, sweep 2 = 288 runs): the chain is
+  mechanically alive and **funds itself under sustain-4** — fish 13 banked by
+  day 4 (suppress banking works), wood errand chops 4→14 by day 17 (the
+  §fourteenth wood wall does not hold under sustain-4), **#2's site opens
+  ~day 18** (15 wood/8 stone ready) — but **#2 never completes** (sites 1
+  through day 29): the site stalls at food 0, the banked fish having fed the
+  crash; no fed builder. The funding wall moved from wood to the
+  builder/food side.
+- **verified** (our build): talks fire on meetings (decide: adjacent + not
+  hungry → talk, +5 both; `meetingWorth` asks strangers once/day) — the
+  evening-walk meeting rule plus a ≥40 ledger would carry births; the blocker
+  is the ledger holding ≥40 for ~10 days, which no measured shape reaches
+  (best ff 33; the §sixteenth-session shape-(4) peak of 40 does not
+  reproduce on this tree).
+- **ruled out** (measured, this session): no knob shape in the sustain-gating
+  × banking × hut-chain space passes the four legs on seed 1; the fast-build
+  (house 3@day 9) shape's food protection and the #2 stall's builder/food
+  gate are the two untried halves of the closed loop (NOTES 2026-12-22).
+- The red-first four-leg test was recreated (seen red: "3 starved / 1 house /
+  pop 20 / surv 17"), removed before commit (LESSONS); verbatim in NOTES.md.
