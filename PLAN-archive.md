@@ -214,3 +214,22 @@
   whether the model's steering reads as a person would expect, listing what feels wrong (no check:
   the play is the check)
 - [x] fix: the Save button gives no confirmation — clicking Save writes world-save.json but `#saved` stays empty, so a person cannot tell the world was saved (check: node -e 'const{spawn}=require("child_process");const srv=spawn("./openemergence",["serve","--seed","1","--port","8791"],{stdio:"ignore"});const ch=spawn(process.env.HOME+"/.local/bin/chrome-headless-shell",["--no-sandbox","--remote-debugging-port=9411","about:blank"],{stdio:"ignore"});setTimeout(async()=>{const r=await(await fetch("http://127.0.0.1:9411/json")).json();const ws=new WebSocket(r.find(t=>t.type==="page").webSocketDebuggerUrl);await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no});let i=0;const p=new Map();const send=(m,q)=>new Promise((ok,no)=>{const k=++i;p.set(k,[ok,no]);ws.send(JSON.stringify({id:k,method:m,params:q||{}}))});ws.onmessage=e=>{const m=JSON.parse(e.data);if(p.has(m.id)){const[a,b]=p.get(m.id);p.delete(m.id);m.error?b(m.error):a(m.result)}};await send("Page.enable");await send("Page.navigate",{url:"http://127.0.0.1:8791/"});await new Promise(x=>setTimeout(x,4000));await send("Runtime.evaluate",{expression:`document.getElementById("save").click()`});await new Promise(x=>setTimeout(x,1500));const v=await send("Runtime.evaluate",{expression:`((document.getElementById("saved")||{}).innerText||"").trim()`,returnByValue:true});console.log("saved:"+JSON.stringify(v.result.value));srv.kill();ch.kill();process.exit(v.result.value?0:1)},1500)')
+
+## The ladder
+
+- [x] fix: shrink `checks/donegate.sh` to its own assertions — the DONE gate runs the
+  yardsticks on their own, so take out the five re-runs it makes (steps 1/3/4: M1 three
+  times, M8, M2) and keep the M1–M8 and M1–M7 syntax ladders plus every ci.yml assertion
+  (YAML parse, push/pull_request/setup-go/verify.sh tokens, no `checks/M` reference);
+  rewrite the header comment so no yardstick-call text remains (the check's grep matches
+  comment text too — the `ladder()` `checks/M$m.sh` strings with `$m` do not match);
+  the script then exits 0 in seconds without running the real gates. Append this
+  milestone's records to MILESTONE-MET — never overwrite it (the 2026-12-22 attempt was
+  rejected for deleting 55 prior lines; NOTES.md)
+  (check: sh checks/donegate.sh && ! grep -qE "checks/M[0-9]" checks/donegate.sh)
+- [x] fix: align the reduced done-gate's test and docs with it — `cmd/openemergence/
+  donegate_test.go`'s TestDonegateYardstickRunsTheWholeDoneGate comment and CHECKS.md's
+  done-gate yardstick bullet still describe the old five-step gate; restate both as the
+  reduced gate (syntax ladders + ci.yml only, yardsticks run by the DONE gate itself),
+  verify.sh green throughout, no human action
+  (check: go test ./cmd/openemergence -run TestDonegateYardstickRunsTheWholeDoneGate -count=1)
