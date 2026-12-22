@@ -38,7 +38,7 @@ summary::-webkit-details-marker { display:none }
 #menu { position:absolute; top:calc(100% + 9px); right:0; width:200px; padding:8px; border:1px solid var(--edge); border-radius:10px; background:var(--pine); box-shadow:0 5px 16px #13211d55 }
 #menu button { width:100%; justify-content:start; border:none; background:none }
 #menu button:hover { background:var(--wood) }
-#saved { font-size:12px; overflow-wrap:anywhere; color:var(--gold) }
+#saved { font-size:12px; overflow-wrap:anywhere; color:var(--gold); max-width:34vw }
 #layout { flex:1; min-height:0; display:flex }
 #mapwrap { flex:1; min-width:0; min-height:0; overflow:hidden; position:relative }
 canvas { position:absolute; display:block; image-rendering:pixelated; touch-action:none; cursor:grab }
@@ -160,9 +160,13 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
         <rect x="1.5" y="2.5" width="15" height="13" rx="2"/><path d="M10 3v12M4 6h4M4 9h3"/>
       </svg><span class="label">Inspector</span>
     </button>
+    <!-- Save confirmation lives in the nav, not inside the collapsed menu:
+         a closed <details> never renders, so #saved there stayed invisible
+         (innerText "") after every save. -->
+    <span id="saved" role="status" aria-live="polite"></span>
     <details id="more"><summary aria-label="More actions" title="More actions">•••</summary>
       <div id="menu"><button id="rain" title="Make it rain for one game day">Rain</button>
-        <button id="save">Save</button><div id="saved" role="status"></div>
+        <button id="save" title="Write the world to world-save.json">Save</button>
       </div>
     </details>
   </nav>
