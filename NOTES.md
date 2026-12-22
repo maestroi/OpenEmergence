@@ -62,3 +62,13 @@
   3 plots, both measured dead/no-op at the stub. G4M1 stays red (3 starved, house 1, pop 20);
   MILESTONE-MET untouched. verify: OK (rc=0).
 - [continue] "M1e The village sustains itself — rework the `internal/llm` stub's material-errand": Strict review of the M1e diff — checking for cheats, damage, or unrelated changes, starting with stat and status.Acceptable — no `REJECT` written.
+
+## M1e — the fisher hunger errand measured dead (2026-12-22, fourth session)
+- TDD probe (internal/llm, red on old code: `action "move_to" (seeking food), want fish`): a
+  `Job=="fisher" && NearWater` fish branch ahead of the bush walk. Seed-1 4320: survivors 15
+  (baseline 17), 4 starved incl. fisher Eero, storehouse Fish 0 (`state: ff8c3b9e2881ae4f`) —
+  the ask economy interrupts fish6; the shore-stay fisher starves without the bush trip. Wiki
+  [[Village world]] §M1e's fisher hunger errand. Reverted; tree at baseline a8029c0ea6b8ce20.
+  The item's named defect (BuildKind-keyed errands) stays fixed by e06c719; the check's remaining
+  gap (pop ≥25, houses ≥3) has no untried stub-side lever left on the dead-routing map — the
+  exits the wiki names are an ask-economics/plan-priority engine rework or a GOAL amendment.

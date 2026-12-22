@@ -611,3 +611,17 @@ independent of the food ledger, so no food lever alone reaches pop ≥25.
   ~93/day demand at pop 18-20 (4.8 meals/villager/day: hunger +1/tick,
   EatRelief 30). Pop 25 needs 116/day: fish scaled (above) + 3 plots (+24,
   the plot ratchet measured dead three ways) — no stub lever closes it.
+
+## M1e's fisher hunger errand measured dead (2026-12-22, fourth M1e session)
+
+- **ruled out** (our build, TDD probe reverted): the hungry fisher's shore
+  errand — a `Job == "fisher" && NearWater` fish branch ahead of the bush
+  walk (the role routing's `Hunger < 70` gate never reaches a hungry fisher,
+  so the errand had to carry the job). Seed-1 4320: **survivors 15** (baseline
+  17), 4 starved incl. the fisher Eero, 1 exhausted, storehouse Fish 0 — the
+  ask economy interrupts fish6 and the shore-stay fisher starves without the
+  bush round trip, the third session's prediction re-confirmed from the other
+  side: the fisher's bottleneck is the ask economy, not the gate. Tree back
+  at baseline (`state: a8029c0ea6b8ce20`, survivors 17); the fish-as-food way
+  stays untried only as an ask-economics/plan-priority **engine** rework —
+  the last stub-side lever the dead-routing map names is measured.
