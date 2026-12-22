@@ -342,3 +342,5 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   watches the village stand — panel, list, buildings; the births legs are retired pending a GOAL
   amendment, §Rulings — and plays with rain, speed and resume), and judges whether it is what such
   a person expects (no check: the play is the check)
+- [ ] regression [M5 children are born]: check `sh checks/G4M5.sh` passed at e83ab11 but fails since b076d5f ": restore checks/G4M5.sh births legs (day rows births > 0 + feed 'have a child')". Read `git show b076d5f`, find why that change broke it and fix it without losing what that change added. (check: `sh checks/G4M5.sh`)
+- [ ] regression [M2 jobs-shift yardstick]: check `sh checks/G4M2.sh` passed at ac22007 but fails since d81cfdf "M2b: restore checks/G4M2.sh to GOAL outcome 2's plentiful/scarce comparison". Read `git show d81cfdf`, find why that change broke it and fix it without losing what that change added. (check: `sh checks/G4M2.sh`)
