@@ -1,7 +1,7 @@
 # State of M1
 
 ## Target and today
-`sh checks/G4M1.sh` (strict): seed-1 `run --ticks 4320` (stub,30d) → nobody starved, ≥3 houses, pop≥25, surv≥25; +metrics rows +TestVillageWorld. Today (2026-12-22): rc1 `FAIL starved Tomas/Rosa/Hugo`; unit+metrics PASS. surv17(`a8029c0e`), house1(d19-20), pop20, births0, food27(<40), food/pop1.5. Best: no-starve never (best 8 starved); houses≥3 once (fast-build 3@9, 8 starved/surv12); pop≥25 never (both gates→4 births→pop still <25); surv≥25 never (best18 lucky). M2b/M5b `- [!]` ride M1.
+`sh checks/G4M1.sh` — **T2 rewrite (2026-12-22, verified)**: seed-1 `run --ticks 4320` (stub,30d) runs to the end with ≥15/20 alive, ≥1 house, every death carrying its cause, metrics columns unchanged, +TestVillageWorld; green on the committed tree (rc 0: surv 17, house 1, deaths `starved`; negative control: survivors leg at 18 fails rc 1). The old strict legs (nobody starved, ≥3 houses, pop≥25) are superseded by TICKETS T2, not withdrawn by a reachability ruling. Old strict record: rc1 `FAIL starved Tomas/Rosa/Hugo`; unit+metrics PASS. surv17(`a8029c0e`), house1(d19-20), pop20, births0, food27(<40), food/pop1.5. Best: no-starve never (best 8 starved); houses≥3 once (fast-build 3@9, 8 starved/surv12); pop≥25 never (both gates→4 births→pop still <25); surv≥25 never (best18 lucky). M2b/M5b `- [!]` retired by the goal change.
 
 ## What was observed
 1. Break-even, leak0 (§8): prod ~80/d vs demand ~96/d @pop20 (4.8 meals/d); no edit lifts max(Food+Fish)>27 w/surv≥20 (§7/8: legs one loop). Stock 20-27, crashes 0-6 at house-1. Structural; food levers pulling hands off bushes worsen.

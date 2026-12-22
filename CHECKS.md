@@ -67,14 +67,16 @@ artifacts under `/tmp/opencode`, reports to `.git/openloop-evidence/G4M<m>.txt`
 All 8 are **red on the pre-goal-4 tree** and gate their milestones; each
 asserts GOAL/ACCEPTANCE reference values, never this program's own output:
 M1 the per-day population/births/deaths/stock/buildings/jobs columns + sim
-`TestVillageWorld` + no starvation / ≥3 houses / pop ≥25 in the 30-day
-run (ruled 2026-12-21: the no-starvation / ≥3-houses / pop-≥25 legs are
-arithmetically unreachable within GOAL's pinned constants — PLAN §Rulings;
-the same-day rewrite of `checks/G4M1.sh` to a ratchet substance was REJECTED
-as weakening — LESSONS precedent — so the script stays strict and red as the
-recorded outcome-1 gap, becomes a gate bullet only after a GOAL amendment,
-and M1 closes on the ratchet run check recorded in the (M1) bullet below,
-which also repaired the house-completion chain the ledger rework regressed);
+`TestVillageWorld` + T2 outcome 1 (2026-12-22 goal change supersedes GOAL
+outcome 1's numbers; GOAL.md itself is never edited): the seed-1 4320 run
+runs to the end, ≥15 of 20 villagers alive, ≥1 house built, every reported
+death carries its cause, the metrics columns unchanged (the old
+no-starvation / ≥3-houses / pop-≥25 legs are superseded by the ticket — not
+withdrawn by a reachability ruling, PLAN §Rulings; the 2026-12-21 ruling that
+kept the script strict is moot). `checks/G4M1.sh` is the T2 rewrite, green on
+the committed tree (survivors 17 ≥ 15, house 1 ≥ 1, deaths carry `starved`;
+negative control: the survivors leg tightened to 18 fails rc 1, and a
+death with an empty cause fails the cause filter);
 M2 every job held on some day + GOAL outcome 2's plentiful/scarce comparison
 (a `food/pop > 5` day exists and fisher+farmer's share is lower there than on
 the <2-days-of-food days — restored 2026-12-22 in M2b; the 2026-12-21
@@ -116,8 +118,9 @@ gates (`TestVillageWorld`/`TestJobsByNeed` in sim; `TestBadProposals`/
 as GOAL-3 M8 did for 0.2.0→0.3.0), the release steps are reproduced locally
 (GOOS=linux build prints 0.4.0, no tag pushed), replay stays exact on the
 serve save (tampered exits 1, the save rides `buildings`/`job`, map 64×64)
-and README covers the village. G4M1 stays strict and red as the recorded
-outcome-1 gap (PLAN §Rulings).
+and README covers the village. G4M1 was rewritten to T2 outcome 1
+(2026-12-22) and is green on the committed tree (PLAN §Rulings); its red
+record was the retired attempt's, not open work.
 
 - **M1 yardstick script** (M1): `sh checks/M1.sh` (exit 0 = pass. Vendored `web/vendor/pixi.min.js` + MIT LICENSE, no `package.json`, no `getContext`/CDN URL in the hand-written `web/index.html`/`web/app.js`, `PIXI.Application/Graphics/Text/Container` in `app.js`; `serve --seed 1 --villagers 10` prints `seed 1` + the open line, `/api/state` carries 10 named villagers (the 2026-12-21 M1a alignment: the stock world is 20 per GOAL-4, so this goal-2 yardstick pins the 10-villager world it measured explicitly); headless-Chrome census counts the merged atlas palette at the night blend (paused near tick 0: grass/tree/water-bank pixels, ±3 of atlas ⊕ 0x101947@.56 — re-recorded 2026-12-21 after PR #5 replaced flat tile colours; `--enable-unsafe-swiftshader --virtual-time-budget` for the WebGL atlas draw) — a colour count alone cannot see the map; SIGTERM closes the port)
 - **M2 yardstick script** (M2): `sh checks/M2.sh` (exit 0 = pass — M2 closed, green on this tree 2026-12-19. `viewport` meta; playwright-core at 390×844: no horizontal scroll, every **visible** button ≥44 CSS px (the closed inspector hides buttons — PR #5), map fills the width, header controls above the map (sel/feed moved into the inspector tabs), camera-mapped touch tap selects a villager and an empty visible point clears; at 1280×800 map-left/village-rail-right (#village-shell). Re-recorded 2026-12-21 for the merged spectator layout. Seen to fail on the pre-M2 tree: `tap on Mira did not select it (sel: "")` — the full-viewport canvas put the tap math off-tile. ci.yml re-runs it wherever the playwright machinery exists)
@@ -189,10 +192,14 @@ Weak-check note 7 (2026-12-22, lead review): the strict **G4M1** legs (nobody st
 pop ≥25), the **M2 jobs-shift yardstick** run-level `food/pop > 5` leg and the **M5 children are born**
 run-level `births > 0` / `have a child` legs are superseded by TICKETS T2 (urgent goal change): the
 village-survives bar is ≥15/20 alive + ≥1 house + run-completes + deaths-with-cause, and the need-mix
-and births proofs move to prepared-village tests. The bullets describe the pre-T2 scripts until the
-(T2) rewrite items land; do not restore the strict legs — the goal no longer demands them (PLAN
-§Rulings). The measured 17 survivors / 1 house / deaths-with-cause on the committed tree satisfy the
-new bar; the strict script's red is the retired attempt's record, not open work.
+and births proofs move to prepared-village tests. Do not restore the strict legs — the goal no longer
+demands them (PLAN §Rulings). The measured 17 survivors / 1 house / deaths-with-cause on the committed
+tree satisfy the new bar; the strict script's red is the retired attempt's record, not open work.
+Update 2026-12-22 ((T2) G4M1 rewrite): `checks/G4M1.sh` now asserts T2 outcome 1 (run completes,
+survivors ≥15, houses ≥1, every death carries a cause, metrics columns unchanged, `TestVillageWorld`)
+and is green on the committed tree (`sh checks/G4M1.sh` rc 0: survivors 17, house 1, deaths `starved`;
+negative control — the survivors leg at 18 fails rc 1, an empty-cause death fails the cause filter);
+the M2/M5 bullets still describe their pre-T2 scripts until the G4M2/G4M5 rewrite lands.
 - **Panel controls stay put** (fix, dev-box headless Chrome): `go test ./cmd/openemergence -run TestFixPanelControlsStayPut -count=1 -v | grep -q '^--- PASS'` (exit 0 = pass — green on this tree 2026-12-20. Reference: the item's measured drift fresh page Pause x=1102 -> after Save x=873 (229 px); the test drives the real page in headless Chrome and asserts Pause x moves ≤1 px after Save and after a long feed line, and that both lines wrap without horizontal overflow. Seen to fail on the old tree: `Pause button jumped after Save: x 1102 -> 878 (-224 px)` and `Pause button jumped after a long feed line`; skips on CI runners without headless Chrome)
 - **M2a plan priority + no-pileup unit gate** (M2a, checks/M5.sh regression): `go test ./internal/llm -run TestDecisionPriorityOverPlans -count=1 -v | grep -q '^--- PASS' && go test ./cmd/openemergence -run TestNoPileupOfPlanAsks -count=1 -v | grep -q '^--- PASS'` (exit 0 = pass — green on this tree 2026-12-20. Reference: GOAL outcome 5's slow 3 s single-threaded fake server in checks/M5.sh — a queued plan ask must not take a free slot before a waiting decision (`TestDecisionPriorityOverPlans`: 6 held plan asks fill both slots, then a decision; after freeing one slot the next request the server sees must be the decision), and the 06:00 re-plan must not re-ask a villager whose plan ask is still in flight (`TestNoPileupOfPlanAsks`: 10 spawn plan asks held, tick past 06:00, still 10 calls). Seen to fail before the fix: `a queued plan ask took the free slot before the decision: next request was "plan"` and `villagers were asked again while their plan ask was in flight: got 19 plan asks, want 10`)
 - **M4b-1 finished model plan unit gate** (M4b-1): `go test ./internal/sim -run TestFinishedPlanAsksModel -count=1 -v | grep -q '^--- PASS'` (exit 0 = pass — M4b-1 green on this tree 2026-12-20. A scripted model-backed Planner gives Mira a 3-step instant `eat` plan and a model `move_to` walk; after the finished plan the engine must ask the model again at the walk's arrival and the feed marks that act `model`, not `routine`. Seen to fail on the old tree (d7dc480 worktree, same test): `routine rules filled the day after the model plan finished: {Tick:9 ... Action:sleep Source:routine}`, `the model must be asked again after the plan finished: 1 decisions`; green on HEAD `--- PASS: TestFinishedPlanAsksModel`)
