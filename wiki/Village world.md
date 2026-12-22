@@ -748,3 +748,36 @@ independent of the food ledger, so no food lever alone reaches pop ≥25.
   constants above goal-1's — which deviates from GOAL's "berries and crops
   work as in goal 1" and needs the lead's item-vs-check judgment (HINTS E2
   escalation), not a session's stub edit.
+
+## M1's village-lake geography, measured net-negative in isolation (2026-12-22, tenth session)
+
+The item names "world geography" as a rework lever; this session tested the
+geography half alone (tree e55f5af, baseline `verify: OK`).
+
+- **verified** (our build, throwaway `generateVillageLake` in terrain.go — a
+  12-20 tile lake seeded 5-8 tiles from the field centre, grown after the
+  rocks so the landscape/rock rng never moves, reverted): the village shore is
+  real and short (the nearest fishable grass falls from 18 tiles to ~5), but
+  with no fisher routing the lake is **net-negative on seed 1** — it broke
+  `TestTerrainLakes` (seed 6 reads 5 water patches vs GOAL's 2-4 lakes), the
+  day-20 house-chain floor `TestHouseFinishesByDay20InStockRun` (no house by
+  day 20 — the lake tiles and the shifted bush/spawn draws pull the errand
+  hands off the chain), the M5 rain margin `TestM5RainHarvestsMoreThanDry`
+  (rain 49 = dry 49), and it **worsened** the M1 run (TDD
+  `TestM1VillageSustainsInStockRun`: 4 starved, 1 house, 15 survivors vs the
+  17 baseline). Geography without routing is worse than no geography: the lake
+  disrupts the forage/errand dynamics it is meant to feed.
+- **verified** (our build): the TDD target `internal/llm/m1_sustain_test.go`
+  (`NewWorld(1)` + stub, 4320 ticks, assert nobody starved / ≥3 houses /
+  survivors ≥25) is red on the committed tree for the real reason (3 starved,
+  1 house, 17 survivors) — the run-level gate `checks/G4M1.sh` asserts.
+- **theory** (derivation, not a measurement): the geography lever only closes
+  the loop bundled with the fisher-routing rework the item names with it —
+  shore-camp fishers that walk the ~5-tile shore, eat their catch below the
+  meal line and bank the surplus at the (short-walk) storehouse, opening the
+  Food+Fish ≥ 2×pop birth gate and the sustain line from the banked side. The
+  routing rework must also restore the two floors the lake broke (the day-20
+  house chain and the M5 rain margin) — HINTS: a lever that breaks the day-20
+  house golden is dead unless the rework lifts the chain back over it. This is
+  the whole-economy rework the M1 item asks for; it exceeds one session's
+  budget (the ninth session's judgment re-confirmed from the geography side).
