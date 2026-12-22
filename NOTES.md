@@ -131,3 +131,4 @@
   G4M1 stays red (3 starved, house 1, pop 20, births 0). MILESTONE-MET untouched; the
   exit is the lead's item-vs-check judgment (HINTS E2 escalation), wiki [[Village world]]
   §seventh session records the probes.
+- [continue] "M1e The village sustains itself — lift the food ledger and the meeting": Strict review of M1e — checking diff, status, and untracked files for cheating or damage.
