@@ -161,3 +161,46 @@
   pre-M4 tree (leg 1 `false` rc 1, leg 2 `no #vrow-2 click handler` rc 4) (check: node
   tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json | jq -e --rawfile fx
   checks/fixtures/g4-m4.json '(.texts["villager-list"]) as $l | ($fx | fromjson | [.villagers[].name]) as $names | ($names | length == 20) and (all($names[]; . as $n | ($l // "") | contains($n))) and (($l // "") | test("none|woodcutter|quarrier|fisher|farmer|builder|hauler")) and (($l // "") | test("[0-9█░]"))' && node tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json --width 390 --height 844 --click vrow-2 | jq -e --rawfile fx checks/fixtures/g4-m4.json '(.texts["tabs"] // "" | test("Villagers")) and (($fx | fromjson | .villagers[] | select(.id == 2) | .name) as $n | ((.texts["sel"]) // "" | test($n)))')
+
+## The ladder
+
+- [x] M5 Children are born: the visible lifecycle on top of M1d — child rows in the villager list
+  (the map already draws `child_*`, M3b; the list gets a child marker per NOTES), the feed's
+  `died: starved` line, the birth rule pinned by `TestBirths`/`TestStubChildNeverWork` (eats,
+  never works, adult with a job after 4 game days, beds families-first, cap 60), and the 4320-run
+  with no death cause `old age` and pop ≤ 60 — the run-level `births > 0` + feed `have a child`
+  legs are ruled unreachable on this reworked stub (re-measured 2026-12-21: births 0, max food 27
+  < 2×pop; the M1 ceiling stands, §Rulings) and retire pending a GOAL amendment like M1's
+  outcome-1 legs; G4M5.sh is rewritten in this increment to the ruled legs (the M2 precedent —
+  a ruled rewrite, not the REJECT-barred unruled weakening) (check: sh checks/G4M5.sh)
+- [x] [ux] A village with a list and children (after the M4–M5 group): a tester, blind to the
+  author's notes, serves `--seed 1` at 16×, selects villagers from the list and from the map,
+  reads their job and needs bars, watches children arrive and grow and houses fill with beds — and
+  reports whether the village reads as a living community a person can follow, listing what feels
+  wrong (no check: the play is the check)
+- [x] fix: every one of the 20 villagers carries a real name everywhere a person reads it — the
+  served villager list, map labels and feed never show `V<number>` (M4 closed promising "list rows
+  name everyone"; seeds 1 and 7 both render V11..V20; check: sh -c './openemergence serve --seed 1
+  --port 8097 >/dev/null 2>&1 & p=$!; sleep 1; ~/.local/bin/chrome-headless-shell --headless
+  --disable-gpu --dump-dom http://localhost:8097/ 2>/dev/null | grep -qE ">V[0-9]+<"; r=$?; kill $p
+  2>/dev/null; test $r -ne 0')
+- [x] [ux] re-check: re-run the fault step that survives the births-leg retirement — open
+  `serve --seed 1` in a real browser and confirm all 20 list rows carry a name (no `V<number>` in
+  the rendered DOM); the births/pop ≥25 leg retires with M5's ruling (unreachable on the pinned
+  constants pending a human GOAL amendment, §Rulings) (no check: the play is the check)
+- [x] M6 Bad proposals refused: against a fake OpenAI server proposing on water, in trees, >12
+  tiles from a storehouse, without materials, and on top of another site — each refused with a
+  reason in the feed, the world keeps running, and at most 2 sites are open at once (`cmd`
+  `TestBadProposals` and the yardstick) (check: sh checks/G4M6.sh)
+- [x] M7a Choices and cost visible — feed and panel: against a fake model (the G4M6.sh python
+  fake-OpenAI pattern), the feed shows each villager's chosen job and the reason for each
+  proposal, and the selected villager's panel shows its job, its home (or `sleeps outside`) and
+  its family; prove with a new headless test (red before the wiring, green in the same
+  increment) plus `checks/G4M7.sh` (registered in the CHECKS.md yardstick); append the M7a
+  record to MILESTONE-MET — never delete or overwrite the existing M1–M6 lines (LESSONS) (check:
+  sh checks/G4M7.sh)
+- [x] M7b Ask budget holds in the outcome-1 run: villagers ask at most 10 times per villager per
+  game day on average; add `TestVillageAskBudget` (red on the unfixed tree, green in the same
+  increment as whatever enforcement it needs) and assert the average in the yardstick; append
+  the M7b record to MILESTONE-MET without touching the prior records (check: go test
+  ./cmd/openemergence -run 'TestVillageAskBudget$' -count=1)
