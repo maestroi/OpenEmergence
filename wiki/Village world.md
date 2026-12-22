@@ -1073,3 +1073,12 @@ un-gated engine.go:438), `OE_SURPLUS_K` (surplus line multiplier, engine.go:381)
   5 landed legs PASS + designed `FAIL: no day with food/pop > 5 … max food/pop 1.5`
   rc 1; `./verify.sh` rc 0 (`verify: OK`). The re-assigned item's named defect does
   not exist — premise false; no product change, check-weakening rewrite still barred.
+- **verified** (2026-12-22 M5b session, commands run): the M5b restoration is the
+  tree's latest commit on `checks/G4M5.sh` (b076d5f, intact — leg 4 demands a day
+  row `births > 0` + the feed `have a child`; CHECKS.md M5 bullet updated);
+  `sh checks/G4M5.sh` → three landed legs PASS + the designed `FAIL: no day row
+  carries births > 0 … max births/day 0` rc 1; `./verify.sh` rc 0. The named defect
+  (the script still retiring the legs) does not exist — premise false; the check's
+  red is M1's red by design (cause-removal: both gates forced open → births 4; the
+  score gate survives food-gate removal — HINTS §M5b(1)). The lead should block M5b
+  behind M1 (same item-vs-check judgment as M2b, blocked e83ab11).
