@@ -92,6 +92,39 @@ func siteNeedFillsHold(v sim.VillagerView) bool {
 // storehouse's fish once the food is gone) — the buffer is food+fish.
 const stockFoodAt = 12
 
+// errandTarget is the material stock the chop/quarry errands work toward,
+// decoupled from the open site (M1e, GOAL outcome 1): the house chain's cost
+// — the engine proposes the house first (houses < 1) and again while houses
+// < 3, and the plots' 4 wood ride the same top-up — lifted to the storehouse's
+// cost when the engine's next phase is the storehouse (the capacity phase,
+// GOAL L36). A zero-material farm_plot BuildKind must not starve the house's
+// stone errand: the target keys to the next site's materials, not the current
+// site's kind (NOTES 2026-12-22, the fourth measured variant — the errand's
+// gate keyed to BuildKind, which stayed farm_plot while the plot site stood,
+// so the house's 4-stone errand never ran and no house completed).
+func errandTarget(v sim.VillagerView) (wood, stone int) {
+	if v.BuildKind == "storehouse" {
+		return woodNeed("storehouse"), stoneNeed("storehouse")
+	}
+	return woodNeed("house"), stoneNeed("house")
+}
+
+// errandWood/errandStone are errandTarget's two costs (the plan ladder's
+// errand cases read one at a time).
+func errandWood(v sim.VillagerView) int  { w, _ := errandTarget(v); return w }
+func errandStone(v sim.VillagerView) int { _, s := errandTarget(v); return s }
+
+// siteIdleForErrand reports whether the open site's materials are all
+// delivered (the build phase) or no site is open — the window the proactive
+// stockpile runs in: the errands stock for the NEXT site's materials while
+// the current site is raised (M1e: "run proactive chop/quarry stockpiling
+// ahead of site needs" — the site-gating is the stub's choice, not GOAL's).
+// A site that still wants materials stands down: the site-need errands own
+// those hands.
+func siteIdleForErrand(v sim.VillagerView) bool {
+	return v.OpenSites == 0 || (v.SiteNeedWood == 0 && v.SiteNeedStone == 0)
+}
+
 func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	hungry := v.Hunger >= 70
 	// Goal-4 M1d (GOAL "Families and births"): a child eats and sleeps, never
@@ -282,30 +315,35 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 			Reason: "the family sleeps outside",
 		}
 	}
-	// M1c/M1e: cut and quarry for the village's material needs — the view's
-	// own BuildKind (the engine's phase order: house, then farm plots, then
-	// a storehouse) sets the target, not an open site's needs alone. The
-	// site-gated chop/quarry ("chop only when a site needs wood; quarry only
-	// to stone < 4") was this engine's stub choice, not GOAL's: proactive
-	// stockpiling ahead of site needs is the withdrawn ceiling's missed
-	// lever (PLAN M1e). The gates stand: the food panic comes first (a fed
-	// hand only, the village eats before it builds) and only a village with
-	// hands to spare stocks (Villagers >= 15).
+	// M1c/M1e: cut and quarry for the village's material needs — the errands
+	// stock toward errandTarget (the house chain's cost), decoupled from the
+	// open site: a zero-material farm_plot site must not starve the house's
+	// stone errand (M1e). The site-gated chop/quarry ("chop only when a site
+	// needs wood; quarry only to stone < 4") was this engine's stub choice,
+	// not GOAL's: proactive stockpiling ahead of site needs is the withdrawn
+	// ceiling's missed lever (PLAN M1e) — the errand runs while no site is
+	// open AND while the open site's materials are delivered (siteIdleForErrand,
+	// the build phase), standing down only while the site still wants materials
+	// (the site-need branches own those hands). The gates stand: the food panic
+	// comes first (a fed hand only, the village eats before it builds) and only
+	// a village with hands to spare stocks (Villagers >= 15).
 	room := v.Carry+v.CarryWood+v.CarryStone+v.CarryFish+1 <= sim.CarryCap
 	// The proactive branch stocks only on a food buffer (the errands' own
 	// rule, GOAL: the village eats before it builds): chopping for the
 	// second house in a food-bound village pulled hands off the bushes and
 	// starved the run (measured: survivors 16→14).
 	stockOK := v.VillageFood+v.VillageFish >= stockFoodAt
+	siteIdle := siteIdleForErrand(v) && (v.BuildKind != "" || v.OpenSites > 0)
+	tWood, tStone := errandTarget(v)
 	if !v.OnField && v.Energy >= 20 && room && v.Hunger < 70 {
-		if v.AdjacentRock && (v.SiteNeedStone > 0 || (stockOK && v.OpenSites == 0 && v.Villagers >= 15 && v.BuildKind != "" && v.VillageStone < stoneNeed(v.BuildKind))) {
+		if v.AdjacentRock && (v.SiteNeedStone > 0 || (stockOK && siteIdle && v.Villagers >= 15 && v.VillageStone < tStone)) {
 			// M2 (GOAL "Jobs"/outcome 2): the errand's own stone work names
 			// the quarrier — the job rides the tick the hand already spends
 			// on the rock (zero-delta naming; work-creating naming on the
 			// break-even village shuffles its 16th survivor).
 			return sim.Decision{Action: "quarry", Reason: "the village needs stone", Job: "quarrier"}
 		}
-		if v.AdjacentTree && ((v.OpenSites > 0 && v.SiteNeedWood > 0) || (stockOK && v.OpenSites == 0 && v.Villagers >= 15 && v.BuildKind != "" && v.VillageWood < woodNeed(v.BuildKind))) {
+		if v.AdjacentTree && ((v.OpenSites > 0 && v.SiteNeedWood > 0) || (stockOK && siteIdle && v.Villagers >= 15 && v.VillageWood < tWood)) {
 			return sim.Decision{Action: "chop", Reason: "the village needs wood"}
 		}
 	}

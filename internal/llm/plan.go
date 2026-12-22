@@ -181,6 +181,67 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		}, "raise the site"
 	case v.OpenSites > 0 && v.SiteAdjacent && ((v.SiteNeedWood > 0 && v.CarryWood > 0) || (v.SiteNeedStone > 0 && v.CarryStone > 0)):
 		return []sim.PlanStep{{Action: "deliver", Why: "delivering materials to the site"}}, "deliver to the site"
+	// M1e (GOAL outcome 1): the village's material errands — the stock the
+	// errands work toward is errandTarget (the house chain's cost), decoupled
+	// from the open site: a zero-material farm_plot site must not starve the
+	// house's stone errand (NOTES 2026-12-22, the fourth measured variant —
+	// the errand's gate keyed to BuildKind, which stayed farm_plot while the
+	// plot site stood, so the house's 4-stone errand never ran). The errand
+	// also runs AHEAD of site needs (siteIdleForErrand): while the open
+	// site's materials are delivered — the build phase — the hands stock for
+	// the NEXT site, and only a site that still wants materials stands the
+	// errand down (the site-need errands below own those hands). Stocking
+	// waits out the food panic — the first game days, when every hand picks
+	// berries (the village eats before it builds, GOAL: self-preservation;
+	// the M1e measurement: the errands run on a food buffer (food+fish ≥ 12)
+	// and the hunger line — ungated, the late-run errands pulled foragers off
+	// the bushes and the run fell 16→15 survivors) — and then a fed villager
+	// walks to the rocks, quarries a trip's worth and carries the stone to
+	// the storehouse. Only a village with hands to spare stocks at all: the
+	// errand pulls a forager away, so a small village (M4's 10) keeps every
+	// hand picking and eats first, while the stock world (20) and larger can
+	// spare one. The six steps are the whole round trip (walk, three quarry
+	// ticks — the work banks per rock tile across visits, QuarryWork ticks a
+	// stone — walk home, deposit): the measured shape that finishes the house
+	// inside the 20-game-day M1c leg. The hand stays within ten tiles of a
+	// berry bush: the errand's quarry ticks and walks outrun a hand far from
+	// food — on the scaled map an errand hand quarried hunger 47→95, then
+	// could not cross the sixteen tiles to the nearest bush before its energy
+	// ran out (measured: Mira starved day 8, 24/25 survivors; the ≤10 gate
+	// keeps her out and the stock world's errands keep flowing).
+	case siteIdleForErrand(v) && (v.BuildKind != "" || v.OpenSites > 0) && v.Day >= 3 && v.Villagers >= 15 && v.VillageFood+v.VillageFish >= stockFoodAt && v.Hunger < 70 && v.Carry == 0 && v.SleepingOutside > 0 && v.VillageStone < errandStone(v) && v.NearestRockX >= 0 && v.CarryStone == 0 && v.CarryWood == 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap && v.NearestBushX >= 0 && manhattan(v.X, v.Y, v.NearestBushX, v.NearestBushY) <= 10:
+		// M1e: the errand STAYS on its rock tile — the walk-home-between-
+		// visits errand re-targeted NearestRock from the storehouse each
+		// replan and spread the tile's banked work across tiles (measured:
+		// 154 quarry events gave 7 stones, 22 ticks a stone against the
+		// 6-tick rule), so the house's 4 stone took six days. Five quarry
+		// ticks a plan (the work persists across visits — two plans give the
+		// stone); the deposit case carries it home once a tile gives one.
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.NearestRockX, v.NearestRockY), Why: "stocking stone for the village"},
+			{Action: "quarry", Why: "stocking stone for the village"},
+			{Action: "quarry", Why: "stocking stone for the village"},
+			{Action: "quarry", Why: "stocking stone for the village"},
+			{Action: "quarry", Why: "stocking stone for the village"},
+			{Action: "quarry", Why: "stocking stone for the village"},
+		}, "stock the storehouse"
+	// M1 economy rework (GOAL "Buildings"): the wood errand mirrors the stone
+	// one for the village's wood need — the errandTarget's house chain stocks
+	// the whole chain's wood (the plots' 4 wood ride the same top-up; chop
+	// work banks per tree, 4 ticks the 2 wood; the same round trip gives the
+	// walk and three chop ticks).
+	case siteIdleForErrand(v) && (v.BuildKind != "" || v.OpenSites > 0) && v.Day >= 3 && v.Villagers >= 15 && v.VillageFood+v.VillageFish >= stockFoodAt && v.Hunger < 70 && v.Carry == 0 && v.SleepingOutside > 0 && v.VillageWood < errandWood(v) && v.NearestTreeX >= 0 && v.CarryStone == 0 && v.CarryWood == 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap && v.NearestBushX >= 0 && manhattan(v.X, v.Y, v.NearestBushX, v.NearestBushY) <= 10:
+		// M1e: the wood errand mirrors the stay (chop work banks per tree,
+		// 4 ticks the 2 wood; five ticks a plan, the deposit case carries
+		// the wood home).
+		return []sim.PlanStep{
+			{Action: "move_to", Target: point(v.NearestTreeX, v.NearestTreeY), Why: "stocking wood for the village"},
+			{Action: "chop", Why: "stocking wood for the village"},
+			{Action: "chop", Why: "stocking wood for the village"},
+			{Action: "chop", Why: "stocking wood for the village"},
+			{Action: "chop", Why: "stocking wood for the village"},
+			{Action: "chop", Why: "stocking wood for the village"},
+		}, "stock the storehouse"
 	// M1c: hauls only from a fed villager — a carrier who starts a walk at
 	// hunger 70+ abandons it to the first need-ask past 90, so the plan's
 	// own hunger rule eats first and the well-fed haul (GOAL: self-preservation
@@ -217,51 +278,6 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 		return []sim.PlanStep{
 			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "stocking the storehouse"},
 			{Action: "deposit", Why: "stocking the storehouse"},
-		}, "stock the storehouse"
-	// M1 economy rework (GOAL "Buildings"): the village is short of stone for
-	// its first house. Stocking waits out the food panic — the first game days,
-	// when every hand picks berries (the village eats before it builds, GOAL:
-	// self-preservation; the M1e measurement: the errands run on a food buffer
-	// (food+fish ≥ 12) and the hunger line — ungated, the late-run errands
-	// pulled foragers off the bushes and the run fell 16→15 survivors) — and
-	// then a fed villager walks to the rocks, quarries a trip's worth and
-	// carries the stone to the storehouse. Only a village with hands to spare
-	// stocks at all: the errand pulls a forager away, so a small village (M4's
-	// 10) keeps every hand picking and eats first, while the stock world (20)
-	// and larger can spare one. The site's own needs take over once one is
-	// open. The six steps are
-	// the whole round trip (walk, three quarry ticks — the work banks per rock
-	// tile across visits, QuarryWork ticks a stone — walk home, deposit): the
-	// measured shape that finishes the house inside the 20-game-day M1c leg
-	// (the nine-step cdc9ee5 truncation and the four-step variant both
-	// measured worse here). The hand stays within ten tiles of a berry bush:
-	// the errand's quarry ticks and walks outrun a hand far from food — on the
-	// scaled map an errand hand quarried hunger 47→95, then could not cross
-	// the sixteen tiles to the nearest bush before its energy ran out (measured:
-	// Mira starved day 8, 24/25 survivors; the ≤10 gate keeps her out and the
-	// stock world's errands keep flowing — house ≤19 and survivors 16 at both
-	// 2880 and 4320 ticks).
-	case v.OpenSites == 0 && v.Day >= 3 && v.Villagers >= 15 && v.VillageFood+v.VillageFish >= stockFoodAt && v.Hunger < 70 && v.Carry == 0 && v.SleepingOutside > 0 && v.BuildKind != "" && v.VillageStone < stoneNeed(v.BuildKind) && v.NearestRockX >= 0 && v.CarryStone == 0 && v.CarryWood == 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap && v.NearestBushX >= 0 && manhattan(v.X, v.Y, v.NearestBushX, v.NearestBushY) <= 10:
-		return []sim.PlanStep{
-			{Action: "move_to", Target: point(v.NearestRockX, v.NearestRockY), Why: "stocking stone for the village"},
-			{Action: "quarry", Why: "stocking stone for the village"},
-			{Action: "quarry", Why: "stocking stone for the village"},
-			{Action: "quarry", Why: "stocking stone for the village"},
-			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "stocking stone for the village"},
-			{Action: "deposit", Why: "stocking stone for the village"},
-		}, "stock the storehouse"
-	// M1 economy rework (GOAL "Buildings"): the wood errand mirrors the stone
-	// one for the village's wood need — the stock's 10 wood covers the first
-	// house, so this stocks the second (chop work banks per tree, 4 ticks the
-	// 2 wood; the same round trip gives the walk and three chop ticks).
-	case v.OpenSites == 0 && v.Day >= 3 && v.Villagers >= 15 && v.VillageFood+v.VillageFish >= stockFoodAt && v.Hunger < 70 && v.Carry == 0 && v.SleepingOutside > 0 && v.BuildKind != "" && v.VillageWood < woodNeed(v.BuildKind) && v.NearestTreeX >= 0 && v.CarryStone == 0 && v.CarryWood == 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap && v.NearestBushX >= 0 && manhattan(v.X, v.Y, v.NearestBushX, v.NearestBushY) <= 10:
-		return []sim.PlanStep{
-			{Action: "move_to", Target: point(v.NearestTreeX, v.NearestTreeY), Why: "stocking wood for the village"},
-			{Action: "chop", Why: "stocking wood for the village"},
-			{Action: "chop", Why: "stocking wood for the village"},
-			{Action: "chop", Why: "stocking wood for the village"},
-			{Action: "move_to", Target: point(v.NearestStorehouseX, v.NearestStorehouseY), Why: "stocking wood for the village"},
-			{Action: "deposit", Why: "stocking wood for the village"},
 		}, "stock the storehouse"
 	case v.OpenSites > 0 && v.SiteNeedStone > 0 && v.CarryStone < v.SiteNeedStone && v.NearestRockX >= 0 && v.Carry+v.CarryWood+v.CarryStone+v.CarryFish < sim.CarryCap:
 		return []sim.PlanStep{
