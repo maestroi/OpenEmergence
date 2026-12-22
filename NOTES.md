@@ -61,3 +61,4 @@
   gather contention waste) vs ~93/day demand at pop 18-20; pop 25 needs 116/day — fish scaled +
   3 plots, both measured dead/no-op at the stub. G4M1 stays red (3 starved, house 1, pop 20);
   MILESTONE-MET untouched. verify: OK (rc=0).
+- [continue] "M1e The village sustains itself — rework the `internal/llm` stub's material-errand": Strict review of the M1e diff — checking for cheats, damage, or unrelated changes, starting with stat and status.Acceptable — no `REJECT` written.
