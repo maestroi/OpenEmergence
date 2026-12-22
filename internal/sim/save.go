@@ -108,14 +108,19 @@ type SaveVillager struct {
 	// goal-4 M1b (GOAL "Resources"): the carry of any kind — wood, stone and
 	// fish (fish are food items) — and the fish ticks banked toward the next
 	// fish.
-	CarryWood  int      `json:"carryWood,omitempty"`
-	CarryStone int      `json:"carryStone,omitempty"`
-	CarryFish  int      `json:"carryFish,omitempty"`
-	FishWork   int      `json:"fishWork,omitempty"`
-	Action     string   `json:"action"`
-	Dead       bool     `json:"dead"`
-	Sleeping   bool     `json:"sleeping"`
-	Path       [][2]int `json:"path"`
+	CarryWood  int `json:"carryWood,omitempty"`
+	CarryStone int `json:"carryStone,omitempty"`
+	CarryFish  int `json:"carryFish,omitempty"`
+	FishWork   int `json:"fishWork,omitempty"`
+	// M1e: the multi-tick work the villager is mid-way through ("" when none)
+	// and its target tile — the save holds the whole world state, so a resumed
+	// villager keeps working at its work.
+	WorkKind string   `json:"workKind,omitempty"`
+	WorkTile int      `json:"workTile,omitempty"`
+	Action   string   `json:"action"`
+	Dead     bool     `json:"dead"`
+	Sleeping bool     `json:"sleeping"`
+	Path     [][2]int `json:"path"`
 	// GatherIntent is M5's walk-fulfilled model gather: the save holds the
 	// whole world state, so a resumed walker keeps finishing its gather.
 	GatherIntent bool `json:"gatherIntent,omitempty"`
@@ -219,7 +224,8 @@ func (w *World) Snapshot() SaveDoc {
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health, Carry: v.Carry,
 			CarryWood: v.CarryWood, CarryStone: v.CarryStone, CarryFish: v.CarryFish,
 			FishWork: v.fishWork,
-			Action:   v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
+			WorkKind: v.workKind, WorkTile: v.workTile,
+			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
 			IsChild:      v.IsChild,
 			BornTick:     v.bornTick,
@@ -388,7 +394,8 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			Hunger: sv.Hunger, Energy: sv.Energy, Health: sv.Health, Carry: sv.Carry,
 			CarryWood: sv.CarryWood, CarryStone: sv.CarryStone, CarryFish: sv.CarryFish,
 			fishWork: sv.FishWork,
-			Action:   sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
+			workKind: sv.WorkKind, workTile: sv.WorkTile,
+			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,

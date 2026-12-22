@@ -316,6 +316,23 @@ func (w *World) Tick() []Event {
 	// wakes the sleepers whatever happened before. A walker finishes its
 	// walk first (the M1a rhythm: the action ends, then the rest); a nap
 	// ends at the next scheduled event, like M1a's energy-crossing sleep.
+	// M1e (GOAL "Fish"/"Resources"/"Buildings", the ask-economy rework): the
+	// village's stock above the subsistence line — GOAL's own birth number,
+	// "the storehouse holds at least 2 food per villager" — is what makes
+	// multi-tick work sustainable, and only in a village with hands to spare
+	// (the errand gate's 15: the stock world and larger; a small mechanics
+	// world keeps every hand on the forage and the meetings). Below the line,
+	// work yields to the forage that feeds the village (the ledger's break-even
+	// trap: a fisher pulled off the bushes loses more berries than his shore
+	// commute banks — measured on seed 1); above it, the work the ask budget
+	// starts carries tick by tick.
+	alive := 0
+	for i := range w.villagers {
+		if !w.villagers[i].Dead {
+			alive++
+		}
+	}
+	villageSurplus := alive >= 15 && w.village.Food+w.village.Fish > 2*alive
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		if v.Dead {
@@ -363,6 +380,17 @@ func (w *World) Tick() []Event {
 		}
 		if !v.Sleeping && len(v.path) == 0 && (night || v.Energy < EnergyRoutineAt) {
 			events = append(events, w.routineAction(i, Decision{Action: "sleep", Reason: "night or energy below 15"})...)
+		}
+		// M1e (GOAL counts work in ticks): a villager mid-way through multi-tick
+		// work (fish 6, chop 4, quarry 6, build 1 work a tick) that no ask owned
+		// this tick carries the work one more tick — the ask economy (at most 10
+		// asks a villager a day, GOAL outcome 5) starts the work, the ticks carry
+		// it, routine like eating and sleeping. Only above the village's
+		// subsistence line (villageSurplus) does work outrank the forage; it ends
+		// when the villager moves, sleeps, its hunger passes the routine meal
+		// line (70 — the line the role routing works under), or the target is gone.
+		if villageSurplus && !v.Sleeping && v.workKind != "" && len(v.path) == 0 && v.Hunger <= HungerRoutineAt {
+			events = append(events, w.sustainWork(i)...)
 		}
 	}
 	// M1b-2 (GOAL L28): a villager that wakes after 06:00 — a day nap ended by
@@ -646,6 +674,28 @@ func (w *World) routineAction(i int, d Decision) []Event {
 	return []Event{ev}
 }
 
+// sustainWork advances one work tick for a villager still at its work (M1e,
+// GOAL "Fish"/"Resources"/"Buildings": work is counted in ticks — 6 fish ticks
+// give 1 fish, 4 chop ticks 2 wood, 6 quarry ticks 1 stone, build adds 1 work a
+// tick). The ask started the work; the quiet ticks carry it, marked routine.
+// A refusal means the target is gone (tree felled, rock spent, site done): the
+// work state clears and the next event asks again.
+func (w *World) sustainWork(i int) []Event {
+	v := &w.villagers[i]
+	kind := v.workKind
+	w.finishKind = ""
+	evs := w.routineAction(i, Decision{Action: kind, Reason: "the work continues"})
+	if len(evs) == 0 {
+		v.workKind, v.workTile = "", -1
+		return nil
+	}
+	if w.finishKind != "" { // a build completed on this tick (GOAL "Buildings")
+		evs[len(evs)-1].Reason = w.finishKind + " finished"
+		w.finishKind = ""
+	}
+	return evs
+}
+
 // pushFeed appends one feed event and trims the feed to its last 50 (the
 // same trim applyDecision gives recorded decisions).
 func (w *World) pushFeed(ev Event) {
@@ -887,10 +937,12 @@ func (w *World) execute(i int, d Decision) bool {
 		w.treeWork[ti]++
 		v.Action = "chop"
 		v.Sleeping = false
+		v.workKind, v.workTile = "chop", ti // M1e: the work continues tick by tick at the tree
 		if w.treeWork[ti] >= ChopWork {
 			delete(w.treeWork, ti)
 			v.CarryWood += ChopWood
 			w.stumpAt[ti] = w.tick + StumpRegrowDays*DayTicks
+			v.workKind, v.workTile = "", -1
 		}
 		return true
 	case "quarry":
@@ -904,6 +956,7 @@ func (w *World) execute(i int, d Decision) bool {
 		w.rockWork[ri]++
 		v.Action = "quarry"
 		v.Sleeping = false
+		v.workKind, v.workTile = "quarry", ri // M1e: the work continues tick by tick at the rock tile
 		if w.rockWork[ri] >= QuarryWork {
 			delete(w.rockWork, ri)
 			v.CarryStone++
@@ -911,6 +964,7 @@ func (w *World) execute(i int, d Decision) bool {
 			if w.rockAt[ri] <= 0 {
 				delete(w.rockAt, ri) // the tile is grass again
 			}
+			v.workKind, v.workTile = "", -1
 		}
 		return true
 	case "fish":
@@ -927,9 +981,10 @@ func (w *World) execute(i int, d Decision) bool {
 		v.fishWork++
 		v.Action = "fish"
 		v.Sleeping = false
+		v.workKind, v.workTile = "fish", -1 // M1e: the work continues tick by tick at the shore
 		if v.fishWork >= need {
 			v.fishWork = 0
-			v.CarryFish++
+			v.CarryFish++ // the shore-stay fisher banks the next fish tick by tick (workKind stands)
 		}
 		return true
 	case "deposit":
@@ -1071,8 +1126,10 @@ func (w *World) execute(i int, d Decision) bool {
 		b.Work++
 		v.Action = "build"
 		v.Sleeping = false
+		v.workKind, v.workTile = "build", si // M1e: the work continues tick by tick at the site
 		if b.Work >= buildingSpecs[b.Kind].work {
 			b.Done = true
+			v.workKind, v.workTile = "", -1
 			// applyDecision carries this decision's feed line as "<kind>
 			// finished" (one event, one counted action — GOAL "Buildings").
 			w.finishKind = b.Kind
@@ -1098,6 +1155,7 @@ func (w *World) execute(i int, d Decision) bool {
 		v.path = path
 		v.Action = "move_to"
 		v.Sleeping = false
+		v.workKind, v.workTile = "", -1 // M1e: work ends when the villager walks off it
 		return true
 	default: // idle and anything unknown
 		if d.Action == "idle" && v.Sleeping {

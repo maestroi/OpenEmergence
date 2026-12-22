@@ -272,10 +272,12 @@ type Villager struct {
 	CarryWood    int
 	CarryStone   int
 	CarryFish    int
-	Home         int  // goal-4 M1c: the building index of the villager's bed, -1 when it sleeps outside
-	IsChild      bool // goal-4 M1d (GOAL "Families and births"): a child eats, never works, and becomes an adult after 4 game days
-	bornTick     int  // goal-4 M1d: the tick the child was born (0 for an adult)
-	fishWork     int  // fish ticks banked toward the next fish (per villager)
+	Home         int    // goal-4 M1c: the building index of the villager's bed, -1 when it sleeps outside
+	IsChild      bool   // goal-4 M1d (GOAL "Families and births"): a child eats, never works, and becomes an adult after 4 game days
+	bornTick     int    // goal-4 M1d: the tick the child was born (0 for an adult)
+	fishWork     int    // fish ticks banked toward the next fish (per villager)
+	workKind     string // M1e (GOAL "Fish"/"Resources"/"Buildings"): the multi-tick work this villager is mid-way through ("fish", "chop", "quarry", "build") — the work advances a tick at a time while the villager stays at it, without spending an ask per work tick
+	workTile     int    // the tile the work targets (tree/rock index, site index; -1 for fish)
 	Action       string
 	Job          string // goal-4 jobs (GOAL "Jobs"): "none" until a job is named (M2)
 	Dead         bool
@@ -563,7 +565,7 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 		j := starts[i]
 		w.villagers = append(w.villagers, Villager{
 			ID: i, Name: name, Personality: personalityFor(seed, name), X: j % MapSize, Y: j / MapSize,
-			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle", Job: "none", Home: -1,
+			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle", Job: "none", Home: -1, workTile: -1,
 		})
 	}
 	w.initRelations() // M4b: every pair starts at 0
