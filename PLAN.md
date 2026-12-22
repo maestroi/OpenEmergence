@@ -242,7 +242,7 @@ update ARCHITECTURE.md in the same increment (LESSONS).
   bootstrap errand, pantry errand, dedicated-farmer cycle, hungry-fisher
   errand, ungated sustain, bank-walk, hungry storehouse walk, day-1 errand,
   farmer residue) (check: sh checks/G4M1.sh)
-- [ ] M2b The need rule's plentiful class — GOAL outcome 2 restored: on the seed-1 4320 run a
+- [x] M2b The need rule's plentiful class — GOAL outcome 2 restored: on the seed-1 4320 run a
   day with `food/pop > 5` exists and fisher+farmer is a smaller share there than on the
   <2-days-of-food days; every job held on some day; `checks/G4M2.sh` is restored to those legs
   (rides M1e's food surplus and a second storehouse for the cap) (check: sh checks/G4M2.sh)
