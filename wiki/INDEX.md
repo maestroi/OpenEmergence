@@ -3,7 +3,7 @@
 - [[Walking skeleton]] — M1, go.mod, serve, embed, /api/state, sim, llm stub
 - [[Rules registry]] — goal-5 M2a/M3a, internal/sim/rules.go, 13 rules, World.Rule, admin/rules API, openemergence rules command
 - [[Admin login]] — goal-5 M4a/M4b, GOAL outcome 2, page lock disabled title "log in to change", --admin-password-file, POST /api/admin/login, oe_session cookie HttpOnly+SameSite=Strict, 401 without login, adminAuth gate, watching stays open, 429 wrong-password slowdown, --addr, watch-only 403
-- [[Checks yardstick]] — checks/M1–M8.sh + donegate.sh done-gate yardstick, goal-2 yardsticks, tile-pixel census, fake model servers
+- [[Checks yardstick]] — checks/M1–M8.sh + donegate.sh done-gate yardstick, goal-2 yardsticks, G6M1–G6M10 goal-6 yardsticks + sweep contract, tile-pixel census, fake model servers
 - [[Version manifest]] — VERSION, --version, embed, manifest of record
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
 - [[Serve probe]] — tools/oe-probe, OE_PROBE_URL/LOG/PID, port polling, SIGTERM kill, serve-probe job

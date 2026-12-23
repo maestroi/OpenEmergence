@@ -178,6 +178,19 @@
   a positive duration" — PLAN's M7a rung check uses `--day 6` and will fail
   at serve start; G5M7 uses `--day 4s`, verified: autosave-1-00000037.json →
   resume tick 41 ≥ 37).
+- Goal-6 yardsticks (2026-12-23, PLAN `[checks]` item): `checks/G6M1.sh`…
+  `G6M10.sh`, one per goal-6 ACCEPTANCE milestone, stub-only and headless,
+  reports to `.git/openloop-evidence/G6M<m>.txt`; G6M7 takes a leg argument
+  (`day90`/`day180`/default all), G6M9 runs `./verify.sh` + the goal-5 save
+  load, G6M10 asserts VERSION 0.6.0 with its pins re-recorded, ci.yml's
+  goal-6 gates, the local build printing it and the README's coverage.
+  **verified** (our build, 2026-12-23): all ten `sh -n` clean; G6M1-G6M8 and
+  G6M10 red on the pre-goal-6 tree for the missing features (sweep rc 2, no
+  focus line, old death lines, VERSION 0.5.0 — FAIL lines in CHECKS.md and
+  NOTES.md); G6M9 green by design (goal-5 outcomes already hold). The sweep
+  contract the yardsticks pin (startup line + per-seed lines on stderr, CSV
+  header, per-setting target defaulting to GOAL outcome 4) is recorded in
+  CHECKS.md's goal-6 section — the M1 implementer builds to it.
 - Related: [[Walking skeleton]], [[Serve probe]], [[Village world]] (the
   goal-4 M1a alignment: yardsticks that measured at 10 villagers now pass
   `--villagers 10` explicitly, ruling in NOTES.md 2026-12-21).

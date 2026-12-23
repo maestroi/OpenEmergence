@@ -332,3 +332,71 @@ values, HTTP codes, cookie attributes, prompt words or tick numbers).
 - **g5fake opt-in --require-key mode** (goal-5 fix 2/2): `python3 checks/test_g5fake_key.py` (exit 0 = pass — green on this tree 2026-12-23. Reference: GOAL.md L28 "A key, when the server needs one, comes from `OPENEMERGENCE_LLM_KEY` and never appears in the page, the log, a save or the feed" + the fix item's live proof — the fake model must be able to REQUIRE the key so the client's header is proven live, not only in httptest. `checks/g5fake.py` gains `--require-key KEY` (default off, so every existing G5M gate is unchanged): a chat request whose Authorization header is missing or not `Bearer KEY` gets 401 and the fake logs `oe-fake: auth missing`; the right key gets the fixture reply and `oe-fake: auth ok`; a refused request must not consume a fixture decision (after one 401 the first answered request still carries g5m5 cycle[0]). `checks/test_g5fake_key.py` runs the fake as a subprocess (independent reader, plain HTTP) and pins all four shapes plus the regression leg: without the flag a header-less request still gets the fixture reply and no `oe-fake: auth` line. The item's live check passes too: fresh binary, `OPENEMERGENCE_LLM_KEY=s3cret` run against `--require-key s3cret` fake → rc 0, survivors 20, fake log carries `auth ok`; the same run without the env → rc 0, survivors 20, `auth missing` + `model failed (HTTP 401), fallback` in the run log; `s3cret` appears in no run log. Seen to fail pre-change: `fake exited early rc=2: error: unrecognized arguments: --require-key s3cret` (3 of 4 tests red; the default-mode regression leg green by design).)
 - **Brain section carries the live switches** (goal-5 fix): `./openemergence serve --port 8099 >/tmp/opencode/srv-f.log 2>&1 & p=$!; sleep 2; curl -s http://127.0.0.1:8099/ | python3 -c 'import sys,re;h=sys.stdin.read();m=re.search(r"id=\"admin-brain\".*?</section>",h,re.S);s=m.group() if m else "";sys.exit(0 if s and re.search(r"<(button|select|input)",s) and "arrives with the brain milestone" not in s else 1)'; r=$?; kill $p 2>/dev/null; wait $p 2>/dev/null; exit $r` (exit 0 = pass — green on this tree 2026-12-23. Reference: GOAL.md L10 "Brain" — the panel switches the whole village between the stub and an AI model, or gives one selected villager the AI, and shows the model, how long answers take, how many failed, and what the selected villager was told and answered; the M5b API behind it (`POST /api/admin/brain {"mode","id"?}`) already switched correctly, but the served section had no controls at all and a stale note claiming the village "runs on the built-in stub brain" and that switching "arrives with the brain milestone". The served page is the embedded `web/index.html`; `brain_section_test.go` reads the same bytes and pins the village select, the selected-villager buttons, the model/avg/failures/prompt/answer displays and the absence of both stale phrases. Live probe: serve with g5fake → village switch 200, `{mode:model,id:3}` 200, `/api/state` brain mode=model per_villager {'3':'model'} avg>0 prompt/answer recorded, stub switch 200. Seen to fail pre-change: the test on the old section fails every id assertion (`no controls`, stale note present); negative control — the old note text alone keeps the check's stale-phrase leg red.)
 - **M7 swarm-fit yardstick** (goal-5 M7): `sh checks/G5M7.sh` (exit 0 = pass — M7 green on this tree 2026-12-23. Reference: GOAL outcome 6 — `deploy/stack.yml` is the example swarm stack: 1 replica, the named volume `oe-data` on `/data` (autosave + saves), the password as the external Docker secret `oe_admin_password` mounted at `/run/secrets/oe_admin_password`, a wget healthcheck on `/healthz`, cpus/memory limits, Traefik labels on the external network, `OE_HOST`/`OE_NETWORK`/`OE_IMAGE_TAG`/`OE_LLM_URL`/`OE_LLM_MODEL` variables with example.com examples only, and the single-village note (GOAL Conventions: a second replica is not supported). Proven daemon-less (`docker stack config -c deploy/stack.yml` rc 0 — no Docker daemon on this box, LESSONS); the check also pins the Dockerfile non-root USER, `/healthz` 200 ok and autosave→resume tick continuation (measured: autosave tick 37, resumed tick 41). Seen to fail on deliberately wrong input: before the file existed, `FAIL: deploy/stack.yml is missing (ACCEPTANCE M7)` rc 1. ci.yml **Swarm stack validates (outcome 7)** step runs the same `docker stack config`.)
+
+Goal-6 yardsticks (PLAN.md `[checks]` item, 2026-12-23):
+`checks/G6M1.sh`…`checks/G6M10.sh`, one per goal-6 ACCEPTANCE milestone —
+`sh checks/G6M1.sh`, `sh checks/G6M2.sh`, `sh checks/G6M3.sh`,
+`sh checks/G6M4.sh`, `sh checks/G6M5.sh`, `sh checks/G6M6.sh`,
+`sh checks/G6M7.sh` (leg argument: `sh checks/G6M7.sh day90`,
+`sh checks/G6M7.sh day180`, no argument = all three legs),
+`sh checks/G6M8.sh`, `sh checks/G6M9.sh`, `sh checks/G6M10.sh` —
+headless, stub only (no model any of them talks to; no browser beyond the
+headless `tools/oe-mapshot` node proxy in G6M2), artifacts under
+`/tmp/opencode`, reports to `.git/openloop-evidence/G6M<m>.txt` (goal 2/3/4/5
+evidence, their yardsticks and ci.yml untouched); the 10 yardsticks test no
+PLAN.md or loop file. The red→green ratchet lives in the yardsticks
+themselves: all are red on the pre-goal-6 tree and gate their milestones;
+G6M9 is green on the pre-goal-6 tree by design (goal 5's outcomes already
+hold — it is the ratchet that re-reddens the moment a goal-6 change breaks
+one). Each asserts GOAL/ACCEPTANCE reference values, never this program's
+own output: M1 the 200-run sweep (10 settings x seeds 1-20, 4320 ticks) in
+one command, one row per setting best first with the GOAL columns, `--out`
+CSV, the default job pool = half the cores, >=3x vs `--jobs 1`, and every
+row identical to a single `run` with that seed and those rules; M2 the focus
+line in GOAL's own words (`hungry (82): …` / `building the house: …`) in
+`run`, `/api/state` `focus:{full,short}` and the real `web/app.js` selected
+panel + villager list at desktop and phone; M3 the
+starved-with-food-in-store column 0 on seeds 1-10; M4 nobody starves on >=8
+of seeds 1-10 and the goal-4 seed-1 baseline (17 alive) not contradicted;
+M5 >=3 houses, >=1 birth and >=25 alive on >=8 of seeds 1-10; M6 the same
+outcomes on >=7 of seeds 11-20; M7 the day90/day180/year legs (>=20 alive
+and >=1 born after day 30/90/180 on >=8 of seeds 1-10, the report showing
+the births as the per-seed sum); M8 the scarce village (`--resource-scale
+0.5`) shrinks and every death line names the doing, the tiles from food and
+the food in store (`Name: died (starved: was <action> <N> tiles from food,
+<M> food in store)`); M9 `./verify.sh` green + `saves/qa1.json` loads and
+replays (`replay ok`); M10 VERSION 0.6.0 with the five pins re-recorded
+(`m7_version_test.go`, `checks/M7.sh`, `checks/G3M8.sh`, `checks/G4M8.sh`,
+`checks/G5M8.sh`), ci.yml's goal-6 gates (`TestG6SweepMatchesSingleRun`,
+`TestG6NoStarvedWithFoodInStore`, `TestG6VillageShortForm` — GOAL "Done
+means" outcomes 1, 2 and a short 3/4; outcome 8 rides the repo suites), the
+local build printing 0.6.0 and the README's order-of-needs + sweep chapters
+with its table. **Sweep contract pinned by G6M1.sh** (the later milestones'
+yardsticks read the same shape): stderr carries the startup line
+`sweep: settings=N seeds=M runs=R jobs=J` and one per-seed line per
+(setting, seed) — `<name> seed <S>: alive=A starved=X starved_food=Y
+houses=H births=B births_by_day=<per-game-day csv, day 0 first> run=<ok|fail>`
+— stdout is the table only (header + one row per setting); `--out FILE`'s
+CSV header is exactly
+`setting,met_target,starved,starved_food_in_store,houses,births,final_pop,failed_seeds`
+(row aggregates: met_target = seeds meeting the setting's target — its own
+`"target"` or the default GOAL outcome 4 {alive 25, houses 3, births 1} —
+starved/starved_food/houses/births/final_pop summed over seeds, failed_seeds
+semicolon-joined and empty when none failed). **Calibration** (PLAN §Rulings
+M1 runtime): G6M1's full 200-run leg runs `--jobs 8` and records its wall
+time (the half-core default is asserted from the startup line, not by
+timing); the >=3x leg measures the same 200-run shape at 144 ticks
+(parallel efficiency is tick-independent); G6M7's three legs run `--jobs 10`
+to stay inside the 10m item limit. Seen to fail on the current tree (all
+rc 1): G6M1 `FAIL: sweep refused the basic invocation (rc 2)`; G6M2
+`FAIL: run prints no focus line in GOAL's words (ACCEPTANCE M2)`; G6M3
+`FAIL: sweep failed (rc 2)`; G6M4 `FAIL: sweep failed (rc 2)`; G6M5
+`FAIL: sweep failed (rc 2)`; G6M6 `FAIL: sweep failed (rc 2)`; G6M7
+`FAIL: the day90 sweep failed (rc 2)` (and `sh checks/G6M7.sh bogus` →
+`FAIL: unknown leg`); G6M8 `FAIL: 19 of 19 death lines do not say what the
+villager was doing, how far it was from food and how much food was in store
+(ACCEPTANCE M8)` (its shrink leg already passes: 1 alive of 20); G6M10
+`FAIL: VERSION says 0.5.0, must say 0.6.0 (ACCEPTANCE M10)`. G6M9 green on
+the pre-goal-6 tree: `./verify.sh` + `replay saves/qa1.json` → `replay ok`.
+Red yardsticks are not gate bullets until they close (the goal-3/4/5
+precedent).
