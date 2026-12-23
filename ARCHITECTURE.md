@@ -64,6 +64,11 @@ func (w *World) AskCounts() map[string]int // M1a: ask totals decision/plan (GOA
 // VillagerView.AdjacentRelations (M4b) carries the scores of the villagers
 // next to it (GOAL.md "Relationships": the model gets the scores of the
 // villagers next to it).
+// VillagerView.VillageStockDays (goal-5 M6a, GOAL "AI decides for itself":
+// "the village's stock and how many days it lasts") is the storehouse food
+// over the village's daily need — Villagers*DayTicks/EatRelief food a day
+// (hunger rises 1 a tick, one meal relieves EatRelief); the model's user
+// message also names the nearest food it knows of with its walking distance.
 // cmd wires a Brain into sim; llm imports sim only for VillagerView; sim imports neither.
 // M4c (GOAL.md "Relationships"/"Memory"): `give` joins ActionNames (nine
 // actions; the metrics day rows carry `give` too) — it hands 1 carried item
