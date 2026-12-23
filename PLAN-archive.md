@@ -41,3 +41,7 @@
 ## Ladder
 
 - [x] [ux] re-check: the password-play gap this fixed — the served page had 0 password inputs and app.js never called /api/admin/login (01-start.txt, 02-after-right.png: enabled ADMIN panel a watcher cannot log into, buttons silently 401); re-run the fix check and click the page as a watcher and as a logged-in admin
+
+## Ladder
+
+- [x] M5a The compare command: openemergence compare --llm URL --model NAME --seeds 1-5 --ticks 1440 plays the same worlds with the stub and with the model and prints both columns per seed — alive, starved, starved-while-food-in-store, houses, births, questions asked, answers failed (check: `go build -o /tmp/opencode/oe-g5m5a ./cmd/openemergence && ( python3 checks/g5fake.py 8982 checks/fixtures/g5m5.json >/tmp/opencode/oe-g5m5a-fake.log 2>&1 & echo $! >/tmp/opencode/oe-g5m5a-fake.pid ); i=0; until curl -sf http://localhost:8982/ >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m5a-fake.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; /tmp/opencode/oe-g5m5a compare --llm http://localhost:8982/v1 --model fake --seeds 1-5 --ticks 1440 >/tmp/opencode/oe-g5m5a.out 2>&1; rc=$?; kill "$(cat /tmp/opencode/oe-g5m5a-fake.pid)" 2>/dev/null; test "$rc" -eq 0 && test "$(grep -c '^seed ' /tmp/opencode/oe-g5m5a.out)" -eq 5 && grep -q 'stub' /tmp/opencode/oe-g5m5a.out && grep -q 'model' /tmp/opencode/oe-g5m5a.out && grep -Eq 'alive=.*starved=.*houses=.*births=' /tmp/opencode/oe-g5m5a.out`)
