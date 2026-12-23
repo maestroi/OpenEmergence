@@ -1,0 +1,135 @@
+package sim
+
+import (
+	"fmt"
+	"sync"
+)
+
+// Rule is one game number of the registry (goal-5 M2a, GOAL "Rules"): its
+// name, unit, default and allowed range, the current value and whether the
+// value was changed from the default. The defaults mirror the engine's
+// compile-time constants (sim.go, village.go) so a fresh world behaves
+// exactly as before.
+type Rule struct {
+	Name    string `json:"name"`
+	Unit    string `json:"unit"`
+	Default int    `json:"default"`
+	Min     int    `json:"min"`
+	Max     int    `json:"max"`
+	Value   int    `json:"value"`
+	Changed bool   `json:"changed"`
+}
+
+// Ruleset holds the registry. A mutex guards it: the panel edits while the
+// pacing loop ticks the world (the world mutex also covers serve's use).
+type Ruleset struct {
+	mu    sync.Mutex
+	rules []Rule
+}
+
+// defaultRuleTable is the registry's stock list — every game number the
+// engine reads through World.Rule, in feed order.
+var defaultRuleTable = []Rule{
+	{Name: "carry_cap", Unit: "items", Default: CarryCap, Min: 1, Max: 50},
+	{Name: "storehouse_cap", Unit: "items per storehouse", Default: StorehouseCap, Min: 10, Max: 1000},
+	{Name: "chop_work", Unit: "ticks", Default: ChopWork, Min: 1, Max: 20},
+	{Name: "chop_wood", Unit: "wood", Default: ChopWood, Min: 1, Max: 10},
+	{Name: "stump_regrow_days", Unit: "game days", Default: StumpRegrowDays, Min: 1, Max: 10},
+	{Name: "quarry_work", Unit: "ticks", Default: QuarryWork, Min: 1, Max: 30},
+	{Name: "fish_work", Unit: "ticks", Default: FishWork, Min: 1, Max: 30},
+	{Name: "fish_work_hut", Unit: "ticks", Default: FishWorkHut, Min: 1, Max: 20},
+	{Name: "eat_relief", Unit: "hunger", Default: EatRelief, Min: 5, Max: 100},
+	{Name: "energy_routine_at", Unit: "energy", Default: EnergyRoutineAt, Min: 1, Max: 60},
+	{Name: "bed_energy_per_tick", Unit: "energy per tick", Default: BedEnergyPerTick, Min: 1, Max: 10},
+	{Name: "outside_energy_per_tick", Unit: "energy per tick", Default: OutsideEnergyPerTick, Min: 1, Max: 10},
+	{Name: "house_beds", Unit: "beds", Default: HouseBeds, Min: 1, Max: 8},
+}
+
+// NewRuleset returns the registry at its defaults, nothing marked changed.
+func NewRuleset() *Ruleset {
+	rs := &Ruleset{rules: make([]Rule, len(defaultRuleTable))}
+	for i, r := range defaultRuleTable {
+		rs.rules[i] = r
+		rs.rules[i].Value = r.Default
+	}
+	return rs
+}
+
+// List returns a copy of every rule, for the admin panel's registry view.
+func (rs *Ruleset) List() []Rule {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	out := make([]Rule, len(rs.rules))
+	copy(out, rs.rules)
+	return out
+}
+
+// Get reports one rule's current value.
+func (rs *Ruleset) Get(name string) (int, bool) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	for _, r := range rs.rules {
+		if r.Name == name {
+			return r.Value, true
+		}
+	}
+	return 0, false
+}
+
+// Set changes one rule while the village runs; the new value counts from
+// the next tick (GOAL "Facts about the target"). An unknown name or a value
+// outside the rule's range is refused with a message naming the rule and its
+// bound (PLAN's admin API contract).
+func (rs *Ruleset) Set(name string, value int) error {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	for i := range rs.rules {
+		if rs.rules[i].Name != name {
+			continue
+		}
+		if value < rs.rules[i].Min || value > rs.rules[i].Max {
+			return fmt.Errorf("rule %s: value %d outside %d..%d", name, value, rs.rules[i].Min, rs.rules[i].Max)
+		}
+		rs.rules[i].Value = value
+		rs.rules[i].Changed = value != rs.rules[i].Default
+		return nil
+	}
+	return fmt.Errorf("unknown rule %s", name)
+}
+
+// Reset puts every rule back to its default and clears the changed marks —
+// the admin panel's one reset button.
+func (rs *Ruleset) Reset() {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	for i := range rs.rules {
+		rs.rules[i].Value = rs.rules[i].Default
+		rs.rules[i].Changed = false
+	}
+}
+
+// Rules returns the world's registry, building the default one on first use
+// (a world loaded from a save without rules keeps the stock defaults).
+func (w *World) Rules() *Ruleset {
+	if w.rules == nil {
+		w.rules = NewRuleset()
+	}
+	return w.rules
+}
+
+// Rule reads one game number's current value — the engine reads its numbers
+// through here so a panel edit counts from the next tick. An unknown name
+// falls back to 0; callers only pass registry names.
+func (w *World) Rule(name string) int {
+	if v, ok := w.Rules().Get(name); ok {
+		return v
+	}
+	return 0
+}
+
+// LogAdmin appends one admin feed line — every panel action appears in the
+// feed (`admin: …`, GOAL "How a person uses it") so a watcher can tell it
+// from the village's own work.
+func (w *World) LogAdmin(action, reason string) {
+	w.pushFeed(Event{Tick: w.tick, Villager: "admin", Action: action, Reason: reason})
+}

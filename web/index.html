@@ -106,6 +106,12 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 #admin h3 { margin:0 0 8px; font-size:13px; color:var(--gold); letter-spacing:1px }
 #admin p { margin:0 0 8px; font-size:13px; color:var(--muted) }
 #admin .admin-note { font-size:12px }
+/* goal-5 M2a: the Rules section's registry rows — name, unit, default, range, editable value. */
+#admin-rules-list { display:grid; gap:6px; margin:0 0 8px }
+.rule-row { display:grid; grid-template-columns:1fr auto; gap:2px 6px; font-size:12px; align-items:center }
+.rule-row input { width:64px; height:26px }
+.rule-meta { grid-column:1 / -1; color:var(--muted); font-size:11px }
+.rule-changed { color:var(--gold); font-weight:650 }
 @media (min-width:700px) and (max-width:1000px) {
   #layout:has(#panel:not([hidden])) #village-shell { flex-basis:210px }
   #panel { flex-basis:270px }
@@ -221,6 +227,9 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
     <section id="admin-rules" aria-label="Rules">
       <h3>Rules</h3>
       <p>Every game number — name, unit, default and allowed range — becomes editable here while the village runs, changed ones marked and one button putting them back.</p>
+      <div id="admin-rules-list"></div>
+      <button id="admin-rules-reset">Reset all rules</button>
+      <p id="admin-rules-note" role="status" aria-live="polite"></p>
     </section>
     <section id="admin-world" aria-label="World">
       <h3>World</h3>

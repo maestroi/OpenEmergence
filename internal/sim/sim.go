@@ -374,6 +374,7 @@ type World struct {
 	bushCap        int         // T1: berries a bush holds (5 at scale 1)
 	resScale       float64     // T1: the --resource-scale F this world was built with (1 = stock)
 	rainUntil      int         // last tick on which it rains; 0 = never/dry
+	rules          *Ruleset    // goal-5 M2a: the game-number registry (GOAL "Rules"); nil → defaults on first use
 	rng            *rand.Rand
 	brain          Brain
 	feed           []Event

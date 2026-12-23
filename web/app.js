@@ -1026,5 +1026,51 @@ app.init({
   })
   .catch(err => { console.error('pixi init failed:', err); });
 
+// goal-5 M2a (GOAL "Rules"): the Rules section — every game number with its
+// name, unit, default and allowed range, editable while the village runs;
+// changed ones are marked and one button puts them back.
+const rulesList = byId('admin-rules-list');
+const rulesNote = byId('admin-rules-note');
+function renderRules(rules) {
+  rulesList.textContent = '';
+  for (const r of rules) {
+    const row = document.createElement('div');
+    row.className = 'rule-row';
+    const label = document.createElement('span'); // the name, marked when changed
+    label.textContent = r.name + (r.changed ? ' — changed' : '');
+    if (r.changed) label.className = 'rule-changed';
+    const input = document.createElement('input'); // editable while the village runs
+    input.type = 'number';
+    input.min = r.min;
+    input.max = r.max;
+    input.value = r.value;
+    input.setAttribute('aria-label', r.name);
+    input.addEventListener('change', () => setRule(r.name, input.value));
+    const meta = document.createElement('span'); // unit, default and allowed range
+    meta.className = 'rule-meta';
+    meta.textContent = r.unit + ' · default ' + r.default + ' · ' + r.min + '..' + r.max;
+    row.append(label, input, meta);
+    rulesList.appendChild(row);
+  }
+}
+function setRule(name, value) {
+  fetch('/api/admin/rules', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: name, value: Number(value) }),
+  }).then(r => {
+    if (!r.ok) return r.text().then(t => { throw new Error(t); });
+  }).then(loadRules).catch(e => { rulesNote.textContent = e.message; loadRules(); });
+}
+function loadRules() {
+  fetch('/api/admin/rules').then(r => r.json())
+    .then(d => { rulesNote.textContent = ''; renderRules(d.rules || []); })
+    .catch(() => { /* server not up yet */ });
+}
+byId('admin-rules-reset').addEventListener('click', () => {
+  fetch('/api/admin/rules/reset', { method: 'POST' }).then(loadRules);
+});
+loadRules();
+
 requestAnimationFrame(frame);
 poll();

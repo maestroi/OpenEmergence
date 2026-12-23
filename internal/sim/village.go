@@ -440,7 +440,7 @@ func (w *World) firstBuildTileShore(kind string) (int, int) {
 func (w *World) assignBeds(bi int) {
 	n := 0
 	for i := range w.villagers {
-		if n >= HouseBeds {
+		if n >= w.Rule("house_beds") {
 			return
 		}
 		v := &w.villagers[i]
@@ -525,7 +525,7 @@ func (w *World) dayTurnVillage() []Event {
 		if last, ok := w.birthCooldown[bi]; ok && w.tick-last < BirthCooldownDays*DayTicks {
 			continue // at most once every 3 game days per house
 		}
-		if w.houseBedUsage(bi) >= HouseBeds {
+		if w.houseBedUsage(bi) >= w.Rule("house_beds") {
 			continue // no free bed
 		}
 		pa, pb := -1, -1

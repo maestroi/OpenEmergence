@@ -215,6 +215,50 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 		}
 		writeJSON(rw, map[string]any{"path": p}) // GOAL.md L10: the page shows the path
 	})
+	// goal-5 M2a (GOAL "Rules"): the rules registry — every game number with
+	// name, unit, default and allowed range, editable while the village runs;
+	// a changed rule is marked and one reset puts them back. Every edit rides
+	// the feed as an `admin: …` line (GOAL "How a person uses it").
+	mux.HandleFunc("/api/admin/rules", func(rw http.ResponseWriter, r *http.Request) {
+		if mu != nil { // the pacing loop steps the world between requests
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		switch r.Method {
+		case http.MethodGet:
+			writeJSON(rw, map[string]any{"rules": w.Rules().List()})
+		case http.MethodPost:
+			var body struct {
+				Name  string `json:"name"`
+				Value int    `json:"value"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				http.Error(rw, "bad json: "+err.Error(), http.StatusBadRequest)
+				return
+			}
+			if err := w.Rules().Set(body.Name, body.Value); err != nil {
+				http.Error(rw, err.Error(), http.StatusBadRequest) // names the rule and its bound
+				return
+			}
+			w.LogAdmin(fmt.Sprintf("rule %s = %d", body.Name, body.Value), "set from the panel")
+			writeJSON(rw, map[string]any{"ok": true})
+		default:
+			http.Error(rw, "GET or POST only", http.StatusMethodNotAllowed)
+		}
+	})
+	mux.HandleFunc("/api/admin/rules/reset", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		w.Rules().Reset()
+		w.LogAdmin("rules reset to defaults", "reset from the panel")
+		writeJSON(rw, map[string]any{"ok": true})
+	})
 	mux.HandleFunc("/api/speed", func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
