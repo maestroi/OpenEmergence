@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/signal"
@@ -30,7 +31,7 @@ const llmTimeoutDefault = 10 * time.Second
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE | rules | compare --llm URL --model NAME [--seeds 1-5 --ticks 1440 --safety-net on|off]")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] [--safety-net on|off] | replay FILE | rules | compare --llm URL --model NAME [--seeds 1-5 --ticks 1440 --safety-net on|off]")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -90,7 +91,14 @@ func applyRequestFieldFlags(c *llm.HTTPClient, think string, maxTokens int) erro
 	return nil
 }
 
-func run(args []string) int {
+func run(args []string) int { return runTo(os.Stdout, args) }
+
+// runTo runs the world writing its feed to out (tests capture it). The
+// --safety-net flag is validated and reported here; the net's rescue
+// behaviour arrives with the next M6b rung, so on and off run the same
+// world until then (the off leg is the fixture-model starvation the item
+// check drives).
+func runTo(out io.Writer, args []string) int {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	seed := fs.Int64("seed", 1, "world seed")
 	ticks := fs.Int("ticks", 0, "ticks to step")
@@ -108,7 +116,13 @@ func run(args []string) int {
 	loadPath := fs.String("load", "", "continue the saved world in FILE (metrics/run the save's world; --seed/--villagers ignored)")
 	rulesPath := fs.String("rules", "", "apply a rules document (the `rules` command's shape with value per entry) to the world")
 	noMemory := fs.Bool("no-memory", false, "turn memory off (GOAL outcome 4's comparison)")
+	safetyNet := fs.String("safety-net", "on", "safety-net setting: on (default) or off (M6b; the net arrives with its next rung)")
 	fs.Parse(args)
+
+	if *safetyNet != "on" && *safetyNet != "off" {
+		fmt.Fprintf(os.Stderr, "--safety-net must be on or off, got %q\n", *safetyNet)
+		return 2
+	}
 
 	var w *sim.World
 	if *loadPath != "" {
@@ -148,23 +162,23 @@ func run(args []string) int {
 	}
 	w.SetBrain(brain)
 
-	fmt.Printf("seed %d\n", w.Seed())
+	fmt.Fprintf(out, "seed %d\n", w.Seed())
 	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
 		// M1a (GOAL "Day plan"): a plan ask prints `Mira plans: <goal>`;
 		// GOAL.md L10: the feed marks where each decision came from.
 		if ev.Action == "plans" {
-			fmt.Printf("%s plans: %s%s\n", ev.Villager, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
+			fmt.Fprintf(out, "%s plans: %s%s\n", ev.Villager, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 			return
 		}
 		if ev.Action == "birth" {
 			// goal-4 M1d (GOAL "Families and births"): "Ana and Oskar have a child: Lio".
-			fmt.Printf("%s%s\n", ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
+			fmt.Fprintf(out, "%s%s\n", ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 			return
 		}
-		fmt.Printf("%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
+		fmt.Fprintf(out, "%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 	})
-	fmt.Printf("survivors: %d\n", w.Survivors())
-	fmt.Printf("state: %016x\n", w.StateHash())
+	fmt.Fprintf(out, "survivors: %d\n", w.Survivors())
+	fmt.Fprintf(out, "state: %016x\n", w.StateHash())
 	if *savePath != "" {
 		if err := writeSaveFile(*savePath, w); err != nil {
 			fmt.Fprintf(os.Stderr, "save: %v\n", err)
