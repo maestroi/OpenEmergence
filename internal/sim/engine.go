@@ -1226,6 +1226,21 @@ func (w *World) execute(i int, d Decision) bool {
 	}
 }
 
+// stockDays is goal-5 M6a (GOAL "AI decides for itself"): how many game days
+// the storehouse's food lasts at the current population. Hunger rises 1 a
+// tick and one meal relieves EatRelief hunger, so the village eats
+// Villagers*DayTicks/EatRelief food a day.
+func stockDays(w *World, villagers int) int {
+	if villagers <= 0 {
+		return 0
+	}
+	relief := w.Rule("eat_relief")
+	if relief <= 0 {
+		return 0
+	}
+	return w.village.Food * relief / (villagers * DayTicks)
+}
+
 func (w *World) view(i int) VillagerView {
 	v := &w.villagers[i]
 	nx, ny := w.nearestGatherTileFor(i)
@@ -1475,6 +1490,7 @@ func (w *World) view(i int) VillagerView {
 		SleepingOutside:   sleepingOutside,
 		Villagers:         villagers,
 		Jobs:              jobs,
+		VillageStockDays:  stockDays(w, villagers),
 		BuildKind:         buildKind,
 		BuildX:            buildX,
 		BuildY:            buildY,

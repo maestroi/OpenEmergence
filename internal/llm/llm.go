@@ -827,8 +827,29 @@ func userPrompt(v sim.VillagerView) string {
 	}
 	if v.AdjacentBush {
 		b.WriteString("A berry bush with berries is adjacent.\n")
-	} else if v.NearestBushX >= 0 {
-		fmt.Fprintf(&b, "Nearest berry bush: %d,%d.\n", v.NearestBushX, v.NearestBushY)
+	}
+	// GOAL "AI decides for itself" (M6a): the nearest food the villager
+	// knows of, with the walking distance to reach it.
+	if !v.AdjacentBush {
+		fx, fy, what := -1, -1, ""
+		if v.NearestBushX >= 0 {
+			fx, fy, what = v.NearestBushX, v.NearestBushY, "berry bush"
+		} else if v.NearestFieldX >= 0 {
+			fx, fy, what = v.NearestFieldX, v.NearestFieldY, "farm field"
+		}
+		if fx >= 0 {
+			d := v.X - fx
+			if d < 0 {
+				d = -d
+			}
+			dy := v.Y - fy
+			if dy < 0 {
+				dy = -dy
+			}
+			fmt.Fprintf(&b, "Nearest food: %s at %d,%d — distance %d steps.\n", what, fx, fy, d+dy)
+		} else {
+			b.WriteString("Nearest food: none known.\n")
+		}
 	}
 	if v.OnField {
 		switch {
@@ -859,6 +880,8 @@ func userPrompt(v sim.VillagerView) string {
 	// population, the sleeping-outside count and the job counts.
 	fmt.Fprintf(&b, "Village stock: food %d, wood %d, stone %d, fish %d.\n",
 		v.VillageFood, v.VillageWood, v.VillageStone, v.VillageFish)
+	// GOAL "AI decides for itself" (M6a): the stock's days, not just its count.
+	fmt.Fprintf(&b, "Village food stock lasts about %d days at the current population.\n", v.VillageStockDays)
 	fmt.Fprintf(&b, "Population %d; sleeping outside: %d.\n", v.Villagers, v.SleepingOutside)
 	if v.OpenSites > 0 {
 		fmt.Fprintf(&b, "Open sites: %d; the nearest still needs wood %d, stone %d.\n",

@@ -150,9 +150,15 @@ type VillagerView struct {
 	Villagers      int
 	BuildKind      string
 	BuildX, BuildY int
-	VillageFood    int
-	VillageWood    int
-	VillageStone   int
+	// VillageStockDays is how many game days the storehouse's food lasts at
+	// the current population (goal-5 M6a, GOAL "AI decides for itself": the
+	// model is told the stock and how many days it lasts) — hunger rises 1 a
+	// tick and one meal relieves EatRelief, so the village eats
+	// Villagers*DayTicks/EatRelief food a day.
+	VillageStockDays int
+	VillageFood      int
+	VillageWood      int
+	VillageStone     int
 	// VillageFish is the storehouse's fish column (M1 economy rework, GOAL
 	// "Fish": a fish eases hunger like a berry — the storehouse's food is
 	// food+fish, and the need bands weigh the food the village holds).
