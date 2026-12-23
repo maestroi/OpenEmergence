@@ -95,9 +95,21 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 .tiny-bars { display:grid; gap:2px }
 .tiny-bars .bar { font-size:6px; line-height:1; letter-spacing:0 }
 #listTab { display:none }
+/* goal-5 M1: the admin panel — a side panel on desktop, a tab on phone. */
+#adminToggle { display:none }
+#admin { flex:0 0 280px; min-height:0; background:var(--pine); border-left:1px solid var(--edge);
+  display:flex; flex-direction:column; overflow:auto; overflow-wrap:anywhere }
+#admin-head { display:flex; align-items:center; justify-content:space-between; flex:none;
+  padding:10px 14px; border-bottom:1px solid var(--edge); color:var(--gold); font-weight:650; letter-spacing:2px }
+#admin-head button { height:30px; padding:0 10px }
+#admin section { padding:12px 14px; border-bottom:1px solid var(--edge); overflow:visible }
+#admin h3 { margin:0 0 8px; font-size:13px; color:var(--gold); letter-spacing:1px }
+#admin p { margin:0 0 8px; font-size:13px; color:var(--muted) }
+#admin .admin-note { font-size:12px }
 @media (min-width:700px) and (max-width:1000px) {
   #layout:has(#panel:not([hidden])) #village-shell { flex-basis:210px }
   #panel { flex-basis:270px }
+  #admin { flex-basis:210px }
 }
 @media (max-width: 850px) {
   #pace,.label { display:none }
@@ -123,6 +135,9 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   #village-panel::before { display:inline; margin-right:12px }
   #villager-list::before { display:none }
   button,select,summary { min-height: 44px; padding:0 8px }
+  #adminToggle { display:flex }
+  body:not(.admin-open) #admin { display:none }
+  body.admin-open #admin { position:fixed; top:104px; left:0; right:0; bottom:0; z-index:6; border-left:0 }
   #pause { width:88px }
   #camera { margin-left:2px; padding-left:8px }
   #zoomIn,#zoomOut,#close,summary,#inspect { width:44px }
@@ -164,6 +179,7 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
          a closed <details> never renders, so #saved there stayed invisible
          (innerText "") after every save. -->
     <span id="saved" role="status" aria-live="polite"></span>
+    <button id="adminToggle" aria-label="Admin panel" aria-controls="admin" title="Admin panel">Admin</button>
     <details id="more"><summary aria-label="More actions" title="More actions">•••</summary>
       <div id="menu"><button id="rain" title="Make it rain for one game day">Rain</button>
         <button id="save" title="Write the world to world-save.json">Save</button>
@@ -200,10 +216,59 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
     </div>
     -->
   </aside>
+  <aside id="admin" aria-label="Admin panel">
+    <div id="admin-head"><span>ADMIN</span><button id="adminClose" aria-label="Close admin panel">×</button></div>
+    <section id="admin-rules" aria-label="Rules">
+      <h3>Rules</h3>
+      <p>Every game number — name, unit, default and allowed range — becomes editable here while the village runs, changed ones marked and one button putting them back.</p>
+    </section>
+    <section id="admin-world" aria-label="World">
+      <h3>World</h3>
+      <p id="admin-world-stock">—</p>
+      <p class="admin-note">Storehouse and villager actions (add food, add a villager, feed, rain, a new world) arrive with the world-actions milestone; the stock line is live.</p>
+    </section>
+    <section id="admin-brain" aria-label="Brain">
+      <h3>Brain</h3>
+      <p id="admin-brain-mode">stub</p>
+      <p class="admin-note">The village runs on the built-in stub brain; the live mode above comes from /api/state. Switching to a model arrives with the brain milestone.</p>
+    </section>
+    <section id="admin-saves" aria-label="Saves">
+      <h3>Saves</h3>
+      <button id="admin-save">Save the world</button>
+      <p id="admin-save-note" role="status" aria-live="polite"></p>
+    </section>
+  </aside>
 </div>
 <script src="/vendor/pixi.min.js"></script>
 <script src="/art/manifest.js"></script>
 <script src="/art.js"></script>
 <script src="/app.js"></script>
+<script>
+// goal-5 M1 walking skeleton: the admin panel reads the live village from the
+// same /api/state the map polls (brain mode, storehouse stock) and its Save
+// button uses the existing POST /api/save; the phone tab opens/closes the
+// aside. The /api/admin/* action endpoints land with the M2 items.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function pollAdmin() {
+    fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) {
+      var m = s.model || {}, v = s.village || {};
+      $('admin-brain-mode').textContent = m.mode === 'model' ? 'model' : 'stub';
+      $('admin-world-stock').textContent = 'food ' + (v.food || 0) + ' · wood ' + (v.wood || 0) +
+        ' · stone ' + (v.stone || 0) + ' · fish ' + (v.fish || 0) +
+        ' · population ' + (v.population || 0);
+    }).catch(function () { /* server not up yet */ });
+    setTimeout(pollAdmin, 1000);
+  }
+  $('adminToggle').addEventListener('click', function () { document.body.classList.add('admin-open'); });
+  $('adminClose').addEventListener('click', function () { document.body.classList.remove('admin-open'); });
+  $('admin-save').addEventListener('click', function () {
+    fetch('/api/save', { method: 'POST' }).then(function (r) {
+      $('admin-save-note').textContent = r.ok ? 'saved' : 'save failed (' + r.status + ')';
+    }).catch(function () { $('admin-save-note').textContent = 'save failed'; });
+  });
+  pollAdmin();
+})();
+</script>
 </body>
 </html>
