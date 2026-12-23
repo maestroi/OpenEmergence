@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math/rand"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -681,6 +682,13 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (st
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	// GOAL.md L28: the model key comes from OPENEMERGENCE_LLM_KEY and rides
+	// every request as Authorization: Bearer <key>; unset means no header.
+	// The key is only ever put in this header — never in an error string,
+	// the world state, the feed or the page.
+	if key := os.Getenv("OPENEMERGENCE_LLM_KEY"); key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
 	// M5 (GOAL outcome 5): never more than Parallel requests open at once —
 	// callers that need a decision while the gate is full wait here (their
 	// villager keeps its current action meanwhile). M2a: a decision ask is
