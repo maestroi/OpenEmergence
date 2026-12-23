@@ -20,7 +20,7 @@ func newM4aServer(t *testing.T, password string) *httptest.Server {
 	t.Helper()
 	w := sim.NewWorld(1)
 	box := newWorldBox(w)
-	h := newHandlerBox(box, nil, &paceCtrl{speed: 1}, "", "", nil, 1, nil)
+	h := newHandlerBox(box, nil, &paceCtrl{speed: 1}, "", "", nil, 1, nil, nil)
 	h = newAdminAuth(password).wrap(h)
 	return httptest.NewServer(h)
 }

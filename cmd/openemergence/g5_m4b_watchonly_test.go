@@ -20,7 +20,7 @@ func newM4bServer(t *testing.T, password, addr string) *httptest.Server {
 	t.Helper()
 	w := sim.NewWorld(1)
 	box := newWorldBox(w)
-	h := newHandlerBox(box, nil, &paceCtrl{speed: 1}, "", "", nil, 1, nil)
+	h := newHandlerBox(box, nil, &paceCtrl{speed: 1}, "", "", nil, 1, nil, nil)
 	// serve's wiring: watch-only when there is no password on a non-loopback
 	// address, then the login gate (nil without a password).
 	if password == "" && !isLoopbackAddr(addr) {

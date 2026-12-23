@@ -452,6 +452,11 @@ type HTTPClient struct {
 	highWait int   // decision asks waiting for a slot (they go before plans)
 	noSlot   int64 // HTTP 503 replies: no free slot, not a failed model
 	failed   int64 // goal-5 M5a: answers that failed (GOAL outcome 3's compare column) — not 503s
+	// goal-5 M5b (GOAL.md L10 "Brain"): the last prompt the client sent and
+	// the last reply content it read — what the selected villager was told
+	// and answered, for the panel.
+	lastPrompt string
+	lastAnswer string
 	// M6b (GOAL.md L40) auto-speed window counters, under mu: the longest a
 	// request waited for a free slot and the 503 count since the last
 	// TakeWindow, plus the live waiting/open counts.
@@ -528,6 +533,23 @@ func (c *HTTPClient) FailureCount() int64 { return atomic.LoadInt64(&c.failed) }
 
 func NewHTTP(baseURL, model string) *HTTPClient {
 	return &HTTPClient{BaseURL: baseURL, Model: model, Timeout: 10 * time.Second}
+}
+
+// LastPrompt is the user message the client last sent — what the selected
+// villager was told (goal-5 M5b, GOAL.md L10). Recorded before the request
+// goes out, so a failed answer still shows the prompt.
+func (c *HTTPClient) LastPrompt() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.lastPrompt
+}
+
+// LastAnswer is the reply content the client last read — what the model
+// answered (goal-5 M5b, GOAL.md L10); empty when the last answer failed.
+func (c *HTTPClient) LastAnswer() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.lastAnswer
 }
 
 // acquire takes one of the Parallel slots, held for the whole request — from
@@ -642,6 +664,11 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (st
 	if err != nil {
 		return "", err
 	}
+	// goal-5 M5b (GOAL.md L10): keep what the villager was told, before the
+	// request goes out — a failed answer still shows the prompt.
+	c.mu.Lock()
+	c.lastPrompt = user
+	c.mu.Unlock()
 	timeout := c.Timeout
 	if timeout <= 0 {
 		timeout = 10 * time.Second
@@ -729,6 +756,10 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (st
 	if len(env.Choices) == 0 {
 		return "", fmt.Errorf("no choices in reply")
 	}
+	// goal-5 M5b (GOAL.md L10): keep what the model answered.
+	c.mu.Lock()
+	c.lastAnswer = env.Choices[0].Message.Content
+	c.mu.Unlock()
 	return env.Choices[0].Message.Content, nil
 }
 

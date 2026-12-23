@@ -52,7 +52,7 @@ func newM2cHandler(t *testing.T, w *sim.World) *httptest.Server {
 	t.Helper()
 	dir := t.TempDir()
 	box := newWorldBox(w)
-	return httptest.NewServer(newHandlerBox(box, nil, &paceCtrl{speed: 1}, "", dir, nil, 1, nil))
+	return httptest.NewServer(newHandlerBox(box, nil, &paceCtrl{speed: 1}, "", dir, nil, 1, nil, nil))
 }
 
 func TestG5M2cNewWorldEndpoint(t *testing.T) {

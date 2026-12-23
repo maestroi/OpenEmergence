@@ -149,14 +149,16 @@ func (c *paceCtrl) tickBase() time.Duration {
 // savePath is where POST /api/save writes ("" → defaultSavePath). tracker
 // (M5b) reports which villagers have a model reply in flight (nil: none).
 func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath string, tracker *askTracker) http.Handler {
-	return newHandlerBox(newWorldBox(w), mu, ctrl, savePath, "", tracker, 1, nil)
+	return newHandlerBox(newWorldBox(w), mu, ctrl, savePath, "", tracker, 1, nil, nil)
 }
 
 // newHandlerBox is newHandlerLocked over a swappable world (goal-5 M2c):
 // savesDir is the named-saves directory ("" → defaultSavesDir()), rebrain
 // wires a swapped world's brain (nil → a stub seeded with the new world) and
-// scale is a new world's resource scale.
-func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, savesDir string, tracker *askTracker, scale float64, rebrain func(*sim.World)) http.Handler {
+// scale is a new world's resource scale. panel is the Brain panel (goal-5
+// M5b, GOAL.md L10): /api/admin/brain switches the village and one villager
+// between stub and model, /api/state carries its numbers (nil → no switch).
+func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, savesDir string, tracker *askTracker, scale float64, rebrain func(*sim.World), panel *brainPanel) http.Handler {
 	web, err := fs.Sub(openemergence.Web, "web")
 	if err != nil {
 		panic(err)
@@ -169,7 +171,7 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 			defer mu.Unlock()
 		}
 		w := box.get()
-		st := stateOf(w, tracker)
+		st := stateOfPanel(w, tracker, panel)
 		st.Pace = paceOfCtrl(ctrl) // M6a (GOAL.md L6): the panel shows the pace
 		rw.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(rw).Encode(st)
@@ -377,6 +379,62 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		writeJSON(rw, map[string]any{"rain": true})
 	})
 	registerWorldSaves(mux, box, mu, savesDir, scale, rebrain)
+	// goal-5 M5b (GOAL.md L10 "Brain"): the admin switches the whole village
+	// between stub and model while the village runs, or gives one selected
+	// villager the other brain; the switch rides the feed like every admin
+	// change.
+	mux.HandleFunc("/api/admin/brain", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if panel == nil {
+			http.Error(rw, "no brain panel on this server", http.StatusInternalServerError)
+			return
+		}
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		var body struct {
+			Mode string `json:"mode"`
+			ID   *int   `json:"id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(rw, "bad json: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		if body.Mode != "model" && body.Mode != "stub" {
+			http.Error(rw, `mode must be "model" or "stub"`, http.StatusBadRequest)
+			return
+		}
+		if body.Mode == "model" && !panel.hasModel() {
+			http.Error(rw, "serve has no model URL — nothing to switch to", http.StatusBadRequest)
+			return
+		}
+		w := box.get()
+		name := ""
+		if body.ID != nil {
+			found := false
+			for _, v := range w.Villagers() {
+				if v.ID == *body.ID {
+					name, found = v.Name, true
+					break
+				}
+			}
+			if !found {
+				http.Error(rw, fmt.Sprintf("no villager with id %d", *body.ID), http.StatusBadRequest)
+				return
+			}
+		}
+		panel.set(body.Mode, name)
+		if name == "" {
+			w.LogAdmin("brain: the whole village runs on the "+body.Mode, "switched from the panel")
+		} else {
+			w.LogAdmin("brain: "+name+" runs on the "+body.Mode, "switched from the panel")
+		}
+		writeJSON(rw, map[string]any{"ok": true})
+	})
 	mux.HandleFunc("/api/speed", func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
@@ -613,7 +671,28 @@ type stateJSON struct {
 	Deaths    []deathJSON    `json:"deaths"`    // M5 (GOAL outcome 6): deaths stay listed; empty while nobody died
 	Feed      []string       `json:"feed"`
 	Model     modelJSON      `json:"model"` // M2a: the model panel's state
+	Brain     brainJSON      `json:"brain"` // goal-5 M5b (GOAL.md L10): the Brain panel's state
 	Pace      paceJSON       `json:"pace"`  // M6a (GOAL.md L6): the current day-length pace
+	// goal-5 M5b (GOAL.md L10): the brain's live numbers also sit at the root
+	// (the item check's jq has() runs on the whole document).
+	AvgReplyMS float64 `json:"avg_reply_ms"`
+	Failures   int64   `json:"failures"`
+	LastPrompt string  `json:"last_prompt"`
+	LastAnswer string  `json:"last_answer"`
+}
+
+// brainJSON is the Brain panel's state (goal-5 M5b, GOAL.md L10): mode is the
+// village's brain ("stub"/"model"), model the model's name, avg_reply_ms /
+// failures / last_prompt / last_answer the live numbers, per_villager the
+// individually assigned villagers keyed by their /api/state id.
+type brainJSON struct {
+	Mode        string            `json:"mode"`
+	Model       string            `json:"model"`
+	AvgReplyMS  float64           `json:"avg_reply_ms"`
+	Failures    int64             `json:"failures"`
+	LastPrompt  string            `json:"last_prompt"`
+	LastAnswer  string            `json:"last_answer"`
+	PerVillager map[string]string `json:"per_villager"`
 }
 
 // villageJSON is the top-level village block (PLAN contract, goal-4 M1a):
@@ -682,6 +761,9 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		// sleeping outside (no houses yet) and no open sites (M1c).
 		Village:   villageJSON{Sites: []siteJSON{}},
 		Buildings: []buildingJSON{},
+		// goal-5 M5b: the brain block is always there (a serve without a
+		// panel reports the stub village).
+		Brain: brainJSON{Mode: "stub", PerVillager: map[string]string{}},
 	}
 	stock := w.VillageStock()
 	pop := w.Survivors()
@@ -781,6 +863,24 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			continue
 		}
 		st.Feed = append(st.Feed, fmt.Sprintf("%s: %s (%s)%s", e.Villager, e.Action, e.Reason, llm.SourceMark(e.Source, e.Reason)))
+	}
+	return st
+}
+
+// stateOfPanel is stateOf with the Brain panel's block and numbers filled
+// (goal-5 M5b, GOAL.md L10); a nil panel still carries every key.
+func stateOfPanel(w *sim.World, tracker *askTracker, panel *brainPanel) stateJSON {
+	st := stateOf(w, tracker)
+	if panel != nil {
+		model, avg, failures, lastPrompt, lastAnswer := panel.numbers()
+		st.Brain = brainJSON{
+			Mode: panel.villageMode(), Model: model, AvgReplyMS: avg, Failures: failures,
+			LastPrompt: lastPrompt, LastAnswer: lastAnswer, PerVillager: panel.perVillager(w),
+		}
+		st.AvgReplyMS, st.Failures, st.LastPrompt, st.LastAnswer = avg, failures, lastPrompt, lastAnswer
+	} else if tracker != nil {
+		_, _, avg := tracker.snapshot()
+		st.AvgReplyMS = avg
 	}
 	return st
 }

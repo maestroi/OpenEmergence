@@ -288,7 +288,8 @@ func serve(args []string) int {
 	tracker := newAskTracker()
 	var slotsLine string
 	var httpBrain *llm.HTTPClient // M2c: a swapped world reuses the model client
-	var tuneSrc waitObserver      // M6b: the HTTP client's request window, nil for the stub
+	var tuneSrc waitObserver      // M6b: the auto tuner reads this client's request window
+	var panel *brainPanel         // goal-5 M5b: the Brain panel switches stub/model live
 	if c, ok := brain.(*llm.HTTPClient); ok {
 		// M3a (GOAL outcome 3): ask the server's slots at GET /props on
 		// the server root unless --llm-parallel was given; print one line
@@ -301,8 +302,14 @@ func serve(args []string) int {
 		}
 		tracker.setModel() // M2a: the model panel shows shares, not stub
 		httpBrain = c
-		brain = newAsyncBrain(c, tracker)
+		// goal-5 M5b (GOAL.md L10): the panel routes every ask — the village
+		// starts on the model, /api/admin/brain switches it or one villager.
+		panel = newBrainPanel(llm.NewStub(w.Seed()), c, tracker)
+		brain = panel
 		tuneSrc = c // M6b: the auto tuner reads this client's request window
+	} else {
+		panel = newBrainPanel(brain, nil, tracker)
+		brain = panel
 	}
 	w.SetBrain(brain)
 	if slotsLine != "" {
@@ -333,6 +340,11 @@ func serve(args []string) int {
 	// brain — the model client when serve had one, else a stub seeded with
 	// the new world.
 	rebrain := func(nw *sim.World) {
+		if panel != nil {
+			panel.rewire(nw) // goal-5 M5b: a new stub for the new world, the model client kept
+			nw.SetBrain(panel)
+			return
+		}
 		if httpBrain != nil {
 			nw.SetBrain(newAsyncBrain(httpBrain, tracker))
 		} else {
@@ -347,7 +359,7 @@ func serve(args []string) int {
 		fmt.Fprintf(os.Stderr, "admin password: %v\n", err)
 		return 2
 	}
-	handler := newHandlerBox(box, mu, ctrl, savePath, *savesFlag, tracker, *resScale, rebrain)
+	handler := newHandlerBox(box, mu, ctrl, savePath, *savesFlag, tracker, *resScale, rebrain, panel)
 	if adminPW == "" && !isLoopbackAddr(*addr) {
 		fmt.Fprintf(os.Stderr, "watch-only: bound to %s without an admin password — serving the watching page only, mutating requests are refused\n", *addr)
 		handler = watchOnlyWrap(handler)
