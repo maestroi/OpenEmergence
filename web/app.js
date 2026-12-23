@@ -1111,5 +1111,17 @@ function adminLogin() {
 byId('admin-login-do').addEventListener('click', adminLogin);
 byId('admin-login-password').addEventListener('keydown', e => { if (e.key === 'Enter') adminLogin(); });
 
+// goal-5 fix (QA M9 gap 1): the server renders the mutating controls locked
+// (disabled, title "log in to change") for a logged-out watcher, so a refused
+// change can never look like it happened; a successful login unlocks them.
+const oeLockedTitles = { rain: 'Make it rain for one game day', save: 'Write the world to world-save.json' };
+document.addEventListener('oe-admin-login', () => {
+  for (const el of [pauseBtn, speedSel, byId('rain'), byId('save')]) {
+    if (!el || !el.disabled) continue;
+    el.disabled = false;
+    if (oeLockedTitles[el.id]) el.title = oeLockedTitles[el.id];
+  }
+});
+
 requestAnimationFrame(frame);
 poll();

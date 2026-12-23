@@ -5,12 +5,15 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
 	"strings"
 	"sync"
 	"time"
+
+	"openemergence"
 )
 
 // goal-5 M4 (GOAL outcome 2 "Watchers can't touch it"): with an admin
@@ -56,9 +59,49 @@ type fails struct {
 
 const adminSessionCookie = "oe_session"
 
+// goal-5 fix (QA M9 gap 1): a refused change must never look like it
+// happened. On a serve that needs a login (password set) — or that is
+// watch-only — the page renders the mutating controls (pause, speed, rain,
+// save) disabled with the title "log in to change" until an admin session
+// exists, so the logged-out watcher cannot click Pause and watch the button
+// flip while the world keeps running. The page carries {{OE_LOCK}} where the
+// attributes go; the wraps below substitute them per request, and the mux's
+// own page handler strips the token, so a raw token never reaches a browser.
+const oeLockToken = "{{OE_LOCK}}"
+const oeLockAttrs = `disabled title="log in to change"`
+
+// isPagePath reports whether the request asks for the watching page itself
+// (the only resource the lock rendering applies to).
+func isPagePath(r *http.Request) bool {
+	return r.URL.Path == "/" || r.URL.Path == "/index.html"
+}
+
+// serveOEPage renders the embedded index.html with every oeLockToken
+// replaced by attrs ("" for the unlocked page, oeLockAttrs for the locked
+// one) and writes it as the response.
+func serveOEPage(rw http.ResponseWriter, r *http.Request, attrs string) {
+	web, err := fs.Sub(openemergence.Web, "web")
+	if err != nil {
+		http.Error(rw, "page: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	b, err := fs.ReadFile(web, "index.html")
+	if err != nil {
+		http.Error(rw, "page: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
+	rw.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		rw.Write([]byte(strings.ReplaceAll(string(b), oeLockToken, attrs)))
+	}
+}
+
 // wrap fronts h with the gate: the login endpoint answers only there, every
 // /api/admin request (reads included — an admin read is not watching) and
-// every mutating method elsewhere needs a valid session cookie.
+// every mutating method elsewhere needs a valid session cookie. The page
+// itself renders locked (controls disabled, "log in to change") for a
+// request without a session, unlocked for one with it.
 func (a *adminAuth) wrap(h http.Handler) http.Handler {
 	if a == nil {
 		return h
@@ -70,6 +113,14 @@ func (a *adminAuth) wrap(h http.Handler) http.Handler {
 		}
 		adminSurface := strings.HasPrefix(r.URL.Path, "/api/admin/")
 		mutating := r.Method != http.MethodGet && r.Method != http.MethodHead
+		if isPagePath(r) && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			if a.valid(r) {
+				serveOEPage(rw, r, "")
+			} else {
+				serveOEPage(rw, r, oeLockAttrs)
+			}
+			return
+		}
 		if (adminSurface || mutating) && !a.valid(r) {
 			http.Error(rw, "login required", http.StatusUnauthorized)
 			return
@@ -186,11 +237,16 @@ func clientAddr(r *http.Request) string {
 
 // watchOnlyWrap refuses every mutating request 403: a serve bound to a
 // non-loopback address without a password serves the watching page only
-// (GOAL "How a person uses it"; M4b).
+// (GOAL "How a person uses it"; M4b). No session can ever exist there, so
+// the page renders its mutating controls locked too.
 func watchOnlyWrap(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.Error(rw, "watch-only: this serve has no admin password", http.StatusForbidden)
+			return
+		}
+		if isPagePath(r) {
+			serveOEPage(rw, r, oeLockAttrs)
 			return
 		}
 		h.ServeHTTP(rw, r)

@@ -175,8 +175,8 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
     <div><div id="clock">Day 1 — 00:00</div><div id="pace"></div></div>
   </div>
   <div id="controls">
-    <button id="pause">Pause</button>
-    <select id="speed" aria-label="Game speed">
+    <button id="pause" {{OE_LOCK}}>Pause</button>
+    <select id="speed" {{OE_LOCK}} aria-label="Game speed">
       <option value="1">1×</option><option value="4">4×</option>
       <option value="16">16×</option><option value="auto">auto</option>
     </select>
@@ -198,8 +198,8 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
     <span id="saved" role="status" aria-live="polite"></span>
     <button id="adminToggle" aria-label="Admin panel" aria-controls="admin" title="Admin panel">Admin</button>
     <details id="more"><summary aria-label="More actions" title="More actions">•••</summary>
-      <div id="menu"><button id="rain" title="Make it rain for one game day">Rain</button>
-        <button id="save" title="Write the world to world-save.json">Save</button>
+      <div id="menu"><button id="rain" {{OE_LOCK}}title="Make it rain for one game day">Rain</button>
+        <button id="save" {{OE_LOCK}}title="Write the world to world-save.json">Save</button>
       </div>
     </details>
   </nav>

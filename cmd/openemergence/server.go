@@ -164,7 +164,17 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		panic(err)
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/", http.FileServerFS(web))
+	// The page renders unlocked here (token stripped); the auth wraps above
+	// the mux serve it locked when no session exists, so a raw {{OE_LOCK}}
+	// never reaches a browser.
+	files := http.FileServerFS(web)
+	mux.Handle("/", http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if isPagePath(r) && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			serveOEPage(rw, r, "")
+			return
+		}
+		files.ServeHTTP(rw, r)
+	}))
 	// M7a (GOAL outcome 5, PLAN contract "GET /healthz → 200 ok"): the
 	// container health probe — a plain 200 ok, no world state, so a Swarm
 	// healthcheck can tell a live serve from a dead one.
