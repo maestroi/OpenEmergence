@@ -160,11 +160,15 @@
   artifacts /tmp/opencode, serve ports 8991-8999. Each pins GOAL/ACCEPTANCE/
   PLAN-contract reference values; M5/M6 talk to g5fake via `--llm
   http://localhost:PORT/v1`. **verified** (our build): all 8 red on the
-  current tree for their missing feature (FAIL lines in NOTES.md 2026-12-22:
+  tree of 2026-12-22 for their missing feature (FAIL lines in NOTES.md:
   M1 no `aside id="admin"`, M2 `GET /api/admin/rules` 404, M3 no `rules`
   command, M4 `--addr` unknown flag, M5 `POST /api/admin/brain` 404, M6
-  prompt lacks `distance`, M7 `deploy/stack.yml` missing, M8 VERSION 0.4.0);
-  the item check `! sh checks/G5M1.sh` rc 1 by design until M1 closes.
+  prompt lacks `distance`, M7 `deploy/stack.yml` missing, M8 VERSION 0.4.0).
+  **verified**: M1 closed green 2026-12-23 (`sh checks/G5M1.sh` rc 0); the
+  closed item's recorded check `! sh checks/G5M1.sh` was point-in-time and
+  re-recorded the same day without it (narrow meta-proof: existence + parse
+  + CHECKS.md recording — rc 0; old form rc 1; empty-yardstick control rc
+  1) — never bake a red control into a closed item's check again.
   Measured while writing them (our build, seed-1 1440 stub run): 18/20 alive,
   Tomas/Rosa `died (starved)` with 23/27 food in store — G5M6's stub leg is
   the T2 ≥15 floor, not "no starved line" (that premise is false; PLAN's M6b
