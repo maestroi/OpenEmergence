@@ -193,6 +193,17 @@ func watchOnlyWrap(h http.Handler) http.Handler {
 	})
 }
 
+// serveAddrDefault is serve's bind-address default: OPENEMERGENCE_ADDR when
+// set (the Dockerfile sets 0.0.0.0 so the container stays reachable through
+// `docker run -p` while CMD stays exactly ["serve"], pinned by checks/M8.sh),
+// else loopback. An explicit --addr always wins.
+func serveAddrDefault() string {
+	if v := os.Getenv("OPENEMERGENCE_ADDR"); v != "" {
+		return v
+	}
+	return "127.0.0.1"
+}
+
 // isLoopbackAddr reports whether addr binds loopback only (serve's default):
 // empty and "localhost" count as loopback; an unparseable address counts as
 // reachable from other machines, the safe side of the watch-only fallback.

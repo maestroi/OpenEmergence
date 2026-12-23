@@ -216,7 +216,7 @@ func serve(args []string) int {
 	savesFlag := fs.String("saves", "", "directory of named saves for the admin panel (default: saves/ next to the start dir)")
 	rulesPath := fs.String("rules", "", "apply a rules document (the `rules` command's shape with value per entry) to the world")
 	pwFile := fs.String("admin-password-file", "", "admin password file: mutating requests need the login (M4a; also OPENEMERGENCE_ADMIN_PASSWORD)")
-	addr := fs.String("addr", "127.0.0.1", "address (HOST) to bind; default loopback — a non-loopback address without a password serves watch-only (M4b)")
+	addr := fs.String("addr", serveAddrDefault(), "address (HOST) to bind; default OPENEMERGENCE_ADDR or loopback — a non-loopback address without a password serves watch-only (M4b)")
 	fs.Parse(args)
 	auto, dayLen, err := parseDaySpec(*daySpec, *dayMin)
 	if err != nil {
