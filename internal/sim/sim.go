@@ -373,8 +373,10 @@ type World struct {
 	regrowEvery    int         // T1: berries regrow into every bush this often (36 at scale 1)
 	bushCap        int         // T1: berries a bush holds (5 at scale 1)
 	resScale       float64     // T1: the --resource-scale F this world was built with (1 = stock)
+	spawnCount     int         // T1/M2c: the villagers this world was built with — the save's VillagerCount, so a replay rebuilds the spawn population, not the current one (births and admin adds re-derive from the seed)
 	rainUntil      int         // last tick on which it rains; 0 = never/dry
 	rules          *Ruleset    // goal-5 M2a: the game-number registry (GOAL "Rules"); nil → defaults on first use
+	adminTouched   bool        // goal-5 M2c: an admin action touched this world (GOAL "Facts about the target": marked in its metrics, compare never uses such a world)
 	rng            *rand.Rand
 	brain          Brain
 	feed           []Event
@@ -509,7 +511,7 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 		bushCap = 1
 	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, regrowEvery: regrowEvery, bushCap: bushCap, resScale: resourceScale}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, regrowEvery: regrowEvery, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()

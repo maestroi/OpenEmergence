@@ -151,7 +151,7 @@ func run(args []string) int {
 	}
 	if *metricsPath != "" {
 		ac := w.AskCounts()
-		if err := writeMetrics(*metricsPath, w.DayStats(), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"]); err != nil {
+		if err := writeMetrics(*metricsPath, w.DayStats(), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"], w.AdminTouched()); err != nil {
 			fmt.Fprintf(os.Stderr, "metrics: %v\n", err)
 			return 1
 		}
@@ -193,6 +193,7 @@ func serve(args []string) int {
 	dayMax := fs.Duration("day-max", defaultDayMax, "auto pace ceiling: the longest game day")
 	autosaveFlag := fs.String("autosave", "", "directory of 06:00 autosaves (default: autosave/ next to the start dir; the newest 7 are kept)")
 	resumeFlag := fs.String("resume", "", "continue from the newest autosave in DIR")
+	savesFlag := fs.String("saves", "", "directory of named saves for the admin panel (default: saves/ next to the start dir)")
 	fs.Parse(args)
 	auto, dayLen, err := parseDaySpec(*daySpec, *dayMin)
 	if err != nil {
@@ -255,7 +256,8 @@ func serve(args []string) int {
 	// The stub never waits and needs none of it.
 	tracker := newAskTracker()
 	var slotsLine string
-	var tuneSrc waitObserver // M6b: the HTTP client's request window, nil for the stub
+	var httpBrain *llm.HTTPClient // M2c: a swapped world reuses the model client
+	var tuneSrc waitObserver      // M6b: the HTTP client's request window, nil for the stub
 	if c, ok := brain.(*llm.HTTPClient); ok {
 		// M3a (GOAL outcome 3): ask the server's slots at GET /props on
 		// the server root unless --llm-parallel was given; print one line
@@ -267,6 +269,7 @@ func serve(args []string) int {
 			return 2
 		}
 		tracker.setModel() // M2a: the model panel shows shares, not stub
+		httpBrain = c
 		brain = newAsyncBrain(c, tracker)
 		tuneSrc = c // M6b: the auto tuner reads this client's request window
 	}
@@ -279,13 +282,15 @@ func serve(args []string) int {
 	fmt.Printf("open http://localhost:%d\n", *port)
 
 	// The server paces the world itself: 2 ticks/s at 1× (GOAL.md L23), so
-	// /api/state advances with no client action.
+	// /api/state advances with no client action. goal-5 M2c: the world lives
+	// in a box the panel can swap (new world, loaded save).
 	mu := &sync.Mutex{}
+	box := newWorldBox(w)
 	ctrl := &paceCtrl{speed: 1, auto: auto, fixedLen: dayLen, dayLen: dayLen, dayMin: *dayMin, dayMax: *dayMax}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go stepWorldPaced(mu, w, 500*time.Millisecond, ctx.Done(), ctrl)
-	go autosaveLoop(mu, newAutosaver(mu, w, autosaveDir), ctx.Done()) // M7a: whole-world save at 06:00 every game day
+	go stepWorldPaced(mu, box, 500*time.Millisecond, ctx.Done(), ctrl)
+	go autosaveLoop(mu, newAutosaver(mu, box, autosaveDir), ctx.Done()) // M7a: whole-world save at 06:00 every game day
 	if auto && tuneSrc != nil {
 		// M6b (GOAL.md L40): every 10 real seconds the auto day length is
 		// retuned from the model requests. The stub never tunes — auto runs
@@ -293,7 +298,17 @@ func serve(args []string) int {
 		go autoTuneLoop(ctrl, tuneSrc, autoTuneInterval, ctx.Done())
 	}
 
-	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerLocked(w, mu, ctrl, savePath, tracker)}
+	// goal-5 M2c: a world the panel swaps in (new world, loaded save) gets a
+	// brain — the model client when serve had one, else a stub seeded with
+	// the new world.
+	rebrain := func(nw *sim.World) {
+		if httpBrain != nil {
+			nw.SetBrain(newAsyncBrain(httpBrain, tracker))
+		} else {
+			nw.SetBrain(llm.NewStub(nw.Seed()))
+		}
+	}
+	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerBox(box, mu, ctrl, savePath, *savesFlag, tracker, *resScale, rebrain)}
 	go func() {
 		<-ctx.Done() // Ctrl+C / SIGTERM stops the server
 		shCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

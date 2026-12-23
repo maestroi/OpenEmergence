@@ -8,6 +8,42 @@ import "fmt"
 // handler with LogAdmin (`admin: …`, GOAL "How a person uses it"); the
 // effects ride the save document like any other village change.
 
+// RecordGod records one admin action with its tick and parameters, so the
+// save carries it and the replay re-applies it (GOAL "Facts about the target":
+// replaying a world with its recorded admin changes gives the same state
+// hash). Recording marks the world admin-touched.
+func (w *World) RecordGod(action string, p SaveGod) {
+	p.Tick = w.tick
+	p.Action = action
+	w.godLog = append(w.godLog, p)
+	w.adminTouched = true
+}
+
+// MarkAdminTouched marks the world as touched by an admin without recording a
+// god action (the panel's rain: Rain() already records its own).
+func (w *World) MarkAdminTouched() { w.adminTouched = true }
+
+// AdminTouched reports whether an admin action touched this world (GOAL
+// "Facts about the target": a world touched by an admin is marked, and
+// compare never uses such a world).
+func (w *World) AdminTouched() bool { return w.adminTouched }
+
+// AdminSetRule changes one game number and records it, so a panel rule edit
+// counts from the next tick and rides the save and the replay.
+func (w *World) AdminSetRule(name string, value int) error {
+	if err := w.Rules().Set(name, value); err != nil {
+		return err
+	}
+	w.RecordGod("set_rule", SaveGod{Rule: name, Value: value})
+	return nil
+}
+
+// AdminResetRules puts every rule back to its default and records the reset.
+func (w *World) AdminResetRules() {
+	w.Rules().Reset()
+	w.RecordGod("reset_rules", SaveGod{})
+}
+
 // AdminAddStock adds amount items of one storehouse kind to the village
 // stock. An unknown kind is refused with a message naming it and the four
 // allowed kinds; the handler refuses non-positive amounts before calling.
@@ -24,6 +60,7 @@ func (w *World) AdminAddStock(kind string, amount int) error {
 	default:
 		return fmt.Errorf("unknown storehouse kind %q (food, wood, stone, fish)", kind)
 	}
+	w.RecordGod("add_stock", SaveGod{Kind: kind, Amount: amount})
 	return nil
 }
 
@@ -54,6 +91,7 @@ func (w *World) AdminAddVillager() (Villager, error) {
 		w.metToday[k] = append(w.metToday[k], false)
 	}
 	w.metToday = append(w.metToday, make([]bool, len(w.villagers)))
+	w.RecordGod("add_villager", SaveGod{})
 	return v, nil
 }
 
@@ -101,5 +139,6 @@ func (w *World) AdminFeed(i int) error {
 	if v.Hunger < 0 {
 		v.Hunger = 0
 	}
+	w.RecordGod("feed", SaveGod{ID: i})
 	return nil
 }

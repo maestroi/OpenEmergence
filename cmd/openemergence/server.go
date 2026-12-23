@@ -149,6 +149,14 @@ func (c *paceCtrl) tickBase() time.Duration {
 // savePath is where POST /api/save writes ("" → defaultSavePath). tracker
 // (M5b) reports which villagers have a model reply in flight (nil: none).
 func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath string, tracker *askTracker) http.Handler {
+	return newHandlerBox(newWorldBox(w), mu, ctrl, savePath, "", tracker, 1, nil)
+}
+
+// newHandlerBox is newHandlerLocked over a swappable world (goal-5 M2c):
+// savesDir is the named-saves directory ("" → defaultSavesDir()), rebrain
+// wires a swapped world's brain (nil → a stub seeded with the new world) and
+// scale is a new world's resource scale.
+func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, savesDir string, tracker *askTracker, scale float64, rebrain func(*sim.World)) http.Handler {
 	web, err := fs.Sub(openemergence.Web, "web")
 	if err != nil {
 		panic(err)
@@ -160,6 +168,7 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			mu.Lock()
 			defer mu.Unlock()
 		}
+		w := box.get()
 		st := stateOf(w, tracker)
 		st.Pace = paceOfCtrl(ctrl) // M6a (GOAL.md L6): the panel shows the pace
 		rw.Header().Set("Content-Type", "application/json")
@@ -193,6 +202,7 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			mu.Lock()
 			defer mu.Unlock()
 		}
+		w := box.get()
 		w.Rain() // the god action (GOAL.md L9): rain for one game day
 		writeJSON(rw, map[string]any{"rain": true})
 	})
@@ -209,6 +219,7 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 		if p == "" {
 			p = defaultSavePath()
 		}
+		w := box.get()
 		if err := writeSaveFile(p, w); err != nil {
 			http.Error(rw, "save: "+err.Error(), http.StatusInternalServerError)
 			return
@@ -224,6 +235,7 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			mu.Lock()
 			defer mu.Unlock()
 		}
+		w := box.get()
 		switch r.Method {
 		case http.MethodGet:
 			writeJSON(rw, map[string]any{"rules": w.Rules().List()})
@@ -236,7 +248,9 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 				http.Error(rw, "bad json: "+err.Error(), http.StatusBadRequest)
 				return
 			}
-			if err := w.Rules().Set(body.Name, body.Value); err != nil {
+			// goal-5 M2c: the edit rides the save and the replay (GOAL
+			// "Admin changes are part of the save and the replay").
+			if err := w.AdminSetRule(body.Name, body.Value); err != nil {
 				http.Error(rw, err.Error(), http.StatusBadRequest) // names the rule and its bound
 				return
 			}
@@ -255,7 +269,8 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			mu.Lock()
 			defer mu.Unlock()
 		}
-		w.Rules().Reset()
+		w := box.get()
+		w.AdminResetRules()
 		w.LogAdmin("rules reset to defaults", "reset from the panel")
 		writeJSON(rw, map[string]any{"ok": true})
 	})
@@ -271,6 +286,7 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			mu.Lock()
 			defer mu.Unlock()
 		}
+		w := box.get()
 		var body struct {
 			Kind   string `json:"kind"`
 			Amount int    `json:"amount"`
@@ -299,6 +315,7 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			mu.Lock()
 			defer mu.Unlock()
 		}
+		w := box.get()
 		var body struct {
 			Action string `json:"action"`
 			ID     int    `json:"id"`
@@ -341,10 +358,13 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			mu.Lock()
 			defer mu.Unlock()
 		}
+		w := box.get()
 		w.Rain() // the god action (GOAL.md L9): rain for one game day
+		w.MarkAdminTouched()
 		w.LogAdmin("rain for one game day", "started from the panel")
 		writeJSON(rw, map[string]any{"rain": true})
 	})
+	registerWorldSaves(mux, box, mu, savesDir, scale, rebrain)
 	mux.HandleFunc("/api/speed", func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
@@ -425,7 +445,7 @@ func defaultSavePath() string {
 // button, speed selector 1x/4x/16x; serve paces 2 ticks/s at 1x, so base is
 // 500ms and 16x runs 32 ticks/s). mu serialises each step against handler
 // reads so the world is never read mid-tick.
-func stepWorldPaced(mu *sync.Mutex, w *sim.World, base time.Duration, stop <-chan struct{}, ctrl *paceCtrl) {
+func stepWorldPaced(mu *sync.Mutex, box *worldBox, base time.Duration, stop <-chan struct{}, ctrl *paceCtrl) {
 	t := time.NewTicker(base)
 	defer t.Stop()
 	lastInterval := base
@@ -452,7 +472,7 @@ func stepWorldPaced(mu *sync.Mutex, w *sim.World, base time.Duration, stop <-cha
 				}
 			}
 			mu.Lock()
-			w.Tick()
+			box.get().Tick()
 			mu.Unlock()
 		}
 	}

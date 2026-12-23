@@ -21,7 +21,7 @@ func TestAutosaveResume(t *testing.T) {
 	w := sim.NewWorld(1)
 	w.SetBrain(llm.NewStub(1))
 	mu := &sync.Mutex{}
-	a := newAutosaver(mu, w, dir)
+	a := newAutosaver(mu, newWorldBox(w), dir)
 
 	// Step to tick 40, driving afterTick under the world mutex the way
 	// serve's pace loop does: exactly one autosave, at tick 36 (06:00).

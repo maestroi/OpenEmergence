@@ -69,7 +69,7 @@ func runPaced(t *testing.T, ctrl *paceCtrl, ticks int) *sim.World {
 	stop := make(chan struct{})
 	done := make(chan struct{})
 	go func() {
-		stepWorldPaced(&mu, w, time.Millisecond, stop, ctrl)
+		stepWorldPaced(&mu, newWorldBox(w), time.Millisecond, stop, ctrl)
 		close(done)
 	}()
 	for {

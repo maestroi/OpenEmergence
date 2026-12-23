@@ -48,7 +48,7 @@ type dayJSON struct {
 // action classes (GOAL outcome 2) and the asks (GOAL outcome 1: decision and
 // plan asks, their total and per_day = total / game days). cmd owns the file
 // I/O; sim computes the rows and the counts.
-func writeMetrics(path string, stats []sim.DayStat, terrain map[string]int, sources map[string]int, classes map[string]int, askDecision, askPlan int) error {
+func writeMetrics(path string, stats []sim.DayStat, terrain map[string]int, sources map[string]int, classes map[string]int, askDecision, askPlan int, adminTouched bool) error {
 	total := askDecision + askPlan
 	perDay := 0.0
 	if len(stats) > 0 {
@@ -59,7 +59,11 @@ func writeMetrics(path string, stats []sim.DayStat, terrain map[string]int, sour
 		Days    []dayJSON      `json:"days"`
 		Sources map[string]int `json:"sources"`
 		Classes map[string]int `json:"classes"`
-		Asks    struct {
+		// AdminTouched marks a world an admin touched (goal-5 M2c, GOAL
+		// "Facts about the target": a world touched by an admin is marked
+		// in its metrics, and compare never uses such a world).
+		AdminTouched bool `json:"admin_touched"`
+		Asks         struct {
 			Decision int     `json:"decision"`
 			Plan     int     `json:"plan"`
 			Total    int     `json:"total"`
@@ -67,7 +71,7 @@ func writeMetrics(path string, stats []sim.DayStat, terrain map[string]int, sour
 		} `json:"asks"`
 	}{
 		Terrain: terrain, Days: make([]dayJSON, 0, len(stats)), Sources: sources,
-		Classes: classes,
+		Classes: classes, AdminTouched: adminTouched,
 	}
 	doc.Asks.Decision = askDecision
 	doc.Asks.Plan = askPlan
