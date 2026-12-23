@@ -109,6 +109,22 @@ Everything done in the panel appears in the feed as `admin: …` lines
 (`admin: added 20 food`), so a watcher can tell it from the village's own
 work.
 
+## Rules file
+
+`openemergence rules > rules.json` writes every game number as JSON — name,
+unit, default and allowed min/max (13 rules ship):
+
+    ./openemergence rules > rules.json
+
+`run` and `serve` take the same document, with a `value` per entry, through
+`--rules FILE`, and the panel's new world takes a set of rules the same way.
+An unknown name or an out-of-range value is refused with a clear message
+naming the rule and its bound, and the process exits 2:
+
+    ./openemergence run --seed 1 --ticks 100 --rules rules.json
+    # with carry_cap set to 999:
+    rule carry_cap: value 999 outside 1..50
+
 ## A language model
 
 Villager decisions come from a language model. `--llm stub` (the default) uses
