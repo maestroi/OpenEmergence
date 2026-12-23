@@ -235,6 +235,13 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   </aside>
   <aside id="admin" aria-label="Admin panel">
     <div id="admin-head"><span>ADMIN</span><button id="adminClose" aria-label="Close admin panel">×</button></div>
+    <section id="admin-login" aria-label="Admin login">
+      <h3>Login</h3>
+      <p>With an admin password set, only somebody who logs in here can change the village; watching stays open.</p>
+      <input id="admin-login-password" type="password" placeholder="admin password" aria-label="Admin password" autocomplete="current-password">
+      <button id="admin-login-do">Login</button>
+      <p id="admin-login-note" role="status" aria-live="polite"></p>
+    </section>
     <section id="admin-rules" aria-label="Rules">
       <h3>Rules</h3>
       <p>Every game number — name, unit, default and allowed range — becomes editable here while the village runs, changed ones marked and one button putting them back.</p>
@@ -308,6 +315,7 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   $('adminClose').addEventListener('click', function () { document.body.classList.remove('admin-open'); });
   $('admin-save').addEventListener('click', function () {
     fetch('/api/save', { method: 'POST' }).then(function (r) {
+      if (r.status === 401) { showAdminNeedsLogin(); $('admin-save-note').textContent = 'needs login — enter the admin password'; return; }
       $('admin-save-note').textContent = r.ok ? 'saved' : 'save failed (' + r.status + ')';
     }).catch(function () { $('admin-save-note').textContent = 'save failed'; });
   });
@@ -315,10 +323,14 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   // answers in the note; `selected` is the map's selected villager id
   // (app.js top-level), falling back to villager 0 for Feed.
   function worldNote(msg) { $('admin-world-note').textContent = msg; }
+  // goal-5 fix (GOAL outcome 2): a refused (401) admin action shows the
+  // needs-login state instead of failing silently; the login form lives in
+  // app.js (adminLogin posts /api/admin/login).
   function adminPost(url, body, label) {
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
+      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, status: r.status, t: t }; }); })
       .then(function (res) {
+        if (res.status === 401) { showAdminNeedsLogin(); worldNote('needs login — enter the admin password'); return; }
         worldNote(res.ok ? label + ' — done' : label + ' refused (' + res.t + ')');
       })
       .catch(function () { worldNote(label + ' failed'); });
@@ -354,17 +366,26 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   $('admin-save-do').addEventListener('click', function () {
     var n = $('admin-save-name').value.trim();
     fetch('/api/admin/saves', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n }) })
-      .then(function (r) { saveNote(r.ok ? 'saved ' + n : 'save refused (' + r.status + ')'); if (r.ok) refreshSaves(); })
+      .then(function (r) {
+        if (r.status === 401) { showAdminNeedsLogin(); saveNote('needs login — enter the admin password'); return; }
+        saveNote(r.ok ? 'saved ' + n : 'save refused (' + r.status + ')'); if (r.ok) refreshSaves();
+      })
       .catch(function () { saveNote('save failed'); });
   });
   $('admin-saves-load').addEventListener('click', function () {
     var n = $('admin-save-name').value.trim();
     fetch('/api/admin/saves/load', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n }) })
-      .then(function (r) { saveNote(r.ok ? 'loaded ' + n : 'load refused (' + r.status + ')'); })
+      .then(function (r) {
+        if (r.status === 401) { showAdminNeedsLogin(); saveNote('needs login — enter the admin password'); return; }
+        saveNote(r.ok ? 'loaded ' + n : 'load refused (' + r.status + ')');
+      })
       .catch(function () { saveNote('load failed'); });
   });
   function refreshSaves() {
-    fetch('/api/admin/saves').then(function (r) { return r.json(); }).then(function (list) {
+    fetch('/api/admin/saves').then(function (r) {
+      if (r.status === 401) { showAdminNeedsLogin(); return []; }
+      return r.json();
+    }).then(function (list) {
       var ul = $('admin-saves-list');
       ul.innerHTML = '';
       (list || []).forEach(function (e) {
@@ -383,6 +404,8 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   }
   refreshSaves();
   pollAdmin();
+  // app.js dispatches oe-admin-login after a successful browser login.
+  document.addEventListener('oe-admin-login', refreshSaves);
 })();
 </script>
 </body>

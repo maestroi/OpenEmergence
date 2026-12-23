@@ -1059,18 +1059,57 @@ function setRule(name, value) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: name, value: Number(value) }),
   }).then(r => {
+    if (r.status === 401) { showAdminNeedsLogin(); throw new Error('needs login'); }
     if (!r.ok) return r.text().then(t => { throw new Error(t); });
   }).then(loadRules).catch(e => { rulesNote.textContent = e.message; loadRules(); });
 }
 function loadRules() {
-  fetch('/api/admin/rules').then(r => r.json())
-    .then(d => { rulesNote.textContent = ''; renderRules(d.rules || []); })
+  fetch('/api/admin/rules').then(r => {
+    if (r.status === 401) { showAdminNeedsLogin(); rulesNote.textContent = 'needs login — enter the admin password'; return null; }
+    return r.json();
+  }).then(d => { if (d) { rulesNote.textContent = ''; renderRules(d.rules || []); } })
     .catch(() => { /* server not up yet */ });
 }
 byId('admin-rules-reset').addEventListener('click', () => {
   fetch('/api/admin/rules/reset', { method: 'POST' }).then(loadRules);
 });
 loadRules();
+
+// goal-5 fix (GOAL outcome 2 "Watchers can't touch it"): the admin panel
+// logs in from the browser — the password field POSTs /api/admin/login (the
+// server sets the HttpOnly oe_session cookie on success, 429 when slowed);
+// any 401 from an admin endpoint puts the panel in its needs-login state
+// instead of failing silently.
+function showAdminNeedsLogin(msg) {
+  const note = byId('admin-login-note');
+  if (note) note.textContent = msg || 'needs login — enter the admin password';
+  const panel = byId('admin');
+  if (panel) panel.classList.add('needs-login');
+}
+function adminLogin() {
+  const pw = byId('admin-login-password');
+  fetch('/api/admin/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: pw.value }),
+  }).then(r => {
+    const note = byId('admin-login-note');
+    if (r.ok) {
+      note.textContent = 'logged in';
+      pw.value = '';
+      const panel = byId('admin');
+      if (panel) panel.classList.remove('needs-login');
+      loadRules();
+      document.dispatchEvent(new Event('oe-admin-login'));
+    } else {
+      note.textContent = r.status === 429 ? 'too many wrong passwords — slow down, try again later'
+        : r.status === 404 ? 'no admin password is set'
+        : 'login refused';
+    }
+  }).catch(() => { byId('admin-login-note').textContent = 'login failed'; });
+}
+byId('admin-login-do').addEventListener('click', adminLogin);
+byId('admin-login-password').addEventListener('keydown', e => { if (e.key === 'Enter') adminLogin(); });
 
 requestAnimationFrame(frame);
 poll();
