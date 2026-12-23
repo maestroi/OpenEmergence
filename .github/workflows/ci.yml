@@ -56,6 +56,14 @@ jobs:
         run: |
           go test ./internal/sim -run 'TestCarelessModelGatherEmptyTargetWalksToBush|TestCarelessGatherCompletesOnArrival|TestStubGatherEmptyTargetStillRefused' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^3$'
           go test ./cmd/openemergence -run TestDeathsListedInStateAndFeed -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" + outcome 2 (goal-5 M4a): watchers can't touch it —
+      # with a password every mutating request is refused 401 without the
+      # login, a wrong password is refused, the right one sets an HttpOnly
+      # SameSite session cookie and the request works with it; without a
+      # password the server stays fully usable. Literal names; the count
+      # guard fails a rename or a miss too.
+      - name: Login and session gate (outcome 2)
+        run: go test ./cmd/openemergence -run 'TestG5M4aLoginGate$|TestG5M4aNoPasswordUnchanged$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$'
       # GOAL "Done means" + outcome 7 (M6a rung 1): with the stub, --day auto
       # runs at --day-min and the panel carries the pace (the auto choice
       # beside 1×/4×/16×). Literal name; the count guard fails a rename too.

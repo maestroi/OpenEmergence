@@ -215,6 +215,7 @@ func serve(args []string) int {
 	resumeFlag := fs.String("resume", "", "continue from the newest autosave in DIR")
 	savesFlag := fs.String("saves", "", "directory of named saves for the admin panel (default: saves/ next to the start dir)")
 	rulesPath := fs.String("rules", "", "apply a rules document (the `rules` command's shape with value per entry) to the world")
+	pwFile := fs.String("admin-password-file", "", "admin password file: mutating requests need the login (M4a; also OPENEMERGENCE_ADMIN_PASSWORD)")
 	fs.Parse(args)
 	auto, dayLen, err := parseDaySpec(*daySpec, *dayMin)
 	if err != nil {
@@ -335,7 +336,14 @@ func serve(args []string) int {
 			nw.SetBrain(llm.NewStub(nw.Seed()))
 		}
 	}
-	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerBox(box, mu, ctrl, savePath, *savesFlag, tracker, *resScale, rebrain)}
+	// goal-5 M4a (GOAL outcome 2): with a password set, every mutating
+	// request needs the login session; watching stays open.
+	adminPW, err := readAdminPassword(*pwFile)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "admin password: %v\n", err)
+		return 2
+	}
+	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newAdminAuth(adminPW).wrap(newHandlerBox(box, mu, ctrl, savePath, *savesFlag, tracker, *resScale, rebrain))}
 	go func() {
 		<-ctx.Done() // Ctrl+C / SIGTERM stops the server
 		shCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
