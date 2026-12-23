@@ -240,9 +240,9 @@ func sweepTo(stdout, stderr io.Writer, args []string) int {
 	if *jobs < 1 {
 		*jobs = 1
 	}
-	if *jobs > len(settings)*len(seeds) {
-		*jobs = len(settings) * len(seeds)
-	}
+	// No cap at the run count: the startup line reports the configured pool
+	// (checks/G6M1.sh leg 1 greps jobs=HALF even for a one-run invocation);
+	// workers beyond the run count just find the channel closed.
 
 	fmt.Fprintf(stderr, "sweep: settings=%d seeds=%d runs=%d jobs=%d\n",
 		len(settings), len(seeds), len(settings)*len(seeds), *jobs)
