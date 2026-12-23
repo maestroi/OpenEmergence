@@ -17,5 +17,8 @@ COPY --from=build /openemergence /usr/local/bin/openemergence
 EXPOSE 8080
 # `docker run --rm -p 8080:8080 openemergence` runs `openemergence serve`;
 # pass flags after the image name: `... openemergence serve --seed 1`.
+# serve binds 127.0.0.1 by default (goal-5 M4b), so the container passes
+# --addr 0.0.0.0 to stay reachable; without a password that makes it
+# watch-only (GOAL: an address other machines can reach serves the page only).
 ENTRYPOINT ["openemergence"]
-CMD ["serve"]
+CMD ["serve", "--addr", "0.0.0.0"]

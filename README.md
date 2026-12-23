@@ -28,7 +28,10 @@ The server prints the world seed, then the URL to open:
     open http://localhost:8080
 
 Open that URL in a browser — if 8080 is taken, any free port works:
-`--port P`. Ctrl+C stops the server, and the same `--seed N` always rebuilds
+`--port P`. `--addr HOST` binds another address (the default is the
+loopback 127.0.0.1); started on a non-loopback address without an admin
+password, the server serves the watching page only and says `watch-only`
+in its log. Ctrl+C stops the server, and the same `--seed N` always rebuilds
 the same world. `./openemergence --version` prints the version (the root
 `VERSION` file).
 

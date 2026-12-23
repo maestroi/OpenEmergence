@@ -5,10 +5,12 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"net"
 	"net/http"
 	"os"
 	"strings"
 	"sync"
+	"time"
 )
 
 // goal-5 M4a (GOAL outcome 2 "Watchers can't touch it"): with an admin
@@ -25,7 +27,8 @@ import (
 type adminAuth struct {
 	password string
 	mu       sync.Mutex
-	sessions map[string]bool // issued session tokens
+	sessions map[string]bool   // issued session tokens
+	fails    map[string]*fails // M4b: wrong-password counts per client address
 }
 
 // newAdminAuth returns the gate for password ("" → nil: no login needed).
@@ -33,7 +36,21 @@ func newAdminAuth(password string) *adminAuth {
 	if password == "" {
 		return nil
 	}
-	return &adminAuth{password: password, sessions: map[string]bool{}}
+	return &adminAuth{password: password, sessions: map[string]bool{}, fails: map[string]*fails{}}
+}
+
+// M4b (GOAL outcome 2 "Wrong passwords are slowed down"): wrongPasswordLimit
+// wrong passwords from one address inside wrongPasswordWindow slow the login
+// down to 429 — the right password included, until the window passes.
+const (
+	wrongPasswordLimit  = 3
+	wrongPasswordWindow = time.Minute
+)
+
+// fails counts one address's wrong passwords since the window opened.
+type fails struct {
+	count int
+	first time.Time
 }
 
 const adminSessionCookie = "oe_session"
@@ -69,10 +86,15 @@ func (a *adminAuth) valid(r *http.Request) bool {
 }
 
 // login trades the password for a session cookie; a wrong password is
-// refused 401 (the M4b slowdown counts these).
+// refused 401, and repeated wrong passwords from one address slow the
+// login down to 429 (M4b, GOAL outcome 2).
 func (a *adminAuth) login(rw http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	if a.slowed(r) {
+		http.Error(rw, "too many wrong passwords", http.StatusTooManyRequests)
 		return
 	}
 	var body struct {
@@ -84,9 +106,11 @@ func (a *adminAuth) login(rw http.ResponseWriter, r *http.Request) {
 	}
 	// Constant-time compare: the password never leaks through timing.
 	if subtle.ConstantTimeCompare([]byte(body.Password), []byte(a.password)) != 1 {
+		a.noteWrong(r)
 		http.Error(rw, "wrong password", http.StatusUnauthorized)
 		return
 	}
+	a.noteRight(r)
 	token, err := newSessionToken()
 	if err != nil {
 		http.Error(rw, "login: no randomness", http.StatusInternalServerError)
@@ -112,6 +136,72 @@ func newSessionToken() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
+}
+
+// slowed reports whether the request's address has spent its wrong-password
+// budget inside the window (M4b).
+func (a *adminAuth) slowed(r *http.Request) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	f := a.fails[clientAddr(r)]
+	return f != nil && f.count >= wrongPasswordLimit && time.Since(f.first) < wrongPasswordWindow
+}
+
+// noteWrong counts one wrong password, opening a fresh window when the old
+// one has passed.
+func (a *adminAuth) noteWrong(r *http.Request) {
+	key := clientAddr(r)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := time.Now()
+	f := a.fails[key]
+	if f == nil || now.Sub(f.first) >= wrongPasswordWindow {
+		f = &fails{first: now}
+		a.fails[key] = f
+	}
+	f.count++
+}
+
+// noteRight clears the address's wrong-password count: a success ends the
+// slowdown.
+func (a *adminAuth) noteRight(r *http.Request) {
+	a.mu.Lock()
+	delete(a.fails, clientAddr(r))
+	a.mu.Unlock()
+}
+
+// clientAddr is the request's address without its port — the key the
+// wrong-password count is kept under.
+func clientAddr(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// watchOnlyWrap refuses every mutating request 403: a serve bound to a
+// non-loopback address without a password serves the watching page only
+// (GOAL "How a person uses it"; M4b).
+func watchOnlyWrap(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.Error(rw, "watch-only: this serve has no admin password", http.StatusForbidden)
+			return
+		}
+		h.ServeHTTP(rw, r)
+	})
+}
+
+// isLoopbackAddr reports whether addr binds loopback only (serve's default):
+// empty and "localhost" count as loopback; an unparseable address counts as
+// reachable from other machines, the safe side of the watch-only fallback.
+func isLoopbackAddr(addr string) bool {
+	if addr == "" || strings.EqualFold(addr, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(addr)
+	return ip != nil && ip.IsLoopback()
 }
 
 // readAdminPassword is the password for serve: --admin-password-file FILE

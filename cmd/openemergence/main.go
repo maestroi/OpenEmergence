@@ -216,6 +216,7 @@ func serve(args []string) int {
 	savesFlag := fs.String("saves", "", "directory of named saves for the admin panel (default: saves/ next to the start dir)")
 	rulesPath := fs.String("rules", "", "apply a rules document (the `rules` command's shape with value per entry) to the world")
 	pwFile := fs.String("admin-password-file", "", "admin password file: mutating requests need the login (M4a; also OPENEMERGENCE_ADMIN_PASSWORD)")
+	addr := fs.String("addr", "127.0.0.1", "address (HOST) to bind; default loopback — a non-loopback address without a password serves watch-only (M4b)")
 	fs.Parse(args)
 	auto, dayLen, err := parseDaySpec(*daySpec, *dayMin)
 	if err != nil {
@@ -336,14 +337,20 @@ func serve(args []string) int {
 			nw.SetBrain(llm.NewStub(nw.Seed()))
 		}
 	}
-	// goal-5 M4a (GOAL outcome 2): with a password set, every mutating
-	// request needs the login session; watching stays open.
+	// goal-5 M4a/M4b (GOAL outcome 2): with a password set, every mutating
+	// request needs the login session; without one on a non-loopback address
+	// the serve is watch-only — the watching page, mutating requests 403.
 	adminPW, err := readAdminPassword(*pwFile)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "admin password: %v\n", err)
 		return 2
 	}
-	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newAdminAuth(adminPW).wrap(newHandlerBox(box, mu, ctrl, savePath, *savesFlag, tracker, *resScale, rebrain))}
+	handler := newHandlerBox(box, mu, ctrl, savePath, *savesFlag, tracker, *resScale, rebrain)
+	if adminPW == "" && !isLoopbackAddr(*addr) {
+		fmt.Fprintf(os.Stderr, "watch-only: bound to %s without an admin password — serving the watching page only, mutating requests are refused\n", *addr)
+		handler = watchOnlyWrap(handler)
+	}
+	srv := &http.Server{Addr: fmt.Sprintf("%s:%d", *addr, *port), Handler: newAdminAuth(adminPW).wrap(handler)}
 	go func() {
 		<-ctx.Done() // Ctrl+C / SIGTERM stops the server
 		shCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
