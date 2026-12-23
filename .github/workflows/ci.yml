@@ -135,6 +135,12 @@ jobs:
       # Literal names; the count guard fails a rename too.
       - name: Safety-net off-able gate (outcome 4)
         run: go test ./cmd/openemergence -run 'TestG5M6b1RunAcceptsSafetyNetOff$|TestG5M6b1RunRefusesBadSafetyNet$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$'
+      # GOAL "Done means" + outcome 4 (goal-5 M6b rung 2): the net rescues —
+      # a starving model-idle villager is sent to food it can reach, and a
+      # well-fed choice is left alone (the boundary GOAL outcome 4 pins).
+      # Literal names; the count guard fails a rename too.
+      - name: Safety-net rescues gate (outcome 4)
+        run: go test ./internal/sim -run 'TestG5M6b2NetSendsAStarvingVillagerToReachableFood$|TestG5M6b2NetLeavesAWellFedChoiceAlone$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$'
       # GOAL "Done means" + outcome 5: the model panel is honest — requests
       # open/waiting, average reply time and the last day's model/routine/
       # fallback shares. Literal name.

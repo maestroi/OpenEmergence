@@ -385,6 +385,7 @@ type World struct {
 	adminTouched   bool        // goal-5 M2c: an admin action touched this world (GOAL "Facts about the target": marked in its metrics, compare never uses such a world)
 	rng            *rand.Rand
 	brain          Brain
+	SafetyNet      *NetPolicy // goal-5 M6b rung 2 (GOAL outcome 4): nil = the net is off; a policy routes a starving model-idle villager to food it can reach and corrects nothing else
 	feed           []Event
 	deaths         []Death        // M5 (GOAL outcome 6): every villager that died, in order
 	starvedInStore int            // goal-5 M5a: starvation deaths while the storehouse held food (compare's column)

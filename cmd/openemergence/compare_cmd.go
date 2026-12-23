@@ -39,9 +39,10 @@ func (m compareMetrics) String() string {
 // playCompare steps one fresh world (sim.NewWorld — never an admin-touched
 // save; GOAL "Facts about the target": compare never uses such a world) for
 // ticks ticks with the given brain and collects the row's counts.
-func playCompare(seed int64, brain sim.Brain, ticks int) compareMetrics {
+func playCompare(seed int64, brain sim.Brain, ticks int, safetyNet bool) compareMetrics {
 	w := sim.NewWorld(seed)
 	w.SetBrain(brain)
+	w.SetSafetyNet(safetyNet) // GOAL outcome 4: both columns run under the flag's setting (the stub's own choices the net never corrects)
 	stepRun(w, ticks, -1, nil)
 	m := compareMetrics{alive: w.Survivors(), births: w.Births()}
 	for _, d := range w.Deaths() {
@@ -135,11 +136,11 @@ func compareCmd(stdout io.Writer, args []string) int {
 	}
 	fmt.Fprintf(stdout, "compare: seeds %s, %d ticks each, safety-net %s\n", *seedsSpec, *ticks, *safetyNet)
 	for _, seed := range seeds {
-		stub := playCompare(seed, llm.NewStub(seed), *ticks)
+		stub := playCompare(seed, llm.NewStub(seed), *ticks, *safetyNet == "on")
 		c := llm.NewHTTP(*llmSpec, *modelName)
 		c.Parallel = 2 // the run defaults: one gate of two, 10s timeout, think off
 		c.Timeout = llmTimeoutDefault
-		model := playCompare(seed, c, *ticks)
+		model := playCompare(seed, c, *ticks, *safetyNet == "on")
 		fmt.Fprintf(stdout, "seed %d: stub %s | model %s\n", seed, stub, model)
 	}
 	return 0

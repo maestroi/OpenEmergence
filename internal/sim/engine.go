@@ -220,6 +220,14 @@ func (w *World) Tick() []Event {
 				de := Event{Tick: w.tick, Villager: v.Name, Action: "gather", Reason: "the model's gather, on arrival", Source: "model"}
 				w.pushFeed(de)
 				events = append(events, de)
+			} else if v.gatherIntent && w.SafetyNet != nil && w.modelBacked() && v.Hunger >= w.SafetyNet.StarveH {
+				// goal-5 M6b rung 2 (GOAL outcome 4): the net's gather walk
+				// ended on a stripped bush — the villager stands down and
+				// the next ask re-routes it through the net's full errand
+				// order (a farmer back to the field, a forager to the next
+				// reachable food) instead of looping stripped bushes.
+				v.gatherIntent = false
+				v.Action = "idle"
 			}
 			// The walk ended: a held plan goes back to its current step (an
 			// arrival is not an ask event — GOAL "When the model is asked").
@@ -460,6 +468,14 @@ func (w *World) Tick() []Event {
 	// M1b-2 (GOAL "When the model is asked"): a need earns a decision — hunger
 	// above 90, or health below 30 with no food carried. The ask rules gate it
 	// (never twice within 6 ticks); the routine covers everything else.
+	// goal-5 M6b rung 2: on a model-backed net world the need line widens to
+	// the net's starving line — the rescue asks the starving every 6 ticks
+	// from hunger 70, not at 90 (a corrected idle walk must not wait 20+
+	// ticks for the next ask). Stub worlds and replays keep the need's line.
+	needLine := NeedHungerAt
+	if w.SafetyNet != nil && w.modelBacked() {
+		needLine = w.SafetyNet.StarveH
+	}
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		if v.Dead || v.Sleeping || asks[i] > 0 || len(v.path) > 0 {
@@ -468,7 +484,7 @@ func (w *World) Tick() []Event {
 		if !w.askReady(i) {
 			continue
 		}
-		if v.Hunger > NeedHungerAt || (v.Health < NeedHealthAt && v.Carry <= 0) {
+		if v.Hunger > needLine || (v.Health < NeedHealthAt && v.Carry <= 0) {
 			events = append(events, w.askMany(i, &asks, true)...)
 		}
 	}
@@ -763,6 +779,15 @@ func (w *World) pushFeed(ev Event) {
 // reply) go through here, so a decision is recorded exactly the same way
 // wherever it came from.
 func (w *World) applyDecision(i int, d Decision, class string) ([]Event, bool) {
+	// goal-5 M6b rung 2 (GOAL outcome 4): the safety net is the one choice
+	// the rules may correct — a model-sourced idle for a villager that needs
+	// food is routed to food it can reach; every other decision stands. A
+	// recorded brain (a replay) keeps its recorded decisions (M6 parity).
+	if w.SafetyNet != nil && class == "decision" && d.Source == "model" && d.Action == "idle" && !w.brainIsRecorded() {
+		if c, ok := w.netCorrect(i, d); ok {
+			d = c
+		}
+	}
 	v := &w.villagers[i]
 	w.finishKind = "" // only this action's completion is reported below
 	// Goal-4 M1d-pre (GOAL "Jobs"): a decision that names a job routes it onto

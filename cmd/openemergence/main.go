@@ -31,7 +31,7 @@ const llmTimeoutDefault = 10 * time.Second
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] [--safety-net on|off] | replay FILE | rules | compare --llm URL --model NAME [--seeds 1-5 --ticks 1440 --safety-net on|off]")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --safety-net on|off --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] [--safety-net on|off] | replay FILE | rules | compare --llm URL --model NAME [--seeds 1-5 --ticks 1440 --safety-net on|off]")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -94,10 +94,10 @@ func applyRequestFieldFlags(c *llm.HTTPClient, think string, maxTokens int) erro
 func run(args []string) int { return runTo(os.Stdout, args) }
 
 // runTo runs the world writing its feed to out (tests capture it). The
-// --safety-net flag is validated and reported here; the net's rescue
-// behaviour arrives with the next M6b rung, so on and off run the same
-// world until then (the off leg is the fixture-model starvation the item
-// check drives).
+// --safety-net flag (GOAL outcome 4) wires the net: on (default), a starving
+// model-idle villager is sent to food it can reach; off, it can starve
+// through its own choices (the fixture-model starvation rung 1's off leg
+// records).
 func runTo(out io.Writer, args []string) int {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	seed := fs.Int64("seed", 1, "world seed")
@@ -116,7 +116,7 @@ func runTo(out io.Writer, args []string) int {
 	loadPath := fs.String("load", "", "continue the saved world in FILE (metrics/run the save's world; --seed/--villagers ignored)")
 	rulesPath := fs.String("rules", "", "apply a rules document (the `rules` command's shape with value per entry) to the world")
 	noMemory := fs.Bool("no-memory", false, "turn memory off (GOAL outcome 4's comparison)")
-	safetyNet := fs.String("safety-net", "on", "safety-net setting: on (default) or off (M6b; the net arrives with its next rung)")
+	safetyNet := fs.String("safety-net", "on", "safety-net setting: on (default) or off (GOAL outcome 4: a starving villager is sent to food it can reach)")
 	fs.Parse(args)
 
 	if *safetyNet != "on" && *safetyNet != "off" {
@@ -161,6 +161,7 @@ func runTo(out io.Writer, args []string) int {
 		}
 	}
 	w.SetBrain(brain)
+	w.SetSafetyNet(*safetyNet == "on") // GOAL outcome 4: the net is a switch, on by default
 
 	fmt.Fprintf(out, "seed %d\n", w.Seed())
 	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
@@ -231,6 +232,7 @@ func serve(args []string) int {
 	resumeFlag := fs.String("resume", "", "continue from the newest autosave in DIR")
 	savesFlag := fs.String("saves", "", "directory of named saves for the admin panel (default: saves/ next to the start dir)")
 	rulesPath := fs.String("rules", "", "apply a rules document (the `rules` command's shape with value per entry) to the world")
+	safetyNet := fs.String("safety-net", "on", "safety-net setting: on (default) or off (GOAL outcome 4)")
 	pwFile := fs.String("admin-password-file", "", "admin password file: mutating requests need the login (M4a; also OPENEMERGENCE_ADMIN_PASSWORD)")
 	addr := fs.String("addr", serveAddrDefault(), "address (HOST) to bind; default OPENEMERGENCE_ADDR or loopback — a non-loopback address without a password serves watch-only (M4b)")
 	fs.Parse(args)
@@ -289,6 +291,11 @@ func serve(args []string) int {
 			return 2
 		}
 	}
+	if *safetyNet != "on" && *safetyNet != "off" {
+		fmt.Fprintf(os.Stderr, "--safety-net must be on or off, got %q\n", *safetyNet)
+		return 2
+	}
+	w.SetSafetyNet(*safetyNet == "on") // GOAL outcome 4: the net is a switch, on by default
 	brain, err := newBrain(*llmSpec, *modelName, w.Seed())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
