@@ -25,7 +25,9 @@ jobs:
           go-version-file: go.mod
       - name: Read the VERSION manifest
         id: version
-        run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT" # image names must be lowercase
       - name: Tag must match the VERSION manifest
         run: |
           if [ "v${{ steps.version.outputs.version }}" != "$GITHUB_REF_NAME" ]; then
@@ -65,4 +67,4 @@ jobs:
         with:
           context: .
           push: true
-          tags: ghcr.io/${{ github.repository }}:${{ steps.version.outputs.version }}
+          tags: ${{ steps.version.outputs.image }}:${{ steps.version.outputs.version }}

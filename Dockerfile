@@ -17,7 +17,9 @@ COPY --from=build /openemergence /usr/local/bin/openemergence
 # GOAL outcome 5: run as a user other than root (M7a). A system account, no
 # home, no shell — the binary needs nothing else; /healthz and the page bind
 # above 1024 so no capability is needed either.
-RUN addgroup -S oe && adduser -S oe -G oe
+# /data is theirs too: a new named volume takes over this folder's owner, and
+# without it every autosave failed with "permission denied" (0.5.0).
+RUN addgroup -S oe && adduser -S oe -G oe && mkdir /data && chown oe:oe /data
 USER oe
 EXPOSE 8080
 # `docker run --rm -p 8080:8080 openemergence` runs `openemergence serve`;

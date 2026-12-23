@@ -173,3 +173,8 @@ jobs:
       # example.com variables and the single-village note live in the file.
       - name: Swarm stack validates (outcome 7)
         run: docker stack config -c deploy/stack.yml > /dev/null
+      # The same stack file as a running container: the image builds under the
+      # name the release gives it, the non-root user can write the volume, and
+      # a replaced container goes on with the same village.
+      - name: Container saves and resumes (outcome 5)
+        run: sh checks/container.sh "ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr 'A-Z' 'a-z'):ci"

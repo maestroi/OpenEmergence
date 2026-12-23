@@ -258,12 +258,18 @@ func serve(args []string) int {
 	}
 	var w *sim.World
 	savePath := ""
+	newest := ""
 	if *resumeFlag != "" {
-		newest, err := newestAutosave(*resumeFlag)
-		if err != nil {
+		var err error
+		if newest, err = resumePath(*resumeFlag, autosaveDir); err != nil {
 			fmt.Fprintf(os.Stderr, "resume: %v\n", err)
 			return 1
 		}
+		if newest == "" {
+			fmt.Fprintf(os.Stderr, "resume: no autosave in %s yet, starting a new village\n", *resumeFlag)
+		}
+	}
+	if newest != "" {
 		loaded, err := loadSaveFile(newest)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "resume: %v\n", err)
