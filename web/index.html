@@ -106,6 +106,8 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 #admin h3 { margin:0 0 8px; font-size:13px; color:var(--gold); letter-spacing:1px }
 #admin p { margin:0 0 8px; font-size:13px; color:var(--muted) }
 #admin .admin-note { font-size:12px }
+#admin-world-controls { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px }
+#admin-world-controls button { flex:1 1 auto; height:32px; padding:0 8px; font-size:12px }
 /* goal-5 M2a: the Rules section's registry rows — name, unit, default, range, editable value. */
 #admin-rules-list { display:grid; gap:6px; margin:0 0 8px }
 .rule-row { display:grid; grid-template-columns:1fr auto; gap:2px 6px; font-size:12px; align-items:center }
@@ -234,7 +236,16 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
     <section id="admin-world" aria-label="World">
       <h3>World</h3>
       <p id="admin-world-stock">—</p>
-      <p class="admin-note">Storehouse and villager actions (add food, add a villager, feed, rain, a new world) arrive with the world-actions milestone; the stock line is live.</p>
+      <div id="admin-world-controls">
+        <button id="admin-add-food" data-kind="food">+20 food</button>
+        <button id="admin-add-wood" data-kind="wood">+20 wood</button>
+        <button id="admin-add-stone" data-kind="stone">+20 stone</button>
+        <button id="admin-add-fish" data-kind="fish">+20 fish</button>
+        <button id="admin-villager-add">Add villager</button>
+        <button id="admin-villager-feed">Feed selected</button>
+        <button id="admin-rain">Rain</button>
+      </div>
+      <p id="admin-world-note" role="status" aria-live="polite"></p>
     </section>
     <section id="admin-brain" aria-label="Brain">
       <h3>Brain</h3>
@@ -253,10 +264,12 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 <script src="/art.js"></script>
 <script src="/app.js"></script>
 <script>
-// goal-5 M1 walking skeleton: the admin panel reads the live village from the
-// same /api/state the map polls (brain mode, storehouse stock) and its Save
-// button uses the existing POST /api/save; the phone tab opens/closes the
-// aside. The /api/admin/* action endpoints land with the M2 items.
+// goal-5 M1 walking skeleton + M2b World actions: the admin panel reads the
+// live village from the same /api/state the map polls (brain mode, storehouse
+// stock), its Save button uses the existing POST /api/save, its World
+// controls POST /api/admin/storehouse|villager|rain, and the phone tab
+// opens/closes the aside. The other /api/admin/* endpoints land with the
+// remaining M2 items.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   function pollAdmin() {
@@ -275,6 +288,33 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
     fetch('/api/save', { method: 'POST' }).then(function (r) {
       $('admin-save-note').textContent = r.ok ? 'saved' : 'save failed (' + r.status + ')';
     }).catch(function () { $('admin-save-note').textContent = 'save failed'; });
+  });
+  // goal-5 M2b (GOAL "World"): every control acts on the live village and
+  // answers in the note; `selected` is the map's selected villager id
+  // (app.js top-level), falling back to villager 0 for Feed.
+  function worldNote(msg) { $('admin-world-note').textContent = msg; }
+  function adminPost(url, body, label) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
+      .then(function (res) {
+        worldNote(res.ok ? label + ' — done' : label + ' refused (' + res.t + ')');
+      })
+      .catch(function () { worldNote(label + ' failed'); });
+  }
+  ['food', 'wood', 'stone', 'fish'].forEach(function (kind) {
+    $('admin-add-' + kind).addEventListener('click', function () {
+      adminPost('/api/admin/storehouse', { kind: kind, amount: 20 }, 'added 20 ' + kind);
+    });
+  });
+  $('admin-villager-add').addEventListener('click', function () {
+    adminPost('/api/admin/villager', { action: 'add' }, 'added a villager');
+  });
+  $('admin-villager-feed').addEventListener('click', function () {
+    var id = (typeof selected === 'number') ? selected : 0;
+    adminPost('/api/admin/villager', { action: 'feed', id: id }, 'fed villager ' + id);
+  });
+  $('admin-rain').addEventListener('click', function () {
+    adminPost('/api/admin/rain', {}, 'rain for one game day');
   });
   pollAdmin();
 })();

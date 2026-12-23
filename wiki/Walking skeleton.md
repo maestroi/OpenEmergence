@@ -110,3 +110,13 @@ feed → /api/state → embedded web page.
   id="admin">`) → green; `sh checks/G5M1.sh` rc 0 (aside+sections PASS, map draws through the
   real app.js — 63 graphics/5269 stage children, tick 0→2); negative control: stashed
   `web/index.html` → the check dies `the page has no <aside id="admin">` rc 1, restored.
+- **verified (our build, goal-5 M2b World controls done 2026-12-23)**: the admin panel's World
+  section acts on the live village from the browser — buttons `#admin-add-food/wood/stone/fish`,
+  `#admin-villager-add`, `#admin-villager-feed` (feeds app.js's top-level `selected`, fallback id
+  0) and `#admin-rain` POST `/api/admin/storehouse|villager|rain` and each answers through
+  `#admin-world-note` (label — done / refused / failed). TDD:
+  `cmd/openemergence/g5_m2b_world_controls_test.go` red pre-change → green. Browser probe
+  `checks/G5M2b.sh` (playwright-core + chromium-1260, world paused so the clicks are the only
+  stock changes) clicked all 7: food 20→40, wood 10→30, stone 0→20, fish 0→20, villagers 20→21,
+  rain true, 7 `admin:` lines; negative control: stashed `web/index.html` → `FAIL: the browser
+  clicks failed` rc 1, popped. See [[Walking skeleton]] §M1 bullet for the panel scaffold.
