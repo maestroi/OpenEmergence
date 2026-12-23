@@ -139,9 +139,9 @@ Status 2026-12-23: M1 **closed green** —
 `sh checks/G5M1.sh` rc 0, evidence G5M1.txt; G5M2 **green on the current
 tree** (lead run 2026-12-23: `sh checks/G5M2.sh` rc 0 — rules registry,
 changed/reset, World acts, saves round-trip, new world; evidence G5M2.txt);
-the other 6 are **red on the current tree** for their milestone's missing
-feature (each FAIL line recorded in NOTES.md 2026-12-22) and gate their
-milestone; each asserts
+M3–M7 **closed green** (each milestone's completing item ran its yardstick;
+G5M3/G5M4/G5M5/G5M6/G5M7 re-proved in NOTES.md 2026-12-23) and G5M8 stays
+**red until M8** bumps VERSION to 0.5.0; each asserts
 GOAL/ACCEPTANCE/PLAN-contract reference values, never this program's own output:
 M1 the page carries `aside id="admin"` with the admin-rules/admin-world/
 admin-brain/admin-saves sections while goal 4's map still draws (the real
