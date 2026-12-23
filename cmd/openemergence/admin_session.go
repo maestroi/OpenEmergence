@@ -13,12 +13,13 @@ import (
 	"time"
 )
 
-// goal-5 M4a (GOAL outcome 2 "Watchers can't touch it"): with an admin
+// goal-5 M4 (GOAL outcome 2 "Watchers can't touch it"): with an admin
 // password set (--admin-password-file FILE or OPENEMERGENCE_ADMIN_PASSWORD),
-// every mutating request — pause, speed, rain, save and the whole /api/admin
-// surface — is refused 401 without a session; POST /api/admin/login trades
-// the right password for a session cookie (HttpOnly: scripts can't read it;
-// SameSite: other sites can't use it). Watching (GET) stays open to anyone
+// every mutating request — pause, speed, rain, save included — and the whole
+// /api/admin surface (reads too: an admin read is not watching) is refused
+// 401 without a session; POST /api/admin/login trades the right password for
+// a session cookie (HttpOnly: scripts can't read it; SameSite: other sites
+// can't use it). Watching (GET /api/state, the page) stays open to anyone
 // with the address. Without a password the gate is nil and nothing changes.
 // M4b adds the wrong-password slowdown (429) on top of this gate.
 
@@ -55,8 +56,9 @@ type fails struct {
 
 const adminSessionCookie = "oe_session"
 
-// wrap fronts h with the gate: the login endpoint answers only there, and
-// every mutating method outside it needs a valid session cookie.
+// wrap fronts h with the gate: the login endpoint answers only there, every
+// /api/admin request (reads included — an admin read is not watching) and
+// every mutating method elsewhere needs a valid session cookie.
 func (a *adminAuth) wrap(h http.Handler) http.Handler {
 	if a == nil {
 		return h
@@ -66,7 +68,9 @@ func (a *adminAuth) wrap(h http.Handler) http.Handler {
 			a.login(rw, r)
 			return
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && !a.valid(r) {
+		adminSurface := strings.HasPrefix(r.URL.Path, "/api/admin/")
+		mutating := r.Method != http.MethodGet && r.Method != http.MethodHead
+		if (adminSurface || mutating) && !a.valid(r) {
 			http.Error(rw, "login required", http.StatusUnauthorized)
 			return
 		}
