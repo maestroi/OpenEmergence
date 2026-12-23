@@ -43,6 +43,8 @@ func main() {
 		os.Exit(run(os.Args[2:]))
 	case "replay":
 		os.Exit(replay(os.Args[2:], os.Stdout))
+	case "rules":
+		os.Exit(rulesCmd(os.Stdout))
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", os.Args[1])
 		os.Exit(2)

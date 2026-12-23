@@ -1,6 +1,7 @@
 # wiki/INDEX
 
 - [[Walking skeleton]] — M1, go.mod, serve, embed, /api/state, sim, llm stub
+- [[Rules registry]] — goal-5 M2a/M3a, internal/sim/rules.go, 13 rules, World.Rule, admin/rules API, openemergence rules command
 - [[Checks yardstick]] — checks/M1–M8.sh + donegate.sh done-gate yardstick, goal-2 yardsticks, tile-pixel census, fake model servers
 - [[Version manifest]] — VERSION, --version, embed, manifest of record
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
