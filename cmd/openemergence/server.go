@@ -165,6 +165,14 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServerFS(web))
+	// M7a (GOAL outcome 5, PLAN contract "GET /healthz → 200 ok"): the
+	// container health probe — a plain 200 ok, no world state, so a Swarm
+	// healthcheck can tell a live serve from a dead one.
+	mux.HandleFunc("/healthz", func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		rw.WriteHeader(http.StatusOK)
+		io.WriteString(rw, "ok\n")
+	})
 	mux.HandleFunc("/api/state", func(rw http.ResponseWriter, r *http.Request) {
 		if mu != nil {
 			mu.Lock()

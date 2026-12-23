@@ -155,3 +155,10 @@ jobs:
           go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
           go test ./cmd/openemergence -run TestAutosaveWindow -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
           go test ./internal/sim -run TestSaveCarriesActivePlan -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" + outcome 5 (goal-5 M7a): the container runs
+      # headless-proof — /healthz answers 200 ok and the Dockerfile carries a
+      # non-root USER (no daemon here; the build leg is the Dockerfile's own
+      # CGO_ENABLED=0 go build, pinned by TestG5M4bDockerfileCmdServeEnv).
+      # Literal names; the count guard fails a rename too.
+      - name: Container headless-proof gate (outcome 5)
+        run: go test ./cmd/openemergence -run 'TestG5M7aHealthzAnswersOK$|TestG5M7aDockerfileCarriesNonRootUser$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$'

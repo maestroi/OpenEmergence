@@ -36,6 +36,21 @@
   "## 0.4.0" CHANGELOG.md` rc 0 after the edit, rc 1 before (no mention
   then); the 17/20 + 1 house figures are the wiki [[State of M1]]
   measurements of our build's seed-1 run.
+- Goal-5 M7a (2026-12-23): the container legs are headless-proof per the
+  DIRECTION ruling (no daemon): `serve` gained `GET /healthz` → 200 `ok`
+  (server.go, plain text, no world state — reachable under the admin gate
+  because it is a GET outside `/api/admin/`), and the Dockerfile runtime
+  stage now creates a system account (`addgroup -S oe && adduser -S oe -G oe`)
+  and carries `USER oe` (non-root, GOAL outcome 5); `CMD ["serve"]` and
+  `ENV OPENEMERGENCE_ADDR=0.0.0.0` untouched (TestG5M4bDockerfileCmdServeEnv
+  still passes). The autosave→resume continuity leg was already landed
+  (TestAutosaveResume). **our build: verified** — TDD red pre-change
+  (`GET /healthz -> 404, want 200`; `Dockerfile carries no USER line`, both
+  FAIL rc 1) → green; item check verbatim rc 0 (`serve --day 4s --autosave
+  DIR` autosave tick 37 → `serve --resume DIR` /api/state tick 41 ≥ 37 > 0);
+  ci.yml **Container headless-proof gate (outcome 5)** step; CHECKS.md
+  **M7a container headless-proof gate** bullet. A `docker run` was never
+  made and is not claimed.
 - Related: [[Checks yardstick]], [[Walking skeleton]], [[Version manifest]],
   [[State of M1]].
   Goal 2 deleted goal 1's `checks/M8.sh` with the rest of goal 1's yardsticks,
