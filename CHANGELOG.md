@@ -4,6 +4,36 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.5.0
+
+The village you can play with: an admin panel in the browser beside the map,
+an AI-versus-stub comparison, and a container that fits a Docker Swarm.
+
+- **Admin panel**: rules (every game number with its default and range,
+  changed while the village runs, marked and resettable), world (add food/wood/
+  stone/fish, add a villager, feed or wake the selected one, rain, a new world
+  with a chosen seed and rules), brain (switch the whole village between the
+  stub and a model, or one villager; live model, reply time, failures and the
+  last prompt/answer) and saves (save, list, load, download). With a password
+  (`--admin-password-file` or `OPENEMERGENCE_ADMIN_PASSWORD`) everyone can
+  watch and only a logged-in session can change anything; a password-less
+  non-loopback serve is watch-only and says so in the log.
+- **`compare`**: `openemergence compare --llm URL --model NAME --seeds 1-5
+  --ticks 1440` plays the same worlds with the stub and the model side by
+  side — alive, starved, starved-while-food-in-store, houses, births,
+  questions asked, answers failed — and reports the `--safety-net` setting
+  (on by default; with the net off a villager can starve through its own
+  choices).
+- **Swarm**: `deploy/stack.yml` — one replica, a named volume for the
+  autosaves, the admin password as a Docker secret, a `/healthz` health
+  check, CPU/memory limits and Traefik labels on an external network, with
+  host, network, image tag and model address as variables (`example.com`
+  examples). The image runs as a non-root user; replacing a container
+  continues the village from its last autosave.
+- **`rules`**: `openemergence rules > rules.json` writes the game numbers;
+  `run`, `serve` and the panel's new world take such a file, refusing
+  unknown names and out-of-range values.
+
 ## 0.4.0
 
 The working village: villagers gather wood, stone and fish into a shared

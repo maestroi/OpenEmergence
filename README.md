@@ -81,6 +81,34 @@ the event feed — no zooming or sideways scrolling, every button at least
 counts, so a finger can hit one on a small map); tapping empty ground clears
 the selection. The map is drawn with PixiJS (`web/vendor/pixi.min.js`, MIT).
 
+## The admin panel
+
+The page carries an **admin panel** beside the map — a side panel on a
+desktop, a tab on a phone. With a password set (`--admin-password-file FILE`
+or `OPENEMERGENCE_ADMIN_PASSWORD`) everyone with the address can watch, and
+only somebody who logs in can change anything: pause, speed, rain, save and
+every admin action answer `401` without the login session (an HttpOnly,
+SameSite=Strict cookie scripts can't read and other sites can't use); wrong
+passwords are slowed down after three failures in a minute. Started on an
+address other machines can reach without a password, the server serves the
+watching page only and says `watch-only` in its log.
+
+- **Rules**: every game number with its name, unit, default and allowed
+  range, changeable while the village runs; changed ones are marked and one
+  button puts them all back. A change counts from the next tick.
+- **World**: add food, wood, stone or fish to the storehouse, add a villager,
+  feed or wake the selected villager, make it rain, or start a new world with
+  a chosen seed, number of villagers and set of rules.
+- **Brain**: switch the whole village between the built-in stub and an AI
+  model, or give one selected villager the model while the others keep the
+  stub; the section shows the model, the average reply time, the failures and
+  what the selected villager was told and answered.
+- **Saves**: save under a name, list, load and download.
+
+Everything done in the panel appears in the feed as `admin: …` lines
+(`admin: added 20 food`), so a watcher can tell it from the village's own
+work.
+
 ## A language model
 
 Villager decisions come from a language model. `--llm stub` (the default) uses
@@ -130,6 +158,24 @@ model's pace.
 
 Headless `run` instead waits for each reply, so a run gives the same result
 however fast the model is.
+
+## Comparing a model with the stub
+
+`compare` plays the same worlds twice — once with the built-in stub, once
+with the model — and prints them side by side:
+
+    ./openemergence compare --llm http://localhost:8081/v1 --model my-model \
+        --seeds 1-5 --ticks 1440
+
+It prints a header and one row per seed with both a `stub` and a `model`
+column: alive, starved, starved-while-food-in-store, houses, births,
+questions asked and answers failed. A world an admin touched is marked and
+never used by `compare`.
+
+The **safety net** — on by default, `--safety-net on|off` (also a `run` and
+`serve` flag) — sends a starving villager to food it can reach; with the net
+off a villager can starve through its own choices, which is the comparison
+the stub column shows. `compare` says which setting ran.
 
 ## Headless
 
@@ -260,6 +306,42 @@ The release workflow also publishes this image as
 `ghcr.io/<owner>/<repository>:<version>` (`<version>` is the root `VERSION`
 manifest's content at the tag, e.g. `0.5.0`), so you can pull it instead of
 building: `docker pull ghcr.io/<owner>/<repository>:<version>`.
+
+## Running it in a swarm
+
+`deploy/stack.yml` is the example swarm stack: one replica (one process
+serves one village), a named volume `oe-data` for the autosaves, the admin
+password as a Docker secret, a `/healthz` health check, CPU and memory
+limits and Traefik labels on an external network. Host name, network, image
+version and model address are variables with `example.com` examples — no
+real host or secret ever lives in the repository.
+
+**Make the secret** (the stack reads it from `/run/secrets/oe_admin_password`;
+never pass the password as an environment variable or a CLI flag):
+
+    printf '%s' 'choose-a-long-password' | docker secret create oe_admin_password -
+
+**Set the variables** — every one has an example default, so only the ones
+you change are needed:
+
+    export OE_HOST=village.example.com        # the Traefik Host rule
+    export OE_NETWORK=oe-proxy                # the external proxy network
+    export OE_IMAGE_TAG=0.5.0                 # the image version to run
+    export OE_LLM_URL=http://llm.example.com:8080/v1   # optional model
+    export OE_LLM_MODEL=my-model                       # optional model
+
+**Deploy**:
+
+    docker stack deploy -c deploy/stack.yml openemergence
+
+**Update**: set `OE_IMAGE_TAG` to the new version and run the same
+`docker stack deploy` — Swarm replaces the container and the village goes on
+from its last autosave on the `oe-data` volume (`--resume` picks the newest
+one up).
+
+**Going back a version** (rollback): set `OE_IMAGE_TAG` back to the previous
+version and deploy again — the autosave on the volume is the same file either
+way, so the village continues from wherever it last saved.
 
 ## Notes
 

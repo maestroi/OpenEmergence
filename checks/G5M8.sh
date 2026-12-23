@@ -40,9 +40,12 @@ for w in secret variable deploy update rollback; do
 done
 ok "README carries the admin panel, compare and swarm chapters (secret/variables/deploy/update/rollback)"
 
-# 4. No real hostnames in the repo — examples only (GOAL Constraint).
+# 4. No real hostnames in the repo — examples only (GOAL Constraint). The
+#    whitelist accepts the example.com subdomains stack.yml documents (GOAL:
+#    "examples use example.com") and ghcr.io, the registry GOAL's own "Done
+#    means" names; any other hostname dies.
 test -f deploy/stack.yml || die "deploy/stack.yml is missing (the swarm chapter's example stack)"
-real=$(grep -oE '[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.(com|net|org|io)\b' deploy/stack.yml | sort -u | grep -vE '^(example\.com|ghcr\.io)$' || true)
+real=$(grep -oE '[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.(com|net|org|io)\b' deploy/stack.yml | sort -u | grep -vE '^(ghcr\.io|([A-Za-z0-9-]+\.)*example\.(com|net|org))$' || true)
 [ -z "$real" ] || die "deploy/stack.yml carries real hostnames: $real (examples use example.com)"
 grep -q 'example\.com' deploy/stack.yml || die "deploy/stack.yml lacks example.com examples"
 ok "no real hostnames in deploy/stack.yml (example.com examples only)"

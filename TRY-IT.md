@@ -1,7 +1,7 @@
 # TRY-IT — check this goal yourself
 
 What you need: Go 1.22+ to build from source (or the `openemergence-linux-x86_64`
-asset from this repository's Releases page — the `v0.4.0` release appears once a
+asset from this repository's Releases page — the `v0.5.0` release appears once a
 human pushes the tag) and a browser — desktop or phone. Run every command below
 from a fresh clone of this repository (`git clone <repo> && cd <repo>`).
 
@@ -19,7 +19,7 @@ are from the goal-4 blind plays
 labelled outcome N cover GOAL.md's "Success looks like" item N.
 
 1. Build and version: `go build -o openemergence ./cmd/openemergence` prints
-   nothing; `./openemergence --version` prints `0.4.0` (fresh-clone proof).
+   nothing; `./openemergence --version` prints `0.5.0` (fresh-clone proof).
 2. Start the village: `./openemergence serve --seed 42 --port 8080` prints
 
        seed 42
