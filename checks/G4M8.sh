@@ -69,9 +69,9 @@ ok "replay exact on the serve save, tampered save exits 1, save rides buildings/
 
 # Manifest of record + CHANGELOG section (GOAL-5 M8 bumps VERSION 0.4.0 -> 0.5.0).
 v=$(cat VERSION)
-[ "$v" = "0.5.1" ] || die "VERSION says $v, must say 0.5.1 (GOAL-5 M8 bumps the manifest)"
+[ "$v" = "0.5.2" ] || die "VERSION says $v, must say 0.5.2 (GOAL-5 M8 bumps the manifest)"
 awk '/^## 0\.5\.0/{f=1;next} f&&/^## /{f=0} f' CHANGELOG.md | grep -q . \
-	|| die "CHANGELOG lacks a non-empty ## 0.5.1 section"
+	|| die "CHANGELOG lacks a non-empty ## 0.5.2 section"
 # Release workflow steps, reproduced locally (PLAN Rulings: no tag is pushed).
 grep -q 'tags:' .github/workflows/release.yml || die "release.yml lacks the tag trigger"
 grep -q 'action-gh-release' .github/workflows/release.yml || die "release.yml lacks the release step"
@@ -81,7 +81,7 @@ GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/opencode/oe-g4-m8-rel ./cmd/o
 /tmp/opencode/oe-g4-m8-rel --version | grep -qxF "$v" \
 	|| die "the local build does not print the manifest version $v"
 rm -f /tmp/opencode/oe-g4-m8-rel
-ok "VERSION 0.5.1 + CHANGELOG ## 0.5.1 + local release build prints $v (no tag pushed)"
+ok "VERSION 0.5.2 + CHANGELOG ## 0.5.2 + local release build prints $v (no tag pushed)"
 
 # README covers every user-facing goal-4 feature (GOAL "Done means").
 for w in storehouse woodcutter quarrier fisher farmer builder hauler \

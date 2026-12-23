@@ -780,6 +780,11 @@ func allowedAction(a string) bool {
 	return false
 }
 
+// placeRules is what an action needs: without it a model eats with empty
+// hands, harvests a growing crop and starves beside a full storehouse.
+const placeRules = "You eat only what you carry. Everyone may take food from the village storehouse: take, then eat. " +
+	"harvest needs a ripe crop. gather, plant, harvest, take, deposit, chop, quarry and fish first walk you to the place; gather fills your hands up to 3 berries. "
+
 // systemPrompt is the world's rules and the allowed actions (GOAL.md L28).
 func systemPrompt() string {
 	return "You are a villager in OpenEmergence, a village simulation. " +
@@ -787,9 +792,11 @@ func systemPrompt() string {
 		"hunger rises 1 a tick and eating lowers it 30; energy falls while awake and rises while asleep; " +
 		"above hunger 90 or below energy 10 health falls, and at 0 health a villager dies. " +
 		"Berry bushes hold 5 berries and regrow; planted field crops ripen in 288 ticks. " +
+		placeRules +
 		"Allowed actions: " + strings.Join(sim.ActionNames, ", ") + ". " +
 		"A target is a villager's name, a place name (field, bush 31,18) or a tile \"x,y\". " +
-		`Reply with JSON only: {"action": ..., "target": ..., "say": ..., "reason": ...}.`
+		`Reply with JSON only: {"action": ..., "target": ..., "say": ..., "reason": ...}. ` +
+		"Keep say and reason under 12 words each."
 }
 
 // planSystemPrompt asks for a day plan (GOAL "Day plan reply"): a goal and
@@ -801,10 +808,11 @@ func planSystemPrompt() string {
 		"hunger rises 1 a tick and eating lowers it 30; energy falls while awake and rises while asleep; " +
 		"above hunger 90 or below energy 10 health falls, and at 0 health a villager dies. " +
 		"Berry bushes hold 5 berries and regrow; planted field crops ripen in 288 ticks. " +
+		placeRules +
 		"Allowed actions: " + strings.Join(sim.ActionNames, ", ") + ". " +
 		"A target is a villager's name, a place name (field, bush 31,18) or a tile \"x,y\". " +
 		`Reply with JSON only: {"goal": "what the day is for", "steps": [{"action": ..., "target": ..., "why": ...}, ...]}` +
-		" with 3 to 6 steps, each one of the allowed actions."
+		" with 3 to 6 steps, each one of the allowed actions. Keep goal and why under 12 words each."
 }
 
 // userPrompt is the villager's state (GOAL.md L28): name, personality line,
@@ -842,8 +850,8 @@ func userPrompt(v sim.VillagerView) string {
 		fx, fy, what := -1, -1, ""
 		if v.NearestBushX >= 0 {
 			fx, fy, what = v.NearestBushX, v.NearestBushY, "berry bush"
-		} else if v.NearestFieldX >= 0 {
-			fx, fy, what = v.NearestFieldX, v.NearestFieldY, "farm field"
+		} else if v.NearestFieldX >= 0 && v.RipeTiles > 0 {
+			fx, fy, what = v.NearestFieldX, v.NearestFieldY, "ripe field crop"
 		}
 		if fx >= 0 {
 			d := v.X - fx
@@ -859,6 +867,14 @@ func userPrompt(v sim.VillagerView) string {
 			b.WriteString("Nearest food: none known.\n")
 		}
 	}
+	switch {
+	case v.AdjacentStorehouse:
+		fmt.Fprintf(&b, "You are beside the storehouse: it holds %d food to take.\n", v.VillageFood)
+	case v.NearestStorehouseX > 0 || v.NearestStorehouseY > 0:
+		fmt.Fprintf(&b, "Storehouse at %d,%d — distance %d steps, it holds %d food to take.\n", v.NearestStorehouseX, v.NearestStorehouseY,
+			manhattan(v.X, v.Y, v.NearestStorehouseX, v.NearestStorehouseY), v.VillageFood)
+	}
+	fmt.Fprintf(&b, "Field: %d ripe crops, %d growing.\n", v.RipeTiles, v.GrowingTiles)
 	if v.OnField {
 		switch {
 		case v.FieldRipe:

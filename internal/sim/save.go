@@ -25,6 +25,9 @@ type SaveDecision struct {
 	Reason   string `json:"reason"`
 	Source   string `json:"source"`
 	Job      string `json:"job,omitempty"`
+	// Landed marks a reply that arrived between ticks (serve): a replay
+	// applies it before the villagers move, as the live run did.
+	Landed bool `json:"landed,omitempty"`
 }
 
 // SaveMemory is one remembered event with its owner (PLAN save contract:

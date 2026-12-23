@@ -4,6 +4,24 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.5.2
+
+Villagers with an AI model can feed themselves.
+
+- **They walk to what they choose**: "gather, bush 61,37", "plant, field" or
+  "take, storehouse" chosen from a distance starts with the walk. Before, the
+  game refused it and the villager stood still until it starved.
+- **One answer picks up to 3 berries**, not one: a model answers too rarely to
+  feed a villager berry by berry.
+- **A late or failed answer no longer starves them**: the safety net also
+  steps in when the model gave no answer. Answers are asked to be short, which
+  makes them faster.
+- **They know where food is**: the model is told where the storehouse is, that
+  everyone may take food there, and how many crops are ripe or growing. A bare
+  field is no longer named as food.
+- **Replays are exact again** when a model's answer lands while its villager
+  walks, and when a plan ends in an action that was carried out.
+
 ## 0.5.1
 
 The container of 0.5.0 made to work in a swarm.

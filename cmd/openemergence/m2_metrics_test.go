@@ -25,11 +25,17 @@ func captureRun(t *testing.T, args ...string) (string, int) {
 		t.Fatalf("pipe: %v", err)
 	}
 	os.Stdout = w
+	var out []byte
+	read := make(chan error, 1)
+	go func() { // read while it runs: a full pipe would block the run forever
+		var err error
+		out, err = io.ReadAll(r)
+		read <- err
+	}()
 	code := run(args)
 	w.Close()
 	os.Stdout = old
-	out, err := io.ReadAll(r)
-	if err != nil {
+	if err := <-read; err != nil {
 		t.Fatalf("read captured stdout: %v", err)
 	}
 	return string(out), code
