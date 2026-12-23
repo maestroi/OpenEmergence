@@ -271,8 +271,20 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
     </section>
     <section id="admin-brain" aria-label="Brain">
       <h3>Brain</h3>
-      <p id="admin-brain-mode">stub</p>
-      <p class="admin-note">The village runs on the built-in stub brain; the live mode above comes from /api/state. Switching to a model arrives with the brain milestone.</p>
+      <p>Village brain
+        <select id="admin-brain-village" aria-label="Whole village brain">
+          <option value="stub">stub</option>
+          <option value="model">model</option>
+        </select>
+        <span id="admin-brain-mode">stub</span>
+      </p>
+      <p id="admin-brain-villager">
+        <button id="admin-brain-villager-stub" type="button">Selected villager: stub</button>
+        <button id="admin-brain-villager-model" type="button">Selected villager: model</button>
+      </p>
+      <p id="admin-brain-nums">model <span id="admin-brain-model">none</span> · avg reply <span id="admin-brain-avg">0</span> ms · failures <span id="admin-brain-failures">0</span></p>
+      <p id="admin-brain-last">last prompt: <span id="admin-brain-prompt">—</span><br>last answer: <span id="admin-brain-answer">—</span></p>
+      <p id="admin-brain-note" role="status" aria-live="polite"></p>
     </section>
     <section id="admin-saves" aria-label="Saves">
       <h3>Saves</h3>
@@ -303,8 +315,15 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   var $ = function (id) { return document.getElementById(id); };
   function pollAdmin() {
     fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) {
-      var m = s.model || {}, v = s.village || {};
-      $('admin-brain-mode').textContent = m.mode === 'model' ? 'model' : 'stub';
+      var v = s.village || {}, b = s.brain || {};
+      $('admin-brain-mode').textContent = b.mode === 'model' ? 'model' : 'stub';
+      $('admin-brain-model').textContent = b.model || 'none';
+      $('admin-brain-avg').textContent = Math.round(b.avg_reply_ms || 0);
+      $('admin-brain-failures').textContent = b.failures || 0;
+      $('admin-brain-prompt').textContent = clip(b.last_prompt);
+      $('admin-brain-answer').textContent = clip(b.last_answer);
+      var vs = $('admin-brain-village');
+      if (document.activeElement !== vs && vs.value !== (b.mode === 'model' ? 'model' : 'stub')) vs.value = b.mode === 'model' ? 'model' : 'stub';
       $('admin-world-stock').textContent = 'food ' + (v.food || 0) + ' · wood ' + (v.wood || 0) +
         ' · stone ' + (v.stone || 0) + ' · fish ' + (v.fish || 0) +
         ' · population ' + (v.population || 0);
@@ -402,6 +421,30 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
       });
     }).catch(function () { /* server not up yet */ });
   }
+  // goal-5 fix (GOAL "Brain"): the village and the selected villager switch
+  // live between stub and model over POST /api/admin/brain (the API landed in
+  // M5b); the numbers and last prompt/answer come from the /api/state poll.
+  function brainNote(msg) { $('admin-brain-note').textContent = msg; }
+  function clip(s) { s = String(s == null ? '' : s); return s.length > 160 ? s.slice(0, 160) + '…' : (s || '—'); }
+  function brainPost(body, label) {
+    fetch('/api/admin/brain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, status: r.status, t: t }; }); })
+      .then(function (res) {
+        if (res.status === 401) { showAdminNeedsLogin(); brainNote('needs login — enter the admin password'); return; }
+        brainNote(res.ok ? label + ' — done' : label + ' refused (' + res.t + ')');
+      })
+      .catch(function () { brainNote(label + ' failed'); });
+  }
+  $('admin-brain-village').addEventListener('change', function () {
+    brainPost({ mode: this.value }, 'village brain ' + this.value);
+  });
+  function selectedVillagerId() { return (typeof selected === 'number') ? selected : 0; }
+  $('admin-brain-villager-stub').addEventListener('click', function () {
+    brainPost({ mode: 'stub', id: selectedVillagerId() }, 'villager ' + selectedVillagerId() + ' on stub');
+  });
+  $('admin-brain-villager-model').addEventListener('click', function () {
+    brainPost({ mode: 'model', id: selectedVillagerId() }, 'villager ' + selectedVillagerId() + ' on model');
+  });
   refreshSaves();
   pollAdmin();
   // app.js dispatches oe-admin-login after a successful browser login.
