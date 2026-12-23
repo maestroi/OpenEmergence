@@ -79,9 +79,12 @@ func TestSweepRowMatchesASingleRunWithThatSeedAndRules(t *testing.T) {
 	// stub brain and the safety net on — exactly one `run` with seed 1 and
 	// these rules. The sweep row must equal it (GOAL outcome 1: "every row
 	// is the same as a single run with that seed and those rules").
-	vary := writeVary(t, `[{"name":"x","rules":{"eat_relief":60}}]`)
+	vary := writeVary(t, `[{"name":"x","rules":{"eat_relief":5}}]`)
 	var out, errb bytes.Buffer
-	rc := sweepTo(&out, &errb, []string{"--vary", vary, "--seeds", "1-1", "--ticks", "144", "--llm", "stub", "--jobs", "1"})
+	// 1440 ticks: eat_relief 5 (vs the default 30) starves the village to
+	// 0 alive by day 10 where the default run ends 18 — a difference the
+	// row's columns show, so ignoring the override cannot pass this leg.
+	rc := sweepTo(&out, &errb, []string{"--vary", vary, "--seeds", "1-1", "--ticks", "1440", "--llm", "stub", "--jobs", "1"})
 	if rc != 0 {
 		t.Fatalf("sweep rc = %d, want 0 (stderr: %s)", rc, errb.String())
 	}
@@ -108,12 +111,12 @@ func TestSweepRowMatchesASingleRunWithThatSeedAndRules(t *testing.T) {
 	births := get("births=", " ")
 
 	w := sim.NewWorld(1)
-	if err := w.Rules().Set("eat_relief", 60); err != nil {
+	if err := w.Rules().Set("eat_relief", 5); err != nil {
 		t.Fatal(err)
 	}
 	w.SetBrain(llm.NewStub(1))
 	w.SetSafetyNet(true)
-	stepRun(w, 144, -1, nil)
+	stepRun(w, 1440, -1, nil)
 	refStarved := 0
 	for _, d := range w.Deaths() {
 		if d.Cause == "starved" {
