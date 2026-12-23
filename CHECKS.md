@@ -129,11 +129,15 @@ Goal-5 yardsticks (PLAN.md `[checks]` item, 2026-12-22):
 `sh checks/G5M7.sh`, `sh checks/G5M8.sh` — headless, `checks/g5fake.py`
 (the only model any of them talks to; never a real model), artifacts under
 `/tmp/opencode`, reports to `.git/openloop-evidence/G5M<m>.txt` (goal 2/3/4
-evidence, their yardsticks and ci.yml untouched); nothing tests PLAN.md or
-the loop's own files. All 8 are **red on the current tree** for their
-milestone's missing feature (each FAIL line recorded in NOTES.md 2026-12-22)
-and gate their milestone; each asserts GOAL/ACCEPTANCE/PLAN-contract
-reference values, never this program's own output:
+evidence, their yardsticks and ci.yml untouched); the 8 yardsticks test no
+PLAN.md or loop file (the re-verified `[checks]` item's check adds only the
+meta legs: the closed item's PLAN.md line carries the re-recorded check, and
+`sh checks/G5M1.sh` runs green). Status 2026-12-23: M1 **closed green** —
+`sh checks/G5M1.sh` rc 0, evidence G5M1.txt; the other 7 are **red on the
+current tree** for their milestone's missing feature (each FAIL line recorded
+in NOTES.md 2026-12-22; G5M2 re-confirmed red 2026-12-23, `POST
+/api/admin/storehouse refused`) and gate their milestone; each asserts
+GOAL/ACCEPTANCE/PLAN-contract reference values, never this program's own output:
 M1 the page carries `aside id="admin"` with the admin-rules/admin-world/
 admin-brain/admin-saves sections while goal 4's map still draws (the real
 `web/app.js` through `tools/oe-mapshot`) and runs (tick advances);
