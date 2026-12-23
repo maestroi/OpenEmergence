@@ -45,3 +45,5 @@
 - [[State of M1]] — read first for M1: what all its attempts show together (rewritten by the loop)
 
 - [[State of M5]] — read first for M5: what all its attempts show together (rewritten by the loop)
+
+- [[State of M6]] — read first for M6: what all its attempts show together (rewritten by the loop)
