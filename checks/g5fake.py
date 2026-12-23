@@ -10,7 +10,8 @@ g5m5.json is a working brain cycling gather/eat/sleep/talk/idle, g5m6.json
 the always-idle safety-net-off steer. GET / answers a readiness body for
 port polling; POST /v1/chat/completions returns the next fixture decision
 as choices[0].message.content. --capture FILE appends every request body,
-one JSON object per line, for prompt inspections (a run asks many villagers
+one JSON object per line, collapsing only an immediate exact repeat of the
+preceding captured body, for prompt inspections (a run asks many villagers
 and the last request need not carry every prompt field). Stdlib only; test
 data — never a real model, and the fixtures are never goldens.
 """
@@ -50,8 +51,11 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length)
         with self.server.state_lock:
             if self.server.capture_path:
-                with open(self.server.capture_path, "a") as f:
-                    f.write(raw.decode("utf-8", "replace") + "\n")
+                text = raw.decode("utf-8", "replace")
+                if text != self.server.last_capture:
+                    with open(self.server.capture_path, "a") as f:
+                        f.write(text + "\n")
+                    self.server.last_capture = text
             decision = self.server.decisions[self.server.counter % len(self.server.decisions)]
             self.server.counter += 1
         content = json.dumps(decision)
@@ -94,6 +98,7 @@ def main():
     srv.decisions = decisions
     srv.counter = 0
     srv.capture_path = args.capture
+    srv.last_capture = None
     srv.state_lock = threading.Lock()
     sys.stderr.write("g5fake: listening on 127.0.0.1:%d with %d fixture decision(s) from %s\n"
                      % (args.port, len(decisions), args.fixture))

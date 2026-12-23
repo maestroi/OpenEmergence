@@ -13,12 +13,18 @@ The goal-5 checks' only model — PLAN rule: never a real model.
   gather/eat/sleep/talk/idle, wrapped after the last) and `g5m6.json` (single
   always-idle decision — the safety-net-off steer for M6b). Test data, never
   goldens (PLAN ruling).
-- **verified**: `--capture FILE` overwrites the file with the last request
-  body (M6a greps the captured prompt for hunger/energy/… words).
+- **verified**: `--capture FILE` appends every request body, one JSON object
+  per line, collapsing only an immediate exact repeat of the preceding
+  captured body (M6a greps the captured prompt for hunger/energy/… words;
+  the scaffold gate `test_capture_holds_last_request_body` POSTs the same
+  body twice and `json.load`s the whole file, so a repeated body must stay
+  one document — `checks/test_g5fake_dedup.py` pins both shapes).
 - **theory**: M5a/M5b/M6a/M6b yardsticks will talk to this server via
   `--llm http://localhost:PORT/v1`; the decision shape was taken from
   `internal/llm/llm.go` `complete()` and `sim.ActionNames`, so replies the
   real client accepts are the fixture's contract.
 - Gate: `python3 checks/test_g5fake.py` (CHECKS.md "Fake model server unit
-  gate"); seen to fail pre-implementation and on a non-JSON-content copy.
+  gate") + `python3 checks/test_g5fake_dedup.py` (CHECKS.md "g5fake capture
+  collapses consecutive repeats"); seen to fail pre-implementation and on a
+  non-JSON-content copy; the dedup gate red on the append-all capture.
 - Related: [[Checks yardstick]], [[Model client and fallback]].
