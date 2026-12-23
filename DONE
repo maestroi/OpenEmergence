@@ -1,0 +1,24 @@
+# DONE — goal 5, "a village you can play with"
+
+Lead run 6, 2026-12-23, HEAD e72b4b8. Every check run this run passes; every GOAL.md success criterion is met.
+
+## Commands run by the lead (each once, real output)
+
+- `./verify.sh` → `verify: OK` (rc 0) — gofmt/vet/build clean; `ok openemergence/cmd/openemergence 313.333s`, llm/sim/tools cached.
+- `sh checks/M8.sh` → `M8.sh: PASS (all checks)` (rc 0) — legs: Dockerfile two-stage static build with `CMD serve`, fresh-clone build `--version = 0.5.0`, ci.yml+release.yml parse with release steps, README/TRY-IT chapters, git clean after. (The loop's 12h47m-old `FAIL: Dockerfile CMD is not serve` record is stale — this is its third direct re-run confirmation, all green at HEAD.)
+- `sh checks/G4M1.sh` → `G4M1.sh: PASS (all checks)` (rc 0) — 30 game days run to the end, survivors 17 ≥ 15, houses 1 ≥ 1, deaths reported with cause (`["starved"]`): GOAL outcome 7 per TICKETS T2.
+
+## Recorded evidence (loop + NOTES.md, not re-run per instructions)
+
+- 91 loop-recorded check passes at/behind HEAD; the loop re-ran and closed the last blocked item itself (`M6 AI decides, net optional, complete` gate green, 19:34).
+- GOAL outcome 1 (play with it): M9 [ux] release play green (19:32) — fresh tester installs per README, admin actions change stock/feed, page locks for logged-out watchers, QA re-run confirms.
+- GOAL outcome 2 (watchers can't touch it): QA — every mutating request 401 without the session cookie, login → HttpOnly/SameSite=Strict cookie, wrong-password slowdown, watch-only 403 + log line.
+- GOAL outcome 3 (AI/stub side by side): `compare` prints both columns per seed with `safety-net on/off` header (byte-identical to TRY-IT, QA); brain panel routes stub/model per villager.
+- GOAL outcome 4 (AI decides, net optional): M6-complete — net-off fixture run reproduces self-inflicted starvation the stub would not, net-on holds the T2 floor ≥15, prompt carries hunger/energy/health/carry/nearest-food/distance/stock/days/actions (QA + loop close 19:34).
+- GOAL outcomes 5–6 (container/swarm): proven headlessly per standing ruling (no Docker daemon on this box) — `docker stack config -c deploy/stack.yml` rc 0 (1 replica, named volume, secret, /healthz, limits, Traefik labels, example.com variables), /healthz, autosave→resume continuity, non-root `USER` (QA notes; M8.sh re-run covers the Dockerfile legs).
+- GOAL "Done means": CI runs outcomes 2–7 (ci.yml parses with push/pull_request/setup-go/verify.sh + terrain/slow-model steps); README has the panel, `compare` and swarm chapters (M8.sh + release-prep QA); release on tag v0.5.0 is a human act — proven locally per the standing ruling (release.yml tag==VERSION guard, GitHub Release + `ghcr.io` steps, fresh-clone build prints 0.5.0, CHANGELOG carries `## 0.5.0`); real-swarm deployment is a person's post-release act, outside this goal.
+- Goal 1–4 yardsticks (M1–M8, G3M*, G4M*) and the goal-5 yardsticks (G5M*) are loop-recorded passes; the DONE gate re-runs all 57 checks, including the 45 earlier-goal checks that wait for it.
+
+## Remaining human acts (never checks)
+
+A person merges the branch and pushes tag `v0.5.0`; the release workflow then publishes the linux x86_64 binary and the `ghcr.io` image. Nothing in this goal waits on a tag to be proven.
