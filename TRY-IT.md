@@ -8,9 +8,10 @@ repository (`git clone <repo> && cd <repo>`).
 
 The quoted outputs are real, each from its source: the build/version/serve/rules
 lines are the fresh-clone proof in NOTES.md ("[devops] Release prep", 2026-12-23,
-tree 2090873 — README's install and run steps followed verbatim in
-`git clone . $(mktemp -d)`); the `compare` and `--rules` refusal lines are my own
-runs on this tree, 2026-12-23; the yardstick lines are quoted from the goal-5
+tree 730e470 after the model-key fixes — README's install and run steps
+followed verbatim in `git clone . $(mktemp -d)`; the `compare` and
+`--rules` refusal lines are my own runs on this tree, 2026-12-23 (compare
+re-run from the fresh clone, byte-identical); the yardstick lines are quoted from the goal-5
 checks under `.git/openloop-evidence/` (G5M2.txt, G5M2b.txt, G5M3.txt, G5M4.txt,
 G5M5.txt, G5M6.txt, G5M7.txt, G5M8.txt) and goal-4's (G4M8.txt); the page
 descriptions and screenshots are from the goal-5 plays
@@ -35,7 +36,7 @@ Steps labelled outcome N cover GOAL.md's "Success looks like" item N.
        seed 42
        open http://localhost:8080
 
-   (fresh-clone proof — 8080 was taken there, so it used 8971; the README
+   (fresh-clone proof — 8080 was taken there, so it used 8976; the README
    says any free port works). Open that URL: the 64×64 map with the
    village's storehouse and field, 20 named villagers, the **village panel**
    (fresh-clone proof's /api/state: `villagers 20`, village `food 20 · wood
