@@ -20,5 +20,14 @@ The game-number registry behind the admin panel and the `rules` command
   rc 0, 13 entries, jq shape assertion green; unit gate
   TestG5M3aRulesCommand pins carry_cap 10/1..50, storehouse_cap 100/10..1000,
   eat_relief 30/5..100).
+- `--rules FILE` on run and serve (cmd/openemergence/rules_file.go,
+  `applyRulesFile`) applies the document before the first tick; an entry
+  without a `value` keeps its default, so the printed document is itself a
+  valid file (M3 replay-identical leg). Unknown name / out-of-range value
+  exit 2 with the registry's message. **verified** (our build: item check
+  rc 0 — `unknown rule __nope__`, `rule carry_cap: value 51 outside 1..50`,
+  good file prints `survivors:`; serve with a bad file rc 2 before
+  listening, serve with the good file serves carry_cap value 10; unit gate
+  TestG5M3bRulesFileRefusals/TestG5M3bRunTakesRulesFile).
 - Related: [[Walking skeleton]], [[Save and load]] (admin changes ride the
   save, M2c), [[Checks yardstick]].
