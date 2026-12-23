@@ -1,0 +1,16 @@
+# DIRECTION — goal 6, "a village that grows"
+
+**Focus:** finish M1 — the full sweep contract: `openemergence sweep --rules rules.json --vary FILE --seeds 1-20 --ticks 4320 --llm stub` doing 200 runs on half the cores, every row identical to a single `run`, ≥3x faster than `--jobs 1`, best first, `--out` CSV. The skeleton (M1a) is green and re-verified on this tree; the remaining work is the full 200-run shape, the row-equivalence legs and the speed legs. Proof: `sh checks/G6M1.sh` (red: recorded `sweep refused the basic invocation (rc 2)` pre-M1a; the yardstick's full contract is still open).
+
+**Parked:** the economy rebalance (M3/M4/M5) until M1's yardstick is green — the sweep is how those milestones are measured, so nothing economy-side can be proved before it. Birth-gate/default re-setting happens inside M4/M5 only (GOAL L37 permits it; never as a check-weakening). No speed item this run: `checks/donegate.sh` already runs no yardsticks (premise stale), and the M4c double-run (`sh checks/G3M4.sh && sh checks/G3M4.sh`, 4m) waits for the `[ux]` items to close.
+
+**Watch:** the goal-4/5 pattern — every single-lever economy edit failed across ~16 sessions (wiki [[State of M1]], [[State of M5]]); goal 6 is the first goal that may re-default every number at once, so M4/M5 attack the whole default set, not one lever. Five unchecked `[ux]` items bar any new fix/re-verify item until they close.
+
+**Rulings:**
+
+- **Wiki-state causes ride the economy items.** M3/M4/M5 name the cause each removes from wiki [[State of M1]] / [[State of M5]], the measurement behind it and the expected run output. GOAL L37 "What may change" gives this goal new defaults for every number including "what a birth needs", so the pages' "GOAL-pinned" bar on the birth gates bound goal 4/5's constants, not this goal; the pages' failed single-lever edits are not re-planned.
+- **Release-prep weak check.** The README-coverage assertion rides `checks/G6M10.sh`; folding the same greps into the `[devops] Release prep` check would duplicate M10's assertion (barred), so it keeps its CHANGELOG/VERSION legs (CHECKS.md weak-check note 8 update).
+- **Speed item: none this review.** `checks/donegate.sh` was read and runs no yardstick (syntax ladder only, deduplicated 2026-12-22); the loop's "re-runs 8" note is stale. The M4c duplicate-run is the parked candidate for the next review's single speed item.
+- **Release, tag and merge are human acts** (standing, carried from PLAN §Rulings): the release is proven locally only (release.yml parses, tag-equals-VERSION guard, steps reproduced, build prints the manifest version); the `v0.6.0` tag is suggested in NOTES.md for a person to push.
+- **One check per item, yardsticks as the milestone checks** (standing): a completing item's check is `sh checks/G6M<m>.sh`; rung items call the same script leg-scoped; the DONE gate re-runs all of them at the end.
+- **No pre-planned fix items** (standing): `- [ ] fix: ...` items are filed only against a check that actually fails or proves weak after a milestone closed.
