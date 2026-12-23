@@ -30,7 +30,7 @@ const llmTimeoutDefault = 10 * time.Second
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -104,6 +104,7 @@ func run(args []string) int {
 	metricsPath := fs.String("metrics", "", "write per-day metrics JSON to FILE")
 	savePath := fs.String("save", "", "write the world's save JSON to FILE")
 	loadPath := fs.String("load", "", "continue the saved world in FILE (metrics/run the save's world; --seed/--villagers ignored)")
+	rulesPath := fs.String("rules", "", "apply a rules document (the `rules` command's shape with value per entry) to the world")
 	noMemory := fs.Bool("no-memory", false, "turn memory off (GOAL outcome 4's comparison)")
 	fs.Parse(args)
 
@@ -117,6 +118,12 @@ func run(args []string) int {
 		w = lw // the save's world, admin-touched and all (GOAL "Facts about the target")
 	} else {
 		w = sim.NewWorldScaled(*seed, *villagers, *resScale)
+	}
+	if *rulesPath != "" { // goal-5 M3b: --rules FILE applies before the first tick
+		if err := applyRulesFile(*rulesPath, w); err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+			return 2
+		}
 	}
 	if *noMemory {
 		w.SetMemory(false) // GOAL.md "Memory": --no-memory turns memory off
@@ -207,6 +214,7 @@ func serve(args []string) int {
 	autosaveFlag := fs.String("autosave", "", "directory of 06:00 autosaves (default: autosave/ next to the start dir; the newest 7 are kept)")
 	resumeFlag := fs.String("resume", "", "continue from the newest autosave in DIR")
 	savesFlag := fs.String("saves", "", "directory of named saves for the admin panel (default: saves/ next to the start dir)")
+	rulesPath := fs.String("rules", "", "apply a rules document (the `rules` command's shape with value per entry) to the world")
 	fs.Parse(args)
 	auto, dayLen, err := parseDaySpec(*daySpec, *dayMin)
 	if err != nil {
@@ -256,6 +264,12 @@ func serve(args []string) int {
 		savePath = ap
 	} else {
 		w = sim.NewWorldScaled(*seed, *villagers, *resScale)
+	}
+	if *rulesPath != "" { // goal-5 M3b: --rules FILE applies before the first tick
+		if err := applyRulesFile(*rulesPath, w); err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+			return 2
+		}
 	}
 	brain, err := newBrain(*llmSpec, *modelName, w.Seed())
 	if err != nil {
