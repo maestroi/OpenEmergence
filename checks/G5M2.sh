@@ -80,16 +80,17 @@ ad=$(curl -sf "$S/api/state" | jq '[.feed[]|select(startswith("admin:"))]|length
 ok "storehouse $f0->$f1, villagers $n0->$n1, rain shown, $ad admin: feed lines"
 
 # 4. Saves round-trip on the admin-touched world (M2c's legs): save t1, list,
-#    download, load — and the save carries the admin mark (the god log).
+#    download, load — and the save carries the admin mark: the god log with
+#    one recorded admin action per tick (a clean world's save carries none).
 curl -sf -X POST "$S/api/admin/saves" -d '{"name":"t1"}' >/dev/null \
 	|| { kill "$(cat "$PID")" 2>/dev/null; die "POST /api/admin/saves refused"; }
 l=$(curl -sf "$S/api/admin/saves" | jq '[.[]|select(.name=="t1")]|length')
 [ "$l" = "1" ] || { kill "$(cat "$PID")" 2>/dev/null; die "the save list lacks t1 ($l)"; }
 curl -sf "$S/api/admin/saves/download?name=t1" -o /tmp/opencode/oe-g5-m2-save.json \
 	|| { kill "$(cat "$PID")" 2>/dev/null; die "the save download failed"; }
-jq -e '[paths | select(getpath(.) | tostring | test("admin"; "i"))] | length > 0' \
+jq -e '(.god // []) | length > 0 and all(.[]; has("tick") and has("action"))' \
 	/tmp/opencode/oe-g5-m2-save.json >/dev/null \
-	|| { kill "$(cat "$PID")" 2>/dev/null; die "the admin-touched save carries no admin mark (god log / metrics)"; }
+	|| { kill "$(cat "$PID")" 2>/dev/null; die "the admin-touched save carries no admin mark (god log)"; }
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$S/api/admin/saves/load" -d '{"name":"t1"}')
 [ "$code" = "200" ] || { kill "$(cat "$PID")" 2>/dev/null; die "the save load answered $code"; }
 ok "saves round-trip (t1 listed, downloaded with the admin mark, loaded $code)"

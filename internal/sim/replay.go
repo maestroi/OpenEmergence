@@ -120,6 +120,14 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 			return ReplayResult{DifferTick: t}
 		}
 	}
+	// goal-5 M2c QA reopen: a god action recorded at the save's own current
+	// tick happens after that tick's recorded hash (the panel acts between
+	// ticks), so it fires after the last tick's step and before the final
+	// state comparison — a save taken right after an admin change must replay
+	// to the same hash, not differ at its last tick.
+	for _, g := range god[doc.Tick] {
+		applyGodAction(p, g)
+	}
 	got := p.StateHash()
 	// The save's own world is the other pin: a save whose recorded state does
 	// not match what its decisions rebuild differs at its last tick.
