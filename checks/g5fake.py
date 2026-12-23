@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """g5fake — the fake OpenAI-compatible model server the goal-5 checks talk to.
 
-Usage: python3 checks/g5fake.py PORT FIXTURE [--capture FILE]
+Usage: python3 checks/g5fake.py PORT FIXTURE [--capture FILE] [--require-key KEY]
 
 Serves the fixture named on the command line as chat-completion replies.
 The fixture is a decision object ({"action","target","say","reason"}, the
@@ -12,8 +12,12 @@ port polling; POST /v1/chat/completions returns the next fixture decision
 as choices[0].message.content. --capture FILE appends every request body,
 one JSON object per line, collapsing only an immediate exact repeat of the
 preceding captured body, for prompt inspections (a run asks many villagers
-and the last request need not carry every prompt field). Stdlib only; test
-data — never a real model, and the fixtures are never goldens.
+and the last request need not carry every prompt field. --require-key KEY
+is opt-in (default off, so every existing gate is unchanged): a chat request
+whose Authorization header is missing or not "Bearer KEY" gets 401 and the
+fake logs "oe-fake: auth missing"; the right key gets the fixture reply and
+"oe-fake: auth ok". Stdlib only; test data — never a real model, and the
+fixtures are never goldens.
 """
 import argparse
 import json
@@ -43,12 +47,24 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_error(404, "g5fake serves / and /v1/chat/completions only")
 
+    def _auth_line(self, outcome):
+        # Opt-in --require-key mode only: one line per chat request.
+        sys.stdout.write("oe-fake: auth %s\n" % outcome)
+        sys.stdout.flush()
+
     def do_POST(self):
         if self.path.split("?")[0] != "/v1/chat/completions":
             self.send_error(404, "g5fake serves / and /v1/chat/completions only")
             return
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length)
+        if self.server.require_key:
+            if self.headers.get("Authorization") == "Bearer " + self.server.require_key:
+                self._auth_line("ok")
+            else:
+                self._auth_line("missing")
+                self.send_error(401, "g5fake: missing or wrong Authorization header")
+                return
         with self.server.state_lock:
             if self.server.capture_path:
                 text = raw.decode("utf-8", "replace")
@@ -88,6 +104,8 @@ def main():
     ap.add_argument("port", type=int)
     ap.add_argument("fixture")
     ap.add_argument("--capture", metavar="FILE", help="write the last request body here")
+    ap.add_argument("--require-key", metavar="KEY", default=None,
+                    help="opt-in: refuse chat requests without Authorization: Bearer KEY")
     args = ap.parse_args()
 
     decisions = load_fixture(args.fixture)
@@ -99,6 +117,7 @@ def main():
     srv.counter = 0
     srv.capture_path = args.capture
     srv.last_capture = None
+    srv.require_key = args.require_key
     srv.state_lock = threading.Lock()
     sys.stderr.write("g5fake: listening on 127.0.0.1:%d with %d fixture decision(s) from %s\n"
                      % (args.port, len(decisions), args.fixture))

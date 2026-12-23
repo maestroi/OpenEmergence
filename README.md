@@ -141,6 +141,13 @@ or energy is below 20, else idle), the feed says so, and the world keeps
 running. A save from a model run replays without calling the model — the save
 holds every decision.
 
+If the server needs a key, set `OPENEMERGENCE_LLM_KEY` in the environment:
+the client then sends `Authorization: Bearer <key>` with every request, and
+unset means no header. The key comes only from that environment variable —
+it never appears in the page, the log, a save or the feed. A server that
+refuses the request (401) counts as a failed model answer and the villager
+takes the safe fallback above, so the run survives without the key.
+
 While the model thinks, the world keeps running: requests go out in the
 background, at most `--llm-parallel N` at once, each bounded by
 `--llm-timeout D` (default 10s, e.g. `--llm-timeout 20s`). Without
