@@ -140,8 +140,14 @@ Status 2026-12-23: M1 **closed green** —
 tree** (lead run 2026-12-23: `sh checks/G5M2.sh` rc 0 — rules registry,
 changed/reset, World acts, saves round-trip, new world; evidence G5M2.txt);
 M3–M7 **closed green** (each milestone's completing item ran its yardstick;
-G5M3/G5M4/G5M5/G5M6/G5M7 re-proved in NOTES.md 2026-12-23) and G5M8 stays
-**red until M8** bumps VERSION to 0.5.0; each asserts
+G5M3/G5M4/G5M5/G5M6/G5M7 re-proved in NOTES.md 2026-12-23) and G5M8
+**closed green** 2026-12-23 (M8 item: VERSION 0.5.0, pins re-recorded in
+`m7_version_test.go`/`checks/M7.sh`/`checks/G3M8.sh`/`checks/G4M8.sh` — all
+four yardsticks re-run fully green; leg 4's whitelist widened to
+`*.example.*` subdomains + `ghcr.io`, the old exact-match filter could never
+pass the committed stack.yml's `village.example.com`/`llm.example.com`
+examples — red control: a fake `village.minefarm.com` survives the filter and
+would die); each asserts
 GOAL/ACCEPTANCE/PLAN-contract reference values, never this program's own output:
 M1 the page carries `aside id="admin"` with the admin-rules/admin-world/
 admin-brain/admin-saves sections while goal 4's map still draws (the real

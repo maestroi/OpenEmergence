@@ -1,14 +1,16 @@
 # Version manifest
 
-- The manifest of record is the root `VERSION` file (`0.4.0` since goal-4 M8,
+- The manifest of record is the root `VERSION` file (`0.5.0` since goal-5 M8,
+  2026-12-23; `0.4.0` since goal-4 M8,
   2026-12-22; `0.3.0` since goal-3 M8, 2026-12-20; `0.2.0` during goal 2):
   single source for `--version`, the release workflow's tag check and the
   CHANGELOG section. **verified** (PLAN.md Rulings, DIRECTION.md — a lead
   ruling, not our code; the bump is proven by
-  `cmd/openemergence/m7_version_test.go`, golden re-recorded 0.3.0→0.4.0 in the
-  same increment — the old pin went red on the new manifest — and
-  `sh checks/G4M8.sh`'s local-build step printing 0.4.0; the goal-2/3 pins in
-  `checks/M7.sh`/`G3M8.sh` re-recorded the same way).
+  `cmd/openemergence/m7_version_test.go`, pin re-recorded 0.4.0→0.5.0 in the
+  same increment — the re-recorded pin went red on the old manifest first —
+  and `sh checks/G4M8.sh`/`G3M8.sh`/`M7.sh`'s local-build steps printing
+  0.5.0; the goal-2/3/4 pins in `checks/M7.sh`/`G3M8.sh`/`G4M8.sh`
+  re-recorded the same way, all three yardsticks re-run fully green).
 - `openemergence --version` prints the VERSION file's content alone, byte for
   byte. **our build: verified** —
   `cmd/openemergence/version_test.go` compares the flag output to the file;

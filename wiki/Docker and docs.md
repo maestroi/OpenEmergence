@@ -96,3 +96,20 @@
   delivery-plumbing gate forbids those) — **our build: verified** (YAML
   parses; the step's command run locally rc 0). No `docker run`/`stack
   deploy` claimed (no daemon on this box).
+
+## M8 release docs (2026-12-23)
+
+The README carries the three GOAL-mandated chapters — **The admin panel**
+(login/401/watch-only; Rules/World/Brain/Saves; `admin:` feed lines),
+**Comparing a model with the stub** (`compare --llm --model --seeds --ticks`,
+stub/model columns, the `--safety-net` setting line) and **Running it in a
+swarm** (making the secret with `docker secret create oe_admin_password`,
+the OE_HOST/OE_NETWORK/OE_IMAGE_TAG/OE_LLM_* variables, `docker stack
+deploy`, update via OE_IMAGE_TAG with the village continuing from the
+`oe-data` autosave, going back a version = rollback). **verified**
+(`sh checks/G5M8.sh` all 4 legs rc 0; chapter words secret/variable/
+deploy/update/rollback grepped by the check). `checks/G5M8.sh` leg 4's
+hostname whitelist was widened from exact `example.com`/`ghcr.io` to
+`*.example.*` subdomains + `ghcr.io` — the old filter could never pass the
+committed stack.yml's own `village.example.com`/`llm.example.com` examples;
+red control: a fake `village.minefarm.com` survives the new filter (→ die).
