@@ -69,8 +69,9 @@ jobs:
       # serve bound to a non-loopback address without a password is
       # watch-only (mutating requests 403) while the loopback default stays
       # fully usable; the bind default also comes from OPENEMERGENCE_ADDR
-      # (--addr wins) so the Dockerfile keeps CMD ["serve"] (checks/M8.sh)
-      # while ENV OPENEMERGENCE_ADDR=0.0.0.0 stays reachable. Literal names;
+      # (--addr wins) so the Dockerfile keeps CMD ["serve"] (the M8 yardstick
+      # pins it) while ENV OPENEMERGENCE_ADDR=0.0.0.0 stays reachable. Literal
+      # names;
       # the count guard fails a rename too.
       - name: Watch-only and 429 gate (outcome 2)
         run: go test ./cmd/openemergence -run 'TestG5M4bWrongPasswordsSlowed$|TestG5M4bWatchOnlyNonLoopback$|TestG5M4bLoopbackDefaultUsable$|TestG5M4bIsLoopbackAddr$|TestG5M4bAddrEnvDefault$|TestG5M4bAddrFlagOverridesEnv$|TestG5M4bDockerfileCmdServeEnv$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^7$'
