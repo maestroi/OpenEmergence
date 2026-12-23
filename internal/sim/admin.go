@@ -1,0 +1,105 @@
+package sim
+
+import "fmt"
+
+// goal-5 M2b (GOAL "World"): the god actions the admin panel performs on the
+// live village — stock added to the storehouse, a villager added, a villager
+// fed, rain (Rain lives in sim.go). Each is checked here and logged by the
+// handler with LogAdmin (`admin: …`, GOAL "How a person uses it"); the
+// effects ride the save document like any other village change.
+
+// AdminAddStock adds amount items of one storehouse kind to the village
+// stock. An unknown kind is refused with a message naming it and the four
+// allowed kinds; the handler refuses non-positive amounts before calling.
+func (w *World) AdminAddStock(kind string, amount int) error {
+	switch kind {
+	case "food":
+		w.village.Food += amount
+	case "wood":
+		w.village.Wood += amount
+	case "stone":
+		w.village.Stone += amount
+	case "fish":
+		w.village.Fish += amount
+	default:
+		return fmt.Errorf("unknown storehouse kind %q (food, wood, stone, fish)", kind)
+	}
+	return nil
+}
+
+// AdminAddVillager adds one adult villager beside the village: a seed name
+// and personality like any villager's, no job, sleeping outside until a bed
+// exists. The per-villager matrices grow with the population, exactly as a
+// birth does (the relation guards and the meeting rule index them).
+func (w *World) AdminAddVillager() (Villager, error) {
+	taken := make(map[string]bool, len(w.villagers))
+	for _, v := range w.villagers {
+		taken[v.Name] = true
+	}
+	name := birthName(w.seed, len(w.villagers)+w.births, taken)
+	x, y := w.villageSpawnTile()
+	v := Villager{
+		ID: len(w.villagers), Name: name, Personality: personalityFor(w.seed, name),
+		X: x, Y: y,
+		Hunger: 20, Energy: 80, Health: 100, Carry: 0,
+		Action: "idle", Job: "none", Home: -1, // an adult with no bed sleeps outside (M5)
+	}
+	w.villagers = append(w.villagers, v)
+	for k := range w.relations {
+		w.relations[k] = append(w.relations[k], 0)
+	}
+	w.relations = append(w.relations, make([]int, len(w.villagers)))
+	w.lastAsk = append(w.lastAsk, -1)
+	for k := range w.metToday {
+		w.metToday[k] = append(w.metToday[k], false)
+	}
+	w.metToday = append(w.metToday, make([]bool, len(w.villagers)))
+	return v, nil
+}
+
+// villageSpawnTile picks a passable tile on the ring around the first
+// villager (the village's own ground), widening until it finds one — the
+// added villager never lands in water or on a tree.
+func (w *World) villageSpawnTile() (int, int) {
+	bx, by := FieldX0, FieldY0
+	if len(w.villagers) > 0 {
+		bx, by = w.villagers[0].X, w.villagers[0].Y
+	}
+	for r := 0; r < 16; r++ {
+		for dx := -r; dx <= r; dx++ {
+			for dy := -r; dy <= r; dy++ {
+				if r > 0 && dx != -r && dx != r && dy != -r && dy != r {
+					continue // only the ring, inner tiles were tried already
+				}
+				x, y := bx+dx, by+dy
+				if x >= 0 && y >= 0 && x < MapSize && y < MapSize && w.passable(x, y) {
+					return x, y
+				}
+			}
+		}
+	}
+	return bx, by
+}
+
+// AdminFeed feeds villager i: hunger drops by EatRelief, the way eating one
+// food item relieves it (supply.go), and — per the M2b contract — the
+// storehouse stock is not spent, so a panel feed right after adding stock
+// leaves that stock visible. An unknown or dead villager is refused.
+func (w *World) AdminFeed(i int) error {
+	if i < 0 || i >= len(w.villagers) {
+		return fmt.Errorf("no villager with id %d", i)
+	}
+	if w.villagers[i].Dead {
+		return fmt.Errorf("villager %d (%s) is dead", i, w.villagers[i].Name)
+	}
+	v := &w.villagers[i]
+	relief := EatRelief
+	if r := w.Rule("eat_relief"); r > 0 {
+		relief = r // the panel's rule counts, same as the routine eat
+	}
+	v.Hunger -= relief
+	if v.Hunger < 0 {
+		v.Hunger = 0
+	}
+	return nil
+}

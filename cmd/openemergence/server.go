@@ -259,6 +259,92 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 		w.LogAdmin("rules reset to defaults", "reset from the panel")
 		writeJSON(rw, map[string]any{"ok": true})
 	})
+	// goal-5 M2b (GOAL "World"): the admin acts on the live village —
+	// storehouse stock, a villager added or fed, rain. Every action rides
+	// the feed as an `admin: …` line (GOAL "How a person uses it").
+	mux.HandleFunc("/api/admin/storehouse", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		var body struct {
+			Kind   string `json:"kind"`
+			Amount int    `json:"amount"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(rw, "bad json: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		if body.Amount < 1 || body.Amount > 1000000 {
+			http.Error(rw, "amount must be between 1 and 1000000", http.StatusBadRequest)
+			return
+		}
+		if err := w.AdminAddStock(body.Kind, body.Amount); err != nil {
+			http.Error(rw, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.LogAdmin(fmt.Sprintf("added %d %s", body.Amount, body.Kind), "set from the panel")
+		writeJSON(rw, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("/api/admin/villager", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		var body struct {
+			Action string `json:"action"`
+			ID     int    `json:"id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(rw, "bad json: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		switch body.Action {
+		case "add":
+			v, err := w.AdminAddVillager()
+			if err != nil {
+				http.Error(rw, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.LogAdmin("added a villager: "+v.Name, "added from the panel")
+			writeJSON(rw, map[string]any{"ok": true, "id": v.ID, "name": v.Name})
+		case "feed":
+			if body.ID < 0 || body.ID >= len(w.Villagers()) {
+				http.Error(rw, fmt.Sprintf("no villager with id %d", body.ID), http.StatusBadRequest)
+				return
+			}
+			name := w.Villagers()[body.ID].Name
+			if err := w.AdminFeed(body.ID); err != nil {
+				http.Error(rw, err.Error(), http.StatusBadRequest)
+				return
+			}
+			w.LogAdmin("fed "+name, "fed from the panel")
+			writeJSON(rw, map[string]any{"ok": true, "id": body.ID, "name": name})
+		default:
+			http.Error(rw, fmt.Sprintf("unknown villager action %q (add, feed)", body.Action), http.StatusBadRequest)
+		}
+	})
+	mux.HandleFunc("/api/admin/rain", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		w.Rain() // the god action (GOAL.md L9): rain for one game day
+		w.LogAdmin("rain for one game day", "started from the panel")
+		writeJSON(rw, map[string]any{"rain": true})
+	})
 	mux.HandleFunc("/api/speed", func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
