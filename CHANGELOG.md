@@ -4,6 +4,20 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.5.1
+
+The container of 0.5.0 made to work in a swarm.
+
+- **The image is published**: the release names it in lowercase
+  (`ghcr.io/<owner>/<repository>`), as a registry requires.
+- **It can save**: the image's non-root user owns `/data`, so autosaves and
+  named saves reach the volume.
+- **It continues**: `deploy/stack.yml` passes `--resume`, and `serve --resume`
+  on its own, still empty autosave directory starts a new village instead of
+  stopping.
+- **A new world keeps its autosaves**: the newest autosave is the last one
+  written. Before, an older village that lived longer outranked a new one.
+
 ## 0.5.0
 
 The village you can play with: an admin panel in the browser beside the map,
