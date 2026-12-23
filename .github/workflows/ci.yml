@@ -162,3 +162,10 @@ jobs:
       # Literal names; the count guard fails a rename too.
       - name: Container headless-proof gate (outcome 5)
         run: go test ./cmd/openemergence -run 'TestG5M7aHealthzAnswersOK$|TestG5M7aDockerfileCarriesNonRootUser$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$'
+      # GOAL "Done means" (CI runs outcomes 2 to 7) + outcome 7 (goal-5 M7):
+      # the example swarm stack validates with the daemon-less
+      # `docker stack config` — 1 replica, named volume, password secret,
+      # healthcheck, mem/CPU limits, Traefik labels on an external network,
+      # example.com variables and the single-village note live in the file.
+      - name: Swarm stack validates (outcome 7)
+        run: docker stack config -c deploy/stack.yml > /dev/null

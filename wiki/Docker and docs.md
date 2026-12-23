@@ -75,3 +75,24 @@
   `m7_version_test.go` and `checks/M7.sh` were re-recorded in the same
   increment. **our build: verified** — `sh checks/G3M8.sh` → PASS rc 0 and
   `./verify.sh` → verify: OK on the clean tree (NOTES.md).
+- Goal-5 M7 (2026-12-23): `deploy/stack.yml` landed — the example swarm
+  stack for GOAL outcome 6: 1 replica (single-village note at the top of
+  the file, GOAL Conventions), named volume `oe-data` on `/data` with
+  `--autosave /data/autosave --saves /data/saves`, the admin password as
+  the external Docker secret `oe_admin_password` (`--admin-password-file
+  /run/secrets/oe_admin_password`, never env/CLI), wget healthcheck on
+  `http://127.0.0.1:8080/healthz`, `deploy.resources` limits (0.50 CPU /
+  256M) + reservations, Traefik labels (`traefik.enable`,
+  `traefik.docker.network`, router rule `Host(\`${OE_HOST:-village.example.com}\`)`,
+  websecure entrypoint, loadbalancer port 8080) on the external network
+  `oe-proxy`, and variables `OE_HOST`/`OE_NETWORK`/`OE_IMAGE_TAG`
+  (`ghcr.io/example/openemergence:${OE_IMAGE_TAG:-0.5.0}`)/`OE_LLM_URL`
+  (`http://llm.example.com:8080/v1`)/`OE_LLM_MODEL` — example.com examples
+  only (GOAL Constraint). `docker stack config -c deploy/stack.yml` rc 0
+  daemon-less, and the overrides (`OE_HOST=other.example.com …`) resolve
+  through — **verified** (commands + output in NOTES.md; `sh checks/G5M7.sh`
+  all 4 legs PASS rc 0). ci.yml gained **Swarm stack validates (outcome 7)**
+  (`docker stack config -c deploy/stack.yml`; no `checks/` path — the
+  delivery-plumbing gate forbids those) — **our build: verified** (YAML
+  parses; the step's command run locally rc 0). No `docker run`/`stack
+  deploy` claimed (no daemon on this box).
