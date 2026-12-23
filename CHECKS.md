@@ -136,10 +136,12 @@ CHECKS.md recording — dropping the point-in-time red control `! sh
 checks/G5M1.sh`; the red→green ratchet is carried by the yardsticks
 themselves (red until each milestone closes), never a re-checkable `!` leg.
 Status 2026-12-23: M1 **closed green** —
-`sh checks/G5M1.sh` rc 0, evidence G5M1.txt; the other 7 are **red on the
-current tree** for their milestone's missing feature (each FAIL line recorded
-in NOTES.md 2026-12-22; G5M2 re-confirmed red 2026-12-23, `POST
-/api/admin/storehouse refused`) and gate their milestone; each asserts
+`sh checks/G5M1.sh` rc 0, evidence G5M1.txt; G5M2 **green on the current
+tree** (lead run 2026-12-23: `sh checks/G5M2.sh` rc 0 — rules registry,
+changed/reset, World acts, saves round-trip, new world; evidence G5M2.txt);
+the other 6 are **red on the current tree** for their milestone's missing
+feature (each FAIL line recorded in NOTES.md 2026-12-22) and gate their
+milestone; each asserts
 GOAL/ACCEPTANCE/PLAN-contract reference values, never this program's own output:
 M1 the page carries `aside id="admin"` with the admin-rules/admin-world/
 admin-brain/admin-saves sections while goal 4's map still draws (the real
