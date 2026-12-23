@@ -451,6 +451,7 @@ type HTTPClient struct {
 	used     int
 	highWait int   // decision asks waiting for a slot (they go before plans)
 	noSlot   int64 // HTTP 503 replies: no free slot, not a failed model
+	failed   int64 // goal-5 M5a: answers that failed (GOAL outcome 3's compare column) — not 503s
 	// M6b (GOAL.md L40) auto-speed window counters, under mu: the longest a
 	// request waited for a free slot and the 503 count since the last
 	// TakeWindow, plus the live waiting/open counts.
@@ -518,6 +519,13 @@ func (c *HTTPClient) ModelBacked() bool { return true }
 // (GOAL "Model server"): auto speed counts them as slot contention.
 func (c *HTTPClient) NoSlotCount() int64 { return atomic.LoadInt64(&c.noSlot) }
 
+// FailureCount is how many answers failed since the client started (goal-5
+// M5a, GOAL outcome 3's compare column "answers failed"): an unreachable
+// server, a timeout, a non-200 reply, an invalid JSON reply or a disallowed
+// action — everything that turns an ask into a fallback, except an HTTP 503
+// (NoSlotCount), which is the server saying its slots are taken.
+func (c *HTTPClient) FailureCount() int64 { return atomic.LoadInt64(&c.failed) }
+
 func NewHTTP(baseURL, model string) *HTTPClient {
 	return &HTTPClient{BaseURL: baseURL, Model: model, Timeout: 10 * time.Second}
 }
@@ -569,6 +577,9 @@ func (c *HTTPClient) acquire(priority bool) func() {
 func (c *HTTPClient) Decide(v sim.VillagerView) (sim.Decision, error) {
 	d, err := c.complete(v)
 	if err != nil {
+		if !errors.Is(err, ErrNoFreeSlot) {
+			atomic.AddInt64(&c.failed, 1) // goal-5 M5a: the answer failed
+		}
 		fb := Fallback(v)
 		if errors.Is(err, ErrNoFreeSlot) {
 			fb.Reason = "no free slot, fallback: " + fb.Reason

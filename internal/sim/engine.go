@@ -129,6 +129,13 @@ func (w *World) Tick() []Event {
 			v.Dead = true
 			v.Action = "grave"
 			v.path = nil
+			// goal-5 M5a (GOAL outcome 6, compare's column): a starvation
+			// death while the storehouse still held food is counted — before
+			// the dead villager's carry goes back, so the carry is not the
+			// village's store.
+			if v.Hunger > HealthHungerAt && w.village.Food+w.village.Fish > 0 {
+				w.starvedInStore++
+			}
 			// Goal-4 M1c (GOAL "Buildings"/"Storehouse"): a villager's carried
 			// materials go back to the village storehouse when they die — the
 			// shared stock does not lose what a carrier was hauling, so a site

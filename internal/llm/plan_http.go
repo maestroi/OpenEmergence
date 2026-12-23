@@ -13,8 +13,10 @@ package llm
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
+	"sync/atomic"
 
 	"openemergence/internal/sim"
 )
@@ -34,6 +36,9 @@ func (c *HTTPClient) Plan(v sim.VillagerView) (sim.Plan, error) {
 		userPrompt(v)+"\nPlan your day: reply with the JSON goal and 3 to 6 steps.",
 		c.planMaxTokens(), false)
 	if err != nil {
+		if !errors.Is(err, ErrNoFreeSlot) {
+			atomic.AddInt64(&c.failed, 1) // goal-5 M5a: the answer failed
+		}
 		return sim.Plan{}, err
 	}
 	return parsePlan(content)

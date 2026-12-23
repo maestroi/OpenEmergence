@@ -381,6 +381,7 @@ type World struct {
 	brain          Brain
 	feed           []Event
 	deaths         []Death        // M5 (GOAL outcome 6): every villager that died, in order
+	starvedInStore int            // goal-5 M5a: starvation deaths while the storehouse held food (compare's column)
 	decisions      []SaveDecision // every decision with its tick (GOAL.md L32)
 	decisionBase   int            // M7: ticks <= this are not in the log (autosave windowing)
 	planLog        []SavePlan     // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
@@ -699,6 +700,12 @@ func (w *World) Deaths() []Death {
 	copy(out, w.deaths)
 	return out
 }
+
+// StarvedWhileFoodInStore counts the starvation deaths that struck while the
+// storehouse still held food (goal-5 M5a, GOAL outcome 6 / the compare
+// command's "starved while food was in store" column). A runtime metric: it
+// is not part of the save or the state hash.
+func (w *World) StarvedWhileFoodInStore() int { return w.starvedInStore }
 
 // Recent returns villager i's last decisions, oldest first, capped at 10
 // (GOAL.md L8: the panel shows the last 10 decisions with their reasons).
