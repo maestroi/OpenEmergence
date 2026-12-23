@@ -67,11 +67,11 @@ tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" -- /tmp/opencode/g4-m8-save.
 	&& die "a tampered save replayed clean (must exit 1)"
 ok "replay exact on the serve save, tampered save exits 1, save rides buildings/job, map 64x64"
 
-# Manifest of record + CHANGELOG section (M8 bumps VERSION 0.3.0 -> 0.4.0).
+# Manifest of record + CHANGELOG section (GOAL-5 M8 bumps VERSION 0.4.0 -> 0.5.0).
 v=$(cat VERSION)
-[ "$v" = "0.4.0" ] || die "VERSION says $v, must say 0.4.0 (M8 bumps the manifest)"
-awk '/^## 0\.4\.0/{f=1;next} f&&/^## /{f=0} f' CHANGELOG.md | grep -q . \
-	|| die "CHANGELOG lacks a non-empty ## 0.4.0 section"
+[ "$v" = "0.5.0" ] || die "VERSION says $v, must say 0.5.0 (GOAL-5 M8 bumps the manifest)"
+awk '/^## 0\.5\.0/{f=1;next} f&&/^## /{f=0} f' CHANGELOG.md | grep -q . \
+	|| die "CHANGELOG lacks a non-empty ## 0.5.0 section"
 # Release workflow steps, reproduced locally (PLAN Rulings: no tag is pushed).
 grep -q 'tags:' .github/workflows/release.yml || die "release.yml lacks the tag trigger"
 grep -q 'action-gh-release' .github/workflows/release.yml || die "release.yml lacks the release step"
@@ -81,7 +81,7 @@ GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/opencode/oe-g4-m8-rel ./cmd/o
 /tmp/opencode/oe-g4-m8-rel --version | grep -qxF "$v" \
 	|| die "the local build does not print the manifest version $v"
 rm -f /tmp/opencode/oe-g4-m8-rel
-ok "VERSION 0.4.0 + CHANGELOG ## 0.4.0 + local release build prints $v (no tag pushed)"
+ok "VERSION 0.5.0 + CHANGELOG ## 0.5.0 + local release build prints $v (no tag pushed)"
 
 # README covers every user-facing goal-4 feature (GOAL "Done means").
 for w in storehouse woodcutter quarrier fisher farmer builder hauler \

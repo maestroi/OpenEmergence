@@ -1,0 +1,95 @@
+# deploy/stack.yml — GOAL outcome 6 "It fits a swarm": one Docker Swarm stack
+# for the village, validated daemon-less with `docker stack config -c
+# deploy/stack.yml` (no Docker daemon on the dev box, LESSONS).
+#
+# SINGLE VILLAGE: one process serves one village — a second replica is NOT
+# supported (GOAL.md Conventions). Keep `replicas: 1`; two replicas would each
+# run their own village and fight over the same save volume.
+#
+# Before deploying (README's swarm chapter):
+#   docker secret create oe_admin_password ./admin-password.txt
+#   docker network create ${OE_NETWORK:-oe-proxy}   # the shared Traefik network
+# Then: docker stack deploy -c deploy/stack.yml openemergence
+#
+# Variables (all with example.com examples, GOAL Constraints — no real hosts):
+#   OE_HOST       the village's host name      (default village.example.com)
+#   OE_NETWORK    the external Traefik network (default oe-proxy)
+#   OE_IMAGE_TAG  the image version            (default 0.5.0)
+#   OE_LLM_URL    the model's address, a base URL ending /v1
+#                 (default http://llm.example.com:8080/v1)
+#   OE_LLM_MODEL  the model name               (default example-model)
+
+version: "3.8"
+
+services:
+  openemergence:
+    # The image the release workflow publishes (ghcr.io/<owner>/<repository>),
+    # version from the VERSION manifest; override with OE_IMAGE_TAG.
+    image: ghcr.io/example/openemergence:${OE_IMAGE_TAG:-0.5.0}
+    # ENTRYPOINT is openemergence, CMD serve (Dockerfile); `command` replaces
+    # only the CMD. OPENEMERGENCE_ADDR=0.0.0.0 comes from the image ENV, so
+    # the container is reachable through the shared network. The password rides
+    # the Docker secret, never the environment or the command line.
+    command:
+      - serve
+      - --admin-password-file
+      - /run/secrets/oe_admin_password
+      - --llm
+      - ${OE_LLM_URL:-http://llm.example.com:8080/v1}
+      - --model
+      - ${OE_LLM_MODEL:-example-model}
+      # The village's own work and the admin panel's saves live on the named
+      # volume, so replacing the container continues from the last autosave.
+      - --autosave
+      - /data/autosave
+      - --saves
+      - /data/saves
+    secrets:
+      - oe_admin_password
+    volumes:
+      - oe-data:/data
+    # Health check against the binary's own /healthz (busybox wget, alpine).
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    # Traefik on the external network ends HTTPS and routes by host name
+    # (GOAL Conventions: the page works behind a proxy that ends HTTPS).
+    networks:
+      - oe-proxy
+    deploy:
+      replicas: 1 # single village — see the note at the top of this file
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+        reservations:
+          cpus: "0.10"
+          memory: 64M
+      restart_policy:
+        condition: on-failure
+      labels:
+        - traefik.enable=true
+        - traefik.docker.network=${OE_NETWORK:-oe-proxy}
+        - traefik.http.routers.openemergence.rule=Host(`${OE_HOST:-village.example.com}`)
+        - traefik.http.routers.openemergence.entrypoints=websecure
+        - traefik.http.services.openemergence.loadbalancer.server.port=8080
+
+networks:
+  # The Traefik network is external: it exists already, created by the proxy
+  # (or by hand, as above). Rename it with OE_NETWORK.
+  oe-proxy:
+    external: true
+    name: ${OE_NETWORK:-oe-proxy}
+
+volumes:
+  # Named volume for the saves: autosaves and named saves survive a replaced
+  # container (GOAL outcome 5).
+  oe-data:
+
+secrets:
+  # Created out of band: docker secret create oe_admin_password FILE
+  oe_admin_password:
+    external: true

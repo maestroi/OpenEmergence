@@ -1026,5 +1026,102 @@ app.init({
   })
   .catch(err => { console.error('pixi init failed:', err); });
 
+// goal-5 M2a (GOAL "Rules"): the Rules section — every game number with its
+// name, unit, default and allowed range, editable while the village runs;
+// changed ones are marked and one button puts them back.
+const rulesList = byId('admin-rules-list');
+const rulesNote = byId('admin-rules-note');
+function renderRules(rules) {
+  rulesList.textContent = '';
+  for (const r of rules) {
+    const row = document.createElement('div');
+    row.className = 'rule-row';
+    const label = document.createElement('span'); // the name, marked when changed
+    label.textContent = r.name + (r.changed ? ' — changed' : '');
+    if (r.changed) label.className = 'rule-changed';
+    const input = document.createElement('input'); // editable while the village runs
+    input.type = 'number';
+    input.min = r.min;
+    input.max = r.max;
+    input.value = r.value;
+    input.setAttribute('aria-label', r.name);
+    input.addEventListener('change', () => setRule(r.name, input.value));
+    const meta = document.createElement('span'); // unit, default and allowed range
+    meta.className = 'rule-meta';
+    meta.textContent = r.unit + ' · default ' + r.default + ' · ' + r.min + '..' + r.max;
+    row.append(label, input, meta);
+    rulesList.appendChild(row);
+  }
+}
+function setRule(name, value) {
+  fetch('/api/admin/rules', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: name, value: Number(value) }),
+  }).then(r => {
+    if (r.status === 401) { showAdminNeedsLogin(); throw new Error('needs login'); }
+    if (!r.ok) return r.text().then(t => { throw new Error(t); });
+  }).then(loadRules).catch(e => { rulesNote.textContent = e.message; loadRules(); });
+}
+function loadRules() {
+  fetch('/api/admin/rules').then(r => {
+    if (r.status === 401) { showAdminNeedsLogin(); rulesNote.textContent = 'needs login — enter the admin password'; return null; }
+    return r.json();
+  }).then(d => { if (d) { rulesNote.textContent = ''; renderRules(d.rules || []); } })
+    .catch(() => { /* server not up yet */ });
+}
+byId('admin-rules-reset').addEventListener('click', () => {
+  fetch('/api/admin/rules/reset', { method: 'POST' }).then(loadRules);
+});
+loadRules();
+
+// goal-5 fix (GOAL outcome 2 "Watchers can't touch it"): the admin panel
+// logs in from the browser — the password field POSTs /api/admin/login (the
+// server sets the HttpOnly oe_session cookie on success, 429 when slowed);
+// any 401 from an admin endpoint puts the panel in its needs-login state
+// instead of failing silently.
+function showAdminNeedsLogin(msg) {
+  const note = byId('admin-login-note');
+  if (note) note.textContent = msg || 'needs login — enter the admin password';
+  const panel = byId('admin');
+  if (panel) panel.classList.add('needs-login');
+}
+function adminLogin() {
+  const pw = byId('admin-login-password');
+  fetch('/api/admin/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: pw.value }),
+  }).then(r => {
+    const note = byId('admin-login-note');
+    if (r.ok) {
+      note.textContent = 'logged in';
+      pw.value = '';
+      const panel = byId('admin');
+      if (panel) panel.classList.remove('needs-login');
+      loadRules();
+      document.dispatchEvent(new Event('oe-admin-login'));
+    } else {
+      note.textContent = r.status === 429 ? 'too many wrong passwords — slow down, try again later'
+        : r.status === 404 ? 'no admin password is set'
+        : 'login refused';
+    }
+  }).catch(() => { byId('admin-login-note').textContent = 'login failed'; });
+}
+byId('admin-login-do').addEventListener('click', adminLogin);
+byId('admin-login-password').addEventListener('keydown', e => { if (e.key === 'Enter') adminLogin(); });
+
+// goal-5 fix (QA M9 gap 1): the server renders the mutating controls locked
+// (disabled, title "log in to change") for a logged-out watcher, so a refused
+// change can never look like it happened; a successful login unlocks them.
+const oeLockedTitles = { rain: 'Make it rain for one game day', save: 'Write the world to world-save.json' };
+document.addEventListener('oe-admin-login', () => {
+  for (const el of [pauseBtn, speedSel, byId('rain'), byId('save')]) {
+    if (!el || !el.disabled) continue;
+    el.disabled = false;
+    if (oeLockedTitles[el.id]) el.title = oeLockedTitles[el.id];
+  }
+});
+
 requestAnimationFrame(frame);
 poll();

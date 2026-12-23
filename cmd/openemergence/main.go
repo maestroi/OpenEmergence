@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/signal"
@@ -30,7 +31,7 @@ const llmTimeoutDefault = 10 * time.Second
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --safety-net on|off --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] [--safety-net on|off] | replay FILE | rules | compare --llm URL --model NAME [--seeds 1-5 --ticks 1440 --safety-net on|off]")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -43,6 +44,10 @@ func main() {
 		os.Exit(run(os.Args[2:]))
 	case "replay":
 		os.Exit(replay(os.Args[2:], os.Stdout))
+	case "rules":
+		os.Exit(rulesCmd(os.Stdout))
+	case "compare":
+		os.Exit(compareCmd(os.Stdout, os.Args[2:]))
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", os.Args[1])
 		os.Exit(2)
@@ -86,7 +91,14 @@ func applyRequestFieldFlags(c *llm.HTTPClient, think string, maxTokens int) erro
 	return nil
 }
 
-func run(args []string) int {
+func run(args []string) int { return runTo(os.Stdout, args) }
+
+// runTo runs the world writing its feed to out (tests capture it). The
+// --safety-net flag (GOAL outcome 4) wires the net: on (default), a starving
+// model-idle villager is sent to food it can reach; off, it can starve
+// through its own choices (the fixture-model starvation rung 1's off leg
+// records).
+func runTo(out io.Writer, args []string) int {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	seed := fs.Int64("seed", 1, "world seed")
 	ticks := fs.Int("ticks", 0, "ticks to step")
@@ -101,14 +113,38 @@ func run(args []string) int {
 	maxTokens := fs.Int("llm-max-tokens", 0, "max_tokens per model request: a decision uses N, a day plan 2N (default 300 / 600)")
 	metricsPath := fs.String("metrics", "", "write per-day metrics JSON to FILE")
 	savePath := fs.String("save", "", "write the world's save JSON to FILE")
+	loadPath := fs.String("load", "", "continue the saved world in FILE (metrics/run the save's world; --seed/--villagers ignored)")
+	rulesPath := fs.String("rules", "", "apply a rules document (the `rules` command's shape with value per entry) to the world")
 	noMemory := fs.Bool("no-memory", false, "turn memory off (GOAL outcome 4's comparison)")
+	safetyNet := fs.String("safety-net", "on", "safety-net setting: on (default) or off (GOAL outcome 4: a starving villager is sent to food it can reach)")
 	fs.Parse(args)
 
-	w := sim.NewWorldScaled(*seed, *villagers, *resScale)
+	if *safetyNet != "on" && *safetyNet != "off" {
+		fmt.Fprintf(os.Stderr, "--safety-net must be on or off, got %q\n", *safetyNet)
+		return 2
+	}
+
+	var w *sim.World
+	if *loadPath != "" {
+		lw, err := loadSaveFile(*loadPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "load: "+err.Error())
+			return 2
+		}
+		w = lw // the save's world, admin-touched and all (GOAL "Facts about the target")
+	} else {
+		w = sim.NewWorldScaled(*seed, *villagers, *resScale)
+	}
+	if *rulesPath != "" { // goal-5 M3b: --rules FILE applies before the first tick
+		if err := applyRulesFile(*rulesPath, w); err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+			return 2
+		}
+	}
 	if *noMemory {
 		w.SetMemory(false) // GOAL.md "Memory": --no-memory turns memory off
 	}
-	brain, err := newBrain(*llmSpec, *modelName, *seed)
+	brain, err := newBrain(*llmSpec, *modelName, w.Seed())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
@@ -125,24 +161,25 @@ func run(args []string) int {
 		}
 	}
 	w.SetBrain(brain)
+	w.SetSafetyNet(*safetyNet == "on") // GOAL outcome 4: the net is a switch, on by default
 
-	fmt.Printf("seed %d\n", *seed)
+	fmt.Fprintf(out, "seed %d\n", w.Seed())
 	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
 		// M1a (GOAL "Day plan"): a plan ask prints `Mira plans: <goal>`;
 		// GOAL.md L10: the feed marks where each decision came from.
 		if ev.Action == "plans" {
-			fmt.Printf("%s plans: %s%s\n", ev.Villager, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
+			fmt.Fprintf(out, "%s plans: %s%s\n", ev.Villager, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 			return
 		}
 		if ev.Action == "birth" {
 			// goal-4 M1d (GOAL "Families and births"): "Ana and Oskar have a child: Lio".
-			fmt.Printf("%s%s\n", ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
+			fmt.Fprintf(out, "%s%s\n", ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 			return
 		}
-		fmt.Printf("%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
+		fmt.Fprintf(out, "%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 	})
-	fmt.Printf("survivors: %d\n", w.Survivors())
-	fmt.Printf("state: %016x\n", w.StateHash())
+	fmt.Fprintf(out, "survivors: %d\n", w.Survivors())
+	fmt.Fprintf(out, "state: %016x\n", w.StateHash())
 	if *savePath != "" {
 		if err := writeSaveFile(*savePath, w); err != nil {
 			fmt.Fprintf(os.Stderr, "save: %v\n", err)
@@ -151,7 +188,7 @@ func run(args []string) int {
 	}
 	if *metricsPath != "" {
 		ac := w.AskCounts()
-		if err := writeMetrics(*metricsPath, w.DayStats(), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"]); err != nil {
+		if err := writeMetrics(*metricsPath, w.DayStats(), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"], w.AdminTouched()); err != nil {
 			fmt.Fprintf(os.Stderr, "metrics: %v\n", err)
 			return 1
 		}
@@ -193,6 +230,11 @@ func serve(args []string) int {
 	dayMax := fs.Duration("day-max", defaultDayMax, "auto pace ceiling: the longest game day")
 	autosaveFlag := fs.String("autosave", "", "directory of 06:00 autosaves (default: autosave/ next to the start dir; the newest 7 are kept)")
 	resumeFlag := fs.String("resume", "", "continue from the newest autosave in DIR")
+	savesFlag := fs.String("saves", "", "directory of named saves for the admin panel (default: saves/ next to the start dir)")
+	rulesPath := fs.String("rules", "", "apply a rules document (the `rules` command's shape with value per entry) to the world")
+	safetyNet := fs.String("safety-net", "on", "safety-net setting: on (default) or off (GOAL outcome 4)")
+	pwFile := fs.String("admin-password-file", "", "admin password file: mutating requests need the login (M4a; also OPENEMERGENCE_ADMIN_PASSWORD)")
+	addr := fs.String("addr", serveAddrDefault(), "address (HOST) to bind; default OPENEMERGENCE_ADDR or loopback — a non-loopback address without a password serves watch-only (M4b)")
 	fs.Parse(args)
 	auto, dayLen, err := parseDaySpec(*daySpec, *dayMin)
 	if err != nil {
@@ -243,6 +285,17 @@ func serve(args []string) int {
 	} else {
 		w = sim.NewWorldScaled(*seed, *villagers, *resScale)
 	}
+	if *rulesPath != "" { // goal-5 M3b: --rules FILE applies before the first tick
+		if err := applyRulesFile(*rulesPath, w); err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+			return 2
+		}
+	}
+	if *safetyNet != "on" && *safetyNet != "off" {
+		fmt.Fprintf(os.Stderr, "--safety-net must be on or off, got %q\n", *safetyNet)
+		return 2
+	}
+	w.SetSafetyNet(*safetyNet == "on") // GOAL outcome 4: the net is a switch, on by default
 	brain, err := newBrain(*llmSpec, *modelName, w.Seed())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -255,7 +308,9 @@ func serve(args []string) int {
 	// The stub never waits and needs none of it.
 	tracker := newAskTracker()
 	var slotsLine string
-	var tuneSrc waitObserver // M6b: the HTTP client's request window, nil for the stub
+	var httpBrain *llm.HTTPClient // M2c: a swapped world reuses the model client
+	var tuneSrc waitObserver      // M6b: the auto tuner reads this client's request window
+	var panel *brainPanel         // goal-5 M5b: the Brain panel switches stub/model live
 	if c, ok := brain.(*llm.HTTPClient); ok {
 		// M3a (GOAL outcome 3): ask the server's slots at GET /props on
 		// the server root unless --llm-parallel was given; print one line
@@ -267,8 +322,15 @@ func serve(args []string) int {
 			return 2
 		}
 		tracker.setModel() // M2a: the model panel shows shares, not stub
-		brain = newAsyncBrain(c, tracker)
+		httpBrain = c
+		// goal-5 M5b (GOAL.md L10): the panel routes every ask — the village
+		// starts on the model, /api/admin/brain switches it or one villager.
+		panel = newBrainPanel(llm.NewStub(w.Seed()), c, tracker)
+		brain = panel
 		tuneSrc = c // M6b: the auto tuner reads this client's request window
+	} else {
+		panel = newBrainPanel(brain, nil, tracker)
+		brain = panel
 	}
 	w.SetBrain(brain)
 	if slotsLine != "" {
@@ -279,13 +341,15 @@ func serve(args []string) int {
 	fmt.Printf("open http://localhost:%d\n", *port)
 
 	// The server paces the world itself: 2 ticks/s at 1× (GOAL.md L23), so
-	// /api/state advances with no client action.
+	// /api/state advances with no client action. goal-5 M2c: the world lives
+	// in a box the panel can swap (new world, loaded save).
 	mu := &sync.Mutex{}
+	box := newWorldBox(w)
 	ctrl := &paceCtrl{speed: 1, auto: auto, fixedLen: dayLen, dayLen: dayLen, dayMin: *dayMin, dayMax: *dayMax}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go stepWorldPaced(mu, w, 500*time.Millisecond, ctx.Done(), ctrl)
-	go autosaveLoop(mu, newAutosaver(mu, w, autosaveDir), ctx.Done()) // M7a: whole-world save at 06:00 every game day
+	go stepWorldPaced(mu, box, 500*time.Millisecond, ctx.Done(), ctrl)
+	go autosaveLoop(mu, newAutosaver(mu, box, autosaveDir), ctx.Done()) // M7a: whole-world save at 06:00 every game day
 	if auto && tuneSrc != nil {
 		// M6b (GOAL.md L40): every 10 real seconds the auto day length is
 		// retuned from the model requests. The stub never tunes — auto runs
@@ -293,7 +357,35 @@ func serve(args []string) int {
 		go autoTuneLoop(ctrl, tuneSrc, autoTuneInterval, ctx.Done())
 	}
 
-	srv := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: newHandlerLocked(w, mu, ctrl, savePath, tracker)}
+	// goal-5 M2c: a world the panel swaps in (new world, loaded save) gets a
+	// brain — the model client when serve had one, else a stub seeded with
+	// the new world.
+	rebrain := func(nw *sim.World) {
+		if panel != nil {
+			panel.rewire(nw) // goal-5 M5b: a new stub for the new world, the model client kept
+			nw.SetBrain(panel)
+			return
+		}
+		if httpBrain != nil {
+			nw.SetBrain(newAsyncBrain(httpBrain, tracker))
+		} else {
+			nw.SetBrain(llm.NewStub(nw.Seed()))
+		}
+	}
+	// goal-5 M4a/M4b (GOAL outcome 2): with a password set, every mutating
+	// request needs the login session; without one on a non-loopback address
+	// the serve is watch-only — the watching page, mutating requests 403.
+	adminPW, err := readAdminPassword(*pwFile)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "admin password: %v\n", err)
+		return 2
+	}
+	handler := newHandlerBox(box, mu, ctrl, savePath, *savesFlag, tracker, *resScale, rebrain, panel)
+	if adminPW == "" && !isLoopbackAddr(*addr) {
+		fmt.Fprintf(os.Stderr, "watch-only: bound to %s without an admin password — serving the watching page only, mutating requests are refused\n", *addr)
+		handler = watchOnlyWrap(handler)
+	}
+	srv := &http.Server{Addr: fmt.Sprintf("%s:%d", *addr, *port), Handler: newAdminAuth(adminPW).wrap(handler)}
 	go func() {
 		<-ctx.Done() // Ctrl+C / SIGTERM stops the server
 		shCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

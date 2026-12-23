@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math/rand"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -451,6 +452,12 @@ type HTTPClient struct {
 	used     int
 	highWait int   // decision asks waiting for a slot (they go before plans)
 	noSlot   int64 // HTTP 503 replies: no free slot, not a failed model
+	failed   int64 // goal-5 M5a: answers that failed (GOAL outcome 3's compare column) — not 503s
+	// goal-5 M5b (GOAL.md L10 "Brain"): the last prompt the client sent and
+	// the last reply content it read — what the selected villager was told
+	// and answered, for the panel.
+	lastPrompt string
+	lastAnswer string
 	// M6b (GOAL.md L40) auto-speed window counters, under mu: the longest a
 	// request waited for a free slot and the 503 count since the last
 	// TakeWindow, plus the live waiting/open counts.
@@ -518,8 +525,32 @@ func (c *HTTPClient) ModelBacked() bool { return true }
 // (GOAL "Model server"): auto speed counts them as slot contention.
 func (c *HTTPClient) NoSlotCount() int64 { return atomic.LoadInt64(&c.noSlot) }
 
+// FailureCount is how many answers failed since the client started (goal-5
+// M5a, GOAL outcome 3's compare column "answers failed"): an unreachable
+// server, a timeout, a non-200 reply, an invalid JSON reply or a disallowed
+// action — everything that turns an ask into a fallback, except an HTTP 503
+// (NoSlotCount), which is the server saying its slots are taken.
+func (c *HTTPClient) FailureCount() int64 { return atomic.LoadInt64(&c.failed) }
+
 func NewHTTP(baseURL, model string) *HTTPClient {
 	return &HTTPClient{BaseURL: baseURL, Model: model, Timeout: 10 * time.Second}
+}
+
+// LastPrompt is the user message the client last sent — what the selected
+// villager was told (goal-5 M5b, GOAL.md L10). Recorded before the request
+// goes out, so a failed answer still shows the prompt.
+func (c *HTTPClient) LastPrompt() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.lastPrompt
+}
+
+// LastAnswer is the reply content the client last read — what the model
+// answered (goal-5 M5b, GOAL.md L10); empty when the last answer failed.
+func (c *HTTPClient) LastAnswer() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.lastAnswer
 }
 
 // acquire takes one of the Parallel slots, held for the whole request — from
@@ -569,6 +600,9 @@ func (c *HTTPClient) acquire(priority bool) func() {
 func (c *HTTPClient) Decide(v sim.VillagerView) (sim.Decision, error) {
 	d, err := c.complete(v)
 	if err != nil {
+		if !errors.Is(err, ErrNoFreeSlot) {
+			atomic.AddInt64(&c.failed, 1) // goal-5 M5a: the answer failed
+		}
 		fb := Fallback(v)
 		if errors.Is(err, ErrNoFreeSlot) {
 			fb.Reason = "no free slot, fallback: " + fb.Reason
@@ -631,6 +665,11 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (st
 	if err != nil {
 		return "", err
 	}
+	// goal-5 M5b (GOAL.md L10): keep what the villager was told, before the
+	// request goes out — a failed answer still shows the prompt.
+	c.mu.Lock()
+	c.lastPrompt = user
+	c.mu.Unlock()
 	timeout := c.Timeout
 	if timeout <= 0 {
 		timeout = 10 * time.Second
@@ -643,6 +682,13 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (st
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	// GOAL.md L28: the model key comes from OPENEMERGENCE_LLM_KEY and rides
+	// every request as Authorization: Bearer <key>; unset means no header.
+	// The key is only ever put in this header — never in an error string,
+	// the world state, the feed or the page.
+	if key := os.Getenv("OPENEMERGENCE_LLM_KEY"); key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
 	// M5 (GOAL outcome 5): never more than Parallel requests open at once —
 	// callers that need a decision while the gate is full wait here (their
 	// villager keeps its current action meanwhile). M2a: a decision ask is
@@ -718,6 +764,10 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (st
 	if len(env.Choices) == 0 {
 		return "", fmt.Errorf("no choices in reply")
 	}
+	// goal-5 M5b (GOAL.md L10): keep what the model answered.
+	c.mu.Lock()
+	c.lastAnswer = env.Choices[0].Message.Content
+	c.mu.Unlock()
 	return env.Choices[0].Message.Content, nil
 }
 
@@ -785,8 +835,29 @@ func userPrompt(v sim.VillagerView) string {
 	}
 	if v.AdjacentBush {
 		b.WriteString("A berry bush with berries is adjacent.\n")
-	} else if v.NearestBushX >= 0 {
-		fmt.Fprintf(&b, "Nearest berry bush: %d,%d.\n", v.NearestBushX, v.NearestBushY)
+	}
+	// GOAL "AI decides for itself" (M6a): the nearest food the villager
+	// knows of, with the walking distance to reach it.
+	if !v.AdjacentBush {
+		fx, fy, what := -1, -1, ""
+		if v.NearestBushX >= 0 {
+			fx, fy, what = v.NearestBushX, v.NearestBushY, "berry bush"
+		} else if v.NearestFieldX >= 0 {
+			fx, fy, what = v.NearestFieldX, v.NearestFieldY, "farm field"
+		}
+		if fx >= 0 {
+			d := v.X - fx
+			if d < 0 {
+				d = -d
+			}
+			dy := v.Y - fy
+			if dy < 0 {
+				dy = -dy
+			}
+			fmt.Fprintf(&b, "Nearest food: %s at %d,%d — distance %d steps.\n", what, fx, fy, d+dy)
+		} else {
+			b.WriteString("Nearest food: none known.\n")
+		}
 	}
 	if v.OnField {
 		switch {
@@ -817,6 +888,8 @@ func userPrompt(v sim.VillagerView) string {
 	// population, the sleeping-outside count and the job counts.
 	fmt.Fprintf(&b, "Village stock: food %d, wood %d, stone %d, fish %d.\n",
 		v.VillageFood, v.VillageWood, v.VillageStone, v.VillageFish)
+	// GOAL "AI decides for itself" (M6a): the stock's days, not just its count.
+	fmt.Fprintf(&b, "Village food stock lasts about %d days at the current population.\n", v.VillageStockDays)
 	fmt.Fprintf(&b, "Population %d; sleeping outside: %d.\n", v.Villagers, v.SleepingOutside)
 	if v.OpenSites > 0 {
 		fmt.Fprintf(&b, "Open sites: %d; the nearest still needs wood %d, stone %d.\n",

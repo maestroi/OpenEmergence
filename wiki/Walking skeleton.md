@@ -98,3 +98,25 @@ feed → /api/state → embedded web page.
   no ask reached that tick (GOAL L27 "anything else is routine"); M1b-2's
   ask rules retire the overlapping edges. See [[Spawn night sleep]].
 - **verified (our build, M1b-1 guard fixed 2026-12-19)**: the guard's `sh checks/M6.sh` failure ("replay of the serve save exited non-zero", `tick 80 differs`) was the replay's idle fallback resetting villagers' actions one tick before serve's arrival-tick decisions landed — fixed by withholding the unrecorded ask (pending semantics); see [[Save and load]] § Replay. M6.sh all PASS, item check verbatim rc 0, `./verify.sh` OK on the committed tree.
+- **verified (our build, goal-5 M1 done 2026-12-23, a536667)**: the goal-5 admin panel shows —
+  `web/index.html` carries `<aside id="admin">` with sections `admin-rules`, `admin-world`,
+  `admin-brain`, `admin-saves`: a desktop side panel (flex column beside `#village-shell`) and a
+  phone tab (`#adminToggle` in the nav toggles `body.admin-open`, a fixed overlay under the 104px
+  phone header; hidden by default in the ≤699px query). Live wiring, not dead markup: brain mode
+  and storehouse stock poll the same `/api/state` the map polls (`s.model.mode`, `s.village.*`),
+  and the Saves section's button POSTs the existing `/api/save`. The `/api/admin/*` action
+  endpoints are the M2a–M2c items' contract, deliberately not built here. TDD:
+  `cmd/openemergence/g5_m1_admin_panel_test.go` red pre-change (`the page has no <aside
+  id="admin">`) → green; `sh checks/G5M1.sh` rc 0 (aside+sections PASS, map draws through the
+  real app.js — 63 graphics/5269 stage children, tick 0→2); negative control: stashed
+  `web/index.html` → the check dies `the page has no <aside id="admin">` rc 1, restored.
+- **verified (our build, goal-5 M2b World controls done 2026-12-23)**: the admin panel's World
+  section acts on the live village from the browser — buttons `#admin-add-food/wood/stone/fish`,
+  `#admin-villager-add`, `#admin-villager-feed` (feeds app.js's top-level `selected`, fallback id
+  0) and `#admin-rain` POST `/api/admin/storehouse|villager|rain` and each answers through
+  `#admin-world-note` (label — done / refused / failed). TDD:
+  `cmd/openemergence/g5_m2b_world_controls_test.go` red pre-change → green. Browser probe
+  `checks/G5M2b.sh` (playwright-core + chromium-1260, world paused so the clicks are the only
+  stock changes) clicked all 7: food 20→40, wood 10→30, stone 0→20, fish 0→20, villagers 20→21,
+  rain true, 7 `admin:` lines; negative control: stashed `web/index.html` → `FAIL: the browser
+  clicks failed` rc 1, popped. See [[Walking skeleton]] §M1 bullet for the panel scaffold.

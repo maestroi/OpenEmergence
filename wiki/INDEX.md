@@ -1,6 +1,8 @@
 # wiki/INDEX
 
 - [[Walking skeleton]] — M1, go.mod, serve, embed, /api/state, sim, llm stub
+- [[Rules registry]] — goal-5 M2a/M3a, internal/sim/rules.go, 13 rules, World.Rule, admin/rules API, openemergence rules command
+- [[Admin login]] — goal-5 M4a/M4b, GOAL outcome 2, page lock disabled title "log in to change", --admin-password-file, POST /api/admin/login, oe_session cookie HttpOnly+SameSite=Strict, 401 without login, adminAuth gate, watching stays open, 429 wrong-password slowdown, --addr, watch-only 403
 - [[Checks yardstick]] — checks/M1–M8.sh + donegate.sh done-gate yardstick, goal-2 yardsticks, tile-pixel census, fake model servers
 - [[Version manifest]] — VERSION, --version, embed, manifest of record
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
@@ -37,7 +39,11 @@
 - [[Bad proposals]] — goal-4 M6, GOAL outcome 3, propose `<kind>,<x>,<y>`, refusal order cap→footprint→distance→materials, rock/stump overlays + storehouse footprint not in tile values, SiteCap 2, TestBadProposals, G4M6.sh
 - [[M7 choices and cost]] — goal-4 M7, GOAL outcome 5, asks 112.5/day ≤ 10×pop, TestVillageAskBudget, renderSel job/home/sleeps outside/family, g4-m7.json fixture, G4M7.sh closed
 - [[Save confirmation]] — #saved innerText, closed details never renders, Save button nav confirmation, role=status aria-live, oe-mapshot textContent blind spot
+- [[Fake model server]] — g5fake.py, goal-5 fixture fake, g5m5/g5m6 fixtures, --capture, OpenAI-compatible stdlib server
+- [[Brain panel]] — goal-5 M5b, brainPanel routes stub/model per villager, POST /api/admin/brain mode+id, /api/state brain block + root avg_reply_ms/failures/last_prompt/last_answer, HTTPClient LastPrompt/LastAnswer
 
 - [[State of M1]] — read first for M1: what all its attempts show together (rewritten by the loop)
 
 - [[State of M5]] — read first for M5: what all its attempts show together (rewritten by the loop)
+
+- [[State of M6]] — read first for M6: what all its attempts show together (rewritten by the loop)

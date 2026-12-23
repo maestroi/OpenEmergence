@@ -28,7 +28,12 @@ The server prints the world seed, then the URL to open:
     open http://localhost:8080
 
 Open that URL in a browser — if 8080 is taken, any free port works:
-`--port P`. Ctrl+C stops the server, and the same `--seed N` always rebuilds
+`--port P`. `--addr HOST` binds another address (the default is the
+loopback 127.0.0.1, or `OPENEMERGENCE_ADDR` when set — the container image
+uses that env so `CMD ["serve"]` stays reachable); started on a
+non-loopback address without an admin
+password, the server serves the watching page only and says `watch-only`
+in its log. Ctrl+C stops the server, and the same `--seed N` always rebuilds
 the same world. `./openemergence --version` prints the version (the root
 `VERSION` file).
 
@@ -76,6 +81,50 @@ the event feed — no zooming or sideways scrolling, every button at least
 counts, so a finger can hit one on a small map); tapping empty ground clears
 the selection. The map is drawn with PixiJS (`web/vendor/pixi.min.js`, MIT).
 
+## The admin panel
+
+The page carries an **admin panel** beside the map — a side panel on a
+desktop, a tab on a phone. With a password set (`--admin-password-file FILE`
+or `OPENEMERGENCE_ADMIN_PASSWORD`) everyone with the address can watch, and
+only somebody who logs in can change anything: pause, speed, rain, save and
+every admin action answer `401` without the login session (an HttpOnly,
+SameSite=Strict cookie scripts can't read and other sites can't use); wrong
+passwords are slowed down after three failures in a minute. Started on an
+address other machines can reach without a password, the server serves the
+watching page only and says `watch-only` in its log.
+
+- **Rules**: every game number with its name, unit, default and allowed
+  range, changeable while the village runs; changed ones are marked and one
+  button puts them all back. A change counts from the next tick.
+- **World**: add food, wood, stone or fish to the storehouse, add a villager,
+  feed or wake the selected villager, make it rain, or start a new world with
+  a chosen seed, number of villagers and set of rules.
+- **Brain**: switch the whole village between the built-in stub and an AI
+  model, or give one selected villager the model while the others keep the
+  stub; the section shows the model, the average reply time, the failures and
+  what the selected villager was told and answered.
+- **Saves**: save under a name, list, load and download.
+
+Everything done in the panel appears in the feed as `admin: …` lines
+(`admin: added 20 food`), so a watcher can tell it from the village's own
+work.
+
+## Rules file
+
+`openemergence rules > rules.json` writes every game number as JSON — name,
+unit, default and allowed min/max (13 rules ship):
+
+    ./openemergence rules > rules.json
+
+`run` and `serve` take the same document, with a `value` per entry, through
+`--rules FILE`, and the panel's new world takes a set of rules the same way.
+An unknown name or an out-of-range value is refused with a clear message
+naming the rule and its bound, and the process exits 2:
+
+    ./openemergence run --seed 1 --ticks 100 --rules rules.json
+    # with carry_cap set to 999:
+    rule carry_cap: value 999 outside 1..50
+
 ## A language model
 
 Villager decisions come from a language model. `--llm stub` (the default) uses
@@ -91,6 +140,13 @@ safe fallback action (eat if hungry and carrying food, else sleep if it's night
 or energy is below 20, else idle), the feed says so, and the world keeps
 running. A save from a model run replays without calling the model — the save
 holds every decision.
+
+If the server needs a key, set `OPENEMERGENCE_LLM_KEY` in the environment:
+the client then sends `Authorization: Bearer <key>` with every request, and
+unset means no header. The key comes only from that environment variable —
+it never appears in the page, the log, a save or the feed. A server that
+refuses the request (401) counts as a failed model answer and the villager
+takes the safe fallback above, so the run survives without the key.
 
 While the model thinks, the world keeps running: requests go out in the
 background, at most `--llm-parallel N` at once, each bounded by
@@ -125,6 +181,24 @@ model's pace.
 
 Headless `run` instead waits for each reply, so a run gives the same result
 however fast the model is.
+
+## Comparing a model with the stub
+
+`compare` plays the same worlds twice — once with the built-in stub, once
+with the model — and prints them side by side:
+
+    ./openemergence compare --llm http://localhost:8081/v1 --model my-model \
+        --seeds 1-5 --ticks 1440
+
+It prints a header and one row per seed with both a `stub` and a `model`
+column: alive, starved, starved-while-food-in-store, houses, births,
+questions asked and answers failed. A world an admin touched is marked and
+never used by `compare`.
+
+The **safety net** — on by default, `--safety-net on|off` (also a `run` and
+`serve` flag) — sends a starving villager to food it can reach; with the net
+off a villager can starve through its own choices, which is the comparison
+the stub column shows. `compare` says which setting ran.
 
 ## Headless
 
@@ -250,6 +324,47 @@ any pace; `--day auto` runs the stub at `--day-min`.
     docker build -t openemergence .
     docker run --rm -p 8080:8080 openemergence          # runs `openemergence serve`
     docker run --rm -p 8080:8080 openemergence serve --seed 1
+
+The release workflow also publishes this image as
+`ghcr.io/<owner>/<repository>:<version>` (`<version>` is the root `VERSION`
+manifest's content at the tag, e.g. `0.5.0`), so you can pull it instead of
+building: `docker pull ghcr.io/<owner>/<repository>:<version>`.
+
+## Running it in a swarm
+
+`deploy/stack.yml` is the example swarm stack: one replica (one process
+serves one village), a named volume `oe-data` for the autosaves, the admin
+password as a Docker secret, a `/healthz` health check, CPU and memory
+limits and Traefik labels on an external network. Host name, network, image
+version and model address are variables with `example.com` examples — no
+real host or secret ever lives in the repository.
+
+**Make the secret** (the stack reads it from `/run/secrets/oe_admin_password`;
+never pass the password as an environment variable or a CLI flag):
+
+    printf '%s' 'choose-a-long-password' | docker secret create oe_admin_password -
+
+**Set the variables** — every one has an example default, so only the ones
+you change are needed:
+
+    export OE_HOST=village.example.com        # the Traefik Host rule
+    export OE_NETWORK=oe-proxy                # the external proxy network
+    export OE_IMAGE_TAG=0.5.0                 # the image version to run
+    export OE_LLM_URL=http://llm.example.com:8080/v1   # optional model
+    export OE_LLM_MODEL=my-model                       # optional model
+
+**Deploy**:
+
+    docker stack deploy -c deploy/stack.yml openemergence
+
+**Update**: set `OE_IMAGE_TAG` to the new version and run the same
+`docker stack deploy` — Swarm replaces the container and the village goes on
+from its last autosave on the `oe-data` volume (`--resume` picks the newest
+one up).
+
+**Going back a version** (rollback): set `OE_IMAGE_TAG` back to the previous
+version and deploy again — the autosave on the volume is the same file either
+way, so the village continues from wherever it last saved.
 
 ## Notes
 

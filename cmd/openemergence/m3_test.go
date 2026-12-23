@@ -42,7 +42,7 @@ func TestM3PausePlaySpeedControls(t *testing.T) {
 	stop := make(chan struct{})
 	defer close(stop)
 	ctrl := &paceCtrl{speed: 1}
-	go stepWorldPaced(mu, w, 100*time.Millisecond, stop, ctrl)
+	go stepWorldPaced(mu, newWorldBox(w), 100*time.Millisecond, stop, ctrl)
 	srv := httptest.NewServer(newHandlerLocked(w, mu, ctrl, "", nil))
 	defer srv.Close()
 	tick := func() int { return stateTick(t, srv.URL) }

@@ -1,71 +1,52 @@
 # Goal
-OpenEmergence goal 4, "a working village": the village gets resources, jobs, a shared storehouse, buildings and births, and the villagers run all of it themselves. They choose their jobs, propose what to build and carry the materials, with no orders from the player. The player watches the village grow (or fail) and can still make it rain.
+OpenEmergence goal 5, "a village you can play with": the owner opens an admin panel in the browser and changes the running village (its rules, its food, its weather, its people and the brain that drives them), sees what happens, and compares an AI village with the built-in one. It runs as a container on any Docker Swarm.
 
 ## How a person uses it
-- Same commands and flags as goal 3. A new world starts with **20 villagers**, one storehouse next to the field holding 20 food and 10 wood, and no houses.
-- Next to the map, a **village panel** shows the storehouse stock (`food 34 · wood 12 · stone 5 · fish 3`), the population with births and deaths so far, and the open construction sites with their progress.
-- A **villager list** shows every villager as one row: name, job, what it is doing now, and small hunger, energy and health bars. Tapping or clicking a row selects that villager, just like tapping it on the map. On a desktop the list is always visible. On a phone it is a tab under the map, next to the feed.
-- On the map, buildings are drawn with their sprites from the art atlas (`house`, `storehouse`, `fishing_hut`, `farm_plot`) with their name, and a construction site uses the matching `_site` sprite with a progress bar. When a villager talks, its line appears over its head for 3 seconds in the atlas `bubble`.
-- The page already has the art and the empty spots for this goal: `web/art/atlas.json` with `web/art.js` (`art.sprite(name)`, listed in the README Art section) holds every sprite this goal needs (rock, stump, empty bush, field stages, children, resource, bed and job icons), and `web/index.html` has empty `#village-panel` and `#villager-list` containers and the phone tab row (`#tabs`). Fill those; draw everything new with atlas sprites.
-- The feed shows the village's life: `Mira proposes a house by the river — the Kiran family sleeps outside (model)`, `house finished`, `Ana and Oskar have a child: Lio`, `Tomas died: starved`.
+- Same commands and flags as goal 4. `openemergence serve` on your own computer opens the village with the panel available at once.
+- With a password set (`--admin-password-file FILE` or `OPENEMERGENCE_ADMIN_PASSWORD`), anyone with the address can watch, and only somebody who logs in can change anything. Pause, speed, rain and save then need the login too. Started on an address other machines can reach without a password, it serves the watching page only and says so in the log.
+- The **admin panel** (a side panel on a desktop, a tab on a phone) has:
+  - **Rules**: every game number with its name, unit, default and allowed range, changeable while the village runs. Changed ones are marked, and one button puts them back.
+  - **World**: add food, wood, stone or fish to the storehouse; add a villager; feed or wake the selected villager; rain; start a new world with a chosen seed, number of villagers and set of rules.
+  - **Brain**: switch the whole village between the stub and an AI model, or give one selected villager the AI while the others keep the stub. Shows the model, how long answers take, how many failed, and what the selected villager was told and answered.
+  - **Saves**: save under a name, list, load, download.
+- Everything done in the panel appears in the feed (`admin: added 20 food`), so a watcher can tell it from the village's own work.
+- `openemergence rules > rules.json` writes the numbers; `run`, `serve` and the panel's new world take such a file. An unknown name or a value out of range is refused with a clear message.
+- `openemergence compare --llm URL --model NAME --seeds 1-5 --ticks 1440` plays the same worlds with the stub and with the model and prints them side by side: alive, starved, starved while food was in store, houses, births, questions asked and answers failed.
 
 ## Success looks like
-1. **The village sustains itself without a model**: `openemergence run --seed 1 --ticks 4320 --metrics m.json` (stub, 30 game days) ends with nobody starved, at least 3 houses built, and a population of at least 25 (from 20). The metrics report, per game day, the population, births, deaths with their cause, the storehouse stock, the buildings, and how many villagers hold each job.
-2. **Villagers choose their own work**: in the same run, every job is held by someone on some day, and the mix changes with need. On days when the storehouse holds less than 2 days of food, more villagers fish and farm than on days when it holds more than 5.
-3. **Bad proposals can't break it**: tests run `serve` against a fake model that proposes buildings on water, in trees, far from the storehouse, without materials, and on top of each other. Every one is refused with a reason in the feed, and the world keeps running.
-4. **The model's choices are visible**: against a fake model, the panel and feed show each villager's chosen job and the reason for each proposal. The selected villager's panel shows its job, its home (or `sleeps outside`) and its family.
-5. **It stays affordable**: in outcome 1's run, villagers ask for a plan or decision at most 10 times per villager per game day on average, so 50 villagers fit a model server like the one goal 3 targets.
-6. Goal 3's outcomes still hold: routine eating and sleeping, auto speed, autosave and resume, exact replay.
+1. **Play with it**: with `openemergence serve`, a person adds food, changes a rule, adds a villager and starts a new world from the panel, and sees each one happen on the map and in the feed.
+2. **Watchers can't touch it**: with a password set, every request that changes something is refused without the login, also when sent by hand with `curl`, and works after it. Wrong passwords are slowed down.
+3. **AI and stub side by side**: against a fake model, `compare` prints both columns for every seed, and the panel switches the village and a single villager between stub and model while it runs.
+4. **The AI decides for itself**: the model is told its villager's hunger, energy and health, the food it carries, the nearest food it knows of with the distance, the village's stock and how many days it lasts, and what it may do. No rule corrects its choice, except the **safety net**: a switch, on by default, that sends a starving villager to food it can reach. With the net off a villager can starve through its own choices. `compare` says which setting was used.
+5. **It runs in a container**: `docker build` and `docker run` start it as a user other than root, `/healthz` answers, and after the container is replaced the village goes on from its last autosave on the mounted volume.
+6. **It fits a swarm**: `docker stack config -c deploy/stack.yml` accepts the example stack: one replica, a named volume for the saves, the password as a Docker secret, a health check, memory and CPU limits, and labels for a Traefik proxy on an external network. Host name, network, image version and model address are variables with example values.
+7. Goal 4's outcomes still hold.
 
 ## Facts about the target
-OpenEmergence is an original game, so this section is the game's own rules. They borrow the usual conventions of village-building games: gather, store, build from delivered materials, and grow when there is food and housing.
-
-**Resources** (a villager carries up to 10 items of any kind):
-- **Wood**: `chop` a tree next to the villager: 4 ticks of work give 2 wood, and the tree becomes a stump that grows back into a tree after 2 game days.
-- **Stone**: terrain now has 2 to 4 rock outcrops of 6 to 20 rock tiles. `quarry` a rock tile next to the villager: 6 ticks of work give 1 stone. A rock tile holds 10 stone, then becomes grass.
-- **Fish**: `fish` from a grass tile next to water: 6 ticks give 1 fish, or 4 ticks within 5 tiles of a fishing hut. Eating a fish lowers hunger by 30, like a berry or a crop.
-- Berries and crops work as in goal 1.
-
-**Storehouse**: `deposit` puts carried items into an adjacent storehouse, and `take` takes up to 10. A storehouse holds 100 items, and the village's capacity is the sum of its storehouses. A deposit that doesn't fit is refused. Routine eating takes food from the storehouse when a villager is next to it and carries none.
-
-**Buildings**:
-
-| Building | Wood | Stone | Work ticks | Effect |
-|---|---|---|---|---|
-| house | 10 | 4 | 12 | sleeps 4; sleeping in a bed restores 4 energy a tick instead of 3 |
-| storehouse | 15 | 6 | 20 | +100 capacity |
-| fishing hut | 8 | 0 | 10 | faster fishing within 5 tiles |
-| farm plot | 4 | 0 | 6 | 8 more field tiles next to it |
-
-- A building is 2×2 tiles (a farm plot 4×2) on grass, not touching water, trees, rock or another building, with its nearest tile at most 12 tiles from a storehouse.
-- `propose` (a building type and a tile) opens a construction site if those rules hold, and is refused with a reason if not. At most 2 sites are open at once.
-- Builders `deliver` materials from what they carry to the site. When all materials are there, `build` adds 1 work a tick. The building is done when its work is complete.
-- A new house's beds go to villagers who sleep outside, families first. Villagers without a bed sleep outside.
-
-**Jobs**: woodcutter, quarrier, fisher, farmer, builder, hauler (carries goods between storehouse, sites and workers), or none. A villager names its job in its day plan, and the job can change from one day to the next. The model gets the village's state: stock, open sites and what they still need, population, villagers sleeping outside, and how many hold each job. The stub chooses by need, using the rule in outcome 2.
-
-**Families and births**:
-- Two adults whose scores of each other are both 50 or more, who share a house with a free bed while the storehouse holds at least 2 food per villager, have a child. That happens at most once every 3 game days per house.
-- A child has a name and personality from the seed. It eats but doesn't work, and becomes an adult with a job after 4 game days.
-- The population can't pass 60.
-
-**Model requests**: the actions above join goal 3's list. A day plan's steps can use them, and a proposal carries the building type, the tile and a reason.
+OpenEmergence is an original game, so this section is the game's own rules.
+- The **stub** is the built-in brain: free, fast and exactly repeatable. It is the baseline an AI is compared with, and it plays by simple rules.
+- A **model** is any OpenAI-compatible server (`--llm`, a base URL ending in `/v1`), as in goal 3. A key, when the server needs one, comes from `OPENEMERGENCE_LLM_KEY` and never appears in the page, the log, a save or the feed. The model's address is set where the server starts, not in the browser.
+- A rule changed in the panel counts from the next tick.
+- Admin changes are part of the save and the replay: replaying a world with its recorded admin changes gives the same state hash.
+- A world touched by an admin is marked so in its metrics, and `compare` never uses such a world.
 
 ## Conventions
-- Everything new is part of the save, the metrics and the state hash; replay stays exact.
-- The village panel, villager list and speech lines work in both the desktop and the phone layout.
-- The map stays 64×64.
+- The page works behind a proxy that ends HTTPS, and at a host name of its own. The login is a session cookie that scripts can't read and other sites can't use.
+- The panel works in the desktop and the phone layout.
+- One process serves one village: a second replica is not supported, and the stack file says so.
 
 ## Done means
-- CI runs goal 3's checks plus outcomes 1, 2, 3 and 5.
-- A release on tag `v0.4.0`: the linux x86_64 binary on GitHub Releases with the CHANGELOG section as notes.
-- The README explains resources, jobs, the storehouse, buildings with their costs, families and births, and the new panels.
+- CI runs outcomes 2 to 7.
+- A release on tag `v0.5.0`: the linux x86_64 binary on GitHub Releases with the CHANGELOG section as notes, and the release workflow publishes the image `ghcr.io/<owner>/<repository>` with the version as its tag.
+- The README has a chapter on the admin panel, one on `compare`, and one on running it in a swarm: making the secret, setting the variables, deploying, updating, and going back a version.
+- Putting it on a real swarm is done by a person after the release and is not part of this goal.
 
 ## Non-goals
-Trade between villagers, prices and money; roads (the paths and bridges on the map are decoration: walking stays as it is); seasons and winter; aging and dying of old age; fighting; character tiers; new sprite art or animation beyond what web/art/ holds; pinch zoom; god powers other than rain.
+Accounts or roles beyond watcher and admin; several villages in one server; a better food balance (the next goal); setting the model's address or key in the browser; new sprite art.
 
 ## Constraints
 - Go 1.22 or newer, standard library only on the server.
-- Frontend: plain JavaScript and the vendored PixiJS v8, as in goals 2 and 3, with the pixel art in `web/art/` (keep its look; do not replace it with drawn shapes). No Node toolchain, no bundler, no CDN at runtime.
-- Tests never call a real model: they use a fake OpenAI-compatible HTTP server.
+- Frontend: plain JavaScript and the vendored PixiJS v8 with the pixel art in `web/art/`. No Node toolchain, no bundler, no CDN at runtime.
+- Tests never call a real model.
+- No real host names, addresses, passwords or keys in the repository: examples use `example.com`.
 - Never commit build output, binaries, saves or metrics files.

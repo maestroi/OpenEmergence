@@ -150,9 +150,15 @@ type VillagerView struct {
 	Villagers      int
 	BuildKind      string
 	BuildX, BuildY int
-	VillageFood    int
-	VillageWood    int
-	VillageStone   int
+	// VillageStockDays is how many game days the storehouse's food lasts at
+	// the current population (goal-5 M6a, GOAL "AI decides for itself": the
+	// model is told the stock and how many days it lasts) — hunger rises 1 a
+	// tick and one meal relieves EatRelief, so the village eats
+	// Villagers*DayTicks/EatRelief food a day.
+	VillageStockDays int
+	VillageFood      int
+	VillageWood      int
+	VillageStone     int
 	// VillageFish is the storehouse's fish column (M1 economy rework, GOAL
 	// "Fish": a fish eases hunger like a berry — the storehouse's food is
 	// food+fish, and the need bands weigh the food the village holds).
@@ -373,11 +379,16 @@ type World struct {
 	regrowEvery    int         // T1: berries regrow into every bush this often (36 at scale 1)
 	bushCap        int         // T1: berries a bush holds (5 at scale 1)
 	resScale       float64     // T1: the --resource-scale F this world was built with (1 = stock)
+	spawnCount     int         // T1/M2c: the villagers this world was built with — the save's VillagerCount, so a replay rebuilds the spawn population, not the current one (births and admin adds re-derive from the seed)
 	rainUntil      int         // last tick on which it rains; 0 = never/dry
+	rules          *Ruleset    // goal-5 M2a: the game-number registry (GOAL "Rules"); nil → defaults on first use
+	adminTouched   bool        // goal-5 M2c: an admin action touched this world (GOAL "Facts about the target": marked in its metrics, compare never uses such a world)
 	rng            *rand.Rand
 	brain          Brain
+	SafetyNet      *NetPolicy // goal-5 M6b rung 2 (GOAL outcome 4): nil = the net is off; a policy routes a starving model-idle villager to food it can reach and corrects nothing else
 	feed           []Event
 	deaths         []Death        // M5 (GOAL outcome 6): every villager that died, in order
+	starvedInStore int            // goal-5 M5a: starvation deaths while the storehouse held food (compare's column)
 	decisions      []SaveDecision // every decision with its tick (GOAL.md L32)
 	decisionBase   int            // M7: ticks <= this are not in the log (autosave windowing)
 	planLog        []SavePlan     // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
@@ -508,7 +519,7 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 		bushCap = 1
 	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, regrowEvery: regrowEvery, bushCap: bushCap, resScale: resourceScale}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, regrowEvery: regrowEvery, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
@@ -696,6 +707,12 @@ func (w *World) Deaths() []Death {
 	copy(out, w.deaths)
 	return out
 }
+
+// StarvedWhileFoodInStore counts the starvation deaths that struck while the
+// storehouse still held food (goal-5 M5a, GOAL outcome 6 / the compare
+// command's "starved while food was in store" column). A runtime metric: it
+// is not part of the save or the state hash.
+func (w *World) StarvedWhileFoodInStore() int { return w.starvedInStore }
 
 // Recent returns villager i's last decisions, oldest first, capped at 10
 // (GOAL.md L8: the panel shows the last 10 decisions with their reasons).

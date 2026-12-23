@@ -1,9 +1,11 @@
 name: Release
 
-# A person pushes a `v*` tag; this workflow builds the release binaries and
-# publishes them as a GitHub Release whose notes are that version's
-# CHANGELOG.md section. The tag must match the root VERSION manifest, the
-# single source of truth for the version.
+# A person pushes a `v*` tag (a merge is tagged by a person / OpenLoop, never
+# from here — PLAN ruling: the release is proven locally); this workflow builds
+# the release binary, publishes it as a GitHub Release whose notes are that
+# version's CHANGELOG.md section, and publishes the container image to
+# ghcr.io/<owner>/<repository> tagged with the version. The tag must match the
+# root VERSION manifest, the single source of truth for the version.
 on:
   push:
     tags:
@@ -11,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   release:
@@ -20,25 +23,26 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Read the VERSION manifest
+        id: version
+        run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
       - name: Tag must match the VERSION manifest
         run: |
-          version="$(cat VERSION)"
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "tag $GITHUB_REF_NAME does not match VERSION manifest (expected v$version)" >&2
+          if [ "v${{ steps.version.outputs.version }}" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME does not match VERSION manifest (expected v${{ steps.version.outputs.version }})" >&2
             exit 1
           fi
       - name: Build the release binary (linux x86_64)
         run: GOOS=linux GOARCH=amd64 go build -trimpath -o openemergence-linux-x86_64 ./cmd/openemergence
       - name: Extract this version's CHANGELOG section as release notes
         run: |
-          version="$(cat VERSION)"
-          awk -v heading="## $version" '
+          awk -v heading="## ${{ steps.version.outputs.version }}" '
             index($0, heading) == 1 { found = 1; print; next }
             /^## / { if (found) exit }
             found { print }
           ' CHANGELOG.md > release-notes.md
           if [ ! -s release-notes.md ]; then
-            echo "CHANGELOG.md has no '## $version' section" >&2
+            echo "CHANGELOG.md has no '## ${{ steps.version.outputs.version }}' section" >&2
             exit 1
           fi
       - name: Publish the GitHub Release
@@ -47,3 +51,18 @@ jobs:
           files: openemergence-linux-x86_64
           body_path: release-notes.md
           fail_on_unmatched_files: true
+      # The image rides the same VERSION manifest: ghcr.io/<owner>/<repository>
+      # tagged with the version (no `v` — deploy/stack.yml's OE_IMAGE_TAG
+      # example is the bare version, e.g. 0.5.0).
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push the image (ghcr.io, tagged with the version)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/${{ github.repository }}:${{ steps.version.outputs.version }}

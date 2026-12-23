@@ -42,6 +42,13 @@
   runs ASSERTIONS.sh with `sh`, kills BIN with SIGTERM (Ctrl+C proxy), waits for the
   port to close, and exits 0 only when the assertions exit 0 (usage errors exit 2).
   Example: `tools/oe-probe ./openemergence serve --seed 1 --port 8940 -- my-check.sh`
+- `tools/oe-g5m6b2-sweep.sh SRCDIR BINARY PORT_BASE "OE_NET_A=1 ..." ...` — sweeps the
+  safety net's free numbers (NetPolicy knobs) on the M6b rung-2 item's world (seed 1,
+  1440 ticks, g5m6 always-idle fixture), configs in parallel on half the cores, one
+  `survivors=N starved=M` line per config. The knobs ride env on a SCRATCH copy whose
+  `DefaultNetPolicy` was patched to read them (the product keeps fixed defaults); build
+  the copy's binary once, then e.g. `sh tools/oe-g5m6b2-sweep.sh /tmp/.../oe-net-sweep
+  /tmp/.../oe-net-sweep-bin 9400 "OE_NET_PREV_H=40 OE_NET_PREV_D=8" ...`.
   where `my-check.sh` may `curl -sf "$OE_PROBE_URL/api/state"` and read `"$OE_PROBE_LOG"`.
 - `tools/oe-metrics METRICS.json` — prints the per-day ledger of a `run --metrics`
   document (the M1e probes' hand-decode): per day population, storehouse stock

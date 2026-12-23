@@ -21,7 +21,7 @@ func TestAutosaveWindow(t *testing.T) {
 	w := sim.NewWorld(1)
 	w.SetBrain(llm.NewStub(1))
 	mu := &sync.Mutex{}
-	a := newAutosaver(mu, w, dir)
+	a := newAutosaver(mu, newWorldBox(w), dir)
 	stepTo := func(target int) {
 		for w.CurrentTick() < target {
 			mu.Lock()

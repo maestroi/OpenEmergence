@@ -1,17 +1,21 @@
 name: CI
 
-# Runs the repo's own gate on every push and pull request, with a warmed Go
-# build cache. GOAL.md "Done means": CI runs everything goal 1's CI did
-# (verify.sh = gofmt/vet/build/test, which covers the whole test suite
-# including the httptest fake-server tests), plus the terrain check for
-# seeds 1-20 and the slow fake model test of outcome 5 — the two steps
+# Runs the repo's own gate on every pull request and on push to the default
+# branch only, with a warmed Go build cache. A bare `push:` next to
+# `pull_request:` tests every update of the branch twice — the same commits
+# run through both triggers — and doubles the CI bill, so the push trigger is
+# narrowed to `branches: [main]`. GOAL.md "Done means": CI runs everything
+# goal 1's CI did (verify.sh = gofmt/vet/build/test, which covers the whole
+# test suite including the httptest fake-server tests), plus the terrain check
+# for seeds 1-20 and the slow fake model test of outcome 5 — the two steps
 # below carry those explicitly. The milestone yardstick scripts run on the
 # dev box through the done gate; the delivery-plumbing gate entry forbids
 # yardstick-script paths in this file, so CI invokes the two GOAL-named tests
 # directly instead (NOTES.md, 2026-12-19). CI holds only steps that pass on
-# this tree today.
+# this tree today (every step's command run locally, 2026-12-23).
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -56,6 +60,25 @@ jobs:
         run: |
           go test ./internal/sim -run 'TestCarelessModelGatherEmptyTargetWalksToBush|TestCarelessGatherCompletesOnArrival|TestStubGatherEmptyTargetStillRefused' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^3$'
           go test ./cmd/openemergence -run TestDeathsListedInStateAndFeed -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" + outcome 2 (goal-5 M4a): watchers can't touch it —
+      # with a password every mutating request is refused 401 without the
+      # login, a wrong password is refused, the right one sets an HttpOnly
+      # SameSite session cookie and the request works with it; without a
+      # password the server stays fully usable. Literal names; the count
+      # guard fails a rename or a miss too.
+      - name: Login and session gate (outcome 2)
+        run: go test ./cmd/openemergence -run 'TestG5M4aLoginGate$|TestG5M4aNoPasswordUnchanged$|TestG5M4AdminReadsNeedLogin$|TestG5M4WatchOnlyGetOpen$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^4$'
+      # GOAL "Done means" + outcome 2 (goal-5 M4b): wrong passwords are
+      # slowed — after three from one address the login answers 429 — and a
+      # serve bound to a non-loopback address without a password is
+      # watch-only (mutating requests 403) while the loopback default stays
+      # fully usable; the bind default also comes from OPENEMERGENCE_ADDR
+      # (--addr wins) so the Dockerfile keeps CMD ["serve"] (the M8 yardstick
+      # pins it) while ENV OPENEMERGENCE_ADDR=0.0.0.0 stays reachable. Literal
+      # names;
+      # the count guard fails a rename too.
+      - name: Watch-only and 429 gate (outcome 2)
+        run: go test ./cmd/openemergence -run 'TestG5M4bWrongPasswordsSlowed$|TestG5M4bWatchOnlyNonLoopback$|TestG5M4bLoopbackDefaultUsable$|TestG5M4bIsLoopbackAddr$|TestG5M4bAddrEnvDefault$|TestG5M4bAddrFlagOverridesEnv$|TestG5M4bDockerfileCmdServeEnv$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^7$'
       # GOAL "Done means" + outcome 7 (M6a rung 1): with the stub, --day auto
       # runs at --day-min and the panel carries the pace (the auto choice
       # beside 1×/4×/16×). Literal name; the count guard fails a rename too.
@@ -101,11 +124,27 @@ jobs:
       # count guard fails a rename too.
       - name: Slots-used gates (outcome 3)
         run: go test ./cmd/openemergence -run 'TestSlotsLine$|TestNoPropsSlots$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$'
+      # GOAL "Done means" + outcome 3: compare plays the same worlds with the
+      # stub and the model side by side and prints both columns per seed.
+      # Literal names; the count guard fails a rename too.
+      - name: Compare gate (outcome 3)
+        run: go test ./cmd/openemergence -run 'TestG5M5aCompare' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^3$'
       # GOAL "Done means" + outcome 4: token limits and thinking are sent —
       # every request carries max_tokens and chat_template_kwargs
       # {"enable_thinking": false} unless --llm-think on. Literal name.
       - name: Request-fields gate (outcome 4)
         run: go test ./internal/llm -run TestRequestFields -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" + outcome 4 (goal-5 M6b rung 1): the safety net is
+      # a switch — `run --safety-net off` runs and a bad value is refused.
+      # Literal names; the count guard fails a rename too.
+      - name: Safety-net off-able gate (outcome 4)
+        run: go test ./cmd/openemergence -run 'TestG5M6b1RunAcceptsSafetyNetOff$|TestG5M6b1RunRefusesBadSafetyNet$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$'
+      # GOAL "Done means" + outcome 4 (goal-5 M6b rung 2): the net rescues —
+      # a starving model-idle villager is sent to food it can reach, and a
+      # well-fed choice is left alone (the boundary GOAL outcome 4 pins).
+      # Literal names; the count guard fails a rename too.
+      - name: Safety-net rescues gate (outcome 4)
+        run: go test ./internal/sim -run 'TestG5M6b2NetSendsAStarvingVillagerToReachableFood$|TestG5M6b2NetLeavesAWellFedChoiceAlone$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$'
       # GOAL "Done means" + outcome 5: the model panel is honest — requests
       # open/waiting, average reply time and the last day's model/routine/
       # fallback shares. Literal name.
@@ -120,3 +159,17 @@ jobs:
           go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
           go test ./cmd/openemergence -run TestAutosaveWindow -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
           go test ./internal/sim -run TestSaveCarriesActivePlan -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" + outcome 5 (goal-5 M7a): the container runs
+      # headless-proof — /healthz answers 200 ok and the Dockerfile carries a
+      # non-root USER (no daemon here; the build leg is the Dockerfile's own
+      # CGO_ENABLED=0 go build, pinned by TestG5M4bDockerfileCmdServeEnv).
+      # Literal names; the count guard fails a rename too.
+      - name: Container headless-proof gate (outcome 5)
+        run: go test ./cmd/openemergence -run 'TestG5M7aHealthzAnswersOK$|TestG5M7aDockerfileCarriesNonRootUser$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$'
+      # GOAL "Done means" (CI runs outcomes 2 to 7) + outcome 7 (goal-5 M7):
+      # the example swarm stack validates with the daemon-less
+      # `docker stack config` — 1 replica, named volume, password secret,
+      # healthcheck, mem/CPU limits, Traefik labels on an external network,
+      # example.com variables and the single-village note live in the file.
+      - name: Swarm stack validates (outcome 7)
+        run: docker stack config -c deploy/stack.yml > /dev/null

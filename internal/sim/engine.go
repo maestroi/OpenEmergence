@@ -105,10 +105,10 @@ func (w *World) Tick() []Event {
 			if v.Energy < 100 {
 				// GOAL goal-4 "Buildings": a bed restores 4 energy a tick
 				// instead of 3 — the villager's own house bed when it has one.
-				rec := OutsideEnergyPerTick
+				rec := w.Rule("outside_energy_per_tick")
 				if v.Home >= 0 && v.Home < len(w.buildings) {
 					if hb := w.buildings[v.Home]; hb.Kind == "house" && hb.Done {
-						rec = BedEnergyPerTick
+						rec = w.Rule("bed_energy_per_tick")
 					}
 				}
 				v.Energy += rec
@@ -129,6 +129,13 @@ func (w *World) Tick() []Event {
 			v.Dead = true
 			v.Action = "grave"
 			v.path = nil
+			// goal-5 M5a (GOAL outcome 6, compare's column): a starvation
+			// death while the storehouse still held food is counted — before
+			// the dead villager's carry goes back, so the carry is not the
+			// village's store.
+			if v.Hunger > HealthHungerAt && w.village.Food+w.village.Fish > 0 {
+				w.starvedInStore++
+			}
 			// Goal-4 M1c (GOAL "Buildings"/"Storehouse"): a villager's carried
 			// materials go back to the village storehouse when they die — the
 			// shared stock does not lose what a carrier was hauling, so a site
@@ -213,6 +220,14 @@ func (w *World) Tick() []Event {
 				de := Event{Tick: w.tick, Villager: v.Name, Action: "gather", Reason: "the model's gather, on arrival", Source: "model"}
 				w.pushFeed(de)
 				events = append(events, de)
+			} else if v.gatherIntent && w.SafetyNet != nil && w.modelBacked() && v.Hunger >= w.SafetyNet.StarveH {
+				// goal-5 M6b rung 2 (GOAL outcome 4): the net's gather walk
+				// ended on a stripped bush — the villager stands down and
+				// the next ask re-routes it through the net's full errand
+				// order (a farmer back to the field, a forager to the next
+				// reachable food) instead of looping stripped bushes.
+				v.gatherIntent = false
+				v.Action = "idle"
 			}
 			// The walk ended: a held plan goes back to its current step (an
 			// arrival is not an ask event — GOAL "When the model is asked").
@@ -398,7 +413,7 @@ func (w *World) Tick() []Event {
 			} else {
 				w.village.Fish--
 			}
-			v.Hunger -= EatRelief
+			v.Hunger -= w.Rule("eat_relief")
 			if v.Hunger < 0 {
 				v.Hunger = 0
 			}
@@ -418,7 +433,7 @@ func (w *World) Tick() []Event {
 			v.Sleeping = false
 			v.Action = "idle"
 		}
-		if !v.Sleeping && len(v.path) == 0 && (night || v.Energy < EnergyRoutineAt) {
+		if !v.Sleeping && len(v.path) == 0 && (night || v.Energy < w.Rule("energy_routine_at")) {
 			events = append(events, w.routineAction(i, Decision{Action: "sleep", Reason: "night or energy below 15"})...)
 		}
 		// M1e (GOAL counts work in ticks): a villager mid-way through multi-tick
@@ -453,6 +468,14 @@ func (w *World) Tick() []Event {
 	// M1b-2 (GOAL "When the model is asked"): a need earns a decision — hunger
 	// above 90, or health below 30 with no food carried. The ask rules gate it
 	// (never twice within 6 ticks); the routine covers everything else.
+	// goal-5 M6b rung 2: on a model-backed net world the need line widens to
+	// the net's starving line — the rescue asks the starving every 6 ticks
+	// from hunger 70, not at 90 (a corrected idle walk must not wait 20+
+	// ticks for the next ask). Stub worlds and replays keep the need's line.
+	needLine := NeedHungerAt
+	if w.SafetyNet != nil && w.modelBacked() {
+		needLine = w.SafetyNet.StarveH
+	}
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		if v.Dead || v.Sleeping || asks[i] > 0 || len(v.path) > 0 {
@@ -461,7 +484,7 @@ func (w *World) Tick() []Event {
 		if !w.askReady(i) {
 			continue
 		}
-		if v.Hunger > NeedHungerAt || (v.Health < NeedHealthAt && v.Carry <= 0) {
+		if v.Hunger > needLine || (v.Health < NeedHealthAt && v.Carry <= 0) {
 			events = append(events, w.askMany(i, &asks, true)...)
 		}
 	}
@@ -756,6 +779,15 @@ func (w *World) pushFeed(ev Event) {
 // reply) go through here, so a decision is recorded exactly the same way
 // wherever it came from.
 func (w *World) applyDecision(i int, d Decision, class string) ([]Event, bool) {
+	// goal-5 M6b rung 2 (GOAL outcome 4): the safety net is the one choice
+	// the rules may correct — a model-sourced idle for a villager that needs
+	// food is routed to food it can reach; every other decision stands. A
+	// recorded brain (a replay) keeps its recorded decisions (M6 parity).
+	if w.SafetyNet != nil && class == "decision" && d.Source == "model" && d.Action == "idle" && !w.brainIsRecorded() {
+		if c, ok := w.netCorrect(i, d); ok {
+			d = c
+		}
+	}
 	v := &w.villagers[i]
 	w.finishKind = "" // only this action's completion is reported below
 	// Goal-4 M1d-pre (GOAL "Jobs"): a decision that names a job routes it onto
@@ -857,7 +889,7 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "idle"
 			return false
 		}
-		v.Hunger -= EatRelief
+		v.Hunger -= w.Rule("eat_relief")
 		if v.Hunger < 0 {
 			v.Hunger = 0
 		}
@@ -894,7 +926,7 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		w.bushes[bi].Berries--
 		v.gatherIntent = false
-		if v.carryTotal() < CarryCap {
+		if v.carryTotal() < w.Rule("carry_cap") {
 			v.Carry++
 		}
 		v.Action = "gather"
@@ -931,7 +963,7 @@ func (w *World) execute(i int, d Decision) bool {
 			return false
 		}
 		ai := w.adjacentVillager(i)
-		if ai < 0 || w.villagers[ai].carryTotal() >= CarryCap {
+		if ai < 0 || w.villagers[ai].carryTotal() >= w.Rule("carry_cap") {
 			v.Action = "idle"
 			return false
 		}
@@ -954,13 +986,13 @@ func (w *World) execute(i int, d Decision) bool {
 		return true
 	case "harvest":
 		fi := w.fieldAt(v.X, v.Y)
-		if fi < 0 || !w.field[fi].Ripe() || v.carryTotal() >= CarryCap {
+		if fi < 0 || !w.field[fi].Ripe() || v.carryTotal() >= w.Rule("carry_cap") {
 			v.Action = "idle" // not ripe, not on the field, or hands full
 			return false
 		}
 		add := HarvestFood
-		if v.carryTotal()+add > CarryCap {
-			add = CarryCap - v.carryTotal()
+		if v.carryTotal()+add > w.Rule("carry_cap") {
+			add = w.Rule("carry_cap") - v.carryTotal()
 		}
 		v.Carry += add
 		w.field[fi].Planted = false // the tile is bare again
@@ -972,7 +1004,7 @@ func (w *World) execute(i int, d Decision) bool {
 		// GOAL goal-4 "Wood": 4 ticks of work on one adjacent tree give 2
 		// wood and leave a stump that grows back after 2 game days.
 		ti := w.adjacentTree(v.Y*MapSize + v.X)
-		if ti < 0 || v.carryTotal()+ChopWood > CarryCap {
+		if ti < 0 || v.carryTotal()+w.Rule("chop_wood") > w.Rule("carry_cap") {
 			v.Action = "idle" // no tree next to it, or the wood would overflow
 			return false
 		}
@@ -980,10 +1012,10 @@ func (w *World) execute(i int, d Decision) bool {
 		v.Action = "chop"
 		v.Sleeping = false
 		v.workKind, v.workTile = "chop", ti // M1e: the work continues tick by tick at the tree
-		if w.treeWork[ti] >= ChopWork {
+		if w.treeWork[ti] >= w.Rule("chop_work") {
 			delete(w.treeWork, ti)
-			v.CarryWood += ChopWood
-			w.stumpAt[ti] = w.tick + StumpRegrowDays*DayTicks
+			v.CarryWood += w.Rule("chop_wood")
+			w.stumpAt[ti] = w.tick + w.Rule("stump_regrow_days")*DayTicks
 			v.workKind, v.workTile = "", -1
 		}
 		return true
@@ -991,7 +1023,7 @@ func (w *World) execute(i int, d Decision) bool {
 		// GOAL goal-4 "Stone": 6 ticks of work on one adjacent rock tile
 		// give 1 stone; the tile holds 10 stone, then becomes grass.
 		ri := w.adjacentRock(v.Y*MapSize + v.X)
-		if ri < 0 || v.carryTotal()+1 > CarryCap {
+		if ri < 0 || v.carryTotal()+1 > w.Rule("carry_cap") {
 			v.Action = "idle"
 			return false
 		}
@@ -999,7 +1031,7 @@ func (w *World) execute(i int, d Decision) bool {
 		v.Action = "quarry"
 		v.Sleeping = false
 		v.workKind, v.workTile = "quarry", ri // M1e: the work continues tick by tick at the rock tile
-		if w.rockWork[ri] >= QuarryWork {
+		if w.rockWork[ri] >= w.Rule("quarry_work") {
 			delete(w.rockWork, ri)
 			v.CarryStone++
 			w.rockAt[ri]--
@@ -1012,13 +1044,13 @@ func (w *World) execute(i int, d Decision) bool {
 	case "fish":
 		// GOAL goal-4 "Fish": from a tile next to water, 6 ticks give 1
 		// fish — 4 within 5 tiles of a fishing hut (M1c builds them).
-		if !w.nextToWater(v.Y*MapSize+v.X) || v.carryTotal()+1 > CarryCap {
+		if !w.nextToWater(v.Y*MapSize+v.X) || v.carryTotal()+1 > w.Rule("carry_cap") {
 			v.Action = "idle"
 			return false
 		}
-		need := FishWork
+		need := w.Rule("fish_work")
 		if w.nearFishingHut(v.Y*MapSize + v.X) {
-			need = FishWorkHut
+			need = w.Rule("fish_work_hut")
 		}
 		v.fishWork++
 		v.Action = "fish"
@@ -1054,7 +1086,7 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "idle"
 			return false
 		}
-		n := CarryCap - v.carryTotal()
+		n := w.Rule("carry_cap") - v.carryTotal()
 		if n <= 0 {
 			v.Action = "idle"
 			return false
@@ -1217,6 +1249,21 @@ func (w *World) execute(i int, d Decision) bool {
 		v.Sleeping = false
 		return false
 	}
+}
+
+// stockDays is goal-5 M6a (GOAL "AI decides for itself"): how many game days
+// the storehouse's food lasts at the current population. Hunger rises 1 a
+// tick and one meal relieves EatRelief hunger, so the village eats
+// Villagers*DayTicks/EatRelief food a day.
+func stockDays(w *World, villagers int) int {
+	if villagers <= 0 {
+		return 0
+	}
+	relief := w.Rule("eat_relief")
+	if relief <= 0 {
+		return 0
+	}
+	return w.village.Food * relief / (villagers * DayTicks)
 }
 
 func (w *World) view(i int) VillagerView {
@@ -1468,6 +1515,7 @@ func (w *World) view(i int) VillagerView {
 		SleepingOutside:   sleepingOutside,
 		Villagers:         villagers,
 		Jobs:              jobs,
+		VillageStockDays:  stockDays(w, villagers),
 		BuildKind:         buildKind,
 		BuildX:            buildX,
 		BuildY:            buildY,
@@ -1642,7 +1690,7 @@ func (w *World) villageCapacity() int {
 			n++
 		}
 	}
-	return n * StorehouseCap
+	return n * w.Rule("storehouse_cap")
 }
 
 func (w *World) villageFree() int {

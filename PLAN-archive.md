@@ -1,287 +1,77 @@
 # Plan archive (finished increments moved out of PLAN.md)
 
-## The ladder
+## Ladder
 
-- [x] [devops] Delivery plumbing for goal 4 — CI on push + pull_request keeps running `./verify.sh`
-  (gofmt/vet/build/test) plus goal 3's yardsticks and will carry goal 4's outcome gates in M8;
-  release.yml publishes the linux x86_64 binary on a `v*` tag matching `VERSION` with that version's
-  CHANGELOG section as notes — proved locally, never by a tag push (Rulings): both workflows parse,
-  a `GOOS=linux` build prints the manifest version, and a fresh clone builds and prints it;
-  `VERSION` stays the manifest of record (0.3.0 until M8 bumps it to 0.4.0) (check: python3 -c
-  "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" .github/workflows/ci.yml
-  .github/workflows/release.yml && v=$(cat VERSION) && GOOS=linux GOARCH=amd64 go build -trimpath
-  -o /tmp/opencode/oe-g4-rel ./cmd/openemergence && /tmp/opencode/oe-g4-rel --version | grep -qxF
-  "$v" && rm -f /tmp/opencode/oe-g4-rel && rm -rf /tmp/opencode/oe-g4-clone && git clone -q .
-  /tmp/opencode/oe-g4-clone && go build -C /tmp/opencode/oe-g4-clone -o oe
-  ./cmd/openemergence && /tmp/opencode/oe-g4-clone/oe --version | grep -qxF "$v" && grep -q tags:
-  .github/workflows/release.yml && grep -q action-gh-release
-  .github/workflows/release.yml && grep -q pull_request .github/workflows/ci.yml && grep -q
-  verify.sh .github/workflows/ci.yml)
-- [x] [fix] Rework the page-assertion surface against the merged atlas palette as one whole: the
-  committed-file gate in `checks/M7.sh` (the `\.png$` scan over `git ls-files`, line 55) now
-  contradicts the GOAL-mandated atlas `web/art/*.png` + `web/art/atlas.json` that PR #5 merged and
-  `web/app.js` loads at runtime, so the gate is aligned with the product — the atlas stays tracked
-  source art while stray binaries, saves and metrics files stay forbidden — with that ruling
-  recorded in the Rulings above, and the census/page asserts re-recorded against the merged palette
-  in the same increment: the python census blocks of `checks/M1.sh` and `checks/M3.sh`, the color
-  asserts of `checks/M2.sh`, `checks/G3M4.sh`, `checks/G3M6.sh`, `checks/G3M8.sh` where they
-  shifted, and the page tests `TestM3PanelHeadless` (`cmd/openemergence/m3_test.go`) and
-  `cmd/openemergence/m3b_map_test.go` against `web/app.js`; gate change, census re-record and test
-  updates land together so the whole yardstick surface is green at HEAD with the atlas committed
-  (check: ./verify.sh && for c in M1 M2 M3 M4 M5 M6 M7 M8 G3M1 G3M2 G3M3 G3M4 G3M5 G3M6 G3M7
-  G3M8; do sh checks/$c.sh || exit 1; done)
+- [x] [code] The fake model the goal-5 checks talk to: checks/g5fake.py — an OpenAI-compatible stdlib HTTP server serving the fixture named on its command line (checks/fixtures/g5m5.json, a working brain cycling gather/eat/sleep/talk/idle, and checks/fixtures/g5m6.json, the always-idle safety-net-off steer), answering POST /v1/chat/completions, serving a body at / for readiness polling, and with --capture FILE writing the last request body; both fixtures created with it; the fixtures are test data, never goldens (check: `python3 -m py_compile checks/g5fake.py && test -s checks/fixtures/g5m5.json && test -s checks/fixtures/g5m6.json && ( python3 checks/g5fake.py 8989 checks/fixtures/g5m5.json --capture /tmp/opencode/g5m5-cap.json >/tmp/opencode/g5m5-fake.log 2>&1 & echo $! >/tmp/opencode/g5m5-fake.pid ); i=0; until curl -sf http://localhost:8989/ >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/g5m5-fake.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; curl -sf -X POST http://localhost:8989/v1/chat/completions -H 'Content-Type: application/json' -d '{"model":"fake","messages":[{"role":"user","content":"probe"}]}' >/tmp/opencode/g5m5-resp.json; rc=$?; kill "$(cat /tmp/opencode/g5m5-fake.pid)" 2>/dev/null; test "$rc" -eq 0 && jq -e '.choices[0].message.content' /tmp/opencode/g5m5-resp.json >/dev/null && test -s /tmp/opencode/g5m5-cap.json && grep -qi probe /tmp/opencode/g5m5-cap.json`)
+- [x] [checks] Goal-5 yardsticks: one per ACCEPTANCE milestone — checks/G5M1.sh … G5M8.sh, each exits 0 exactly when its milestone's acceptance check passes and is red until the milestone closes, headless per the conventions above with checks/g5fake.py the only model any of them talks to, recorded byte-identically in CHECKS.md; tests nothing of PLAN.md or the loop's own files — the re-verify item (2026-12-23) re-recorded this check without the point-in-time red control `! sh checks/G5M1.sh` (true only while M1 was open; M1 closed green, so the `!` leg fails and the DONE gate would fail on it), the red→green ratchet living in the yardsticks themselves (check: `for i in 1 2 3 4 5 6 7 8; do test -s "checks/G5M$i.sh" && sh -n "checks/G5M$i.sh" || exit 1; done && grep -q 'checks/G5M1.sh' CHECKS.md && grep -q 'checks/G5M8.sh' CHECKS.md`)
 
-## The ladder
+## Ladder
 
-- [x] [checks] The yardstick before the work: write `checks/G4M1.sh`…`checks/G4M8.sh`, one small
-  script per goal-4 ACCEPTANCE milestone, each encoding that milestone's acceptance headlessly
-  (fake OpenAI-compatible servers — never a real model; `tools/oe-probe` and `tools/oe-mapshot` for
-  page jobs; no human action; artifacts under `/tmp/opencode`; reports to
-  `$(git rev-parse --git-dir)/openloop-evidence/G4M<m>.txt`); all 8 are red on the current tree
-  (goal 4's features do not exist yet) — record the seen failures in NOTES.md; document them in
-  CHECKS.md beside goal 3's yardsticks, which stay green (GOAL outcome 6); goal 3's checks and
-  ci.yml's gates are untouched; nothing tests PLAN.md or the loop's own files (check: for i in 1 2
-  3 4 5 6 7 8; do test -f checks/G4M$i.sh && sh -n checks/G4M$i.sh || exit 1; done)
+- [x] M1 Walking skeleton — the panel appears beside the village: serve opens the page and the admin panel shows (side panel on desktop, tab on phone): aside id="admin" with sections admin-rules, admin-world, admin-brain, admin-saves, wired end to end through every module (cmd serve → sim world → stub brain → embedded web → browser), and goal 4's map still draws and runs (check: `sh checks/G5M1.sh`)
 
-## The ladder
+## Ladder
 
-- [x] M1a-i Walking skeleton, sim leg — the stock world starts with 20 villagers and one
-  storehouse beside the field holding 20 food + 10 wood, no houses (`NewWorld` setup via
-  `placeStorehouse` in `internal/sim/village.go`), pinned by `TestVillageWorld` in
-  `internal/sim/village_test.go` (check: go test ./internal/sim -run TestVillageWorld -count=1)
+- [x] M2a Rules section on the live village: the registry lists every game number with name, unit, default and allowed range, editable while the village runs; a changed rule is marked and one reset button puts it back (check: `go build -o /tmp/opencode/oe-g5m2a ./cmd/openemergence && ( /tmp/opencode/oe-g5m2a serve --seed 1 --port 8964 >/tmp/opencode/oe-g5m2a.log 2>&1 & echo $! >/tmp/opencode/oe-g5m2a.pid ); i=0; until curl -sf http://localhost:8964/api/state >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m2a.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; r=$(curl -sf http://localhost:8964/api/admin/rules | jq -c '.rules|[.[]|select(.max>.min)][0]'); n=$(curl -sf http://localhost:8964/api/admin/rules | jq '.rules|length'); m=$(printf '%s' "$r" | jq -r '.name'); v=$(printf '%s' "$r" | jq 'if .min != .default then .min else .max end'); curl -sf -X POST http://localhost:8964/api/admin/rules -d "{\"name\":\"$m\",\"value\":$v}" >/dev/null && c=$(curl -sf http://localhost:8964/api/admin/rules | jq -r --arg n "$m" '.rules[]|select(.name==$n)|.changed') && curl -sf -X POST http://localhost:8964/api/admin/rules/reset >/dev/null && d=$(printf '%s' "$r" | jq -r '.default') && w=$(curl -sf http://localhost:8964/api/admin/rules | jq -r --arg n "$m" '.rules[]|select(.name==$n)|.value'); rc=$?; kill "$(cat /tmp/opencode/oe-g5m2a.pid)" 2>/dev/null; [ "$n" -ge 10 ] && [ "$c" = "true" ] && [ "$w" = "$d" ] && [ "$rc" -eq 0 ]`)
+- [x] [checks] Goal-5 yardstick record, whole: the closed `[checks]` yardstick-scaffold item, the CHECKS.md goal-5 paragraph and the eight `checks/G5M*.sh` scripts are one point-in-time-neutral record — PLAN.md carries the re-recorded narrow check (existence + parse + CHECKS.md recording) on the closed item, CHECKS.md records all eight with their `sh checks/G5M<i>.sh` invocations, no live check or gate bullet bakes in a `!` red control (historical mentions only), and the red→green ratchet lives only in the yardsticks themselves (each red until its milestone closes, green at close); the two 2026-12-23 QA reopens are ruled stale against the recorded re-record (NOTES.md last finding: re-record done with evidence — new check rc 0, old `!` form rc 1, negative control rc 1, verify rc 0), so this item proves the record rather than re-editing it (check: `for i in 1 2 3 4 5 6 7 8; do test -s "checks/G5M$i.sh" && sh -n "checks/G5M$i.sh" || exit 1; done && grep -q 'grep -q .checks/G5M8.sh. CHECKS.md' PLAN.md && for i in 1 2 3 4 5 6 7 8; do grep -q "sh checks/G5M$i.sh" CHECKS.md || exit 1; done`)
+- [x] M2b World section acts on the live village: add food/wood/stone/fish to the storehouse, add a villager, feed the selected villager, rain — stock rises, the villager count rises, rain shows, and every action logs an admin: feed line (check: `go build -o /tmp/opencode/oe-g5m2b ./cmd/openemergence && ( /tmp/opencode/oe-g5m2b serve --seed 1 --port 8965 >/tmp/opencode/oe-g5m2b.log 2>&1 & echo $! >/tmp/opencode/oe-g5m2b.pid ); i=0; until curl -sf http://localhost:8965/api/state >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m2b.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; f0=$(curl -sf http://localhost:8965/api/state | jq '.village.food'); n0=$(curl -sf http://localhost:8965/api/state | jq '.villagers|length'); curl -sf -X POST http://localhost:8965/api/admin/storehouse -d '{"kind":"food","amount":20}' >/dev/null && curl -sf -X POST http://localhost:8965/api/admin/villager -d '{"action":"add"}' >/dev/null && curl -sf -X POST http://localhost:8965/api/admin/villager -d '{"action":"feed","id":0}' >/dev/null && curl -sf -X POST http://localhost:8965/api/admin/rain >/dev/null; sleep 0.5; f1=$(curl -sf http://localhost:8965/api/state | jq '.village.food'); n1=$(curl -sf http://localhost:8965/api/state | jq '.villagers|length'); ad=$(curl -sf http://localhost:8965/api/state | jq '[.feed[]|select(startswith("admin:"))]|length'); r=$(curl -sf http://localhost:8965/api/state | jq '.rain'); rc=$?; kill "$(cat /tmp/opencode/oe-g5m2b.pid)" 2>/dev/null; [ "$f1" -ge "$((f0+20))" ] && [ "$n1" -gt "$n0" ] && [ "$ad" -ge 3 ] && [ "$r" = "true" ] && [ "$rc" -eq 0 ]`)
 
-## The ladder
+## Ladder
 
-- [x] M1a-ii Walking skeleton, headless-run leg — `run --seed 1 --ticks 144 --metrics` exits 0
-  with a `survivors:` line and a day-0 row of population 20, so a user can see the village world
-  run end to end (check: go build -o /tmp/opencode/oe-g4 ./cmd/openemergence &&
-  /tmp/opencode/oe-g4 run --seed 1 --ticks 144 --metrics /tmp/opencode/g4-m1a.json | grep -q
-  "^survivors:" && jq -e '.days[0].population == 20' /tmp/opencode/g4-m1a.json >/dev/null)
-- [x] M1a-iii Walking skeleton, served leg — `serve --seed 1` serves the page whose `/api/state`
-  carries the `village` block (food 20 / wood 10) and 20 villagers, so the village panel (M3) has
-  its data; the jq filter is the parenthesised assertion CHECKS.md records as intended (the old
-  unparenthesised one errors on any product) (check: go build -o /tmp/opencode/oe-g4
-  ./cmd/openemergence && printf '%s\n' 'curl -s -X POST "$OE_PROBE_URL/api/pause" >/dev/null;
-  curl -s "$OE_PROBE_URL/api/state" | jq -e "(.villagers | length == 20) and (.village.food == 20
-  and .village.wood == 10)"' > /tmp/opencode/g4-m1a-assert.sh && tools/oe-probe /tmp/opencode/oe-g4
-  serve --seed 1 --port 8961 -- /tmp/opencode/g4-m1a-assert.sh)
-- [x] M1b Resources and the storehouse: `chop` (4 ticks → 2 wood, tree → stump regrowing after 2
-  game days), `quarry` (6 ticks → 1 stone, rock tile 10 stone → grass), `fish` (6 ticks → 1 fish;
-  4 within 5 tiles of a fishing hut), `deposit`/`take` with the 100-per-storehouse village capacity
-  and a refused over-full deposit, carry cap 10, routine eating taking food from a storehouse when
-  next to it and carrying none — every number pinned by `TestVillageResources`, and a stub run's
-  feed and day rows show the new actions and the stock moving (check: go build -o
-  /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks 1440
-  --metrics /tmp/opencode/g4-m1b.json > /tmp/opencode/g4-m1b.log 2>&1 && grep -qE ":
-  (chop|quarry|fish|deposit)" /tmp/opencode/g4-m1b.log && jq -e '[.days[].actions] | (map(.fish//0)
-  | add) > 0 and (map(.deposit//0) | add) > 0' /tmp/opencode/g4-m1b.json >/dev/null && go test
-  ./internal/sim -run TestVillageResources -count=1 -v | grep -q '^--- PASS')
+- [x] M2c New world and Saves: start a new world with a chosen seed, villager count and rules set (a rule override shows in the rules list); save under a name, list, download and load; admin changes ride the save and replay (replaying a world with its recorded admin changes gives the same state hash) and a world touched by an admin is marked in its metrics (check: `go build -o /tmp/opencode/oe-g5m2c ./cmd/openemergence && ( /tmp/opencode/oe-g5m2c serve --seed 1 --port 8966 >/tmp/opencode/oe-g5m2c.log 2>&1 & echo $! >/tmp/opencode/oe-g5m2c.pid ); i=0; until curl -sf http://localhost:8966/api/state >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m2c.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; curl -sf -X POST http://localhost:8966/api/admin/world -d '{"seed":7,"villagers":5}' >/dev/null && s=$(curl -sf http://localhost:8966/api/state | jq '.seed') && v=$(curl -sf http://localhost:8966/api/state | jq '.villagers|length') && curl -sf -X POST http://localhost:8966/api/admin/storehouse -d '{"kind":"food","amount":5}' >/dev/null && curl -sf -X POST http://localhost:8966/api/admin/saves -d '{"name":"t1"}' >/dev/null && l=$(curl -sf http://localhost:8966/api/admin/saves | jq '[.[]|select(.name=="t1")]|length') && dl=$(curl -sf 'http://localhost:8966/api/admin/saves/download?name=t1' | jq '.seed') && code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8966/api/admin/saves/load -d '{"name":"t1"}'); rc=$?; kill "$(cat /tmp/opencode/oe-g5m2c.pid)" 2>/dev/null; [ "$s" = "7" ] && [ "$v" = "5" ] && [ "$l" = "1" ] && [ "$dl" = "7" ] && [ "$code" = "200" ] && [ "$rc" -eq 0 ]`)
+- [x] M2 Admin acts on live village, complete: every World/Rules action of the panel works on the running village and each is logged with the admin: prefix, changed rules are marked and reset, the new world takes seed/villagers/rules, saves round-trip, and the admin-marked metrics leg holds (check: `sh checks/G5M2.sh`)
 
-## The ladder
+## Ladder
 
-- [x] M1c Buildings: `propose` opens a site under the placement rules (grass, not touching
-  water/trees/rock/buildings, ≤12 tiles from a storehouse, ≤2 open sites) or is refused with a
-  reason; builders `deliver` materials and `build` 1 work/tick; the four buildings with GOAL's
-  costs and effects (beds to sleep-outside villagers, families first; storehouse +100; hut fishing
-  radius; farm plot 8 more field tiles) — costs, rules and the site cap pinned by `TestBuildings`;
-  a stub run proposes, completes a house and prints `house finished` in the feed (check: go build -o
-  /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks 2880
-  --metrics /tmp/opencode/g4-m1c.json > /tmp/opencode/g4-m1c.log 2>&1 && grep -q "finished"
-  /tmp/opencode/g4-m1c.log && jq -e '[.days[].buildings.house] | max >= 1'
-  /tmp/opencode/g4-m1c.json >/dev/null && go test ./internal/sim -run TestBuildings -count=1 -v |
-  grep -q '^--- PASS')
+- [x] [ux] Owner play: a tester, blind to the author's notes, builds and runs serve, opens the page in a real browser and does what GOAL.md's owner does — adds food, changes a rule, adds a villager, starts a new world — and judges whether each one happens on the map and in the feed the way a person expects from this kind of game; the play is the check
+- [x] M3a The rules command: openemergence rules > rules.json writes every game number with name, unit, default and allowed range (check: `go build -o /tmp/opencode/oe-g5m3a ./cmd/openemergence && /tmp/opencode/oe-g5m3a rules >/tmp/opencode/oe-g5m3a.json && jq -e '.rules|length >= 10 and all(.[]; has("name") and has("unit") and has("default") and has("min") and has("max"))' /tmp/opencode/oe-g5m3a.json >/dev/null`)
 
-## The ladder
+## Ladder
 
-- [x] M1 economy rework — the village economy as one whole system (the M1d-pre rung is dropped and
-  M1d Births merged into it — see §Rulings). The economy area has already taken several measured
-  fix items (NOTES 2026-12-21: M1d-pre ×3, M1 ×3, the ledger+coordination rework, two reworks of
-  this item), so it is reworked as a whole, not split: `internal/sim`'s ledger + build chain and
-  `internal/llm`'s stub coordination become one economy — one food ledger every surface reads
-  (storehouse Food+Fish in routine eating and the birth gate, committed 5bea1f8; the day rows
-  carry it), job errands that bank surplus inside GOAL's ask budget and pinned constants (fisher
-  banks a 2-fish hold at the storehouse and walks to the shore, farmer harvest-banks via the
-  field→storehouse walk, need bands weigh food+fish, six-step valid errands), and the
-  house-completion chain the ledger rework regressed repaired (wood/stone hauls complete so a site
-  opens and a house finishes — the stale [x] M1c surface is re-verified in the same run). The bar:
-  the seed-1 4320-tick stub run never falls below the 16-survivor goal-3 parity, finishes ≥1
-  house, and the sim/llm suites stay green (the M4 10-villager all-survive world and the seed-1
-  goldens ride verify.sh). GOAL outcome 1's three run thresholds are ruled arithmetically
-  unreachable within the constants GOAL pins (§Rulings 2026-12-21); the 2026-12-21 rewrite that
-  dropped them from `checks/G4M1.sh` is REJECTED as weakening (NOTES) — no yardstick, golden or
-  ratchet is touched here; G4M1.sh stays red until the lead/judge rules it. Read wiki [[Village
-  world]] §ruled-out first — the dead ends are the map, not a wall to re-chase. (check: go build
-  -o /tmp/opencode/oe-g4 ./cmd/openemergence && /tmp/opencode/oe-g4 run --seed 1 --ticks 4320
-  --metrics /tmp/opencode/g4-m1.json > /tmp/opencode/g4-m1.log 2>&1 && grep -qE "^survivors:
-  (1[6-9]|[2-9][0-9])" /tmp/opencode/g4-m1.log && jq -e '[.days[].buildings.house] | max >= 1'
-  /tmp/opencode/g4-m1.json >/dev/null && go test ./internal/sim ./internal/llm -count=1)
-- [x] M2 Jobs shift with need: villagers name their job in the day plan (`woodcutter`, `quarrier`,
-  `fisher`, `farmer`, `builder`, `hauler`, `none`), the model's user message carries the village
-  state (stock, sites and their needs, population, sleeping-outside count, job counts), and the
-  stub chooses by need — `TestJobsByNeed` pins the rule (green). Run-level substance, rewritten
-  2026-12-21 (§Rulings — the >5 comparison class is structurally empty: cap 100 ⇒ food/pop ≤ 5.0
-  at pop ≥ 20, so the old leg could never pass): in the seed-1 4320 run every job is held by
-  someone on some day (the stub must name the material roles on real days, not behind the
-  never-firing plentiful band — woodcutter fails today), fisher+farmer is the largest job group on
-  the run's average day (outcome 2's need clause reduced to the all-scarce run, measured max
-  food/pop 1.28), and a fake-model capture shows the village state in the user message.
-  `checks/G4M2.sh` is rewritten in this increment to those legs (check: sh checks/G4M2.sh)
+- [x] M3b run and serve take a rules file: --rules FILE on run and serve applies the set; an unknown name is refused naming it, a value out of range is refused naming the rule and its bound, both exit non-zero; a valid file runs (check: `go build -o /tmp/opencode/oe-g5m3b ./cmd/openemergence && /tmp/opencode/oe-g5m3b rules >/tmp/opencode/oe-g5m3b-good.json && printf '{"rules":[{"name":"__nope__","value":1}]}' >/tmp/opencode/oe-g5m3b-unknown.json && jq '{rules:[{name:.rules[0].name,value:(.rules[0].max+1)}]}' /tmp/opencode/oe-g5m3b-good.json >/tmp/opencode/oe-g5m3b-range.json && ! /tmp/opencode/oe-g5m3b run --seed 1 --ticks 5 --rules /tmp/opencode/oe-g5m3b-unknown.json 2>/tmp/opencode/oe-g5m3b-u.log && grep -q "__nope__" /tmp/opencode/oe-g5m3b-u.log && ! /tmp/opencode/oe-g5m3b run --seed 1 --ticks 5 --rules /tmp/opencode/oe-g5m3b-range.json 2>/tmp/opencode/oe-g5m3b-r.log && grep -q "outside" /tmp/opencode/oe-g5m3b-r.log && grep -q "$(jq -r '.rules[0].name' /tmp/opencode/oe-g5m3b-good.json)" /tmp/opencode/oe-g5m3b-r.log && /tmp/opencode/oe-g5m3b run --seed 1 --ticks 5 --rules /tmp/opencode/oe-g5m3b-good.json | grep -q "^survivors:"`)
+- [x] M3 Rules file round-trips, complete: a valid file (the printed defaults) replays identically — the world it produces has the same state hash as the plain run — and serve --rules serves it (check: `sh checks/G5M3.sh`)
+- [x] M4a Watchers can't touch it — login and session: with --admin-password-file every mutating request (pause included) is refused 401 without the login, a wrong password is refused, the right one sets a session cookie that is HttpOnly and SameSite (scripts can't read it, other sites can't use it), and the request works after login with the cookie (check: `go build -o /tmp/opencode/oe-g5m4a ./cmd/openemergence && printf 'hunter2' >/tmp/opencode/oe-g5m4a.pw && ( /tmp/opencode/oe-g5m4a serve --seed 1 --port 8969 --admin-password-file /tmp/opencode/oe-g5m4a.pw >/tmp/opencode/oe-g5m4a.log 2>&1 & echo $! >/tmp/opencode/oe-g5m4a.pid ); i=0; until curl -sf http://localhost:8969/api/state >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m4a.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; p=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8969/api/pause); w=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8969/api/admin/login -d '{"password":"wrong"}'); h=$(curl -si -X POST http://localhost:8969/api/admin/login -d '{"password":"hunter2"}' | tr -d '\r'); ck=$(printf '%s' "$h" | grep -i '^set-cookie:' | sed 's/^[^:]*: //; s/;.*//'); g=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8969/api/pause -H "Cookie: $ck"); rc=$?; kill "$(cat /tmp/opencode/oe-g5m4a.pid)" 2>/dev/null; [ "$p" = "401" ] && [ "$w" = "401" ] && printf '%s' "$h" | grep -qi 'httponly' && printf '%s' "$h" | grep -qi 'samesite' && [ -n "$ck" ] && [ "$g" = "200" ] && [ "$rc" -eq 0 ]`)
+- [x] M4b Wrong passwords slowed and watch-only fallback: after repeated wrong passwords the login answers 429; started on a non-loopback address without a password it serves the watching page only, refuses every mutating request (403) and says watch-only in the log; the default loopback serve without a password stays fully usable (check: `go build -o /tmp/opencode/oe-g5m4b ./cmd/openemergence && printf 'hunter2' >/tmp/opencode/oe-g5m4b.pw && ( /tmp/opencode/oe-g5m4b serve --seed 1 --port 8970 --addr 0.0.0.0 >/tmp/opencode/oe-g5m4b-a.log 2>&1 & echo $! >/tmp/opencode/oe-g5m4b-a.pid ); ( /tmp/opencode/oe-g5m4b serve --seed 1 --port 8971 >/tmp/opencode/oe-g5m4b-b.log 2>&1 & echo $! >/tmp/opencode/oe-g5m4b-b.pid ); ( /tmp/opencode/oe-g5m4b serve --seed 1 --port 8972 --admin-password-file /tmp/opencode/oe-g5m4b.pw >/tmp/opencode/oe-g5m4b-c.log 2>&1 & echo $! >/tmp/opencode/oe-g5m4b-c.pid ); i=0; until curl -sf http://localhost:8970/api/state >/dev/null 2>&1 && curl -sf http://localhost:8971/api/state >/dev/null 2>&1 && curl -sf http://localhost:8972/api/state >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m4b-a.pid)" "$(cat /tmp/opencode/oe-g5m4b-b.pid)" "$(cat /tmp/opencode/oe-g5m4b-c.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; a=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8970/api/pause); b=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8971/api/pause); c4=$(for k in 1 2 3 4 5; do curl -s -o /dev/null -w '%{http_code} ' -X POST http://localhost:8972/api/admin/login -d '{"password":"wrong"}'; done); kill "$(cat /tmp/opencode/oe-g5m4b-a.pid)" "$(cat /tmp/opencode/oe-g5m4b-b.pid)" "$(cat /tmp/opencode/oe-g5m4b-c.pid)" 2>/dev/null; grep -qi "watch-only" /tmp/opencode/oe-g5m4b-a.log && [ "$a" = "403" ] && [ "$b" = "200" ] && printf '%s' "$c4" | grep -q "429"`)
 
-## The ladder
+## Ladder
 
-- [x] M3a Village panel and feed — the area as a whole: `web/app.js`'s `renderVillage(s)` (called from `poll`) keeps `#village-panel` reading the M1a `village` block — storehouse stock (`food 34 · wood 12 · stone 5 · fish 3`), population with births and deaths so far, and open sites with their progress — and the feed keeps the proposal/birth/death lines (`Mira proposes a house by the river — the Kiran family sleeps outside (model)`, `house finished`, `Ana and Oskar have a child: Lio`, `Tomas died: starved`); proved headlessly by running the real `web/app.js` against the fixed seed-1 state fixture `checks/fixtures/g4-m3a.json` (deliverable green since d355e33; the prior two failed attempts changed no code — NOTES records the loop's runs dying on this record's wrapped jq string literal, not on the product; the check below is the CHECKS.md bullet on one unwrapped line, verified passing rc 0 on this tree 2026-12-21) (check: node tools/oe-mapshot web/app.js checks/fixtures/g4-m3a.json | jq -e '(.texts["village-panel"] | test("food [0-9]+ · wood [0-9]+ · stone [0-9]+ · fish [0-9]+")) and (.texts["village-panel"] | test("(?i)births")) and (.texts["feed"] | test("proposes"))')
-- [x] M3b Map: buildings, sites and speech — buildings draw with their atlas sprites
-  (`house`, `storehouse`, `fishing_hut`, `farm_plot`) and their name, a construction site uses the
-  matching `_site` sprite with a progress bar, children draw `child_*`, and a villager's line shows
-  over its head for 3 s in the atlas `bubble`, pixel-art look untouched — proved by the mapshot
-  sprite census against the fixture (check: node tools/oe-mapshot web/app.js
-  checks/fixtures/g4-m3b.json | jq -e '.sprites.house >= 1 and .sprites.house_site >= 1 and
-  .sprites.bubble >= 1 and (.fillTexts | tostring | test("(?i)house"))')
-- [x] M3 Village panels on map — completes M3: panel text, atlas building/site sprites with names
-  and progress, speech bubbles and the feed lines all hold together on the served page (check: sh
-  checks/G4M3.sh)
+- [x] M4 Watchers can't touch it, complete: with a password every mutating request — pause, speed, rain and save too — is refused without the login, works after it, wrong passwords are slowed, and the watch-only fallback says so (check: `sh checks/G5M4.sh`)
+- [x] [ux] Password play: a tester sets an admin password, watches from one browser and admin-logs-in from another (and tries a wrong password by hand), and judges whether watching and changing feel right — watchers refused, admin works, slowdown noticeable, watch-only page honest; the play is the check
+- [x] fix: browser login for the admin panel: the served page carries a password field and calls /api/admin/login, and until logged in the admin controls show a needs-login state instead of failing silently (check: `go build -o /tmp/opencode/oe-fix1 ./cmd/openemergence && ( OPENEMERGENCE_ADMIN_PASSWORD=hunter2 /tmp/opencode/oe-fix1 serve --seed 1 --port 8990 >/tmp/opencode/oe-fix1.log 2>&1 & echo $! >/tmp/opencode/oe-fix1.pid ); i=0; until curl -sf http://127.0.0.1:8990/api/state >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-fix1.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; p=$(curl -s http://127.0.0.1:8990/ | grep -c 'type="password"'); j=$(curl -s http://127.0.0.1:8990/app.js | grep -c 'api/admin/login'); kill "$(cat /tmp/opencode/oe-fix1.pid)" 2>/dev/null; [ "$p" -ge 1 ] && [ "$j" -ge 1 ]`)
 
-## The ladder
+## Ladder
 
-- [x] [ux] First real play (right after M3, the first milestone that gives a person something to use
-  as intended): a tester, blind to the author's notes, serves `--seed 1` and runs the product like
-  a person in the real browser — watches the village panel's stock and sites, buildings appearing
-  with their names, proposal and birth lines in the feed with reasons, speech bubbles over
-  villagers' heads — and reports whether this is what a person expects from a village simulation,
-  listing what feels wrong (no check: the play is the check)
-- [x] M4 Villager list rows: every villager one row — name, job, current action, small hunger /
-  energy / health bars — with row ids `vrow-<villagerId>`; clicking a row selects that villager
-  exactly like a map tap; desktop always visible, phone a tab under the map in `#tabs` beside the
-  feed — proved headlessly at desktop and 390×844 widths, including the row click, against the
-  real `web/app.js` and the fixture `checks/fixtures/g4-m4.json` (a real seed-1 `/api/state`
-  capture per the M3a/M3b pattern — test data, not a golden of this build's output). The check
-  is the 2026-12-21 strengthening (§Rulings): the old leg 1 `.texts["villager-list"] != null`
-  passed on an empty list, leg 2 never pinned which villager the click selects, and the record
-  carried a stray `)` (the M3a record-typo class); the strengthened legs were dry-run red on the
-  pre-M4 tree (leg 1 `false` rc 1, leg 2 `no #vrow-2 click handler` rc 4) (check: node
-  tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json | jq -e --rawfile fx
-  checks/fixtures/g4-m4.json '(.texts["villager-list"]) as $l | ($fx | fromjson | [.villagers[].name]) as $names | ($names | length == 20) and (all($names[]; . as $n | ($l // "") | contains($n))) and (($l // "") | test("none|woodcutter|quarrier|fisher|farmer|builder|hauler")) and (($l // "") | test("[0-9█░]"))' && node tools/oe-mapshot web/app.js checks/fixtures/g4-m4.json --width 390 --height 844 --click vrow-2 | jq -e --rawfile fx checks/fixtures/g4-m4.json '(.texts["tabs"] // "" | test("Villagers")) and (($fx | fromjson | .villagers[] | select(.id == 2) | .name) as $n | ((.texts["sel"]) // "" | test($n)))')
+- [x] [ux] re-check: the password-play gap this fixed — the served page had 0 password inputs and app.js never called /api/admin/login (01-start.txt, 02-after-right.png: enabled ADMIN panel a watcher cannot log into, buttons silently 401); re-run the fix check and click the page as a watcher and as a logged-in admin
 
-## The ladder
+## Ladder
 
-- [x] M5 Children are born: the visible lifecycle on top of M1d — child rows in the villager list
-  (the map already draws `child_*`, M3b; the list gets a child marker per NOTES), the feed's
-  `died: starved` line, the birth rule pinned by `TestBirths`/`TestStubChildNeverWork` (eats,
-  never works, adult with a job after 4 game days, beds families-first, cap 60), and the 4320-run
-  with no death cause `old age` and pop ≤ 60 — the run-level `births > 0` + feed `have a child`
-  legs are ruled unreachable on this reworked stub (re-measured 2026-12-21: births 0, max food 27
-  < 2×pop; the M1 ceiling stands, §Rulings) and retire pending a GOAL amendment like M1's
-  outcome-1 legs; G4M5.sh is rewritten in this increment to the ruled legs (the M2 precedent —
-  a ruled rewrite, not the REJECT-barred unruled weakening) (check: sh checks/G4M5.sh)
-- [x] [ux] A village with a list and children (after the M4–M5 group): a tester, blind to the
-  author's notes, serves `--seed 1` at 16×, selects villagers from the list and from the map,
-  reads their job and needs bars, watches children arrive and grow and houses fill with beds — and
-  reports whether the village reads as a living community a person can follow, listing what feels
-  wrong (no check: the play is the check)
-- [x] fix: every one of the 20 villagers carries a real name everywhere a person reads it — the
-  served villager list, map labels and feed never show `V<number>` (M4 closed promising "list rows
-  name everyone"; seeds 1 and 7 both render V11..V20; check: sh -c './openemergence serve --seed 1
-  --port 8097 >/dev/null 2>&1 & p=$!; sleep 1; ~/.local/bin/chrome-headless-shell --headless
-  --disable-gpu --dump-dom http://localhost:8097/ 2>/dev/null | grep -qE ">V[0-9]+<"; r=$?; kill $p
-  2>/dev/null; test $r -ne 0')
-- [x] [ux] re-check: re-run the fault step that survives the births-leg retirement — open
-  `serve --seed 1` in a real browser and confirm all 20 list rows carry a name (no `V<number>` in
-  the rendered DOM); the births/pop ≥25 leg retires with M5's ruling (unreachable on the pinned
-  constants pending a human GOAL amendment, §Rulings) (no check: the play is the check)
-- [x] M6 Bad proposals refused: against a fake OpenAI server proposing on water, in trees, >12
-  tiles from a storehouse, without materials, and on top of another site — each refused with a
-  reason in the feed, the world keeps running, and at most 2 sites are open at once (`cmd`
-  `TestBadProposals` and the yardstick) (check: sh checks/G4M6.sh)
-- [x] M7a Choices and cost visible — feed and panel: against a fake model (the G4M6.sh python
-  fake-OpenAI pattern), the feed shows each villager's chosen job and the reason for each
-  proposal, and the selected villager's panel shows its job, its home (or `sleeps outside`) and
-  its family; prove with a new headless test (red before the wiring, green in the same
-  increment) plus `checks/G4M7.sh` (registered in the CHECKS.md yardstick); append the M7a
-  record to MILESTONE-MET — never delete or overwrite the existing M1–M6 lines (LESSONS) (check:
-  sh checks/G4M7.sh)
-- [x] M7b Ask budget holds in the outcome-1 run: villagers ask at most 10 times per villager per
-  game day on average; add `TestVillageAskBudget` (red on the unfixed tree, green in the same
-  increment as whatever enforcement it needs) and assert the average in the yardstick; append
-  the M7b record to MILESTONE-MET without touching the prior records (check: go test
-  ./cmd/openemergence -run 'TestVillageAskBudget$' -count=1)
+- [x] M5a The compare command: openemergence compare --llm URL --model NAME --seeds 1-5 --ticks 1440 plays the same worlds with the stub and with the model and prints both columns per seed — alive, starved, starved-while-food-in-store, houses, births, questions asked, answers failed (check: `go build -o /tmp/opencode/oe-g5m5a ./cmd/openemergence && ( python3 checks/g5fake.py 8982 checks/fixtures/g5m5.json >/tmp/opencode/oe-g5m5a-fake.log 2>&1 & echo $! >/tmp/opencode/oe-g5m5a-fake.pid ); i=0; until curl -sf http://localhost:8982/ >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m5a-fake.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; /tmp/opencode/oe-g5m5a compare --llm http://localhost:8982/v1 --model fake --seeds 1-5 --ticks 1440 >/tmp/opencode/oe-g5m5a.out 2>&1; rc=$?; kill "$(cat /tmp/opencode/oe-g5m5a-fake.pid)" 2>/dev/null; test "$rc" -eq 0 && test "$(grep -c '^seed ' /tmp/opencode/oe-g5m5a.out)" -eq 5 && grep -q 'stub' /tmp/opencode/oe-g5m5a.out && grep -q 'model' /tmp/opencode/oe-g5m5a.out && grep -Eq 'alive=.*starved=.*houses=.*births=' /tmp/opencode/oe-g5m5a.out`)
 
-## The ladder
+## Ladder
 
-- [x] [ux] The model-steered village (after the M6–M7 group): a tester, blind to the author's
-  notes, runs `serve` against an OpenAI-compatible server (their choice of fake or small real
-  model), watches the model take jobs and propose buildings with visible reasons, bad proposals
-  refused in the feed while the village keeps growing, and the ask budget holding — and reports
-  whether the model's steering reads as a person would expect, listing what feels wrong (no check:
-  the play is the check)
-- [x] fix: the Save button gives no confirmation — clicking Save writes world-save.json but `#saved` stays empty, so a person cannot tell the world was saved (check: node -e 'const{spawn}=require("child_process");const srv=spawn("./openemergence",["serve","--seed","1","--port","8791"],{stdio:"ignore"});const ch=spawn(process.env.HOME+"/.local/bin/chrome-headless-shell",["--no-sandbox","--remote-debugging-port=9411","about:blank"],{stdio:"ignore"});setTimeout(async()=>{const r=await(await fetch("http://127.0.0.1:9411/json")).json();const ws=new WebSocket(r.find(t=>t.type==="page").webSocketDebuggerUrl);await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no});let i=0;const p=new Map();const send=(m,q)=>new Promise((ok,no)=>{const k=++i;p.set(k,[ok,no]);ws.send(JSON.stringify({id:k,method:m,params:q||{}}))});ws.onmessage=e=>{const m=JSON.parse(e.data);if(p.has(m.id)){const[a,b]=p.get(m.id);p.delete(m.id);m.error?b(m.error):a(m.result)}};await send("Page.enable");await send("Page.navigate",{url:"http://127.0.0.1:8791/"});await new Promise(x=>setTimeout(x,4000));await send("Runtime.evaluate",{expression:`document.getElementById("save").click()`});await new Promise(x=>setTimeout(x,1500));const v=await send("Runtime.evaluate",{expression:`((document.getElementById("saved")||{}).innerText||"").trim()`,returnByValue:true});console.log("saved:"+JSON.stringify(v.result.value));srv.kill();ch.kill();process.exit(v.result.value?0:1)},1500)')
+- [x] M5b Brain panel: switch the whole village between stub and model while running, or give one selected villager the model while the others keep the stub; the panel shows the model, how long answers take, how many failed, and what the selected villager was told and answered (/api/state brain fields) (check: `go build -o /tmp/opencode/oe-g5m5b ./cmd/openemergence && ( python3 checks/g5fake.py 8984 checks/fixtures/g5m5.json >/tmp/opencode/oe-g5m5b-fake.log 2>&1 & echo $! >/tmp/opencode/oe-g5m5b-fake.pid ); ( /tmp/opencode/oe-g5m5b serve --seed 1 --port 8973 --llm http://localhost:8984/v1 --model fake >/tmp/opencode/oe-g5m5b.log 2>&1 & echo $! >/tmp/opencode/oe-g5m5b.pid ); i=0; until curl -sf http://localhost:8973/api/state >/dev/null 2>&1 && curl -sf http://localhost:8984/ >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m5b.pid)" "$(cat /tmp/opencode/oe-g5m5b-fake.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; curl -sf -X POST http://localhost:8973/api/admin/brain -d '{"mode":"model"}' >/dev/null && m1=$(curl -sf http://localhost:8973/api/state | jq -r '.brain.mode') && curl -sf -X POST http://localhost:8973/api/admin/brain -d '{"mode":"stub","id":2}' >/dev/null && pv=$(curl -sf http://localhost:8973/api/state | jq -r '.brain.per_villager["2"]') && curl -sf -X POST http://localhost:8973/api/admin/brain -d '{"mode":"stub"}' >/dev/null && m2=$(curl -sf http://localhost:8973/api/state | jq -r '.brain.mode') && st=$(curl -sf http://localhost:8973/api/state | jq -e 'has("model") and has("avg_reply_ms") and has("failures") and has("last_prompt") and has("last_answer")' >/dev/null && echo ok); rc=$?; kill "$(cat /tmp/opencode/oe-g5m5b.pid)" "$(cat /tmp/opencode/oe-g5m5b-fake.pid)" 2>/dev/null; [ "$m1" = "model" ] && [ "$pv" = "stub" ] && [ "$m2" = "stub" ] && [ "$st" = "ok" ] && [ "$rc" -eq 0 ]`)
+- [x] M5 Stub and model side by side, complete: the Brain panel switches the village and a single villager while the village runs and shows the live numbers, and compare prints both columns for every seed against the fixture fake (check: `sh checks/G5M5.sh`)
+- [x] M6a The AI is told its world: the prompt carries the villager's hunger, energy and health, the food it carries, the nearest food it knows of with the distance, the village's stock and how many days it lasts, and what it may do — no rule corrects the choice (check: `go build -o /tmp/opencode/oe-g5m6a ./cmd/openemergence && ( python3 checks/g5fake.py 8983 checks/fixtures/g5m5.json --capture /tmp/opencode/oe-g5m6a-prompt.json >/tmp/opencode/oe-g5m6a-fake.log 2>&1 & echo $! >/tmp/opencode/oe-g5m6a-fake.pid ); i=0; until curl -sf http://localhost:8983/ >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m6a-fake.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; /tmp/opencode/oe-g5m6a run --seed 1 --ticks 200 --llm http://localhost:8983/v1 --model fake >/tmp/opencode/oe-g5m6a-run.log 2>&1; rc=$?; kill "$(cat /tmp/opencode/oe-g5m6a-fake.pid)" 2>/dev/null; test "$rc" -eq 0 && test -s /tmp/opencode/oe-g5m6a-prompt.json && grep -qi hunger /tmp/opencode/oe-g5m6a-prompt.json && grep -qi energy /tmp/opencode/oe-g5m6a-prompt.json && grep -qi health /tmp/opencode/oe-g5m6a-prompt.json && grep -qi carry /tmp/opencode/oe-g5m6a-prompt.json && grep -qi distance /tmp/opencode/oe-g5m6a-prompt.json && grep -qi stock /tmp/opencode/oe-g5m6a-prompt.json && grep -qi days /tmp/opencode/oe-g5m6a-prompt.json && grep -qi actions /tmp/opencode/oe-g5m6a-prompt.json`)
+- [x] M6b The safety net is off-able: with `--safety-net off` the fixture-model run reproduces the self-inflicted starvation the stub would not make (the log records starved deaths), while the stub run on the same seed still holds the T2 floor of 15 survivors (check: `go build -o /tmp/opencode/oe-g5m6b1 ./cmd/openemergence && ( python3 checks/g5fake.py 8994 checks/fixtures/g5m6.json >/tmp/opencode/oe-g5m6b1-fake.log 2>&1 & echo $! >/tmp/opencode/oe-g5m6b1-fake.pid ); i=0; until curl -sf http://localhost:8994/ >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m6b1-fake.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; /tmp/opencode/oe-g5m6b1 run --seed 1 --ticks 1440 --llm http://localhost:8994/v1 --model fake --safety-net off >/tmp/opencode/oe-g5m6b1-off.log 2>&1; /tmp/opencode/oe-g5m6b1 run --seed 1 --ticks 1440 >/tmp/opencode/oe-g5m6b1-stub.log 2>&1; kill "$(cat /tmp/opencode/oe-g5m6b1-fake.pid)" 2>/dev/null; grep -qi starved /tmp/opencode/oe-g5m6b1-off.log && sv=$(sed -n 's/^survivors: //p' /tmp/opencode/oe-g5m6b1-stub.log) && [ "$sv" -ge 15 ]`)
 
-## The ladder
+## Ladder
 
-- [x] fix: shrink `checks/donegate.sh` to its own assertions — the DONE gate runs the
-  yardsticks on their own, so take out the five re-runs it makes (steps 1/3/4: M1 three
-  times, M8, M2) and keep the M1–M8 and M1–M7 syntax ladders plus every ci.yml assertion
-  (YAML parse, push/pull_request/setup-go/verify.sh tokens, no `checks/M` reference);
-  rewrite the header comment so no yardstick-call text remains (the check's grep matches
-  comment text too — the `ladder()` `checks/M$m.sh` strings with `$m` do not match);
-  the script then exits 0 in seconds without running the real gates. Append this
-  milestone's records to MILESTONE-MET — never overwrite it (the 2026-12-22 attempt was
-  rejected for deleting 55 prior lines; NOTES.md)
-  (check: sh checks/donegate.sh && ! grep -qE "checks/M[0-9]" checks/donegate.sh)
-- [x] fix: align the reduced done-gate's test and docs with it — `cmd/openemergence/
-  donegate_test.go`'s TestDonegateYardstickRunsTheWholeDoneGate comment and CHECKS.md's
-  done-gate yardstick bullet still describe the old five-step gate; restate both as the
-  reduced gate (syntax ladders + ci.yml only, yardsticks run by the DONE gate itself),
-  verify.sh green throughout, no human action
-  (check: go test ./cmd/openemergence -run TestDonegateYardstickRunsTheWholeDoneGate -count=1)
+- [x] M6b The safety net rescues, on by default: a starving villager is sent to food it can reach and nothing else is corrected (GOAL outcome 4's boundary, pinned by the tree's own surface tests), so the fixture-model run on seed 1 for 1440 ticks is rescued — it holds the T2 floor of ≥15 survivors, where the net-off run of the same fixture collapses (rung 1's recorded 20 starved lines). This rewrites the disputed attempt's zero-`starved` leg, which wiki [[State of M6]] shows false under that boundary: the only zero plateau (24/24, FARM_CAP 104–118 × PREV_D 6–8) came from a net correcting a t1 hunger-20 choice, verify-RED on TestPlanSurface/TestFastFakeShare/TestSourceMarkFeedLines/TestM7PanelCarriesModelReason; the GOAL-faithful net floors at 1–2 starved (survivors 18–19) across ~200 swept configs on both paths, and the stub itself loses 2 with 23–27 food in store (T2 allows deaths-with-cause; food balance is goal 6's non-goal). TDD red on `w.SafetyNet undefined`: TestG5M6b2NetSendsAStarvingVillagerToReachableFood (a starving model-idle villager is routed to reachable food) + TestG5M6b2NetLeavesAWellFedChoiceAlone (the boundary), then land the net per the NOTES/wiki record — faithful boundary, the test-safe preventive ≥40 / bank ≥30 sub-lines, the fish errand, the NetPolicy knobs and the reverted sweep-harness shape are recorded there (check: `go build -o /tmp/opencode/oe-g5m6b2 ./cmd/openemergence && go test ./internal/sim -run 'TestG5M6b2NetSendsAStarvingVillagerToReachableFood$|TestG5M6b2NetLeavesAWellFedChoiceAlone$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^2$' && ( python3 checks/g5fake.py 8995 checks/fixtures/g5m6.json >/tmp/opencode/oe-g5m6b2-fake.log 2>&1 & echo $! >/tmp/opencode/oe-g5m6b2-fake.pid ); i=0; until curl -sf http://localhost:8995/ >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m6b2-fake.pid)" 2>/dev/null; exit 1; fi; sleep 0.2; done; /tmp/opencode/oe-g5m6b2 run --seed 1 --ticks 1440 --llm http://localhost:8995/v1 --model fake >/tmp/opencode/oe-g5m6b2-on.log 2>&1; rc=$?; kill "$(cat /tmp/opencode/oe-g5m6b2-fake.pid)" 2>/dev/null; test "$rc" -eq 0 && sv=$(sed -n 's/^survivors: //p' /tmp/opencode/oe-g5m6b2-on.log) && [ "$sv" -ge 15 ]`)
+- [x] fix: g5fake's capture must satisfy both recorded readers at once — collapse only an immediate exact repeat of the preceding captured body, keeping every distinct body in order: the scaffold gate `checks/test_g5fake.py::test_capture_holds_last_request_body` POSTs the same body twice and `json.load`s the whole capture (append-all → `JSONDecodeError: Extra data: line 2 column 1`, the tree's one red, wiki [[State of M6]] obs 1), while the M6 yardstick's prompt grep needs every distinct body (CHECKS.md "g5fake capture holds every request body"). TDD red-first (the 13:43 attempt was rejected for a test that passed pre-change): land `checks/test_g5fake_dedup.py` (same/same → whole file is one JSON document; other/same → both kept in order), see it FAIL on the append-all tree, then apply the ≤40-line edit in `checks/g5fake.py` exactly as HINTS §M6(2) records (`last_capture` compare in do_POST; `srv.last_capture = None` in main), add the CHECKS.md bullet "**g5fake capture collapses consecutive repeats**", fix the stale wiki [[Fake model server]] line 16 ("overwrites … last request body") and add one line to [[Model client and fallback]]. Do not edit test_g5fake.py / test_g5fake_capture.py, do not revert append-all, do not re-tune the net; the blocked M6-complete item's check `sh checks/G5M6.sh` is green at HEAD and stays untouched (check: `python3 checks/test_g5fake_dedup.py && python3 checks/test_g5fake.py`)
 
-## The ladder
+## Ladder
 
-- [x] M2b The need rule's plentiful class — GOAL outcome 2 restored: on the seed-1 4320 run a
-  day with `food/pop > 5` exists and fisher+farmer is a smaller share there than on the
-  <2-days-of-food days; every job held on some day; `checks/G4M2.sh` is restored to those legs
-  (rides M1e's food surplus and a second storehouse for the cap) (check: sh checks/G4M2.sh)
-- [x] M5b Births land — the seed-1 4320 run's day rows carry `births > 0` and its feed prints
-  a `have a child` line; `checks/G4M5.sh` is restored to the births leg beside the visible
-  lifecycle (rides M1e's storehouse ≥2 food/villager and the house beds) (check: sh checks/G4M5.sh)
+- [x] [ux] AI play: a tester runs compare against the fixture fake and flips the village and a single villager between stub and model in the running panel, and judges whether the AI-versus-stub story is legible and the switch feels safe; the play is the check
+- [x] fix: the admin panel's Brain section must offer the live stub↔model switches (whole village and the selected villager) with the live model numbers (model, average reply time, failures, last prompt/answer), replacing the stale note that claims the village "runs on the built-in stub brain" and that switching "arrives with the brain milestone" while /api/admin/brain already switches correctly (POST stub -> mode=stub; {mode:model,id:3} -> per_villager {3:model}); the section today has no controls at all (check: `./openemergence serve --port 8099 >/tmp/opencode/srv-f.log 2>&1 & p=$!; sleep 2; curl -s http://127.0.0.1:8099/ | python3 -c 'import sys,re;h=sys.stdin.read();m=re.search(r"id=\"admin-brain\".*?</section>",h,re.S);s=m.group() if m else "";sys.exit(0 if s and re.search(r"<(button|select|input)",s) and "arrives with the brain milestone" not in s else 1)'; r=$?; kill $p 2>/dev/null; wait $p 2>/dev/null; exit $r`)
 
-## The ladder
+## Ladder
 
-- [x] tool: `tools/oe-metrics METRICS.json` prints the per-day ledger the M1e probes
-  hand-jq'd 27 times in 4 sessions — per day: stock food/wood/stone/fish, births, deaths
-  with causes, the jobs map, houses; plus the run totals and a supply-vs-demand row at
-  hunger +1/tick / EatRelief 30 — the M1 ledger rework probes the same document every
-  run; usage in TOOLS.md; it exits non-zero on a missing/malformed file
-  (check: go build -o /tmp/opencode/oe-g4t ./cmd/openemergence && /tmp/opencode/oe-g4t run --seed 1 --ticks 1440 --metrics /tmp/opencode/oe-m-t.json >/dev/null 2>&1 && tools/oe-metrics /tmp/opencode/oe-m-t.json | grep -q "food" && tools/oe-metrics /tmp/opencode/oe-m-t.json | grep -q "births" && ! tools/oe-metrics /tmp/opencode/oe-m-t-missing.json)
+- [x] [ux] re-check: the Brain section of the running panel offers the village and selected-villager stub↔model switches and the live model numbers (shown by: panel Brain section had no controls and the stale "arrives with the brain milestone" note while the feed and /api/state said model — 02-admin-open.png / 03-brain-section.png; served HTML and live DOM agree the section is empty)
+- [x] M7a The container runs headless-proof: GET /healthz answers 200 ok, the Dockerfile carries a non-root USER (built with CGO_ENABLED=0 go build on a copy per LESSONS — no daemon here), and the village goes on from its last autosave on the mounted volume (proved as serve --autosave then serve --resume: the tick continues past the autosave, measured against the autosave file's tick) (check: `go build -o /tmp/opencode/oe-g5m7a ./cmd/openemergence && grep -qE '^USER ' Dockerfile && rm -rf /tmp/opencode/oe-g5m7a-auto && ( /tmp/opencode/oe-g5m7a serve --seed 1 --port 8978 --day 4s --autosave /tmp/opencode/oe-g5m7a-auto >/tmp/opencode/oe-g5m7a.log 2>&1 & echo $! >/tmp/opencode/oe-g5m7a.pid ); i=0; until curl -sf http://localhost:8978/api/state >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m7a.pid)" 2>/dev/null; tail -3 /tmp/opencode/oe-g5m7a.log; exit 1; fi; sleep 0.2; done; curl -sf http://localhost:8978/healthz | grep -qi ok; i=0; until ls /tmp/opencode/oe-g5m7a-auto/*.json >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 120 ]; then kill "$(cat /tmp/opencode/oe-g5m7a.pid)" 2>/dev/null; exit 1; fi; sleep 0.5; done; AT=$(basename "$(ls /tmp/opencode/oe-g5m7a-auto/*.json | head -1)" .json | sed 's/.*-//; s/^0*//'); kill "$(cat /tmp/opencode/oe-g5m7a.pid)" 2>/dev/null; sleep 1; ( /tmp/opencode/oe-g5m7a serve --seed 1 --port 8978 --resume /tmp/opencode/oe-g5m7a-auto >/tmp/opencode/oe-g5m7a2.log 2>&1 & echo $! >/tmp/opencode/oe-g5m7a.pid ); i=0; until curl -sf http://localhost:8978/api/state >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 50 ]; then kill "$(cat /tmp/opencode/oe-g5m7a.pid)" 2>/dev/null; tail -3 /tmp/opencode/oe-g5m7a2.log; exit 1; fi; sleep 0.2; done; sleep 2; t=$(curl -sf http://localhost:8978/api/state | jq '.tick'); kill "$(cat /tmp/opencode/oe-g5m7a.pid)" 2>/dev/null; [ "$t" -ge "$AT" ] && [ "$t" -gt 0 ]`)
+- [x] M7 It fits a swarm: deploy/stack.yml — one replica, a named volume for the saves, the password as a Docker secret, a health check, memory and CPU limits, Traefik labels on an external network, host name/network/image version/model address as variables with example.com examples, and the single-village note (check: `sh checks/G5M7.sh`)
+- [x] [devops] CI and release pipeline for 0.5.0: ci.yml runs verify.sh plus the named goal-5 gates (no yardstick paths); release.yml on a v* tag publishes the linux x86_64 binary as a GitHub Release with the CHANGELOG section as notes and the image ghcr.io/<owner>/<repository> tagged with the version; build works from a fresh clone; versioning stays the root VERSION manifest (release proven locally per the ruling — no tag is pushed here) (check: `python3 -c "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" .github/workflows/ci.yml .github/workflows/release.yml && grep -q 'action-gh-release' .github/workflows/release.yml && grep -q 'ghcr.io' .github/workflows/release.yml && rm -rf /tmp/opencode/oe-fresh-g5 && git clone -q . /tmp/opencode/oe-fresh-g5 && (cd /tmp/opencode/oe-fresh-g5 && go build -o oe ./cmd/openemergence && ./oe --version | grep -qxF "$(cat VERSION)")`)
+- [x] M8 Release artifacts proven locally: VERSION bumped to 0.5.0 with the pins re-recorded in the same increment (m7_version_test.go, checks/M7.sh, checks/G3M8.sh), the local build prints 0.5.0, the README carries chapters on the admin panel, on compare and on running it in a swarm (making the secret, setting the variables, deploying, updating, going back a version), and no real hostnames/secrets in the repo (examples only) (check: `sh checks/G5M8.sh`)
 
-## The ladder
+## Ladder
 
-- [x] (T2) The village-survives yardstick matches the new goal — rewrite `checks/G4M1.sh` to TICKETS
-  T2's outcome 1: the seed-1 4320 run runs to the end, ≥15 of 20 villagers alive, ≥1 house built,
-  starvation deaths allowed and reported with their cause, the metrics day-row columns unchanged
-  (population/births/deaths/stock/buildings/jobs), the `TestVillageWorld` gate stays; today's tree
-  already meets every leg (surv 17, house 1, deaths Tomas/Rosa/Hugo `starved` — wiki [[State of M1]],
-  `sh checks/G4M1.sh` run this review), so this is a script rewrite with no economy work: drop the
-  nobody-starved / ≥3-houses / pop-≥25 legs, assert T2's numbers against the run's own output and the
-  metrics rows; update CHECKS.md's M1 bullet + weak-check note in the same increment (the strict legs
-  are superseded by the goal change, not withdrawn by a reachability ruling) (check: sh checks/G4M1.sh)
-- [x] (T2) Jobs and births shown per the new goal — rewrite `checks/G4M2.sh` (keep every-job-held-on-
-  some-day + `TestJobsByNeed` + the village-state capture; drop the run-level `food/pop > 5` leg; the
-  need-mix proof is a test on two prepared villages — the <2-days-of-food village has more fisher+
-  farmer than the >5 village — `TestJobsByNeed` prepares them or a new test does) and
-  `checks/G4M5.sh` (drop the run-level births>0 / `have a child` legs; the births proof is the
-  prepared-village couple test — a couple each scoring the other ≥50, a house with a free bed,
-  storehouse ≥2 food/villager → a child + the feed line `X and Y have a child: Z`, a feed-line
-  assertion added if `TestBirths` does not carry one; keep the lifecycle legs: child rows, the
-  `died: starved` line, `TestBirths`/`TestStubChildNeverWork`, no-old-age, cap 60); update CHECKS.md's
-  M2/M5 bullets in the same increment; the loop's REGRESSION duplicates of these two checks are
-  false-premise (§Rulings) (check: sh checks/G4M2.sh && sh checks/G4M5.sh)
-- [x] (T2) README and CHANGELOG say honestly that the village usually shrinks — T2's last clause: the
-  README's rules section and the CHANGELOG's `## 0.4.0` section state that the stock village usually
-  shrinks over 30 game days (seed-1 4320: 17 of 20 survive, 1 house) and that a growing village is
-  the next goal; the existing "Supply and load" supply-vs-demand numbers stay (red today: neither
-  file mentions shrinking) (check: grep -qi shrink README.md && grep -qi shrink CHANGELOG.md &&
-  grep -q "## 0.4.0" CHANGELOG.md)
-
-## The ladder
-
-- [x] fix: the selected villager's panel shows no job, no home (`sleeps outside`) and no family for job-none villagers — M7's promise holds only for a villager that already has a job (check: node -e 'const{spawn}=require("child_process");const srv=spawn("./openemergence",["serve","--seed","1","--port","8792"],{stdio:"ignore"});const ch=spawn(process.env.HOME+"/.local/bin/chrome-headless-shell",["--no-sandbox","--remote-debugging-port=9412","about:blank"],{stdio:"ignore"});setTimeout(async()=>{const r=await(await fetch("http://127.0.0.1:9412/json")).json();const ws=new WebSocket(r.find(t=>t.type==="page").webSocketDebuggerUrl);await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no});let i=0;const p=new Map();const send=(m,q)=>new Promise((ok,no)=>{const k=++i;p.set(k,[ok,no]);ws.send(JSON.stringify({id:k,method:m,params:q||{}}))});ws.onmessage=e=>{const m=JSON.parse(e.data);if(p.has(m.id)){const[a,b]=p.get(m.id);p.delete(m.id);m.error?b(m.error):a(m.result)}};await send("Page.enable");await send("Page.navigate",{url:"http://127.0.0.1:8792/"});await new Promise(x=>setTimeout(x,4000));await send("Runtime.evaluate",{expression:`document.getElementById("vrow-0").click()`});await new Promise(x=>setTimeout(x,800));const v=await send("Runtime.evaluate",{expression:`/sleeps outside|Job ·|Family/.test(((document.getElementById("sel")||{}).innerText||""))`,returnByValue:true});console.log("jobhomefamily:"+v.result.value);srv.kill();ch.kill();process.exit(v.result.value?0:1)},1500)')
+- [x] M6 AI decides, net optional, complete: rework the M6 fixture/yardstick area as a whole — `checks/G5M6.sh` plus the safety-net wiring of `run`/`compare`/g5fake — so one green gate proves the whole behaviour: with `checks/fixtures/g5m6.json`, the net-off fixture model run reproduces a self-inflicted starvation the stub would not (log carries `died (starved)` and M6a's prompt fields), the net-on run holds the T2 floor of ≥15 survivors per the rung-2 ruling (never zero-starved), and `compare` reports the `--safety-net` setting; the G5M6.sh net-on leg uses that T2-floor discriminator instead of the false `die "the net-on run starved a villager"` line, every other leg stays, and `./verify.sh` passes with the rewritten gate (check: `sh checks/G5M6.sh`)
+- [x] fix (1/2) model key in the client: internal/llm/llm.go `HTTPClient.chat()` (llm.go:647, request built at :683 where only Content-Type is set) reads `OPENEMERGENCE_LLM_KEY` and, when set, adds `Authorization: Bearer <key>` to every chat request; unset means no header, so every existing fake-model gate runs unchanged. The key never leaks: no HTTPClient error string, world state, feed line or page byte carries the key value (GOAL.md L28). TDD red-first unit test in internal/llm: an httptest server asserts the Authorization header when the env is set and its absence when unset, and the error path asserts the key is absent from the error text. (check: `go build -o /tmp/opencode/oe-llmkey ./cmd/openemergence && go test ./internal/llm/ -run TestLLMKeyHeader -count=1 && go test ./internal/llm/ -count=1`)

@@ -97,9 +97,38 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 .tiny-bars { display:grid; gap:2px }
 .tiny-bars .bar { font-size:6px; line-height:1; letter-spacing:0 }
 #listTab { display:none }
+/* goal-5 M1: the admin panel — a side panel on desktop, a tab on phone. */
+#adminToggle { display:none }
+#admin { flex:0 0 280px; min-height:0; background:var(--pine); border-left:1px solid var(--edge);
+  display:flex; flex-direction:column; overflow:auto; overflow-wrap:anywhere }
+#admin-head { display:flex; align-items:center; justify-content:space-between; flex:none;
+  padding:10px 14px; border-bottom:1px solid var(--edge); color:var(--gold); font-weight:650; letter-spacing:2px }
+#admin-head button { height:30px; padding:0 10px }
+#admin section { padding:12px 14px; border-bottom:1px solid var(--edge); overflow:visible }
+#admin h3 { margin:0 0 8px; font-size:13px; color:var(--gold); letter-spacing:1px }
+#admin p { margin:0 0 8px; font-size:13px; color:var(--muted) }
+#admin .admin-note { font-size:12px }
+#admin-world-controls { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px }
+#admin-world-controls button { flex:1 1 auto; height:32px; padding:0 8px; font-size:12px }
+#admin-world-new { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 8px; font-size:12px }
+#admin-world-new input { width:64px; height:28px }
+#admin-world-new button { height:32px; padding:0 8px; font-size:12px }
+#admin-saves-controls { display:flex; gap:6px; margin:0 0 8px }
+#admin-saves-controls input { flex:1 1 auto; min-width:0; height:28px }
+#admin-saves-controls button { height:32px; padding:0 8px; font-size:12px }
+#admin-saves-list { margin:0 0 8px; padding:0; list-style:none; font-size:12px }
+#admin-saves-list li { display:flex; gap:6px; align-items:center }
+#admin-saves-list button { height:28px; padding:0 8px; font-size:12px }
+/* goal-5 M2a: the Rules section's registry rows — name, unit, default, range, editable value. */
+#admin-rules-list { display:grid; gap:6px; margin:0 0 8px }
+.rule-row { display:grid; grid-template-columns:1fr auto; gap:2px 6px; font-size:12px; align-items:center }
+.rule-row input { width:64px; height:26px }
+.rule-meta { grid-column:1 / -1; color:var(--muted); font-size:11px }
+.rule-changed { color:var(--gold); font-weight:650 }
 @media (min-width:700px) and (max-width:1000px) {
   #layout:has(#panel:not([hidden])) #village-shell { flex-basis:210px }
   #panel { flex-basis:270px }
+  #admin { flex-basis:210px }
 }
 @media (max-width: 850px) {
   #pace,.label { display:none }
@@ -125,6 +154,9 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   #village-panel::before { display:inline; margin-right:12px }
   #villager-list::before { display:none }
   button,select,summary { min-height: 44px; padding:0 8px }
+  #adminToggle { display:flex }
+  body:not(.admin-open) #admin { display:none }
+  body.admin-open #admin { position:fixed; top:104px; left:0; right:0; bottom:0; z-index:6; border-left:0 }
   #pause { width:88px }
   #camera { margin-left:2px; padding-left:8px }
   #zoomIn,#zoomOut,#close,summary,#inspect { width:44px }
@@ -145,8 +177,8 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
     <div><div id="clock">Day 1 — 00:00</div><div id="pace"></div></div>
   </div>
   <div id="controls">
-    <button id="pause">Pause</button>
-    <select id="speed" aria-label="Game speed">
+    <button id="pause" {{OE_LOCK}}>Pause</button>
+    <select id="speed" {{OE_LOCK}} aria-label="Game speed">
       <option value="1">1×</option><option value="4">4×</option>
       <option value="16">16×</option><option value="auto">auto</option>
     </select>
@@ -166,9 +198,10 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
          a closed <details> never renders, so #saved there stayed invisible
          (innerText "") after every save. -->
     <span id="saved" role="status" aria-live="polite"></span>
+    <button id="adminToggle" aria-label="Admin panel" aria-controls="admin" title="Admin panel">Admin</button>
     <details id="more"><summary aria-label="More actions" title="More actions">•••</summary>
-      <div id="menu"><button id="rain" title="Make it rain for one game day">Rain</button>
-        <button id="save" title="Write the world to world-save.json">Save</button>
+      <div id="menu"><button id="rain" {{OE_LOCK}}title="Make it rain for one game day">Rain</button>
+        <button id="save" {{OE_LOCK}}title="Write the world to world-save.json">Save</button>
       </div>
     </details>
   </nav>
@@ -202,10 +235,223 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
     </div>
     -->
   </aside>
+  <aside id="admin" aria-label="Admin panel">
+    <div id="admin-head"><span>ADMIN</span><button id="adminClose" aria-label="Close admin panel">×</button></div>
+    <section id="admin-login" aria-label="Admin login">
+      <h3>Login</h3>
+      <p>With an admin password set, only somebody who logs in here can change the village; watching stays open.</p>
+      <input id="admin-login-password" type="password" placeholder="admin password" aria-label="Admin password" autocomplete="current-password">
+      <button id="admin-login-do">Login</button>
+      <p id="admin-login-note" role="status" aria-live="polite"></p>
+    </section>
+    <section id="admin-rules" aria-label="Rules">
+      <h3>Rules</h3>
+      <p>Every game number — name, unit, default and allowed range — becomes editable here while the village runs, changed ones marked and one button putting them back.</p>
+      <div id="admin-rules-list"></div>
+      <button id="admin-rules-reset">Reset all rules</button>
+      <p id="admin-rules-note" role="status" aria-live="polite"></p>
+    </section>
+    <section id="admin-world" aria-label="World">
+      <h3>World</h3>
+      <p id="admin-world-stock">—</p>
+      <div id="admin-world-controls">
+        <button id="admin-add-food" data-kind="food">+20 food</button>
+        <button id="admin-add-wood" data-kind="wood">+20 wood</button>
+        <button id="admin-add-stone" data-kind="stone">+20 stone</button>
+        <button id="admin-add-fish" data-kind="fish">+20 fish</button>
+        <button id="admin-villager-add">Add villager</button>
+        <button id="admin-villager-feed">Feed selected</button>
+        <button id="admin-villager-wake">Wake selected</button>
+        <button id="admin-rain">Rain</button>
+      </div>
+      <div id="admin-world-new">
+        <label>Seed <input id="admin-new-seed" type="number" value="1" aria-label="New world seed"></label>
+        <label>Villagers <input id="admin-new-villagers" type="number" value="20" aria-label="New world villager count"></label>
+        <button id="admin-world-new">New world</button>
+      </div>
+      <p id="admin-world-note" role="status" aria-live="polite"></p>
+    </section>
+    <section id="admin-brain" aria-label="Brain">
+      <h3>Brain</h3>
+      <p>Village brain
+        <select id="admin-brain-village" aria-label="Whole village brain">
+          <option value="stub">stub</option>
+          <option value="model">model</option>
+        </select>
+        <span id="admin-brain-mode">stub</span>
+      </p>
+      <p id="admin-brain-villager">
+        <button id="admin-brain-villager-stub" type="button">Selected villager: stub</button>
+        <button id="admin-brain-villager-model" type="button">Selected villager: model</button>
+      </p>
+      <p id="admin-brain-nums">model <span id="admin-brain-model">none</span> · avg reply <span id="admin-brain-avg">0</span> ms · failures <span id="admin-brain-failures">0</span></p>
+      <p id="admin-brain-last">last prompt: <span id="admin-brain-prompt">—</span><br>last answer: <span id="admin-brain-answer">—</span></p>
+      <p id="admin-brain-note" role="status" aria-live="polite"></p>
+    </section>
+    <section id="admin-saves" aria-label="Saves">
+      <h3>Saves</h3>
+      <div id="admin-saves-controls">
+        <input id="admin-save-name" type="text" placeholder="save name" aria-label="Save name">
+        <button id="admin-save-do">Save</button>
+        <button id="admin-saves-load">Load</button>
+      </div>
+      <ul id="admin-saves-list"></ul>
+      <button id="admin-save">Save the world</button>
+      <p id="admin-save-note" role="status" aria-live="polite"></p>
+    </section>
+  </aside>
 </div>
 <script src="/vendor/pixi.min.js"></script>
 <script src="/art/manifest.js"></script>
 <script src="/art.js"></script>
 <script src="/app.js"></script>
+<script>
+// goal-5 M1 walking skeleton + M2b World actions + M2c new world and saves:
+// the admin panel reads the live village from the same /api/state the map
+// polls (brain mode, storehouse stock), its World controls POST
+// /api/admin/storehouse|villager|rain, the new-world control POSTs
+// /api/admin/world, the Saves controls use /api/admin/saves(+ /load,
+// /download), its Save button uses the existing POST /api/save, and the
+// phone tab opens/closes the aside.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function pollAdmin() {
+    fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) {
+      var v = s.village || {}, b = s.brain || {};
+      $('admin-brain-mode').textContent = b.mode === 'model' ? 'model' : 'stub';
+      $('admin-brain-model').textContent = b.model || 'none';
+      $('admin-brain-avg').textContent = Math.round(b.avg_reply_ms || 0);
+      $('admin-brain-failures').textContent = b.failures || 0;
+      $('admin-brain-prompt').textContent = clip(b.last_prompt);
+      $('admin-brain-answer').textContent = clip(b.last_answer);
+      var vs = $('admin-brain-village');
+      if (document.activeElement !== vs && vs.value !== (b.mode === 'model' ? 'model' : 'stub')) vs.value = b.mode === 'model' ? 'model' : 'stub';
+      $('admin-world-stock').textContent = 'food ' + (v.food || 0) + ' · wood ' + (v.wood || 0) +
+        ' · stone ' + (v.stone || 0) + ' · fish ' + (v.fish || 0) +
+        ' · population ' + (v.population || 0);
+    }).catch(function () { /* server not up yet */ });
+    setTimeout(pollAdmin, 1000);
+  }
+  $('adminToggle').addEventListener('click', function () { document.body.classList.add('admin-open'); });
+  $('adminClose').addEventListener('click', function () { document.body.classList.remove('admin-open'); });
+  $('admin-save').addEventListener('click', function () {
+    fetch('/api/save', { method: 'POST' }).then(function (r) {
+      if (r.status === 401) { showAdminNeedsLogin(); $('admin-save-note').textContent = 'needs login — enter the admin password'; return; }
+      $('admin-save-note').textContent = r.ok ? 'saved' : 'save failed (' + r.status + ')';
+    }).catch(function () { $('admin-save-note').textContent = 'save failed'; });
+  });
+  // goal-5 M2b (GOAL "World"): every control acts on the live village and
+  // answers in the note; `selected` is the map's selected villager id
+  // (app.js top-level), falling back to villager 0 for Feed.
+  function worldNote(msg) { $('admin-world-note').textContent = msg; }
+  // goal-5 fix (GOAL outcome 2): a refused (401) admin action shows the
+  // needs-login state instead of failing silently; the login form lives in
+  // app.js (adminLogin posts /api/admin/login).
+  function adminPost(url, body, label) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, status: r.status, t: t }; }); })
+      .then(function (res) {
+        if (res.status === 401) { showAdminNeedsLogin(); worldNote('needs login — enter the admin password'); return; }
+        worldNote(res.ok ? label + ' — done' : label + ' refused (' + res.t + ')');
+      })
+      .catch(function () { worldNote(label + ' failed'); });
+  }
+  ['food', 'wood', 'stone', 'fish'].forEach(function (kind) {
+    $('admin-add-' + kind).addEventListener('click', function () {
+      adminPost('/api/admin/storehouse', { kind: kind, amount: 20 }, 'added 20 ' + kind);
+    });
+  });
+  $('admin-villager-add').addEventListener('click', function () {
+    adminPost('/api/admin/villager', { action: 'add' }, 'added a villager');
+  });
+  $('admin-villager-feed').addEventListener('click', function () {
+    var id = (typeof selected === 'number') ? selected : 0;
+    adminPost('/api/admin/villager', { action: 'feed', id: id }, 'fed villager ' + id);
+  });
+  $('admin-villager-wake').addEventListener('click', function () {
+    var id = (typeof selected === 'number') ? selected : 0;
+    adminPost('/api/admin/villager', { action: 'wake', id: id }, 'woken villager ' + id);
+  });
+  $('admin-rain').addEventListener('click', function () {
+    adminPost('/api/admin/rain', {}, 'rain for one game day');
+  });
+  // goal-5 M2c (GOAL "World"/"Saves"): a new world with a chosen seed and
+  // villager count, and named saves — save, list, load, download.
+  $('admin-world-new').addEventListener('click', function () {
+    adminPost('/api/admin/world', {
+      seed: Number($('admin-new-seed').value) || 0,
+      villagers: Number($('admin-new-villagers').value) || 0
+    }, 'new world');
+  });
+  function saveNote(msg) { $('admin-save-note').textContent = msg; }
+  $('admin-save-do').addEventListener('click', function () {
+    var n = $('admin-save-name').value.trim();
+    fetch('/api/admin/saves', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n }) })
+      .then(function (r) {
+        if (r.status === 401) { showAdminNeedsLogin(); saveNote('needs login — enter the admin password'); return; }
+        saveNote(r.ok ? 'saved ' + n : 'save refused (' + r.status + ')'); if (r.ok) refreshSaves();
+      })
+      .catch(function () { saveNote('save failed'); });
+  });
+  $('admin-saves-load').addEventListener('click', function () {
+    var n = $('admin-save-name').value.trim();
+    fetch('/api/admin/saves/load', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n }) })
+      .then(function (r) {
+        if (r.status === 401) { showAdminNeedsLogin(); saveNote('needs login — enter the admin password'); return; }
+        saveNote(r.ok ? 'loaded ' + n : 'load refused (' + r.status + ')');
+      })
+      .catch(function () { saveNote('load failed'); });
+  });
+  function refreshSaves() {
+    fetch('/api/admin/saves').then(function (r) {
+      if (r.status === 401) { showAdminNeedsLogin(); return []; }
+      return r.json();
+    }).then(function (list) {
+      var ul = $('admin-saves-list');
+      ul.innerHTML = '';
+      (list || []).forEach(function (e) {
+        var li = document.createElement('li');
+        var b = document.createElement('button');
+        b.textContent = e.name;
+        b.addEventListener('click', function () { $('admin-save-name').value = e.name; });
+        var a = document.createElement('a');
+        a.href = '/api/admin/saves/download?name=' + encodeURIComponent(e.name);
+        a.textContent = 'download';
+        li.appendChild(b);
+        li.appendChild(a);
+        ul.appendChild(li);
+      });
+    }).catch(function () { /* server not up yet */ });
+  }
+  // goal-5 fix (GOAL "Brain"): the village and the selected villager switch
+  // live between stub and model over POST /api/admin/brain (the API landed in
+  // M5b); the numbers and last prompt/answer come from the /api/state poll.
+  function brainNote(msg) { $('admin-brain-note').textContent = msg; }
+  function clip(s) { s = String(s == null ? '' : s); return s.length > 160 ? s.slice(0, 160) + '…' : (s || '—'); }
+  function brainPost(body, label) {
+    fetch('/api/admin/brain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, status: r.status, t: t }; }); })
+      .then(function (res) {
+        if (res.status === 401) { showAdminNeedsLogin(); brainNote('needs login — enter the admin password'); return; }
+        brainNote(res.ok ? label + ' — done' : label + ' refused (' + res.t + ')');
+      })
+      .catch(function () { brainNote(label + ' failed'); });
+  }
+  $('admin-brain-village').addEventListener('change', function () {
+    brainPost({ mode: this.value }, 'village brain ' + this.value);
+  });
+  function selectedVillagerId() { return (typeof selected === 'number') ? selected : 0; }
+  $('admin-brain-villager-stub').addEventListener('click', function () {
+    brainPost({ mode: 'stub', id: selectedVillagerId() }, 'villager ' + selectedVillagerId() + ' on stub');
+  });
+  $('admin-brain-villager-model').addEventListener('click', function () {
+    brainPost({ mode: 'model', id: selectedVillagerId() }, 'villager ' + selectedVillagerId() + ' on model');
+  });
+  refreshSaves();
+  pollAdmin();
+  // app.js dispatches oe-admin-login after a successful browser login.
+  document.addEventListener('oe-admin-login', refreshSaves);
+})();
+</script>
 </body>
 </html>

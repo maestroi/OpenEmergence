@@ -64,10 +64,25 @@ type SavePlan struct {
 	Source   string     `json:"source,omitempty"`
 }
 
-// SaveGod is one recorded god action with its tick (GOAL.md L32).
+// SaveGod is one recorded god action with its tick (GOAL.md L32). goal-5
+// M2c: admin actions carry their parameters (kind/amount, rule/value, villager
+// id) so a replay re-applies them — GOAL "Facts about the target": replaying a
+// world with its recorded admin changes gives the same state hash.
 type SaveGod struct {
 	Tick   int    `json:"tick"`
 	Action string `json:"action"`
+	Kind   string `json:"kind,omitempty"`
+	Amount int    `json:"amount,omitempty"`
+	Rule   string `json:"rule,omitempty"`
+	Value  int    `json:"value,omitempty"`
+	ID     int    `json:"id,omitempty"`
+}
+
+// SaveRule is one changed game number as saved (goal-5 M2c: rule overrides
+// ride the save document and the replay).
+type SaveRule struct {
+	Name  string `json:"name"`
+	Value int    `json:"value"`
 }
 
 // SaveBush is one berry bush as saved (GOAL.md L25).
@@ -183,6 +198,7 @@ type SaveDoc struct {
 	Decisions     []SaveDecision `json:"decisions"`
 	Plans         []SavePlan     `json:"plans,omitempty"`
 	God           []SaveGod      `json:"god"`
+	Rules         []SaveRule     `json:"rules,omitempty"` // goal-5 M2c: the changed rules (GOAL "Admin changes are part of the save")
 	Hashes        []uint64       `json:"hashes,omitempty"`
 	States        []uint64       `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
 }
@@ -194,7 +210,7 @@ func (w *World) Snapshot() SaveDoc {
 		Tick:          w.tick,
 		RNG:           w.seed,
 		RainUntil:     w.rainUntil,
-		VillagerCount: len(w.villagers),
+		VillagerCount: w.spawnCount, // goal-5 M2c: the spawn population — births and admin adds ride the decisions and the god log, so a replay rebuilds the same world
 		Village:       w.village,
 		Births:        w.births,
 		BirthCooldown: w.birthCooldown, // goal-4 M1d: the per-house cooldown rides the save
@@ -290,6 +306,13 @@ func (w *World) Snapshot() SaveDoc {
 		}
 	}
 	doc.God = append([]SaveGod(nil), w.godLog...)
+	// goal-5 M2c: the changed rules ride the save document (GOAL "Admin
+	// changes are part of the save and the replay").
+	for _, r := range w.Rules().List() {
+		if r.Changed {
+			doc.Rules = append(doc.Rules, SaveRule{Name: r.Name, Value: r.Value})
+		}
+	}
 	if w.decisionBase < len(w.hashes) {
 		doc.Hashes = append([]uint64(nil), w.hashes[w.decisionBase:]...)
 	}
@@ -344,7 +367,10 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		bushAt:    map[int]int{},
 		rainUntil: doc.RainUntil,
 		resScale:  1,
-		village:   doc.Village, // goal-4: the storehouse stock (zero for a pre-storehouse document)
+		// goal-5 M2c: the spawn population rides the document, so a loaded
+		// world re-saved for replay rebuilds the same world (0 = the stock 20).
+		spawnCount: doc.VillagerCount,
+		village:    doc.Village, // goal-4: the storehouse stock (zero for a pre-storehouse document)
 		// goal-4 M1b: every map NewWorld holds, initialised (a nil map panics
 		// on the first chop/quarry of a resumed world — LESSONS).
 		stumpAt:       copyIntMap(doc.Stumps),
@@ -445,6 +471,16 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	w.decisionBase = doc.BaseTick // M7: a windowed save keeps its window
 	w.planLog = append([]SavePlan(nil), doc.Plans...)
 	w.godLog = append([]SaveGod(nil), doc.God...)
+	// goal-5 M2c: the changed rules ride the save; an unknown name or an
+	// out-of-range value is an error, never a half-loaded world. A world whose
+	// document carries god actions or rule overrides is admin-touched (GOAL
+	// "Facts about the target").
+	for _, r := range doc.Rules {
+		if err := w.Rules().Set(r.Name, r.Value); err != nil {
+			return nil, err
+		}
+	}
+	w.adminTouched = len(doc.God) > 0 || len(doc.Rules) > 0
 	w.hashes = append([]uint64(nil), doc.Hashes...)
 	w.states = append([]uint64(nil), doc.States...)
 	w.dayActions = map[string]int{}

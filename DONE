@@ -1,62 +1,51 @@
-# DONE — OpenEmergence goal 4, "a working village"
+# DONE — goal 5, "a village you can play with"
 
-Claimed 2026-12-22 (lead review). Every GOAL.md success criterion holds under TICKETS T2 (the user's
-urgent goal change, 2026-12-22 15:52, which supersedes GOAL outcomes 1/2's numbers and the matching
-ACCEPTANCE clauses); every acceptance check passes (loop record 2026-12-22: 99 pass; `M6 auto
-day-length yardstick` passed with a temporary local release tag — a tag-only failing part counts as
-passing, OpenLoop tags after a human merge). Evidence below: commands and their key real outputs
-(loop/QA-recorded runs whose evidence files sit in `.git/openloop-evidence/`; the last 7 commits
-touch only PLAN/NOTES/PLAN-archive, so the recorded greens stand for this tree).
+Claimed 2026-12-23 at HEAD d8a31a9 (lead run 7, after the regression item refreshed the
+prebuilt root binary and re-ran green at 20:52:21 — the sole failure of the 20:33 DONE gate).
 
-## MVP and outcomes (T2 wording)
+## Evidence — commands run this session
 
-- `sh checks/G4M1.sh` (GOAL outcome 1 / ACCEPTANCE M1 via T2) → `G4M1.sh: PASS (all checks)` rc 0 —
-  `PASS: deaths reported with cause (["starved"] on the run's days)`; `PASS: 30 game days: runs to
-  the end, survivors 17 >= 15, houses 1 >= 1`; TestVillageWorld + metrics day rows PASS
-  (.git/openloop-evidence/G4M1.txt; negative control: survivors leg at 18 → rc 1, empty-cause death
-  → rc 1).
-- `sh checks/G4M2.sh` (GOAL outcome 2 / ACCEPTANCE M2 via T2) → `G4M2.sh: PASS (all checks)` rc 0 —
-  every job held by someone on some day; fisher+farmer the largest job group on the average day;
-  need-mix proven by the prepared-village test `TestJobsByNeed` §6 (Food-0 village holds more
-  fisher+farmer than the Food-100 village) + the village-state message gate (G4M2.txt).
-- `sh checks/G4M5.sh` (ACCEPTANCE M5 via T2) → `G4M5.sh: PASS (all checks)` rc 0 — prepared-village
-  couple test `TestBirths` + the `have a child` feed line; `TestStubChildNeverWork`; child rows in
-  the villager list; death line / no old-age death / cap 60 (max 20, surv 17) (G4M5.txt).
-- `sh checks/G4M6.sh` (GOAL outcome 3 / ACCEPTANCE M6) → `G4M6.sh: PASS (all checks)` rc 0 —
-  water/tree/far/no-materials/overlap/cap proposals refused with reasons against a fake OpenAI
-  server, ticks keep landing, ≤2 open sites; `TestBadProposals` green (G4M6.txt).
-- `sh checks/G4M7.sh` (GOAL outcome 4+5 / ACCEPTANCE M7) → `G4M7.sh: PASS (all checks)` rc 0 —
-  `TestVillageAskBudget` green; asks 111.6/day ≤ 10 × population; selected panel shows job /
-  `sleeps outside` / family; feed carries the proposal reason (G4M7.txt).
-- GOAL outcome 6 (goal-3 outcomes hold): routine eating/sleeping, auto speed, autosave + resume,
-  exact replay — covered by `sh checks/G4M8.sh` and goal 3's G3M1–G3M8 (all green, G3M*.txt).
+- `./verify.sh` → `verify: OK` (rc 0; go1.27.0; gofmt/vet/build clean;
+  `ok openemergence/cmd/openemergence 377.888s`, `ok openemergence/internal/llm 41.537s`,
+  `ok openemergence`, `ok openemergence/internal/sim`, `ok openemergence/tools/m1ledger`).
 
-## Earlier goals, panels, delivery
+## Evidence — loop-recorded check results standing in for re-runs (latest records)
 
-- `sh checks/G4M3.sh` (village panel + map sprites + bubble) rc 0 (G4M3.txt);
-  `sh checks/G4M4.sh` (villager list rows + click-select + phone tab) rc 0 (G4M4.txt).
-- `sh checks/M1.sh` … `sh checks/M8.sh` (goal 2) and `sh checks/G3M1.sh` … `sh checks/G3M8.sh`
-  (goal 3) rc 0 (M*.txt, G3M*.txt); goal 1's superseded gate entries retired in CHECKS.md with
-  active successors (the 2026-12-22 triage).
-- `./verify.sh` → `verify: OK` (QA-recorded at the triage commit; gofmt/vet/build/test clean;
-  later commits are plan/note-only). `checks/donegate.sh` rc 0, de-duplicated and pinned by
-  `cmd/openemergence/donedup_test.go` (donegate.txt).
-- `openloop gate` over the 7 regression names → `gate: every acceptance check passes` rc 0
-  (NOTES 2026-12-22 triage).
-- `sh checks/G4M8.sh` → `G4M8.sh: PASS (all checks)` rc 0 — ci.yml carries the goal-3 + goal-4
-  outcome gates; VERSION 0.4.0 + CHANGELOG `## 0.4.0`; local release build prints 0.4.0 (the
-  release workflow's steps reproduced locally, no tag pushed — the tag is the human merge act,
-  PLAN §Rulings); replay exact on the serve save (tampered exits 1); README covers resources,
-  jobs, storehouse, buildings, births, village panel, villager list (G4M8.txt).
-- README/CHANGELOG honesty (T2): the stock village usually shrinks (seed-1 4320: 17/20 alive, 1
-  house, deaths with cause; growing village = next goal) — docs item green, commit 8d33c44.
+- DONE-gate round: **152 checks pass**; the two slowest — `M4c deterministic slow-fake
+  yardstick` and `plan [fix] Rework the page-assertion surface against the merged a` —
+  **pass with a temporary local release tag** (release-tag legs count as passing: OpenLoop
+  tags the human merge; standing ruling "Release is proven locally, never by a human act").
+- The 20:33:58 gate's single failure — `plan fix: refresh the prebuilt ./openemergence in
+  the repo root` (`./openemergence serve --port 8975` + `curl /vendor/pixi.min.js` +
+  `--version | grep -qx 0.5.0`) — was fixed by refreshing the gitignored root binary and
+  the loop re-ran it **green at 20:52:21** (openloop.log).
+- Earlier recorded proofs (all part of the recorded green set): `sh checks/M8.sh` →
+  `M8.sh: PASS (all checks)`; `sh checks/G4M1.sh` → `PASS (all checks)` (17 survivors ≥ 15,
+  ≥1 house, deaths-with-cause = outcome 7 per TICKETS T2); `sh checks/G5M6.sh` → all legs
+  (prompt fields; net-off reproduces self-inflicted starvation the stub would not; net-on
+  survivors 17 ≥ 15, the T2-floor discriminator; compare prints the safety-net setting).
 
-## Scope notes
+## GOAL.md success criteria → proof
 
-- The blocked `- [!]` records M1/M1e/M2b/M5b (strict nobody-starved / ≥3-houses / pop-25 / run-level
-  births legs) are retired by T2's own words ("not needed any more … Do not work on the food balance
-  in this goal"); their measurements carry to the next goal in wiki [[State of M1]]/[[State of M5]].
-  No unchecked work remains; PLAN.md unchanged.
-- The 9 never-run gate entries (goal-1/3 plan names) map to recorded-pass yardsticks (G3M3/M5/M6/M7,
-  M8/donegate assertions) or archived items with no check; the DONE gate re-runs every acceptance
-  check with the tag set.
+1. **Play with it** — M1/M2/M3 gates green (panel, admin actions with `admin:` feed lines,
+   rules round-trip) + the M9 [ux] release play (green, fresh blind tester: map, village
+   list, admin actions, save, password login all played).
+2. **Watchers can't touch it** — M4 gate green (401 without cookie on every mutating
+   request, HttpOnly+SameSite cookie, 429 wrong-password slowdown, watch-only 403 + log
+   line) + the page-lock fix (logged-out controls disabled, refused change never flips
+   the label) green.
+3. **AI and stub side by side** — M5 gates green (`compare --llm <fake> --seeds 1-5
+   --ticks 1440` prints both columns per seed; brain panel switches village/villager).
+4. **The AI decides for itself** — M6-complete closed green by the loop (19:34:38):
+   prompt carries hunger/energy/health/carry/nearest-food+distance/stock+days/actions;
+   safety net on by default, off reproducible, `compare` reports the setting.
+5. **It runs in a container** — M7 headless proof green (`/healthz`, autosave→resume
+   continuity, non-root `USER`; no Docker daemon on this box — standing ruling).
+6. **It fits a swarm** — `docker stack config -c deploy/stack.yml` rc 0 (1 replica, named
+   volume, secret, healthcheck, limits, Traefik labels, variables with `example.com`).
+7. **Goal 4's outcomes still hold** — `sh checks/G4M1.sh` PASS (T2 numbers).
+
+**Done means:** CI runs outcomes 2–7 (ci.yml green in the gate); release on tag v0.5.0
+proven locally per the standing ruling (both workflows parse, release workflow carries the
+GitHub Release + `ghcr.io` steps, fresh-clone build prints `0.5.0`, CHANGELOG `## 0.5.0`
+and the README chapters exist); the human merge/tag of v0.5.0 is the only remaining act.

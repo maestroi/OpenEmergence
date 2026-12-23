@@ -39,13 +39,13 @@ const autosaveHourTick = 6 * sim.DayTicks / 24
 // 06:00 each game day. afterTick runs under the world mutex.
 type autosaver struct {
 	mu      *sync.Mutex
-	w       *sim.World
+	box     *worldBox // goal-5 M2c: the swappable world (the panel may replace it)
 	dir     string
 	lastDay int // game day of the last autosave; -1 before the first
 }
 
-func newAutosaver(mu *sync.Mutex, w *sim.World, dir string) *autosaver {
-	return &autosaver{mu: mu, w: w, dir: dir, lastDay: -1}
+func newAutosaver(mu *sync.Mutex, box *worldBox, dir string) *autosaver {
+	return &autosaver{mu: mu, box: box, dir: dir, lastDay: -1}
 }
 
 // afterTick is called under mu after each world tick: while the clock reads
@@ -58,12 +58,12 @@ func (a *autosaver) afterTick(tick int) {
 	if hour != 6 || day == a.lastDay {
 		return
 	}
-	path := filepath.Join(a.dir, autosaveName(a.w.Seed(), tick))
+	path := filepath.Join(a.dir, autosaveName(a.box.get().Seed(), tick))
 	if err := os.MkdirAll(a.dir, 0o755); err != nil {
 		fmt.Fprintf(os.Stderr, "autosave: %v\n", err)
 		return
 	}
-	if err := writeSaveFile(path, a.w); err != nil {
+	if err := writeSaveFile(path, a.box.get()); err != nil {
 		fmt.Fprintf(os.Stderr, "autosave: %v\n", err)
 		return
 	}
@@ -71,7 +71,7 @@ func (a *autosaver) afterTick(tick int) {
 	// the previous autosave; the world drops them so the next one stays a
 	// window and both file and memory stay bounded however long the village
 	// ran.
-	a.w.TrimLogs(tick)
+	a.box.get().TrimLogs(tick)
 	a.lastDay = day
 	pruneAutosaves(a.dir, autosaveKeep)
 }
@@ -87,7 +87,7 @@ func autosaveLoop(mu *sync.Mutex, a *autosaver, done <-chan struct{}) {
 			return
 		case <-t.C:
 			mu.Lock()
-			a.afterTick(a.w.CurrentTick())
+			a.afterTick(a.box.get().CurrentTick())
 			mu.Unlock()
 		}
 	}

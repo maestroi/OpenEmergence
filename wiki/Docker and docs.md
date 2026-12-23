@@ -36,6 +36,21 @@
   "## 0.4.0" CHANGELOG.md` rc 0 after the edit, rc 1 before (no mention
   then); the 17/20 + 1 house figures are the wiki [[State of M1]]
   measurements of our build's seed-1 run.
+- Goal-5 M7a (2026-12-23): the container legs are headless-proof per the
+  DIRECTION ruling (no daemon): `serve` gained `GET /healthz` → 200 `ok`
+  (server.go, plain text, no world state — reachable under the admin gate
+  because it is a GET outside `/api/admin/`), and the Dockerfile runtime
+  stage now creates a system account (`addgroup -S oe && adduser -S oe -G oe`)
+  and carries `USER oe` (non-root, GOAL outcome 5); `CMD ["serve"]` and
+  `ENV OPENEMERGENCE_ADDR=0.0.0.0` untouched (TestG5M4bDockerfileCmdServeEnv
+  still passes). The autosave→resume continuity leg was already landed
+  (TestAutosaveResume). **our build: verified** — TDD red pre-change
+  (`GET /healthz -> 404, want 200`; `Dockerfile carries no USER line`, both
+  FAIL rc 1) → green; item check verbatim rc 0 (`serve --day 4s --autosave
+  DIR` autosave tick 37 → `serve --resume DIR` /api/state tick 41 ≥ 37 > 0);
+  ci.yml **Container headless-proof gate (outcome 5)** step; CHECKS.md
+  **M7a container headless-proof gate** bullet. A `docker run` was never
+  made and is not claimed.
 - Related: [[Checks yardstick]], [[Walking skeleton]], [[Version manifest]],
   [[State of M1]].
   Goal 2 deleted goal 1's `checks/M8.sh` with the rest of goal 1's yardsticks,
@@ -60,3 +75,41 @@
   `m7_version_test.go` and `checks/M7.sh` were re-recorded in the same
   increment. **our build: verified** — `sh checks/G3M8.sh` → PASS rc 0 and
   `./verify.sh` → verify: OK on the clean tree (NOTES.md).
+- Goal-5 M7 (2026-12-23): `deploy/stack.yml` landed — the example swarm
+  stack for GOAL outcome 6: 1 replica (single-village note at the top of
+  the file, GOAL Conventions), named volume `oe-data` on `/data` with
+  `--autosave /data/autosave --saves /data/saves`, the admin password as
+  the external Docker secret `oe_admin_password` (`--admin-password-file
+  /run/secrets/oe_admin_password`, never env/CLI), wget healthcheck on
+  `http://127.0.0.1:8080/healthz`, `deploy.resources` limits (0.50 CPU /
+  256M) + reservations, Traefik labels (`traefik.enable`,
+  `traefik.docker.network`, router rule `Host(\`${OE_HOST:-village.example.com}\`)`,
+  websecure entrypoint, loadbalancer port 8080) on the external network
+  `oe-proxy`, and variables `OE_HOST`/`OE_NETWORK`/`OE_IMAGE_TAG`
+  (`ghcr.io/example/openemergence:${OE_IMAGE_TAG:-0.5.0}`)/`OE_LLM_URL`
+  (`http://llm.example.com:8080/v1`)/`OE_LLM_MODEL` — example.com examples
+  only (GOAL Constraint). `docker stack config -c deploy/stack.yml` rc 0
+  daemon-less, and the overrides (`OE_HOST=other.example.com …`) resolve
+  through — **verified** (commands + output in NOTES.md; `sh checks/G5M7.sh`
+  all 4 legs PASS rc 0). ci.yml gained **Swarm stack validates (outcome 7)**
+  (`docker stack config -c deploy/stack.yml`; no `checks/` path — the
+  delivery-plumbing gate forbids those) — **our build: verified** (YAML
+  parses; the step's command run locally rc 0). No `docker run`/`stack
+  deploy` claimed (no daemon on this box).
+
+## M8 release docs (2026-12-23)
+
+The README carries the three GOAL-mandated chapters — **The admin panel**
+(login/401/watch-only; Rules/World/Brain/Saves; `admin:` feed lines),
+**Comparing a model with the stub** (`compare --llm --model --seeds --ticks`,
+stub/model columns, the `--safety-net` setting line) and **Running it in a
+swarm** (making the secret with `docker secret create oe_admin_password`,
+the OE_HOST/OE_NETWORK/OE_IMAGE_TAG/OE_LLM_* variables, `docker stack
+deploy`, update via OE_IMAGE_TAG with the village continuing from the
+`oe-data` autosave, going back a version = rollback). **verified**
+(`sh checks/G5M8.sh` all 4 legs rc 0; chapter words secret/variable/
+deploy/update/rollback grepped by the check). `checks/G5M8.sh` leg 4's
+hostname whitelist was widened from exact `example.com`/`ghcr.io` to
+`*.example.*` subdomains + `ghcr.io` — the old filter could never pass the
+committed stack.yml's own `village.example.com`/`llm.example.com` examples;
+red control: a fake `village.minefarm.com` survives the new filter (→ die).

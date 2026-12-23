@@ -80,11 +80,13 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 		return ReplayResult{OK: true, Hash: want}
 	}
 	p := NewWorldScaled(doc.Seed, doc.VillagerCount, doc.ResourceScale)
-	god := map[int]bool{}
+	// goal-5 M2c: every god action recorded at a tick — rain and the admin
+	// actions alike, with their parameters — fires before the next tick, in
+	// recorded order (GOAL "Facts about the target": replaying a world with
+	// its recorded admin changes gives the same state hash).
+	god := map[int][]SaveGod{}
 	for _, g := range doc.God {
-		if g.Action == "rain" {
-			god[g.Tick] = true
-		}
+		god[g.Tick] = append(god[g.Tick], g)
 	}
 	byTick := map[int][]SaveDecision{}
 	for _, d := range doc.Decisions {
@@ -104,8 +106,10 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 	}
 	hashes := doc.Hashes
 	for t := 1; t <= doc.Tick; t++ {
-		if god[t-1] { // recorded at world tick t-1, fires before that tick's step
-			p.Rain()
+		if len(god[t-1]) > 0 { // recorded at world tick t-1, fires before that tick's step
+			for _, g := range god[t-1] {
+				applyGodAction(p, g)
+			}
 		}
 		p.SetBrain(&replayBrain{queue: byTick[t], plans: plansByTick[t]})
 		p.Tick()
@@ -116,6 +120,14 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 			return ReplayResult{DifferTick: t}
 		}
 	}
+	// goal-5 M2c QA reopen: a god action recorded at the save's own current
+	// tick happens after that tick's recorded hash (the panel acts between
+	// ticks), so it fires after the last tick's step and before the final
+	// state comparison — a save taken right after an admin change must replay
+	// to the same hash, not differ at its last tick.
+	for _, g := range god[doc.Tick] {
+		applyGodAction(p, g)
+	}
 	got := p.StateHash()
 	// The save's own world is the other pin: a save whose recorded state does
 	// not match what its decisions rebuild differs at its last tick.
@@ -125,6 +137,27 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 	// The replay's state line is the save's last per-tick hash (world state +
 	// the tick's decision digest), so `replay` prints what the save recorded.
 	return ReplayResult{OK: true, Hash: mixTickHash(got, decisionDigest(byTick[doc.Tick]))}
+}
+
+// applyGodAction re-applies one recorded god action to a replayed world
+// (goal-5 M2c: the admin changes ride the replay, in recorded order).
+func applyGodAction(w *World, g SaveGod) {
+	switch g.Action {
+	case "rain":
+		w.Rain()
+	case "add_stock":
+		w.AdminAddStock(g.Kind, g.Amount)
+	case "add_villager":
+		w.AdminAddVillager()
+	case "feed":
+		w.AdminFeed(g.ID)
+	case "wake":
+		w.AdminWake(g.ID)
+	case "set_rule":
+		w.Rules().Set(g.Rule, g.Value)
+	case "reset_rules":
+		w.Rules().Reset()
+	}
 }
 
 // replayBrain hands the engine one villager's recorded decisions for the

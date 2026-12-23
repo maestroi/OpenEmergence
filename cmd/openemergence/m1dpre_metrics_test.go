@@ -28,7 +28,7 @@ func TestMetricsVillageColumns(t *testing.T) {
 	stock := w.VillageStock()
 	path := filepath.Join(t.TempDir(), "m.json")
 	ac := w.AskCounts()
-	if err := writeMetrics(path, w.DayStats(), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"]); err != nil {
+	if err := writeMetrics(path, w.DayStats(), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"], w.AdminTouched()); err != nil {
 		t.Fatalf("writeMetrics: %v", err)
 	}
 	data, err := os.ReadFile(path)

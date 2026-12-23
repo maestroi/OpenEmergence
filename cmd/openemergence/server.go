@@ -149,18 +149,47 @@ func (c *paceCtrl) tickBase() time.Duration {
 // savePath is where POST /api/save writes ("" → defaultSavePath). tracker
 // (M5b) reports which villagers have a model reply in flight (nil: none).
 func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath string, tracker *askTracker) http.Handler {
+	return newHandlerBox(newWorldBox(w), mu, ctrl, savePath, "", tracker, 1, nil, nil)
+}
+
+// newHandlerBox is newHandlerLocked over a swappable world (goal-5 M2c):
+// savesDir is the named-saves directory ("" → defaultSavesDir()), rebrain
+// wires a swapped world's brain (nil → a stub seeded with the new world) and
+// scale is a new world's resource scale. panel is the Brain panel (goal-5
+// M5b, GOAL.md L10): /api/admin/brain switches the village and one villager
+// between stub and model, /api/state carries its numbers (nil → no switch).
+func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, savesDir string, tracker *askTracker, scale float64, rebrain func(*sim.World), panel *brainPanel) http.Handler {
 	web, err := fs.Sub(openemergence.Web, "web")
 	if err != nil {
 		panic(err)
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/", http.FileServerFS(web))
+	// The page renders unlocked here (token stripped); the auth wraps above
+	// the mux serve it locked when no session exists, so a raw {{OE_LOCK}}
+	// never reaches a browser.
+	files := http.FileServerFS(web)
+	mux.Handle("/", http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if isPagePath(r) && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			serveOEPage(rw, r, "")
+			return
+		}
+		files.ServeHTTP(rw, r)
+	}))
+	// M7a (GOAL outcome 5, PLAN contract "GET /healthz → 200 ok"): the
+	// container health probe — a plain 200 ok, no world state, so a Swarm
+	// healthcheck can tell a live serve from a dead one.
+	mux.HandleFunc("/healthz", func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		rw.WriteHeader(http.StatusOK)
+		io.WriteString(rw, "ok\n")
+	})
 	mux.HandleFunc("/api/state", func(rw http.ResponseWriter, r *http.Request) {
 		if mu != nil {
 			mu.Lock()
 			defer mu.Unlock()
 		}
-		st := stateOf(w, tracker)
+		w := box.get()
+		st := stateOfPanel(w, tracker, panel)
 		st.Pace = paceOfCtrl(ctrl) // M6a (GOAL.md L6): the panel shows the pace
 		rw.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(rw).Encode(st)
@@ -193,6 +222,7 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 			mu.Lock()
 			defer mu.Unlock()
 		}
+		w := box.get()
 		w.Rain() // the god action (GOAL.md L9): rain for one game day
 		writeJSON(rw, map[string]any{"rain": true})
 	})
@@ -209,11 +239,219 @@ func newHandlerLocked(w *sim.World, mu *sync.Mutex, ctrl *paceCtrl, savePath str
 		if p == "" {
 			p = defaultSavePath()
 		}
+		w := box.get()
 		if err := writeSaveFile(p, w); err != nil {
 			http.Error(rw, "save: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 		writeJSON(rw, map[string]any{"path": p}) // GOAL.md L10: the page shows the path
+	})
+	// goal-5 M2a (GOAL "Rules"): the rules registry — every game number with
+	// name, unit, default and allowed range, editable while the village runs;
+	// a changed rule is marked and one reset puts them back. Every edit rides
+	// the feed as an `admin: …` line (GOAL "How a person uses it").
+	mux.HandleFunc("/api/admin/rules", func(rw http.ResponseWriter, r *http.Request) {
+		if mu != nil { // the pacing loop steps the world between requests
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		w := box.get()
+		switch r.Method {
+		case http.MethodGet:
+			writeJSON(rw, map[string]any{"rules": w.Rules().List()})
+		case http.MethodPost:
+			var body struct {
+				Name  string `json:"name"`
+				Value int    `json:"value"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				http.Error(rw, "bad json: "+err.Error(), http.StatusBadRequest)
+				return
+			}
+			// goal-5 M2c: the edit rides the save and the replay (GOAL
+			// "Admin changes are part of the save and the replay").
+			if err := w.AdminSetRule(body.Name, body.Value); err != nil {
+				http.Error(rw, err.Error(), http.StatusBadRequest) // names the rule and its bound
+				return
+			}
+			w.LogAdmin(fmt.Sprintf("rule %s = %d", body.Name, body.Value), "set from the panel")
+			writeJSON(rw, map[string]any{"ok": true})
+		default:
+			http.Error(rw, "GET or POST only", http.StatusMethodNotAllowed)
+		}
+	})
+	mux.HandleFunc("/api/admin/rules/reset", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		w := box.get()
+		w.AdminResetRules()
+		w.LogAdmin("rules reset to defaults", "reset from the panel")
+		writeJSON(rw, map[string]any{"ok": true})
+	})
+	// goal-5 M2b (GOAL "World"): the admin acts on the live village —
+	// storehouse stock, a villager added or fed, rain. Every action rides
+	// the feed as an `admin: …` line (GOAL "How a person uses it").
+	mux.HandleFunc("/api/admin/storehouse", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		w := box.get()
+		var body struct {
+			Kind   string `json:"kind"`
+			Amount int    `json:"amount"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(rw, "bad json: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		if body.Amount < 1 || body.Amount > 1000000 {
+			http.Error(rw, "amount must be between 1 and 1000000", http.StatusBadRequest)
+			return
+		}
+		if err := w.AdminAddStock(body.Kind, body.Amount); err != nil {
+			http.Error(rw, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.LogAdmin(fmt.Sprintf("added %d %s", body.Amount, body.Kind), "set from the panel")
+		writeJSON(rw, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("/api/admin/villager", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		w := box.get()
+		var body struct {
+			Action string `json:"action"`
+			ID     int    `json:"id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(rw, "bad json: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		switch body.Action {
+		case "add":
+			v, err := w.AdminAddVillager()
+			if err != nil {
+				http.Error(rw, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.LogAdmin("added a villager: "+v.Name, "added from the panel")
+			writeJSON(rw, map[string]any{"ok": true, "id": v.ID, "name": v.Name})
+		case "feed":
+			if body.ID < 0 || body.ID >= len(w.Villagers()) {
+				http.Error(rw, fmt.Sprintf("no villager with id %d", body.ID), http.StatusBadRequest)
+				return
+			}
+			name := w.Villagers()[body.ID].Name
+			if err := w.AdminFeed(body.ID); err != nil {
+				http.Error(rw, err.Error(), http.StatusBadRequest)
+				return
+			}
+			w.LogAdmin("fed "+name, "fed from the panel")
+			writeJSON(rw, map[string]any{"ok": true, "id": body.ID, "name": name})
+		case "wake":
+			if body.ID < 0 || body.ID >= len(w.Villagers()) {
+				http.Error(rw, fmt.Sprintf("no villager with id %d", body.ID), http.StatusBadRequest)
+				return
+			}
+			name := w.Villagers()[body.ID].Name
+			if err := w.AdminWake(body.ID); err != nil {
+				http.Error(rw, err.Error(), http.StatusBadRequest)
+				return
+			}
+			w.LogAdmin("woken "+name, "woken from the panel")
+			writeJSON(rw, map[string]any{"ok": true, "id": body.ID, "name": name})
+		default:
+			http.Error(rw, fmt.Sprintf("unknown villager action %q (add, feed, wake)", body.Action), http.StatusBadRequest)
+		}
+	})
+	mux.HandleFunc("/api/admin/rain", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		w := box.get()
+		w.Rain() // the god action (GOAL.md L9): rain for one game day
+		w.MarkAdminTouched()
+		w.LogAdmin("rain for one game day", "started from the panel")
+		writeJSON(rw, map[string]any{"rain": true})
+	})
+	registerWorldSaves(mux, box, mu, savesDir, scale, rebrain)
+	// goal-5 M5b (GOAL.md L10 "Brain"): the admin switches the whole village
+	// between stub and model while the village runs, or gives one selected
+	// villager the other brain; the switch rides the feed like every admin
+	// change.
+	mux.HandleFunc("/api/admin/brain", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if panel == nil {
+			http.Error(rw, "no brain panel on this server", http.StatusInternalServerError)
+			return
+		}
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		var body struct {
+			Mode string `json:"mode"`
+			ID   *int   `json:"id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(rw, "bad json: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		if body.Mode != "model" && body.Mode != "stub" {
+			http.Error(rw, `mode must be "model" or "stub"`, http.StatusBadRequest)
+			return
+		}
+		if body.Mode == "model" && !panel.hasModel() {
+			http.Error(rw, "serve has no model URL — nothing to switch to", http.StatusBadRequest)
+			return
+		}
+		w := box.get()
+		name := ""
+		if body.ID != nil {
+			found := false
+			for _, v := range w.Villagers() {
+				if v.ID == *body.ID {
+					name, found = v.Name, true
+					break
+				}
+			}
+			if !found {
+				http.Error(rw, fmt.Sprintf("no villager with id %d", *body.ID), http.StatusBadRequest)
+				return
+			}
+		}
+		panel.set(body.Mode, name)
+		if name == "" {
+			w.LogAdmin("brain: the whole village runs on the "+body.Mode, "switched from the panel")
+		} else {
+			w.LogAdmin("brain: "+name+" runs on the "+body.Mode, "switched from the panel")
+		}
+		writeJSON(rw, map[string]any{"ok": true})
 	})
 	mux.HandleFunc("/api/speed", func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -295,7 +533,7 @@ func defaultSavePath() string {
 // button, speed selector 1x/4x/16x; serve paces 2 ticks/s at 1x, so base is
 // 500ms and 16x runs 32 ticks/s). mu serialises each step against handler
 // reads so the world is never read mid-tick.
-func stepWorldPaced(mu *sync.Mutex, w *sim.World, base time.Duration, stop <-chan struct{}, ctrl *paceCtrl) {
+func stepWorldPaced(mu *sync.Mutex, box *worldBox, base time.Duration, stop <-chan struct{}, ctrl *paceCtrl) {
 	t := time.NewTicker(base)
 	defer t.Stop()
 	lastInterval := base
@@ -322,7 +560,7 @@ func stepWorldPaced(mu *sync.Mutex, w *sim.World, base time.Duration, stop <-cha
 				}
 			}
 			mu.Lock()
-			w.Tick()
+			box.get().Tick()
 			mu.Unlock()
 		}
 	}
@@ -451,7 +689,28 @@ type stateJSON struct {
 	Deaths    []deathJSON    `json:"deaths"`    // M5 (GOAL outcome 6): deaths stay listed; empty while nobody died
 	Feed      []string       `json:"feed"`
 	Model     modelJSON      `json:"model"` // M2a: the model panel's state
+	Brain     brainJSON      `json:"brain"` // goal-5 M5b (GOAL.md L10): the Brain panel's state
 	Pace      paceJSON       `json:"pace"`  // M6a (GOAL.md L6): the current day-length pace
+	// goal-5 M5b (GOAL.md L10): the brain's live numbers also sit at the root
+	// (the item check's jq has() runs on the whole document).
+	AvgReplyMS float64 `json:"avg_reply_ms"`
+	Failures   int64   `json:"failures"`
+	LastPrompt string  `json:"last_prompt"`
+	LastAnswer string  `json:"last_answer"`
+}
+
+// brainJSON is the Brain panel's state (goal-5 M5b, GOAL.md L10): mode is the
+// village's brain ("stub"/"model"), model the model's name, avg_reply_ms /
+// failures / last_prompt / last_answer the live numbers, per_villager the
+// individually assigned villagers keyed by their /api/state id.
+type brainJSON struct {
+	Mode        string            `json:"mode"`
+	Model       string            `json:"model"`
+	AvgReplyMS  float64           `json:"avg_reply_ms"`
+	Failures    int64             `json:"failures"`
+	LastPrompt  string            `json:"last_prompt"`
+	LastAnswer  string            `json:"last_answer"`
+	PerVillager map[string]string `json:"per_villager"`
 }
 
 // villageJSON is the top-level village block (PLAN contract, goal-4 M1a):
@@ -520,6 +779,9 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		// sleeping outside (no houses yet) and no open sites (M1c).
 		Village:   villageJSON{Sites: []siteJSON{}},
 		Buildings: []buildingJSON{},
+		// goal-5 M5b: the brain block is always there (a serve without a
+		// panel reports the stub village).
+		Brain: brainJSON{Mode: "stub", PerVillager: map[string]string{}},
 	}
 	stock := w.VillageStock()
 	pop := w.Survivors()
@@ -619,6 +881,24 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			continue
 		}
 		st.Feed = append(st.Feed, fmt.Sprintf("%s: %s (%s)%s", e.Villager, e.Action, e.Reason, llm.SourceMark(e.Source, e.Reason)))
+	}
+	return st
+}
+
+// stateOfPanel is stateOf with the Brain panel's block and numbers filled
+// (goal-5 M5b, GOAL.md L10); a nil panel still carries every key.
+func stateOfPanel(w *sim.World, tracker *askTracker, panel *brainPanel) stateJSON {
+	st := stateOf(w, tracker)
+	if panel != nil {
+		model, avg, failures, lastPrompt, lastAnswer := panel.numbers()
+		st.Brain = brainJSON{
+			Mode: panel.villageMode(), Model: model, AvgReplyMS: avg, Failures: failures,
+			LastPrompt: lastPrompt, LastAnswer: lastAnswer, PerVillager: panel.perVillager(w),
+		}
+		st.AvgReplyMS, st.Failures, st.LastPrompt, st.LastAnswer = avg, failures, lastPrompt, lastAnswer
+	} else if tracker != nil {
+		_, _, avg := tracker.snapshot()
+		st.AvgReplyMS = avg
 	}
 	return st
 }

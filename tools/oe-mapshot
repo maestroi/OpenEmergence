@@ -236,6 +236,7 @@ const sandbox = {
   },
   document: {
     getElementById: id => els[id] || makeEl(id), createElement: () => makeEl(null),
+    addEventListener: () => { /* the page's login listeners are inert here */ },
     documentElement: { clientWidth: pageW }, // layout-viewport width (--page-width)
   },
   requestAnimationFrame: cb => { rafQ.push(cb); },

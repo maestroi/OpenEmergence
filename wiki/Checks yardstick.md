@@ -154,6 +154,30 @@
   bullet name — did not). A stale `oe-m3b` can squat the gate's port after a
   failed leg (bind error makes its `kill` report "No such process") — kill by
   exact PID from `ss -tlnp`.
+- Goal-5 yardsticks (2026-12-22, PLAN `[checks]` item): `checks/G5M1.sh`…
+  `G5M8.sh`, one per goal-5 ACCEPTANCE milestone; `checks/g5fake.py` the only
+  model any of them talks to; reports `.git/openloop-evidence/G5M<m>.txt`,
+  artifacts /tmp/opencode, serve ports 8991-8999. Each pins GOAL/ACCEPTANCE/
+  PLAN-contract reference values; M5/M6 talk to g5fake via `--llm
+  http://localhost:PORT/v1`. **verified** (our build): all 8 red on the
+  tree of 2026-12-22 for their missing feature (FAIL lines in NOTES.md:
+  M1 no `aside id="admin"`, M2 `GET /api/admin/rules` 404, M3 no `rules`
+  command, M4 `--addr` unknown flag, M5 `POST /api/admin/brain` 404, M6
+  prompt lacks `distance`, M7 `deploy/stack.yml` missing, M8 VERSION 0.4.0).
+  **verified**: M1 closed green 2026-12-23 (`sh checks/G5M1.sh` rc 0); the
+  closed item's recorded check `! sh checks/G5M1.sh` was point-in-time and
+  re-recorded the same day without it (narrow meta-proof: existence + parse
+  + CHECKS.md recording — rc 0; old form rc 1; empty-yardstick control rc
+  1) — never bake a red control into a closed item's check again.
+  Measured while writing them (our build, seed-1 1440 stub run): 18/20 alive,
+  Tomas/Rosa `died (starved)` with 23/27 food in store — G5M6's stub leg is
+  the T2 ≥15 floor, not "no starved line" (that premise is false; PLAN's M6b
+  rung check carries the same false leg and must be re-worded by the M6
+  item). Autosave file names are `autosave-<seed>-<zero-padded tick>.json`;
+  `--day` is real time per game day (`--day 6` is rejected: "must be auto or
+  a positive duration" — PLAN's M7a rung check uses `--day 6` and will fail
+  at serve start; G5M7 uses `--day 4s`, verified: autosave-1-00000037.json →
+  resume tick 41 ≥ 37).
 - Related: [[Walking skeleton]], [[Serve probe]], [[Village world]] (the
   goal-4 M1a alignment: yardsticks that measured at 10 villagers now pass
   `--villagers 10` explicitly, ruling in NOTES.md 2026-12-21).

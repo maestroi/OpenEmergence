@@ -1,0 +1,7 @@
+[
+  {"action": "gather", "target": null, "say": "", "reason": "gathering what is nearest"},
+  {"action": "eat", "target": null, "say": "", "reason": "eating carried food"},
+  {"action": "sleep", "target": null, "say": "", "reason": "resting while asleep"},
+  {"action": "talk", "target": null, "say": "hello", "reason": "meeting a neighbour"},
+  {"action": "idle", "target": null, "say": "", "reason": "standing idle"}
+]
