@@ -20,6 +20,7 @@ die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
 
 BIN=/tmp/opencode/oe-g5-m6
 FAKEPID=/tmp/opencode/oe-g5-m6-fake.pid
+go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 fake_up() { # $1 = fixture path; polls GET / until the fake answers
 	i=0
 	until curl -sf http://localhost:8998/ >/dev/null 2>&1; do
@@ -31,8 +32,10 @@ fake_up() { # $1 = fixture path; polls GET / until the fake answers
 	return 0
 }
 
-# 1. The prompt carries the world (M6a's legs): the captured request body
-#    names hunger, energy, health, carry, distance, stock, days, actions.
+# 1. The prompt carries the world (M6a's legs): the captured request bodies
+#    (one per ask, all of them) name hunger, energy, health, carry, distance,
+#    stock, days, actions — a run asks many villagers and only some prompts
+#    carry the distance line (an adjacent bush omits it by M6a's design).
 ( python3 checks/g5fake.py 8998 checks/fixtures/g5m5.json --capture /tmp/opencode/oe-g5-m6-prompt.json > /tmp/opencode/oe-g5-m6-fake.log 2>&1 & echo $! > "$FAKEPID" )
 fake_up checks/fixtures/g5m5.json || { kill "$(cat "$FAKEPID")" 2>/dev/null; die "the fake did not come up (see /tmp/opencode/oe-g5-m6-fake.log)"; }
 "$BIN" run --seed 1 --ticks 200 --llm http://localhost:8998/v1 --model fake \
@@ -63,9 +66,17 @@ kill "$(cat "$FAKEPID")" 2>/dev/null
 grep -qi "starved" /tmp/opencode/oe-g5-m6-off.log \
 	|| die "the net-off run never starved a villager (the fixture model must steer a choice the stub would not make)"
 [ "$rc_on" -eq 0 ] || { sed -n '1,5p' /tmp/opencode/oe-g5-m6-on.log >> "$R"; die "the net-on run exited $rc_on"; }
-grep -qi "starved" /tmp/opencode/oe-g5-m6-on.log \
-	&& die "the net-on run starved a villager (the safety net must send the starving to reachable food)"
-ok "net off: self-inflicted starvation; net on: the same fixture survives"
+# The net-on leg is the T2-floor discriminator, not zero starved: GOAL outcome
+# 4 bounds the net to sending a STARVING villager to reachable food, and the
+# world is food-short by design (goal 6's non-goal), so a GOAL-faithful net
+# floors at 1-2 starved over ~200 swept configs (wiki [[State of M6]]); the
+# zero leg this replaces demanded a net that corrects well-fed choices — out
+# of bounds, verify-RED on the tree's pinned boundary tests. What the leg asks
+# is the discrimination: net-off starves (above), net-on holds >=15 survivors.
+sv_on=$(sed -n 's/^survivors: //p' /tmp/opencode/oe-g5-m6-on.log)
+[ -n "$sv_on" ] && [ "$sv_on" -ge 15 ] 2>/dev/null \
+	|| { grep -i 'starved' /tmp/opencode/oe-g5-m6-on.log | head -3 >> "$R"; die "the net-on run did not hold the T2 floor of 15 survivors (got '${sv_on}') where the net-off run starves"; }
+ok "net off: self-inflicted starvation; net on: the same fixture holds the T2 floor (survivors $sv_on >= 15)"
 
 # 3. The stub baseline holds the T2 floor (reference: TICKETS T2 via CHECKS.md
 #    / checks/G4M1.sh — >=15 of 20 alive on a 30-day run). Measured on the

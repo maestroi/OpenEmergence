@@ -9,9 +9,10 @@ shape internal/llm parses) or a list of them, consumed in order and cycled:
 g5m5.json is a working brain cycling gather/eat/sleep/talk/idle, g5m6.json
 the always-idle safety-net-off steer. GET / answers a readiness body for
 port polling; POST /v1/chat/completions returns the next fixture decision
-as choices[0].message.content. --capture FILE writes the last request body
-(overwritten per request) for prompt inspections. Stdlib only; test data —
-never a real model, and the fixtures are never goldens.
+as choices[0].message.content. --capture FILE appends every request body,
+one JSON object per line, for prompt inspections (a run asks many villagers
+and the last request need not carry every prompt field). Stdlib only; test
+data — never a real model, and the fixtures are never goldens.
 """
 import argparse
 import json
@@ -49,8 +50,8 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length)
         with self.server.state_lock:
             if self.server.capture_path:
-                with open(self.server.capture_path, "w") as f:
-                    f.write(raw.decode("utf-8", "replace"))
+                with open(self.server.capture_path, "a") as f:
+                    f.write(raw.decode("utf-8", "replace") + "\n")
             decision = self.server.decisions[self.server.counter % len(self.server.decisions)]
             self.server.counter += 1
         content = json.dumps(decision)
@@ -86,6 +87,9 @@ def main():
     args = ap.parse_args()
 
     decisions = load_fixture(args.fixture)
+    if args.capture:
+        # Start from a clean capture so a stale file can never fake a pass.
+        open(args.capture, "w").close()
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     srv.decisions = decisions
     srv.counter = 0
