@@ -122,6 +122,56 @@ and README covers the village. G4M1 was rewritten to T2 outcome 1
 (2026-12-22) and is green on the committed tree (PLAN §Rulings); its red
 record was the retired attempt's, not open work.
 
+Goal-5 yardsticks (PLAN.md `[checks]` item, 2026-12-22):
+`checks/G5M1.sh`…`checks/G5M8.sh`, one per goal-5 ACCEPTANCE milestone —
+`sh checks/G5M1.sh`, `sh checks/G5M2.sh`, `sh checks/G5M3.sh`,
+`sh checks/G5M4.sh`, `sh checks/G5M5.sh`, `sh checks/G5M6.sh`,
+`sh checks/G5M7.sh`, `sh checks/G5M8.sh` — headless, `checks/g5fake.py`
+(the only model any of them talks to; never a real model), artifacts under
+`/tmp/opencode`, reports to `.git/openloop-evidence/G5M<m>.txt` (goal 2/3/4
+evidence, their yardsticks and ci.yml untouched); nothing tests PLAN.md or
+the loop's own files. All 8 are **red on the current tree** for their
+milestone's missing feature (each FAIL line recorded in NOTES.md 2026-12-22)
+and gate their milestone; each asserts GOAL/ACCEPTANCE/PLAN-contract
+reference values, never this program's own output:
+M1 the page carries `aside id="admin"` with the admin-rules/admin-world/
+admin-brain/admin-saves sections while goal 4's map still draws (the real
+`web/app.js` through `tools/oe-mapshot`) and runs (tick advances);
+M2 the rules registry (name/unit/default/min/max/value/changed, ≥10 numbers),
+a changed rule marked and reset to its default, the World acts on the live
+village (storehouse +20 food, villager added, feed id 0, rain shown, ≥3
+`admin:` feed lines), saves round-trip (save/list/download/load) with the
+admin-touched save carrying its admin mark (god log), and the new world takes
+seed/villagers; M3 the identity leg only (PLAN §Rulings: the refusal leg is
+M3b's check) — `rules` prints every game number and the printed defaults
+replay identically (same state hash as the plain run);
+M4 with a password every mutating request (pause/speed/rain/save and all
+`/api/admin/*`) is 401 without the login, a wrong password is 401, the right
+one sets an HttpOnly+SameSite session cookie that makes the request work,
+repeated wrong passwords answer 429, the password-less loopback serve stays
+fully usable, and a non-loopback password-less serve is watch-only (403 +
+`watch-only` in the log); M5 the Brain panel switches the village and one
+villager while running (`/api/state` brain fields model/avg_reply_ms/
+failures/last_prompt/last_answer/per_villager) and `compare` prints 5 seed
+rows with stub/model columns and alive/starved/houses/births numbers against
+the fixture fake; M6 the captured prompt carries hunger/energy/health/carry/
+distance/stock/days/actions, the net-off fixture run starves a villager while
+the net-on run of the same fixture survives, the stub run holds the T2 floor
+(≥15 survivors — measured: the stub's seed-1 1440 run ends 18 alive with
+Tomas/Rosa `died (starved)` at 23/27 food in store, so a "no starved line"
+stub leg is a false premise and the self-inflicted-vs-sustained discriminator
+lives in the net-off/net-on pair), and `compare` says which setting ran;
+M7 `deploy/stack.yml` validates with the daemon-less `docker stack config`
+(PLAN §Rulings: no Docker daemon on this box), the Dockerfile carries a
+non-root `USER`, `/healthz` answers 200 ok, and autosave→resume continues the
+tick (`serve --day 4s --autosave DIR` → `--resume DIR`; the file name is
+`autosave-<seed>-<zero-padded tick>.json`); M8 VERSION says 0.5.0, the local
+build prints it, the README carries the admin-panel/compare/swarm chapters
+(secret/variables/deploy/update/rollback) and `deploy/stack.yml` carries
+example.com examples only (the CHANGELOG leg is the release-prep item's
+check — no two items share a check, PLAN §Rulings). Red yardsticks are not
+gate bullets until they close (the goal-3/4 precedent).
+
 - **M1 yardstick script** (M1): `sh checks/M1.sh` (exit 0 = pass. Vendored `web/vendor/pixi.min.js` + MIT LICENSE, no `package.json`, no `getContext`/CDN URL in the hand-written `web/index.html`/`web/app.js`, `PIXI.Application/Graphics/Text/Container` in `app.js`; `serve --seed 1 --villagers 10` prints `seed 1` + the open line, `/api/state` carries 10 named villagers (the 2026-12-21 M1a alignment: the stock world is 20 per GOAL-4, so this goal-2 yardstick pins the 10-villager world it measured explicitly); headless-Chrome census counts the merged atlas palette at the night blend (paused near tick 0: grass/tree/water-bank pixels, ±3 of atlas ⊕ 0x101947@.56 — re-recorded 2026-12-21 after PR #5 replaced flat tile colours; `--enable-unsafe-swiftshader --virtual-time-budget` for the WebGL atlas draw) — a colour count alone cannot see the map; SIGTERM closes the port)
 - **M2 yardstick script** (M2): `sh checks/M2.sh` (exit 0 = pass — M2 closed, green on this tree 2026-12-19. `viewport` meta; playwright-core at 390×844: no horizontal scroll, every **visible** button ≥44 CSS px (the closed inspector hides buttons — PR #5), map fills the width, header controls above the map (sel/feed moved into the inspector tabs), camera-mapped touch tap selects a villager and an empty visible point clears; at 1280×800 map-left/village-rail-right (#village-shell). Re-recorded 2026-12-21 for the merged spectator layout. Seen to fail on the pre-M2 tree: `tap on Mira did not select it (sel: "")` — the full-viewport canvas put the tap math off-tile. ci.yml re-runs it wherever the playwright machinery exists)
 - **M3 yardstick script** (M3): `sh checks/M3.sh` (exit 0 = pass — M3 closed, green on this tree 2026-12-19. `go test ./internal/sim -run Terrain -v` must PASS TestTerrainLakes/River/NoLoneWater/Forests/Bushes/Reachable (GOAL "Terrain" rules, seeds 1–20 — a missing test is a FAIL, `go test` alone would exit 0 on none); `run --ticks 0 --metrics` reports terrain counts (`terrain:{grass,tree,water}`); served map census shows water/forest pixels (re-recorded 2026-12-21 to the PR #5 atlas night blends: edges.png water bank + grove canopies — the flat-colour reference water 28080/tree 31968 predates the merge). Seen to fail on the pre-M3 tree: `FAIL: go test Terrain: TestTerrainLakes missing or not passing` (HEAD worktree run). ci.yml re-runs it wherever the chrome-headless-shell/PIL machinery exists)
