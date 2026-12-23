@@ -29,7 +29,9 @@ The server prints the world seed, then the URL to open:
 
 Open that URL in a browser — if 8080 is taken, any free port works:
 `--port P`. `--addr HOST` binds another address (the default is the
-loopback 127.0.0.1); started on a non-loopback address without an admin
+loopback 127.0.0.1, or `OPENEMERGENCE_ADDR` when set — the container image
+uses that env so `CMD ["serve"]` stays reachable); started on a
+non-loopback address without an admin
 password, the server serves the watching page only and says `watch-only`
 in its log. Ctrl+C stops the server, and the same `--seed N` always rebuilds
 the same world. `./openemergence --version` prints the version (the root
