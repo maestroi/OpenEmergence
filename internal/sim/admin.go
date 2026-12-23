@@ -95,6 +95,27 @@ func (w *World) AdminAddVillager() (Villager, error) {
 	return v, nil
 }
 
+// AdminWake wakes villager i (GOAL "World": "feed or wake the selected
+// villager"): the sleeping state clears and the villager goes idle, the way
+// the 06:00 wake does (engine.go). A villager that is not sleeping, dead or
+// unknown is refused.
+func (w *World) AdminWake(i int) error {
+	if i < 0 || i >= len(w.villagers) {
+		return fmt.Errorf("no villager with id %d", i)
+	}
+	if w.villagers[i].Dead {
+		return fmt.Errorf("villager %d (%s) is dead", i, w.villagers[i].Name)
+	}
+	v := &w.villagers[i]
+	if !v.Sleeping {
+		return fmt.Errorf("villager %d (%s) is not sleeping", i, v.Name)
+	}
+	v.Sleeping = false
+	v.Action = "idle"
+	w.RecordGod("wake", SaveGod{ID: i})
+	return nil
+}
+
 // villageSpawnTile picks a passable tile on the ring around the first
 // villager (the village's own ground), widening until it finds one — the
 // added villager never lands in water or on a tree.

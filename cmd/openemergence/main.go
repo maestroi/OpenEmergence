@@ -30,7 +30,7 @@ const llmTimeoutDefault = 10 * time.Second
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--load FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] | replay FILE")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -101,14 +101,25 @@ func run(args []string) int {
 	maxTokens := fs.Int("llm-max-tokens", 0, "max_tokens per model request: a decision uses N, a day plan 2N (default 300 / 600)")
 	metricsPath := fs.String("metrics", "", "write per-day metrics JSON to FILE")
 	savePath := fs.String("save", "", "write the world's save JSON to FILE")
+	loadPath := fs.String("load", "", "continue the saved world in FILE (metrics/run the save's world; --seed/--villagers ignored)")
 	noMemory := fs.Bool("no-memory", false, "turn memory off (GOAL outcome 4's comparison)")
 	fs.Parse(args)
 
-	w := sim.NewWorldScaled(*seed, *villagers, *resScale)
+	var w *sim.World
+	if *loadPath != "" {
+		lw, err := loadSaveFile(*loadPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "load: "+err.Error())
+			return 2
+		}
+		w = lw // the save's world, admin-touched and all (GOAL "Facts about the target")
+	} else {
+		w = sim.NewWorldScaled(*seed, *villagers, *resScale)
+	}
 	if *noMemory {
 		w.SetMemory(false) // GOAL.md "Memory": --no-memory turns memory off
 	}
-	brain, err := newBrain(*llmSpec, *modelName, *seed)
+	brain, err := newBrain(*llmSpec, *modelName, w.Seed())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
@@ -126,7 +137,7 @@ func run(args []string) int {
 	}
 	w.SetBrain(brain)
 
-	fmt.Printf("seed %d\n", *seed)
+	fmt.Printf("seed %d\n", w.Seed())
 	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
 		// M1a (GOAL "Day plan"): a plan ask prints `Mira plans: <goal>`;
 		// GOAL.md L10: the feed marks where each decision came from.

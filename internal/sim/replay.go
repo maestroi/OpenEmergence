@@ -151,6 +151,8 @@ func applyGodAction(w *World, g SaveGod) {
 		w.AdminAddVillager()
 	case "feed":
 		w.AdminFeed(g.ID)
+	case "wake":
+		w.AdminWake(g.ID)
 	case "set_rule":
 		w.Rules().Set(g.Rule, g.Value)
 	case "reset_rules":

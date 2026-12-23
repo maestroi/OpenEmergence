@@ -345,8 +345,20 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 			}
 			w.LogAdmin("fed "+name, "fed from the panel")
 			writeJSON(rw, map[string]any{"ok": true, "id": body.ID, "name": name})
+		case "wake":
+			if body.ID < 0 || body.ID >= len(w.Villagers()) {
+				http.Error(rw, fmt.Sprintf("no villager with id %d", body.ID), http.StatusBadRequest)
+				return
+			}
+			name := w.Villagers()[body.ID].Name
+			if err := w.AdminWake(body.ID); err != nil {
+				http.Error(rw, err.Error(), http.StatusBadRequest)
+				return
+			}
+			w.LogAdmin("woken "+name, "woken from the panel")
+			writeJSON(rw, map[string]any{"ok": true, "id": body.ID, "name": name})
 		default:
-			http.Error(rw, fmt.Sprintf("unknown villager action %q (add, feed)", body.Action), http.StatusBadRequest)
+			http.Error(rw, fmt.Sprintf("unknown villager action %q (add, feed, wake)", body.Action), http.StatusBadRequest)
 		}
 	})
 	mux.HandleFunc("/api/admin/rain", func(rw http.ResponseWriter, r *http.Request) {

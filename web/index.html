@@ -252,6 +252,7 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
         <button id="admin-add-fish" data-kind="fish">+20 fish</button>
         <button id="admin-villager-add">Add villager</button>
         <button id="admin-villager-feed">Feed selected</button>
+        <button id="admin-villager-wake">Wake selected</button>
         <button id="admin-rain">Rain</button>
       </div>
       <div id="admin-world-new">
@@ -333,6 +334,10 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   $('admin-villager-feed').addEventListener('click', function () {
     var id = (typeof selected === 'number') ? selected : 0;
     adminPost('/api/admin/villager', { action: 'feed', id: id }, 'fed villager ' + id);
+  });
+  $('admin-villager-wake').addEventListener('click', function () {
+    var id = (typeof selected === 'number') ? selected : 0;
+    adminPost('/api/admin/villager', { action: 'wake', id: id }, 'woken villager ' + id);
   });
   $('admin-rain').addEventListener('click', function () {
     adminPost('/api/admin/rain', {}, 'rain for one game day');
