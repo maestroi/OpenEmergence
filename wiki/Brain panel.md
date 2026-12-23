@@ -1,0 +1,16 @@
+# Brain panel
+
+Goal-5 M5b (GOAL.md L10 "Brain"): switch the whole village between stub and model while running, or give one selected villager the model while the others keep the stub; the panel shows the model, how long answers take, how many failed, and what the selected villager was told and answered.
+
+## What landed (our build, 2026-12-23)
+
+- **cmd `brainPanel`** (`cmd/openemergence/brain_panel.go`) **verified** (our build): serve's brain is now the panel, not a bare `asyncBrain`/stub. It routes every `Decide`/`Plan` per villager — village mode, an individual override (`overrides[name]`) winning — to the stub (synchronous: a non-empty decision the engine applies at once) or the model client (the existing `asyncBrain`: empty decision, background goroutine, arrival applied at the tick it lands). It implements the engine's `AsyncBrain`/`Planner`/`planAsyncBrain`/`ModelBacked` contracts by forwarding (`ModelBacked` = village mode "model", so M4b's model-first cadence keys off the village). A world swap (`rebrain`) rewires the panel: fresh stub for the new world, model client kept, overrides cleared.
+- **`POST /api/admin/brain {"mode":"model"|"stub","id":?}`** **verified** (our build, item check): no id switches the village and clears individual choices; an id switches only that villager (village keeps its mode); unknown mode and "model without a model URL" are 400. The switch rides the feed as an `admin: brain: …` line. Under the M4 admin gate like every `/api/admin` surface.
+- **`/api/state`** **verified** (our build): new `brain:{mode,model,avg_reply_ms,failures,last_prompt,last_answer,per_villager}` block plus the four numbers at the root (the item check's `jq has()` runs on the whole document). Sources: `askTracker.snapshot()` (avg ms), `HTTPClient.FailureCount()` (M5a's counter), `HTTPClient.LastPrompt()/LastAnswer()` — new, recorded in `chat()` before send and after a successful read, so a failed answer keeps the prompt and no answer (**verified** by `TestG5M5bLastPromptSurvivesAFailedAnswer`).
+- Evidence: item check verbatim `m1=model pv=stub m2=stub st=ok rc=0` CHECK-PASS against `checks/g5fake.py` + `checks/fixtures/g5m5.json`; negative control (set() ignoring the id) → `pv=null` CHECK-FAIL; `go test ./cmd/openemergence ./internal/llm -run TestG5M5b` 4 PASS; `./verify.sh` verify: OK.
+
+## Notes
+
+- **theory**: the panel UI (web/app.js) does not yet have a Brain section with the switch buttons — the API and state fields are the item's check; the [ux] AI-play item ("flips the village and a single villager between stub and model in the running panel") is where the browser controls land.
+- `per_villager` keys are the villagers' `/api/state` ids as strings; overrides are stored by name (the engine's `VillagerView` carries no id) and mapped at read time.
+- Related: [[Model panel]] (M2a's `model:{mode,open,waiting,avg_reply_ms,shares}` — untouched; `brain.mode` is the village's live switch, `model.mode` stays "is a model URL wired"), [[Background model requests]], [[Fake model server]].
