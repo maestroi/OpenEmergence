@@ -47,3 +47,4 @@
 - [[State of M5]] — read first for M5: what all its attempts show together (rewritten by the loop)
 
 - [[State of M6]] — read first for M6: what all its attempts show together (rewritten by the loop)
+- [[Sweep command]] — goal-6 M1a, sweep --vary/--rules/--seeds/--ticks/--jobs/--out, rules registry overrides before first tick, rows equal single runs, G6M1 contract pinned, eat_relief 5 @1440 collapses seed 1
