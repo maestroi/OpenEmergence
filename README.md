@@ -256,6 +256,11 @@ any pace; `--day auto` runs the stub at `--day-min`.
     docker run --rm -p 8080:8080 openemergence          # runs `openemergence serve`
     docker run --rm -p 8080:8080 openemergence serve --seed 1
 
+The release workflow also publishes this image as
+`ghcr.io/<owner>/<repository>:<version>` (`<version>` is the root `VERSION`
+manifest's content at the tag, e.g. `0.5.0`), so you can pull it instead of
+building: `docker pull ghcr.io/<owner>/<repository>:<version>`.
+
 ## Notes
 
 - `./openemergence` with no arguments prints the usage; `--help` is not a
