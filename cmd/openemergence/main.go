@@ -166,7 +166,18 @@ func runTo(out io.Writer, args []string) int {
 	w.SetSafetyNet(*safetyNet == "on") // GOAL outcome 4: the net is a switch, on by default
 
 	fmt.Fprintf(out, "seed %d\n", w.Seed())
+	// goal-6 M2a (GOAL "How a person uses it"): the run says what comes first
+	// for the feed's villagers — collect their names as the feed prints.
+	feedOrder := []string{}
+	seenFeed := map[string]bool{}
+	noteFeed := func(name string) {
+		if name != "" && !seenFeed[name] {
+			seenFeed[name] = true
+			feedOrder = append(feedOrder, name)
+		}
+	}
 	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
+		noteFeed(ev.Villager)
 		// M1a (GOAL "Day plan"): a plan ask prints `Mira plans: <goal>`;
 		// GOAL.md L10: the feed marks where each decision came from.
 		if ev.Action == "plans" {
@@ -180,6 +191,15 @@ func runTo(out io.Writer, args []string) int {
 		}
 		fmt.Fprintf(out, "%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 	})
+	// The focus line in GOAL's words for every villager the feed named.
+	for _, name := range feedOrder {
+		for j, v := range w.Villagers() {
+			if v.Name == name {
+				fmt.Fprintf(out, "focus: %s: %s\n", name, w.Focus(j).Full)
+				break
+			}
+		}
+	}
 	fmt.Fprintf(out, "survivors: %d\n", w.Survivors())
 	fmt.Fprintf(out, "state: %016x\n", w.StateHash())
 	if *savePath != "" {

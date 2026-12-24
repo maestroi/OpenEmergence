@@ -599,6 +599,7 @@ type villagerJSON struct {
 	Memories  []memoryJSON   `json:"memories"`  // M4a: newest first, ≤20 (GOAL.md L9)
 	Relations []relationJSON `json:"relations"` // M4b: friends/rivals with scores (GOAL.md L9, PLAN contract)
 	Plan      planJSON       `json:"plan"`      // M2a: today's day plan with the current step (GOAL "Day plan")
+	Focus     focusJSON      `json:"focus"`     // goal-6 M2a: what comes first for the villager now, in GOAL's words (GOAL "How a person uses it")
 	Job       string         `json:"job"`       // goal-4 M1a: the villager's job ("none" until one is named, M2)
 	IsChild   bool           `json:"is_child"`  // goal-4 M1a: false until births land (M1d/M5)
 	Home      *int           `json:"home"`      // goal-4 M1a: null until houses land (M1c) — a building index or null
@@ -611,6 +612,14 @@ type planStepJSON struct {
 	Action string `json:"action"`
 	Target string `json:"target"`
 	Why    string `json:"why"`
+}
+
+// focusJSON is a villager's focus line (goal-6 M2a, GOAL "How a person uses
+// it"): the stub's current priority and its reason in GOAL's words — full
+// for the selected panel, short (the priority alone) for the villager list.
+type focusJSON struct {
+	Full  string `json:"full"`
+	Short string `json:"short"`
 }
 
 // planJSON is a villager's day plan (M2a, PLAN contract): the goal, the
@@ -762,6 +771,14 @@ type deathJSON struct {
 	Cause string `json:"cause"`
 }
 
+// focusOf is the villager's focus line for /api/state (goal-6 M2a, GOAL "How
+// a person uses it"): the engine's Focus — the full line for the selected
+// panel, the short (the priority alone) for the villager list.
+func focusOf(w *sim.World, i int) focusJSON {
+	f := w.Focus(i)
+	return focusJSON{Full: f.Full, Short: f.Short}
+}
+
 func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	tick := w.CurrentTick()
 	minutes := (tick % sim.DayTicks) * 10
@@ -855,6 +872,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Memories:  memoriesOf(w, i),
 			Relations: relationsOf(w, i),
 			Plan:      plan,
+			Focus:     focusOf(w, i),
 			Job:       v.Job,
 			IsChild:   v.IsChild, // goal-4 M1d: children are born (GOAL "Families and births")
 			Home:      homeOf(v.Home),
