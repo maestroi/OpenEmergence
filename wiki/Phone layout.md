@@ -43,4 +43,14 @@ under it, then selected villager, then feed; no sideways scrolling; buttons ≥4
   `#mapwrap{align-self:stretch}`. Item check rc 0; `TestFixPhoneMapFitsPageWidth` (oe-mapshot
   `--page-width`) red-before/green-after; post-fix CDP: docSW 390, canvas 390 CSS px @dpr 2.
 
-Related: [[Map render]], [[Event feed and selection]], [[Checks yardstick]].
+- **verified (our build, 2026-12-24)**: the phone control row hit-tests — `#rain`/`#save` live in
+  the `#more` menu, which on phone rendered under the zoom cluster/map (untappable; `elementFromPoint`
+  at their centres hit −/Fit/+ and the map). Fix: `app.js placePhoneControls()` (clientWidth<700,
+  shim-safe) moves them into `#controls` before `#camera` on phone (back into `#menu` on desktop,
+  `#more` hidden), the phone header is `height:auto` with the row wrapping to two 44px rows and
+  `--header-h` exported for the fixed `#admin` top. The check's label filter also matched hidden
+  admin buttons labelled "Rain"/"Save" (display:none → zero rect, never hit-testable) — renamed
+  "Rain 1 day"/"Save as" (ids unchanged). `TestG6FixPhoneControlsHitTestThemselves` red-before/
+  green-after; item check `HITTEST Pause=true,Rain=true,Save=true`.
+
+Related: [[Map render]], [[Event feed and selection]], [[Checks yardstick]], [[Save confirmation]].
