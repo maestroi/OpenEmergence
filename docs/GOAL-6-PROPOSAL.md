@@ -106,6 +106,7 @@ A shift is one of `farmer`, `forager`, `fisher`, `woodcutter`, `quarrier`, `buil
 | Woodcutter, quarrier | Deliver at 8 units → work beside a tree or rock → walk to the nearest free one |
 | Builder | Work on the open site: bring what it needs from the store, else gather it, then build. Without a site: gather materials for what the village lacks and propose it |
 | Company | Go home, or to the store, and talk to someone within 3 tiles every 6 ticks |
+| Rest | Go home and recover; talk to housemates within 3 tiles every 12 ticks |
 
 - **Free** means that no other living villager is walking to that tile.
 - **After an interruption** the shift continues. Eating or sleeping never ends it.
@@ -117,6 +118,7 @@ A shift is one of `farmer`, `forager`, `fisher`, `woodcutter`, `quarrier`, `buil
 - **When:** once each morning at 06:00 plus `id mod 8` ticks, once each evening at `evening_at` plus the same, and when work runs out.
 - **Answer:** `{"do": "<one of the listed options>", "why": "<under 10 words>"}`.
 - **Prompt:** at most 450 tokens. It holds the villager's nature, needs and last work, the reserve in days with a word for it, stocks, field, open site, what the village lacks, how many people each job can use now and how many already do it, and friends. **Building and materials read "can wait" while the reserve is below 0.8 days,** and fishing then reads "hands missing" (review 4.4).
+- **Evening prompt:** says what each choice leads to: talking makes friends, two close friends become a couple, share a home and can have children. It names the partner, or the closest person and their points out of 50. It says whether work is needed tonight, from the reserve.
 - **Invalid or late answer:** use the built-in choice and count it as `fallback`.
 
 ### What the village lacks
@@ -177,7 +179,9 @@ Done when: with fixed shifts for 20 villagers (4 farmers, 8 foragers, 4 fishers,
 - [ ] [code] Add the chooser interface with its compact view, and ask in the morning, in the evening and when work runs out, spread over 8 ticks (check: go test ./internal/sim -run 'TestChoiceTimes$' -count=1 -v | grep -q -- '--- PASS: TestChoiceTimes')
 - [ ] [code] Give the built-in brain a choice by need: count wanted workers per job from the reserve, field and sites, subtract those already there, and add a small personal preference (check: go test ./internal/llm -run 'TestStubChoosesByNeed$' -count=1 -v | grep -q -- '--- PASS: TestStubChoosesByNeed')
 - [ ] [code] Add the evening: company or rest, and work only when the reserve is below 0.3 days (check: go test ./internal/llm -run 'TestStubEvening$' -count=1 -v | grep -q -- '--- PASS: TestStubEvening')
+- [ ] [code] Let people who rest at home chat with housemates at half the pace of company (check: go test ./internal/sim -run 'TestRestAtHomeChats$' -count=1 -v | grep -q -- '--- PASS: TestRestAtHomeChats')
 - [ ] [code] Let the model choose: compact prompt, strict answer check, built-in choice as a counted fallback; the test measures a prompt of at most 1800 characters (check: go test ./internal/llm -run 'TestModelChoice$' -count=1 -v | grep -q -- '--- PASS: TestModelChoice')
+- [ ] [code] Write the evening prompt as described under Choices: with an empty store it says that work helps tonight, with food for a day it says that nobody needs it, and it names the partner or the closest person (check: go test ./internal/llm -run 'TestEveningPrompt$' -count=1 -v | grep -q -- '--- PASS: TestEveningPrompt')
 - [ ] [code] Record choices so that a model run and a built-in run with shifts replay exactly; add `rev` 2 to new saves, load a save without `rev`, and refuse to replay its recording with a clear message (check: go test ./cmd/openemergence -run 'TestShiftReplay$' -count=1 -v | grep -q -- '--- PASS: TestShiftReplay')
 - [ ] [code] Prove that choices matter: over 20 seeds and 30 days, random choices end with at most 75% of the people of the built-in choice (check: go test ./internal/llm -run 'TestRandomChoicesDoWorse$' -count=1 -v | grep -q -- '--- PASS: TestRandomChoicesDoWorse')
 - [ ] [ux] Show each villager's shift and its reason in the list and the panel, and the reserve in days in the village panel

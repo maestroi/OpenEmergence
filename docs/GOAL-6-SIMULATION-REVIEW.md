@@ -30,7 +30,7 @@ No production code, goal file or check was changed. The experiments ran in a scr
 5. Ship ageing last. It emptied villages in most settings I tried, even with full stores.
 6. Let technology lower the cost of food later: better food per item, better tools and shorter walks (sections 5.6 and 10).
 
-**What is not solved.** Food still takes most of the working time. Without technology, about 12 of 20 adults must produce it, so 40% are free for other work. Ageing has no safe setting yet. A small model now survives, but it has not yet started families.
+**What is not solved.** Food still takes most of the working time. Without technology, about 12 of 20 adults must produce it, so 40% are free for other work. Ageing has no safe setting yet. A small model now survives; whether it also starts families is being tested.
 
 ## 2. Current implementation assessment
 
@@ -204,7 +204,25 @@ The corrected prompt changes two lines. While there is less than 0.8 days of foo
 
 **What Qwen still does worse:** it had no births in 10 days, built 13 houses against 23, and people were hungry more often.
 
-**Consequence for the design:** tell a small model what the village can use now, not only what exists. A wrong hint is worse than none.
+**Why Qwen had no families.** A couple needs 50 points of friendship, and only talking earns them. Villagers with the built-in brain talk about 1.2 times a day, those with Qwen 0.15 to 0.18 times. The evening prompt listed unfinished work and never said what company leads to. I put 101 recorded evenings to Qwen with two texts:
+
+| Evening text | Company | Rest | Keep working |
+|---|---|---|---|
+| Lists the choices only | 21% | 37% | 43% |
+| Says that talking leads to friends, a partner, a home and children, and whether work is needed tonight | 49% | 46% | 6% |
+
+With the second text, most of those who kept working did so because the store was nearly empty. To see whether 49% is enough, I gave the built-in brain these evening habits (40 villages, 30 days):
+
+| Evening habits | Villages with a birth | Births | People, mean |
+|---|---|---|---|
+| Built-in brain | 40 | 675 | 36.8 |
+| Qwen, first text | 2 | 6 | 20.1 |
+| Qwen, second text | 34 | 212 | 25.3 |
+| Qwen, second text, and people who rest at home chat with housemates at half the pace | 40 | 427 | 30.7 |
+
+So two things are needed: say what an evening can lead to, and let ordinary life at home build friendships too. A run with Qwen itself is in progress.
+
+**Consequence for the design:** tell a small model what the village can use now and what a choice leads to, not only what exists. A wrong hint is worse than none.
 
 ### 4.5 The running goal 6 (PR #10)
 
