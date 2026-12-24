@@ -80,6 +80,15 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 		return ReplayResult{OK: true, Hash: want}
 	}
 	p := NewWorldScaled(doc.Seed, doc.VillagerCount, doc.ResourceScale)
+	// T3b: a pre-change document (no RulesFormat 1) was saved under the
+	// pre-change defaults; the replayed world starts under them too, so it
+	// goes on under the rules the save was made with (M9: "loads and replays
+	// under the rules it was saved with").
+	if doc.RulesFormat != 1 {
+		if err := applyPreChangeDefaults(p); err != nil {
+			return ReplayResult{Err: err}
+		}
+	}
 	// goal-5 M2c: every god action recorded at a tick — rain and the admin
 	// actions alike, with their parameters — fires before the next tick, in
 	// recorded order (GOAL "Facts about the target": replaying a world with

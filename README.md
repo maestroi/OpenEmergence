@@ -335,8 +335,9 @@ in Docker without that file, set the same five rules in the admin panel:
   each adult, instead of about 8 model requests a day. The panel lists each
   villager's partner, children and parents.
 
-Without the rule nothing changes: old saves and recordings replay exactly. A
-save made with it needs a version that knows the rule.
+Without the rule nothing changes. Old saves load and go on under the rules
+they were saved with; a recording made before the default change may need the
+release it was made with to replay exactly.
 
 Why it works this way, with the measurements:
 [docs/GOAL-6-SIMULATION-REVIEW.md](docs/GOAL-6-SIMULATION-REVIEW.md).
