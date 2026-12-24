@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"openemergence/internal/llm"
 	"openemergence/internal/sim"
 )
 
@@ -45,5 +46,28 @@ func TestG5M3bRunTakesRulesFile(t *testing.T) {
 	bad := writeRulesFile(t, `{"rules":[{"name":"carry_cap","value":999}]}`)
 	if rc := run([]string{"--seed", "1", "--ticks", "3", "--rules", bad}); rc == 0 {
 		t.Fatal("run with an out-of-range rules file exited 0")
+	}
+}
+
+// TestRulesFileReplays: a run with changed rules replays to its own hash. The
+// rules a file sets are recorded like a panel edit, but the world is not
+// marked as touched by an admin.
+func TestRulesFileReplays(t *testing.T) {
+	w := sim.NewWorld(1)
+	if err := applyRulesFile(writeRulesFile(t, `{"rules":[{"name":"carry_cap","value":10},{"name":"eat_relief","value":50}]}`), w); err != nil {
+		t.Fatal(err)
+	}
+	if w.AdminTouched() {
+		t.Error("a rules file marked the world admin-touched")
+	}
+	if n := len(w.GodActions()); n != 1 {
+		t.Errorf("recorded %d rule changes, want 1: carry_cap 10 is the default", n)
+	}
+	w.SetBrain(llm.NewStub(1))
+	for i := 0; i < 300; i++ {
+		w.Tick()
+	}
+	if res := sim.ReplaySave(w.Snapshot()); !res.OK {
+		t.Fatalf("replay differs at tick %d (err %v)", res.DifferTick, res.Err)
 	}
 }
