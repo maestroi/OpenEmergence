@@ -159,6 +159,12 @@ jobs:
           go test ./cmd/openemergence -run TestAutosaveResume -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
           go test ./cmd/openemergence -run TestAutosaveWindow -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
           go test ./internal/sim -run TestSaveCarriesActivePlan -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" + outcome 8 (TICKETS T4, 2026-12-24): a recorded
+      # stub world replays exactly — the synchronous day plan rides the save
+      # (SavePlan.Sync) and the replay re-sets it where the live run answered
+      # it. Literal name; the count guard fails a rename or a miss too.
+      - name: Sync-plan replay gate (outcome 8, T4)
+        run: go test ./internal/sim -run TestG6T4SyncPlanRidesSaveAndReplays$ -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
       # GOAL "Done means" + outcome 5 (goal-5 M7a): the container runs
       # headless-proof — /healthz answers 200 ok and the Dockerfile carries a
       # non-root USER (no daemon here; the build leg is the Dockerfile's own

@@ -24,7 +24,7 @@ count leg, a broken replay fails this one).
 **The gate (2026-12-24, T4 reproduce):** `checks/G6T4ReplayExact.sh` — seeds
 1-3 at 300/1440/4320 ticks under the default rules, `rules/thriving.json`,
 `shifts` 0 (0.5.4-standard), `eat_relief` 40 and `carry_cap` 5 (45 pairs, ~23s)
-— red until the fix lands (CHECKS.md "T4 replay-exact gate").
+— green since the fix (see below; CHECKS.md "T4 replay-exact gate").
 
 **The limit moved with the T3 merge (our build, measured 2026-12-24 on
 ac287b5):** the merged jobs engine's default/`eat_relief` 40/`carry_cap` 5/
@@ -45,9 +45,20 @@ was cleared. `StateHash` covers neither plans nor paths (verified by reading
 `internal/sim/sim.go`), so the plan-flow divergence is invisible until an
 action exposes it.
 
-**The real fix (theory, not landed):** record the synchronous plan in the
-save and let a replay re-set it through the arrival handler without the
-extra ask the handler fires for async plans — engine surgery on the goal-5
-parity machinery (M6/M7, autosave windows, the tamper clause) with its own
-regression surface. Parked after the merge increment; if a future check
-fails on stub full-history replay, this page is the diagnosis.
+**The fix (landed 2026-12-24, commit 6958129 — verified: `sh
+checks/G6T4ReplayExact.sh` → `PASS (all 45 worlds replay ok)`, our
+build):** the synchronous plan now rides the save — engine.go's Planner
+path appends `SavePlan{Sync: true}` (a replay's own brain records
+nothing), and replay.go re-sets sync plans through the **Planner path**
+at the tick and trigger where the live run answered them
+(`replayBrain.Plan`), not the arrival handler: the handler's extra ask
+and top-of-tick placement would run the step before the tick's
+hunger/trigger order. Two replay legs also consumed a recorded decision
+out of its trigger — the walker-arrival continuation (the
+`brainHasRecordedFor` half dropped; the plan alone owns an arrival now
+that plans ride the save) and the model-first loop's rec path (gated on
+`SaveDoc.ModelRun`: 1 = model-backed live run, 2 = stub, 0 = pre-T4
+document keeps today's behaviour) — the Isla @224 case: the loop stole
+the need-ask eat and the routine errand never ran. `TestRulesFileReplays`
+is back to main's settings (eat_relief 50); `saves/qa1.json` still
+replays ok.
