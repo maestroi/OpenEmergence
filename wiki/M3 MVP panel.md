@@ -25,3 +25,12 @@ the page had no panel.
 - **ruled out**: no browser exists on this machine (DIRECTION ruling), so the
   panel is proven headlessly (oe-mapshot drive + markup grep); a real `[ux]`
   play is the next item.
+- **verified (our build, 2026-12-24 fix)**: pause-state reload desync (needs
+  play 2026-12-24: server pause survived reload, fresh page showed "Pause"
+  over a frozen world, first click only relabelled) is fixed — `/api/state`
+  carries top-level `paused` (from `paceCtrl`, server.go) and `web/app.js`
+  `poll()` sets the `#pause` label/class from `s.paused` every poll, so a
+  fresh page over a paused world starts as "Play" and one click resumes.
+  Tests: `g6_fix_pause_state_test.go` (state field + oe-mapshot label sync,
+  red first); item check (chrome-headless-shell dump-dom) rc 0.
+
