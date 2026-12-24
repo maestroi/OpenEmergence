@@ -8,7 +8,8 @@ package main
 import "openemergence/internal/sim"
 
 type worldBox struct {
-	w *sim.World
+	w         *sim.World
+	rulesPath string // serve's --rules FILE: a new world from the panel starts with it too
 }
 
 func newWorldBox(w *sim.World) *worldBox { return &worldBox{w: w} }

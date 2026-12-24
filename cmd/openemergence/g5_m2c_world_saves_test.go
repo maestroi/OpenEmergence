@@ -115,6 +115,22 @@ func TestG5M2cNewWorldEndpoint(t *testing.T) {
 	}
 }
 
+// A server started with --rules FILE starts the panel's new worlds with it too;
+// rules sent along with the new world win over the file.
+func TestNewWorldKeepsTheRulesFile(t *testing.T) {
+	box := newWorldBox(sim.NewWorld(1))
+	box.rulesPath = "../../rules/thriving.json"
+	srv := httptest.NewServer(newHandlerBox(box, nil, &paceCtrl{speed: 1}, "", t.TempDir(), nil, 1, nil, nil))
+	defer srv.Close()
+	code, body := adminPost(t, srv, "/api/admin/world", `{"seed":7,"villagers":5,"rules":[{"name":"eat_relief","value":40}]}`)
+	if code != 200 {
+		t.Fatalf("POST /api/admin/world answered %d: %s", code, body)
+	}
+	if w := box.get(); w.Seed() != 7 || w.Rule("shifts") != 1 || w.Rule("storehouse_cap") != 300 || w.Rule("eat_relief") != 40 {
+		t.Fatalf("seed %d, shifts %d, storehouse_cap %d, eat_relief %d; want 7, 1, 300, 40", w.Seed(), w.Rule("shifts"), w.Rule("storehouse_cap"), w.Rule("eat_relief"))
+	}
+}
+
 func TestG5M2cSavesRoundTrip(t *testing.T) {
 	w := sim.NewWorld(1)
 	for i := 0; i < 5; i++ {

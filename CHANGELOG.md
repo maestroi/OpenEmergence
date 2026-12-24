@@ -4,6 +4,67 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.5.4
+
+- **A new world keeps the server's rules**: when `serve` was started with
+  `--rules FILE`, a world started from the admin panel now begins with those
+  rules too. Before, it fell back to the standard ones.
+
+## 0.5.3
+
+Villagers can work a whole day, found families and grow a village. Off until
+you switch it on; without it nothing changes, and old saves and recordings play
+exactly as before.
+
+- **A job for the day**: with the rule `shifts` on, a villager chooses a job
+  each morning and works on it all day. Eating and sleeping need no choice.
+- **Evenings and families**: company makes friends, friends become couples,
+  couples get a house and children.
+- **Switch it on** with `--rules rules/thriving.json`, or set its five rules in
+  the admin panel: `shifts` 1, `storehouse_cap` 300, `eat_relief` 50,
+  `harvest_food` 3, `catch_fish` 2. A new world starts with the standard rules,
+  so start the world first and then set them.
+- **What to expect**: with the built-in brain, villages of 20 grow to about 44
+  people in 30 days. With Qwen 3.5 9B they survive and grow, to about 30: it
+  chooses jobs little better than chance.
+- **Fewer questions for a model**: about 2.3 a day for each adult, not 8.
+- **A clearer page**: a thin bar with the stocks, the feed as a chat box under
+  the map, and one panel on the right. The admin controls are behind **Admin**.
+- **A run with `--rules` can be replayed**, and the game computes about 8 times
+  faster.
+
+## 0.5.2
+
+Villagers with an AI model can feed themselves.
+
+- **They walk to what they choose**: "gather, bush 61,37", "plant, field" or
+  "take, storehouse" chosen from a distance starts with the walk. Before, the
+  game refused it and the villager stood still until it starved.
+- **One answer picks up to 3 berries**, not one: a model answers too rarely to
+  feed a villager berry by berry.
+- **A late or failed answer no longer starves them**: the safety net also
+  steps in when the model gave no answer. Answers are asked to be short, which
+  makes them faster.
+- **They know where food is**: the model is told where the storehouse is, that
+  everyone may take food there, and how many crops are ripe or growing. A bare
+  field is no longer named as food.
+- **Replays are exact again** when a model's answer lands while its villager
+  walks, and when a plan ends in an action that was carried out.
+
+## 0.5.1
+
+The container of 0.5.0 made to work in a swarm.
+
+- **The image is published**: the release names it in lowercase
+  (`ghcr.io/<owner>/<repository>`), as a registry requires.
+- **It can save**: the image's non-root user owns `/data`, so autosaves and
+  named saves reach the volume.
+- **It continues**: `deploy/stack.yml` passes `--resume`, and `serve --resume`
+  on its own, still empty autosave directory starts a new village instead of
+  stopping.
+- **A new world keeps its autosaves**: the newest autosave is the last one
+  written. Before, an older village that lived longer outranked a new one.
+
 ## 0.5.0
 
 The village you can play with: an admin panel in the browser beside the map,

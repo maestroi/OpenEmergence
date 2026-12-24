@@ -73,7 +73,8 @@ func TestG5M2aRulesRegistryListsEveryGameNumber(t *testing.T) {
 		if r.Name == "" || r.Unit == "" {
 			t.Errorf("rule %+v lacks a name or unit", r)
 		}
-		if !(r.Min < r.Default && r.Default < r.Max) {
+		onOff := r.Min == 0 && r.Max == 1 && r.Default == 0 // a switch starts at one of its two ends
+		if !onOff && !(r.Min < r.Default && r.Default < r.Max) {
 			t.Errorf("rule %s: default %d is not inside its allowed range %d..%d", r.Name, r.Default, r.Min, r.Max)
 		}
 		if r.Value != r.Default || r.Changed {

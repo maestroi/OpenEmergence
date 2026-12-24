@@ -184,7 +184,7 @@ func runTo(out io.Writer, args []string) int {
 			fmt.Fprintf(out, "%s plans: %s%s\n", ev.Villager, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 			return
 		}
-		if ev.Action == "birth" {
+		if ev.Action == "birth" || ev.Action == "couple" {
 			// goal-4 M1d (GOAL "Families and births"): "Ana and Oskar have a child: Lio".
 			fmt.Fprintf(out, "%s%s\n", ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 			return
@@ -280,12 +280,18 @@ func serve(args []string) int {
 	}
 	var w *sim.World
 	savePath := ""
+	newest := ""
 	if *resumeFlag != "" {
-		newest, err := newestAutosave(*resumeFlag)
-		if err != nil {
+		var err error
+		if newest, err = resumePath(*resumeFlag, autosaveDir); err != nil {
 			fmt.Fprintf(os.Stderr, "resume: %v\n", err)
 			return 1
 		}
+		if newest == "" {
+			fmt.Fprintf(os.Stderr, "resume: no autosave in %s yet, starting a new village\n", *resumeFlag)
+		}
+	}
+	if newest != "" {
 		loaded, err := loadSaveFile(newest)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "resume: %v\n", err)
@@ -367,6 +373,7 @@ func serve(args []string) int {
 	// in a box the panel can swap (new world, loaded save).
 	mu := &sync.Mutex{}
 	box := newWorldBox(w)
+	box.rulesPath = *rulesPath
 	ctrl := &paceCtrl{speed: 1, auto: auto, fixedLen: dayLen, dayLen: dayLen, dayMin: *dayMin, dayMax: *dayMax}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

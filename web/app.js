@@ -56,21 +56,25 @@ const tabs = ['events','person','list'];
 // goal-4 M4 (GOAL "How a person uses it"): the tab row's labels are owned by
 // the page script — the headless proxy sees no static HTML — re-applied to the
 // static buttons so desktop and phone share one source.
-const tabRow = [['personTab','Villager'],['eventsTab','Feed'],['listTab','Villagers'],['close','×']];
+const tabRow = [['eventsTab','Feed'],['listTab','Villagers'],['personTab','Villager'],['close','×']];
 for (const [id, label] of tabRow) byId(id).textContent = label;
 byId('tabs').replaceChildren(...tabRow.map(([id]) => byId(id)));
 
+// On a desktop the feed has its own box under the map, so it is no tab there.
+const desktop = () => document.documentElement.clientWidth >= 700;
 function inspector(open, tab = currentTab) {
   currentTab = tab;
   panel.hidden = !open;
   byId('inspect').setAttribute('aria-expanded', String(open));
+  listEl.hidden = tab !== 'list';
+  byId('person').hidden = tab !== 'person';
   for (const id of tabs) {
-    if (id !== 'list') byId(id).hidden = id !== tab;
     byId(id + 'Tab').setAttribute('aria-selected', String(open && id === tab));
   }
   layoutMap();
 }
-byId('inspect').addEventListener('click', () => inspector(panel.hidden));
+byId('inspect').addEventListener('click', () => // also comes back from the admin panel
+  inspector(panel.hidden || !!document.body?.classList?.contains('admin-open')));
 byId('close').addEventListener('click', () => inspector(false));
 for (const tab of tabs) {
   byId(tab + 'Tab').addEventListener('click', () => inspector(true, tab));
@@ -89,6 +93,20 @@ function element(tag, text, className) {
   node.className = className;
   node.textContent = text;
   return node;
+}
+
+// The chat box under the map: births, deaths, couples and buildings are news,
+// every other line is a villager's.
+const NEWS = /^admin:| died:|have a child|are a couple|proposes|finished|\brain\b|fallback:/i;
+let chatKind = '';
+const chatKinds = [['chatAll',''],['chatPeople','people'],['chatNews','news']];
+for (const [id, kind] of chatKinds) {
+  byId(id).addEventListener('click', () => {
+    chatKind = kind;
+    for (const [other] of chatKinds) byId(other).setAttribute('aria-pressed', String(other === id));
+    lastFeed = null;
+    if (state) renderFeed(state);
+  });
 }
 
 let lastFeed;
@@ -110,16 +128,19 @@ function renderFeed(s) {
   if (key === lastFeed) return;
   lastFeed = key;
   const rows = lines.slice().reverse().map(line => {
-    const talk = /: talk\b/i.test(line);
-    const notable = / died:|: (give|harvest)\b|fallback:|\brain\b/i.test(line);
-    const row = element('p', '', talk ? 'talk' : notable ? 'notable' : '');
     const message = line.replace(/ \((?:stub|model|routine|plan)\)$/, '');
-    const dialogue = talk && talks.get(message)?.pop();
-    if (dialogue) row.appendChild(element('strong', dialogue, ''));
-    else if (talk || notable) row.appendChild(element('strong', talk ? 'Conversation' : 'Notable', ''));
-    row.appendChild(element('span', line.replace(': move_to ', ': walking '), dialogue ? 'context' : ''));
+    const talk = /: talk\b/i.test(line) && talks.get(message)?.pop();
+    const row = element('p', '', NEWS.test(line) ? 'news' : 'people');
+    const [, who, what, why] = row.className === 'news' ? [] : /^([^:]+): (.*?)(?: \((.*)\))?$/.exec(message) || [];
+    if (talk) row.appendChild(element('strong', talk, ''));
+    else if (who) {
+      row.appendChild(element('strong', who, ''));
+      row.appendChild(element('span', ': ' + what.replace(/^move_to\b/, 'walking'), 'what'));
+      if (why) row.appendChild(element('span', ' (' + why + ')', ''));
+    } else row.appendChild(element('span', message, ''));
+    if (!talk) row.appendChild(element('span', line.slice(message.length), 'mark'));
     return row;
-  });
+  }).filter(row => !chatKind || row.className === chatKind);
   feedEl.replaceChildren(...rows);
 }
 
@@ -147,20 +168,37 @@ function renderDeaths(s) {
 // with births and deaths so far, and the open construction sites with their
 // progress and remaining materials. Reads the top-level `village` block
 // (PLAN contract, M1a).
+let lastVillage;
 function renderVillage(s) {
   const v = s.village || {};
-  const lines = [
-    'food ' + (v.food || 0) + ' · wood ' + (v.wood || 0) +
-      ' · stone ' + (v.stone || 0) + ' · fish ' + (v.fish || 0),
-    'population ' + (v.population || 0) + ' · births ' + (v.births || 0) +
-      ' · deaths ' + (v.deaths || 0) + ' · ' + (v.sleeping_outside || 0) +
-      ' sleeping outside',
-  ];
+  const deaths = deathsEl.textContent;
+  const key = JSON.stringify([v, deaths]);
+  if (key === lastVillage) return;
+  lastVillage = key;
+  const item = (label, value, className = '') => {
+    const node = element('span', '', className);
+    node.appendChild(element('span', label + ' ', 'key'));
+    node.appendChild(element('span', String(value || 0), ''));
+    return node;
+  };
+  const row = items => {
+    const node = element('div', '', '');
+    items.forEach((it, i) => {
+      if (i) node.appendChild(element('span', ' · ', 'dot'));
+      node.appendChild(it);
+    });
+    return node;
+  };
+  const died = item('deaths', v.deaths);
+  died.title = deaths;
+  const people = [item('population', v.population), item('births', v.births), died];
+  if (v.sleeping_outside) people.push(element('span', v.sleeping_outside + ' sleeping outside', 'warn'));
+  const rows = [row(['food','wood','stone','fish'].map(k => item(k, v[k], 'icon-' + k))), row(people)];
   for (const site of v.sites || []) {
-    lines.push(site.kind + ' site at ' + site.x + ',' + site.y + ' — ' +
-      site.progress + '% built, need ' + (site.need || 'materials delivered'));
+    rows.push(row([element('span', site.kind.replace('_', ' ') + ' site ' + site.progress + '% built, ' +
+      (site.need ? 'needs ' + site.need : 'all materials there'), '')]));
   }
-  villageEl.textContent = lines.join('\n');
+  villageEl.replaceChildren(...rows);
 }
 
 // goal-4 M4 (GOAL "How a person uses it"): the villager list — every villager
@@ -395,9 +433,8 @@ function layoutMap() {
   byId('fit').setAttribute('aria-pressed', String(!zoom));
 }
 window.addEventListener('resize', () => {
-  if (currentTab === 'list' && document.documentElement.clientWidth >= 700) {
-    inspector(false, 'events');
-  } else layoutMap();
+  if (currentTab === 'events' && desktop()) inspector(!panel.hidden, 'list');
+  else layoutMap();
 });
 let drag, following = false;
 function follow(enabled) {
@@ -1164,5 +1201,6 @@ document.addEventListener('oe-admin-login', () => {
   }
 });
 
+if (desktop()) inspector(true, 'list');
 requestAnimationFrame(frame);
 poll();

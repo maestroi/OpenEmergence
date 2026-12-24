@@ -1,0 +1,227 @@
+package sim
+
+// Households (part of the rule `shifts`): two friends become a couple, a couple
+// gets a house of its own, and a couple with room and a fed village has a child.
+
+import (
+	"fmt"
+	"hash/fnv"
+	"slices"
+)
+
+// pairWarmth is what one talk does to the score of two people, fixed by the
+// seed: most warm slowly, some quickly, a few not at all.
+func (w *World) pairWarmth(a, b string) int {
+	h := fnv.New64a()
+	fmt.Fprintf(h, "%d:%s:%s", w.seed, min(a, b), max(a, b))
+	switch n := h.Sum64() % 20; {
+	case n < 3:
+		return -2
+	case n < 10:
+		return 2
+	case n < 17:
+		return 4
+	}
+	return 7
+}
+
+// couldPair reports whether i and j are two single adults who are not parent
+// and child or brother and sister.
+func (w *World) couldPair(i, j int) bool {
+	a, b := &w.villagers[i], &w.villagers[j]
+	if i == j || a.Dead || b.Dead || a.IsChild || b.IsChild || a.shift.Partner > 0 || b.shift.Partner > 0 ||
+		slices.Contains(a.shift.Parents[:], j+1) || slices.Contains(b.shift.Parents[:], i+1) {
+		return false
+	}
+	for _, p := range a.shift.Parents {
+		if p > 0 && slices.Contains(b.shift.Parents[:], p) {
+			return false
+		}
+	}
+	return true
+}
+
+// livesIn counts the people of a house, couplesIn its couples.
+func (w *World) livesIn(home int) int {
+	n := 0
+	for i := range w.villagers {
+		if v := &w.villagers[i]; !v.Dead && v.Home == home {
+			n++
+		}
+	}
+	return n
+}
+
+func (w *World) couplesIn(home int) int {
+	n := 0
+	for i := range w.villagers {
+		if v := &w.villagers[i]; !v.Dead && v.Home == home && v.shift.Partner > i+1 {
+			n++
+		}
+	}
+	return n
+}
+
+// room is how many people a house holds: one per bed and one more, because a
+// couple shares a bed.
+func (w *World) room() int { return w.Rule("house_beds") + 1 }
+
+// house returns the emptiest finished house with fewer than below people that
+// fits, -1 when there is none.
+func (w *World) house(below int, fits func(home int) bool) int {
+	best := -1
+	for h, b := range w.buildings {
+		if n := w.livesIn(h); b.Kind == "house" && b.Done && n < below && (fits == nil || fits(h)) {
+			best, below = h, n
+		}
+	}
+	return best
+}
+
+// homesShort reports whether the village needs another house: a couple has
+// none of its own and none stands empty, or fewer than two places are free.
+func (w *World) homesShort() bool {
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if !v.Dead && v.shift.Partner > i+1 && (v.Home < 0 || w.couplesIn(v.Home) > 1 || w.livesIn(v.Home) >= w.room()) {
+			return w.house(1, nil) < 0
+		}
+	}
+	free := 0
+	for h, b := range w.buildings {
+		if b.Kind == "house" && b.Done {
+			free += max(0, w.room()-w.livesIn(h))
+		}
+	}
+	return free < 2
+}
+
+// households is the day's turn: children grow up, couples form, everybody gets
+// a home and children are born.
+func (w *World) households() []Event {
+	var events []Event
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Dead {
+			v.Home = -1
+			continue
+		}
+		if p := v.shift.Partner; p > 0 && w.villagers[p-1].Dead {
+			v.shift.Partner = 0
+		}
+		if v.IsChild && w.tick-v.bornTick >= w.Rule("child_days")*DayTicks {
+			v.IsChild = false
+		}
+	}
+	for { // the warmest pair first
+		warm, a, b := BirthScoreMin-1, -1, -1
+		for i := range w.villagers {
+			for j := i + 1; j < len(w.villagers); j++ {
+				if m := min(w.Relation(i, j), w.Relation(j, i)); m > warm && w.couldPair(i, j) {
+					warm, a, b = m, i, j
+				}
+			}
+		}
+		if a < 0 {
+			break
+		}
+		va, vb := &w.villagers[a], &w.villagers[b]
+		va.shift.Partner, vb.shift.Partner = b+1, a+1
+		ev := Event{Tick: w.tick, Villager: va.Name, Action: "couple", Reason: fmt.Sprintf("%s and %s are a couple", va.Name, vb.Name)}
+		w.pushFeed(ev)
+		events = append(events, ev)
+	}
+	w.assignHomes()
+	for i, n := 0, len(w.villagers); i < n; i++ {
+		v := &w.villagers[i]
+		j := v.shift.Partner - 1
+		if v.Dead || j < i || v.Home < 0 || v.Home != w.villagers[j].Home || w.livesIn(v.Home) >= w.room() {
+			continue
+		}
+		last := max(v.shift.LastKid, w.villagers[j].shift.LastKid)
+		if last > 0 && w.tick-last < w.Rule("birth_gap_days")*DayTicks {
+			continue
+		}
+		if all := w.Survivors(); all >= PopulationCap || w.foodReserve(all) < w.Rule("birth_reserve") {
+			break
+		}
+		v.shift.LastKid, w.villagers[j].shift.LastKid = w.tick, w.tick
+		home := v.Home
+		events = append(events, w.birth(home, i, j)) // moves w.villagers: v is stale from here
+		kid := &w.villagers[len(w.villagers)-1]
+		kid.Home, kid.shift.Parents = home, [2]int{i + 1, j + 1}
+	}
+	return events
+}
+
+// assignHomes houses by household: partners together, couples apart from other
+// couples, children with their parents, single adults where there is room.
+func (w *World) assignHomes() {
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Dead || v.shift.Partner <= i+1 {
+			continue
+		}
+		m := &w.villagers[v.shift.Partner-1]
+		if v.Home >= 0 && v.Home == m.Home {
+			continue
+		}
+		if h := w.house(w.room()-1, nil); h >= 0 {
+			v.Home, m.Home = h, h
+		} else if v.Home >= 0 && w.livesIn(v.Home) < w.room() {
+			m.Home = v.Home
+		} else if m.Home >= 0 && w.livesIn(m.Home) < w.room() {
+			v.Home = m.Home
+		}
+	}
+	noCouple := func(h int) bool { return w.couplesIn(h) == 0 }
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Dead || v.Home < 0 {
+			continue
+		}
+		if old := v.Home; v.shift.Partner > i+1 && w.couplesIn(old) > 1 { // the couple moves out with its children
+			h := w.house(1, nil)
+			if h < 0 {
+				continue
+			}
+			v.Home, w.villagers[v.shift.Partner-1].Home = h, h
+			for k := range w.villagers {
+				if c := &w.villagers[k]; !c.Dead && c.IsChild && c.Home == old && slices.Contains(c.shift.Parents[:], i+1) {
+					c.Home = h
+				}
+			}
+		} else if v.shift.Partner == 0 && !v.IsChild && w.couplesIn(old) > 0 && w.livesIn(old) >= w.room() { // a lodger makes room
+			if h := w.house(w.room()-1, noCouple); h >= 0 {
+				v.Home = h
+			}
+		}
+	}
+	for i := range w.villagers {
+		if v := &w.villagers[i]; !v.Dead && v.Home < 0 {
+			if v.Home = w.house(w.room(), noCouple); v.Home < 0 {
+				v.Home = w.house(w.room(), nil)
+			}
+		}
+	}
+}
+
+// Family names villager i's living relatives for the panel.
+func (w *World) Family(i int) []string {
+	out := []string{}
+	add := func(id int, as string) {
+		if id > 0 && !w.villagers[id-1].Dead {
+			out = append(out, w.villagers[id-1].Name+" ("+as+")")
+		}
+	}
+	s := w.villagers[i].shift
+	add(s.Partner, "partner")
+	for j := range w.villagers {
+		if slices.Contains(w.villagers[j].shift.Parents[:], i+1) {
+			add(j+1, "child")
+		}
+	}
+	add(s.Parents[0], "parent")
+	add(s.Parents[1], "parent")
+	return out
+}

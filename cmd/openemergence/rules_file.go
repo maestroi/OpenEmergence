@@ -34,7 +34,7 @@ func applyRulesFile(path string, w *sim.World) error {
 		if r.Value == nil {
 			continue // default stands
 		}
-		if err := w.Rules().Set(r.Name, *r.Value); err != nil {
+		if err := w.SetRule(r.Name, *r.Value); err != nil {
 			return err
 		}
 	}

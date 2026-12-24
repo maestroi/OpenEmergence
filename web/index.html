@@ -33,7 +33,8 @@ header { background:var(--pine); box-shadow:0 2px #12282855; z-index:1; display:
 #zoomIn,#zoomOut,#close { font-size:20px; font-weight:400; width:38px }
 #fit { width:50px }
 nav { justify-self:end; gap:10px }
-#inspect[aria-expanded=true],#fit[aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
+body.admin-open #inspect { border-color:var(--edge) !important; color:inherit !important }
+#inspect[aria-expanded=true],#adminToggle[aria-expanded=true],#fit[aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
 details { position:relative }
 summary { list-style:none; letter-spacing:2px }
 summary::-webkit-details-marker { display:none }
@@ -45,7 +46,7 @@ summary::-webkit-details-marker { display:none }
 #mapwrap { flex:1; min-width:0; min-height:0; overflow:hidden; position:relative }
 canvas { position:absolute; display:block; image-rendering:pixelated; touch-action:none; cursor:grab }
 canvas:active { cursor:grabbing }
-#panel { flex:0 0 320px; background:var(--pine); display:flex; flex-direction:column; min-height:0; overflow-wrap:anywhere }
+#panel { background:var(--pine); display:flex; flex-direction:column; min-height:0; overflow-wrap:anywhere }
 #tabs { padding:8px 12px 0; border-bottom:1px solid var(--edge) }
 #tabs button { background:none; border:none; border-radius:0; color:var(--muted); height:44px }
 #tabs button:hover { color:white }
@@ -60,14 +61,33 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 .bar { font:13px monospace; letter-spacing:2px; color:#addc95 }
 #sel .entry { padding:7px 0; font-size:13px; color:#d5e0d7 }
 #sel .heading { margin-top:17px; padding-top:14px; border-top:1px solid var(--edge); color:var(--gold); font-weight:650 }
-#events { padding-top:10px }
-#model { padding:12px 0 }
+/* The village bar: icons are the atlas frames icon_food … icon_fish. */
+#village-panel { flex:none; display:flex; align-items:center; gap:28px; height:32px; padding:0 18px; white-space:nowrap;
+  overflow:auto hidden; scrollbar-width:none; background:#122a2d; border-block:1px solid var(--edge); font-size:13px; font-variant-numeric:tabular-nums }
+#village-panel > div { display:flex; gap:16px }
+#village-panel .dot { display:none }
+#village-panel .key { color:var(--muted); white-space:pre }
+#village-panel .warn { color:#ffb696 }
+#village-panel [class*=icon-] { display:flex; align-items:center }
+#village-panel [class*=icon-]::before { content:""; width:16px; height:16px; margin-right:6px; background:url(/art/village.png) 0 -96px; image-rendering:pixelated }
+#village-panel .icon-wood::before { background-position-x:-16px }
+#village-panel .icon-stone::before { background-position-x:-32px }
+#village-panel .icon-fish::before { background-position-x:-48px }
+#events { display:flex; flex-direction:column; min-width:0; min-height:0; padding:0; background:#122a2d }
+#chat-bar { flex:none; display:flex; align-items:center; gap:6px; padding:5px 12px; border-top:1px solid var(--edge) }
+#chat-bar button { height:26px; padding:0 12px; font-size:12px }
+#chat-bar [aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
+#model { margin-left:auto; text-align:right }
 #model::before { content:"Model · " }
-#deaths { color:#ffb696; white-space:pre-line }
-#feed p { margin:0; padding:11px 6px; border-bottom:1px solid #335151; font-size:13px; color:var(--muted) }
-#feed .talk,#feed .notable { margin:5px 0; padding-left:11px; border-left:3px solid; background:#254444; color:var(--gold) }
-#feed .talk { color:#a0e9ce }
-#feed strong { display:block; font-size:14px; margin-bottom:3px }
+#deaths { display:none; color:#ffb696; white-space:pre-line }
+/* Newest line at the bottom: rows arrive newest first, and a reversed column
+   keeps the scroll at the end by itself. */
+#feed { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column-reverse; padding:8px 14px; scrollbar-color:var(--edge) transparent; overflow-wrap:anywhere }
+#feed p { flex:none; margin:0; padding:1px 0; font-size:13px; line-height:1.5 }
+#feed strong { color:var(--gold); font-weight:650 }
+#feed .news { color:#a0e9ce }
+#feed .what { color:var(--muted) }
+#feed .mark { color:var(--muted); font-size:11px }
 .context,.action { color:var(--muted); font-size:12px; font-weight:400; display:block }
 .action { font-size:14px; margin-top:2px }
 #sel .title { font-size:20px }
@@ -79,15 +99,13 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   padding:0 10px; border-radius:10px; background:#162431; color:#fff6ce;
   font:bold 14px/24px sans-serif; max-width:min(280px,90%); overflow-wrap:anywhere;
 }
-#village-shell { display:flex; flex-direction:column; flex:0 0 clamp(260px,23vw,340px);
-  min-height:0; background:var(--pine); border-left:1px solid var(--edge) }
-#village-panel { border-bottom:1px solid var(--edge) }
-#villager-list { flex:1 }
-#village-shell section::before { display:block; font-weight:650; color:var(--gold); margin-bottom:8px }
-#village-panel::before { content:"Village" }
-#villager-list::before { content:"Villagers" }
-#village-shell section:empty::after { content:"—"; color:var(--muted) }
-.villager-row { display:grid; grid-template-columns:16px minmax(0,1fr) auto minmax(0,1.3fr) minmax(0,1fr) auto;
+/* The right column is main's (top bar + tabbed inspector): the goal-6 focus
+   line and the short list line render into #sel / #villager-list from app.js,
+   so the row grid keeps the branch's six columns (portrait, name, job, doing,
+   focus, bars) with main's click affordance. */
+#villager-list { padding-top:6px }
+.villager-row:first-child { border-top:0 }
+.villager-row { cursor:pointer; display:grid; grid-template-columns:16px minmax(0,1fr) auto minmax(0,1.3fr) minmax(0,1fr) auto;
   align-items:center; gap:6px; padding:10px 0; border-top:1px solid var(--edge); font-size:13px }
 .villager-row img { width:16px; image-rendering:pixelated }
 .villager-row :is(strong,.doing,.job,.focus) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
@@ -98,10 +116,10 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 .child-tag { color:var(--muted); font-size:9px } /* goal-4 M5: child rows */
 .tiny-bars { display:grid; gap:2px }
 .tiny-bars .bar { font-size:6px; line-height:1; letter-spacing:0 }
-#listTab { display:none }
-/* goal-5 M1: the admin panel — a side panel on desktop, a tab on phone. */
-#adminToggle { display:none }
-#admin { flex:0 0 280px; min-height:0; background:var(--pine); border-left:1px solid var(--edge);
+/* goal-5 M1: the admin panel — in place of the inspector on desktop, the
+   whole page on a phone; the Admin button opens and closes it. */
+body:not(.admin-open) #admin { display:none }
+#admin { min-height:0; background:var(--pine); border-left:1px solid var(--edge);
   display:flex; flex-direction:column; overflow:auto; overflow-wrap:anywhere }
 #admin-head { display:flex; align-items:center; justify-content:space-between; flex:none;
   padding:10px 14px; border-bottom:1px solid var(--edge); color:var(--gold); font-weight:650; letter-spacing:2px }
@@ -127,10 +145,13 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 .rule-row input { width:64px; height:26px }
 .rule-meta { grid-column:1 / -1; color:var(--muted); font-size:11px }
 .rule-changed { color:var(--gold); font-weight:650 }
-@media (min-width:700px) and (max-width:1000px) {
-  #layout:has(#panel:not([hidden])) #village-shell { flex-basis:210px }
-  #panel { flex-basis:270px }
-  #admin { flex-basis:210px }
+@media (min-width:700px) {
+  #layout { display:grid; grid-template:minmax(0,1fr) clamp(130px,24vh,210px) / minmax(0,1fr) auto }
+  #mapwrap { grid-area:1/1 }
+  #events { grid-area:2/1; border-top:2px solid var(--edge) }
+  #village-shell { grid-area:1/2/3/3; min-height:0 }
+  #panel,#admin { height:100%; width:clamp(280px,26vw,350px); border-left:1px solid var(--edge) }
+  #eventsTab, body.admin-open #panel { display:none }
 }
 @media (max-width: 850px) {
   #pace,.label { display:none }
@@ -153,21 +174,19 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   nav > :is(button,details) { flex:none }
   #saved { min-width:0; max-width:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   #layout { flex-direction: column }
+  #village-shell { display:contents }
   #panel { flex:0 0 min(41dvh,360px); max-height:50%; border-top:2px solid var(--edge) }
   #panel[hidden] { display:flex !important; flex-basis:auto }
-  #panel[hidden] > section, #panel[hidden] #close, #personTab, #village-shell { display:none }
-  #listTab { display:flex }
+  #panel[hidden] > section, #panel[hidden] #close, #personTab, #events { display:none }
   #panel:not([hidden]):has(#sel:not(:empty)) #personTab { display:flex }
+  #panel:has(#eventsTab[aria-selected=true]):not([hidden]) { flex-basis:auto }
+  #village-shell:has(#panel:not([hidden]) #eventsTab[aria-selected=true]) + #events { display:flex; flex:0 0 calc(min(41dvh,360px) - 55px) }
+  #deaths { display:block; padding:8px 14px 0 }
   #tabs { padding-inline:6px; gap:2px }
-  #eventsTab { order:-1 }
-  #panel:has(#listTab[aria-selected=true]):not([hidden]) { flex-basis:auto }
-  #panel:has(#listTab[aria-selected=true]):not([hidden]) + #village-shell {
-    display:flex; flex-basis:calc(min(41dvh,360px) - 55px); border:0 }
-  #village-panel { padding-block:8px }
-  #village-panel::before { display:inline; margin-right:12px }
-  #villager-list::before { display:none }
+  #village-panel { gap:14px; padding:0 10px }
+  #village-panel > div { gap:12px }
+  #village-panel [class*=icon-] .key { font-size:0 } /* the icon says it; still read aloud */
   button,select,summary { min-height: 44px; padding:0 8px }
-  #adminToggle { display:flex }
   body:not(.admin-open) #admin { display:none }
   body.admin-open #admin { position:fixed; top:var(--header-h,104px); left:0; right:0; bottom:0; z-index:6; border-left:0 }
   #pause { width:88px }
@@ -213,7 +232,7 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
          line inside the nav row (see the max-width:699px block) — a wrapping
          span collapsed to a tall column that escaped the header. -->
     <span id="saved" role="status" aria-live="polite"></span>
-    <button id="adminToggle" aria-label="Admin panel" aria-controls="admin" title="Admin panel">Admin</button>
+    <button id="adminToggle" aria-label="Admin panel" aria-expanded="false" aria-controls="admin" title="Admin panel">Admin</button>
     <details id="more"><summary aria-label="More actions" title="More actions">•••</summary>
       <div id="menu"><button id="rain" {{OE_LOCK}}title="Make it rain for one game day">Rain</button>
         <button id="save" {{OE_LOCK}}title="Write the world to world-save.json">Save</button>
@@ -221,34 +240,20 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
     </details>
   </nav>
 </header>
+<!-- Stock, people and building sites in one thin row (app.js renderVillage). -->
+<section id="village-panel" aria-label="Village"></section>
 <div id="layout">
   <div id="mapwrap"></div>
+  <div id="village-shell"><!-- the one column on the right: inspector or admin -->
   <aside id="panel" hidden aria-label="Inspector">
     <div id="tabs">
-      <button id="personTab" role="tab" aria-controls="person" aria-selected="false">Villager</button>
       <button id="eventsTab" role="tab" aria-controls="events" aria-selected="false">Feed</button>
-      <button id="listTab" role="tab" aria-controls="village-shell" aria-selected="false">Villagers</button>
+      <button id="listTab" role="tab" aria-controls="villager-list" aria-selected="false">Villagers</button>
+      <button id="personTab" role="tab" aria-controls="person" aria-selected="false">Villager</button>
       <button id="close" aria-label="Close inspector">×</button>
     </div>
-    <section id="person" role="tabpanel" aria-labelledby="personTab"><button id="follow" hidden>Follow</button><div id="sel"></div></section>
-    <section id="events" role="tabpanel" aria-labelledby="eventsTab" hidden>
-      <div id="deaths"></div><div id="feed"></div><div id="model">stub</div>
-    </section>
-  </aside>
-  <aside id="village-shell" aria-label="Village overview">
-    <section id="village-panel" aria-label="Village"></section>
-    <section id="villager-list" aria-label="Villagers"></section>
-    <!-- Example only, replace the image sources with atlas frames when wired.
-    <div class="villager-row">
-      <img alt="" src="child_down_idle"><strong>Mira</strong>
-      <img alt="Farmer" src="job_farmer"><span class="doing">Sowing wheat</span>
-      <span class="tiny-bars">
-        <span class="bar">████████░░</span>
-        <span class="bar amber">███░░░░░░░</span>
-        <span class="bar red">█░░░░░░░░░</span>
-      </span>
-    </div>
-    -->
+    <section id="villager-list" role="tabpanel" aria-labelledby="listTab" hidden></section>
+    <section id="person" role="tabpanel" aria-labelledby="personTab" hidden><button id="follow" hidden>Follow</button><div id="sel"></div></section>
   </aside>
   <aside id="admin" aria-label="Admin panel">
     <div id="admin-head"><span>ADMIN</span><button id="adminClose" aria-label="Close admin panel">×</button></div>
@@ -315,6 +320,17 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
       <p id="admin-save-note" role="status" aria-live="polite"></p>
     </section>
   </aside>
+  </div>
+  <!-- The chat box: under the map on a desktop, the Feed tab on a phone. -->
+  <section id="events" aria-label="Village chat">
+    <div id="deaths"></div><div id="feed"></div>
+    <div id="chat-bar">
+      <button id="chatAll" aria-pressed="true">All</button>
+      <button id="chatPeople" aria-pressed="false">Villagers</button>
+      <button id="chatNews" aria-pressed="false">News</button>
+      <div id="model">stub</div>
+    </div>
+  </section>
 </div>
 <script src="/vendor/pixi.min.js"></script>
 <script src="/art/manifest.js"></script>
@@ -347,8 +363,14 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
     }).catch(function () { /* server not up yet */ });
     setTimeout(pollAdmin, 1000);
   }
-  $('adminToggle').addEventListener('click', function () { document.body.classList.add('admin-open'); });
-  $('adminClose').addEventListener('click', function () { document.body.classList.remove('admin-open'); });
+  function showAdmin(open) { // layoutMap: the map takes the space a closed panel leaves
+    document.body.classList.toggle('admin-open', open);
+    $('adminToggle').setAttribute('aria-expanded', String(document.body.classList.contains('admin-open')));
+    layoutMap();
+  }
+  $('adminToggle').addEventListener('click', function () { showAdmin(); });
+  $('adminClose').addEventListener('click', function () { showAdmin(false); });
+  $('inspect').addEventListener('click', function () { showAdmin(false); });
   $('admin-save').addEventListener('click', function () {
     fetch('/api/save', { method: 'POST' }).then(function (r) {
       if (r.status === 401) { showAdminNeedsLogin(); $('admin-save-note').textContent = 'needs login — enter the admin password'; return; }

@@ -606,7 +606,7 @@ type villagerJSON struct {
 	Job       string         `json:"job"`       // goal-4 M1a: the villager's job ("none" until one is named, M2)
 	IsChild   bool           `json:"is_child"`  // goal-4 M1a: false until births land (M1d/M5)
 	Home      *int           `json:"home"`      // goal-4 M1a: null until houses land (M1c) — a building index or null
-	Family    []string       `json:"family"`    // goal-4 M1a: empty until families land (M5)
+	Family    []string       `json:"family"`    // living relatives: "Ana (partner)" (sim/household.go)
 }
 
 // planStepJSON is one step of a villager's day plan (M2a, GOAL "Day plan
@@ -880,7 +880,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Job:       v.Job,
 			IsChild:   v.IsChild, // goal-4 M1d: children are born (GOAL "Families and births")
 			Home:      homeOf(v.Home),
-			Family:    []string{}, // families land with M5
+			Family:    w.Family(i),
 		})
 	}
 	for _, e := range w.Feed() {
@@ -892,7 +892,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			st.Feed = append(st.Feed, fmt.Sprintf("%s plans: %s%s", e.Villager, e.Reason, llm.SourceMark(e.Source, e.Reason)))
 			continue
 		}
-		if e.Action == "birth" {
+		if e.Action == "birth" || e.Action == "couple" {
 			// goal-4 M1d (GOAL "Families and births"): "Ana and Oskar have a child: Lio".
 			st.Feed = append(st.Feed, fmt.Sprintf("%s%s", e.Reason, llm.SourceMark(e.Source, e.Reason)))
 			continue

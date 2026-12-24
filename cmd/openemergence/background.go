@@ -31,6 +31,50 @@ type asyncBrain struct {
 	plans        []sim.PlanArrival // M2a: landed day plans (the plan ask is backgrounded too)
 	inflight     int
 	planInflight int
+	choices      []sim.ChoiceArrival // landed choices (sim/shift.go)
+	choosing     int
+	expected     map[string]string // who is still thinking -> the job they will probably take
+}
+
+// Choose backgrounds a villager's choice for the day or the evening.
+func (b *asyncBrain) Choose(v sim.ChoiceView) (sim.Choice, error) {
+	ch, ok := b.inner.(sim.Chooser)
+	if !ok {
+		return sim.Choice{}, errors.New("no chooser")
+	}
+	b.mu.Lock()
+	b.choosing++
+	if v.Slot != "evening" {
+		// Many are asked in the same tick. Count the others as if they chose
+		// what the village needs, or all of them fill the same gap.
+		for _, job := range b.expected {
+			v.Jobs[job]++
+		}
+		b.expected[v.Name] = llm.NeededJob(v)
+	}
+	b.mu.Unlock()
+	b.tracker.begin(v.Name)
+	go func() {
+		c, err := ch.Choose(v)
+		b.tracker.end(v.Name) // clear before the arrival is visible
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		b.choosing--
+		delete(b.expected, v.Name)
+		if err == nil { // else the choice stays due and is asked again
+			b.choices = append(b.choices, sim.ChoiceArrival{Name: v.Name, Choice: c})
+		}
+	}()
+	return sim.Choice{}, sim.ErrChoicePending
+}
+
+// ChoiceArrivals hands the engine the choices that landed since the last call.
+func (b *asyncBrain) ChoiceArrivals() []sim.ChoiceArrival {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := b.choices
+	b.choices = nil
+	return out
 }
 
 // Plan backgrounds a day-plan ask for serve (M2a): the engine gets
@@ -89,7 +133,7 @@ func newAsyncBrain(inner sim.Brain, tracker *askTracker) *asyncBrain {
 		s.SetReporter(tracker)
 		tracker.useReporter()
 	}
-	return &asyncBrain{inner: inner, tracker: tracker}
+	return &asyncBrain{inner: inner, tracker: tracker, expected: map[string]string{}}
 }
 
 // Decide starts the ask in the background and reports pending (empty
@@ -144,5 +188,5 @@ func (b *asyncBrain) Waiting(name string) bool {
 func (b *asyncBrain) settled() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.inflight == 0 && len(b.arrived) == 0 && b.planInflight == 0 && len(b.plans) == 0
+	return b.inflight == 0 && len(b.arrived) == 0 && b.planInflight == 0 && len(b.plans) == 0 && b.choosing == 0 && len(b.choices) == 0
 }

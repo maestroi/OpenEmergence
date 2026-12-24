@@ -123,20 +123,30 @@ func autosaveTick(name string) int {
 	return n
 }
 
-// listAutosaves returns DIR's autosave file names, newest (largest tick)
-// first.
+// listAutosaves returns DIR's autosave file names, last written first (the
+// larger tick on a tie). Not by tick alone: a new world starts at tick 0, and
+// an older village's saves would then outrank and prune its own.
 func listAutosaves(dir string) ([]string, error) {
 	ents, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
 	var names []string
+	written := map[string]time.Time{}
 	for _, e := range ents {
 		if !e.IsDir() && strings.HasPrefix(e.Name(), autosavePrefix) && strings.HasSuffix(e.Name(), autosaveSuffix) {
 			names = append(names, e.Name())
+			if fi, err := e.Info(); err == nil {
+				written[e.Name()] = fi.ModTime()
+			}
 		}
 	}
-	sort.Slice(names, func(i, j int) bool { return autosaveTick(names[i]) > autosaveTick(names[j]) })
+	sort.Slice(names, func(i, j int) bool {
+		if a, b := written[names[i]], written[names[j]]; !a.Equal(b) {
+			return a.After(b)
+		}
+		return autosaveTick(names[i]) > autosaveTick(names[j])
+	})
 	return names, nil
 }
 
@@ -164,4 +174,17 @@ func newestAutosave(dir string) (string, error) {
 		return "", fmt.Errorf("no autosave in %s", dir)
 	}
 	return filepath.Join(dir, names[0]), nil
+}
+
+// resumePath is the save `serve --resume DIR` continues from. "" means a new
+// village: DIR is this server's own autosave directory and holds none yet, the
+// first start of a container that always passes --resume.
+func resumePath(dir, autosaveDir string) (string, error) {
+	if filepath.Clean(dir) == filepath.Clean(autosaveDir) {
+		names, err := listAutosaves(dir)
+		if os.IsNotExist(err) || err == nil && len(names) == 0 {
+			return "", nil
+		}
+	}
+	return newestAutosave(dir)
 }

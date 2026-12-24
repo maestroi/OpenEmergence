@@ -6,6 +6,8 @@ package sim
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -45,6 +47,16 @@ func (w *World) Tick() []Event {
 		for _, a := range ab.Arrivals() {
 			if i := w.villagerByName(a.Name); i >= 0 && !w.villagers[i].Dead {
 				evs, _ := w.applyDecision(i, a.Decision, "decision")
+				w.decisions[len(w.decisions)-1].Landed = true
+				events = append(events, evs...)
+			}
+		}
+	}
+	if rb, ok := w.brain.(*replayBrain); ok {
+		for _, d := range rb.landed() {
+			if i := w.villagerByName(d.Villager); i >= 0 && !w.villagers[i].Dead {
+				evs, _ := w.applyDecision(i, d.decision(), "decision")
+				w.decisions[len(w.decisions)-1].Landed = true
 				events = append(events, evs...)
 			}
 		}
@@ -197,6 +209,9 @@ func (w *World) Tick() []Event {
 		if tile.Growth > CropRipeTicks {
 			tile.Growth = CropRipeTicks
 		}
+	}
+	if w.shiftsOn() { // shift.go: a job for the day instead of an ask per step
+		return w.endTick(w.shiftTick(events), n0)
 	}
 	tod := w.tick % DayTicks
 	night := tod >= 132 || tod < 36      // 22:00 until 06:00 (GOAL "Routine")
@@ -514,6 +529,12 @@ func (w *World) Tick() []Event {
 			events = append(events, w.askMany(i, &asks, true)...)
 		}
 	}
+	return w.endTick(events, n0)
+}
+
+// endTick closes a tick: the day's row and the day's turn at midnight, then the
+// hash of the state and of the decisions recorded since n0.
+func (w *World) endTick(events []Event, n0 int) []Event {
 	if w.tick%DayTicks == 0 { // the day just ended: freeze its metrics row
 		w.dayStats = append(w.dayStats, w.daySnapshot(w.tick/DayTicks-1))
 		w.dayActions = make(map[string]int)
@@ -530,8 +551,12 @@ func (w *World) Tick() []Event {
 				w.metToday[i][j] = false
 			}
 		}
-		w.birthDay = 0                                 // goal-4 M1d: the day's birth count starts fresh
-		events = append(events, w.dayTurnVillage()...) // goal-4 M1d: children grow, qualifying houses birth
+		w.birthDay = 0 // goal-4 M1d: the day's birth count starts fresh
+		if w.shiftsOn() {
+			events = append(events, w.households()...)
+		} else {
+			events = append(events, w.dayTurnVillage()...) // goal-4 M1d: children grow, qualifying houses birth
+		}
 	}
 	// M6: the per-tick state hash goes into the save, so a replay can report
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
@@ -580,8 +605,14 @@ func (w *World) askMany(i int, asks *[]int, wantDecision bool) []Event {
 			step := v.plan.Steps[v.planIdx]
 			(*asks)[i]++
 			d := Decision{Action: step.Action, Target: step.Target, Reason: step.Why, Source: v.plan.Source}
+			if rb, ok := w.brain.(*replayBrain); ok {
+				rb.Decide(VillagerView{Name: v.Name}) // the recorded step is this one: not an answer to a later ask
+			}
 			evs, applied := w.applyDecision(i, d, "plan_step")
 			out = append(out, evs...)
+			if applied && d.Action != "move_to" && len(v.path) > 0 {
+				return out // the step walks to its place first (errandTile) and runs on arrival
+			}
 			v.planIdx++
 			if !applied {
 				// The step is refused: skipped and noted in the feed (GOAL
@@ -791,9 +822,26 @@ func (w *World) sustainWork(i int) []Event {
 // same trim applyDecision gives recorded decisions).
 func (w *World) pushFeed(ev Event) {
 	w.feed = append(w.feed, ev)
-	if len(w.feed) > 50 {
-		w.feed = w.feed[len(w.feed)-50:]
+	if len(w.feed) <= 50 {
+		return
 	}
+	// Everyday lines go first: up to 25 news lines stay, however old.
+	drop, news := -1, 0
+	for i, e := range w.feed {
+		if isNews(e) {
+			news++
+		} else if drop < 0 {
+			drop = i
+		}
+	}
+	if drop < 0 || news > 25 {
+		drop = slices.IndexFunc(w.feed, isNews)
+	}
+	w.feed = slices.Delete(w.feed, drop, drop+1)
+}
+
+func isNews(e Event) bool {
+	return e.Action == "birth" || e.Action == "couple" || e.Action == "died" || strings.HasSuffix(e.Reason, " finished")
 }
 
 // applyDecision carries one decided action out: the engine checks it
@@ -809,7 +857,8 @@ func (w *World) applyDecision(i int, d Decision, class string) ([]Event, bool) {
 	// the rules may correct — a model-sourced idle for a villager that needs
 	// food is routed to food it can reach; every other decision stands. A
 	// recorded brain (a replay) keeps its recorded decisions (M6 parity).
-	if w.SafetyNet != nil && class == "decision" && d.Source == "model" && d.Action == "idle" && !w.brainIsRecorded() {
+	// A model that failed to answer (the fallback's idle) starves it as surely.
+	if w.SafetyNet != nil && class == "decision" && byModel(d) && d.Action == "idle" && !w.brainIsRecorded() {
 		if c, ok := w.netCorrect(i, d); ok {
 			d = c
 		}
@@ -903,6 +952,18 @@ func (w *World) execute(i int, d Decision) bool {
 	if d.Action != "fish" {
 		v.fishWork = 0 // banked fish ticks belong to the current fishing spot
 	}
+	if byModel(d) {
+		if x, y, ok := w.errandTile(i, d); ok {
+			if path := w.pathTo(v.X, v.Y, x, y); len(path) > 0 {
+				v.path = path
+				v.gatherIntent = d.Action == "gather"
+				v.Action = "move_to"
+				v.Sleeping = false
+				v.workKind, v.workTile = "", -1
+				return true
+			}
+		}
+	}
 	switch d.Action {
 	case "eat":
 		// GOAL goal-4 "Fish": a fish eases hunger like a berry — the meal
@@ -927,24 +988,9 @@ func (w *World) execute(i int, d Decision) bool {
 	case "gather":
 		bi := w.adjacentBush(i)
 		if bi < 0 {
-			// M5 (GOAL outcome 6): a careless model says gather without a
-			// usable target — routine eating does not depend on the model,
-			// but it needs food, and food only comes from gathering, so the
-			// game fulfils the intent: walk to the nearest tile beside a
-			// bush holding berries (the next gather ask picks them up).
-			// The stub keeps goal-2's refusal — its empty-bush probe is
-			// outcome 4's comparison.
-			if d.Target == "" && d.Source == "model" {
-				if x, y := w.nearestGatherTileFor(i); x >= 0 {
-					if path := w.pathTo(v.X, v.Y, x, y); len(path) > 0 {
-						v.path = path
-						v.gatherIntent = true
-						v.Action = "move_to"
-						v.Sleeping = false
-						return true
-					}
-				}
-			}
+			// A model's gather away from a bush walked there above
+			// (errandTile). The stub keeps goal-2's refusal — its
+			// empty-bush probe is outcome 4's comparison.
 			v.gatherIntent = false
 			w.noteEmptyBush(i) // M4a: the bush it reached for is empty
 			v.Action = "idle"
@@ -953,6 +999,14 @@ func (w *World) execute(i int, d Decision) bool {
 		w.bushes[bi].Berries--
 		v.gatherIntent = false
 		if v.carryTotal() < w.Rule("carry_cap") {
+			v.Carry++
+		}
+		// A model is asked a few times a day, the stub at every berry: one
+		// berry (30 ticks of hunger) an answer starves it beside a full bush,
+		// so its gather fills up to 3 berries. More strips the bush for the
+		// next villager: at 5 a careless model starves the village (G3M5).
+		for byModel(d) && w.bushes[bi].Berries > 0 && v.Carry < 3 && v.carryTotal() < w.Rule("carry_cap") {
+			w.bushes[bi].Berries--
 			v.Carry++
 		}
 		v.Action = "gather"
@@ -1084,7 +1138,7 @@ func (w *World) execute(i int, d Decision) bool {
 		v.workKind, v.workTile = "fish", -1 // M1e: the work continues tick by tick at the shore
 		if v.fishWork >= need {
 			v.fishWork = 0
-			v.CarryFish++ // the shore-stay fisher banks the next fish tick by tick (workKind stands)
+			v.CarryFish += min(w.Rule("catch_fish"), w.Rule("carry_cap")-v.carryTotal()) // the shore-stay fisher banks the next fish tick by tick (workKind stands)
 		}
 		return true
 	case "deposit":
@@ -1369,6 +1423,14 @@ func (w *World) view(i int) VillagerView {
 	ntX, ntY, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
 		return w.adjacentTree(y*MapSize+x) >= 0
 	})
+	ripeTiles, growingTiles := 0, 0
+	for _, f := range w.field {
+		if f.Ripe() {
+			ripeTiles++
+		} else if f.Planted {
+			growingTiles++
+		}
+	}
 	nsX, nsY, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
 		return w.nextToStorehouse(y*MapSize + x)
 	})
@@ -1529,6 +1591,8 @@ func (w *World) view(i int) VillagerView {
 		NearestTreeY:       ntY,
 		NearestStorehouseX: nsX,
 		NearestStorehouseY: nsY,
+		RipeTiles:          ripeTiles,
+		GrowingTiles:       growingTiles,
 		// Goal-4 M1c (GOAL "Buildings"): the village's construction work.
 		OpenSites:         len(sites),
 		SiteAdjacent:      siteAdj,
@@ -1849,17 +1913,18 @@ func (w *World) gatherable(x, y int) bool {
 // one adjacent to a bush holding berries; -1,-1 when none is reachable.
 func (w *World) nearestGatherTile(x0, y0 int) (int, int) {
 	type pt struct{ x, y int }
-	seen := map[pt]bool{{x0, y0}: true}
-	queue := []pt{{x0, y0}}
+	var seen [MapSize * MapSize]bool
+	seen[y0*MapSize+x0] = true
+	queue := append(make([]pt, 0, 512), pt{x0, y0})
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
+			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
 				continue
 			}
-			seen[q] = true
+			seen[q.y*MapSize+q.x] = true
 			if w.gatherable(q.x, q.y) {
 				return q.x, q.y
 			}
@@ -1903,17 +1968,18 @@ func (w *World) nearestGatherTileFor(i int) (int, int) {
 // the nearest one matching; -1,-1,false when none is reachable.
 func (w *World) gatherTileMatching(x0, y0 int, match func(x, y int) bool) (int, int, bool) {
 	type pt struct{ x, y int }
-	seen := map[pt]bool{{x0, y0}: true}
-	queue := []pt{{x0, y0}}
+	var seen [MapSize * MapSize]bool
+	seen[y0*MapSize+x0] = true
+	queue := append(make([]pt, 0, 512), pt{x0, y0})
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
+			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
 				continue
 			}
-			seen[q] = true
+			seen[q.y*MapSize+q.x] = true
 			if match(q.x, q.y) {
 				return q.x, q.y, true
 			}
@@ -1967,17 +2033,18 @@ func (w *World) nearestFieldTile(x0, y0 int) (int, int) {
 // nearest farm field tile matching; -1,-1,false when none is reachable.
 func (w *World) nearestFieldTileMatching(x0, y0 int, match func(FieldTile) bool) (int, int, bool) {
 	type pt struct{ x, y int }
-	seen := map[pt]bool{{x0, y0}: true}
-	queue := []pt{{x0, y0}}
+	var seen [MapSize * MapSize]bool
+	seen[y0*MapSize+x0] = true
+	queue := append(make([]pt, 0, 512), pt{x0, y0})
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
+			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
 				continue
 			}
-			seen[q] = true
+			seen[q.y*MapSize+q.x] = true
 			if fi := w.fieldAt(q.x, q.y); fi >= 0 && match(w.field[fi]) {
 				return q.x, q.y, true
 			}
@@ -1995,9 +2062,10 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 	}
 	type pt struct{ x, y int }
 	start := pt{x0, y0}
-	prev := map[pt]pt{}
-	seen := map[pt]bool{start: true}
-	queue := []pt{start}
+	var prev [MapSize * MapSize]pt
+	var seen [MapSize * MapSize]bool
+	seen[y0*MapSize+x0] = true
+	queue := append(make([]pt, 0, 512), start)
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
@@ -2006,7 +2074,7 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 			cur := pt{x1, y1}
 			for cur != start {
 				steps = append(steps, [2]int{cur.x, cur.y})
-				cur = prev[cur]
+				cur = prev[cur.y*MapSize+cur.x]
 			}
 			for i, j := 0, len(steps)-1; i < j; i, j = i+1, j-1 {
 				steps[i], steps[j] = steps[j], steps[i]
@@ -2015,11 +2083,11 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 		}
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
+			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
 				continue
 			}
-			seen[q] = true
-			prev[q] = p
+			seen[q.y*MapSize+q.x] = true
+			prev[q.y*MapSize+q.x] = p
 			queue = append(queue, q)
 		}
 	}
@@ -2061,6 +2129,107 @@ func adjacentVillagerAt(w *World, i int) int {
 }
 
 func (w *World) adjacentVillager(i int) int { return adjacentVillagerAt(w, i) }
+
+// byModel reports a decision that stands in for a model's answer: its own, or
+// the fallback taken when it failed to give one.
+func byModel(d Decision) bool { return d.Source == "model" || d.Source == "fallback" }
+
+// errandTile is where a model's villager must walk before it can do what the
+// model chose: the prompt offers "bush 31,18", "field" and "storehouse" as
+// targets, so an action chosen from a distance starts with the walk instead of
+// being refused (refused, the villager stood still and starved asking for the
+// same bush). ok is false when it is already there or no such place is left.
+func (w *World) errandTile(i int, d Decision) (int, int, bool) {
+	v := &w.villagers[i]
+	here := v.Y*MapSize + v.X
+	near := func(match func(tile int) bool) (int, int, bool) {
+		if match(here) {
+			return -1, -1, false
+		}
+		return w.gatherTileMatching(v.X, v.Y, func(x, y int) bool { return match(y*MapSize + x) })
+	}
+	bush := func() (int, int, bool) {
+		if w.adjacentBush(i) >= 0 {
+			return -1, -1, false
+		}
+		// The named bush while it holds berries (the target is the bush or
+		// the tile beside it), else the nearest one nobody walks to yet.
+		if nx, ny, ok := pointIn(d.Target); ok {
+			if x, y, ok := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
+				if x == nx && y == ny {
+					return w.gatherable(x, y)
+				}
+				bi, isBush := w.bushAt[ny*MapSize+nx]
+				return isBush && w.bushes[bi].Berries > 0 && abs(x-nx)+abs(y-ny) == 1
+			}); ok {
+				return x, y, true
+			}
+		}
+		x, y := w.nearestGatherTileFor(i)
+		return x, y, x >= 0
+	}
+	field := func(match func(FieldTile) bool) (int, int, bool) {
+		if fi := w.fieldAt(v.X, v.Y); fi >= 0 && match(w.field[fi]) {
+			return -1, -1, false
+		}
+		return w.nearestFieldTileMatching(v.X, v.Y, match)
+	}
+	room := v.carryTotal() < w.Rule("carry_cap")
+	switch d.Action {
+	case "gather":
+		return bush()
+	case "harvest":
+		if room {
+			return field(func(f FieldTile) bool { return f.Ripe() })
+		}
+	case "plant":
+		return field(func(f FieldTile) bool { return !f.Planted })
+	case "take":
+		if room && w.village.Food+w.village.Wood+w.village.Stone > 0 {
+			return near(w.nextToStorehouse)
+		}
+	case "deposit":
+		if v.carryTotal() > 0 {
+			return near(w.nextToStorehouse)
+		}
+	case "chop":
+		if room {
+			return near(func(t int) bool { return w.adjacentTree(t) >= 0 })
+		}
+	case "quarry":
+		if room {
+			return near(func(t int) bool { return w.adjacentRock(t) >= 0 })
+		}
+	case "fish":
+		if room {
+			return near(w.nextToWater)
+		}
+	case "move_to":
+		if _, _, ok := parsePoint(d.Target); ok {
+			return -1, -1, false // a plain tile: move_to's own walk
+		}
+		target := strings.ToLower(d.Target)
+		switch {
+		case strings.Contains(target, "bush"):
+			return bush()
+		case strings.Contains(target, "storehouse"):
+			return near(w.nextToStorehouse)
+		case strings.Contains(target, "field"):
+			if w.fieldAt(v.X, v.Y) < 0 {
+				x, y := w.nearestFieldTileFor(i)
+				return x, y, x >= 0
+			}
+		}
+	}
+	return -1, -1, false
+}
+
+var pointPattern = regexp.MustCompile(`(\d+)\s*,\s*(\d+)`)
+
+// pointIn finds the tile a target names, also inside words ("bush 31,18").
+func pointIn(s string) (int, int, bool) {
+	return parsePoint(pointPattern.FindString(s))
+}
 
 func parsePoint(s string) (int, int, bool) {
 	parts := strings.Split(s, ",")

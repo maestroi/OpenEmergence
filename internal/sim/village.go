@@ -125,7 +125,7 @@ func (w *World) Buildings() []Building { return append([]Building(nil), w.buildi
 // its footprint clear of water, trees, bushes and the field itself. The
 // block closest to the field in row-major order wins; if the field's margin
 // holds none, the first clear block on the whole map does (row-major). The
-// building is a finished storehouse holding StorehouseFood food and
+// building is a finished storehouse holding StartingStock food and
 // StorehouseWood wood.
 func (w *World) placeStorehouse() {
 	x0, y0 := FieldX0, FieldY0
@@ -351,13 +351,14 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 	if !ok {
 		return -1, -1
 	}
-	bestX, bestY, bestDist := -1, -1, 1<<30
+	// what proposeReason asks of the village is the same for every tile
+	if sp := buildingSpecs[kind]; len(w.openSites()) >= SiteCap || w.village.Wood < sp.wood || w.village.Stone < sp.stone {
+		return -1, -1
+	}
+	bestX, bestY, bestDist := -1, -1, BuildStorehouseRange+1
 	for y := 0; y <= MapSize-fh; y++ {
 		for x := 0; x <= MapSize-fw; x++ {
-			if w.proposeReason(kind, x, y) != "" {
-				continue
-			}
-			if d := w.buildDist(kind, x, y); d < bestDist {
+			if d := w.buildDist(kind, x, y); d < bestDist && w.clearFootprint(kind, x, y) {
 				bestX, bestY, bestDist = x, y, d
 			}
 		}
@@ -588,10 +589,7 @@ func (w *World) birth(bi, i, j int) Event {
 		Tick: w.tick, Villager: name, Action: "birth", Source: "",
 		Reason: fmt.Sprintf("%s and %s have a child: %s", parents.Name, kids.Name, name),
 	}
-	w.feed = append(w.feed, ev)
-	if len(w.feed) > 50 {
-		w.feed = w.feed[len(w.feed)-50:]
-	}
+	w.pushFeed(ev)
 	return ev
 }
 
