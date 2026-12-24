@@ -69,6 +69,9 @@ const {chromium} = require('$PWDIR/playwright-core');
   const b = await chromium.launch({executablePath: '$CHROME', args: ['--no-sandbox']});
   const p = await b.newPage({viewport: {width: 1200, height: 800}});
   await p.goto(process.env.OE_PROBE_URL + '/', {waitUntil: 'domcontentloaded'});
+  // TICKETS T3 item 6 follow-up (2026-12-24): the panel starts CLOSED on
+  // desktop and phone, as on main — a person clicks the Admin button first.
+  await p.click("#adminToggle");
   await p.waitForSelector('#admin-world-controls #admin-add-food', {timeout: 20000});
 JS
 # One click per control, then wait for that control's own note (the label

@@ -486,12 +486,10 @@ body:not(.admin-open) #admin { display:none }
   });
   refreshSaves();
   pollAdmin();
-  // goal-5 M2b ground truth (checks/G5M2b.sh): the World controls must be
-  // visible on a desktop page load with no clicks. Main's top bar hides
-  // #admin behind the toggle, so open it on desktop (>=700px, app.js's own
-  // phone line); the toggle still closes it. Phone keeps it closed — the
-  // fixed overlay must not cover the map by default.
-  if (document.documentElement.clientWidth >= 700) showAdmin(true);
+  // TICKETS T3 item 6 follow-up (2026-12-24, outranks the merge item's
+  // 65e1f37 guard fix): the page starts with the admin panel CLOSED on the
+  // desktop and the phone, as on main — a person opens it with the Admin
+  // button (checks/G5M2b.sh clicks it first).
   // app.js dispatches oe-admin-login after a successful browser login.
   document.addEventListener('oe-admin-login', refreshSaves);
 })();
