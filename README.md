@@ -363,7 +363,7 @@ any pace; `--day auto` runs the stub at `--day-min`.
 
 The release workflow also publishes this image as
 `ghcr.io/<owner>/<repository>:<version>` (`<version>` is the root `VERSION`
-manifest's content at the tag, e.g. `0.5.2`), so you can pull it instead of
+manifest's content at the tag, e.g. `0.5.3`), so you can pull it instead of
 building: `docker pull ghcr.io/<owner>/<repository>:<version>`.
 
 ## Running it in a swarm
@@ -385,7 +385,7 @@ you change are needed:
 
     export OE_HOST=village.example.com        # the Traefik Host rule
     export OE_NETWORK=oe-proxy                # the external proxy network
-    export OE_IMAGE_TAG=0.5.2                 # the image version to run
+    export OE_IMAGE_TAG=0.5.3                 # the image version to run
     export OE_LLM_URL=http://llm.example.com:8080/v1   # optional model
     export OE_LLM_MODEL=my-model                       # optional model
 

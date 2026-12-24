@@ -4,6 +4,29 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.5.3
+
+Villagers can work a whole day, found families and grow a village. Off until
+you switch it on; without it nothing changes, and old saves and recordings play
+exactly as before.
+
+- **A job for the day**: with the rule `shifts` on, a villager chooses a job
+  each morning and works on it all day. Eating and sleeping need no choice.
+- **Evenings and families**: company makes friends, friends become couples,
+  couples get a house and children.
+- **Switch it on** with `--rules rules/thriving.json`, or set its five rules in
+  the admin panel: `shifts` 1, `storehouse_cap` 300, `eat_relief` 50,
+  `harvest_food` 3, `catch_fish` 2. A new world starts with the standard rules,
+  so start the world first and then set them.
+- **What to expect**: with the built-in brain, villages of 20 grow to about 44
+  people in 30 days. With Qwen 3.5 9B they survive and grow, to about 30: it
+  chooses jobs little better than chance.
+- **Fewer questions for a model**: about 2.3 a day for each adult, not 8.
+- **A clearer page**: a thin bar with the stocks, the feed as a chat box under
+  the map, and one panel on the right. The admin controls are behind **Admin**.
+- **A run with `--rules` can be replayed**, and the game computes about 8 times
+  faster.
+
 ## 0.5.2
 
 Villagers with an AI model can feed themselves.
