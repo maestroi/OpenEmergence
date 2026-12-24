@@ -1,6 +1,53 @@
 # Proposal: a thriving village
 
-This is a proposal, not an active goal. Nothing in `GOAL.md`, `PLAN.md` or `checks/` has changed. The evidence is in [GOAL-6-SIMULATION-REVIEW.md](GOAL-6-SIMULATION-REVIEW.md); "review 5.3" below means section 5.3 there.
+The evidence is in [GOAL-6-SIMULATION-REVIEW.md](GOAL-6-SIMULATION-REVIEW.md); "review 5.3" below means section 5.3 there. `GOAL.md`, `PLAN.md` and `checks/` have not changed.
+
+## Status: the core is built, and off by default
+
+The same pull request now contains the core of this plan. `openemergence serve --rules rules/thriving.json` switches it on. Without that file every old save and recording stays exactly the same.
+
+| Milestone | Status |
+|---|---|
+| M1 Measure | Only the speed-up: ticks run 8 times faster. New `sweep` columns and time-use metrics are open |
+| M2 Body, M3 Shifts | Built |
+| M4 Choices | Built, for the built-in brain and for a model |
+| M5 Balance and switch | The numbers are in `rules/thriving.json`. Making them the default is open: it replaces old recordings, so it needs a decision |
+| M6 Small model | `serve` asks villagers in parallel. `run` still asks one at a time, and there is no benchmark tool |
+| M7 Households | Built. One rule, `shifts`, switches on both shifts and households |
+| M8 Generations | Open. Nobody ages, and the limit stays at 60 people |
+
+Results of the real game with the built-in brain:
+
+| # | Outcome | Result |
+|---|---|---|
+| 1 | People survive | 200 villages, 30 days: none of 4,000 founders died |
+| 2 | Surplus | 2.9 days of food on day 30 |
+| 3 | Growth | 44.6 people and 12.6 houses on average; births in 199 of 200 villages |
+| 4 | It lasts | 40 villages, 100 days: all reach the limit of 60 people |
+| 5 | Recovery | Store and crops lost on day 15: all 40 villages are back at their old size by day 45 |
+| 6 | Choices matter | Random choices end with 65% of the people |
+| 7 | Affordable | 2.3 choices per adult per day. v0.5.2 made about 8 requests |
+| 8 | A small model | **Not met.** Four villages, 30 days: 29.5 people on average, 68% of the built-in brain (goal: 90%). All four have births, and 1 of 80 founders died |
+| 9 | Old promises | Save, resume and exact replay work with shifts on |
+
+Qwen 3.5 9B beside the other choosers, on the same four villages (seeds 101–104, 30 days):
+
+| Chooser | People, mean (worst) | Deaths | Births | Houses |
+|---|---|---|---|---|
+| Built-in brain | 43.5 (34) | 0 | 94 | 50 |
+| Qwen, played behind `serve` | 29.5 (23) | 1 | 39 | 34 |
+| Random | 28.5 (27) | 0 | 34 | 30 |
+
+Qwen's villages live and grow, but no faster than with random choices. Their first child came on day 9 to 15. Four villages are too few to rank Qwen and random, and the evening text was tuned on evenings from these same villages. The next step for M6 is to find out what delays its couples and houses.
+
+**What building it taught:**
+
+- **Villagers who are asked together must know about each other.** Behind `serve` everybody is asked at 06:00, and each saw a village where nobody had chosen yet. With Qwen, ten people became builders at once. A question now counts what the others who are still thinking will probably do.
+- **A prompt must not promise what the game does not do.** It called an evening of rest "recover", so tired villagers went home alone. In fact only the night restores energy. With that fact in the prompt, company rose from 51% to 81% among Qwen's villagers without a partner (160 recorded evenings).
+- **Better fishing frees people.** With two fish per catch (new rule `catch_fish`), 10 to 12 of 20 people can feed the village. Harvests of 5 instead of 3 added nothing. When there is food for two days, spare hands now gather wood and stone.
+- **There is not enough other work yet.** 65% of adults still work on food at noon, because houses are the only thing to build. Researchers, tools and clothing are the next use for those hands (review 10).
+
+The text below is the original plan. Where it differs, the table above is right. Its rules `households`, `life_days`, `berry_relief`, `fish_relief` and `crop_relief`, and the save field `rev`, do not exist.
 
 ## First decision: how this fits with the running goal 6
 
@@ -17,6 +64,7 @@ The prototype also had the birth, evening and housing changes proposed here, so 
 **Recommendation:** let PR #10 finish what is useful on any engine: `sweep` (its M1), the "what comes first" panel (M2) and the survival order (M3a), which are in place or nearly so. Then stop before its M3b to M7. Those milestones tune the engine that this proposal replaces. This proposal then becomes the next goal.
 
 It is therefore written as **goal 7**: its checks are named `checks/G7M1.sh` and so on, because `G6M1` to `G6M10` exist in PR #10. The file keeps the name from the original request. It assumes PR #10 is merged, including its `sweep` command and its food values.
+
 ## The goal in one paragraph
 
 Villagers choose what to work as, and the game carries that work out until it is done. The village then produces more food than it eats, builds homes, forms families and grows. It recovers from a disaster, and it does so with the built-in brain and with a small local model.

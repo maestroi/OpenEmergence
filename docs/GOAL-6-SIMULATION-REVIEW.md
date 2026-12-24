@@ -4,7 +4,7 @@ Reviewed: v0.5.2 (commit 2509cd9), 24 December 2026. The roadmap that follows fr
 
 The loop's own goal 6 (draft PR #10) was running at the same time and is not in v0.5.2. Section 4.5 compares it with this work.
 
-No production code, goal file or check was changed. The experiments ran in a scratch copy that is not part of this repository. Every table says whether it comes from the released game or from that prototype.
+This review was written before any code changed. Its experiments ran in a scratch copy that is not part of this repository, and every table says whether it comes from the released game or from that prototype. **The core has since been built;** the results of the real game are in the [proposal](GOAL-6-PROPOSAL.md#status-the-core-is-built-and-off-by-default).
 
 ## 1. Executive summary
 
@@ -30,7 +30,7 @@ No production code, goal file or check was changed. The experiments ran in a scr
 5. Ship ageing last. It emptied villages in most settings I tried, even with full stores.
 6. Let technology lower the cost of food later: better food per item, better tools and shorter walks (sections 5.6 and 10).
 
-**What is not solved.** Food still takes most of the working time. Without technology, about 12 of 20 adults must produce it, so 40% are free for other work. Ageing has no safe setting yet. A small model now survives; whether it also starts families is being tested.
+**What is not solved.** Food still takes most of the working time. Without technology, about 12 of 20 adults must produce it, so 40% are free for other work. Ageing has no safe setting yet. A small model now survives and starts families, but its villages grow to only 68% of the size the built-in brain reaches.
 
 ## 2. Current implementation assessment
 
@@ -211,7 +211,7 @@ The corrected prompt changes two lines. While there is less than 0.8 days of foo
 | Lists the choices only | 21% | 37% | 43% |
 | Says that talking leads to friends, a partner, a home and children, and whether work is needed tonight | 49% | 46% | 6% |
 
-With the second text, most of those who kept working did so because the store was nearly empty. To see whether 49% is enough, I gave the built-in brain these evening habits (40 villages, 30 days):
+With the second text, all six who kept working had a nearly empty store. To see whether 49% is enough, I gave the built-in brain these evening habits (40 villages, 30 days):
 
 | Evening habits | Villages with a birth | Births | People, mean |
 |---|---|---|---|
@@ -220,7 +220,7 @@ With the second text, most of those who kept working did so because the store wa
 | Qwen, second text | 34 | 212 | 25.3 |
 | Qwen, second text, and people who rest at home chat with housemates at half the pace | 40 | 427 | 30.7 |
 
-So two things are needed: say what an evening can lead to, and let ordinary life at home build friendships too. A run with Qwen itself is in progress.
+So two things are needed: say what an evening can lead to, and let ordinary life at home build friendships too. Both are in the real game now. There, four Qwen villages (seeds 101–104, 30 days) grew from 20 to 29.5 people on average, with births in all four and 1 death.
 
 **Consequence for the design:** tell a small model what the village can use now and what a choice leads to, not only what exists. A wrong hint is worse than none.
 
@@ -524,7 +524,7 @@ Both columns are the prototype with the built-in chooser and all proposed rules.
 | Recovery | Store and crops lost on day 15: 80% of people still there on day 20, 90% of villages back at their old size by day 45 | Met: 95%, 39 of 40 | Met: no net loss, 40 of 40 |
 | Generations | 200 days with ageing: every village ends with at least 20 people, and the mean falls at most 10% over the last 50 days | **Partly:** worst 24, but falling | **Not met:** worst 4 |
 | Choices matter | Random choices end with at most 75% of the people | Met: 40% | Met: 62% |
-| Small model | Qwen 3.5 9B keeps at least 90% of the built-in brain's population after 30 days | 95% after 10 days, on tuning seeds; 30 days not tested yet | Being tested |
+| Small model | Qwen 3.5 9B keeps at least 90% of the built-in brain's population after 30 days | 95% after 10 days, on tuning seeds | **Not met** in the real game: 68% after 30 days |
 | Cost | At most 3 model requests per adult per day | Met: 2.1 | Met: 2.3 |
 
 **Changes to earlier criteria.** Goal 4's seed-1 recordings and its "at least 15 of 20 alive" belong to the old engine. They stay valid while `shifts` is 0. The milestone that changes the default must replace them openly, one by one.
