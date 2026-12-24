@@ -50,6 +50,9 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	if build {
 		put("builder", 2+v.Adults/12)
 	}
+	if build && (v.Wood > 0 || v.Stone > 0) { // a site wants what the store holds
+		put("hauler", 1+v.Adults/16)
+	}
 	if v.Reserve < 15 {
 		put("fisher", left/2)
 	}
@@ -87,7 +90,7 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 }
 
 const choiceSystem = `You are one villager in a small village. You choose what to do with your day; your body eats, sleeps and carries by itself.
-Jobs: farmer (grows crops, best food while there are field tiles), forager (berries, fast food), fisher (fish, slow but never runs out), woodcutter (wood), quarrier (stone), builder (raises farm plots, storehouses and houses; fetches what the site needs).
+Jobs: farmer (grows crops, best food while there are field tiles), forager (berries, fast food), fisher (fish, slow but never runs out), woodcutter (wood), quarrier (stone), builder (raises farm plots, storehouses and houses; fetches what the site needs), hauler (carries the site's materials from the storehouse).
 A village needs food first, then homes. When a job has enough hands, another job helps more. Follow your own nature too.
 Reply with JSON only: {"do": one of the options, "why": "under 10 words, in your own voice"}`
 
@@ -193,6 +196,9 @@ func handsFor(v sim.ChoiceView) map[string]int {
 		if v.Stone < 10 {
 			hands["quarrier"] = 1
 		}
+		if v.Wood > 0 || v.Stone > 0 {
+			hands["hauler"] = 2
+		}
 	}
 	if v.Reserve >= reserveGood {
 		if v.Wood < v.Cap/5 {
@@ -210,7 +216,7 @@ func handsFor(v sim.ChoiceView) map[string]int {
 func NeededJob(v sim.ChoiceView) string {
 	hands, best, most := handsFor(v), "fisher", 0
 	for _, job := range sim.ShiftJobs {
-		building := job == "builder" || job == "woodcutter" || job == "quarrier"
+		building := job == "builder" || job == "woodcutter" || job == "quarrier" || job == "hauler"
 		if n := hands[job]; n > 0 && !(building && v.Reserve < reserveShort) {
 			if gap := 100 * (n - v.Jobs[job]) / n; gap > most {
 				best, most = job, gap
@@ -231,6 +237,7 @@ func jobLines(b *strings.Builder, v sim.ChoiceView) {
 		{"woodcutter", "wood for building"},
 		{"quarrier", "stone for building"},
 		{"builder", "farm plots for more food, storehouses, homes"},
+		{"hauler", "carries the site's materials from the store"},
 	} {
 		n, at := hands[j.job], v.Jobs[j.job]
 		food := j.job == "farmer" || j.job == "forager" || j.job == "fisher"

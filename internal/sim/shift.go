@@ -10,8 +10,11 @@ import (
 	"slices"
 )
 
-// ShiftJobs are the jobs a villager can choose for the day.
-var ShiftJobs = []string{"farmer", "forager", "fisher", "woodcutter", "quarrier", "builder"}
+// ShiftJobs are the jobs a villager can choose for the day. The hauler is the
+// GOAL "Jobs" leg that carries goods between the storehouse, the sites and the
+// workers (goal-4 GOAL; README ships the name) — it answers the material
+// need a site leaves while the storehouse holds the materials.
+var ShiftJobs = []string{"farmer", "forager", "fisher", "woodcutter", "quarrier", "builder", "hauler"}
 
 // EveningChoices are what a villager can choose for the evening.
 var EveningChoices = []string{"company", "rest", "work on"}
@@ -555,6 +558,8 @@ func (w *World) work(i int) (act, note string) {
 		return w.cut(i, false, materialLoad), ""
 	case "builder":
 		return w.buildWork(i, room)
+	case "hauler":
+		return w.haulWork(i, room)
 	default: // forager, or waiting for an answer
 		if room > 0 {
 			if act := w.forage(i, 5, ""); act != "" || len(v.path) > 0 {
@@ -645,6 +650,53 @@ func (w *World) buildWork(i, room int) (act, note string) {
 		return "take", ""
 	}
 	return w.cut(i, b.WoodNeed > 0, 6), ""
+}
+
+// haulWork carries materials from the storehouse to the open site (GOAL
+// "Jobs": the hauler carries goods between storehouse, sites and workers).
+// Without a site, or with nothing the site still needs, it deposits what it
+// carries at the storehouse and picks berries meanwhile.
+func (w *World) haulWork(i, room int) (act, note string) {
+	v := &w.villagers[i]
+	sites := w.openSites()
+	if len(sites) > 0 {
+		b := &w.buildings[sites[0]]
+		beside := func(t int) bool { return w.siteAdjacentTo(t) == sites[0] }
+		needs := room > 0 && (b.WoodNeed > 0 && w.village.Wood > 0 || b.StoneNeed > 0 && w.village.Stone > 0)
+		switch {
+		case v.CarryWood > 0 || v.CarryStone > 0:
+			if beside(v.Y*MapSize + v.X) {
+				if w.do(i, "deliver", "") {
+					return "deliver", ""
+				}
+			} else if x, y, ok := w.find(i, beside); ok {
+				w.walkTo(i, x, y, "")
+				return "", ""
+			}
+		case needs:
+			if !w.nextToStorehouse(v.Y*MapSize + v.X) {
+				if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+					w.walkTo(i, x, y, "")
+				}
+				return "", ""
+			}
+			wood := min(room, b.WoodNeed, w.village.Wood)
+			stone := min(room-wood, b.StoneNeed, w.village.Stone)
+			w.village.Wood, v.CarryWood = w.village.Wood-wood, v.CarryWood+wood
+			w.village.Stone, v.CarryStone = w.village.Stone-stone, v.CarryStone+stone
+			v.Action = "take"
+			return "take", ""
+		}
+	}
+	if v.carryTotal() > 0 {
+		return w.haul(i), ""
+	}
+	if room > 0 {
+		if act := w.forage(i, 5, ""); act != "" || len(v.path) > 0 {
+			return act, ""
+		}
+	}
+	return "", ""
 }
 
 // people counts the living, the adults among them and the adults without a bed.

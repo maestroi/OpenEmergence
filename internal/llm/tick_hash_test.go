@@ -10,11 +10,14 @@ import (
 // (main's jobs system + goal-6's default rebalance): a later speed-up must
 // never change the trajectory. The old v0.5.2 pins described the pre-merge
 // ask-driven economy and were retired with it (PLAN T3 item 5, 2026-12-24);
-// re-recorded again at T3a — the default world lives by rules/thriving.json
-// (shifts on), and the jobs villages grow: seeds 1-3 end 24/27/26 alive
-// (births, no deaths), our build, 1440 ticks.
+// re-recorded again at T3a (the default world lives by rules/thriving.json)
+// and once more when the jobs system gained its hauler leg (GOAL "Jobs":
+// hauler carried goods between storehouse, sites and workers; the M2
+// yardstick's hauler clause was red without it) — seeds 1-3 end 27/26/24
+// alive, 0 deaths, births and a house by day 20 in all three, our build,
+// 1440 ticks (.git/openloop-evidence/hauler-seeds123.txt).
 func TestTickHashesUnchanged(t *testing.T) {
-	for seed, want := range map[int64]uint64{1: 0x3b276a42eafc4623, 2: 0xef03e16509532a3f, 3: 0x05b1f8e5d5290c7f} {
+	for seed, want := range map[int64]uint64{1: 0x74f35b12d1acef2d, 2: 0x0d2553da12731120, 3: 0x0b0bdb4a53979676} {
 		w := sim.NewWorld(seed)
 		w.SetBrain(NewStub(seed))
 		for i := 0; i < 1440; i++ {
