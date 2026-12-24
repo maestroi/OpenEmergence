@@ -37,7 +37,7 @@ Tune on seeds 1–20. Judge on seeds 101–140, and outcome 1 on seeds 1001–12
 | 8 | **A small model can live here.** Qwen 3.5 9B keeps at least 90% of the built-in brain's population after 30 days, 4 seeds | Run by a person |
 | 9 | **Old promises hold.** Save, resume and exact replay work with shifts on | Go tests, checks |
 
-The prototype reached outcomes 1 to 7 with its built-in chooser and PR #10's food values. Outcome 8 is **not reached**: Qwen chose valid but poor work and lost a quarter of its people in 10 days (review 4.4).
+The prototype reached outcomes 1 to 7 with its built-in chooser and PR #10's food values. Outcome 8 is open: with a corrected prompt Qwen lost 1 of 80 people in 10 days, but had no births (review 4.4).
 
 ## Order of work and why
 

@@ -26,11 +26,11 @@ No production code, goal file or check was changed. The experiments ran in a scr
 1. Add shifts and engine-run body care behind a rule that is off by default. Switch it on only when it passes on unseen seeds.
 2. Keep PR #10's food values and make the store larger (300). Start the evening at 17:00 and tie births to food reserves.
 3. Replace "birth per house" with couples and households. Today's bed rules block families.
-4. Fix the small model's choices separately. With the same shifts, Qwen 3.5 9B still lost people (section 4.4).
+4. Tell a small model which work is useful now. With the same shifts, that cut Qwen's losses from 25 to 1 of 80 people (section 4.4).
 5. Ship ageing last. It emptied villages in most settings I tried, even with full stores.
 6. Let technology lower the cost of food later: better food per item, better tools and shorter walks (sections 5.6 and 10).
 
-**What is not solved.** Food still takes most of the working time. Without technology, about 12 of 20 adults must produce it, so 40% are free for other work. Ageing has no safe setting yet. A small model does not yet choose as well as the built-in brain.
+**What is not solved.** Food still takes most of the working time. Without technology, about 12 of 20 adults must produce it, so 40% are free for other work. Ageing has no safe setting yet. A small model now survives, but it has not yet started families.
 
 ## 2. Current implementation assessment
 
@@ -181,12 +181,14 @@ The same shifts and the same four villages (seeds 1–4, 10 days, food value 40)
 | Built-in | 20.8 (20) | 0 | 3 | 7.1% |
 | Qwen, first prompt | 15.0 (10) | 20 | 0 | 15.6% |
 | Qwen, second prompt | 13.8 (10) | 25 | 0 | 17.9% |
+| **Qwen, corrected prompt** | **19.8 (19)** | **1** | 0 | 12.4% |
+| Qwen, corrected prompt, better food (last row of 5.6) | 20.0 (20) | 0 | 0 | 12.9% |
 | Own favourite work only | 13.8 (5) | 25 | 0 | 16.4% |
 | Random | 10.2 (4) | 39 | 0 | 18.0% |
 
 On four unseen villages, the second prompt lost 11 of 80 people and the built-in chooser none.
 
-**The answers were valid; the choices were poor.** Three of 5,141 answers were invalid. Qwen used about 2.3 requests per adult per day. It differed from the built-in chooser in three habits, so I gave the built-in chooser each habit in turn (20 villages, 10 days):
+**With the first two prompts, the answers were valid but the choices were poor.** Three of 5,141 answers were invalid. Qwen used about 2.3 requests per adult per day. It differed from the built-in chooser in three habits, so I gave the built-in chooser each habit in turn (20 villages, 10 days):
 
 | Habit | Deaths of 400 |
 |---|---|
@@ -196,7 +198,11 @@ On four unseen villages, the second prompt lost 11 of 80 people and the built-in
 | Seven people build, whatever the food reserve | 132 |
 | All three | 173 |
 
-**Building while hungry and ignoring the lake kill the village.** My second prompt made the first of these worse: it always reported missing builders, even with an empty store. A corrected prompt, in which building waits until there is food for a day, is being tested.
+**Building while hungry and ignoring the lake kill the village.** My second prompt made the first of these worse: it always reported missing builders, even with an empty store.
+
+The corrected prompt changes two lines. While there is less than 0.8 days of food, building and materials read "can wait until there is food for a day", and fishing reads "hands missing". Deaths fell from 25 to 1. I tuned it on these four villages, so it still has to prove itself on others and for longer.
+
+**What Qwen still does worse:** it had no births in 10 days, built 13 houses against 23, and people were hungry more often.
 
 **Consequence for the design:** tell a small model what the village can use now, not only what exists. A wrong hint is worse than none.
 
@@ -386,7 +392,7 @@ Test these in order, each on its own. I measured only a global doubling of walki
 
 **A compact prompt.** The prototype sends about 365 tokens and accepts `{"do": …, "why": …}` with one of the listed options. An invalid or late answer falls back to the built-in choice and is counted.
 
-**Valid answers are not good answers.** Section 4.4 shows that a small model follows the format almost perfectly and still starves the village. The prompt therefore has to say which work is useful now, and the results must be judged by survival, not by the share of valid answers.
+**Valid answers are not good answers.** Section 4.4 shows that a small model can follow the format almost perfectly and still starve the village. The prompt therefore has to say which work is useful now, and the results must be judged by survival, not by the share of valid answers.
 
 ## 9. Life-cycle and social simulation design
 
@@ -500,7 +506,7 @@ Both columns are the prototype with the built-in chooser and all proposed rules.
 | Recovery | Store and crops lost on day 15: 80% of people still there on day 20, 90% of villages back at their old size by day 45 | Met: 95%, 39 of 40 | Met: no net loss, 40 of 40 |
 | Generations | 200 days with ageing: every village ends with at least 20 people, and the mean falls at most 10% over the last 50 days | **Partly:** worst 24, but falling | **Not met:** worst 4 |
 | Choices matter | Random choices end with at most 75% of the people | Met: 40% | Met: 62% |
-| Small model | Qwen 3.5 9B keeps at least 90% of the built-in brain's population after 30 days | **Not met:** 72% after 10 days | Not tested yet |
+| Small model | Qwen 3.5 9B keeps at least 90% of the built-in brain's population after 30 days | 95% after 10 days, on tuning seeds; 30 days not tested yet | Being tested |
 | Cost | At most 3 model requests per adult per day | Met: 2.1 | Met: 2.3 |
 
 **Changes to earlier criteria.** Goal 4's seed-1 recordings and its "at least 15 of 20 alive" belong to the old engine. They stay valid while `shifts` is 0. The milestone that changes the default must replace them openly, one by one.
