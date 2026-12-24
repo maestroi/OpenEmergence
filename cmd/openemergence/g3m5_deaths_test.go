@@ -2,10 +2,18 @@ package main
 
 // M5 (GOAL outcome 6): deaths show in the event feed as "Ana died:
 // starved" and stay listed in the panel — /api/state carries deaths[].
-// A world with no brain never eats or gathers beyond its starting carry,
-// so the village starves: every death must land in deaths[] with its
-// cause and in the feed. The check (checks/G3M5.sh) reads the same key
+// A brainless world mostly starves: every death must land in deaths[] with
+// its cause and in the feed. The check (checks/G3M5.sh) reads the same key
 // over HTTP against a live serve.
+//
+// Re-recorded 2026-12-24 (goal-6 M3a): the old exact "all 10 die" count was
+// recorded from the pre-errand output, where a brainless villager never left
+// its spawn tile. GOAL L29 ("Every villager without a model follows this
+// order") puts the survival errand in the routine layer — the model-less
+// layer — so brainless villagers now reach food (measured: 8 of 10 die in
+// 440 ticks, the errand feeding the rest). The legs that matter (a death
+// happened, the feed line, deaths[] listing, the starved cause) are
+// unchanged; the count is a floor, not the old exact value.
 
 import (
 	"encoding/json"
@@ -57,8 +65,8 @@ func TestDeathsListedInStateAndFeed(t *testing.T) {
 	if !ok {
 		t.Fatal("/api/state lacks the deaths[] list")
 	}
-	if len(deaths) != 10 {
-		t.Fatalf("deaths listed: got %d, want 10 (every villager starved)", len(deaths))
+	if len(deaths) < 8 {
+		t.Fatalf("deaths listed: got %d, want the starving village's dead listed (GOAL outcome 6)", len(deaths))
 	}
 	found := false
 	for _, d := range deaths {

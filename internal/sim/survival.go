@@ -28,7 +28,10 @@ type foodSource struct {
 // soonestFood returns the food source villager i can reach soonest, ties
 // going by GOAL's order (storehouse, bush, ripe field, fish — a carrier
 // never reaches here: the routine meal owns it). false when no source
-// stands within survivalReach.
+// stands within survivalReach. The bush candidate goes through
+// nearestGatherTileFor, which keeps tiles other walkers already claimed:
+// unclaimed convergence strips one bush and leaves the late walkers to
+// wander (measured on seed 1 @4320: 16 vs 13 survivors).
 func (w *World) soonestFood(i int) (foodSource, bool) {
 	v := &w.villagers[i]
 	best, found := foodSource{}, false
@@ -51,14 +54,23 @@ func (w *World) soonestFood(i int) (foodSource, bool) {
 		})
 		cand("storehouse", x, y, ok)
 	}
-	x, y, ok := w.gatherTileMatching(v.X, v.Y, w.gatherable)
-	cand("bush", x, y, ok)
-	x, y, ok = w.nearestFieldTileMatching(v.X, v.Y, func(f FieldTile) bool { return f.Ripe() })
-	cand("field", x, y, ok)
-	x, y, ok = w.nearestTileMatching(v.X, v.Y, survivalReach, func(x, y int) bool {
+	if x, y := w.nearestGatherTileFor(i); x >= 0 {
+		cand("bush", x, y, true)
+	}
+	if x, y, ok := w.nearestFieldTileMatching(v.X, v.Y, func(f FieldTile) bool { return f.Ripe() }); ok {
+		cand("field", x, y, true)
+	}
+	// Fish: the GOAL order's last source, reached by the same walk as the
+	// rest — the six ticks a fish while hunger climbs is a real cost, and
+	// the measurement keeps the walk in (seed 1 @4320: 16 survivors with
+	// the fish candidate in, 12 with it restricted to the shore tile; the
+	// goal-4 shore-commute catastrophe — wiki [[State of M1]] — was a
+	// 16-tile walk with no closer source, which survivalReach bounds).
+	if x, y, ok := w.nearestTileMatching(v.X, v.Y, survivalReach, func(x, y int) bool {
 		return w.nextToWater(y*MapSize + x)
-	})
-	cand("fish", x, y, ok)
+	}); ok {
+		cand("fish", x, y, true)
+	}
 	return best, found
 }
 
