@@ -7,6 +7,7 @@ M5 = "children are born" (ACCEPTANCE M5; GOAL "Families and births"). Live item 
 ## Target and today
 - Run legs: a day row births > 0 + feed `have a child` on seed-1 4320. Committed tree: 0 / never (10 re-confirmations: surv 16-17, births 0). Scratch best: 4 (both gates forced). pop ≥25 via births: never (best 20; 18 with rules broken).
 - Lifecycle legs: all green — TestBirths pins every number, TestStubChildNeverWork, child rows rc 0, no old age, cap 60 (max 20), death line `Tomas: died (starved)`. Red is run-level.
+- **Stale (2026-12-24, T4 guard)**: the death line is the old ask-driven world's. T3a's thriving defaults (jobs engine) made seed-1 @4320 death-free — `survivors: 47`, 0 deaths, state `95b033ea25bfe45d` (our build; reference: docs/GOAL-6-SIMULATION-REVIEW.md §1 "Deaths in all 20 villages 84 → 1", GOAL 6 "the village feeds itself"). Measured: pre-T3a (b111009) `Pia/Luna: died (starved)`; at the T4 fix's base (0c8de3c) the same 0 deaths and the same G4M5 FAIL — so `checks/G4M5.sh`'s death leg has been red since T3a, not broken by T4. Re-recording/retiring that assertion is M9's (T3 item 5: old-way-of-choosing promises are replaced by this goal's outcomes). **verified** (our build + the review's table).
 
 ## What was observed
 1. Both gates forced open (BirthScoreMin 50→0, BirthFoodPerVillager 2→0) on the stock ledger → births 4 (days 20/23/26/29 = the 3-day cooldown), have-a-child ×4, surv 17: the gates are the binder (house-1 day 19-20; beds exist ~10 days). (m5bprobe2; HINTS §M5b(1))
