@@ -272,7 +272,7 @@ func TestG5M2cAdminTouchedMarked(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "m.json")
 	ac := w.AskCounts()
-	if err := writeMetrics(p, w.DayStats(), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"], w.AdminTouched()); err != nil {
+	if err := writeMetrics(p, w.DayStats(), gameDays(w.TickCount()), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"], w.AdminTouched()); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(p)
@@ -290,7 +290,7 @@ func TestG5M2cAdminTouchedMarked(t *testing.T) {
 	w2 := sim.NewWorld(2)
 	p2 := filepath.Join(dir, "m2.json")
 	ac2 := w2.AskCounts()
-	if err := writeMetrics(p2, w2.DayStats(), w2.TerrainCounts(), w2.SourceCounts(), w2.Classes(), ac2["decision"], ac2["plan"], w2.AdminTouched()); err != nil {
+	if err := writeMetrics(p2, w2.DayStats(), gameDays(w2.TickCount()), w2.TerrainCounts(), w2.SourceCounts(), w2.Classes(), ac2["decision"], ac2["plan"], w2.AdminTouched()); err != nil {
 		t.Fatal(err)
 	}
 	b2, _ := os.ReadFile(p2)

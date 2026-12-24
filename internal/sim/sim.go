@@ -749,6 +749,10 @@ func (w *World) Survivors() int {
 	return n
 }
 
+// TickCount reports how many ticks the world has run since it was born (the
+// metrics' game-day count derives from it, G6M1).
+func (w *World) TickCount() int { return w.tick }
+
 // IsNight reports game time 22:00-06:00 (GOAL.md L23).
 func (w *World) IsNight() bool {
 	min := (w.tick % DayTicks) * 10
@@ -757,10 +761,13 @@ func (w *World) IsNight() bool {
 
 // DayStats returns one row per game day: every completed day, then the
 // current (possibly partial) day from the counters so far (GOAL.md L16).
+// A world stopped at a day boundary carries the day just begun too — its
+// midnight turn (engine.go endTick: the row freezes, then the turn) already
+// ran, so the report's last row is always the world's final state (G6M1).
 func (w *World) DayStats() []DayStat {
 	out := make([]DayStat, 0, len(w.dayStats)+1)
 	out = append(out, w.dayStats...)
-	if w.tick%DayTicks != 0 { // a partial day is under way
+	if w.tick > 0 { // the day under way, partial or just begun
 		out = append(out, w.daySnapshot(w.tick/DayTicks))
 	}
 	return out
