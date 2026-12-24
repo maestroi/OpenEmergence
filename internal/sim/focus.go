@@ -13,11 +13,14 @@ type Focus struct {
 	Short string
 }
 
-// Focus computes villager i's focus line from the world state, down the
-// GOAL's stub order — stay alive, keep the village fed, homes, family, more.
-// A lower rung never holds up a higher one: a hungry villager's line is its
-// food errand whatever the village stock says, and the very tired sleep
-// below the hunger errand (GOAL "What comes first for the stub").
+// Focus computes villager i's focus line from the world state: the body
+// first (eat, sleep), then the chosen work, the jobs system's way (T3c) — in
+// the shifts world the job names the line (`farmer: harvesting the field,
+// food for 3 days in store`); in the ask-driven world the GOAL stub order
+// applies — stay alive, keep the village fed, homes, family, more. A lower
+// rung never holds up a higher one: a hungry villager's line is its food
+// errand whatever the village stock says, and the very tired sleep below the
+// hunger errand (GOAL "What comes first for the stub").
 func (w *World) Focus(i int) Focus {
 	v := &w.villagers[i]
 	if v.Dead {
@@ -53,6 +56,15 @@ func (w *World) Focus(i int) Focus {
 		// goal-4 M1d: a child eats, sleeps and plays, never works.
 		return Focus{Full: "playing: a child plays, " + store, Short: "playing"}
 	}
+	// T3c: then the chosen work, the jobs system's way (shift.go: the body
+	// first, the job afterwards) — the line names the job in GOAL's words:
+	// `farmer: harvesting the field, food for 3 days in store`. The GOAL
+	// rungs below are the ask-driven world's order and stay for it.
+	if w.shiftsOn() {
+		if reason, ok := jobReason(v.shift.Do); ok {
+			return Focus{Full: v.shift.Do + ": " + reason + ", " + store, Short: v.shift.Do}
+		}
+	}
 	// 2. Keep the village fed: the store under 2 days of food.
 	if days < 2 {
 		priority := "keeping the village fed"
@@ -70,6 +82,28 @@ func (w *World) Focus(i int) Focus {
 	}
 	// 5. More: extra storage, fishing huts and fields.
 	return Focus{Full: "stocking the store: fed, " + store, Short: "stocking the store"}
+}
+
+// jobReason is the GOAL's-words reason for a chosen job's work (T3c): the
+// same words the hungry errand and the panel already use, named with the job.
+func jobReason(job string) (string, bool) {
+	switch job {
+	case "farmer":
+		return "harvesting the field", true
+	case "forager":
+		return "gathering berries", true
+	case "fisher":
+		return "fishing for food", true
+	case "woodcutter":
+		return "cutting wood", true
+	case "quarrier":
+		return "quarrying stone", true
+	case "builder":
+		return "building the house", true
+	case "hauler":
+		return "hauling materials", true
+	}
+	return "", false
 }
 
 // hungryErrand is the reason half of a hungry villager's focus line: what it
