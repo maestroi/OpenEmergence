@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -103,6 +104,42 @@ func TestShiftsBehindServe(t *testing.T) {
 	}
 	if res := sim.ReplaySave(w.Snapshot()); !res.OK {
 		t.Errorf("replay differs at tick %d (%v)", res.DifferTick, res.Err)
+	}
+}
+
+// Asked in the same minute, villagers still spread over the work: each prompt
+// counts what the others who are still thinking will probably do. Without it
+// everybody read "nobody farms" and became a farmer.
+func TestAskedTogetherTheySpread(t *testing.T) {
+	missing := regexp.MustCompile(`- (\w+): [^\n]*hands missing`)
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		var body struct{ Messages []struct{ Content string } }
+		json.NewDecoder(r.Body).Decode(&body)
+		do := "fisher"
+		if m := missing.FindStringSubmatch(body.Messages[1].Content); m != nil {
+			do = m[1]
+		}
+		time.Sleep(80 * time.Millisecond) // everybody is asked before the first answer
+		json.NewEncoder(rw).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"content": `{"do":"` + do + `","why":"needed"}`}}}})
+	}))
+	defer srv.Close()
+	c := llm.NewHTTP(srv.URL+"/v1", "m")
+	c.Parallel = 48
+	w := thrivingWorld(t, 1)
+	w.SetBrain(newBrainPanel(llm.NewStub(1), c, newAskTracker()))
+	jobs, asked := map[string]int{}, 0
+	for i := 0; i < 90 && asked < 20; i++ {
+		w.Tick()
+		if i >= 45 {
+			time.Sleep(10 * time.Millisecond)
+		}
+		asked = len(w.Decisions())
+	}
+	for _, d := range w.Decisions()[:min(20, asked)] {
+		jobs[d.Action]++
+	}
+	if asked < 20 || jobs["farmer"] > 8 || len(jobs) < 3 {
+		t.Errorf("%d answers, first jobs %v; want 20, at most 8 farmers for a field of 16 even from a model that takes the first gap, and 3 kinds of work", asked, jobs)
 	}
 }
 

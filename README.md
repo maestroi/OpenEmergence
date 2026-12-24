@@ -112,7 +112,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (13 rules ship):
+unit, default and allowed min/max (21 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -299,6 +299,35 @@ alive and 1 house built, the deaths reported with their cause
 (`Tomas died: starved`). A village that grows to 25+ is the next goal; the
 supply-vs-demand numbers in Supply and load show why the stock map runs
 short.
+
+## A village that grows
+
+    ./openemergence serve --seed 1 --rules rules/thriving.json
+
+The rule `shifts` (0 by default) changes how villagers live. In a running
+world, or in Docker, set the same five rules in the admin panel: `shifts` 1,
+`storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3 and `catch_fish` 2. With `shifts` 1
+alone a village survives but hardly grows.
+
+- **Work**: each morning a villager chooses a job (farmer, forager, fisher,
+  woodcutter, quarrier or builder), and the engine works on it all day. When
+  the work runs out, the villager chooses again.
+- **Body first**: a hungry villager fetches food, a tired one sleeps, and then
+  goes back to work. That needs no choice.
+- **Evenings**: at 17:00 a villager chooses company, rest or more work.
+  Company makes friends.
+- **Families**: two adults who both score 50 or more become a couple and share
+  a house. They have children when the village holds enough food (2 days, rule
+  `birth_reserve`), at most one every 10 days. A child grows up in 12 days.
+- **Who chooses**: the built-in brain or the model, about 2.3 times a day for
+  each adult, instead of about 8 model requests a day. The panel lists each
+  villager's partner, children and parents.
+
+Without the rule nothing changes: old saves and recordings replay exactly. A
+save made with it needs a version that knows the rule.
+
+Why it works this way, with the measurements:
+[docs/GOAL-6-SIMULATION-REVIEW.md](docs/GOAL-6-SIMULATION-REVIEW.md).
 
 ## Supply and load
 

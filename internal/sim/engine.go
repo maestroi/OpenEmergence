@@ -1094,7 +1094,7 @@ func (w *World) execute(i int, d Decision) bool {
 		v.workKind, v.workTile = "fish", -1 // M1e: the work continues tick by tick at the shore
 		if v.fishWork >= need {
 			v.fishWork = 0
-			v.CarryFish++ // the shore-stay fisher banks the next fish tick by tick (workKind stands)
+			v.CarryFish += min(w.Rule("catch_fish"), w.Rule("carry_cap")-v.carryTotal()) // the shore-stay fisher banks the next fish tick by tick (workKind stands)
 		}
 		return true
 	case "deposit":

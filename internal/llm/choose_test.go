@@ -61,6 +61,14 @@ func TestStubChoosesByNeed(t *testing.T) {
 		t.Errorf("a house to build, nothing in store: %v", got)
 	}
 	v = morning()
+	v.Reserve, v.Cap, v.Wood, v.Stone = 30, 300, 5, 5
+	if got = everybody(t, v, 20); got["woodcutter"] < 2 || got["quarrier"] < 2 {
+		t.Errorf("well fed with an empty wood store: %v; spare hands should stock up", got)
+	}
+	if h := handsFor(v); h["woodcutter"] < 2 || h["quarrier"] < 1 {
+		t.Errorf("the model is not told that a well-fed village can use wood and stone: %v", h)
+	}
+	v = morning()
 	v.Failed = "forager"
 	if got = everybody(t, v, 20); got["forager"] != 0 {
 		t.Errorf("chose the job that just ran out: %v", got)

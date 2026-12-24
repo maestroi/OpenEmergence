@@ -261,6 +261,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 	}
 	if len(v.path) > 0 {
 		v.X, v.Y = v.path[0][0], v.path[0][1]
+		v.Action = "move_to" // also after a bite on the way
 		if v.path = v.path[1:]; len(v.path) == 0 {
 			s.Goal = ""
 		}
@@ -280,6 +281,11 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 		return "", ""
 	}
+	defer func() {
+		if act == "" && len(v.path) == 0 {
+			v.Action = "idle" // or the page still shows the last meal
+		}
+	}()
 	switch s.Do {
 	case "company":
 		return w.company(i), ""

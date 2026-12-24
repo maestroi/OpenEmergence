@@ -33,6 +33,7 @@ type asyncBrain struct {
 	planInflight int
 	choices      []sim.ChoiceArrival // landed choices (sim/shift.go)
 	choosing     int
+	expected     map[string]string // who is still thinking -> the job they will probably take
 }
 
 // Choose backgrounds a villager's choice for the day or the evening.
@@ -43,6 +44,14 @@ func (b *asyncBrain) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	}
 	b.mu.Lock()
 	b.choosing++
+	if v.Slot != "evening" {
+		// Many are asked in the same tick. Count the others as if they chose
+		// what the village needs, or all of them fill the same gap.
+		for _, job := range b.expected {
+			v.Jobs[job]++
+		}
+		b.expected[v.Name] = llm.NeededJob(v)
+	}
 	b.mu.Unlock()
 	b.tracker.begin(v.Name)
 	go func() {
@@ -51,6 +60,7 @@ func (b *asyncBrain) Choose(v sim.ChoiceView) (sim.Choice, error) {
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		b.choosing--
+		delete(b.expected, v.Name)
 		if err == nil { // else the choice stays due and is asked again
 			b.choices = append(b.choices, sim.ChoiceArrival{Name: v.Name, Choice: c})
 		}
@@ -123,7 +133,7 @@ func newAsyncBrain(inner sim.Brain, tracker *askTracker) *asyncBrain {
 		s.SetReporter(tracker)
 		tracker.useReporter()
 	}
-	return &asyncBrain{inner: inner, tracker: tracker}
+	return &asyncBrain{inner: inner, tracker: tracker, expected: map[string]string{}}
 }
 
 // Decide starts the ask in the background and reports pending (empty

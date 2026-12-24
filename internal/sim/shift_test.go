@@ -561,3 +561,37 @@ func TestShiftMetrics(t *testing.T) {
 		t.Error("the panel's recent choices are empty")
 	}
 }
+
+func TestCatchFish(t *testing.T) {
+	w := shiftWorld(t, 1, 40, always("fisher"))
+	w.SetRule("catch_fish", 3)
+	v := &w.villagers[0]
+	x, y, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool { return w.nextToWater(y*MapSize + x) })
+	v.X, v.Y = x, y
+	var seen []int
+	for i := 0; i < 4*w.Rule("fish_work"); i++ {
+		if w.execute(0, Decision{Action: "fish"}); len(seen) == 0 || seen[len(seen)-1] != v.CarryFish {
+			seen = append(seen, v.CarryFish)
+		}
+	}
+	if fmt.Sprint(seen) != "[0 3 6 9 10]" {
+		t.Errorf("catches %v, want 3 at a time up to the 10 a villager can carry", seen)
+	}
+}
+
+// Somebody who stands still is shown as idle, not as still eating.
+func TestStandingStillIsIdle(t *testing.T) {
+	w := shiftWorld(t, 1, 110, always("farmer"))
+	v := &w.villagers[0]
+	v.shift = ShiftState{Do: "company", Slot: "evening"}
+	v.Action = "eat"
+	ticks(w, 6)
+	if v.Action != "idle" {
+		t.Errorf("alone at the store in the evening, action %q", v.Action)
+	}
+	farAway(t, w, 0, 8)
+	v.Action = "eat"
+	if ticks(w, 2); v.Action != "move_to" {
+		t.Errorf("walking after a meal, action %q", v.Action)
+	}
+}

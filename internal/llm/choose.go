@@ -22,6 +22,7 @@ const ChoiceMaxTokens = 80
 const (
 	reserveEmpty = 3 // work on tonight
 	reserveShort = 8 // building waits
+	reserveGood  = 20
 )
 
 // Choose picks the job where the most hands are missing, with a small bent of
@@ -57,6 +58,14 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	}
 	if v.Stone < 10 && build {
 		put("quarrier", 1+left/4)
+	}
+	if v.Reserve >= reserveGood { // well fed: spare hands stock up for the next house
+		if v.Wood < v.Cap/5 {
+			put("woodcutter", left/3)
+		}
+		if v.Stone < v.Cap/10 {
+			put("quarrier", left/3)
+		}
 	}
 	put("forager", left/2)
 	put("fisher", left)
@@ -173,9 +182,8 @@ func choicePrompt(v sim.ChoiceView) string {
 	return b.String()
 }
 
-// jobLines lists the jobs with how many hands each can use and has.
-func jobLines(b *strings.Builder, v sim.ChoiceView) {
-	short := v.Reserve < reserveShort
+// handsFor is how many people each job can use now. The lake has room for all.
+func handsFor(v sim.ChoiceView) map[string]int {
 	hands := map[string]int{"farmer": (v.Ripe + v.Bare + 9) / 10, "forager": v.Berries / 10}
 	if v.Site != "" || v.Lacks != "" {
 		hands["builder"] = 3
@@ -186,6 +194,35 @@ func jobLines(b *strings.Builder, v sim.ChoiceView) {
 			hands["quarrier"] = 1
 		}
 	}
+	if v.Reserve >= reserveGood {
+		if v.Wood < v.Cap/5 {
+			hands["woodcutter"] = 3
+		}
+		if v.Stone < v.Cap/10 {
+			hands["quarrier"] = 2
+		}
+	}
+	return hands
+}
+
+// NeededJob is the job that misses the largest share of its hands: the best
+// guess for a villager whose answer is still on its way.
+func NeededJob(v sim.ChoiceView) string {
+	hands, best, most := handsFor(v), "fisher", 0
+	for _, job := range sim.ShiftJobs {
+		building := job == "builder" || job == "woodcutter" || job == "quarrier"
+		if n := hands[job]; n > 0 && !(building && v.Reserve < reserveShort) {
+			if gap := 100 * (n - v.Jobs[job]) / n; gap > most {
+				best, most = job, gap
+			}
+		}
+	}
+	return best
+}
+
+// jobLines lists the jobs with how many hands each can use and has.
+func jobLines(b *strings.Builder, v sim.ChoiceView) {
+	short, hands := v.Reserve < reserveShort, handsFor(v)
 	b.WriteString("Work today, and who already does it:\n")
 	for _, j := range []struct{ job, note string }{
 		{"farmer", "best food per walk while tiles are ripe or bare"},
