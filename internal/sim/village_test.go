@@ -128,8 +128,8 @@ func TestVillageWorld(t *testing.T) {
 		t.Fatalf("stock world: %d villagers, want 20 (GOAL-4 default)", n)
 	}
 	stock := w.VillageStock()
-	if stock.Food != 30 || stock.Wood != 10 || stock.Stone != 0 || stock.Fish != 0 { // starting_stock 30 (M3-pre)
-		t.Errorf("storehouse stock %+v, want food 30 wood 10 stone 0 fish 0", stock)
+	if stock.Food != 20 || stock.Wood != 10 || stock.Stone != 0 || stock.Fish != 0 { // starting_stock 20 (the GOAL-4 stock world, M1a golden)
+		t.Errorf("storehouse stock %+v, want food 20 wood 10 stone 0 fish 0", stock)
 	}
 	bs := w.Buildings()
 	if len(bs) != 1 {
@@ -168,8 +168,8 @@ func TestVillageWorld(t *testing.T) {
 	}
 	// The save carries the village: stock, buildings and jobs.
 	doc := w.Snapshot()
-	if doc.Village.Food != 30 || doc.Village.Wood != 10 {
-		t.Errorf("save village %+v, want food 30 wood 10", doc.Village)
+	if doc.Village.Food != 20 || doc.Village.Wood != 10 {
+		t.Errorf("save village %+v, want food 20 wood 10", doc.Village)
 	}
 	if len(doc.Buildings) != 1 || doc.Buildings[0].Kind != "storehouse" || !doc.Buildings[0].Done {
 		t.Errorf("save buildings %+v, want one finished storehouse", doc.Buildings)

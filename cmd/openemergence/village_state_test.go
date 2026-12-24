@@ -27,7 +27,7 @@ func TestVillageStateSurface(t *testing.T) {
 	if !ok {
 		t.Fatalf("/api/state lacks the village block: %s", string(b[:min(len(b), 200)]))
 	}
-	want := map[string]float64{"food": 30, "wood": 10, "stone": 0, "fish": 0, // starting_stock 30 (M3-pre)
+	want := map[string]float64{"food": 20, "wood": 10, "stone": 0, "fish": 0, // starting_stock 20 (the GOAL-4 stock world, M1a golden)
 		"population": 20, "births": 0, "deaths": 0, "sleeping_outside": 20}
 	for k, want := range want {
 		if got, ok := v[k].(float64); !ok || got != want {

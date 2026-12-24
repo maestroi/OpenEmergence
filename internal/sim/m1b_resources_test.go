@@ -244,8 +244,8 @@ scan:
 		t.Fatal("deposit beside the storehouse was refused")
 	}
 	stock := w.VillageStock()
-	if stock.Food != 35 || stock.Wood != 13 || stock.Stone != 1 || stock.Fish != 2 { // 30 starting_stock (M3-pre) + the 5 deposited
-		t.Fatalf("stock after deposit %+v, want food 35 wood 13 stone 1 fish 2", stock)
+	if stock.Food != 25 || stock.Wood != 13 || stock.Stone != 1 || stock.Fish != 2 { // 20 starting_stock + the 5 deposited
+		t.Fatalf("stock after deposit %+v, want food 25 wood 13 stone 1 fish 2", stock)
 	}
 	if v.Carry+v.CarryWood+v.CarryStone+v.CarryFish != 0 {
 		t.Fatalf("carry after deposit %d/%d/%d/%d, want all 0", v.Carry, v.CarryWood, v.CarryStone, v.CarryFish)
@@ -254,8 +254,8 @@ scan:
 	if !decide(w, "take") {
 		t.Fatal("take beside the storehouse was refused")
 	}
-	if v.Carry != 10 || w.VillageStock().Food != 25 { // 35 after the deposit (30 starting_stock + 5), take 10
-		t.Fatalf("take gave carry %d, stock food %d — want 10 and 25 (GOAL: take up to 10)", v.Carry, w.VillageStock().Food)
+	if v.Carry != 10 || w.VillageStock().Food != 15 { // 25 after the deposit (20 starting_stock + 5), take 10
+		t.Fatalf("take gave carry %d, stock food %d — want 10 and 15 (GOAL: take up to 10)", v.Carry, w.VillageStock().Food)
 	}
 	// Over-full deposit: one storehouse holds 100; fill the stock, refuse.
 	w.village.Food = 99 // stock 99+13+1+0 = 113 > capacity 100 already; even 1 carried must be refused

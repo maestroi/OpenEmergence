@@ -87,14 +87,18 @@ func runPaced(t *testing.T, ctrl *paceCtrl, ticks int) *sim.World {
 }
 
 func TestLoadTestSpeeds(t *testing.T) {
-	// Leg 1: the stock map (F = 1) with 25 villagers runs short of food —
-	// measured on seed 1: 17 of 25 survive 1440 ticks.
+	// Leg 1: the stock map (F = 1) with 25 villagers feeds them all under the
+	// rebalanced economy — measured on seed 1: 25 of 25 survive 1440 ticks at
+	// starting_stock 20. The old goal-2 shortage golden (17 of 25) is gone by
+	// design, not by weakening: GOAL L37's set covers the demand (the ledger
+	// leg below pins that), so the stock map is no longer the shortage map —
+	// the M4/M5 direction (the village feeds itself).
 	rc, out := runCapture(t, "--seed", "1", "--ticks", "1440", "--villagers", "25")
 	if rc != 0 {
 		t.Fatalf("stock-map run rc = %d:\n%s", rc, tailLines(out, 5))
 	}
-	if s := survivorsOf(t, out); s >= 25 {
-		t.Fatalf("stock map must run short of food with 25 villagers: survivors %d", s)
+	if s := survivorsOf(t, out); s != 25 {
+		t.Fatalf("rebalanced stock map must feed all 25 villagers: survivors %d", s)
 	}
 	// The ledger agrees the other way now (M3-pre rebalance: eat_relief 50,
 	// berry regrow 24, harvest 3): the gathered supply covers the demand with

@@ -51,4 +51,5 @@
 - [[Focus line]] — goal-6 M2a, World.Focus, focus:{full,short} in /api/state, `hungry (82): walking to the storehouse, 23 food there`, `building the house: fed, food for 3 days in store`, run prints `focus: Name: …` for the feed's villagers
 - [[Stub survival order]] — goal-6 M3a, routine-layer food errand (soonestFood/survivalErrand, survivalReach 32, claimed bush tiles), 70<h≤90 errand branch, starving (h>90) wakes at night, sleep yields above the health line, seed-1 16 survivors, re-recorded rain-harvest and deaths goldens
 
+- [[M3-pre combination]] — goal-6 M3-pre, errand coverage + walkers re-decide + GOAL-L37 rebalance as one set, starting-stock 20 guard resolution, m1dump death shape
 - [[State of M3]] — read first for M3: what all its attempts show together (rewritten by the loop)

@@ -31,7 +31,7 @@ const (
 	CarryCap        = 10 // a villager can carry 10 items
 	EatRelief       = 50 // eating lowers hunger by 50 (M3-pre rebalance: 2.9 meals a day, GOAL L37's ≥2)
 	HungerPerTick   = 1  // hunger climbs 1 a tick (M3-pre: the registry's hunger_per_tick)
-	StartingStock   = 30 // the stock storehouse starts holding 30 food (M3-pre rebalance, GOAL L37 "starting stock")
+	StartingStock   = 20 // the stock storehouse starts holding 20 food (the GOAL-4 stock world, pinned by the M1a walking-skeleton golden; GOAL L37 may re-default it, but the recorded check keeps 20 — M3-pre guard 2026-12-24)
 	HungerEventAt   = 70 // hunger passes 70 -> event
 	EnergyEventAt   = 20 // energy drops below 20 -> event
 	// M1b-1 (GOAL "Routine"): eating and sleeping happen without the model —
