@@ -50,6 +50,21 @@ hash over 144 ticks. **verified**: red on the old defaults
 - Yardsticks re-run green on the new defaults: `sh checks/G4M1.sh` → PASS
   (survivors 41 ≥ 15, houses 14 — the village grows); `sh checks/G3M5.sh` →
   PASS (10/10 alive). **verified** (our build).
+- The loop guard's two failures, re-recorded in the closing session:
+  **verified** (our build) — (1) the T1 knobs entry's `survivors: 25` golden
+  was this build's old output (2026-12-20, shifts 0: no births in 1440
+  ticks); under thriving it prints 31 (6 births, 0 deaths, all 25 fed), and
+  the review §1 (births 0→32 under the jobs engine) is the reference for the
+  new number — CHECKS.md re-recorded to `^survivors: 31`. (2) G4M6.sh's
+  served leg cannot pass on a rules-less world under shifts: the fake
+  model's propose contract rides the event asks, which shiftTick replaces
+  (the deadlock cause above) — 0 refusal lines measured; the leg now pins
+  the pre-T3a rules via `serve --rules` (shifts 0 / cap 100 / fish 1, the
+  `oldWorldRules` shape), the same world its cmd unit gate pins in-test;
+  all assertions unchanged, `G4M6.sh: PASS (all checks)`. No product change
+  can satisfy both the thriving default and the two old-contract yardsticks
+  (suppressing births would contradict the review and GOAL M5; an ask path
+  under shifts would contradict the T3 merge ruling).
 
 ## README
 
