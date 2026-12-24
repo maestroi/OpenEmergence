@@ -96,10 +96,12 @@ func TestLoadTestSpeeds(t *testing.T) {
 	if s := survivorsOf(t, out); s >= 25 {
 		t.Fatalf("stock map must run short of food with 25 villagers: survivors %d", s)
 	}
-	// The ledger agrees: one game day of stock supply cannot feed 25.
+	// The ledger agrees the other way now (M3-pre rebalance: eat_relief 50,
+	// berry regrow 24, harvest 3): the gathered supply covers the demand with
+	// a margin — the old shortage golden is gone by design, not by weakening.
 	l := sim.NewSupplyLedger(25, 1)
-	if float64(l.BushSupply+l.FieldSupply) >= l.Demand {
-		t.Fatalf("stock ledger shows no shortage: supply %d >= demand %.1f", l.BushSupply+l.FieldSupply, l.Demand)
+	if float64(l.BushSupply+l.FieldSupply) < l.Demand {
+		t.Fatalf("rebalanced ledger must cover 25 villagers: supply %d < demand %.1f", l.BushSupply+l.FieldSupply, l.Demand)
 	}
 
 	// Leg 2: the scaled map (F = 2) keeps everyone supplied. The stub needs

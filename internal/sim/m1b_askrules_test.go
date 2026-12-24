@@ -25,8 +25,12 @@ func meetAt(w *World, tick int) {
 	w.Tick()
 }
 
-// TestAskRulesSpacing pins GOAL's 6-tick spacing: a need (hunger above 90)
-// right after the 06:00 ask waits, and lands at exactly six ticks.
+// TestAskRulesSpacing pins GOAL's 6-tick spacing: a need (health below 30,
+// no food carried) right after the 06:00 ask waits, and lands at exactly six
+// ticks. M3-pre re-recorded: the hunger trigger moved to the survival errand
+// (GOAL L29 — the routine layer feeds the starving before any decision is
+// asked, and the errand's walk retires the need ask), so the spacing rule is
+// pinned through the health trigger the errand does not touch.
 func TestAskRulesSpacing(t *testing.T) {
 	w := NewWorldScaled(1, 10, 1) // goal-2 ask goldens ride the 10-villager world (stock is 20 per GOAL-4)
 	b := &recordBrain{}
@@ -37,8 +41,8 @@ func TestAskRulesSpacing(t *testing.T) {
 		t.Fatalf("want 20 asks through 06:00, got %d", b.asked)
 	}
 	for i := range w.villagers {
-		w.villagers[i].Hunger = 91 // GOAL: hunger above 90 is a decision event
-		w.villagers[i].Carry = 0   // nothing carried: the routine eat stays out
+		w.villagers[i].Health = 20 // GOAL: health below 30 with no food carried is a decision event (20 leaves room under the line for the health regen)
+		w.villagers[i].Carry = 0   // nothing carried: the health need's ask stands
 	}
 	tickTo(w, 38) // need within 6 ticks of the 06:00 ask -> it waits
 	if b.asked != 20 {

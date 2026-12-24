@@ -93,8 +93,8 @@ func TestRainPlantHarvestOnField(t *testing.T) {
 	if !w.execute(0, Decision{Action: "harvest"}) {
 		t.Fatal("harvesting a ripe crop must be possible")
 	}
-	if w.villagers[0].Carry != carry+2 {
-		t.Fatalf("harvest must give 2 food, carry %d -> %d", carry, w.villagers[0].Carry)
+	if w.villagers[0].Carry != carry+3 { // harvest_food 3 (M3-pre rebalance)
+		t.Fatalf("harvest must give 3 food, carry %d -> %d", carry, w.villagers[0].Carry)
 	}
 	if w.field[0].Planted {
 		t.Fatal("a harvested tile must be bare again")

@@ -27,9 +27,11 @@ const (
 const (
 	BushCount       = 20
 	BushCapacity    = 5
-	BushRegrowEvery = 36 // one berry per bush per 36 ticks
+	BushRegrowEvery = 24 // one berry per bush per 24 ticks (M3-pre rebalance, GOAL L37)
 	CarryCap        = 10 // a villager can carry 10 items
-	EatRelief       = 30 // eating lowers hunger by 30
+	EatRelief       = 50 // eating lowers hunger by 50 (M3-pre rebalance: 2.9 meals a day, GOAL L37's ≥2)
+	HungerPerTick   = 1  // hunger climbs 1 a tick (M3-pre: the registry's hunger_per_tick)
+	StartingStock   = 30 // the stock storehouse starts holding 30 food (M3-pre rebalance, GOAL L37 "starting stock")
 	HungerEventAt   = 70 // hunger passes 70 -> event
 	EnergyEventAt   = 20 // energy drops below 20 -> event
 	// M1b-1 (GOAL "Routine"): eating and sleeping happen without the model —
@@ -50,7 +52,7 @@ const (
 	PlanStepsMax    = 6
 	CropRipeTicks   = 288 // a planted field tile ripens in 288 ticks dry (144
 	// while it rains: crops grow twice as fast, L9/L25)
-	HarvestFood = 2 // a ripe tile gives 2 food when harvested (L25)
+	HarvestFood = 3 // a ripe tile gives 3 food when harvested (M3-pre rebalance, GOAL L37 "crop yield")
 	// Goal-4 M1b (GOAL.md "Resources"): the gather work cycles. One work tick
 	// is one decided action (chop/quarry/fish); the resource pays when its
 	// cycle completes.
@@ -376,7 +378,6 @@ type World struct {
 	bushes         []Bush
 	field          []FieldTile // the farm field tiles (GOAL.md L25): FieldSize² at scale 1, scaled by T1's --resource-scale
 	fieldSize      int         // T1: field side in tiles (4 at scale 1)
-	regrowEvery    int         // T1: berries regrow into every bush this often (36 at scale 1)
 	bushCap        int         // T1: berries a bush holds (5 at scale 1)
 	resScale       float64     // T1: the --resource-scale F this world was built with (1 = stock)
 	spawnCount     int         // T1/M2c: the villagers this world was built with — the save's VillagerCount, so a replay rebuilds the spawn population, not the current one (births and admin adds re-derive from the seed)
@@ -509,17 +510,13 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 	if fieldSide < 1 {
 		fieldSide = 1
 	}
-	regrowEvery := int(BushRegrowEvery / resourceScale)
-	if regrowEvery < 1 {
-		regrowEvery = 1
-	}
 	// A bush holds its stock scaled too (T1: "every resource source").
 	bushCap := int(BushCapacity * resourceScale)
 	if bushCap < 1 {
 		bushCap = 1
 	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, regrowEvery: regrowEvery, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
@@ -680,9 +677,23 @@ func (w *World) isField(i int) bool {
 	return x >= FieldX0 && x < FieldX0+side && y >= FieldY0 && y < FieldY0+side
 }
 
-// BushRegrowEvery reports the berry regrowth interval in ticks (T1:
-// BushRegrowEvery / resource scale, 36 at scale 1).
-func (w *World) BushRegrowEvery() int { return w.regrowEvery }
+// BushRegrowEvery reports the berry regrowth interval in ticks: the
+// berry_regrow_ticks rule divided by the resource scale (T1), never below 1.
+func (w *World) BushRegrowEvery() int {
+	n := w.Rule("berry_regrow_ticks")
+	if n < 1 {
+		n = 1
+	}
+	f := w.resScale
+	if f <= 0 {
+		f = 1
+	}
+	n = int(float64(n) / f)
+	if n < 1 {
+		n = 1
+	}
+	return n
+}
 
 // fieldAt returns the index of the field tile at (x,y), or -1.
 func (w *World) fieldAt(x, y int) int {

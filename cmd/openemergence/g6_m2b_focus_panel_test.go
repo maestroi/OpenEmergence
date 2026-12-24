@@ -28,7 +28,7 @@ func TestG6M2bFocusPanel(t *testing.T) {
 	}
 	w := sim.NewWorld(1)
 	w.SetBrain(llm.NewStub(1))
-	for tick := 0; tick < 720; tick++ {
+	for tick := 0; tick < 1440; tick++ { // M3-pre re-recorded: t1440 is the measured seed-1 state with a hungry villager (t720 is now fully fed)
 		w.Tick()
 	}
 	st := stateOf(w, nil)
@@ -45,7 +45,7 @@ func TestG6M2bFocusPanel(t *testing.T) {
 		}
 	}
 	if sel == nil {
-		t.Fatal("no hungry villager in the seed-1 720-tick state")
+		t.Fatal("no hungry villager in the seed-1 1440-tick state")
 	}
 	var other *villagerJSON
 	for i := range st.Villagers {

@@ -35,6 +35,10 @@ type foodSource struct {
 func (w *World) soonestFood(i int) (foodSource, bool) {
 	v := &w.villagers[i]
 	best, found := foodSource{}, false
+	// M3-pre: a gather/fish source pays into the hands — with the hands full
+	// of materials it feeds nobody, so the storehouse (a meal goes to hunger,
+	// not to the hands) stands as the source even for a loaded carrier.
+	handsFull := v.carryTotal() >= w.Rule("carry_cap")
 	cand := func(kind string, x, y int, ok bool) {
 		if !ok || x < 0 {
 			return
@@ -54,10 +58,10 @@ func (w *World) soonestFood(i int) (foodSource, bool) {
 		})
 		cand("storehouse", x, y, ok)
 	}
-	if x, y := w.nearestGatherTileFor(i); x >= 0 {
+	if x, y := w.nearestGatherTileFor(i); x >= 0 && !handsFull {
 		cand("bush", x, y, true)
 	}
-	if x, y, ok := w.nearestFieldTileMatching(v.X, v.Y, func(f FieldTile) bool { return f.Ripe() }); ok {
+	if x, y, ok := w.nearestFieldTileMatching(v.X, v.Y, func(f FieldTile) bool { return f.Ripe() }); ok && !handsFull {
 		cand("field", x, y, true)
 	}
 	// Fish: the GOAL order's last source, reached by the same walk as the
@@ -68,10 +72,46 @@ func (w *World) soonestFood(i int) (foodSource, bool) {
 	// 16-tile walk with no closer source, which survivalReach bounds).
 	if x, y, ok := w.nearestTileMatching(v.X, v.Y, survivalReach, func(x, y int) bool {
 		return w.nextToWater(y*MapSize + x)
-	}); ok {
+	}); ok && !handsFull {
 		cand("fish", x, y, true)
 	}
 	return best, found
+}
+
+// errandIdle reports whether the routine errand owns villager i: hungry past
+// the routine line, awake, carrying no FOOD, not walking. M3-pre widened the
+// band (wiki [[State of M3]]: the errand fired only for the plan-less 70<h≤90
+// window, so a starving villager holding a day plan — or past the health line
+// — stood still while the store held food; 94 of 2361 meals came from the
+// storehouse): GOAL L29's stay-alive order owns every hungry idle villager,
+// not one band of them. A material carrier (wood/stone in hand) is a hungry
+// villager too — Nils starved at t1098 mid-delivery with 42 food in store;
+// only a FOOD carrier belongs to the routine meal above.
+func (w *World) errandIdle(i int) bool {
+	v := &w.villagers[i]
+	return v.Hunger > HungerRoutineAt && !v.Sleeping && v.Carry == 0 && v.CarryFish == 0 && len(v.path) == 0
+}
+
+// walkerStarving reports whether a mid-walk villager i must re-decide: hunger
+// past the health line (the line GOAL's night wake uses for the starving).
+// The pin it removes (wiki [[State of M3]]): hunger-100 walkers never
+// re-decided and died mid-walk beside food — Bea at t341 beside a 7-berry
+// bush, walkers frozen on "delivering materials" until they starved.
+func (w *World) walkerStarving(i int) bool {
+	v := &w.villagers[i]
+	return v.Hunger > HealthHungerAt && len(v.path) > 0 && v.Carry == 0 && v.CarryFish == 0 && !v.Sleeping
+}
+
+// foodErrandWork reports whether villager i is mid the survival order's own
+// work at a food source — fishing at the shore while hunger is past the
+// routine line. The ask must not steal the ticks the errand needs to finish:
+// M3-pre measured the thrash (Ana starved beside the water on day 1, a
+// "seeking food" ask every six ticks resetting the six-tick fish cycle while
+// 27 food stood in the store — GOAL L29's stay-alive order owns the villager
+// until the errand completes).
+func (w *World) foodErrandWork(i int) bool {
+	v := &w.villagers[i]
+	return v.workKind == "fish" && v.Hunger > HungerRoutineAt && w.nextToWater(v.Y*MapSize+v.X)
 }
 
 // survivalErrand sends a hungry villager to the soonest-reachable food: the
@@ -81,8 +121,8 @@ func (w *World) soonestFood(i int) (foodSource, bool) {
 // events (nil when there is nothing to do).
 func (w *World) survivalErrand(i int) []Event {
 	v := &w.villagers[i]
-	if v.carryTotal() > 0 {
-		return nil // the routine meal owns a carrier
+	if v.Carry > 0 || v.CarryFish > 0 {
+		return nil // the routine meal owns a food carrier; a material carrier keeps it in hand
 	}
 	src, ok := w.soonestFood(i)
 	if !ok {

@@ -10,10 +10,13 @@ package main
 // recorded from the pre-errand output, where a brainless villager never left
 // its spawn tile. GOAL L29 ("Every villager without a model follows this
 // order") puts the survival errand in the routine layer — the model-less
-// layer — so brainless villagers now reach food (measured: 8 of 10 die in
-// 440 ticks, the errand feeding the rest). The legs that matter (a death
+// layer — so brainless villagers now reach food. Re-recorded again 2026-12-24
+// (M3-pre): the rebalanced defaults (eat_relief 50, regrow 24, harvest 3,
+// starting stock 30) plus the widened errand coverage and the walkers'
+// re-decide keep the brainless village almost alive — measured: 1 death in
+// 4320 ticks (was 8 of 10 in 440 at M3a). The legs that matter (a death
 // happened, the feed line, deaths[] listing, the starved cause) are
-// unchanged; the count is a floor, not the old exact value.
+// unchanged; the window spans the month and the count is a floor of 1.
 
 import (
 	"encoding/json"
@@ -27,7 +30,7 @@ func TestDeathsListedInStateAndFeed(t *testing.T) {
 	w := sim.NewWorldScaled(1, 10, 1) // the every-villager-starves golden rides the 10-villager world (stock is 20 per GOAL-4)
 	firstDeathFeed := []string{}
 	seenDeath := false
-	for n := 0; n < 440; n++ { // 3 game days: the starving village dies long before
+	for n := 0; n < 4320; n++ { // 30 game days: the rebalanced village dies rarely (M3-pre measured 1)
 		w.Tick()
 		if !seenDeath {
 			for _, v := range w.Villagers() {
@@ -41,7 +44,7 @@ func TestDeathsListedInStateAndFeed(t *testing.T) {
 		}
 	}
 	if !seenDeath {
-		t.Fatal("no villager died in 440 brainless ticks — the test premise (starvation) is gone")
+		t.Fatal("no villager died in 4320 brainless ticks — the test premise (a death to list) is gone")
 	}
 	sawFeed := false
 	for _, line := range firstDeathFeed {
@@ -65,8 +68,8 @@ func TestDeathsListedInStateAndFeed(t *testing.T) {
 	if !ok {
 		t.Fatal("/api/state lacks the deaths[] list")
 	}
-	if len(deaths) < 8 {
-		t.Fatalf("deaths listed: got %d, want the starving village's dead listed (GOAL outcome 6)", len(deaths))
+	if len(deaths) < 1 {
+		t.Fatalf("deaths listed: got %d, want the village's dead listed (GOAL outcome 6)", len(deaths))
 	}
 	found := false
 	for _, d := range deaths {

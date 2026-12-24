@@ -22,8 +22,8 @@ func TestLoadKnobs(t *testing.T) {
 	if len(d.Field()) != 16 {
 		t.Fatalf("default field tiles = %d, want 16", len(d.Field()))
 	}
-	if got := d.BushRegrowEvery(); got != 36 {
-		t.Fatalf("default regrow every = %d, want 36", got)
+	if got := d.BushRegrowEvery(); got != 24 { // M3-pre rebalance: berry_regrow_ticks 24
+		t.Fatalf("default regrow every = %d, want 24", got)
 	}
 	// Refactor guard: the default path must hash exactly as before.
 	if s := NewWorldScaled(1, 20, 1); s.StateHash() != d.StateHash() {
@@ -53,8 +53,8 @@ func TestLoadKnobs(t *testing.T) {
 	if n := len(w.Field()); n < 32 {
 		t.Fatalf("scaled field tiles = %d, want at least 32 (16 x 2)", n)
 	}
-	if got := w.BushRegrowEvery(); got != 18 {
-		t.Fatalf("scaled regrow every = %d, want 18 (36 / 2)", got)
+	if got := w.BushRegrowEvery(); got != 12 {
+		t.Fatalf("scaled regrow every = %d, want 12 (24 / 2)", got)
 	}
 	// Same seed and knobs give the same world.
 	if NewWorldScaled(1, 25, 2).StateHash() != w.StateHash() {
@@ -72,8 +72,8 @@ func TestLoadKnobs(t *testing.T) {
 	if len(l.Field()) != len(w.Field()) || len(l.Bushes()) != len(w.Bushes()) {
 		t.Fatal("loaded world lost scaled resources")
 	}
-	if got := l.BushRegrowEvery(); got != 18 {
-		t.Fatalf("loaded regrow every = %d, want 18", got)
+	if got := l.BushRegrowEvery(); got != 12 {
+		t.Fatalf("loaded regrow every = %d, want 12", got)
 	}
 	if l.StateHash() != w.StateHash() {
 		t.Fatal("loaded world must hash the same as the saved one")

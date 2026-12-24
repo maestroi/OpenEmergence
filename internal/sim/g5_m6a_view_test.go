@@ -15,12 +15,12 @@ func TestG5M6aViewStockDays(t *testing.T) {
 	if n := len(w.villagers); n != 20 {
 		t.Fatalf("stock world pop = %d, want 20", n)
 	}
-	// 2880 food * 30 relief / (20 villagers * 144 ticks) = 30 days.
+	// 2880 food * 50 relief / (20 villagers * 144 ticks) = 50 days (M3-pre rebalance: eat_relief 50).
 	w.village.Food = 2880
-	if got := w.view(0).VillageStockDays; got != 30 {
-		t.Errorf("VillageStockDays with 2880 food, 20 villagers, eat_relief 30 = %d, want 30", got)
+	if got := w.view(0).VillageStockDays; got != 50 {
+		t.Errorf("VillageStockDays with 2880 food, 20 villagers, eat_relief 50 = %d, want 50", got)
 	}
-	// The rule counts: eat_relief 60 doubles the days the stock lasts.
+	// The rule counts: eat_relief 60 stretches the days the stock lasts (M3-pre: the default is 50).
 	if err := w.Rules().Set("eat_relief", 60); err != nil {
 		t.Fatalf("set eat_relief: %v", err)
 	}

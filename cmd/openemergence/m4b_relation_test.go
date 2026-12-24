@@ -49,8 +49,11 @@ func TestM4bRelationsInState(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil {
 		t.Fatal(err)
 	}
-	if len(st.Villagers) != 20 {
-		t.Fatalf("want 20 villagers, got %d", len(st.Villagers))
+	if len(st.Villagers) < 20 {
+		// M3-pre re-recorded: the rebalanced economy feeds the village well
+		// enough for births to land (measured: 35 villagers at 10000 ticks,
+		// was 20) — the list must carry the spawn population and any births.
+		t.Fatalf("want at least 20 villagers, got %d", len(st.Villagers))
 	}
 	total := 0
 	ws := w.Villagers()

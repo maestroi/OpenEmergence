@@ -99,7 +99,10 @@ func (w *World) Tick() []Event {
 			continue
 		}
 		if v.Hunger < 100 {
-			v.Hunger++
+			v.Hunger += w.Rule("hunger_per_tick") // M3-pre: the registry's hunger per tick
+			if v.Hunger > 100 {
+				v.Hunger = 100
+			}
 		}
 		if v.Sleeping {
 			if v.Energy < 100 {
@@ -169,7 +172,7 @@ func (w *World) Tick() []Event {
 			continue
 		}
 	}
-	if w.tick%w.regrowEvery == 0 {
+	if w.tick%w.BushRegrowEvery() == 0 { // M3-pre: the berry_regrow_ticks rule, scale-divided
 		cap := w.bushCap
 		if cap <= 0 {
 			cap = BushCapacity
@@ -353,8 +356,8 @@ func (w *World) Tick() []Event {
 		if !v.modelFirst && !rec {
 			continue
 		}
-		if v.Dead || v.Sleeping || v.plan != nil || len(v.path) > 0 || asks[i] > 0 {
-			continue
+		if v.Dead || v.Sleeping || v.plan != nil || len(v.path) > 0 || asks[i] > 0 || w.foodErrandWork(i) {
+			continue // M3-pre: the errand's own work at a food source keeps the villager (foodErrandWork)
 		}
 		if ab, ok := w.brain.(AsyncBrain); ok && ab.Waiting(v.Name) {
 			continue
@@ -400,9 +403,11 @@ func (w *World) Tick() []Event {
 			// GOAL goal-4 "Fish": a fish eases hunger like a berry — the
 			// routine meal takes carried fish too (execute eats fish first).
 			events = append(events, w.routineAction(i, Decision{Action: "eat", Reason: "hunger above 70 with food carried"})...)
-		} else if v.Hunger > HungerRoutineAt && v.carryTotal() == 0 && w.nextToStorehouse(v.Y*MapSize+v.X) && (w.village.Food > 0 || w.village.Fish > 0) {
+		} else if v.Hunger > HungerRoutineAt && v.Carry == 0 && v.CarryFish == 0 && w.nextToStorehouse(v.Y*MapSize+v.X) && (w.village.Food > 0 || w.village.Fish > 0) {
 			// GOAL goal-4 "Storehouse": routine eating takes food from the
-			// storehouse when the villager is next to it and carries none.
+			// storehouse when the villager is next to it and carries no food.
+			// M3-pre: a material carrier eats from the store too (the meal
+			// goes to hunger, not to the hands) — GOAL L29 owns the hungry.
 			// M1 economy rework (GOAL "Fish"): a fish eases hunger like a
 			// berry, so the storehouse's fish is food too — the meal takes
 			// the food first and the fish once the food is gone, and a
@@ -425,11 +430,21 @@ func (w *World) Tick() []Event {
 			w.dayRoutines++
 			w.classCounts["routine"]++
 			events = append(events, ev)
-		} else if v.Hunger > HungerRoutineAt && v.Hunger <= HealthHungerAt && !v.Sleeping && v.carryTotal() == 0 && len(v.path) == 0 && v.plan == nil {
-			// M3a (GOAL "Stay alive"): hunger puts work down and sends the
-			// villager to whichever food source it can reach soonest — the
-			// routine layer's errand, below the need line (90) a decision
-			// owns. It leaves at the routine line, early enough to arrive.
+		} else if w.errandIdle(i) {
+			// M3a (GOAL "Stay alive"), M3-pre widened: hunger puts work down
+			// and sends the villager to whichever food source it can reach
+			// soonest — the routine layer's errand, for every hungry idle
+			// villager past the routine line (the old band stopped at the
+			// health line and at any day plan; GOAL L29 owns them all).
+			// It leaves at the routine line, early enough to arrive.
+			events = append(events, w.survivalErrand(i)...)
+		} else if w.walkerStarving(i) {
+			// M3-pre (GOAL L29): a starving walker re-decides — the pin that
+			// froze walkers is gone. The path and the day plan go down for
+			// the errand, and the survival order sends the villager to the
+			// soonest food instead of finishing the old walk.
+			v.path = nil
+			v.plan, v.planIdx = nil, -1
 			events = append(events, w.survivalErrand(i)...)
 		}
 		if v.Sleeping && (v.Hunger > HealthHungerAt || (!night && v.Energy >= EnergyWakeAt)) {
@@ -489,8 +504,8 @@ func (w *World) Tick() []Event {
 	}
 	for i := range w.villagers {
 		v := &w.villagers[i]
-		if v.Dead || v.Sleeping || asks[i] > 0 || len(v.path) > 0 {
-			continue
+		if v.Dead || v.Sleeping || asks[i] > 0 || len(v.path) > 0 || w.foodErrandWork(i) {
+			continue // M3-pre: a villager mid the errand's fish work is not asked (it resets the cycle)
 		}
 		if !w.askReady(i) {
 			continue
@@ -1001,7 +1016,7 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "idle" // not ripe, not on the field, or hands full
 			return false
 		}
-		add := HarvestFood
+		add := w.Rule("harvest_food") // M3-pre: the registry's crop yield
 		if v.carryTotal()+add > w.Rule("carry_cap") {
 			add = w.Rule("carry_cap") - v.carryTotal()
 		}

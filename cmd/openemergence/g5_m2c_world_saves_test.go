@@ -60,7 +60,7 @@ func TestG5M2cNewWorldEndpoint(t *testing.T) {
 	srv := newM2cHandler(t, w)
 	defer srv.Close()
 
-	code, body := adminPost(t, srv, "/api/admin/world", `{"seed":7,"villagers":5,"rules":[{"name":"eat_relief","value":50}]}`)
+	code, body := adminPost(t, srv, "/api/admin/world", `{"seed":7,"villagers":5,"rules":[{"name":"eat_relief","value":40}]}`) // M3-pre: 40 is a change now (the default is 50)
 	if code != 200 {
 		t.Fatalf("POST /api/admin/world answered %d: %s", code, body)
 	}
@@ -93,8 +93,8 @@ func TestG5M2cNewWorldEndpoint(t *testing.T) {
 	for _, r := range rl.Rules {
 		if r.Name == "eat_relief" {
 			found = true
-			if r.Value != 50 || !r.Changed {
-				t.Errorf("eat_relief = %d changed %v, want 50 true", r.Value, r.Changed)
+			if r.Value != 40 || !r.Changed {
+				t.Errorf("eat_relief = %d changed %v, want 40 true", r.Value, r.Changed)
 			}
 		}
 	}
@@ -210,7 +210,7 @@ func TestG5M2cAdminChangesRideSaveAndReplay(t *testing.T) {
 	if _, err := w.AdminAddVillager(); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.AdminSetRule("eat_relief", 50); err != nil {
+	if err := w.AdminSetRule("eat_relief", 40); err != nil { // M3-pre: 40 is a change now (the default is 50)
 		t.Fatal(err)
 	}
 	for i := 0; i < 10; i++ {
@@ -220,7 +220,7 @@ func TestG5M2cAdminChangesRideSaveAndReplay(t *testing.T) {
 	// the changed rule rides the save document
 	hasRule := false
 	for _, r := range doc.Rules {
-		if r.Name == "eat_relief" && r.Value == 50 {
+		if r.Name == "eat_relief" && r.Value == 40 {
 			hasRule = true
 		}
 	}
@@ -237,8 +237,8 @@ func TestG5M2cAdminChangesRideSaveAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := loaded.Rules().Get("eat_relief"); !ok || v != 50 {
-		t.Errorf("the loaded world's eat_relief = %d (found %v), want 50", v, ok)
+	if v, ok := loaded.Rules().Get("eat_relief"); !ok || v != 40 {
+		t.Errorf("the loaded world's eat_relief = %d (found %v), want 40", v, ok)
 	}
 }
 

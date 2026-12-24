@@ -23,16 +23,16 @@ func NewSupplyLedger(villagers int, f float64) SupplyLedger {
 		f = 1
 	}
 	w := NewWorldScaled(1, villagers, f)
-	regrow := w.BushRegrowEvery() // ticks per berry per bush (36/f)
+	regrow := w.BushRegrowEvery() // ticks per berry per bush (berry_regrow_ticks / scale)
 	l := SupplyLedger{
 		Villagers:  villagers,
 		Scale:      f,
 		BushSupply: len(w.Bushes()) * DayTicks / regrow,
-		// A tile ripens in CropRipeTicks dry ticks and gives HarvestFood, so
-		// per game day it yields HarvestFood·DayTicks/CropRipeTicks food
-		// (2·144/288 = 1 at the stock scale, rain doubling the rate).
-		FieldSupply: len(w.Field()) * HarvestFood * DayTicks / CropRipeTicks,
-		Demand:      float64(villagers) * float64(DayTicks) / float64(EatRelief),
+		// A tile ripens in CropRipeTicks dry ticks and gives the
+		// harvest_food rule, so per game day it yields
+		// harvest·DayTicks/CropRipeTicks food (rain doubling the rate).
+		FieldSupply: len(w.Field()) * w.Rule("harvest_food") * DayTicks / CropRipeTicks,
+		Demand:      float64(villagers) * float64(DayTicks) * float64(w.Rule("hunger_per_tick")) / float64(w.Rule("eat_relief")),
 	}
 	return l
 }

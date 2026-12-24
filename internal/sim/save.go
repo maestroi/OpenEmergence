@@ -386,10 +386,6 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	if doc.ResourceScale > 0 {
 		w.resScale = doc.ResourceScale
 	}
-	w.regrowEvery = int(BushRegrowEvery / w.resScale)
-	if w.regrowEvery < 1 {
-		w.regrowEvery = 1
-	}
 	w.bushCap = int(BushCapacity * w.resScale)
 	if w.bushCap < 1 {
 		w.bushCap = 1

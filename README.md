@@ -112,7 +112,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (13 rules ship):
+unit, default and allowed min/max (17 rules ship):
 
     ./openemergence rules > rules.json
 

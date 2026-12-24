@@ -68,7 +68,9 @@ func TestG6M2aFocusLine(t *testing.T) {
 
 	// 3. run prints the focus line for the feed's villagers, in GOAL's words.
 	var buf bytes.Buffer
-	if rc := runTo(&buf, []string{"--seed", "1", "--ticks", "720"}); rc != 0 {
+	// M3-pre re-recorded: the rebalanced village feeds everyone by t720; seed-1
+	// t1440 is the measured state that still carries a hungry villager (1 focus line).
+	if rc := runTo(&buf, []string{"--seed", "1", "--ticks", "1440"}); rc != 0 {
 		t.Fatalf("run rc = %d", rc)
 	}
 	out := buf.String()

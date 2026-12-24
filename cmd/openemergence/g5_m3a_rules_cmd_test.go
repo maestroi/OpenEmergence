@@ -37,7 +37,7 @@ func TestG5M3aRulesCommand(t *testing.T) {
 		n, _ := r["name"].(string)
 		byName[n] = r
 	}
-	want := map[string][3]int{"carry_cap": {10, 1, 50}, "storehouse_cap": {100, 10, 1000}, "eat_relief": {30, 5, 100}}
+	want := map[string][3]int{"carry_cap": {10, 1, 50}, "storehouse_cap": {100, 10, 1000}, "eat_relief": {50, 5, 100}} // eat_relief 50: M3-pre rebalance
 	for name, d := range want {
 		r, ok := byName[name]
 		if !ok {
