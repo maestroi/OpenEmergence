@@ -21,6 +21,19 @@ ticks: eat_relief 30/40/60 and carry_cap 5/9 diverge (ticks 163/283/260/224/
 re-recorded to 70 with the promise intact (a broken recording fails the
 count leg, a broken replay fails this one).
 
+**The gate (2026-12-24, T4 reproduce):** `checks/G6T4ReplayExact.sh` — seeds
+1-3 at 300/1440/4320 ticks under the default rules, `rules/thriving.json`,
+`shifts` 0 (0.5.4-standard), `eat_relief` 40 and `carry_cap` 5 (45 pairs, ~23s)
+— red until the fix lands (CHECKS.md "T4 replay-exact gate").
+
+**The limit moved with the T3 merge (our build, measured 2026-12-24 on
+ac287b5):** the merged jobs engine's default/`eat_relief` 40/`carry_cap` 5/
+`thriving` worlds all answer `replay ok` (the pre-merge default 224 and
+eat_relief 283 divergences are gone), but the 0.5.4-standard `shifts` 0 worlds
+diverge on 8 of 15 — seed 1 @300 `tick 224 differs`, also seed 1 @1440/@4320,
+seed 2 @1440/@4320, seed 3 @300/@1440/@4320. The defect is the same (setup
+luck: which config's plan flow exposes it), only the reproducing config moved.
+
 **The mechanism (our build, measured):** with the eat_relief-40 config the
 first observable divergence is tick 283 — Otto in the original run gathers a
 berry and eats (hunger 91→52) via the survival errand; the replayed Otto's
