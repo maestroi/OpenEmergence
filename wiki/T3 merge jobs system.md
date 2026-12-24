@@ -72,3 +72,21 @@ open-by-default is desktop load state only.
 Post-merge VERSION is main's 0.5.4 with its pins consistent (M7.sh, G3M8.sh,
 m7_version_test.go all say 0.5.4; CHANGELOG has the section). M10 bumps to
 0.6.0 later (PLAN §Rulings).
+## The hauler leg (2026-12-24, T3b guard fix)
+
+- **verified** (our build + goal-4 GOAL): main's `ShiftJobs` shipped six jobs
+  (farmer, forager, fisher, woodcutter, quarrier, builder) — no hauler — so
+  under the T3a thriving defaults (`shifts` 1) nobody held the GOAL "Jobs"
+  hauler on any day and `checks/G4M2.sh`'s hauler clause was red. Measured:
+  the clause was already red at T3b's base (29513ef, state `bbb7e7633cb031ba`,
+  hauler 0 on all 30 days) — the loop's "passed before this item" record
+  predates T3a, not T3b.
+- Fix: `hauler` joins `ShiftJobs` with a real leg (`haulWork`, shift.go —
+  carries the open site's materials from the storehouse, deposits and forages
+  otherwise), stub want + prompt/jobLines/handsFor in `llm/choose.go`.
+  `TestG6T3HaulerHeldInDefaultWorld` (cmd) red→green; goldens re-recorded in
+  the same increment: tick hashes (seeds 1-3 @1440 → 27/26/24 alive, 0 deaths,
+  births, house by day 20 — `.git/openloop-evidence/hauler-seeds123.txt`) and
+  CHECKS.md T1 count 31→32 (0 deaths, 6 births, food min 97).
+- **verified**: G4M2, G4M1 (47 >= 15), G3M5, G4M6, T1, verify.sh all green at
+  eff2037.
