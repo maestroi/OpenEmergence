@@ -38,3 +38,14 @@ User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.
   6. The admin controls are behind the Admin button. A person opens the panel first, and then every control works as before, on the desktop and on the phone.
   
   What was measured, and what is still open, is in docs/GOAL-6-SIMULATION-REVIEW.md and docs/GOAL-6-PROPOSAL.md. They are background, not extra work for this goal: old age, technology, trades and taxes are later goals.
+  follow-up by the reporter: About item 6 (small, not urgent): the page now opens with the admin panel open on the desktop (65e1f37). It should start closed on the desktop and on the phone, as on main; a person opens it with the Admin button. An older check that uses the admin controls (checks/G5M2b.sh) clicks the Admin button first, as a person does. Take this along with the item about the admin controls.
+
+- [ ] T4 · bug · normal · 2026-12-24 18:11
+  A recorded village without a model does not replay exactly.
+  
+  Seen with release 0.5.4:
+  `openemergence run --seed 1 --ticks 1440 --save world.json`, then `openemergence replay world.json` answers `tick 251 differs`. Seed 2 differs at tick 221, seed 3 at tick 261. A rules file with only eat_relief 40 differs at ticks 370, 388 and 551; one with only carry_cap 5 at 251, 221 and 261. With `rules/thriving.json` the same three seeds answer `replay ok`.
+  
+  Expected: `replay` answers `replay ok` for every world saved by this version with `run --save`, whatever its rules and seed, for a day, four days and 30 days. GOAL.md promises that replay stays exact.
+  
+  Done when a check records and replays seeds 1-3 at 300, 1440 and 4320 ticks under: the default rules, `rules/thriving.json`, the standard rules of 0.5.4 (shifts 0), eat_relief 40 and carry_cap 5, and every one answers `replay ok`. A test that covers replay keeps the settings it had on main (eat_relief 50 in TestRulesFileReplays); changing the settings until it passes does not count.
