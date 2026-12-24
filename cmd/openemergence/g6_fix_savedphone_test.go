@@ -61,7 +61,7 @@ type rect struct {
 	X, Y, W, H float64
 }
 
-func (r rect) right() float64 { return r.X + r.W }
+func (r rect) right() float64  { return r.X + r.W }
 func (r rect) bottom() float64 { return r.Y + r.H }
 
 func overlaps(a, b rect) bool {
@@ -108,16 +108,16 @@ func TestG6FixSavedNoteStaysInPhoneHeader(t *testing.T) {
 		t.Fatalf("driver: %v\n%s", runErr, out)
 	}
 	var m struct {
-		CW     int    `json:"cw"`
-		Txt    string `json:"txt"`
-		Saved  rect   `json:"saved"`
-		Header rect   `json:"header"`
-		Admin  rect   `json:"admin"`
-		More   rect   `json:"more"`
-		Inspect rect  `json:"inspect"`
-		Pause  rect   `json:"pause"`
-		Speed  rect   `json:"speed"`
-		Camera rect   `json:"camera"`
+		CW      int    `json:"cw"`
+		Txt     string `json:"txt"`
+		Saved   rect   `json:"saved"`
+		Header  rect   `json:"header"`
+		Admin   rect   `json:"admin"`
+		More    rect   `json:"more"`
+		Inspect rect   `json:"inspect"`
+		Pause   rect   `json:"pause"`
+		Speed   rect   `json:"speed"`
+		Camera  rect   `json:"camera"`
 	}
 	if err := json.Unmarshal([]byte(strings.TrimSpace(string(out))), &m); err != nil {
 		t.Fatalf("driver output %q: %v", out, err)
