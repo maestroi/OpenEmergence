@@ -21,7 +21,15 @@ W=/tmp/opencode
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 
 # 1. run prints the focus line in GOAL's words.
-"$BIN" run --seed 1 --ticks 1440 > "$W/oe-g6m2-run.log" 2>&1 || die "run failed"
+# T3c re-record (2026-12-24): the rules-less world lives by thriving now and
+# is well fed — seed-1 @1440 ends at night with every line `sleeping: …`, so
+# the GOAL forms no longer appear there (measured: 0 matching lines at HEAD~1
+# too, a stale golden pinning the old ask-driven defaults). The yardstick
+# measures the ask-driven world those forms live in, pinned as G4M6.sh does
+# (shifts 0, storehouse_cap 100, catch_fish 1); the assertion is unchanged.
+printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}' \
+	> "$W/oe-g6m2-rules.json" || die "could not write the rules pin"
+"$BIN" run --seed 1 --ticks 1440 --rules "$W/oe-g6m2-rules.json" > "$W/oe-g6m2-run.log" 2>&1 || die "run failed"
 grep -qE '^focus: [A-Za-z]+: (hungry \([0-9]+\)|building the house)' "$W/oe-g6m2-run.log" \
 	|| die "run prints no focus line in GOAL's words (ACCEPTANCE M2)"
 ok "run prints the focus line (hungry (N): … / building the house: …)"

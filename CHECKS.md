@@ -359,7 +359,11 @@ CSV, the default job pool = half the cores, >=3x vs `--jobs 1`, and every
 row identical to a single `run` with that seed and those rules; M2 the focus
 line in GOAL's own words (`hungry (82): …` / `building the house: …`) in
 `run`, `/api/state` `focus:{full,short}` and the real `web/app.js` selected
-panel + villager list at desktop and phone; M3 the
+panel + villager list at desktop and phone (T3c re-record 2026-12-24: the
+`run` leg pins the pre-T3a ask-driven rules — the thriving default world is
+well fed and its seed-1 t1440 run ends at night with every line `sleeping: …`,
+so the GOAL forms live in the ask-driven world; measured 0 matching lines at
+HEAD~1 too); M3 the
 starved-with-food-in-store column 0 on seeds 1-10; M4 nobody starves on >=8
 of seeds 1-10 and the goal-4 seed-1 baseline (17 alive) not contradicted;
 M5 >=3 houses, >=1 birth and >=25 alive on >=8 of seeds 1-10; M6 the same
