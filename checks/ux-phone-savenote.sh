@@ -22,7 +22,7 @@ done
 cat > "$WORK/driver.js" <<'EOF'
 const{spawn}=require("child_process");
 const ch=spawn(process.argv[2],["--no-sandbox","--remote-debugging-port="+process.argv[3],"--user-data-dir="+process.argv[4],"about:blank"],{stdio:"ignore"});
-const cleanup=()=>{try{ch.kill()}catch{};process.exit(0)};
+const cleanup=()=>{try{ch.kill()}catch{};ch.once("exit",()=>process.exit(0));setTimeout(()=>process.exit(0),3000)};
 setTimeout(async()=>{
  try{
   const r=await(await fetch("http://127.0.0.1:"+process.argv[3]+"/json")).json();

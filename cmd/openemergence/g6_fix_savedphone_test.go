@@ -29,7 +29,9 @@ import (
 const savedPhoneDriver = `
 const{spawn}=require("child_process");
 const ch=spawn(process.argv[2],["--no-sandbox","--remote-debugging-port="+process.argv[3],"--user-data-dir="+process.argv[4],"about:blank"],{stdio:"ignore"});
-const cleanup=()=>{try{ch.kill()}catch{};process.exit(0)};
+// Wait for chrome's exit event before leaving: killing it and exiting at once
+// races TempDir cleanup against its profile flush (the documented flake).
+const cleanup=()=>{try{ch.kill()}catch{};ch.once("exit",()=>process.exit(0));setTimeout(()=>process.exit(0),3000)};
 setTimeout(async()=>{
  try{
   const r=await(await fetch("http://127.0.0.1:"+process.argv[3]+"/json")).json();
@@ -79,6 +81,14 @@ func TestG6FixSavedNoteStaysInPhoneHeader(t *testing.T) {
 	}
 	dir := t.TempDir()
 	savePath := filepath.Join(dir, "world-save.json")
+	// The chrome profile lives outside t.TempDir(): testing's RemoveAll would
+	// otherwise race chrome's profile flush (documented flake, testing.go
+	// "unlinkat ... chrome-profile/Default: directory not empty").
+	profile, err := os.MkdirTemp("", "oe-savednote-chrome-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(profile)
 	w := sim.NewWorld(1)
 	var mu sync.Mutex
 	srv := httptest.NewServer(newHandlerLocked(w, &mu, &paceCtrl{speed: 1}, savePath, nil))
@@ -96,7 +106,7 @@ func TestG6FixSavedNoteStaysInPhoneHeader(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
 		out, runErr = exec.CommandContext(ctx, node, driver, shell,
-			strconv.Itoa(cdpPort), filepath.Join(dir, "chrome-profile"), srv.URL).CombinedOutput()
+			strconv.Itoa(cdpPort), profile, srv.URL).CombinedOutput()
 		close(done)
 	}()
 	select {
