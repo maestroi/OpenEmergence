@@ -42,30 +42,36 @@ proposal docs) into the goal-6 branch, merge commit 47a3823. Not a PR merge
   eat_relief 50 is the M3-pre default now; see [[Replay parity limit]] below
   for why 70 stands in.
 
-## Guard fix: the desktop admin panel opens on load (2026-12-24)
+## Guard fix reverted: the admin panel starts CLOSED on desktop and phone (2026-12-24, TICKETS T3 item 6)
 
-The loop guard kept T3-1 open: `checks/G5M2b.sh` (goal-5 ground truth, not
-editable) failed — it waits for `#admin-world-controls #admin-add-food`
-**visible** on a 1200x800 page with no clicks. Main's top bar hides `#admin`
-behind the Admin toggle (`body:not(.admin-open) #admin{display:none}`);
-before the merge `#admin` was a permanent desktop sidebar, so the probe
-passed. Pre-merge CSS: `#adminToggle{display:none}`, `#admin{flex:0 0 280px}`
-(verified in `git show 47a3823^:web/index.html`).
+The same-day guard fix (open `#admin` on load at >=700px so `checks/G5M2b.sh`
+passed without clicks) is **reverted** by the births+admin item: TICKETS T3's
+reporter note ("the page starts with the admin panel CLOSED on the desktop and
+on the phone, as on main") outranks the loop's guard fix — the web-UI ticket
+wins. `web/index.html` no longer calls `showAdmin(true)` on load; G5M2b clicks
+the Admin button `#adminToggle` first, as a person does, then waits for
+`#admin-world-controls #admin-add-food` (green: "browser clicks: food 20->40
+… rain true, 7 admin: lines"). The old driver fact still stands and is reused:
+playwright's `visible` is a non-empty bounding box and its click scrolls into
+view (the World controls sit below the fold in the scrollable panel).
+**verified** (our build): `TestG6T3AdminPanelStartsClosedAndOpensOnAdminClick`
+(desktop closed 0x0 on load → Admin click opens 88x32; phone closed; red seen
+before the revert: `before.open=true`), `sh checks/G5M2b.sh` PASS; CHECKS.md
+M2b bullet updated in the same increment. The phone/pause Go tests
+(`TestG6FixPhoneControlsHitTestThemselves`, `TestFixPanelControlsStayPut`)
+pass unchanged on the merged tree.
 
-Fix: the inline admin script opens the panel on load when
-`document.documentElement.clientWidth >= 700` (app.js's own phone line, so
-the headless shim without matchMedia works); the toggle still closes it and
-phone keeps it closed (the fixed overlay must not cover the map by default).
-The World controls sit below the fold inside the scrollable panel (button at
-y≈1809 in a 900px viewport — measured); playwright's `visible` is a
-non-empty bounding box and its click scrolls into view, so that is fine —
-the Go test asserts playwright's own rule, not elementFromPoint.
-**verified** (our build): `TestG6T3DesktopAdminWorldControlsOpenOnLoad`
-(desktop 88x32 open / phone 0x0 closed; red on the merged tree at 0x0),
-`sh checks/G5M2b.sh` → `G5M2b.sh: PASS (all checks)`; phone/pause Go tests +
-`checks/ux-phone-savenote.sh` re-run green. T3 item 3 ("controls sit behind
-the Admin button") is not contradicted: the toggle is main's and still works;
-open-by-default is desktop load state only.
+## Births stop at the population limit (T3 item 4, 2026-12-24)
+
+Main's engine gates births at `PopulationCap` 60 in `dayTurnVillage`
+(`internal/sim/village.go`): `if w.Survivors() >= PopulationCap { return }` —
+a full village has no births; old age is not part of goal 6 (GOAL outcome 6,
+sixth-review ruling). `TestG6T3FullVillageHasNoBirths`
+(`internal/sim/g6t3_births_test.go`) pins it on a prepared full village
+(qualifying couple, house with a free bed, food above the rule): 60 survivors
+→ 0 births, no `birth` feed line; the below-cap control (59) births exactly 1
+at the same day turn. **verified** (our build): red seen by disabling the
+gate (`a full village birthed: population 61`), green after restore.
 
 ## Version
 
