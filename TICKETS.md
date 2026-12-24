@@ -25,7 +25,7 @@ User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.
   
   Everything else in GOAL.md stays, including the release. The README and the CHANGELOG say honestly that the village usually shrinks over 30 days and that growing it comes next.
 
-- [ ] T3 · goal change · urgent · 2026-12-24 15:29
+- [~] T3 · goal change · urgent · 2026-12-24 15:29 -> (T3) merge main jobs system; (T3) thriving default + job focus line; (T3) births cap + admin controls
   Goal 6 continues from the jobs system that is now on main (pull request 12): villagers choose a job for the day and an evening, and the game carries it out.
   
   This replaces how the village gets there, not what a person should see:
