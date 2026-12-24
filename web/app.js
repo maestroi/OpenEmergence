@@ -156,7 +156,7 @@ let lastList;
 function renderVillagerList(s) {
   const key = JSON.stringify([(s.villagers || []).map(v =>
     [v.id, v.name, v.job, v.action, v.hunger, v.energy, v.health, !!v.is_child,
-      v.last?.at(-1)?.tick])]);
+      v.last?.at(-1)?.tick, v.focus?.short])]);
   if (key === lastList) return;
   lastList = key;
   const rows = (s.villagers || []).map(v => {
@@ -172,6 +172,9 @@ function renderVillagerList(s) {
     row.appendChild(element('span', v.job || 'none', 'job'));
     row.appendChild(element('span', describe(v.action || 'idle',
       v.action === 'move_to' ? v.last?.at(-1)?.target : '', s, v), 'doing'));
+    // goal-6 M2b (GOAL "How a person uses it"): the list shows the same focus
+    // line in short — the priority alone (e.g. `hungry (82)`).
+    if (v.focus?.short) row.appendChild(element('span', v.focus.short, 'focus'));
     const bars = element('span', '', 'tiny-bars');
     for (const value of [v.hunger, v.energy, v.health]) {
       bars.appendChild(element('span', needBar(value), 'bar'));
@@ -254,6 +257,9 @@ function renderSel(s) {
   const latest = v.last?.at(-1);
   const action = describe(v.action || 'idle', v.action==='move_to' && latest?.action===v.action ? latest.target : '', s, v);
   identity.appendChild(element('span', 'Now · ' + action + (v.thinking ? ' · thinking…' : ''), 'action'));
+  // goal-6 M2b (GOAL "How a person uses it"): what comes first for this
+  // villager now and why — the full focus line, in GOAL's words.
+  if (v.focus?.full) identity.appendChild(element('span', v.focus.full, 'focus'));
   const step = v.plan?.steps?.[v.plan.current];
   if (step) identity.appendChild(element('span', 'Plan step ' + (v.plan.current+1) + ' · ' +
     describe(step.action,step.target,s,v), 'action'));
