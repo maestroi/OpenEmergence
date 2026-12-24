@@ -287,7 +287,7 @@ A new world starts with 20 villagers, one storehouse beside the field holding
   have a child (at most once every 3 game days per house). A child eats but
   never works and becomes an adult with a job after 4 game days; the
   population cap is 60.
-- **The page**: the **village bar** shows the storehouse stock
+- **The page**: the **village panel**, the thin bar at the top, shows the stock
   (`food 34 · wood 12 · stone 5 · fish 3`), the population with births and
   deaths so far, and the open sites with progress; the **villager list**
   shows one row per villager (name, job, current action, hunger/energy/
