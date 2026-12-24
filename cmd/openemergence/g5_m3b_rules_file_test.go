@@ -53,27 +53,24 @@ func TestG5M3bRunTakesRulesFile(t *testing.T) {
 // rules a file sets are recorded like a panel edit, but the world is not
 // marked as touched by an admin.
 //
-// Re-recorded for the merge (PLAN T3 item 5, 2026-12-24): the old setup's
-// "change" value eat_relief 50 is the M3-pre default now, so 40 stood in for
-// it — and 40's world diverges at tick 283 on the merged engine. The
-// divergence is the documented sync-stub-plan parity limit (LESSONS: only
-// serve+model saves and autosave windows replay cleanly — a stub's day plans
-// are set synchronously and never ride the save, so a full-history stub
-// replay is setup-luck, on main as here: main's own no-rules probe diverged
-// at 251). eat_relief 70 is a setup where the merged engine replays exact
-// (measured differ=0 at 300 ticks; 30/40/60 diverge at 163/283/260) — the
-// promise stays falsifiable: a broken recording fails the count leg, a broken
-// replay fails this one.
+// Back to main's settings (TICKETS T4: "changing the settings until it
+// passes does not count" — the merge's 70 re-record is reverted now the T4
+// fix lands): the file is main's {carry_cap 10, eat_relief 50}. This tree's
+// defaults re-defaulted eat_relief to 50 (M3-pre/T3a), so both entries are
+// defaults here and the file records no change — the count leg says so
+// (a wrongly recorded change fails it), and the replay leg runs the world
+// under the rules the file sets (the T4 gate proves the eat_relief-50
+// family replays exact).
 func TestRulesFileReplays(t *testing.T) {
 	w := sim.NewWorld(1)
-	if err := applyRulesFile(writeRulesFile(t, `{"rules":[{"name":"carry_cap","value":10},{"name":"eat_relief","value":70}]}`), w); err != nil {
+	if err := applyRulesFile(writeRulesFile(t, `{"rules":[{"name":"carry_cap","value":10},{"name":"eat_relief","value":50}]}`), w); err != nil {
 		t.Fatal(err)
 	}
 	if w.AdminTouched() {
 		t.Error("a rules file marked the world admin-touched")
 	}
-	if n := len(w.GodActions()); n != 1 {
-		t.Errorf("recorded %d rule changes, want 1: carry_cap 10 and eat_relief 50 are the defaults, eat_relief 70 is the change", n)
+	if n := len(w.GodActions()); n != 0 {
+		t.Errorf("recorded %d rule changes, want 0: carry_cap 10 and eat_relief 50 are this tree's defaults, so main's file records nothing", n)
 	}
 	w.SetBrain(llm.NewStub(1))
 	for i := 0; i < 300; i++ {

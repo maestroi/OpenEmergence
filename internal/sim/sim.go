@@ -395,6 +395,7 @@ type World struct {
 	starvedInStore int            // goal-5 M5a: starvation deaths while the storehouse held food (compare's column)
 	decisions      []SaveDecision // every decision with its tick (GOAL.md L32)
 	decisionBase   int            // M7: ticks <= this are not in the log (autosave windowing)
+	docModelRun    int            // T4: the save document's ModelRun (1 model-backed, 2 stub, 0 pre-T4) — the replay's model-first loop consults it
 	planLog        []SavePlan     // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
 	godLog         []SaveGod      // every god action with its tick (GOAL.md L32)
 	hashes         []uint64       // StateHash after each tick (M6 replay diffs)

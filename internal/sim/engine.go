@@ -251,12 +251,13 @@ func (w *World) Tick() []Event {
 			// arrival is not an ask event — GOAL "When the model is asked").
 			// On a plan-event tick the clock re-plans below, so the old plan
 			// is not continued into the new day. Only the plan flow runs a
-			// step at this arrival, live and replay alike (M6): a recorded
-			// decision without a plan is consumed where the live run applied
-			// it — the meeting/need asks below — so the two orders cannot
-			// swap (the seed-3 rain-replay golden caught the swap: two
-			// walkers planting one tile applied plant in a different order).
-			if !planEvent && (v.plan != nil || w.brainHasRecordedFor(v.Name)) {
+			// step at this arrival, live and replay alike (M6): with the
+			// day plan riding the save (T4), a replayed walker holds the
+			// plan the live run held, so the plan alone owns the arrival —
+			// a recorded decision without a plan belongs to the trigger
+			// that recorded it (a need ask after the routine errand), and
+			// consuming it here stole it from that trigger (Isla @224).
+			if !planEvent && v.plan != nil {
 				events = append(events, w.askMany(i, &asks, false)...)
 			}
 		}
@@ -368,7 +369,10 @@ func (w *World) Tick() []Event {
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		rec := w.brainHasRecordedFor(v.Name)
-		if !v.modelFirst && !rec {
+		// T4: the model-first loop consumes a recorded decision only for a
+		// model-backed live run (docModelRun != 2); a stub world's recorded
+		// decision belongs to the trigger that recorded it (Isla @224).
+		if !v.modelFirst && !(rec && w.docModelRun != 2) {
 			continue
 		}
 		if v.Dead || v.Sleeping || v.plan != nil || len(v.path) > 0 || asks[i] > 0 || w.foodErrandWork(i) {
@@ -666,6 +670,15 @@ func (w *World) askMany(i int, asks *[]int, wantDecision bool) []Event {
 			if err == nil && validPlan(got) {
 				if got.Source == "" {
 					got.Source = "stub"
+				}
+				// T4 (GOAL Conventions "replay stays exact"): the synchronous
+				// day plan rides the save with its tick, so a full-history
+				// replay re-sets it where the live run set it instead of
+				// rebuilding villagers without the plans they lived with.
+				// A replay's own brain answers from the save and records
+				// nothing.
+				if !w.brainIsRecorded() {
+					w.planLog = append(w.planLog, SavePlan{Tick: w.tick, Villager: v.Name, OK: true, Goal: got.Goal, Steps: got.Steps, Source: got.Source, Sync: true})
 				}
 				v.plan, v.planIdx = &got, 0
 				v.modelFirst = false // a usable plan takes over the day again (M4b)

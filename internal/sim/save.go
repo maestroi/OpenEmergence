@@ -65,6 +65,12 @@ type SavePlan struct {
 	Goal     string     `json:"goal,omitempty"`
 	Steps    []PlanStep `json:"steps,omitempty"`
 	Source   string     `json:"source,omitempty"`
+	// Sync marks a plan a synchronous Planner answered in-line (T4): the
+	// replay re-sets it through the Planner path where the live run set it —
+	// not through the arrival handler, whose extra ask fires for async plans.
+	// A document without the field carries no synchronous plans and keeps
+	// today's behaviour.
+	Sync bool `json:"sync,omitempty"`
 }
 
 // SaveGod is one recorded god action with its tick (GOAL.md L32). goal-5
@@ -204,8 +210,14 @@ type SaveDoc struct {
 	God           []SaveGod      `json:"god"`
 	Rules         []SaveRule     `json:"rules,omitempty"`       // goal-5 M2c: the changed rules (GOAL "Admin changes are part of the save"); T3b: with RulesFormat 1 every rule and its value
 	RulesFormat   int            `json:"rulesFormat,omitempty"` // T3b: 1 = the document carries the world's full rule set; 0 (absent) = a pre-change document, whose rules the load keeps (save.go)
-	Hashes        []uint64       `json:"hashes,omitempty"`
-	States        []uint64       `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
+	// T4: how the recorded run's brain answered — 1 = model-backed, 2 = a
+	// stub (non-model) world, 0 (absent) = a pre-T4 document, which keeps
+	// today's behaviour. The replay's model-first loop only consumes a
+	// recorded decision for a model-backed live run: a stub world's
+	// recorded decision belongs to the trigger that recorded it (Isla @224).
+	ModelRun int      `json:"modelRun,omitempty"`
+	Hashes   []uint64 `json:"hashes,omitempty"`
+	States   []uint64 `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
 }
 
 // preChangeRuleDefaults are the registry values a world ran with before the
@@ -341,6 +353,15 @@ func (w *World) Snapshot() SaveDoc {
 	// under exactly the rules it was saved with whatever the registry's
 	// defaults become (GOAL "Settings used in a run are part of the save").
 	doc.RulesFormat = 1
+	// T4: the document records how the live run's brain answered, so the
+	// replay knows whether its model-first loop may consume a recorded
+	// decision (a model-backed live run) or must leave it to the trigger
+	// that recorded it (a stub world).
+	if w.modelBacked() {
+		doc.ModelRun = 1
+	} else {
+		doc.ModelRun = 2
+	}
 	for _, r := range w.Rules().List() {
 		doc.Rules = append(doc.Rules, SaveRule{Name: r.Name, Value: r.Value})
 	}
@@ -499,6 +520,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	}
 	w.decisions = append([]SaveDecision(nil), doc.Decisions...)
 	w.decisionBase = doc.BaseTick // M7: a windowed save keeps its window
+	w.docModelRun = doc.ModelRun  // T4
 	w.planLog = append([]SavePlan(nil), doc.Plans...)
 	w.godLog = append([]SaveGod(nil), doc.God...)
 	// goal-5 M2c: the changed rules ride the save; an unknown name or an
