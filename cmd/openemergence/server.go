@@ -191,6 +191,9 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		w := box.get()
 		st := stateOfPanel(w, tracker, panel)
 		st.Pace = paceOfCtrl(ctrl) // M6a (GOAL.md L6): the panel shows the pace
+		if ctrl != nil {           // goal-6 pause-sync fix: the page starts synced to the server's pause
+			st.Paused, _ = ctrl.current()
+		}
 		rw.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(rw).Encode(st)
 	})
@@ -689,6 +692,7 @@ type stateJSON struct {
 	Day       int            `json:"day"`
 	Time      string         `json:"time"`
 	Rain      bool           `json:"rain"`
+	Paused    bool           `json:"paused"` // goal-6 pause-sync fix: /api/state carries the server's pause so a fresh page starts synced
 	Tiles     []int          `json:"tiles"`
 	Bushes    []bushJSON     `json:"bushes"`
 	Field     []fieldJSON    `json:"field"`

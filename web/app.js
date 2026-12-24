@@ -957,6 +957,12 @@ function frame(now) {
 function poll() {
   fetch('/api/state').then(r => r.json()).then(s => {
     state = s;
+    // goal-6 pause-sync fix: the page starts synced to the server's pause —
+    // a reload over a paused world shows "Play" and one click resumes.
+    const wantPaused = !!s.paused;
+    paused = wantPaused;
+    pauseBtn.className = paused ? 'play' : '';
+    pauseBtn.textContent = paused ? 'Play' : 'Pause';
     clock.textContent = 'Day ' + (s.day + 1) + ' — ' + s.time; // GOAL.md L7: day + time of day
     // M6a (GOAL.md L6): the panel shows the current pace, e.g. `1 day = 4 min (auto)`.
     paceEl.textContent = (s.pace && s.pace.text) || '';
