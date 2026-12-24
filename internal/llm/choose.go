@@ -256,7 +256,8 @@ func jobLines(b *strings.Builder, v sim.ChoiceView) {
 // eveningLines says what company, rest and more work lead to. Told only their
 // names, a small model works through every evening and nobody has a family.
 func eveningLines(b *strings.Builder, v sim.ChoiceView) {
-	b.WriteString("It is evening. The working day is over; what do you do until bedtime?\n")
+	b.WriteString("It is evening. The working day is over; what do you do until bedtime? " +
+		"Everybody is a bit tired now. You sleep from 22:00 and wake up fresh, whatever you choose.\n")
 	b.WriteString("- company: sit and talk with others. Talking turns people into friends. Two close friends become a couple, get a home together and can have children. ")
 	switch {
 	case v.Partner != "" && v.Children > 0:
@@ -268,7 +269,7 @@ func eveningLines(b *strings.Builder, v sim.ChoiceView) {
 	default:
 		b.WriteString("You have no partner and no close friend yet.\n")
 	}
-	b.WriteString("- rest: be alone and recover.\n")
+	b.WriteString("- rest: stay alone at home.\n")
 	if v.Reserve < reserveEmpty {
 		b.WriteString("- work on: keep working. The store is nearly empty, so more food tonight would help.\n")
 	} else {

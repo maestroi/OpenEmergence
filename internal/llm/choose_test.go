@@ -192,3 +192,13 @@ func TestModelChoice(t *testing.T) {
 		}
 	}
 }
+
+// An evening of rest restores nothing: the night does. A prompt that called
+// rest "recover" sent half of Qwen's single villagers home alone; with the
+// facts 81% of them chose company.
+func TestEveningPromptIsHonestAboutRest(t *testing.T) {
+	p := choicePrompt(evening())
+	if strings.Contains(p, "recover") || !strings.Contains(p, "wake up fresh, whatever you choose") {
+		t.Errorf("the evening prompt promises that rest restores energy:\n%s", p)
+	}
+}

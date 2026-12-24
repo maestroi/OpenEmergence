@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"math/rand"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -38,6 +39,35 @@ func TestThrivingRules(t *testing.T) {
 			t.Errorf("seed %d: %d people, %d deaths, %d births, %.1f choices each a day; want 25 or more, at most 1, 5 or more, at most 3",
 				seed, w.Survivors(), len(w.Deaths()), w.Births(), perDay)
 		}
+	}
+}
+
+// randomBrain picks any option, whatever the village needs.
+type randomBrain struct {
+	*llm.Stub
+	r *rand.Rand
+}
+
+func (b randomBrain) Choose(v sim.ChoiceView) (sim.Choice, error) {
+	return sim.Choice{Do: v.Options[b.r.Intn(len(v.Options))], Source: "stub"}, nil
+}
+
+// Choices matter: the engine keeps people fed whatever they choose, but five
+// villages that choose at random end with at most three quarters of the people.
+func TestChoicesMatter(t *testing.T) {
+	people := func(random bool) (n int) {
+		for seed := int64(1); seed <= 5; seed++ {
+			w := thrivingWorld(t, seed)
+			if w.SetBrain(llm.NewStub(seed)); random {
+				w.SetBrain(randomBrain{llm.NewStub(seed), rand.New(rand.NewSource(seed))})
+			}
+			stepRun(w, 30*sim.DayTicks, -1, nil)
+			n += w.Survivors()
+		}
+		return n
+	}
+	if chosen, random := people(false), people(true); random*4 > chosen*3 {
+		t.Errorf("%d people with choices by need, %d with random ones; want at most three quarters", chosen, random)
 	}
 }
 
