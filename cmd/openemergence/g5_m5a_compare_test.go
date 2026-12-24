@@ -41,7 +41,7 @@ func TestG5M5aCompareColumns(t *testing.T) {
 	srv := fakeOpenAI(`{"action":"idle","target":"","say":"","reason":"test"}`)
 	defer srv.Close()
 	var buf bytes.Buffer
-	args := []string{"--llm", srv.URL + "/v1", "--model", "fake", "--seeds", "1-2", "--ticks", "144"}
+	args := []string{"--llm", srv.URL + "/v1", "--model", "fake", "--seeds", "1-2", "--ticks", "144", "--rules", oldWorldRules(t)}
 	if rc := compareCmd(&buf, args); rc != 0 {
 		t.Fatalf("compareCmd rc=%d, want 0\n%s", rc, buf.String())
 	}

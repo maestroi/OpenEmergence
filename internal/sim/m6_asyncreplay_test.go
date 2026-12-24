@@ -42,6 +42,7 @@ func (b *lagBrain) Waiting(name string) bool { return b.waiting[name] }
 // recorded keep the current action on both sides.
 func TestM6ReplayOfLaggedAskRun(t *testing.T) {
 	w := NewWorld(1)
+	w.SetRule("shifts", 0) // T3a (recorded: the replay rebuilds the world from its defaults): the default world lives by thriving (shifts on); this test pins the ask-driven world
 	b := newLagBrain()
 	w.SetBrain(b)
 	for i := 0; i < 85; i++ {

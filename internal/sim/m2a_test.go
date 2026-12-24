@@ -62,6 +62,7 @@ func TestM2AVillagersWalkAvoidingWaterAndTrees(t *testing.T) {
 
 func TestM2AEatingLowersHungerAndConsumesCarry(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(eatBrain{})
 	// The world start is an event, so the eat decision lands at tick 1: a
 	// short run shows its effect (carry spent, hunger far below the 20 it

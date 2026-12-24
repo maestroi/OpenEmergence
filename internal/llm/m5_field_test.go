@@ -79,6 +79,7 @@ func TestM5RainHarvestsMoreThanDry(t *testing.T) {
 // rainAt) and returns the tick of its first harvest, -1 when none.
 func m5FirstHarvest(rainAt int) int {
 	w := sim.NewWorldScaled(1, 10, 1) // the field-work goldens ride the 10-villager world
+	w.Rules().Set("shifts", 0)        // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(NewStub(1))
 	for i := 0; i < 2000; i++ {
 		if i == rainAt {

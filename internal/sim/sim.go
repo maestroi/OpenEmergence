@@ -64,7 +64,7 @@ const (
 	FishWork         = 6   // 6 ticks of fishing give 1 fish
 	FishWorkHut      = 4   // 4 ticks within 5 tiles of a fishing hut
 	FishingHutRange  = 5   // "within 5 tiles": Chebyshev distance to the hut footprint
-	StorehouseCap    = 100 // one storehouse holds 100 items — the village capacity
+	StorehouseCap    = 300 // one storehouse holds 300 items — the village capacity (rules/thriving.json, T3a)
 	RockOutcropMin   = 2   // the terrain carries 2–4 rock outcrops…
 	RockOutcropMax   = 4
 	RockBlobMin      = 6 // …of 6–20 rock tiles (GOAL "Stone")

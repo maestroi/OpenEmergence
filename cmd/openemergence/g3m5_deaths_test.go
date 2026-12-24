@@ -28,6 +28,7 @@ import (
 
 func TestDeathsListedInStateAndFeed(t *testing.T) {
 	w := sim.NewWorldScaled(1, 10, 1) // the every-villager-starves golden rides the 10-villager world (stock is 20 per GOAL-4)
+	w.Rules().Set("shifts", 0)        // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	firstDeathFeed := []string{}
 	seenDeath := false
 	for n := 0; n < 4320; n++ { // 30 game days: the rebalanced village dies rarely (M3-pre measured 1)

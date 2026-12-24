@@ -21,6 +21,7 @@ import (
 func TestG6M2aFocusLine(t *testing.T) {
 	// 1. sim computes the hungry focus line in GOAL's words.
 	w := sim.NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(llm.NewStub(1))
 	hungry := false
 	for tick := 0; tick < 720 && !hungry; tick++ {
@@ -70,7 +71,9 @@ func TestG6M2aFocusLine(t *testing.T) {
 	var buf bytes.Buffer
 	// M3-pre re-recorded: the rebalanced village feeds everyone by t720; seed-1
 	// t1440 is the measured state that still carries a hungry villager (1 focus line).
-	if rc := runTo(&buf, []string{"--seed", "1", "--ticks", "1440"}); rc != 0 {
+	// T3a: the rules-less world lives by thriving now; this golden measures the
+	// old ask-driven world's t1440 state.
+	if rc := runTo(&buf, []string{"--seed", "1", "--ticks", "1440", "--rules", oldWorldRules(t)}); rc != 0 {
 		t.Fatalf("run rc = %d", rc)
 	}
 	out := buf.String()

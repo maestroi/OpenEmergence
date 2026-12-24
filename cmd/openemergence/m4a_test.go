@@ -58,6 +58,7 @@ func fetchM4AState(t *testing.T, url string) m4aState {
 // cannot satisfy.
 func TestM4aFeedStringsCarryReason(t *testing.T) {
 	w := sim.NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(llm.NewStub(1))
 	for i := 0; i < 20; i++ {
 		w.Tick()
@@ -80,6 +81,7 @@ func TestM4aFeedStringsCarryReason(t *testing.T) {
 // target, say, reason}]); the field existed but was always empty.
 func TestM4aLastDecisionsCarryReason(t *testing.T) {
 	w := sim.NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(llm.NewStub(1))
 	for i := 0; i < 20; i++ {
 		w.Tick()

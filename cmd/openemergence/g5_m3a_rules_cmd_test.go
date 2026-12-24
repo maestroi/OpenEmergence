@@ -10,7 +10,7 @@ import (
 // TestG5M3aRulesCommand pins goal-5 M3a: `openemergence rules` writes every
 // game number of the registry as {"rules":[{name,unit,default,min,max}]}.
 // Reference: internal/sim/rules.go's registry mirrors the engine's
-// compile-time constants (sim.go CarryCap=10, EatRelief=30, StorehouseCap=100).
+// compile-time constants (sim.go CarryCap=10, EatRelief=50, StorehouseCap=300 — the T3a thriving defaults).
 func TestG5M3aRulesCommand(t *testing.T) {
 	var buf bytes.Buffer
 	if rc := rulesCmd(&buf); rc != 0 {
@@ -37,7 +37,7 @@ func TestG5M3aRulesCommand(t *testing.T) {
 		n, _ := r["name"].(string)
 		byName[n] = r
 	}
-	want := map[string][3]int{"carry_cap": {10, 1, 50}, "storehouse_cap": {100, 10, 1000}, "eat_relief": {50, 5, 100}} // eat_relief 50: M3-pre rebalance
+	want := map[string][3]int{"carry_cap": {10, 1, 50}, "storehouse_cap": {300, 10, 1000}, "eat_relief": {50, 5, 100}} // storehouse_cap 300: T3a thriving default
 	for name, d := range want {
 		r, ok := byName[name]
 		if !ok {

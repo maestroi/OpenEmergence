@@ -8,6 +8,7 @@ import "testing"
 // keeps running the plan it had when the server stopped.
 func TestSaveCarriesActivePlan(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(&planScriptBrain{plans: []Plan{{Goal: "test goal", Steps: fieldSteps()}}})
 	for w.CurrentTick() < 100 {
 		w.Tick()

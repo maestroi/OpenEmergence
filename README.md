@@ -125,6 +125,10 @@ unit, default and allowed min/max (24 rules ship):
 
 `run` and `serve` take the same document, with a `value` per entry, through
 `--rules FILE`, and the panel's new world takes a set of rules the same way.
+A world started without a rules file lives by the default values in
+`rules/thriving.json` — the shipped source of the registry's defaults
+(`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3,
+`catch_fish` 2).
 An unknown name or an out-of-range value is refused with a clear message
 naming the rule and its bound, and the process exits 2:
 
@@ -311,10 +315,11 @@ short.
 
     ./openemergence serve --seed 1 --rules rules/thriving.json
 
-The rule `shifts` (0 by default) changes how villagers live. In a running
-world, or in Docker, set the same five rules in the admin panel: `shifts` 1,
-`storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3 and `catch_fish` 2. With `shifts` 1
-alone a village survives but hardly grows.
+The rule `shifts` changes how villagers live, and a new world already lives
+by the `rules/thriving.json` defaults, so it ships on. In a running world, or
+in Docker without that file, set the same five rules in the admin panel:
+`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3 and
+`catch_fish` 2. With `shifts` 1 alone a village survives but hardly grows.
 
 - **Work**: each morning a villager chooses a job (farmer, forager, fisher,
   woodcutter, quarrier or builder), and the engine works on it all day. When

@@ -18,6 +18,7 @@ func m3aWorld(t *testing.T) *World {
 	w := NewWorldScaled(1, 20, 1)
 	w.SetBrain(&recordBrain{})
 	spreadVillagers(w)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the survival order the M3a item landed
 	tickTo(w, 10)
 	if !w.IsNight() {
 		t.Fatalf("the test world must be at night (22:00-06:00), tick %d", w.tick)

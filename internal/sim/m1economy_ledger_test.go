@@ -19,6 +19,7 @@ import "testing"
 func TestLedgerRoutineEatingCountsFish(t *testing.T) {
 	// fish-only storehouse: the meal takes a fish
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(&recordBrain{})
 	bs := w.Buildings()[0]
 	w.villagers[0].X, w.villagers[0].Y = bs.X-1, bs.Y // orthogonally beside the footprint
@@ -36,6 +37,7 @@ func TestLedgerRoutineEatingCountsFish(t *testing.T) {
 	}
 	// food first: a meal takes the food before the fish
 	w2 := NewWorld(1)
+	w2.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w2.SetBrain(&recordBrain{})
 	bs2 := w2.Buildings()[0]
 	w2.villagers[0].X, w2.villagers[0].Y = bs2.X-1, bs2.Y
@@ -56,6 +58,7 @@ func TestLedgerRoutineEatingCountsFish(t *testing.T) {
 // births": the storehouse holds at least 2 food per villager; fish is food).
 func TestLedgerBirthGateCountsFish(t *testing.T) {
 	w := birthSetup(t, []int{0, 1, 2, 3}, [][2]int{{0, 1}}, 0) // no Food at all
+	w.Rules().Set("shifts", 0)                                 // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.village.Fish = 2 * len(w.villagers)                      // 2 fish per villager
 	tickTo(w, 144)
 	if len(w.villagers) != 21 {

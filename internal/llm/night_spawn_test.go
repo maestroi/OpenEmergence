@@ -80,6 +80,7 @@ func (idleBrain) Decide(v sim.VillagerView) (sim.Decision, error) {
 // way once the spawn night put the village to sleep).
 func TestNeedStateReAskedWhileIdle(t *testing.T) {
 	w := sim.NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(idleBrain{})
 	asked51 := 0
 	for tick := 1; tick <= 60; tick++ {

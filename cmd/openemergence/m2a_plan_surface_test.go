@@ -133,6 +133,7 @@ const fakeModelPlan = `{"goal":"stock up berries for Ana","steps":[` +
 func TestPlanSurface(t *testing.T) {
 	t.Run("stub state, feed and page plan panel", func(t *testing.T) {
 		w := sim.NewWorld(1)
+		w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 		w.SetBrain(llm.NewStub(1))
 		srv := httptest.NewServer(newHandler(w))
 		defer srv.Close()
@@ -279,6 +280,7 @@ func TestPlanSurface(t *testing.T) {
 		tracker.setModel()
 		b := newAsyncBrain(c, tracker)
 		w := sim.NewWorld(1)
+		w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 		w.SetBrain(b)
 		// The plan ask runs in the background like a decision; tick until
 		// the model's plan has landed and been recorded.
@@ -371,7 +373,7 @@ func TestPlanSurface(t *testing.T) {
 		// Headless run with the same fake: the model's plan goal prints on
 		// the feed marked (model) (GOAL: `Mira plans: stock up berries for
 		// Ana (model)`).
-		out, code := captureRunDrain(t, "--seed", "1", "--ticks", "40",
+		out, code := captureRunDrain(t, "--seed", "1", "--ticks", "40", "--rules", oldWorldRules(t),
 			"--llm", f.srv.URL+"/v1", "--model", "fake")
 		if code != 0 {
 			t.Fatalf("run with the fake model exited %d", code)
@@ -386,6 +388,7 @@ func TestPlanSurface(t *testing.T) {
 		f := newPlanFake(t, `not json at all`,
 			`{"action":"idle","target":"","say":"","reason":"model said so"}`)
 		w := sim.NewWorld(1)
+		w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 		w.SetBrain(llm.NewHTTP(f.srv.URL+"/v1", "fake"))
 		w.Tick()
 		feed := w.Feed()
@@ -423,6 +426,7 @@ func TestPlanSurface(t *testing.T) {
 		// Invalid plan and invalid decision: the fallback.
 		f2 := newPlanFake(t, `not json at all`, `not json at all`)
 		w2 := sim.NewWorld(1)
+		pinOldWorld(t, w2) // T3a: the fallback golden measures the ask-driven world
 		w2.SetBrain(llm.NewHTTP(f2.srv.URL+"/v1", "fake"))
 		w2.Tick()
 		fb := false

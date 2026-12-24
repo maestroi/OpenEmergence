@@ -198,8 +198,8 @@ func TestBuildings(t *testing.T) {
 	if !w2.buildings[si2].Done {
 		t.Fatal("the second storehouse is not done after 20 work ticks")
 	}
-	if got := w2.villageCapacity(); got != 200 {
-		t.Errorf("village capacity %d with two storehouses, want 200 (GOAL: +100 each)", got)
+	if got := w2.villageCapacity(); got != 600 {
+		t.Errorf("village capacity %d with two storehouses, want 600 (storehouse_cap 300, rules/thriving.json — T3a)", got)
 	}
 
 	// --- the fishing hut: 4 ticks within 5 tiles, 6 outside ---
@@ -219,8 +219,8 @@ func TestBuildings(t *testing.T) {
 	for k := 0; k < 4; k++ {
 		w3.execute(0, Decision{Action: "fish", Source: "stub"})
 	}
-	if w3.villagers[0].CarryFish != 1 {
-		t.Errorf("fish beside a hut: %d fish after 4 ticks, want 1 (GOAL: 4 within 5 tiles)", w3.villagers[0].CarryFish)
+	if w3.villagers[0].CarryFish != 2 {
+		t.Errorf("fish beside a hut: %d fish after 4 ticks, want 2 (catch_fish 2, rules/thriving.json — T3a)", w3.villagers[0].CarryFish)
 	}
 	w4 := NewWorld(1)
 	w4.villagers[0].X, w4.villagers[0].Y = gx, gy
@@ -231,8 +231,8 @@ func TestBuildings(t *testing.T) {
 		t.Errorf("fish without a hut: %d fish after 5 ticks, want 0 (6 ticks needed)", w4.villagers[0].CarryFish)
 	}
 	w4.execute(0, Decision{Action: "fish", Source: "stub"})
-	if w4.villagers[0].CarryFish != 1 {
-		t.Errorf("fish without a hut: %d fish after 6 ticks, want 1", w4.villagers[0].CarryFish)
+	if w4.villagers[0].CarryFish != 2 {
+		t.Errorf("fish without a hut: %d fish after 6 ticks, want 2 (catch_fish 2, rules/thriving.json — T3a)", w4.villagers[0].CarryFish)
 	}
 
 	// --- the farm plot adds 8 field tiles next to it ---

@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 
@@ -39,10 +40,15 @@ func (m compareMetrics) String() string {
 // playCompare steps one fresh world (sim.NewWorld — never an admin-touched
 // save; GOAL "Facts about the target": compare never uses such a world) for
 // ticks ticks with the given brain and collects the row's counts.
-func playCompare(seed int64, brain sim.Brain, ticks int, safetyNet bool) compareMetrics {
+func playCompare(seed int64, brain sim.Brain, ticks int, safetyNet bool, rulesPath string) (compareMetrics, error) {
 	w := sim.NewWorld(seed)
 	w.SetBrain(brain)
 	w.SetSafetyNet(safetyNet) // GOAL outcome 4: both columns run under the flag's setting (the stub's own choices the net never corrects)
+	if rulesPath != "" {
+		if err := applyRulesFile(rulesPath, w); err != nil {
+			return compareMetrics{}, err
+		}
+	}
 	stepRun(w, ticks, -1, nil)
 	m := compareMetrics{alive: w.Survivors(), births: w.Births()}
 	for _, d := range w.Deaths() {
@@ -61,7 +67,7 @@ func playCompare(seed int64, brain sim.Brain, ticks int, safetyNet bool) compare
 	if c, ok := brain.(*llm.HTTPClient); ok {
 		m.failed = int(c.FailureCount())
 	}
-	return m
+	return m, nil
 }
 
 // parseSeeds reads a seed spec: one seed (N), a range (N-M, N <= M) or a
@@ -112,6 +118,7 @@ func compareCmd(stdout io.Writer, args []string) int {
 	seedsSpec := fs.String("seeds", "1-5", "seeds to compare: N, N-M or a comma list of those")
 	ticks := fs.Int("ticks", 1440, "ticks each world plays")
 	safetyNet := fs.String("safety-net", "on", "safety-net setting: on (default) or off")
+	rulesPath := fs.String("rules", "", "rules document applied before the first tick (the run/serve shape; T3a: a rules-less compare lives by the thriving defaults)")
 	fs.Parse(args)
 	seeds, err := parseSeeds(*seedsSpec)
 	if err != nil {
@@ -136,11 +143,19 @@ func compareCmd(stdout io.Writer, args []string) int {
 	}
 	fmt.Fprintf(stdout, "compare: seeds %s, %d ticks each, safety-net %s\n", *seedsSpec, *ticks, *safetyNet)
 	for _, seed := range seeds {
-		stub := playCompare(seed, llm.NewStub(seed), *ticks, *safetyNet == "on")
+		stub, err := playCompare(seed, llm.NewStub(seed), *ticks, *safetyNet == "on", *rulesPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+			return 2
+		}
 		c := llm.NewHTTP(*llmSpec, *modelName)
 		c.Parallel = 2 // the run defaults: one gate of two, 10s timeout, think off
 		c.Timeout = llmTimeoutDefault
-		model := playCompare(seed, c, *ticks, *safetyNet == "on")
+		model, err := playCompare(seed, c, *ticks, *safetyNet == "on", *rulesPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+			return 2
+		}
 		fmt.Fprintf(stdout, "seed %d: stub %s | model %s\n", seed, stub, model)
 	}
 	return 0

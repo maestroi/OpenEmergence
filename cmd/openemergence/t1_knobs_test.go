@@ -63,8 +63,14 @@ func TestLoadKnobsSurvive(t *testing.T) {
 	wp.Close()
 	os.Stdout = old
 	out := <-done
-	if rc != 0 || !strings.Contains(out, "survivors: 25\n") {
+	// T3a re-record: the rules-less world lives by thriving, so births land and
+	// the count is 25-or-more (the shortage this golden bars is gone); measured
+	// 31 on seed 1 @1440 scale 2.
+	if rc != 0 {
 		t.Fatalf("25 villagers must all survive 1440 ticks (rc %d):\n%s", rc, tailLines(out, 5))
+	}
+	if s := survivorsOf(t, out); s < 25 {
+		t.Fatalf("25 villagers must all survive 1440 ticks (rc %d, survivors %d):\n%s", rc, s, tailLines(out, 5))
 	}
 }
 

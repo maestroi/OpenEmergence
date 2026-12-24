@@ -12,6 +12,7 @@ import "testing"
 // idle decision to another tick must not replay clean either.
 func TestM6HashCoversDecisionLog(t *testing.T) {
 	w := NewWorld(7)
+	w.SetRule("shifts", 0) // T3a (recorded: the replay rebuilds the world from its defaults): the default world lives by thriving (shifts on); this test pins the ask-driven world
 	b := newScriptBrain()
 	for _, v := range w.Villagers() {
 		b.script(v.Name,

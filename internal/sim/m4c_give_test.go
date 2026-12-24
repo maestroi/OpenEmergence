@@ -12,6 +12,7 @@ import "testing"
 func giveAdjacentWorld(t *testing.T) *World {
 	t.Helper()
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	v0, v1 := &w.villagers[0], &w.villagers[1]
 	v1.X, v1.Y = v0.X+1, v0.Y
 	return w

@@ -92,12 +92,14 @@ func TestLoadTestSpeeds(t *testing.T) {
 	// starting_stock 20. The old goal-2 shortage golden (17 of 25) is gone by
 	// design, not by weakening: GOAL L37's set covers the demand (the ledger
 	// leg below pins that), so the stock map is no longer the shortage map —
-	// the M4/M5 direction (the village feeds itself).
+	// the M4/M5 direction (the village feeds itself). T3a re-record: the
+	// rules-less world now lives by thriving (shifts on), so births land and
+	// the count is 25-or-more (measured 33), not exactly 25.
 	rc, out := runCapture(t, "--seed", "1", "--ticks", "1440", "--villagers", "25")
 	if rc != 0 {
 		t.Fatalf("stock-map run rc = %d:\n%s", rc, tailLines(out, 5))
 	}
-	if s := survivorsOf(t, out); s != 25 {
+	if s := survivorsOf(t, out); s < 25 {
 		t.Fatalf("rebalanced stock map must feed all 25 villagers: survivors %d", s)
 	}
 	// The ledger agrees the other way now (M3-pre rebalance: eat_relief 50,
@@ -115,8 +117,8 @@ func TestLoadTestSpeeds(t *testing.T) {
 	if rc != 0 {
 		t.Fatalf("scaled run rc = %d:\n%s", rc, tailLines(out, 5))
 	}
-	if s := survivorsOf(t, out); s != 25 {
-		t.Fatalf("scaled map must feed all 25 villagers: survivors %d", s)
+	if s := survivorsOf(t, out); s < 25 {
+		t.Fatalf("scaled map must feed all 25 villagers: survivors %d", s) // T3a: births under the thriving default (measured 31)
 	}
 	l2 := sim.NewSupplyLedger(25, 2)
 	if float64(l2.BushSupply+l2.FieldSupply) < l2.Demand {

@@ -25,6 +25,7 @@ import (
 func birthSetup(t *testing.T, ids []int, pairs [][2]int, foodPerVillager int) *World {
 	t.Helper()
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(&recordBrain{})
 	w.village.Food = foodPerVillager * len(w.villagers)
 	w.buildings = append(w.buildings, Building{Kind: "house", X: 5, Y: 5, Done: true})

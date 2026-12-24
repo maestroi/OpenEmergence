@@ -52,6 +52,7 @@ func TestRelationEveryPairStartsZero(t *testing.T) {
 // "Talking: +5 for both").
 func TestRelationTalkPlus5BothSides(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	relPark(w)
 	tx, ty := relNeighbour(t, w)
 	w.villagers[1].X, w.villagers[1].Y = tx, ty
@@ -85,6 +86,7 @@ func TestRelationGiveOneSidedPlus15(t *testing.T) {
 // (GOAL.md: "−10 for this villager's score of that one").
 func TestRelationStolenBerriesMinus10(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	relPark(w)
 	bi, x, y := loneBushTile(w)
 	if bi < 0 {

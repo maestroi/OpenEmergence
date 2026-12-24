@@ -73,6 +73,7 @@ func newBadPropFake(t *testing.T, scenarios []string) *badPropFake {
 // keeps ticking, and never more than SiteCap sites are open.
 func TestBadProposals(t *testing.T) {
 	w := sim.NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	tiles := w.Tiles()
 	W := sim.MapSize
 

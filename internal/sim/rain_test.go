@@ -75,6 +75,7 @@ func TestRainCropsRipen288Dry(t *testing.T) {
 
 func TestRainPlantHarvestOnField(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	if !plantOn(t, w, 0) {
 		t.Fatal("planting on a field tile must be possible")
 	}

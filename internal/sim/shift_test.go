@@ -69,7 +69,7 @@ func farAway(t *testing.T, w *World, i, d int) {
 
 func TestShiftRules(t *testing.T) {
 	w := NewWorld(1)
-	for name, want := range map[string]int{"shifts": 0, "evening_at": 102, "material_share": 40, "harvest_food": 3, "child_days": 12, "birth_gap_days": 10, "birth_reserve": 20} {
+	for name, want := range map[string]int{"shifts": 1, "evening_at": 102, "material_share": 40, "harvest_food": 3, "child_days": 12, "birth_gap_days": 10, "birth_reserve": 20} { // T3a: shifts 1 — the default world lives by rules/thriving.json
 		if got, ok := w.Rules().Get(name); !ok || got != want {
 			t.Errorf("rule %s = %d (known %v), want %d", name, got, ok, want)
 		}

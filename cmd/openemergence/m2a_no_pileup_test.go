@@ -40,6 +40,7 @@ func TestNoPileupOfPlanAsks(t *testing.T) {
 	tracker := newAskTracker()
 	b := newAsyncBrain(inner, tracker)
 	w := sim.NewWorldScaled(1, 10, 1) // the one-ask-per-villager golden rides the 10-villager world (stock is 20 per GOAL-4)
+	w.Rules().Set("shifts", 0)        // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(b)
 
 	w.Tick() // spawn: 10 day-plan asks, all held by the slow model

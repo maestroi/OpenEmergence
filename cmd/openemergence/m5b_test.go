@@ -26,6 +26,7 @@ import (
 // villager, ...}] and god (GOAL.md L10/L32).
 func TestM5bSaveEndpoint(t *testing.T) {
 	w := sim.NewWorld(5)
+	pinOldWorld(t, w) // T3a: the decisions golden measures the ask-driven world (the rules-less world lives by thriving)
 	w.SetBrain(llm.NewStub(5))
 	for i := 0; i < 20; i++ {
 		w.Tick()
@@ -130,7 +131,7 @@ func TestM5bLoadContinuesSavedWorld(t *testing.T) {
 // the run's own state line (GOAL.md L12/L32).
 func TestM5bRunSaveFlag(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "save.json")
-	out, code := captureRun(t, "--seed", "1", "--ticks", "30", "--save", p)
+	out, code := captureRun(t, "--seed", "1", "--ticks", "30", "--rules", oldWorldRules(t), "--save", p)
 	if code != 0 {
 		t.Fatalf("run --save exited %d: %s", code, out)
 	}

@@ -27,6 +27,7 @@ func TestG6M2bFocusPanel(t *testing.T) {
 		t.Skip("node not available; the headless panel drive needs it")
 	}
 	w := sim.NewWorld(1)
+	pinOldWorld(t, w) // T3a: this test pins the ask-driven world (the rules-less world lives by thriving)
 	w.SetBrain(llm.NewStub(1))
 	for tick := 0; tick < 1440; tick++ { // M3-pre re-recorded: t1440 is the measured seed-1 state with a hungry villager (t720 is now fully fed)
 		w.Tick()

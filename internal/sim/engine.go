@@ -1144,7 +1144,7 @@ func (w *World) execute(i int, d Decision) bool {
 	case "deposit":
 		// GOAL goal-4 "Storehouse": carried items go into an adjacent
 		// storehouse; a deposit that does not fit the village capacity (the
-		// sum of its storehouses, 100 items each) is refused.
+		// sum of its storehouses, 300 items each — rules/thriving.json, T3a) is refused.
 		if !w.nextToStorehouse(v.Y*MapSize+v.X) || v.carryTotal() == 0 || v.carryTotal() > w.villageFree() {
 			v.Action = "idle"
 			return false
