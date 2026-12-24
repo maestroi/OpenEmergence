@@ -42,6 +42,31 @@ proposal docs) into the goal-6 branch, merge commit 47a3823. Not a PR merge
   eat_relief 50 is the M3-pre default now; see [[Replay parity limit]] below
   for why 70 stands in.
 
+## Guard fix: the desktop admin panel opens on load (2026-12-24)
+
+The loop guard kept T3-1 open: `checks/G5M2b.sh` (goal-5 ground truth, not
+editable) failed — it waits for `#admin-world-controls #admin-add-food`
+**visible** on a 1200x800 page with no clicks. Main's top bar hides `#admin`
+behind the Admin toggle (`body:not(.admin-open) #admin{display:none}`);
+before the merge `#admin` was a permanent desktop sidebar, so the probe
+passed. Pre-merge CSS: `#adminToggle{display:none}`, `#admin{flex:0 0 280px}`
+(verified in `git show 47a3823^:web/index.html`).
+
+Fix: the inline admin script opens the panel on load when
+`document.documentElement.clientWidth >= 700` (app.js's own phone line, so
+the headless shim without matchMedia works); the toggle still closes it and
+phone keeps it closed (the fixed overlay must not cover the map by default).
+The World controls sit below the fold inside the scrollable panel (button at
+y≈1809 in a 900px viewport — measured); playwright's `visible` is a
+non-empty bounding box and its click scrolls into view, so that is fine —
+the Go test asserts playwright's own rule, not elementFromPoint.
+**verified** (our build): `TestG6T3DesktopAdminWorldControlsOpenOnLoad`
+(desktop 88x32 open / phone 0x0 closed; red on the merged tree at 0x0),
+`sh checks/G5M2b.sh` → `G5M2b.sh: PASS (all checks)`; phone/pause Go tests +
+`checks/ux-phone-savenote.sh` re-run green. T3 item 3 ("controls sit behind
+the Admin button") is not contradicted: the toggle is main's and still works;
+open-by-default is desktop load state only.
+
 ## Version
 
 Post-merge VERSION is main's 0.5.4 with its pins consistent (M7.sh, G3M8.sh,
