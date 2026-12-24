@@ -22,7 +22,20 @@ trap cleanup EXIT
 ok()  { printf 'PASS: %s\n' "$1" | tee -a "$R"; }
 die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
 
-PWDIR=/tmp/opencode/uitest/node_modules/playwright-core
+# Resolve playwright-core from the known local locations; when /tmp was
+# pruned restore it from the local npm cache (G3M4 pattern — --offline
+# never touches the web), so no yardstick run depends on /tmp surviving
+# pruning.
+PWDIR=""
+for d in /tmp/opencode/uitest/node_modules /tmp/opencode/node_modules; do
+	[ -d "$d/playwright-core" ] && { PWDIR="$d/playwright-core"; break; }
+done
+if [ -z "$PWDIR" ] && command -v npm >/dev/null 2>&1; then
+	npm install --prefix /tmp/opencode/uitest --offline --no-audit --no-fund \
+		playwright-core >/dev/null 2>&1 || true
+	[ -d /tmp/opencode/uitest/node_modules/playwright-core ] && \
+		PWDIR=/tmp/opencode/uitest/node_modules/playwright-core
+fi
 CHROME=/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome
 BIN=/tmp/opencode/oe-m2-g2
 PORT=8972
@@ -33,7 +46,7 @@ grep -q 'initial-scale=1' web/index.html || die "viewport meta lacks initial-sca
 ok "viewport meta present"
 
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-[ -d "$PWDIR" ] && [ -x "$CHROME" ] || die "playwright machinery missing ($PWDIR / $CHROME)"
+[ -d "$PWDIR" ] && [ -x "$CHROME" ] || die "playwright machinery missing ($PWDIR / $CHROME; offline npm restore from the local cache failed)"
 
 if curl -sf --max-time 1 "http://localhost:$PORT/" >/dev/null 2>&1; then
 	die "port $PORT already in use (stale serve?)"
