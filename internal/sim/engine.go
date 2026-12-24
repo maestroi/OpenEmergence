@@ -1856,17 +1856,18 @@ func (w *World) gatherable(x, y int) bool {
 // one adjacent to a bush holding berries; -1,-1 when none is reachable.
 func (w *World) nearestGatherTile(x0, y0 int) (int, int) {
 	type pt struct{ x, y int }
-	seen := map[pt]bool{{x0, y0}: true}
-	queue := []pt{{x0, y0}}
+	var seen [MapSize * MapSize]bool
+	seen[y0*MapSize+x0] = true
+	queue := append(make([]pt, 0, 512), pt{x0, y0})
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
+			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
 				continue
 			}
-			seen[q] = true
+			seen[q.y*MapSize+q.x] = true
 			if w.gatherable(q.x, q.y) {
 				return q.x, q.y
 			}
@@ -1910,17 +1911,18 @@ func (w *World) nearestGatherTileFor(i int) (int, int) {
 // the nearest one matching; -1,-1,false when none is reachable.
 func (w *World) gatherTileMatching(x0, y0 int, match func(x, y int) bool) (int, int, bool) {
 	type pt struct{ x, y int }
-	seen := map[pt]bool{{x0, y0}: true}
-	queue := []pt{{x0, y0}}
+	var seen [MapSize * MapSize]bool
+	seen[y0*MapSize+x0] = true
+	queue := append(make([]pt, 0, 512), pt{x0, y0})
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
+			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
 				continue
 			}
-			seen[q] = true
+			seen[q.y*MapSize+q.x] = true
 			if match(q.x, q.y) {
 				return q.x, q.y, true
 			}
@@ -1974,17 +1976,18 @@ func (w *World) nearestFieldTile(x0, y0 int) (int, int) {
 // nearest farm field tile matching; -1,-1,false when none is reachable.
 func (w *World) nearestFieldTileMatching(x0, y0 int, match func(FieldTile) bool) (int, int, bool) {
 	type pt struct{ x, y int }
-	seen := map[pt]bool{{x0, y0}: true}
-	queue := []pt{{x0, y0}}
+	var seen [MapSize * MapSize]bool
+	seen[y0*MapSize+x0] = true
+	queue := append(make([]pt, 0, 512), pt{x0, y0})
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
+			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
 				continue
 			}
-			seen[q] = true
+			seen[q.y*MapSize+q.x] = true
 			if fi := w.fieldAt(q.x, q.y); fi >= 0 && match(w.field[fi]) {
 				return q.x, q.y, true
 			}
@@ -2002,9 +2005,10 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 	}
 	type pt struct{ x, y int }
 	start := pt{x0, y0}
-	prev := map[pt]pt{}
-	seen := map[pt]bool{start: true}
-	queue := []pt{start}
+	var prev [MapSize * MapSize]pt
+	var seen [MapSize * MapSize]bool
+	seen[y0*MapSize+x0] = true
+	queue := append(make([]pt, 0, 512), start)
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
@@ -2013,7 +2017,7 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 			cur := pt{x1, y1}
 			for cur != start {
 				steps = append(steps, [2]int{cur.x, cur.y})
-				cur = prev[cur]
+				cur = prev[cur.y*MapSize+cur.x]
 			}
 			for i, j := 0, len(steps)-1; i < j; i, j = i+1, j-1 {
 				steps[i], steps[j] = steps[j], steps[i]
@@ -2022,11 +2026,11 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 		}
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
+			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
 				continue
 			}
-			seen[q] = true
-			prev[q] = p
+			seen[q.y*MapSize+q.x] = true
+			prev[q.y*MapSize+q.x] = p
 			queue = append(queue, q)
 		}
 	}
