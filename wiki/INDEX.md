@@ -52,5 +52,5 @@
 - [[Stub survival order]] — goal-6 M3a, routine-layer food errand (soonestFood/survivalErrand, survivalReach 32, claimed bush tiles), 70<h≤90 errand branch, starving (h>90) wakes at night, sleep yields above the health line, seed-1 16 survivors, re-recorded rain-harvest and deaths goldens
 
 - [[M3-pre combination]] — goal-6 M3-pre, errand coverage + walkers re-decide + GOAL-L37 rebalance as one set, starting-stock 20 guard resolution, m1dump death shape
-- [[Village order]] — goal-6 M3b, the routine village order below survival (village_order.go rung 2-5), the walker keeper fix (walkEndsAtFood gate), M4 golden dead ends (D sweep, give overlap 0)
+- [[Village order]] — goal-6 M3b, the routine village order below survival (village_order.go rung 2-5), the walker keeper fix (walkEndsAtFood gate), rung-2 contention root cause + sourceIdle claim-aware source pick fix, modelBacked replay-gate fix (M7 parity), M4 golden dead ends (D sweep, give overlap 0)
 - [[State of M3]] — read first for M3: what all its attempts show together (rewritten by the loop)

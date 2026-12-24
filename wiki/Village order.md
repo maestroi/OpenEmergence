@@ -52,23 +52,55 @@ order half of their combination.
   never 0. The page's chaos, replicated.
 - `walkEndsAtFood` field check made ripe-only (an unripe field is not food):
   no effect on the M4 outcome.
-- Removing the order entirely still fails M4 on this tree (Mira) — the
-  patch's stargate/walk-drop/parity changes are not neutral alone; the
-  baseline (M3-pre, no patch) passes (verified: stash → ok).
+- ~~Removing the order entirely still fails M4 on this tree (Mira) — the
+  patch's stargate/walk-drop/parity changes are not neutral alone~~
+  **ruled out (our build, 2026-12-24, patch 145832)**: order wiring off
+  (`else if false`, engine.go's villageOrder branch) → TestM4FullMilestone
+  GREEN; rung-2 off (village_order.go:56) → GREEN. The parity/stargate hunks
+  are live-neutral for M4; the order's rung 2 is the binder.
 - Prior measurement (patch NOTES, pre-M3-pre tree): even the survivors-green
   shape had **give 0/10000** (4146 carrier ticks × 19 adjacent-hungry-friend
   ticks, overlap 0) — rung 2 suppresses the hunger-spike dynamics the
-  GOAL-pinned give thresholds (carry≥3, friend h>70) need. **theory**
-  (inherited): the give golden sits between the starvation and fed walls;
-  no free number in this goal opens the window without re-opening deaths.
+  GOAL-pinned give thresholds (carry≥3, friend h>70) need. **ruled out as
+  the M4 binder (our build)**: order off → M4 green, give golden included;
+  the deaths, not the gives, killed the golden.
+
+## The two fixes (investigation 2026-12-24, our build, scratch /tmp/opencode/m3b)
+
+- **verified (our build): rung-2 contention is the M4 binder; the claim-aware
+  source pick clears it.** Mira's death trace: stock 62@d10 → 0@d43 (baseline
+  ~0@d69, all survive); she dies exhausted at t7426 after 30 stock-0 days.
+  Wiring the dead-code `sourceIdle(x,y)` (village_order.go:161) into all three
+  forageErrand candidates (gather/farm/fish — forage only where no villager
+  stands within 1 tile) turns M4 green, keeps both item tests and the full sim
+  suite green, and moves the G6M3 column 10 → 6 (baseline 20; failing seeds
+  1,5,8,10 with starved_food 1,2,2,1 — margin cases, M3's work). The order
+  also opens the birth gate on the 20-villager world (births 88, pop 274
+  @4320 — GOAL outcome 4 direction; no births in the 10-villager M4 world).
+- **verified (our build): the order's `!w.modelBacked()` gate is replay-unsafe
+  and breaks M7's golden.** `TestM7RunLLMFlag`: "replay of the model run
+  exited 1: tick 37 differs" — the replay brain has no ModelBacked method, so
+  modelBacked=false in replay and villageOrder fires on a model run's replay
+  (live: HTTPClient.ModelBacked=true, order inert). HTTPClient is not an
+  AsyncBrain, so doc.Arrivals is not a proxy (a scratch proof using it stayed
+  red). Fix: save records `ModelBacked` (save.go, omitempty, set from
+  w.modelBacked()), replayBrain reports it — M7 green; stub saves omit the
+  field, stub replays unchanged.
+- **re-records the increment owes (premise changed, not bugs; fail identically
+  with and without sourceIdle):** `TestDeathsListedInStateAndFeed` (no death
+  in 4320 brainless ticks — re-record to a scarcity shape, candidate
+  NewWorldScaled(1,10,0.5), unverified), `TestLoadKnobsSurvive` and
+  `TestLoadTestSpeeds` leg 1 (survivors 26 not 25 — the birth gate opened);
+  drop the patch's scratch `zz_m4probe_test.go` (unformatted).
+- **caveat (our build):** the 10-villager 10000-tick shape on seeds 1-6
+  (dead of 10): baseline 0,0,5,0,0,0 vs patch+sourceIdle 0,0,5,2,4 — seed 3
+  pre-existing, seeds 5-6 regressions the check does not pin (M4 pins seed 1);
+  the page's chaos holds off the pinned seed.
 
 ## Status
 
 Increment reverted 2026-12-24 (M4 golden red under every measured
 configuration; verify.sh must be green to commit). The module, plumbing,
-tests and the keeper fix are sound and re-appliable from the saved patch.
-Next: the order's rung-2 must stop stripping the margin cases' food base —
-candidates the page leaves untested: forage only from sources the stub
-economy is not already working (claim-aware source pick for rung 2), or a
-forage cap that counts the stub's own hands; then re-measure M4 + the
-G6M3 column together. The give leg needs the hunger-spike window back.
+tests and the keeper fix are sound and re-appliable from the saved patch
+(145832 applies clean on HEAD). The landing path is now concrete: patch +
+the two fixes above + the three re-records, one increment, no red step.
