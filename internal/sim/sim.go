@@ -126,6 +126,8 @@ type VillagerView struct {
 	NearestTreeY       int
 	NearestStorehouseX int
 	NearestStorehouseY int
+	// The field at a glance, so a model never has to guess what is ripe.
+	RipeTiles, GrowingTiles int
 	// Goal-4 M1c (GOAL "Buildings"): the village's construction work — the
 	// open sites (count, the nearest one's walkable tile and what it still
 	// needs), who sleeps outside, the building the village most needs and

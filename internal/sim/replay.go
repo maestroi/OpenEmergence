@@ -187,7 +187,26 @@ func (b *replayBrain) Decide(v VillagerView) (Decision, error) {
 	}
 	b.next[v.Name] = i + 1
 	d := list[i]
-	return Decision{Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason, Source: d.Source, Job: d.Job}, nil
+	return d.decision(), nil
+}
+
+func (d SaveDecision) decision() Decision {
+	return Decision{Action: d.Action, Target: d.Target, Say: d.Say, Reason: d.Reason, Source: d.Source, Job: d.Job}
+}
+
+// landed takes this tick's replies that arrived between ticks out of the
+// queue, in recorded order.
+func (b *replayBrain) landed() []SaveDecision {
+	var out, rest []SaveDecision
+	for _, d := range b.queue {
+		if d.Landed {
+			out = append(out, d)
+		} else {
+			rest = append(rest, d)
+		}
+	}
+	b.queue, b.byName = rest, nil
+	return out
 }
 
 // ensure builds the per-villager decision lists once.
