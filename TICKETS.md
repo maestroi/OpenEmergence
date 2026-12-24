@@ -24,3 +24,17 @@ User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.
   No longer part of this goal: nobody starves, 3 houses, a population of 25, a birth or a day with more than 5 days of food in the 30-day run. The blocked items about those (M1, M1e, M2b, M5b) are not needed any more. Do not work on the food balance in this goal; keep what was measured about it in the wiki, the next goal starts from it.
   
   Everything else in GOAL.md stays, including the release. The README and the CHANGELOG say honestly that the village usually shrinks over 30 days and that growing it comes next.
+
+- [ ] T3 · goal change · urgent · 2026-12-24 15:29
+  Goal 6 continues from the jobs system that is now on main (pull request 12): villagers choose a job for the day and an evening, and the game carries it out.
+  
+  This replaces how the village gets there, not what a person should see:
+  
+  1. Bring main into this goal's branch first. Where the two differ in how villagers find food and choose work, main's jobs system wins. This goal keeps its own `sweep` command, the "what comes first and why" line in the panel and the list, and the phone and pause fixes.
+  2. The jobs system becomes the default: a new world started without a rules file lives by the values in `rules/thriving.json`. A world saved before this change still loads and goes on under the rules it was saved with. A recording made before it may need the release it was made with; the README says so.
+  3. The order of needs for villagers without a model is the jobs system's: the body first (eat, sleep), then the chosen work. The panel line says that in the same words as before, with the job: `farmer: harvesting the field, food for 3 days in store`. Milestones and items about the old order (store under 2 days, finish the open site first) and about tuning the old way of choosing are not needed any more.
+  4. Outcomes 2 to 5 stay as they are. Outcome 6 keeps its population numbers for day 90, 180 and 365. Its births count only while the village is below its population limit: a full village has no births, and old age is not part of this goal.
+  5. Recordings and promises of earlier goals that describe the old way of choosing (state hashes, "at least 15 of 20 alive on seed 1", when a villager is asked) are replaced by this goal's outcomes. Every other promise of earlier goals stays.
+  6. The admin controls are behind the Admin button. A person opens the panel first, and then every control works as before, on the desktop and on the phone.
+  
+  What was measured, and what is still open, is in docs/GOAL-6-SIMULATION-REVIEW.md and docs/GOAL-6-PROPOSAL.md. They are background, not extra work for this goal: old age, technology, trades and taxes are later goals.
