@@ -595,3 +595,24 @@ func TestStandingStillIsIdle(t *testing.T) {
 		t.Errorf("walking after a meal, action %q", v.Action)
 	}
 }
+
+// The feed keeps 50 lines. Everyday choices must not push the news out: a birth
+// was gone within a day.
+func TestFeedKeepsNews(t *testing.T) {
+	w := NewWorld(1)
+	w.pushFeed(Event{Action: "birth", Reason: "Ana and Tomas have a child: Lio"})
+	for i := 0; i < 200; i++ {
+		w.pushFeed(Event{Tick: i, Villager: "Mira", Action: "farmer"})
+	}
+	feed := w.Feed()
+	if len(feed) != 50 || feed[0].Action != "birth" || feed[49].Tick != 199 {
+		t.Errorf("%d lines, first %+v, last %+v; want 50, the birth, the newest choice", len(feed), feed[0], feed[len(feed)-1])
+	}
+	for i := 0; i < 200; i++ {
+		w.pushFeed(Event{Tick: 200 + i, Villager: "Mira", Action: "build", Reason: "house finished"})
+	}
+	w.pushFeed(Event{Tick: 400, Villager: "Mira", Action: "farmer"})
+	if feed = w.Feed(); len(feed) != 50 || feed[48].Tick != 399 || feed[49].Tick != 400 {
+		t.Errorf("after much news: %d lines ending %+v; the newest must stay", len(feed), feed[len(feed)-2:])
+	}
+}

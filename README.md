@@ -43,7 +43,13 @@ For a two-minute tour, see [TRY-IT.md](TRY-IT.md).
 
 The page shows the 64×64 map — lakes, a river with fords, forests, berry
 bushes and the farm field, all generated from the seed — with the villagers as
-coloured circles, their names above them. The side panel carries:
+coloured circles, their names above them. A thin bar at the top shows food,
+wood, stone, fish, the population and open building sites. The chat box under
+the map holds the event feed, newest line at the bottom, with **All**,
+**Villagers** and **News** (couples, births, deaths, finished buildings). One
+column on the right shows the villagers, or the one you selected; **Admin**
+opens the admin panel in its place and **Inspector** hides it for a wider map.
+The page also has:
 
 - the day and the time of day;
 - **Pause/Play** — freezes and resumes the world;
@@ -59,7 +65,8 @@ coloured circles, their names above them. The side panel carries:
   `autosave/` next to the start dir (`--autosave DIR` to choose it), keeping
   the newest 7; `serve --resume DIR` continues from the newest one, so a
   village left running survives a restart;
-- an event feed of the latest decisions ("Mira: gather berries (hungry)").
+- an event feed of the latest decisions ("Mira: gather berries (hungry)");
+  up to 25 news lines stay in it when newer decisions arrive.
 
 Clicking a villager selects it: the panel then shows its name, its hunger,
 energy and health as bars, what it carries, its current action, today's
@@ -83,8 +90,8 @@ the selection. The map is drawn with PixiJS (`web/vendor/pixi.min.js`, MIT).
 
 ## The admin panel
 
-The page carries an **admin panel** beside the map — a side panel on a
-desktop, a tab on a phone. With a password set (`--admin-password-file FILE`
+The page carries an **admin panel**, opened with the **Admin** button: in the
+right column on a desktop, over the whole page on a phone. With a password set (`--admin-password-file FILE`
 or `OPENEMERGENCE_ADMIN_PASSWORD`) everyone with the address can watch, and
 only somebody who logs in can change anything: pause, speed, rain, save and
 every admin action answer `401` without the login session (an HttpOnly,
@@ -280,7 +287,7 @@ A new world starts with 20 villagers, one storehouse beside the field holding
   have a child (at most once every 3 game days per house). A child eats but
   never works and becomes an adult with a job after 4 game days; the
   population cap is 60.
-- **The page**: the **village panel** shows the storehouse stock
+- **The page**: the **village bar** shows the storehouse stock
   (`food 34 · wood 12 · stone 5 · fish 3`), the population with births and
   deaths so far, and the open sites with progress; the **villager list**
   shows one row per villager (name, job, current action, hunger/energy/

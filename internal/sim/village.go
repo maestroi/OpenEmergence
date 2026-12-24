@@ -589,10 +589,7 @@ func (w *World) birth(bi, i, j int) Event {
 		Tick: w.tick, Villager: name, Action: "birth", Source: "",
 		Reason: fmt.Sprintf("%s and %s have a child: %s", parents.Name, kids.Name, name),
 	}
-	w.feed = append(w.feed, ev)
-	if len(w.feed) > 50 {
-		w.feed = w.feed[len(w.feed)-50:]
-	}
+	w.pushFeed(ev)
 	return ev
 }
 

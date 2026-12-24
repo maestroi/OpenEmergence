@@ -7,6 +7,7 @@ package sim
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -795,9 +796,26 @@ func (w *World) sustainWork(i int) []Event {
 // same trim applyDecision gives recorded decisions).
 func (w *World) pushFeed(ev Event) {
 	w.feed = append(w.feed, ev)
-	if len(w.feed) > 50 {
-		w.feed = w.feed[len(w.feed)-50:]
+	if len(w.feed) <= 50 {
+		return
 	}
+	// Everyday lines go first: up to 25 news lines stay, however old.
+	drop, news := -1, 0
+	for i, e := range w.feed {
+		if isNews(e) {
+			news++
+		} else if drop < 0 {
+			drop = i
+		}
+	}
+	if drop < 0 || news > 25 {
+		drop = slices.IndexFunc(w.feed, isNews)
+	}
+	w.feed = slices.Delete(w.feed, drop, drop+1)
+}
+
+func isNews(e Event) bool {
+	return e.Action == "birth" || e.Action == "couple" || e.Action == "died" || strings.HasSuffix(e.Reason, " finished")
 }
 
 // applyDecision carries one decided action out: the engine checks it

@@ -43,7 +43,7 @@ var defaultRuleTable = []Rule{
 	{Name: "bed_energy_per_tick", Unit: "energy per tick", Default: BedEnergyPerTick, Min: 1, Max: 10},
 	{Name: "outside_energy_per_tick", Unit: "energy per tick", Default: OutsideEnergyPerTick, Min: 1, Max: 10},
 	{Name: "house_beds", Unit: "beds", Default: HouseBeds, Min: 1, Max: 8},
-	{Name: "catch_fish", Unit: "fish per catch", Default: 1, Min: 1, Max: 10},
+	{Name: "catch_fish", Unit: "fish per catch", Default: 1, Min: 0, Max: 10},
 	{Name: "harvest_food", Unit: "food per ripe tile", Default: HarvestFood, Min: 1, Max: 10},
 	// Shifts (shift.go): 1 lets villagers choose a job for the day and carry
 	// it out by themselves. The rules after it only count while it is 1.

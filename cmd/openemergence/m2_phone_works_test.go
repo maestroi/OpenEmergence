@@ -46,8 +46,8 @@ func TestM2PhoneCanvasIsWholeMap(t *testing.T) {
 	if sum.Canvas == nil {
 		t.Fatal("oe-mapshot reported no canvas size")
 	}
-	if sum.Canvas.W != 390 || sum.Canvas.H != 740 {
-		t.Errorf("phone canvas must be a 390x740 viewport below the toolbar, got %dx%d", sum.Canvas.W, sum.Canvas.H)
+	if sum.Canvas.W != 390 || sum.Canvas.H != 708 {
+		t.Errorf("phone canvas must be the 390x708 area below the toolbar and the village bar, got %dx%d", sum.Canvas.W, sum.Canvas.H)
 	}
 	if want := 390.0 / 1024.0; sum.StageScale != want {
 		t.Errorf("stage scale must be %v (1024-world-px map fills the 390 canvas), got %v", want, sum.StageScale)
@@ -59,8 +59,8 @@ func TestM2DesktopCanvasFitsMapArea(t *testing.T) {
 	if sum.Canvas == nil {
 		t.Fatal("oe-mapshot reported no canvas size")
 	}
-	if sum.Canvas.W != 1280 || sum.Canvas.H != 736 {
-		t.Errorf("desktop canvas must be the 1280x736 map area below the toolbar, got %dx%d", sum.Canvas.W, sum.Canvas.H)
+	if sum.Canvas.W != 947 || sum.Canvas.H != 512 {
+		t.Errorf("desktop canvas must be the 947x512 area left of the panel and above the chat, got %dx%d", sum.Canvas.W, sum.Canvas.H)
 	}
 	if sum.StageScale != 2.0 {
 		t.Errorf("stage scale must be %v, got %v", 2.0, sum.StageScale)
@@ -97,11 +97,12 @@ func TestSpectatorInspectorCamera(t *testing.T) {
 		zoom         float64
 		actions      []string
 	}{
-		{"wide", "1920", "1080", 1920, 1016, 2, nil},
-		{"inspector", "1366", "768", 1046, 704, 3, []string{"--click", "zoomIn", "--click", "inspect"}},
-		{"closed", "1366", "768", 1366, 704, 3, []string{"--click", "zoomIn", "--click", "inspect", "--click", "close"}},
-		{"fit", "1366", "768", 1046, 704, 704.0 / 1024, []string{"--click", "inspect", "--click", "fit"}},
-		{"drawer", "390", "844", 390, 394, 1, []string{"--tap", "84", "84"}},
+		{"wide", "1920", "1080", 1570, 774, 2, nil}, // the panel is open from the start
+		{"inspector", "1366", "768", 1016, 488, 3, []string{"--click", "zoomIn"}},
+		{"toggled", "1366", "768", 1366, 488, 3, []string{"--click", "zoomIn", "--click", "inspect"}},
+		{"closed", "1366", "768", 1366, 488, 3, []string{"--click", "zoomIn", "--click", "close"}},
+		{"fit", "1366", "768", 1016, 488, 488.0 / 1024, []string{"--click", "fit"}},
+		{"drawer", "390", "844", 390, 362, 1, []string{"--tap", "84", "84"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			args := append([]string{"--width", tc.w, "--height", tc.h}, tc.actions...)

@@ -18,7 +18,7 @@ func TestFixPhoneMapFitsPageWidth(t *testing.T) {
 	if sum.Canvas == nil {
 		t.Fatal("oe-mapshot reported no canvas size")
 	}
-	if sum.Canvas.W != 390 || sum.Canvas.H != 740 {
+	if sum.Canvas.W != 390 || sum.Canvas.H != 708 {
 		t.Errorf("phone canvas must fit the page width (390 CSS px), not innerWidth (600), got %dx%d", sum.Canvas.W, sum.Canvas.H)
 	}
 	if want := 390.0 / 1024.0; sum.StageScale != want {
