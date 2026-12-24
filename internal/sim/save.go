@@ -155,6 +155,7 @@ type SaveVillager struct {
 	IsChild    bool           `json:"isChild,omitempty"`  // goal-4 M1d: a child (GOAL "Families and births")
 	BornTick   int            `json:"bornTick,omitempty"` // goal-4 M1d: the tick the child was born
 	Recent     []SaveDecision `json:"recent"`
+	Shift      *ShiftState    `json:"shift,omitempty"` // the chosen job and family (shift.go)
 }
 
 // SaveBuilding is one village building in the save document (GOAL
@@ -251,6 +252,10 @@ func (w *World) Snapshot() SaveDoc {
 			Path:         append([][2]int(nil), v.path...),
 			GatherIntent: v.gatherIntent,
 			PlanIdx:      -1,
+		}
+		if v.shift != (ShiftState{}) {
+			shift := v.shift
+			sv.Shift = &shift
 		}
 		if v.Home >= 0 { // goal-4 M1c: the bed's building index
 			home := v.Home
@@ -434,6 +439,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		}
 		if sv.Home != nil {
 			v.Home = *sv.Home
+		}
+		if sv.Shift != nil {
+			v.shift = *sv.Shift
 		}
 		if sv.PlanGoal != "" || len(sv.PlanSteps) > 0 {
 			v.plan = &Plan{Goal: sv.PlanGoal, Steps: sv.PlanSteps, Source: sv.PlanSource}

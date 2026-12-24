@@ -1,0 +1,240 @@
+package llm
+
+// Choices (sim/shift.go): what a villager does today and this evening. The
+// built-in brain weighs what the village lacks; the model gets a short prompt
+// and must answer with one of the options.
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync/atomic"
+
+	"openemergence/internal/sim"
+)
+
+// ChoiceMaxTokens is enough for {"do": …, "why": …}.
+const ChoiceMaxTokens = 80
+
+// Food reserves in tenths of a day.
+const (
+	reserveEmpty = 3 // work on tonight
+	reserveShort = 8 // building waits
+)
+
+// Choose picks the job where the most hands are missing, with a small bent of
+// the villager's own; the evening is for company unless the store is empty.
+func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
+	if v.Slot == "evening" {
+		if v.Reserve < reserveEmpty {
+			return sim.Choice{Do: "work on", Why: "the store is nearly empty", Source: "stub"}, nil
+		}
+		return sim.Choice{Do: "company", Why: "the day's work is done", Source: "stub"}, nil
+	}
+	want, left := map[string]int{}, v.Adults
+	put := func(job string, n int) {
+		n = min(n, left)
+		want[job] += n
+		left -= n
+	}
+	build := v.Site != "" || v.Lacks != ""
+	put("farmer", max(1, (v.Tiles+15)/16))
+	if v.Reserve < reserveShort {
+		put("forager", min(8, v.Berries/8+1))
+	} else {
+		put("forager", min(4, v.Berries/8+1))
+	}
+	if build {
+		put("builder", 2+v.Adults/12)
+	}
+	if v.Reserve < 15 {
+		put("fisher", left/2)
+	}
+	if v.Wood < 20 && build {
+		put("woodcutter", 1+left/4)
+	}
+	if v.Stone < 10 && build {
+		put("quarrier", 1+left/4)
+	}
+	put("forager", left/2)
+	put("fisher", left)
+	best, most := "", 0
+	for _, job := range sim.ShiftJobs {
+		if job == v.Failed {
+			continue
+		}
+		score := -50
+		if want[job] > 0 {
+			score = 10 * (want[job] - v.Jobs[job])
+		}
+		score += int(nameHash(v.Name+job) % 8)
+		if best == "" || score > most {
+			best, most = job, score
+		}
+	}
+	return sim.Choice{Do: best, Why: "the village needs it", Source: "stub"}, nil
+}
+
+const choiceSystem = `You are one villager in a small village. You choose what to do with your day; your body eats, sleeps and carries by itself.
+Jobs: farmer (grows crops, best food while there are field tiles), forager (berries, fast food), fisher (fish, slow but never runs out), woodcutter (wood), quarrier (stone), builder (raises farm plots, storehouses and houses; fetches what the site needs).
+A village needs food first, then homes. When a job has enough hands, another job helps more. Follow your own nature too.
+Reply with JSON only: {"do": one of the options, "why": "under 10 words, in your own voice"}`
+
+// Choose asks the model. An answer that is late, broken or not on offer
+// becomes the built-in choice, marked and counted as a failure.
+func (c *HTTPClient) Choose(v sim.ChoiceView) (sim.Choice, error) {
+	tokens := ChoiceMaxTokens
+	if c.MaxTokens > 0 || c.Think {
+		tokens = c.decisionMaxTokens()
+	}
+	var reply struct {
+		Do  string `json:"do"`
+		Why string `json:"why"`
+	}
+	content, err := c.chat(choiceSystem, choicePrompt(v), tokens, true)
+	if err == nil {
+		if json.Unmarshal([]byte(content), &reply) != nil {
+			err = errors.New("invalid JSON reply")
+		} else if !slices.Contains(v.Options, reply.Do) {
+			err = fmt.Errorf("%q is not an option", reply.Do)
+		}
+	}
+	if err == nil {
+		return sim.Choice{Do: reply.Do, Why: reply.Why, Source: "model"}, nil
+	}
+	fb, _ := (&Stub{}).Choose(v)
+	fb.Source = "fallback"
+	if errors.Is(err, ErrNoFreeSlot) {
+		fb.Why = "no free slot, fallback: " + fb.Why
+	} else {
+		atomic.AddInt64(&c.failed, 1)
+		fb.Why = "model failed (" + err.Error() + "), fallback: " + fb.Why
+	}
+	return fb, nil
+}
+
+// days writes tenths of a day as days.
+func days(tenths int) string { return fmt.Sprintf("%d.%d", tenths/10, tenths%10) }
+
+// choicePrompt tells a villager how it and the village are doing and what it
+// can choose. The wording was measured with Qwen 3.5 9B
+// (docs/GOAL-6-SIMULATION-REVIEW.md, 4.4): small models follow "hands
+// missing" and "can wait", so those have to be true.
+func choicePrompt(v sim.ChoiceView) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "You are %s: %s.", v.Name, v.Personality)
+	if v.Last != "" {
+		fmt.Fprintf(&b, " Last you worked as %s.", v.Last)
+	}
+	if !v.Home {
+		b.WriteString(" You sleep outside.")
+	}
+	fmt.Fprintf(&b, " Hunger %d, energy %d, health %d (of 100).\n", v.Hunger, v.Energy, v.Health)
+	state := "plenty"
+	switch {
+	case v.Reserve < 5:
+		state = "almost none, danger"
+	case v.Reserve < 12:
+		state = "low"
+	case v.Reserve < 25:
+		state = "enough for now"
+	}
+	fmt.Fprintf(&b, "Village: %d people, food for %s days (%s), wood %d, stone %d, store %d%% full. %d adults without a bed.\n",
+		v.Pop, days(v.Reserve), state, v.Wood, v.Stone, 100*(v.Cap-v.Free)/max(1, v.Cap), v.Outside)
+	fmt.Fprintf(&b, "Field: %d tiles, %d ripe, %d bare. Berries on bushes: %d.\n", v.Tiles, v.Ripe, v.Bare, v.Berries)
+	if v.Site != "" {
+		fmt.Fprintf(&b, "Being built: %s, still needs %d wood, %d stone and builders.\n", v.Site, v.SiteWood, v.SiteStone)
+	} else if v.Lacks != "" {
+		fmt.Fprintf(&b, "Nothing is being built. The village lacks a %s.\n", v.Lacks)
+	}
+	if v.Slot == "evening" {
+		var others []string
+		for _, job := range sim.ShiftJobs {
+			others = append(others, fmt.Sprintf("%s %d", job, v.Jobs[job]))
+		}
+		fmt.Fprintf(&b, "Others today: %s.\n", strings.Join(others, ", "))
+	} else {
+		jobLines(&b, v)
+	}
+	if len(v.Friends) > 0 {
+		fmt.Fprintf(&b, "Friends: %s.\n", strings.Join(v.Friends[:min(3, len(v.Friends))], ", "))
+	}
+	switch v.Slot {
+	case "evening":
+		eveningLines(&b, v)
+	case "again":
+		fmt.Fprintf(&b, "There is nothing left to do as %s now. What instead?", v.Failed)
+	default:
+		b.WriteString("It is morning. What will you work as today?")
+	}
+	fmt.Fprintf(&b, " Options: %s.", strings.Join(v.Options, ", "))
+	return b.String()
+}
+
+// jobLines lists the jobs with how many hands each can use and has.
+func jobLines(b *strings.Builder, v sim.ChoiceView) {
+	short := v.Reserve < reserveShort
+	hands := map[string]int{"farmer": (v.Ripe + v.Bare + 9) / 10, "forager": v.Berries / 10}
+	if v.Site != "" || v.Lacks != "" {
+		hands["builder"] = 3
+		if v.Wood < 20 {
+			hands["woodcutter"] = 2
+		}
+		if v.Stone < 10 {
+			hands["quarrier"] = 1
+		}
+	}
+	b.WriteString("Work today, and who already does it:\n")
+	for _, j := range []struct{ job, note string }{
+		{"farmer", "best food per walk while tiles are ripe or bare"},
+		{"forager", "quick food, but bushes refill slowly"},
+		{"fisher", "steady food, the lake never runs out"},
+		{"woodcutter", "wood for building"},
+		{"quarrier", "stone for building"},
+		{"builder", "farm plots for more food, storehouses, homes"},
+	} {
+		n, at := hands[j.job], v.Jobs[j.job]
+		food := j.job == "farmer" || j.job == "forager" || j.job == "fisher"
+		var say string
+		switch {
+		case !food && short:
+			say = fmt.Sprintf("can wait until there is food for a day, %d at it", at)
+		case j.job == "fisher" && short:
+			say = fmt.Sprintf("hands missing, room for all, %d at it", at)
+		case j.job == "fisher":
+			say = fmt.Sprintf("room for all, %d at it", at)
+		case n == 0:
+			say = fmt.Sprintf("no work now, %d at it", at)
+		case at >= n:
+			say = fmt.Sprintf("work for %d, %d at it, enough hands", n, at)
+		default:
+			say = fmt.Sprintf("work for %d, %d at it, hands missing", n, at)
+		}
+		fmt.Fprintf(b, "- %s: %s. %s\n", j.job, say, j.note)
+	}
+}
+
+// eveningLines says what company, rest and more work lead to. Told only their
+// names, a small model works through every evening and nobody has a family.
+func eveningLines(b *strings.Builder, v sim.ChoiceView) {
+	b.WriteString("It is evening. The working day is over; what do you do until bedtime?\n")
+	b.WriteString("- company: sit and talk with others. Talking turns people into friends. Two close friends become a couple, get a home together and can have children. ")
+	switch {
+	case v.Partner != "" && v.Children > 0:
+		fmt.Fprintf(b, "Your partner is %s and you have %d young children.\n", v.Partner, v.Children)
+	case v.Partner != "":
+		fmt.Fprintf(b, "Your partner is %s; no young children now.\n", v.Partner)
+	case v.Closest != "":
+		fmt.Fprintf(b, "You have no partner. Closest to you is %s, %d of the %d it takes.\n", v.Closest, v.ClosestAt, sim.BirthScoreMin)
+	default:
+		b.WriteString("You have no partner and no close friend yet.\n")
+	}
+	b.WriteString("- rest: be alone and recover.\n")
+	if v.Reserve < reserveEmpty {
+		b.WriteString("- work on: keep working. The store is nearly empty, so more food tonight would help.\n")
+	} else {
+		fmt.Fprintf(b, "- work on: keep working. Nobody needs it tonight: there is food for %s days, and work goes on in the morning.\n", days(v.Reserve))
+	}
+}

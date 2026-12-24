@@ -297,6 +297,7 @@ type Villager struct {
 	planIdx      int              // M1a: index of the step being run, -1 when no plan
 	modelFirst   bool             // M4b: a model brain's plan is unusable or finished — the model, not routine, gets the next ask
 	gatherIntent bool             // M5: this villager is walking to fulfill a model gather with no usable target — the gather completes on arrival
+	shift        ShiftState       // shift.go: the chosen job and family, used while the rule `shifts` is 1
 }
 
 // Bush is one berry bush on the map (GOAL.md L25).
@@ -916,6 +917,11 @@ func (w *World) StateHash() uint64 {
 	for _, v := range w.villagers {
 		putInt(h, int64(len(v.Job)))
 		h.Write([]byte(v.Job))
+	}
+	if w.shiftsOn() {
+		for _, v := range w.villagers {
+			fmt.Fprintf(h, "%+v", v.shift)
+		}
 	}
 	// GOAL.md L52: the state hash covers memories and relationship scores.
 	for _, v := range w.villagers {

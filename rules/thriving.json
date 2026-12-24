@@ -1,0 +1,8 @@
+{
+  "rules": [
+    {"name": "shifts", "value": 1},
+    {"name": "storehouse_cap", "value": 300},
+    {"name": "eat_relief", "value": 50},
+    {"name": "harvest_food", "value": 3}
+  ]
+}

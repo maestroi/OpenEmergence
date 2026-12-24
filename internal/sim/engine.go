@@ -206,6 +206,9 @@ func (w *World) Tick() []Event {
 			tile.Growth = CropRipeTicks
 		}
 	}
+	if w.shiftsOn() { // shift.go: a job for the day instead of an ask per step
+		return w.endTick(w.shiftTick(events), n0)
+	}
 	tod := w.tick % DayTicks
 	night := tod >= 132 || tod < 36      // 22:00 until 06:00 (GOAL "Routine")
 	spawnEvent := w.tick == 1            // the world just spawned: 00:00, night
@@ -499,6 +502,12 @@ func (w *World) Tick() []Event {
 			events = append(events, w.askMany(i, &asks, true)...)
 		}
 	}
+	return w.endTick(events, n0)
+}
+
+// endTick closes a tick: the day's row and the day's turn at midnight, then the
+// hash of the state and of the decisions recorded since n0.
+func (w *World) endTick(events []Event, n0 int) []Event {
 	if w.tick%DayTicks == 0 { // the day just ended: freeze its metrics row
 		w.dayStats = append(w.dayStats, w.daySnapshot(w.tick/DayTicks-1))
 		w.dayActions = make(map[string]int)
@@ -515,8 +524,12 @@ func (w *World) Tick() []Event {
 				w.metToday[i][j] = false
 			}
 		}
-		w.birthDay = 0                                 // goal-4 M1d: the day's birth count starts fresh
-		events = append(events, w.dayTurnVillage()...) // goal-4 M1d: children grow, qualifying houses birth
+		w.birthDay = 0 // goal-4 M1d: the day's birth count starts fresh
+		if w.shiftsOn() {
+			events = append(events, w.households()...)
+		} else {
+			events = append(events, w.dayTurnVillage()...) // goal-4 M1d: children grow, qualifying houses birth
+		}
 	}
 	// M6: the per-tick state hash goes into the save, so a replay can report
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
@@ -1013,7 +1026,7 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "idle" // not ripe, not on the field, or hands full
 			return false
 		}
-		add := HarvestFood
+		add := w.Rule("harvest_food")
 		if v.carryTotal()+add > w.Rule("carry_cap") {
 			add = w.Rule("carry_cap") - v.carryTotal()
 		}

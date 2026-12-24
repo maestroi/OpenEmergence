@@ -1,0 +1,745 @@
+package sim
+
+// Shifts (rule `shifts`, docs/GOAL-6-PROPOSAL.md). A villager chooses a job
+// each morning and how to spend the evening; the engine carries the choice out
+// tick by tick, sees to the body first and goes back to the job afterwards.
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+)
+
+// ShiftJobs are the jobs a villager can choose for the day.
+var ShiftJobs = []string{"farmer", "forager", "fisher", "woodcutter", "quarrier", "builder"}
+
+// EveningChoices are what a villager can choose for the evening.
+var EveningChoices = []string{"company", "rest", "work on"}
+
+// Choice is what a Chooser answers: one of the view's options and why.
+type Choice struct{ Do, Why, Source string }
+
+// ChoiceView is what a villager knows when it chooses.
+type ChoiceView struct {
+	Name, Personality      string
+	Slot                   string // "morning", "evening", or "again" when the work ran out
+	Options                []string
+	Tick                   int
+	Hunger, Energy, Health int
+	Home                   bool
+	Last                   string // the job it did last
+	Failed                 string // the job that ran out of work
+	Pop, Adults, Outside   int    // Outside: adults without a bed
+	Food, Wood, Stone      int    // the store; Food counts fish too
+	Free, Cap              int
+	Reserve                int // food in store, in tenths of a day for everyone
+	Tiles, Ripe, Bare      int // the field
+	Berries                int
+	Site                   string // the open building site, "" when none
+	SiteWood, SiteStone    int
+	Lacks                  string         // the building the village lacks most, "" when none or a site is open
+	Jobs                   map[string]int // what the other adults do now
+	Friends                []string       // warmest first
+	Partner                string
+	Children               int    // living and not grown up
+	Closest                string // the warmest person it could become a couple with
+	ClosestAt              int    // of BirthScoreMin
+}
+
+// Chooser is a Brain that answers choices. ErrChoicePending says that the
+// answer comes later, through ChoiceArrivals.
+type Chooser interface {
+	Choose(v ChoiceView) (Choice, error)
+}
+
+// ErrChoicePending reports a choice whose answer is still on its way.
+var ErrChoicePending = errors.New("choice pending")
+
+// ChoiceArrival is an answer that landed in the background.
+type ChoiceArrival struct {
+	Name   string
+	Choice Choice
+}
+
+// ShiftState is a villager's part in the shifts; the save and the state hash
+// carry it. People are stored as ID+1, so that 0 means nobody.
+type ShiftState struct {
+	Do       string `json:"do,omitempty"`     // the job, or the evening's company or rest
+	Why      string `json:"why,omitempty"`    // the chooser's reason
+	Last     string `json:"last,omitempty"`   // the last job
+	Failed   string `json:"failed,omitempty"` // the job that ran out of work today
+	Slot     string `json:"slot,omitempty"`   // which choice is due or was made last
+	Need     bool   `json:"need,omitempty"`   // a choice is due
+	Goal     string `json:"goal,omitempty"`   // what the walk is for: "meal" or ""
+	TX       int    `json:"tx,omitempty"`     // where the walk ends
+	TY       int    `json:"ty,omitempty"`
+	AskedAt  int    `json:"askedAt,omitempty"`  // tick of the last "again"
+	LastTalk int    `json:"lastTalk,omitempty"` // tick of the last talk it began
+	Partner  int    `json:"partner,omitempty"`
+	Parents  [2]int `json:"parents,omitempty"`
+	LastKid  int    `json:"lastKid,omitempty"` // tick of the last birth
+}
+
+// Shift returns villager i's shift state.
+func (w *World) Shift(i int) ShiftState { return w.villagers[i].shift }
+
+func (w *World) shiftsOn() bool { return w.Rule("shifts") == 1 }
+
+// The body's needs, in points of 100.
+const (
+	eatAtDay     = 60
+	eatAtSupper  = 40 // 20:00 to 22:00: nobody goes to bed hungry
+	eatAtNight   = 85
+	wakeToEatAt  = 90
+	napUntil     = 70
+	againEvery   = 24 // ticks between two choices when the work runs out
+	companyEvery = 6  // ticks between two talks in company
+	homeEvery    = 12 // and at rest at home
+	materialLoad = 8  // wood or stone a woodcutter or quarrier brings at once
+)
+
+// shiftTick is what the rule `shifts` puts in place of the event asks: first
+// the choices that are due, then one step for everybody.
+func (w *World) shiftTick(events []Event) []Event {
+	tod, evening := w.tick%DayTicks, w.Rule("evening_at")
+	for i := range w.villagers {
+		v, s := &w.villagers[i], &w.villagers[i].shift
+		if v.Dead || v.IsChild {
+			continue
+		}
+		switch { // spread over 8 ticks, so that a model never gets 20 requests at once
+		case tod == 36+i%8, s.Do == "" && !s.Need && tod >= 44 && tod < evening:
+			if slices.Contains(ShiftJobs, s.Do) {
+				s.Last = s.Do
+			}
+			s.Do, s.Failed, s.Slot, s.Need = "", "", "morning", true
+		case tod == evening+i%8 && !v.Sleeping:
+			s.Slot, s.Need = "evening", true
+		}
+	}
+	events = append(events, w.choices()...)
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Dead {
+			continue
+		}
+		act, note := w.shiftStep(i)
+		if act == "" {
+			continue
+		}
+		w.dayActions[act]++
+		w.classCounts["routine"]++
+		if act == "eat" {
+			w.dayRoutines++ // work carries out a choice, a meal does not
+		}
+		if note != "" {
+			ev := Event{Tick: w.tick, Villager: v.Name, Action: act, Reason: note, Source: "routine"}
+			w.pushFeed(ev)
+			events = append(events, ev)
+		}
+	}
+	return events
+}
+
+// choices applies the answers that landed and asks whoever has a choice due. A
+// replay applies the recorded ones instead, at this same point of the tick.
+func (w *World) choices() []Event {
+	var events []Event
+	apply := func(name string, c Choice) {
+		if i := w.villagerByName(name); i >= 0 {
+			events = append(events, w.applyChoice(i, c)...)
+		}
+	}
+	if rb, ok := w.brain.(*replayBrain); ok {
+		for _, d := range rb.queue {
+			apply(d.Villager, Choice{Do: d.Action, Why: d.Reason, Source: d.Source})
+		}
+		return events
+	}
+	ch, ok := w.brain.(Chooser)
+	if !ok {
+		return nil
+	}
+	late, _ := w.brain.(interface {
+		ChoiceArrivals() []ChoiceArrival
+		Waiting(name string) bool
+	})
+	if late != nil {
+		for _, a := range late.ChoiceArrivals() {
+			apply(a.Name, a.Choice)
+		}
+	}
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Dead || v.Sleeping || !v.shift.Need || late != nil && late.Waiting(v.Name) {
+			continue
+		}
+		if c, err := ch.Choose(w.choiceView(i)); err == nil {
+			apply(v.Name, c)
+		}
+	}
+	return events
+}
+
+func slotOptions(slot string) []string {
+	if slot == "evening" {
+		return EveningChoices
+	}
+	return ShiftJobs
+}
+
+// applyChoice starts what villager i chose. An answer that is not on offer now
+// is dropped, like a morning's answer that lands in the evening; the choice
+// stays due and is asked again.
+func (w *World) applyChoice(i int, c Choice) []Event {
+	v, s := &w.villagers[i], &w.villagers[i].shift
+	if v.Dead || !s.Need || !slices.Contains(slotOptions(s.Slot), c.Do) {
+		return nil
+	}
+	s.Need, s.Failed = false, ""
+	if c.Do != "work on" {
+		if slices.Contains(ShiftJobs, s.Do) {
+			s.Last = s.Do
+		}
+		s.Do, s.Why = c.Do, c.Why
+		if s.Goal != "meal" {
+			v.path = nil
+		}
+	}
+	if slices.Contains(ShiftJobs, c.Do) {
+		v.Job = c.Do
+	}
+	w.askCounts["decision"]++
+	w.countSource(c.Source)
+	w.countClass(Decision{Source: c.Source}, "decision")
+	w.decisions = append(w.decisions, SaveDecision{Tick: w.tick, Villager: v.Name, Action: c.Do, Reason: c.Why, Source: c.Source})
+	v.recent = append(v.recent, RecentDecision{Tick: w.tick, Action: c.Do, Reason: c.Why})
+	if len(v.recent) > 10 {
+		v.recent = v.recent[len(v.recent)-10:]
+	}
+	ev := Event{Tick: w.tick, Villager: v.Name, Action: c.Do, Reason: c.Why, Source: c.Source}
+	w.pushFeed(ev)
+	return []Event{ev}
+}
+
+// shiftStep is one villager's tick: the body first, then the walk it is on,
+// then the job or the evening. It reports what was done and, for the few
+// things worth a line in the feed, a note.
+func (w *World) shiftStep(i int) (act, note string) {
+	v, s := &w.villagers[i], &w.villagers[i].shift
+	tod, night, relief := w.tick%DayTicks, w.IsNight(), w.Rule("eat_relief")
+	atStore := w.nextToStorehouse(v.Y*MapSize + v.X)
+	carried, stock := v.Carry+v.CarryFish, w.village.Food+w.village.Fish
+	if v.Sleeping {
+		starving := v.Hunger >= wakeToEatAt && carried+stock > 0 && v.Energy > 15
+		if !starving && (night || v.Energy < napUntil) {
+			return "", ""
+		}
+		v.Sleeping, v.Action = false, "idle"
+	}
+	eatAt := eatAtDay
+	if night {
+		eatAt = eatAtNight
+	} else if tod >= 120 {
+		eatAt = eatAtSupper
+	}
+	hungry := v.Hunger >= max(eatAt, relief) // below relief a bite is partly wasted
+	if hungry && (carried > 0 || atStore && stock > 0) {
+		for v.Hunger >= relief && w.bite(v, atStore) {
+			v.Hunger -= relief
+		}
+		v.Action = "eat"
+		if s.Goal == "meal" {
+			v.path, s.Goal = nil, ""
+		}
+		return "eat", ""
+	}
+	if hungry && s.Goal != "meal" {
+		if act, found := w.seekMeal(i, stock > 0); found {
+			return act, ""
+		}
+	}
+	if len(v.path) > 0 {
+		v.X, v.Y = v.path[0][0], v.path[0][1]
+		if v.path = v.path[1:]; len(v.path) == 0 {
+			s.Goal = ""
+		}
+		return "", ""
+	}
+	if night || v.Energy < w.Rule("energy_routine_at") {
+		if night && v.Energy >= 5 && v.Energy < 95 && w.goHome(i, 2) {
+			return "", ""
+		}
+		v.Sleeping, v.Action = true, "sleep"
+		return "sleep", ""
+	}
+	if v.IsChild { // plays near the store, where the food is
+		v.Action = "idle"
+		if x, y, ok := w.find(i, w.nextToStorehouse); ok && abs(x-v.X)+abs(y-v.Y) > 4 {
+			w.walkTo(i, x, y, "")
+		}
+		return "", ""
+	}
+	switch s.Do {
+	case "company":
+		return w.company(i), ""
+	case "rest":
+		if v.Home >= 0 {
+			if w.goHome(i, 3) {
+				return "", ""
+			}
+			if w.tick-s.LastTalk >= homeEvery {
+				if act := w.chat(i); act != "" {
+					return act, ""
+				}
+			}
+		}
+		v.Action = "idle"
+		return "", ""
+	}
+	act, note = w.work(i)
+	if act == "" && len(v.path) == 0 && s.Do != "" && !s.Need {
+		// The work ran out: ask for something else and pick berries meanwhile.
+		s.Failed = s.Do
+		if w.tick-s.AskedAt >= againEvery {
+			s.Need, s.Slot, s.AskedAt = true, "again", w.tick
+		}
+		if act = w.forage(i, 5, ""); act == "" && len(v.path) == 0 {
+			act = w.haul(i)
+		}
+	}
+	return act, note
+}
+
+// bite takes one piece of food from the hands, else from the store beside it.
+func (w *World) bite(v *Villager, atStore bool) bool {
+	from := []*int{&v.CarryFish, &v.Carry}
+	if atStore {
+		from = append(from, &w.village.Fish, &w.village.Food)
+	}
+	for _, n := range from {
+		if *n > 0 {
+			*n--
+			return true
+		}
+	}
+	return false
+}
+
+// seekMeal sends a hungry villager to the store when it holds food, else to
+// the nearest berries. It reports false when there is nothing to eat anywhere:
+// then working for food is the best it can do.
+func (w *World) seekMeal(i int, stored bool) (act string, found bool) {
+	if stored {
+		if x, y, ok := w.find(i, w.nextToStorehouse); ok && w.walkTo(i, x, y, "meal") {
+			return "", true
+		}
+	}
+	v := &w.villagers[i]
+	if v.carryTotal() >= w.Rule("carry_cap") {
+		return "", false
+	}
+	act = w.forage(i, 1, "meal")
+	return act, act != "" || v.shift.Goal == "meal"
+}
+
+// walkTo sets villager i on its way; goal is "meal" or "".
+func (w *World) walkTo(i, x, y int, goal string) bool {
+	v := &w.villagers[i]
+	p := w.pathTo(v.X, v.Y, x, y)
+	if len(p) == 0 {
+		return false
+	}
+	v.path, v.Action, v.Sleeping = p, "move_to", false
+	v.shift.Goal, v.shift.TX, v.shift.TY = goal, x, y
+	return true
+}
+
+// goHome walks villager i home when it has one more than near tiles away.
+func (w *World) goHome(i, near int) bool {
+	v := &w.villagers[i]
+	if v.Home < 0 {
+		return false
+	}
+	b := w.buildings[v.Home]
+	return abs(v.X-b.X)+abs(v.Y-b.Y) > near && w.walkTo(i, b.X+i%2, b.Y+i/2%2, "")
+}
+
+// claimed reports whether another living villager is walking to (x,y).
+func (w *World) claimed(i, x, y int) bool {
+	for j := range w.villagers {
+		v := &w.villagers[j]
+		if j != i && !v.Dead && len(v.path) > 0 && v.shift.TX == x && v.shift.TY == y {
+			return true
+		}
+	}
+	return false
+}
+
+// find returns the nearest reachable tile that fits, villager i's own first.
+func (w *World) find(i int, fits func(tile int) bool) (int, int, bool) {
+	v := &w.villagers[i]
+	if fits(v.Y*MapSize + v.X) {
+		return v.X, v.Y, true
+	}
+	return w.gatherTileMatching(v.X, v.Y, func(x, y int) bool { return fits(y*MapSize + x) })
+}
+
+// goWork walks villager i to the nearest tile that fits and nobody else walks to.
+func (w *World) goWork(i int, fits func(tile int) bool) bool {
+	x, y, ok := w.find(i, func(t int) bool { return fits(t) && !w.claimed(i, t%MapSize, t/MapSize) })
+	return ok && w.walkTo(i, x, y, "")
+}
+
+// company spends the evening with others: a couple at home on two evenings of
+// three, everybody else at the store.
+func (w *World) company(i int) string {
+	v, s := &w.villagers[i], &w.villagers[i].shift
+	if v.Home >= 0 && s.Partner > 0 && w.tick/DayTicks%3 > 0 {
+		if w.goHome(i, 3) {
+			return ""
+		}
+	} else if b := w.buildings[0]; b.Kind == "storehouse" && b.Done && abs(v.X-b.X)+abs(v.Y-b.Y) > 3 && w.walkTo(i, b.X+i%2, b.Y+i/2%2, "") {
+		return ""
+	}
+	if w.tick-s.LastTalk < companyEvery {
+		return ""
+	}
+	return w.chat(i)
+}
+
+// chat talks to someone awake within three tiles: a single first to whoever
+// could become a partner, then by score.
+func (w *World) chat(i int) string {
+	v := &w.villagers[i]
+	best, bj := 0, -1
+	for j := range w.villagers {
+		o := &w.villagers[j]
+		if j == i || o.Dead || o.IsChild || o.Sleeping || abs(o.X-v.X) > 3 || abs(o.Y-v.Y) > 3 {
+			continue
+		}
+		score := w.Relation(i, j)
+		if w.couldPair(i, j) {
+			score += 2 * RelationMax
+		}
+		if bj < 0 || score > best {
+			best, bj = score, j
+		}
+	}
+	if bj < 0 {
+		return ""
+	}
+	v.shift.LastTalk = w.tick
+	d := w.pairWarmth(v.Name, w.villagers[bj].Name)
+	w.adjustRelation(i, bj, d)
+	w.adjustRelation(bj, i, d)
+	v.Action = "talk"
+	return "talk"
+}
+
+// haul brings what villager i carries to the store: food first, wood and stone
+// up to their share of the room. Materials that do not fit are put down and
+// lost, or full hands would keep the villager from all other work.
+func (w *World) haul(i int) string {
+	v := &w.villagers[i]
+	free := w.villageFree()
+	if free == 0 {
+		v.CarryWood, v.CarryStone = 0, 0
+	}
+	if v.carryTotal() == 0 || free == 0 {
+		return ""
+	}
+	if !w.nextToStorehouse(v.Y*MapSize + v.X) {
+		if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+			w.walkTo(i, x, y, "")
+		}
+		return ""
+	}
+	put := func(from, to *int, most int) {
+		n := max(0, min(*from, free, most))
+		*from, *to, free = *from-n, *to+n, free-n
+	}
+	put(&v.Carry, &w.village.Food, free)
+	put(&v.CarryFish, &w.village.Fish, free)
+	share := w.villageCapacity() * w.Rule("material_share") / 100
+	put(&v.CarryWood, &w.village.Wood, share-w.village.Wood-w.village.Stone)
+	put(&v.CarryStone, &w.village.Stone, share-w.village.Wood-w.village.Stone)
+	v.CarryWood, v.CarryStone = 0, 0
+	v.Action = "deposit"
+	return "deposit"
+}
+
+// forage picks a berry here, else walks to a bush holding at least least
+// berries, else to a poorer one.
+func (w *World) forage(i, least int, goal string) string {
+	v := &w.villagers[i]
+	if bi := w.adjacentBush(i); bi >= 0 && v.carryTotal() < w.Rule("carry_cap") {
+		w.bushes[bi].Berries--
+		v.Carry++
+		v.Action = "gather"
+		return "gather"
+	}
+	for ; least > 0; least -= 2 {
+		if x, y, ok := w.find(i, func(t int) bool {
+			return w.bushBeside(t, least) && !w.claimed(i, t%MapSize, t/MapSize)
+		}); ok {
+			w.walkTo(i, x, y, goal)
+			return ""
+		}
+	}
+	return ""
+}
+
+// bushBeside reports whether a bush with at least n berries is next to tile t.
+func (w *World) bushBeside(t, n int) bool {
+	for _, d := range dirs {
+		x, y := t%MapSize+d[0], t/MapSize+d[1]
+		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+			continue
+		}
+		if bi, ok := w.bushAt[y*MapSize+x]; ok && w.bushes[bi].Berries >= n {
+			return true
+		}
+	}
+	return false
+}
+
+// do carries out one action where villager i stands.
+func (w *World) do(i int, action, target string) bool {
+	return w.execute(i, Decision{Action: action, Target: target})
+}
+
+// work is one tick of the job. "" means a walk began or there is nothing to
+// do; villagers who wait for their choice pick berries.
+func (w *World) work(i int) (act, note string) {
+	v := &w.villagers[i]
+	here, room := v.Y*MapSize+v.X, w.Rule("carry_cap")-v.carryTotal()
+	switch v.shift.Do {
+	case "farmer":
+		if w.do(i, "plant", "") { // before the haul, or the bare tile costs a second trip
+			return "plant", ""
+		}
+		if room < w.Rule("harvest_food") {
+			return w.haul(i), ""
+		}
+		if w.do(i, "harvest", "") {
+			return "harvest", ""
+		}
+		for _, ripe := range []bool{true, false} {
+			if x, y, ok := w.nearestFieldTileMatching(v.X, v.Y, func(f FieldTile) bool {
+				return (ripe && f.Ripe() || !ripe && !f.Planted) && !w.claimed(i, f.X, f.Y)
+			}); ok && w.walkTo(i, x, y, "") {
+				return "", ""
+			}
+		}
+		if v.Carry > 0 {
+			return w.haul(i), ""
+		}
+	case "fisher":
+		if room <= 0 {
+			return w.haul(i), ""
+		}
+		if w.nextToWater(here) && w.do(i, "fish", "") {
+			return "fish", ""
+		}
+		w.goWork(i, w.nextToWater)
+	case "woodcutter":
+		return w.cut(i, true, materialLoad), ""
+	case "quarrier":
+		return w.cut(i, false, materialLoad), ""
+	case "builder":
+		return w.buildWork(i, room)
+	default: // forager, or waiting for an answer
+		if room > 0 {
+			if act := w.forage(i, 5, ""); act != "" || len(v.path) > 0 {
+				return act, ""
+			}
+		}
+		return w.haul(i), ""
+	}
+	return "", ""
+}
+
+// cut chops wood or quarries stone and brings in every load.
+func (w *World) cut(i int, wood bool, load int) string {
+	v := &w.villagers[i]
+	act, have, beside := "quarry", v.CarryStone, w.adjacentRock
+	if wood {
+		act, have, beside = "chop", v.CarryWood, w.adjacentTree
+	}
+	if have >= load || w.Rule("carry_cap")-v.carryTotal() < 2 {
+		return w.haul(i)
+	}
+	if beside(v.Y*MapSize+v.X) >= 0 && w.do(i, act, "") {
+		return act
+	}
+	w.goWork(i, func(t int) bool { return beside(t) >= 0 })
+	return ""
+}
+
+// buildWork brings an open site what it needs and builds it. Without a site it
+// gathers for what the village lacks and proposes that.
+func (w *World) buildWork(i, room int) (act, note string) {
+	v := &w.villagers[i]
+	sites := w.openSites()
+	if len(sites) == 0 {
+		kind := w.lacks()
+		if kind == "" {
+			return "", ""
+		}
+		sp := buildingSpecs[kind]
+		if w.village.Wood >= sp.wood && w.village.Stone >= sp.stone {
+			if x, y := w.firstBuildTile(kind); x >= 0 && w.do(i, "propose", fmt.Sprintf("%s,%d,%d", kind, x, y)) {
+				return "propose", kind
+			}
+			return "", ""
+		}
+		wood := v.CarryWood+w.village.Wood >= sp.wood || v.CarryWood >= 6
+		stone := v.CarryStone+w.village.Stone >= sp.stone || v.CarryStone >= 4
+		if v.CarryWood+v.CarryStone > 0 && wood && stone || v.Carry+v.CarryFish > 4 {
+			return w.haul(i), ""
+		}
+		return w.cut(i, w.village.Wood+v.CarryWood < sp.wood, 6), ""
+	}
+	b := &w.buildings[sites[0]]
+	ready := b.WoodNeed+b.StoneNeed == 0
+	if ready || b.WoodNeed > 0 && v.CarryWood > 0 || b.StoneNeed > 0 && v.CarryStone > 0 {
+		beside := func(t int) bool { return w.siteAdjacentTo(t) == sites[0] }
+		if beside(v.Y*MapSize + v.X) {
+			if !ready && w.do(i, "deliver", "") {
+				return "deliver", ""
+			}
+			if w.finishKind = ""; ready && w.do(i, "build", "") {
+				if w.finishKind != "" {
+					note = w.finishKind + " finished"
+				}
+				return "build", note
+			}
+		}
+		if x, y, ok := w.find(i, beside); ok {
+			w.walkTo(i, x, y, "")
+		}
+		return "", ""
+	}
+	if b.WoodNeed > 0 && w.village.Wood > 0 || b.StoneNeed > 0 && w.village.Stone > 0 {
+		if v.Carry+v.CarryFish > 0 && room < 4 {
+			return w.haul(i), ""
+		}
+		if !w.nextToStorehouse(v.Y*MapSize + v.X) {
+			if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+				w.walkTo(i, x, y, "")
+			}
+			return "", ""
+		}
+		wood := min(room, b.WoodNeed, w.village.Wood)
+		stone := min(room-wood, b.StoneNeed, w.village.Stone)
+		w.village.Wood, v.CarryWood = w.village.Wood-wood, v.CarryWood+wood
+		w.village.Stone, v.CarryStone = w.village.Stone-stone, v.CarryStone+stone
+		v.Action = "take"
+		return "take", ""
+	}
+	return w.cut(i, b.WoodNeed > 0, 6), ""
+}
+
+// people counts the living, the adults among them and the adults without a bed.
+func (w *World) people() (all, adults, outside int) {
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Dead {
+			continue
+		}
+		all++
+		if !v.IsChild {
+			adults++
+			if v.Home < 0 {
+				outside++
+			}
+		}
+	}
+	return all, adults, outside
+}
+
+// lacks names the building the village needs most, "" when a site is open or
+// nothing is missing. It informs; a villager still has to propose it.
+func (w *World) lacks() string {
+	if len(w.openSites()) > 0 {
+		return ""
+	}
+	all, _, outside := w.people()
+	need := all * DayTicks / w.Rule("eat_relief") // food a day
+	supply := len(w.field)*w.Rule("harvest_food")*DayTicks/CropRipeTicks + len(w.bushes)*DayTicks/w.regrowEvery
+	stores := 0
+	for _, b := range w.buildings {
+		if b.Kind == "storehouse" {
+			stores++
+		}
+	}
+	switch {
+	case supply*10 < need*13:
+		return "farm_plot"
+	case w.villageCapacity() < 3*need && stores < 1+all/12:
+		return "storehouse"
+	case outside > 0 || w.homesShort():
+		return "house"
+	case supply*10 < need*16:
+		return "farm_plot"
+	}
+	return ""
+}
+
+// foodReserve is the food in store, in tenths of a day for all n people.
+func (w *World) foodReserve(n int) int {
+	if n == 0 {
+		return 0
+	}
+	return 10 * (w.village.Food + w.village.Fish) * w.Rule("eat_relief") / (n * DayTicks)
+}
+
+func (w *World) choiceView(i int) ChoiceView {
+	v, s := &w.villagers[i], &w.villagers[i].shift
+	c := ChoiceView{
+		Name: v.Name, Personality: v.Personality, Slot: s.Slot, Options: slotOptions(s.Slot), Tick: w.tick,
+		Hunger: v.Hunger, Energy: v.Energy, Health: v.Health, Home: v.Home >= 0, Last: s.Last, Failed: s.Failed,
+		Food: w.village.Food + w.village.Fish, Wood: w.village.Wood, Stone: w.village.Stone,
+		Free: w.villageFree(), Cap: w.villageCapacity(), Tiles: len(w.field), Lacks: w.lacks(), Jobs: map[string]int{},
+	}
+	c.Pop, c.Adults, c.Outside = w.people()
+	c.Reserve = w.foodReserve(c.Pop)
+	for j := range w.villagers {
+		if o := &w.villagers[j]; j != i && !o.Dead && !o.IsChild {
+			c.Jobs[o.shift.Do]++
+		}
+	}
+	for _, f := range w.field {
+		if f.Ripe() {
+			c.Ripe++
+		} else if !f.Planted {
+			c.Bare++
+		}
+	}
+	for _, b := range w.bushes {
+		c.Berries += b.Berries
+	}
+	if sites := w.openSites(); len(sites) > 0 {
+		b := w.buildings[sites[0]]
+		c.Site, c.SiteWood, c.SiteStone = b.Kind, b.WoodNeed, b.StoneNeed
+	}
+	friends := w.Friends(i)
+	slices.SortStableFunc(friends, func(a, b Relation) int { return b.Score - a.Score })
+	for _, r := range friends {
+		c.Friends = append(c.Friends, r.Name)
+	}
+	if s.Partner > 0 {
+		c.Partner = w.villagers[s.Partner-1].Name
+	}
+	for j := range w.villagers {
+		o := &w.villagers[j]
+		if !o.Dead && o.IsChild && slices.Contains(o.shift.Parents[:], i+1) {
+			c.Children++
+		}
+		if warm := min(w.Relation(i, j), w.Relation(j, i)); w.couldPair(i, j) && warm > c.ClosestAt {
+			c.Closest, c.ClosestAt = o.Name, warm
+		}
+	}
+	return c
+}
