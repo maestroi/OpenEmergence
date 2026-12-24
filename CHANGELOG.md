@@ -4,6 +4,12 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.5.4
+
+- **A new world keeps the server's rules**: when `serve` was started with
+  `--rules FILE`, a world started from the admin panel now begins with those
+  rules too. Before, it fell back to the standard ones.
+
 ## 0.5.3
 
 Villagers can work a whole day, found families and grow a village. Off until

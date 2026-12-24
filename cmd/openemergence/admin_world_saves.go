@@ -75,6 +75,12 @@ func registerWorldSaves(mux *http.ServeMux, box *worldBox, mu *sync.Mutex, saves
 		// The new world is built whole before the swap, so a refused rule
 		// leaves the running world untouched.
 		nw := sim.NewWorldScaled(seed, body.Villagers, scale)
+		if box.rulesPath != "" {
+			if err := applyRulesFile(box.rulesPath, nw); err != nil {
+				http.Error(rw, err.Error(), http.StatusInternalServerError)
+				return
+			}
+		}
 		for _, rl := range body.Rules {
 			if err := nw.AdminSetRule(rl.Name, rl.Value); err != nil {
 				http.Error(rw, err.Error(), http.StatusBadRequest) // names the rule and its bound
