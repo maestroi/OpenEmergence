@@ -425,15 +425,26 @@ func (w *World) Tick() []Event {
 			w.dayRoutines++
 			w.classCounts["routine"]++
 			events = append(events, ev)
+		} else if v.Hunger > HungerRoutineAt && v.Hunger <= HealthHungerAt && !v.Sleeping && v.carryTotal() == 0 && len(v.path) == 0 && v.plan == nil {
+			// M3a (GOAL "Stay alive"): hunger puts work down and sends the
+			// villager to whichever food source it can reach soonest — the
+			// routine layer's errand, below the need line (90) a decision
+			// owns. It leaves at the routine line, early enough to arrive.
+			events = append(events, w.survivalErrand(i)...)
 		}
-		if v.Sleeping && !night && v.Energy >= EnergyWakeAt {
+		if v.Sleeping && (v.Hunger > HealthHungerAt || (!night && v.Energy >= EnergyWakeAt)) {
 			// A daytime nap ends when energy has recovered (GOAL "When
 			// the model is asked": "or when a villager wakes after 06:00:
-			// a day plan"). A night's sleep holds until 06:00.
+			// a day plan"). A night's sleep holds until 06:00 — except a
+			// starving villager, who wakes at night too and goes to eat
+			// (GOAL M3a: "a starving one wakes up, also at night").
 			v.Sleeping = false
 			v.Action = "idle"
+			if v.Hunger > HealthHungerAt && len(v.path) == 0 {
+				events = append(events, w.survivalErrand(i)...)
+			}
 		}
-		if !v.Sleeping && len(v.path) == 0 && (night || v.Energy < w.Rule("energy_routine_at")) {
+		if !v.Sleeping && len(v.path) == 0 && v.Hunger <= HealthHungerAt && (night || v.Energy < w.Rule("energy_routine_at")) {
 			events = append(events, w.routineAction(i, Decision{Action: "sleep", Reason: "night or energy below 15"})...)
 		}
 		// M1e (GOAL counts work in ticks): a villager mid-way through multi-tick
