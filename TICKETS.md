@@ -49,3 +49,15 @@ User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.
   Expected: `replay` answers `replay ok` for every world saved by this version with `run --save`, whatever its rules and seed, for a day, four days and 30 days. GOAL.md promises that replay stays exact.
   
   Done when a check records and replays seeds 1-3 at 300, 1440 and 4320 ticks under: the default rules, `rules/thriving.json`, the standard rules of 0.5.4 (shifts 0), eat_relief 40 and carry_cap 5, and every one answers `replay ok`. A test that covers replay keeps the settings it had on main (eat_relief 50 in TestRulesFileReplays); changing the settings until it passes does not count.
+
+- [ ] T5 · goal change · normal · 2026-12-24 22:32
+  Goal 6 gets smaller, so 0.6.0 ships sooner. The next goals (layout, then villagers' own stats) change the balance again, so long proofs of today's balance are not worth their time.
+  
+  Dropped from this goal, with their milestones, checks and play tests:
+  1. Outcome 5 ("not tuned to those maps", seeds 11-20).
+  2. Outcome 6 ("the village keeps going": day 90, 180 and 365), all three steps. "Done means" no longer runs it before the release.
+  3. Outcome 7 ("it can still go wrong", `--resource-scale 0.5`) and the scarcity play test. The `--resource-scale` option itself keeps working. The day-by-day report still says for each death what the villager was doing, how far it was from food and how much food was in store; an ordinary test is enough for that.
+  
+  Everything else stays as it is: exact replay (T4), `sweep` (outcome 1), outcomes 2, 3 and 4 on seeds 1-10, outcome 8, the docs and the 0.6.0 release. The README says plainly that the default rules were measured on seeds 1-10 for 30 game days, and not longer or on other maps.
+  
+  Outcomes 2, 3 and 4 are all read from the same `sweep --seeds 1-10 --ticks 4320` table. When the default rules already meet them, one run of that table proves all three and nothing needs building for them.
