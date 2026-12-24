@@ -33,6 +33,12 @@ tests ride a scripted idle brain, the m1b_rules precedent).
 - M3a as landed: **16 survivors** — above the goal-4 T2 floor (≥15), below
   baseline; the wiki's [[State of M1]] ledger break-even is untouched and
   M4/M5 re-default the economy.
+- stock/deaths re-measured after QA (2026-12-24, our build, `--metrics`):
+  HEAD stock.food max 20, deaths days 5,14,15,18 (all starved); baseline
+  2b37340 stock.food max 27, deaths days 7,8,19; day.food max 97 in both.
+  An earlier note here claimed M3a alone "moves deaths later and stock
+  higher (60-74 vs 40-55)" — false, corrected in place; M3a alone does not
+  help seed-1 stock or death timing.
 - errand variants measured (the wiki's chaos note holds — no monotone knob):
   unclaimed bush convergence 13, reach 16 → 13, fish shore-tile-only 12,
   fish-last-resort 11, wake/sleep change alone 16.
@@ -51,8 +57,9 @@ tests ride a scripted idle brain, the m1b_rules precedent).
   source order, work-down, early leaving and the night wake are GOAL text;
   the implementation mirrors them (our build: the two tests + seed-1 run).
 - **theory:** G6M3's `starved-with-food-in-store = 0` needs this errand
-  plus the M4 economy re-default; M3a alone moves seed-1 deaths later and
-  stock higher (food 60-74 vs 40-55) but not to zero.
+  plus the M3b village order and the M4 economy re-default; M3a alone does
+  not move seed-1 stock or deaths (measured above: stock 20 vs 27, deaths
+  earlier and one more).
 - **ruled out** (our build, measured above): unclaimed bush targeting,
   reach 16, fish restricted to the shore tile, fish as strict last resort —
   all measure below the landed 16.
