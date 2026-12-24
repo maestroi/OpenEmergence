@@ -39,6 +39,15 @@
   for page behaviour; httptest/python fake OpenAI servers for model checks —
   never a real model, no human action. The old "no browser exists on this
   machine" claim is **ruled out** (PLAN Contracts pin both, 2026-12-19).
+- **verified (2026-12-24, our environment):** `checks/M2.sh` hardcodes
+  `/tmp/opencode/uitest/node_modules/playwright-core` with no offline
+  fallback (unlike G3M4/G3M6/G5M2b, which restore from the local npm cache),
+  so a /tmp prune killed the yardstick (`FAIL: playwright machinery
+  missing`) while the chromium cache survived; restore is
+  `npm install --prefix /tmp/opencode/uitest --offline --no-audit
+  --no-fund playwright-core` (tarball in `~/.npm/_cacache`, no network) →
+  `sh checks/M2.sh` PASS again. The script itself is not edited (loop guard:
+  do not edit/skip/loosen a passing check).
 - ci.yml (layout changed 2026-12-19 by the done-gate regression; the older
   "yardstick step per closed milestone" layout is **ruled out** — superseded)
   runs `./verify.sh` plus direct `go test ./internal/sim -run Terrain`
