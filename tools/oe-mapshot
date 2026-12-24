@@ -78,10 +78,12 @@ function makeEl(id) {
     width: 512, height: 512,
     getContext: () => makeCtx(),
     textContent: '', value: '', style: {}, hidden: id === 'panel',
-    get clientWidth() { return pageW - (pageW>=700 && !els.panel.hidden ? 320 : 0); },
+    // The page's sizes (web/index.html): toolbar 64 or 104, village bar 32,
+    // chat box 24vh and the right panel 26vw from 700 px on.
+    get clientWidth() { return pageW - (pageW>=700 && !els.panel.hidden ? Math.round(Math.min(350, Math.max(280, pageW*.26))) : 0); },
     get clientHeight() {
-      if (pageW>=700) return winH-64;
-      return winH-104-(els.panel.hidden ? 0 : Math.round(Math.min(winH*.41,360,(winH-104)/2)));
+      if (pageW>=700) return winH-96-Math.round(Math.min(210, Math.max(130, winH*.24)));
+      return winH-136-(els.panel.hidden ? 0 : Math.round(Math.min(winH*.41,360,(winH-136)/2)));
     },
     setAttribute(k,v) { this[k] = v; },
     replaceChildren(...children) { this.textContent = children.map(c => c.textContent).join('\n'); },

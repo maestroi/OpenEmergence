@@ -1,0 +1,222 @@
+package sim
+
+import (
+	"slices"
+	"testing"
+)
+
+// village is a shift world with n adults and h finished houses, everybody
+// strangers and without a bed, and food for a month.
+func village(t *testing.T, n, h int) *World {
+	t.Helper()
+	w := shiftWorld(t, n, 0, always("farmer"))
+	for i := 0; i < h; i++ {
+		w.buildings = append(w.buildings, Building{Kind: "house", X: 5 + 4*i, Y: 5, Done: true})
+	}
+	w.village.Food = 5000
+	return w
+}
+
+func like(w *World, i, j, a, b int) { w.relations[i][j], w.relations[j][i] = a, b }
+
+func marry(w *World, i, j int) {
+	w.villagers[i].shift.Partner, w.villagers[j].shift.Partner = j+1, i+1
+}
+
+func partners(w *World) []int {
+	var out []int
+	for i := range w.villagers {
+		out = append(out, w.villagers[i].shift.Partner-1)
+	}
+	return out
+}
+
+// Two adults who both score the other 50 become a couple, the warmest pair
+// first; never a child, a relative or somebody who is taken.
+func TestCouplesForm(t *testing.T) {
+	w := village(t, 8, 0)
+	like(w, 0, 1, 60, 55)
+	like(w, 1, 2, 90, 80) // 1 likes 2 better than 0
+	like(w, 0, 3, 90, 49) // one-sided
+	like(w, 4, 5, 99, 99) // parent and child
+	w.villagers[5].shift.Parents = [2]int{5, 1}
+	like(w, 5, 6, 99, 99) // the same father
+	w.villagers[6].shift.Parents = [2]int{8, 1}
+	like(w, 3, 7, 99, 99)
+	w.villagers[7].IsChild = true
+	w.households()
+	if got, want := partners(w), []int{-1, 2, 1, -1, -1, -1, -1, -1}; !slices.Equal(got, want) {
+		t.Errorf("partners %v, want %v", got, want)
+	}
+	// a widowed villager is free again
+	w.villagers[2].Dead = true
+	w.households()
+	if got := partners(w)[:2]; !slices.Equal(got, []int{1, 0}) {
+		t.Errorf("after a death: partners %v, want 0 and 1 together", got)
+	}
+}
+
+// Every pair has a fixed warmth from the seed: most grow warmer, a few never.
+func TestPairWarmth(t *testing.T) {
+	w, seen := NewWorld(1), map[int]int{}
+	for i, a := range names {
+		for _, b := range names[i+1:] {
+			d := w.pairWarmth(a, b)
+			if d != w.pairWarmth(b, a) {
+				t.Fatalf("%s and %s differ", a, b)
+			}
+			seen[d]++
+		}
+	}
+	if len(seen) != 4 || seen[-2] == 0 || seen[2] == 0 || seen[4] == 0 || seen[7] == 0 || seen[-2] > 60 {
+		t.Errorf("190 pairs have the warmths %v; want -2 (about 28), 2, 4 and 7", seen)
+	}
+	if NewWorld(2).pairWarmth("Mira", "Ana") == w.pairWarmth("Mira", "Ana") && NewWorld(2).pairWarmth("Tomas", "Bea") == w.pairWarmth("Tomas", "Bea") && NewWorld(2).pairWarmth("Oskar", "Nila") == w.pairWarmth("Oskar", "Nila") {
+		t.Error("another seed gives the same warmths")
+	}
+}
+
+// Singles meet at the store and talk first to somebody they could live with;
+// couples are at home on two evenings of three.
+func TestCourtship(t *testing.T) {
+	w := village(t, 4, 1)
+	for i := range w.villagers {
+		w.villagers[i].shift.Do = "company"
+	}
+	like(w, 0, 1, 80, 80) // best friend, but taken
+	marry(w, 1, 2)
+	like(w, 0, 3, 5, 5) // single
+	w.tick = 110
+	if w.chat(0); w.Relation(0, 3) == 5 {
+		t.Error("a single talked to a taken friend instead of another single")
+	}
+	atHome := 0
+	for day := 0; day < 3; day++ {
+		v := &w.villagers[1]
+		v.Home, v.path, w.tick = 1, nil, day*DayTicks+110
+		v.X, v.Y = w.buildings[0].X-1, w.buildings[0].Y
+		w.company(1)
+		if len(v.path) > 0 {
+			atHome++
+		}
+	}
+	if atHome != 2 {
+		t.Errorf("a couple walks home on %d evenings of 3, want 2", atHome)
+	}
+}
+
+// A couple gets a house without another couple, children live with their
+// parents, lodgers go elsewhere and a dead villager's bed is free.
+func TestHomesByHousehold(t *testing.T) {
+	w := village(t, 9, 3)
+	marry(w, 0, 1)
+	marry(w, 2, 3)
+	w.villagers[4].IsChild, w.villagers[4].bornTick = true, 1
+	w.villagers[4].shift.Parents = [2]int{1, 2}
+	for i := 0; i < 5; i++ {
+		w.villagers[i].Home = 1 // both couples and the child in one house
+	}
+	w.villagers[8].Dead, w.villagers[8].Home = true, 1
+	w.households()
+	h := func(i int) int { return w.villagers[i].Home }
+	if h(0) != h(1) || h(2) != h(3) || h(0) == h(2) || h(0) < 0 || h(2) < 0 {
+		t.Errorf("couples live in %d+%d and %d+%d, want a house each", h(0), h(1), h(2), h(3))
+	}
+	if h(4) != h(0) {
+		t.Errorf("the child lives in %d, its parents in %d", h(4), h(0))
+	}
+	if h(8) != -1 {
+		t.Error("a dead villager keeps its bed")
+	}
+	for i := 5; i < 8; i++ {
+		if h(i) < 0 || w.couplesIn(h(i)) > 0 && w.livesIn(3) < 3 {
+			t.Errorf("lodger %d lives in %d while house 3 is empty", i, h(i))
+		}
+	}
+}
+
+func TestHousingNeed(t *testing.T) {
+	w := village(t, 2, 1)
+	w.rules.Set("harvest_food", 10) // food is no reason to build now
+	w.villagers[0].Home, w.villagers[1].Home = 1, 1
+	if got := w.lacks(); got != "" {
+		t.Errorf("two people in one house: the village lacks %q", got)
+	}
+	w = village(t, 5, 1)
+	w.rules.Set("harvest_food", 10)
+	marry(w, 0, 1)
+	marry(w, 2, 3)
+	for i := range w.villagers {
+		w.villagers[i].Home = 1
+	}
+	if got := w.lacks(); got != "house" {
+		t.Errorf("two couples in one house: the village lacks %q, want a house", got)
+	}
+}
+
+// A birth needs a couple with room at home, food for birth_reserve and
+// birth_gap_days since their last child.
+func TestBirthsByCouple(t *testing.T) {
+	couple := func() *World {
+		w := village(t, 2, 1)
+		marry(w, 0, 1)
+		w.villagers[0].Home, w.villagers[1].Home = 1, 1
+		w.tick = 20 * DayTicks
+		return w
+	}
+	for name, c := range map[string]struct {
+		change func(w *World)
+		births int
+	}{
+		"room, food, no child yet": {func(w *World) {}, 1},
+		"no couple":                {func(w *World) { w.villagers[0].shift.Partner, w.villagers[1].shift.Partner = 0, 0 }, 0},
+		"no home":                  {func(w *World) { w.buildings = w.buildings[:1]; w.villagers[0].Home, w.villagers[1].Home = -1, -1 }, 0},
+		"food for 1.9 days":        {func(w *World) { w.village = Village{Food: 11} }, 0},
+		"food for 2 days":          {func(w *World) { w.village = Village{Food: 6, Fish: 6} }, 1},
+		"a child 9 days ago":       {func(w *World) { w.villagers[1].shift.LastKid = 11 * DayTicks }, 0},
+		"a child 10 days ago":      {func(w *World) { w.villagers[1].shift.LastKid = 10 * DayTicks }, 1},
+		"the old limit of people":  {func(w *World) { w.crowd(PopulationCap) }, 0},
+	} {
+		w := couple()
+		c.change(w)
+		w.households()
+		if w.Births() != c.births {
+			t.Errorf("%s: %d births, want %d", name, w.Births(), c.births)
+		}
+	}
+	w := couple()
+	w.households()
+	kid := w.villagers[2]
+	if !kid.IsChild || kid.Home != 1 || kid.shift.Parents != [2]int{1, 2} {
+		t.Errorf("the child: %+v", kid)
+	}
+	for d := 1; d <= 12; d++ {
+		if w.villagers[2].IsChild != true {
+			t.Fatalf("grown up after %d days, want 12", d-1)
+		}
+		w.tick += DayTicks
+		w.households()
+	}
+	if w.villagers[2].IsChild {
+		t.Error("still a child after 12 days")
+	}
+}
+
+// crowd fills the village with strangers up to n people.
+func (w *World) crowd(n int) {
+	for len(w.villagers) < n {
+		w.AdminAddVillager()
+	}
+}
+
+func TestFamily(t *testing.T) {
+	w := village(t, 4, 0)
+	marry(w, 0, 1)
+	w.villagers[2].shift.Parents = [2]int{1, 2}
+	if got := w.Family(0); !slices.Equal(got, []string{"Tomas (partner)", "Ana (child)"}) {
+		t.Errorf("family of Mira: %v", got)
+	}
+	if got := w.Family(2); !slices.Equal(got, []string{"Mira (parent)", "Tomas (parent)"}) {
+		t.Errorf("family of Ana: %v", got)
+	}
+}

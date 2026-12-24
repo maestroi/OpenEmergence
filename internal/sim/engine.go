@@ -7,6 +7,7 @@ package sim
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -205,6 +206,9 @@ func (w *World) Tick() []Event {
 		if tile.Growth > CropRipeTicks {
 			tile.Growth = CropRipeTicks
 		}
+	}
+	if w.shiftsOn() { // shift.go: a job for the day instead of an ask per step
+		return w.endTick(w.shiftTick(events), n0)
 	}
 	tod := w.tick % DayTicks
 	night := tod >= 132 || tod < 36      // 22:00 until 06:00 (GOAL "Routine")
@@ -499,6 +503,12 @@ func (w *World) Tick() []Event {
 			events = append(events, w.askMany(i, &asks, true)...)
 		}
 	}
+	return w.endTick(events, n0)
+}
+
+// endTick closes a tick: the day's row and the day's turn at midnight, then the
+// hash of the state and of the decisions recorded since n0.
+func (w *World) endTick(events []Event, n0 int) []Event {
 	if w.tick%DayTicks == 0 { // the day just ended: freeze its metrics row
 		w.dayStats = append(w.dayStats, w.daySnapshot(w.tick/DayTicks-1))
 		w.dayActions = make(map[string]int)
@@ -515,8 +525,12 @@ func (w *World) Tick() []Event {
 				w.metToday[i][j] = false
 			}
 		}
-		w.birthDay = 0                                 // goal-4 M1d: the day's birth count starts fresh
-		events = append(events, w.dayTurnVillage()...) // goal-4 M1d: children grow, qualifying houses birth
+		w.birthDay = 0 // goal-4 M1d: the day's birth count starts fresh
+		if w.shiftsOn() {
+			events = append(events, w.households()...)
+		} else {
+			events = append(events, w.dayTurnVillage()...) // goal-4 M1d: children grow, qualifying houses birth
+		}
 	}
 	// M6: the per-tick state hash goes into the save, so a replay can report
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
@@ -782,9 +796,26 @@ func (w *World) sustainWork(i int) []Event {
 // same trim applyDecision gives recorded decisions).
 func (w *World) pushFeed(ev Event) {
 	w.feed = append(w.feed, ev)
-	if len(w.feed) > 50 {
-		w.feed = w.feed[len(w.feed)-50:]
+	if len(w.feed) <= 50 {
+		return
 	}
+	// Everyday lines go first: up to 25 news lines stay, however old.
+	drop, news := -1, 0
+	for i, e := range w.feed {
+		if isNews(e) {
+			news++
+		} else if drop < 0 {
+			drop = i
+		}
+	}
+	if drop < 0 || news > 25 {
+		drop = slices.IndexFunc(w.feed, isNews)
+	}
+	w.feed = slices.Delete(w.feed, drop, drop+1)
+}
+
+func isNews(e Event) bool {
+	return e.Action == "birth" || e.Action == "couple" || e.Action == "died" || strings.HasSuffix(e.Reason, " finished")
 }
 
 // applyDecision carries one decided action out: the engine checks it
@@ -1013,7 +1044,7 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "idle" // not ripe, not on the field, or hands full
 			return false
 		}
-		add := HarvestFood
+		add := w.Rule("harvest_food")
 		if v.carryTotal()+add > w.Rule("carry_cap") {
 			add = w.Rule("carry_cap") - v.carryTotal()
 		}
@@ -1081,7 +1112,7 @@ func (w *World) execute(i int, d Decision) bool {
 		v.workKind, v.workTile = "fish", -1 // M1e: the work continues tick by tick at the shore
 		if v.fishWork >= need {
 			v.fishWork = 0
-			v.CarryFish++ // the shore-stay fisher banks the next fish tick by tick (workKind stands)
+			v.CarryFish += min(w.Rule("catch_fish"), w.Rule("carry_cap")-v.carryTotal()) // the shore-stay fisher banks the next fish tick by tick (workKind stands)
 		}
 		return true
 	case "deposit":
@@ -1856,17 +1887,18 @@ func (w *World) gatherable(x, y int) bool {
 // one adjacent to a bush holding berries; -1,-1 when none is reachable.
 func (w *World) nearestGatherTile(x0, y0 int) (int, int) {
 	type pt struct{ x, y int }
-	seen := map[pt]bool{{x0, y0}: true}
-	queue := []pt{{x0, y0}}
+	var seen [MapSize * MapSize]bool
+	seen[y0*MapSize+x0] = true
+	queue := append(make([]pt, 0, 512), pt{x0, y0})
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
+			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
 				continue
 			}
-			seen[q] = true
+			seen[q.y*MapSize+q.x] = true
 			if w.gatherable(q.x, q.y) {
 				return q.x, q.y
 			}
@@ -1910,17 +1942,18 @@ func (w *World) nearestGatherTileFor(i int) (int, int) {
 // the nearest one matching; -1,-1,false when none is reachable.
 func (w *World) gatherTileMatching(x0, y0 int, match func(x, y int) bool) (int, int, bool) {
 	type pt struct{ x, y int }
-	seen := map[pt]bool{{x0, y0}: true}
-	queue := []pt{{x0, y0}}
+	var seen [MapSize * MapSize]bool
+	seen[y0*MapSize+x0] = true
+	queue := append(make([]pt, 0, 512), pt{x0, y0})
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
+			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
 				continue
 			}
-			seen[q] = true
+			seen[q.y*MapSize+q.x] = true
 			if match(q.x, q.y) {
 				return q.x, q.y, true
 			}
@@ -1974,17 +2007,18 @@ func (w *World) nearestFieldTile(x0, y0 int) (int, int) {
 // nearest farm field tile matching; -1,-1,false when none is reachable.
 func (w *World) nearestFieldTileMatching(x0, y0 int, match func(FieldTile) bool) (int, int, bool) {
 	type pt struct{ x, y int }
-	seen := map[pt]bool{{x0, y0}: true}
-	queue := []pt{{x0, y0}}
+	var seen [MapSize * MapSize]bool
+	seen[y0*MapSize+x0] = true
+	queue := append(make([]pt, 0, 512), pt{x0, y0})
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
+			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
 				continue
 			}
-			seen[q] = true
+			seen[q.y*MapSize+q.x] = true
 			if fi := w.fieldAt(q.x, q.y); fi >= 0 && match(w.field[fi]) {
 				return q.x, q.y, true
 			}
@@ -2002,9 +2036,10 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 	}
 	type pt struct{ x, y int }
 	start := pt{x0, y0}
-	prev := map[pt]pt{}
-	seen := map[pt]bool{start: true}
-	queue := []pt{start}
+	var prev [MapSize * MapSize]pt
+	var seen [MapSize * MapSize]bool
+	seen[y0*MapSize+x0] = true
+	queue := append(make([]pt, 0, 512), start)
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
@@ -2013,7 +2048,7 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 			cur := pt{x1, y1}
 			for cur != start {
 				steps = append(steps, [2]int{cur.x, cur.y})
-				cur = prev[cur]
+				cur = prev[cur.y*MapSize+cur.x]
 			}
 			for i, j := 0, len(steps)-1; i < j; i, j = i+1, j-1 {
 				steps[i], steps[j] = steps[j], steps[i]
@@ -2022,11 +2057,11 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 		}
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
+			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
 				continue
 			}
-			seen[q] = true
-			prev[q] = p
+			seen[q.y*MapSize+q.x] = true
+			prev[q.y*MapSize+q.x] = p
 			queue = append(queue, q)
 		}
 	}

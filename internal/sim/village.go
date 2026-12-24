@@ -351,13 +351,14 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 	if !ok {
 		return -1, -1
 	}
-	bestX, bestY, bestDist := -1, -1, 1<<30
+	// what proposeReason asks of the village is the same for every tile
+	if sp := buildingSpecs[kind]; len(w.openSites()) >= SiteCap || w.village.Wood < sp.wood || w.village.Stone < sp.stone {
+		return -1, -1
+	}
+	bestX, bestY, bestDist := -1, -1, BuildStorehouseRange+1
 	for y := 0; y <= MapSize-fh; y++ {
 		for x := 0; x <= MapSize-fw; x++ {
-			if w.proposeReason(kind, x, y) != "" {
-				continue
-			}
-			if d := w.buildDist(kind, x, y); d < bestDist {
+			if d := w.buildDist(kind, x, y); d < bestDist && w.clearFootprint(kind, x, y) {
 				bestX, bestY, bestDist = x, y, d
 			}
 		}
@@ -588,10 +589,7 @@ func (w *World) birth(bi, i, j int) Event {
 		Tick: w.tick, Villager: name, Action: "birth", Source: "",
 		Reason: fmt.Sprintf("%s and %s have a child: %s", parents.Name, kids.Name, name),
 	}
-	w.feed = append(w.feed, ev)
-	if len(w.feed) > 50 {
-		w.feed = w.feed[len(w.feed)-50:]
-	}
+	w.pushFeed(ev)
 	return ev
 }
 

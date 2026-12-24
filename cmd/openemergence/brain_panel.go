@@ -161,6 +161,25 @@ func (p *brainPanel) PlanArrivals() []sim.PlanArrival {
 	return p.async.PlanArrivals()
 }
 
+// Choose routes a choice like Decide.
+func (p *brainPanel) Choose(v sim.ChoiceView) (sim.Choice, error) {
+	if p.async != nil && p.modeFor(v.Name) == "model" {
+		return p.async.Choose(v)
+	}
+	if ch, ok := p.stub.(sim.Chooser); ok {
+		return ch.Choose(v)
+	}
+	return sim.Choice{}, errors.New("no chooser")
+}
+
+// ChoiceArrivals hands the engine the choices that landed since the last call.
+func (p *brainPanel) ChoiceArrivals() []sim.ChoiceArrival {
+	if p.async == nil {
+		return nil
+	}
+	return p.async.ChoiceArrivals()
+}
+
 // ModelBacked reports whether the village runs on the model (M4b's model-first
 // cadence keys off it; an individually stubbed villager keeps its own plan).
 func (p *brainPanel) ModelBacked() bool {

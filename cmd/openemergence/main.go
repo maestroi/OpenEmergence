@@ -171,7 +171,7 @@ func runTo(out io.Writer, args []string) int {
 			fmt.Fprintf(out, "%s plans: %s%s\n", ev.Villager, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 			return
 		}
-		if ev.Action == "birth" {
+		if ev.Action == "birth" || ev.Action == "couple" {
 			// goal-4 M1d (GOAL "Families and births"): "Ana and Oskar have a child: Lio".
 			fmt.Fprintf(out, "%s%s\n", ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 			return

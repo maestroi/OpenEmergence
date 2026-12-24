@@ -38,6 +38,20 @@ func (w *World) AdminSetRule(name string, value int) error {
 	return nil
 }
 
+// SetRule changes one game number the way a --rules file does: recorded, so a
+// replay plays by the same numbers, but the world stays unmarked by an admin.
+// A value the rule already has records nothing.
+func (w *World) SetRule(name string, value int) error {
+	if v, ok := w.Rules().Get(name); ok && v == value {
+		return nil
+	}
+	if err := w.Rules().Set(name, value); err != nil {
+		return err
+	}
+	w.godLog = append(w.godLog, SaveGod{Tick: w.tick, Action: "set_rule", Rule: name, Value: value})
+	return nil
+}
+
 // AdminResetRules puts every rule back to its default and records the reset.
 func (w *World) AdminResetRules() {
 	w.Rules().Reset()
