@@ -138,8 +138,13 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   #time { gap:5px }
 }
 @media (max-width: 699px) {
-  header { height:104px; grid-template-columns:min-content minmax(0,1fr); grid-template-rows:52px 52px }
-  #controls { grid-row:2; grid-column:1/-1; justify-self:center; flex-direction: row }
+  /* Header height is auto: the control row (Pause, speed, Rain, Save, zoom —
+     the menu's Rain/Save are moved in by app.js on phone) wraps to two 44px
+     rows, and the fixed #admin hangs below it via --header-h (2026-12-24
+     phone-controls fix). */
+  header { height:auto; grid-template-columns:min-content minmax(0,1fr); grid-template-rows:52px auto }
+  #controls { grid-row:2; grid-column:1/-1; justify-self:center; flex-direction: row;
+    flex-wrap:wrap; row-gap:4px; width:100%; justify-content:center; padding:4px 0 }
   /* The time column is pinned to min-content so the nav column gets the
      rest; nav fills its track and right-aligns its content (the buttons stay
      fixed) so only #saved can shrink — one ellipsized line instead of the
@@ -164,7 +169,7 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   button,select,summary { min-height: 44px; padding:0 8px }
   #adminToggle { display:flex }
   body:not(.admin-open) #admin { display:none }
-  body.admin-open #admin { position:fixed; top:104px; left:0; right:0; bottom:0; z-index:6; border-left:0 }
+  body.admin-open #admin { position:fixed; top:var(--header-h,104px); left:0; right:0; bottom:0; z-index:6; border-left:0 }
   #pause { width:88px }
   #camera { margin-left:2px; padding-left:8px }
   #zoomIn,#zoomOut,#close,summary,#inspect { width:44px }
@@ -272,7 +277,7 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
         <button id="admin-villager-add">Add villager</button>
         <button id="admin-villager-feed">Feed selected</button>
         <button id="admin-villager-wake">Wake selected</button>
-        <button id="admin-rain">Rain</button>
+        <button id="admin-rain">Rain 1 day</button>
       </div>
       <div id="admin-world-new">
         <label>Seed <input id="admin-new-seed" type="number" value="1" aria-label="New world seed"></label>
@@ -302,7 +307,7 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
       <h3>Saves</h3>
       <div id="admin-saves-controls">
         <input id="admin-save-name" type="text" placeholder="save name" aria-label="Save name">
-        <button id="admin-save-do">Save</button>
+        <button id="admin-save-do">Save as</button>
         <button id="admin-saves-load">Load</button>
       </div>
       <ul id="admin-saves-list"></ul>

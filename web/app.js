@@ -22,6 +22,35 @@ const byId = id => document.getElementById(id);
 const panel = byId('panel');
 const more = byId('more');
 const mapWrap = byId('mapwrap');
+// [fix] phone controls (2026-12-24): Rain/Save live in the #more menu, which
+// on a phone renders under the zoom cluster and the map canvas — a tap there
+// hit the wrong element and did nothing. On a phone the control row carries
+// Rain and Save directly (Pause, speed, Rain, Save, zoom — each hit-testing to
+// itself); desktop keeps the ••• menu. Phone detection matches layoutMap's
+// (clientWidth < 700), so the headless shim (no matchMedia) works too.
+const controlsEl = byId('controls');
+const cameraEl = byId('camera');
+function placePhoneControls() {
+  const phone = document.documentElement.clientWidth < 700;
+  for (const id of ['rain', 'save']) {
+    const el = byId(id);
+    if (phone) {
+      if (el.parentNode !== controlsEl) controlsEl.insertBefore(el, cameraEl);
+    } else if (el.parentNode !== byId('menu')) {
+      byId('menu').appendChild(el);
+    }
+  }
+  more.style.display = phone ? 'none' : '';
+  // The phone header grows when the control row wraps; #admin (fixed) hangs
+  // below it via this variable. Guarded: the headless shim's documentElement
+  // has no style API.
+  const hdr = controlsEl.parentNode; // the header (the shim has no querySelector)
+  if (hdr && hdr.offsetHeight && document.documentElement.style?.setProperty) {
+    document.documentElement.style.setProperty('--header-h', hdr.offsetHeight + 'px');
+  }
+}
+placePhoneControls();
+window.addEventListener('resize', placePhoneControls);
 let currentTab = 'events';
 const tabs = ['events','person','list'];
 // goal-4 M4 (GOAL "How a person uses it"): the tab row's labels are owned by
