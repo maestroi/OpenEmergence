@@ -351,6 +351,7 @@ func serve(args []string) int {
 	// in a box the panel can swap (new world, loaded save).
 	mu := &sync.Mutex{}
 	box := newWorldBox(w)
+	box.rulesPath = *rulesPath
 	ctrl := &paceCtrl{speed: 1, auto: auto, fixedLen: dayLen, dayLen: dayLen, dayMin: *dayMin, dayMax: *dayMax}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
