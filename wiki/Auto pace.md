@@ -93,5 +93,12 @@ and the panel shows the current pace (`1 day = 4 min (auto)`).
   reading stays **ruled out** — the recalibration is the lead's ruling on
   GOAL's internally inconsistent outcome 7, not a weakening of a reachable
   bound.
+- **re-recorded 2026-12-25 (done-gate part 2)**: `checks/G3M6.sh`'s slow-fake
+  leg pins the pre-T3a ask-driven world via `--rules` (the `oldWorldRules`
+  pin). **verified** (our build: on the jobs-engine default world the 5 s
+  fake's idle reply is out of the choice's options — dropped, `daySources`
+  credits no model, share 0, the recorded red; with the pin the day
+  lengthened to 90 s and share read 42 then 45, the documented near-threshold
+  flake band). The stub/page legs stay on the default world. PASS rc 0.
 
 Related: [[M3 MVP panel]], [[Model panel]], [[Serve probe]], [[Checks yardstick]].
