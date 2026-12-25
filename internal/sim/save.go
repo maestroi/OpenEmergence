@@ -140,8 +140,11 @@ type SaveVillager struct {
 	// M1e: the multi-tick work the villager is mid-way through ("" when none)
 	// and its target tile — the save holds the whole world state, so a resumed
 	// villager keeps working at its work.
-	WorkKind string   `json:"workKind,omitempty"`
-	WorkTile int      `json:"workTile,omitempty"`
+	WorkKind string `json:"workKind,omitempty"`
+	WorkTile int    `json:"workTile,omitempty"`
+	// goal-7 M4 (GOAL "Tools"): the uses left on the carried tool, 0 for none
+	// — omitempty, so a town-0 world's document is the one from before this goal.
+	Tool     int      `json:"tool,omitempty"`
 	Stride   int      `json:"stride,omitempty"` // layout: the part of a step that is left over
 	Action   string   `json:"action"`
 	Dead     bool     `json:"dead"`
@@ -316,6 +319,7 @@ func (w *World) Snapshot() SaveDoc {
 			CarryWood: v.CarryWood, CarryStone: v.CarryStone, CarryFish: v.CarryFish,
 			FishWork: v.fishWork,
 			WorkKind: v.workKind, WorkTile: v.workTile,
+			Tool:   v.Tool,
 			Stride: v.stride,
 			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
@@ -527,6 +531,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			CarryWood: sv.CarryWood, CarryStone: sv.CarryStone, CarryFish: sv.CarryFish,
 			fishWork: sv.FishWork,
 			workKind: sv.WorkKind, workTile: sv.WorkTile,
+			Tool:   sv.Tool,
 			stride: sv.Stride,
 			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,

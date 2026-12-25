@@ -145,6 +145,42 @@ func (w *World) toolsWanted() bool {
 	return wood >= w.Rule("tool_wood") && stone >= w.Rule("tool_stone")
 }
 
+// effort is the work one tick of tool work gives (GOAL "Tools": a tool makes
+// the work faster — farming, chopping, quarrying and building): 1, and with a
+// tool one more in tool_speed of every 100 ticks, counted from w.tick and not
+// by chance, so the same tick always gives the same work.
+func (w *World) effort(i int) int {
+	if w.villagers[i].Tool <= 0 || !w.townOn() || w.tick%100 >= w.Rule("tool_speed") {
+		return 1
+	}
+	return 2
+}
+
+// wearTool spends n uses of villager i's tool; at 0 the tool is gone (GOAL
+// "Tools": a tool wears out by use, and the worker goes on without one).
+func (w *World) wearTool(i int, n int) {
+	v := &w.villagers[i]
+	if v.Tool > 0 {
+		v.Tool = max(0, v.Tool-n)
+	}
+}
+
+// takeToolIfBesideStore gives a toolless tool worker (farmer, woodcutter,
+// quarrier, builder) standing beside a store one of the store's tools (GOAL
+// "Tools": a tool is taken by a worker who has none — nobody walks extra for
+// it).
+func (w *World) takeToolIfBesideStore(i int) {
+	v := &w.villagers[i]
+	if v.Tool > 0 || w.village.Tools <= 0 || !w.townOn() {
+		return
+	}
+	if !w.nextToStorehouse(v.Y*w.size + v.X) {
+		return
+	}
+	w.village.Tools--
+	v.Tool = w.Rule("tool_uses")
+}
+
 // toolWork is one tick of the toolmaker's day (GOAL "Tools"/"The new job"):
 // take the tool's materials at a store, as haulWork does, walk to the
 // workshop's door and work tool_work ticks there (Building.Dug again) — then

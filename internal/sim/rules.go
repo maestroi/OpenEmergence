@@ -88,6 +88,8 @@ var defaultRuleTable = []Rule{
 	{Name: "tool_wood", Unit: "wood per tool", Default: 2, Min: 1, Max: 20},
 	{Name: "tool_stone", Unit: "stone per tool", Default: 1, Min: 0, Max: 20},
 	{Name: "tool_work", Unit: "ticks", Default: 12, Min: 1, Max: 100},
+	{Name: "tool_uses", Unit: "uses per tool", Default: 60, Min: 1, Max: 1000},
+	{Name: "tool_speed", Unit: "% faster", Default: 50, Min: 0, Max: 100},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

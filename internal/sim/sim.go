@@ -315,6 +315,7 @@ type Villager struct {
 	modelFirst   bool             // M4b: a model brain's plan is unusable or finished — the model, not routine, gets the next ask
 	gatherIntent bool             // M5: this villager is walking to fulfill a model gather with no usable target — the gather completes on arrival
 	shift        ShiftState       // shift.go: the chosen job and family, used while the rule `shifts` is 1
+	Tool         int              // goal-7 M4 (GOAL "Tools"): uses left on the carried tool, 0 for none — saved, and one use per finished tree, stone or harvest and per 4 work of building
 
 	stride int // layout.go: the part of a step that is left over on a path
 

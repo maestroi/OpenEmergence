@@ -1121,6 +1121,7 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "idle" // not ripe, not on the field, or hands full
 			return false
 		}
+		w.takeToolIfBesideStore(i)    // goal-7 M4: a toolless farmer beside a store takes one
 		add := w.Rule("harvest_food") // M3-pre: the registry's crop yield
 		if v.carryTotal()+add > w.Rule("carry_cap") {
 			add = w.Rule("carry_cap") - v.carryTotal()
@@ -1128,6 +1129,13 @@ func (w *World) execute(i int, d Decision) bool {
 		v.Carry += add
 		w.field[fi].Planted = false // the tile is bare again
 		w.field[fi].Growth = 0
+		w.wearTool(i, 1) // one harvest is one use (GOAL "Tools")
+		if v.Tool > 0 {
+			// farming has no longer work to speed up: a farmer with a tool
+			// plants the square again in the same tick as the harvest
+			w.field[fi].Planted = true
+			w.field[fi].Growth = 0
+		}
 		v.Action = "harvest"
 		v.Sleeping = false
 		return true
@@ -1139,7 +1147,8 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "idle" // no tree next to it, or the wood would overflow
 			return false
 		}
-		w.treeWork[ti]++
+		w.takeToolIfBesideStore(i) // goal-7 M4: a toolless woodcutter beside a store takes one
+		w.treeWork[ti] += w.effort(i)
 		v.Action = "chop"
 		v.Sleeping = false
 		v.workKind, v.workTile = "chop", ti // M1e: the work continues tick by tick at the tree
@@ -1148,6 +1157,7 @@ func (w *World) execute(i int, d Decision) bool {
 			v.CarryWood += w.Rule("chop_wood")
 			w.stumpAt[ti] = w.tick + w.Rule("stump_regrow_days")*DayTicks
 			v.workKind, v.workTile = "", -1
+			w.wearTool(i, 1) // one finished tree is one use (GOAL "Tools")
 		}
 		return true
 	case "quarry":
@@ -1164,7 +1174,8 @@ func (w *World) execute(i int, d Decision) bool {
 				return false
 			}
 			b := &w.buildings[bi]
-			b.Dug++
+			w.takeToolIfBesideStore(i) // goal-7 M4: a toolless quarrier beside a store takes one
+			b.Dug += w.effort(i)
 			v.Action = "quarry"
 			v.Sleeping = false
 			v.workKind, v.workTile = "quarry", -1
@@ -1172,6 +1183,7 @@ func (w *World) execute(i int, d Decision) bool {
 				b.Dug = 0
 				v.CarryStone++
 				v.workKind, v.workTile = "", -1
+				w.wearTool(i, 1) // one finished stone is one use (GOAL "Tools")
 			}
 			return true
 		}
@@ -1179,7 +1191,8 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "idle"
 			return false
 		}
-		w.rockWork[ri]++
+		w.takeToolIfBesideStore(i)
+		w.rockWork[ri] += w.effort(i)
 		v.Action = "quarry"
 		v.Sleeping = false
 		v.workKind, v.workTile = "quarry", ri // M1e: the work continues tick by tick at the rock tile
@@ -1191,6 +1204,7 @@ func (w *World) execute(i int, d Decision) bool {
 				delete(w.rockAt, ri) // the tile is grass again
 			}
 			v.workKind, v.workTile = "", -1
+			w.wearTool(i, 1) // one finished stone is one use (GOAL "Tools")
 		}
 		return true
 	case "fish":
@@ -1364,7 +1378,10 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "idle"
 			return false // materials missing
 		}
-		b.Work++
+		w.takeToolIfBesideStore(i) // goal-7 M4: a toolless builder beside a store takes one
+		before := b.Work
+		b.Work += w.effort(i)
+		w.wearTool(i, b.Work/4-before/4) // every 4 work of building is one use (GOAL "Tools")
 		v.Action = "build"
 		v.Sleeping = false
 		v.workKind, v.workTile = "build", si // M1e: the work continues tick by tick at the site
