@@ -41,6 +41,12 @@ jobs:
             ${{ runner.os }}-go-
       - name: verify (gofmt, go vet, go build, go test)
         run: ./verify.sh
+      # GOAL "Done means": outcome 1 on seeds 512 and 650 — the village gets
+      # there (a stone village or a town) with the quarry pit. The script
+      # plays both seeds side by side with --metrics and reads the outcomes
+      # from those files (checks/G7town.sh, goal-7 M6; run locally green).
+      - name: Village becomes a town (outcome 1, seeds 512 650)
+        run: sh checks/G7town.sh 512 650
       # GOAL "Done means": the terrain check for seeds 1-20. The -v + PASS
       # guard fails on an empty test set (a bare `go test -run` exits 0 on
       # "no tests to run" — the recorded false green).
