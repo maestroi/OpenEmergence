@@ -1154,7 +1154,28 @@ func (w *World) execute(i int, d Decision) bool {
 		// GOAL goal-4 "Stone": 6 ticks of work on one adjacent rock tile
 		// give 1 stone; the tile holds 10 stone, then becomes grass.
 		ri := w.adjacentRock(v.Y*w.size + v.X)
-		if ri < 0 || v.carryTotal()+1 > w.Rule("carry_cap") {
+		if ri < 0 {
+			// goal-7 M1 (GOAL "Quarry pit"): with no rock beside it, the
+			// pit's door gives stone — every pit_work ticks one stone and
+			// the pit never runs out (Building.Dug, town.go).
+			bi := w.pitDoor(v.X, v.Y)
+			if bi < 0 || v.carryTotal()+1 > w.Rule("carry_cap") {
+				v.Action = "idle"
+				return false
+			}
+			b := &w.buildings[bi]
+			b.Dug++
+			v.Action = "quarry"
+			v.Sleeping = false
+			v.workKind, v.workTile = "quarry", -1
+			if b.Dug >= w.Rule("pit_work") {
+				b.Dug = 0
+				v.CarryStone++
+				v.workKind, v.workTile = "", -1
+			}
+			return true
+		}
+		if v.carryTotal()+1 > w.Rule("carry_cap") {
 			v.Action = "idle"
 			return false
 		}

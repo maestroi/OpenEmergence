@@ -179,6 +179,7 @@ type SaveBuilding struct {
 	WoodNeed  int    `json:"woodNeed,omitempty"`
 	StoneNeed int    `json:"stoneNeed,omitempty"`
 	Work      int    `json:"work,omitempty"`
+	Dug       int    `json:"dug,omitempty"`   // town.go: quarry ticks banked at a finished pit
 	Why       string `json:"why,omitempty"`   // layout: why it stands there
 	Level     int    `json:"level,omitempty"` // evolve: the stage it was built up to
 	Task      string `json:"task,omitempty"`  // evolve: what is being done to it
@@ -280,7 +281,7 @@ func (w *World) Snapshot() SaveDoc {
 		Tiles:         append([]int(nil), w.tiles...),
 	}
 	for _, b := range w.buildings {
-		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
+		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
 	}
 	doc.Stage, doc.Upgraded = w.stage, w.upgraded
 	if w.move != nil {
@@ -484,7 +485,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		wear:          copyIntMap(doc.Wear),
 	}
 	for _, b := range doc.Buildings {
-		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
+		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
 	}
 	w.stage, w.upgraded = doc.Stage, doc.Upgraded
 	if doc.Calendar != nil {

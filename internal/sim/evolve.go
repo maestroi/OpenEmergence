@@ -80,6 +80,8 @@ func (w *World) Gives(i int) string {
 		return fmt.Sprintf("Has %d field squares.", PlotFieldTiles)
 	case "fishing_hut":
 		return "Faster fishing nearby."
+	case "quarry_pit":
+		return fmt.Sprintf("Stone, every %d ticks.", w.Rule("pit_work"))
 	}
 	return ""
 }
@@ -186,8 +188,12 @@ func (w *World) grow() {
 	}
 }
 
-// allowed reports whether the village's stage knows how to build kind.
+// allowed reports whether the village's stage knows how to build kind. The
+// quarry pit is the town rule's own (town.go): town 0 never allows it.
 func (w *World) allowed(kind string) bool {
+	if kind == "quarry_pit" {
+		return w.townOn()
+	}
 	return !w.evolveOn() || w.wish(kind) != nil
 }
 

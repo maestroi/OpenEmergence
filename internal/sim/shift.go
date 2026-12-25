@@ -621,6 +621,11 @@ func (w *World) cut(i int, wood bool, load int) string {
 		w.goWork(i, func(t int) bool { return beside(t) >= 0 })
 	} else if x, y, ok := w.findRock(i); ok && w.walkTo(i, x, y, "") {
 		w.tooFar(i)
+	} else if bi, ok := w.pit(); ok { // town.go: no rock to reach — the pit's door gives stone
+		if w.do(i, act, "") {
+			return act
+		}
+		w.visit(i, w.buildings[bi], 0)
 	}
 	return ""
 }
@@ -783,6 +788,8 @@ func (w *World) lacks() string {
 	switch {
 	case supply*10 < crops*13:
 		return "farm_plot"
+	case w.wantsPit(): // town.go: the loose rocks it can reach are nearly used up
+		return "quarry_pit"
 	case w.villageCapacity() < 3*need && stores < 1+all/12,
 		w.layoutOn() && stores < min(2, 1+all/12): // the second one shortens the ways the most
 		return "storehouse"

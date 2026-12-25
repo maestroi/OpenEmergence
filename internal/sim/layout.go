@@ -303,7 +303,7 @@ func (w *World) rate(kind string) func(x, y int) spot {
 		func(t int) bool { return w.adjacentRock(t) >= 0 },
 	}
 	switch kind {
-	case "farm_plot":
+	case "farm_plot", "quarry_pit":
 		kinds = nil
 	case "fishing_hut":
 		kinds = kinds[2:3]
@@ -380,7 +380,7 @@ func (w *World) rate(kind string) func(x, y int) spot {
 			if s.why = fmt.Sprintf("Shorter way from work: %d steps, not %d.", s.far, steps(was)); s.far == steps(was) {
 				s.why = fmt.Sprintf("Room for more goods, %d steps from work.", s.far)
 			}
-		case "farm_plot":
+		case "farm_plot", "quarry_pit":
 			s.score, s.why = near, fmt.Sprintf("Near a store (%d steps).", s.near)
 		case "fishing_hut":
 			s.score, s.why = far+near+covered, fmt.Sprintf("Near water (%d steps) and a store (%d).", s.far, s.near)
