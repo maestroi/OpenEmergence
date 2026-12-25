@@ -91,3 +91,14 @@ M3b: the page draws the world — the 64×64 map and the named villagers — fro
   `app.stage.x/y + left*mapScale`; `TestNameBoxesTrackCamera` pins it (box
   nearest the viewport centre within 80px — red pre-fix at d=291). Off-view
   villagers still map outside the viewport, hence the re-recorded M8a clause.
+- **verified (2026-12-25)**: edges.png row 0 is the path frames (sand
+  (244,207,135)), row 1 the water frames (`water: 16`: blue (51,158,187),
+  teals (99,216,209)/(180,241,215)). The M1/M3 censuses counted row 0's sand
+  as the "water bank"; the rule `layout` (`hasDoors` → `roads.clear()`)
+  removes that sand by design once buildings have doors, so the census read
+  water 0 while `tools/oe-mapshot` on the live state issued 375 `bank` draws.
+  The lake is real and drawn (seed 1: 195 water tiles at rows 1-12 and 42-56)
+  but outside the centered zoom-2 view of an 800px window (visible y 24-40).
+  Re-recorded: row-1 night blends in a 1400px-tall census window (water
+  13469 px vs the unchanged >1000 threshold); uniform-image control fails at
+  water 0. `sh checks/M1.sh` and `sh checks/M3.sh` → PASS after.
