@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"math"
+	"strconv"
 	"time"
 )
 
@@ -29,13 +31,14 @@ func parseDaySpec(spec string, dayMin time.Duration) (auto bool, d time.Duration
 }
 
 // formatPace renders the panel's pace line (GOAL.md L6: `1 day = 4 min
-// (auto)`); whole minutes read as "N min", anything else as "N s".
-func formatPace(daySeconds int, auto bool) string {
+// (auto)`); whole minutes read as "N min", anything else as "N s" (a
+// fractional day like 4.5 s at 16× reads as "4.5 s").
+func formatPace(daySeconds float64, auto bool) string {
 	s := "1 day = "
-	if daySeconds >= 60 && daySeconds%60 == 0 {
-		s += fmt.Sprintf("%d min", daySeconds/60)
+	if daySeconds >= 60 && math.Mod(daySeconds, 60) == 0 {
+		s += fmt.Sprintf("%d min", int(daySeconds)/60)
 	} else {
-		s += fmt.Sprintf("%d s", daySeconds)
+		s += strconv.FormatFloat(daySeconds, 'f', -1, 64) + " s"
 	}
 	if auto {
 		s += " (auto)"
@@ -45,9 +48,11 @@ func formatPace(daySeconds int, auto bool) string {
 
 // paceJSON is the panel's pace (M6a, GOAL.md L6 + checks/G3M6.sh contract):
 // mode is "auto" while the game chooses the day length, else "fixed";
-// day_seconds is the current 1× day length; text is the rendered line.
+// day_seconds is the CURRENT day length at the chosen speed (the 1× day
+// length divided by the speed multiplier — README: 1× = 2 ticks/s so 16×
+// = 4.5 s per day at the 72 s default); text is the rendered line.
 type paceJSON struct {
-	Mode       string `json:"mode"`
-	DaySeconds int    `json:"day_seconds"`
-	Text       string `json:"text"`
+	Mode       string  `json:"mode"`
+	DaySeconds float64 `json:"day_seconds"`
+	Text       string  `json:"text"`
 }

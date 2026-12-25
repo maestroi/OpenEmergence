@@ -123,12 +123,18 @@ func (c *paceCtrl) setAuto() {
 // panel shows it, e.g. `1 day = 4 min (auto)`).
 func (c *paceCtrl) paceOf() paceJSON {
 	c.mu.Lock()
-	d, auto := c.dayLen, c.auto
+	d, auto, speed := c.dayLen, c.auto, c.speed
 	c.mu.Unlock()
 	if d <= 0 {
 		d = defaultDayLen
 	}
-	secs := int(d.Seconds())
+	if speed <= 0 {
+		speed = 1
+	}
+	// The panel shows the CURRENT pace (README: the speed selector changes
+	// it — 16× at the 72 s default is 4.5 s per day), so report the day
+	// length divided by the speed multiplier.
+	secs := d.Seconds() / float64(speed)
 	return paceJSON{Mode: map[bool]string{true: "auto", false: "fixed"}[auto], DaySeconds: secs, Text: formatPace(secs, auto)}
 }
 
@@ -763,7 +769,7 @@ type buildingJSON struct {
 // paceOfCtrl reports ctrl's pace, defaulting to the fixed 72s day.
 func paceOfCtrl(ctrl *paceCtrl) paceJSON {
 	if ctrl == nil {
-		return paceJSON{Mode: "fixed", DaySeconds: int(defaultDayLen.Seconds()), Text: formatPace(int(defaultDayLen.Seconds()), false)}
+		return paceJSON{Mode: "fixed", DaySeconds: defaultDayLen.Seconds(), Text: formatPace(defaultDayLen.Seconds(), false)}
 	}
 	return ctrl.paceOf()
 }
