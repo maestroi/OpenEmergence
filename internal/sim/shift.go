@@ -529,7 +529,9 @@ func (w *World) haul(i int) string {
 	put(&v.CarryFish, &w.village.Fish, w.foodRoom(free))
 	share := w.villageCapacity() * w.Rule("material_share") / 100
 	put(&v.CarryWood, &w.village.Wood, share-w.village.Wood-w.village.Stone)
+	before := w.village.Stone
 	put(&v.CarryStone, &w.village.Stone, share-w.village.Wood-w.village.Stone)
+	w.dayStoneIn += w.village.Stone - before // goal-7 M6: the metrics row carries the stone brought in
 	v.CarryWood, v.CarryStone = 0, 0
 	v.Action = "deposit"
 	return "deposit"

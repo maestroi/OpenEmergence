@@ -41,6 +41,13 @@ scan:
 	if !decide(w, "deposit") {
 		t.Fatal("deposit beside the storehouse was refused")
 	}
+	// The shift haul is the other way stone enters the store (shift.go's put):
+	// a quarrier's load goes in beside the storehouse without a deposit
+	// decision.
+	v.CarryStone = 3
+	if act := w.haul(0); act != "deposit" {
+		t.Fatalf("haul beside the storehouse acted %q, want deposit", act)
+	}
 	for k := 0; k < DayTicks; k++ {
 		w.Tick()
 	}
@@ -49,8 +56,8 @@ scan:
 	if last.Day != 0 {
 		t.Fatalf("first row is day %d, want 0", last.Day)
 	}
-	if last.StoneIn != 5 {
-		t.Errorf("the day row carries %d stone in, want 5 (the deposit)", last.StoneIn)
+	if last.StoneIn != 8 {
+		t.Errorf("the day row carries %d stone in, want 8 (5 deposited + 3 hauled)", last.StoneIn)
 	}
 	if last.Stage != "wooden camp" {
 		t.Errorf("the day row stage is %q, want %q", last.Stage, "wooden camp")
