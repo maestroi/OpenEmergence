@@ -239,7 +239,7 @@ func TestProofImpossible(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("\n%s", r.Text())
-	if len(r.Missed) != 1 || r.Missed[0].Target.Name != "a hundred people" || r.Missed[0].Reached != nil {
+	if len(r.Missed) != 1 || r.Missed[0].Target.Name != "a hundred people" || r.Missed[0].Found || !r.Missed[0].Settled {
 		t.Errorf("missed: %+v", r.Missed)
 	}
 	if len(r.Setting) != 0 {

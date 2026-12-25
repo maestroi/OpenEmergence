@@ -78,7 +78,7 @@ func TestTuneWritesRulesAndReport(t *testing.T) {
 func TestTuneStopsAtItsTimeLimit(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "out")
 	var out, errs bytes.Buffer
-	rc := tuneCmd(&out, &errs, []string{"--targets", stockGame(t), "--seeds", "1-4", "--runs", "120", "--out", dir, "--time", "1ms"})
+	rc := tuneCmd(&out, &errs, []string{"--targets", stockGame(t), "--seeds", "1-4", "--runs", "300", "--out", dir, "--time", "1ms"})
 	if rc != 3 || !strings.Contains(out.String(), "Not finished") || !strings.Contains(errs.String(), "time limit") {
 		t.Errorf("rc %d\n%s\n%s", rc, out.String(), errs.String())
 	}

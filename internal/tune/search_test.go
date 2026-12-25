@@ -69,7 +69,7 @@ func withTarget(t *testing.T, l *Lab, target string) *Lab {
 func TestTuneSaysWhatNoNumberCanDo(t *testing.T) {
 	l := withTarget(t, toy(t, 40, 8), `{"name": "a big city", "measure": "people", "day": 1, "min": 500}`)
 	r := tuned(t, l, plan(800))
-	if len(r.Missed) != 1 || r.Missed[0].Target.Name != "a big city" || r.Missed[0].Reached != nil || !r.Missed[0].Settled {
+	if len(r.Missed) != 1 || r.Missed[0].Target.Name != "a big city" || r.Missed[0].Found || !r.Missed[0].Settled {
 		t.Fatalf("missed: %+v", r.Missed)
 	}
 	if len(r.Setting) != 0 {
@@ -84,7 +84,7 @@ func TestTuneTellsAConflictFromTheImpossible(t *testing.T) {
 	// 30 days of food take a growth at which few people are left
 	l := withTarget(t, toy(t, 40, 8), `{"name": "a mountain of food", "measure": "food_days", "day": 1, "min": 30, "weight": 0.5}`)
 	r := tuned(t, l, plan(800))
-	if len(r.Missed) != 1 || r.Missed[0].Target.Name != "a mountain of food" || r.Missed[0].Reached == nil {
+	if len(r.Missed) != 1 || r.Missed[0].Target.Name != "a mountain of food" || !r.Missed[0].Found {
 		t.Fatalf("missed: %+v", r.Missed)
 	}
 	if !slices.Contains(r.Missed[0].Costs, "enough people") {
@@ -105,7 +105,7 @@ func TestTuneKeepsToTheRangesAndLeavesSwitchesAlone(t *testing.T) {
 		}
 		return play(ctx, v, r)
 	}
-	tuned(t, l, plan(300))
+	tuned(t, l, plan(500))
 }
 
 // A number that is far off at the end of its range takes a leap: nothing near it
@@ -121,7 +121,7 @@ func TestTuneLeapsOutOfAHole(t *testing.T) {
 		}
 		return run, err
 	}
-	if r := tuned(t, l, plan(300)); !r.After.Met() || len(r.Setting) != 1 {
+	if r := tuned(t, l, plan(500)); !r.After.Met() || len(r.Setting) != 1 {
 		t.Errorf("changed %v:\n%s", r.Setting, r.Text())
 	}
 }
@@ -129,7 +129,7 @@ func TestTuneLeapsOutOfAHole(t *testing.T) {
 // Out of reach is only said after a search for that target alone got no nearer.
 func TestTuneAdmitsThatItDoesNotKnow(t *testing.T) {
 	l := withTarget(t, toy(t, 40, 8), `{"name": "a big city", "measure": "people", "day": 1, "min": 500}`)
-	r := tuned(t, l, plan(230))
+	r := tuned(t, l, plan(400))
 	if len(r.Missed) != 1 || r.Missed[0].Settled || strings.Contains(r.Text(), "misses a feature") || !strings.Contains(r.Text(), "too short") {
 		t.Errorf("missed %+v:\n%s", r.Missed, r.Text())
 	}
@@ -280,8 +280,14 @@ func TestSturdyBeatsBrittle(t *testing.T) {
 func TestNothingIsBentForATargetOutOfReach(t *testing.T) {
 	l := withTarget(t, toy(t, 40, 8), `{"name": "a mountain of food", "measure": "food_days", "day": 1, "min": 100, "weight": 50}`)
 	r := tuned(t, l, plan(800))
-	if len(r.Missed) != 1 || r.Missed[0].Reached != nil || len(r.Setting) != 0 {
+	if len(r.Missed) != 1 || r.Missed[0].Found || len(r.Setting) != 0 {
 		t.Errorf("changed %v, missed %+v", r.Setting, r.Missed)
+	}
+}
+
+func TestTooFewRunsAreRefused(t *testing.T) {
+	if _, err := toy(t, 40, 8).Tune(context.Background(), plan(100)); err == nil || !strings.Contains(err.Error(), "too few") {
+		t.Errorf("got %v", err)
 	}
 }
 
@@ -298,26 +304,44 @@ func TestFewSmallChangesWin(t *testing.T) {
 	}
 }
 
-// A rule that changes nothing in any village isn't played with, and is named.
-func TestARuleThatDoesNothingIsLeftOut(t *testing.T) {
-	l := toy(t, 4, 45)
+// A rule that changes nothing in any village is named. It is still tried now and
+// then: here comfort does nothing for as long as nothing grows.
+func TestARuleThatDoesNothingForNow(t *testing.T) {
+	l := toy(t, 1, 45)
 	play := l.Play
-	var mu sync.Mutex
-	other := map[int]bool{}
 	l.Play = func(ctx context.Context, v Village, r map[string]int) (Run, error) {
+		if r["growth"] < 15 {
+			return Run{Values: []float64{out, out}, State: uint64(v.Seed*1000) + uint64(r["growth"]), Lived: float64(r["growth"]) / 50}, nil
+		}
 		run, err := play(ctx, v, r)
-		mu.Lock()
-		other[r["luck"]] = true
-		mu.Unlock()
 		run.State = uint64(v.Seed*1_000_000_000) + uint64(r["growth"]*1_000_000+r["comfort"]*1000+r["charm"])
 		return run, err
 	}
-	r := tuned(t, l, plan(600))
-	if len(other) > 3 { // today's and the two that were tried
-		t.Errorf("went on with luck: %v", other)
+	r := tuned(t, l, plan(700))
+	if !r.After.Met() || len(r.Setting) != 2 {
+		t.Errorf("changed %v:\n%s", r.Setting, r.Text())
 	}
-	if text := r.Text(); !strings.Contains(text, "do nothing at all") || !strings.Contains(text, "luck") {
+	if text := r.Text(); !strings.Contains(text, "do nothing at all") {
 		t.Errorf("the report doesn't name it:\n%s", text)
+	}
+}
+
+// Whatever the result misses is explained, also when it is no longer the setting
+// that the search for missed targets began with.
+func TestEveryMissedTargetIsExplained(t *testing.T) {
+	l := toy(t, 40, 8)
+	s, err := l.search(context.Background(), plan(500))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.full = []Setting{nil, {"growth": 4}, {"growth": 60}}
+	rs, err := s.judge([]Setting{{"growth": 4}}, s.all())
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.explain(rs[0], map[string]bool{})
+	if err != nil || len(list) != 2 || list[0].Target.Name != "enough people" || !list[0].Found || len(list[0].Nearest) != 0 {
+		t.Errorf("%+v, %v", list, err)
 	}
 }
 

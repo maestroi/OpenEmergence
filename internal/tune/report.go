@@ -318,7 +318,7 @@ func (r *Report) headline() string {
 	case !r.Better():
 		return fmt.Sprintf("**Keep today's rules.** What looked better in the search does not do better on %d new villages: score %.2f, today %.2f.", len(r.Villages), r.After.Score, r.Before.Score)
 	}
-	text := fmt.Sprintf("**Better**: score %.2f of 1 on %d villages that were never used before, today's rules %.2f. %d numbers change.", r.After.Score, len(r.Villages), r.Before.Score, len(r.Setting))
+	text := fmt.Sprintf("**Better**: score %.2f of 1 on %d villages that were never used before, today's rules %.2f. Changes: %v.", r.After.Score, len(r.Villages), r.Before.Score, r.Setting)
 	if r.After.Met() {
 		text += " Every target is met."
 	}
@@ -368,18 +368,24 @@ func (r *Report) Text() string {
 				how = append(how, fmt.Sprintf("%s, middle %s (map %d)", v.got(), v.typical(), v.Map))
 			}
 		}
-		if m.Reached != nil {
+		if m.Found {
 			costs := "but does worse on the whole"
 			if len(m.Costs) > 0 {
 				costs = "but then this is missed: " + strings.Join(m.Costs, ", ")
 			}
-			p("- **%s** is in conflict with the others. `%v` meets it (%s), %s.", m.Target.Name, m.Reached, strings.Join(how, "; "), costs)
+			p("- **%s** is in conflict with the others. `%v` meets it (%s), %s.", m.Target.Name, m.Nearest, strings.Join(how, "; "), costs)
 		} else if !m.Settled {
 			p("- **%s** (%s) is not met, and the search was too short to say whether it can be. Of %d settings tried `%v` comes nearest: %s. More `--runs` will tell.",
 				m.Target.Name, m.Target.Asks(), m.Tried, m.Nearest, strings.Join(how, "; "))
 		} else {
 			p("- **%s** (%s) is out of reach. None of the %d settings tried meets it, also when nothing else counts. The nearest is `%v`: %s. Numbers alone don't do it: the game misses a feature for this, or the target asks too much. It was left out of the search, so nothing was bent for it.",
 				m.Target.Name, m.Target.Asks(), m.Tried, m.Nearest, strings.Join(how, "; "))
+		}
+	}
+
+	for q, v := range r.After.Verdicts {
+		if !v.Met && r.TunedAfter.Verdicts[q].Met {
+			p("- **%s** is met on the villages it was tuned on, but not on the final ones.", r.on(v))
 		}
 	}
 

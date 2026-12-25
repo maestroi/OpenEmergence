@@ -101,7 +101,7 @@ func isSwitch(r sim.Rule) bool { return r.Min == 0 && r.Max == 1 }
 // movable are the rules the search may change.
 func (l *Lab) movable() (rules []sim.Rule) {
 	for _, r := range l.Rules {
-		if _, named := l.Targets.Rules[r.Name]; r.Min < r.Max && (named || !isSwitch(r)) && !l.idle[r.Name] {
+		if _, named := l.Targets.Rules[r.Name]; r.Min < r.Max && (named || !isSwitch(r)) {
 			rules = append(rules, r)
 		}
 	}
@@ -135,6 +135,9 @@ func (l *Lab) search(ctx context.Context, p Plan) (*search, error) {
 	some := Villages(first, p.Seeds[:few])
 	more := append(Villages(first, p.Seeds[:half]), Villages(others, p.Seeds[:few])...)
 	s.rungs = [][]Village{some, more, Villages(l.Targets.Maps, p.Seeds)}
+	if least := len(s.all()) + 2*len(l.movable())*few + s.raceCost(perRound) + s.finish(nil); p.Runs < least {
+		return nil, fmt.Errorf("%d runs are too few to try anything with %d rules and %d villages: it takes %d or more", p.Runs, len(l.movable()), len(s.all()), least)
+	}
 	return s, nil
 }
 
@@ -393,6 +396,9 @@ func (s *search) child(parents []Setting, helped []move, credit map[move]float64
 	}
 	for n := 1 + s.rng.IntN(3); n > 0; n-- {
 		r := rules[s.rng.IntN(len(rules))]
+		if s.idle[r.Name] { // it may do something once others have changed, but seldom
+			r = rules[s.rng.IntN(len(rules))]
+		}
 		value := s.value(set, r.Name)
 		switch dice := s.rng.Float64(); {
 		case sum > 0 && dice < 0.5:
@@ -433,7 +439,7 @@ func (s *search) prune() error {
 				}
 				sets = append(sets, s.with(set, name, value))
 			}
-			if !s.fits(len(sets)*len(most) + s.shakeCost(set) + len(s.all())) {
+			if !s.fits(len(sets)*len(most) + len(s.all())) {
 				break
 			}
 			if sets, _, err = s.best(sets, most, s.wanted); err != nil {
@@ -474,7 +480,8 @@ func (l *Lab) shaken(set Setting) (sets []Setting, list []Shaken) {
 }
 
 // shake says how well a setting does with each of its numbers moved by 20%, and
-// what it loses by that on average.
+// what it loses by the worst of these. The average would favour changes that do
+// nothing.
 func (s *search) shake(set Setting) (list []Shaken, own Result, loss float64, err error) {
 	sets, list := s.shaken(set)
 	rs, err := s.judge(append(sets, set), s.rungs[1])
@@ -484,7 +491,7 @@ func (s *search) shake(set Setting) (list []Shaken, own Result, loss float64, er
 	own = rs[len(sets)]
 	for i := range list {
 		list[i].Result = rs[i]
-		loss += max(0, s.worth(set, own, s.wanted)-s.worth(set, rs[i], s.wanted)) / float64(len(list))
+		loss = max(loss, s.worth(set, own, s.wanted)-s.worth(set, rs[i], s.wanted))
 	}
 	return list, own, loss, nil
 }
@@ -525,8 +532,9 @@ func (s *search) shakeCost(set Setting) int { return (2*len(set) + 1) * len(s.ru
 func (s *search) reserve(set Setting) int { return len(set) * len(s.rungs[1]) }
 
 // finish is about what is still to be done with a setting: take back what can go,
-// shake it, and say why the rest is there.
-func (s *search) finish(set Setting) int { return 5*len(set)*len(s.rungs[1]) + len(s.all()) }
+// shake it, and say why the rest is there. The next round may find one with more
+// changes, so there is always room for three.
+func (s *search) finish(set Setting) int { return 5*max(3, len(set))*len(s.rungs[1]) + len(s.all()) }
 
 // Tune looks for better rules and checks them on villages it never used. The
 // report is there with an error as well: it has what was found until then.
@@ -575,7 +583,8 @@ func (s *search) run(r *Report) (err error) {
 	if _, err = s.climb(s.wanted, part(60), 2, false); err != nil {
 		return err
 	}
-	if r.Missed, err = s.outOfReach(part(78)); err != nil {
+	settled, err := s.outOfReach(part(78))
+	if err != nil {
 		return err
 	}
 	// now without what is out of reach, from the best that is known
@@ -610,7 +619,9 @@ func (s *search) run(r *Report) (err error) {
 			return err
 		}
 	}
-	r.Missed = slices.DeleteFunc(r.Missed, func(m Missed) bool { return r.TunedAfter.met(m.Target) })
+	if r.Missed, err = s.explain(r.TunedAfter, settled); err != nil {
+		return err
+	}
 
 	r.Runs = s.Spent
 	s.Say("%d runs; the final check on %d new villages", s.Spent, len(s.plan.Final)*len(s.Targets.Maps))
@@ -629,68 +640,89 @@ func (r Result) met(t *Target) bool {
 	return !slices.ContainsFunc(r.Verdicts, func(v Verdict) bool { return v.Target.Name == t.Name && !v.Met })
 }
 
-// Missed is a target that the best setting doesn't meet. Reached is a setting
-// that does, at the cost of other targets; nil when none was found. Then Settled
-// says that a search for this target alone got no nearer any more, and without it
-// nobody knows.
+// Missed is a target that the result doesn't meet. Nearest is the setting that
+// comes nearest when nothing else counts. Found: it meets the target, at the cost
+// of others. Settled: a search for this target alone got no nearer any more.
+// Without either nobody knows.
 type Missed struct {
-	Target  *Target
-	Reached Setting
-	Settled bool
-	Costs   []string // the targets that Reached misses and the best setting meets
-	Nearest Setting  // the setting that came nearest
-	Result  Result   // of Reached or Nearest
-	Tried   int      // settings
+	Target         *Target
+	Nearest        Setting
+	Found, Settled bool
+	Costs          []string // the targets that Nearest misses and the result meets
+	Result         Result   // of Nearest
+	Tried          int      // settings
+}
+
+// alone is the goal of one target.
+func alone(t *Target) goal {
+	return func(o *Target) float64 {
+		if o.Name == t.Name {
+			return 1
+		}
+		return 0
+	}
 }
 
 // outOfReach takes every target that the best setting misses, and looks for
 // rules that meet it whatever happens to the others. One that is settled without
 // that is dropped, so that the search doesn't bend the game towards what can't be.
-func (s *search) outOfReach(until int) (list []Missed, err error) {
-	elite, _, err := s.best(s.full, s.all(), s.wanted)
-	if err != nil {
-		return nil, err
-	}
-	rs, err := s.judge(elite[:1], s.all())
-	if err != nil {
-		return nil, err
-	}
-	best := rs[0]
-	var missed []*Target
+func (s *search) outOfReach(until int) (settled map[string]bool, err error) {
+	settled = map[string]bool{}
 	for i := range s.Targets.Targets {
-		if t := &s.Targets.Targets[i]; !best.met(t) {
-			missed = append(missed, t)
-		}
-	}
-	for i, t := range missed {
-		alone := func(o *Target) float64 {
-			if o.Name == t.Name {
-				return 1
-			}
-			return 0
-		}
-		s.Say("%q is missed: looking for rules that meet it alone", t.Name)
-		settled, err := s.climb(alone, s.Spent+(until-s.Spent)/(len(missed)-i), 2, true)
+		t := &s.Targets.Targets[i]
+		elite, _, err := s.best(s.full, s.all(), s.wanted) // the search for another target may have helped
 		if err != nil {
 			return nil, err
 		}
-		near, _, err := s.best(s.full, s.all(), alone)
+		rs, err := s.judge(elite[:1], s.all())
+		if err != nil {
+			return nil, err
+		}
+		if rs[0].met(t) {
+			continue
+		}
+		missed := 0 // it and those after it
+		for k := range s.Targets.Targets[i:] {
+			if !rs[0].met(&s.Targets.Targets[i+k]) {
+				missed++
+			}
+		}
+		s.Say("%q is missed: looking for rules that meet it alone", t.Name)
+		if settled[t.Name], err = s.climb(alone(t), s.Spent+(until-s.Spent)/missed, 2, true); err != nil {
+			return nil, err
+		}
+		near, _, err := s.best(s.full, s.all(), alone(t))
 		if err != nil {
 			return nil, err
 		}
 		if rs, err = s.judge(near[:1], s.all()); err != nil {
 			return nil, err
 		}
-		m := Missed{Target: t, Nearest: near[0], Result: rs[0], Tried: len(s.seen), Settled: settled}
-		if rs[0].met(t) {
-			m.Reached = near[0]
-			for k := range s.Targets.Targets {
-				if o := &s.Targets.Targets[k]; best.met(o) && !rs[0].met(o) {
-					m.Costs = append(m.Costs, o.Name)
-				}
+		s.dropped[t.Name] = settled[t.Name] && !rs[0].met(t)
+	}
+	return settled, nil
+}
+
+// explain says of every target that the result misses why that is.
+func (s *search) explain(result Result, settled map[string]bool) (list []Missed, err error) {
+	for i := range s.Targets.Targets {
+		t := &s.Targets.Targets[i]
+		if result.met(t) {
+			continue
+		}
+		near, _, err := s.best(s.full, s.all(), alone(t))
+		if err != nil {
+			return nil, err
+		}
+		rs, err := s.judge(near[:1], s.all())
+		if err != nil {
+			return nil, err
+		}
+		m := Missed{Target: t, Nearest: near[0], Result: rs[0], Found: rs[0].met(t), Settled: settled[t.Name], Tried: len(s.seen)}
+		for k := range s.Targets.Targets {
+			if o := &s.Targets.Targets[k]; result.met(o) && !rs[0].met(o) {
+				m.Costs = append(m.Costs, o.Name)
 			}
-		} else if settled {
-			s.dropped[t.Name] = true
 		}
 		list = append(list, m)
 	}
