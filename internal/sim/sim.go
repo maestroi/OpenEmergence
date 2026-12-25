@@ -463,6 +463,9 @@ type World struct {
 	// "<kind> finished" (GOAL: the feed shows the house rise) — one event,
 	// one counted action, no parity break. Transient — never saved, hashed.
 	finishKind string
+	// goal-7 M7: whether the feed has told of the first tool already — like
+	// finishKind, transient and display only, never saved or hashed.
+	toolSeen bool
 	// Goal-4 M1b (GOAL "Resources"): rock outcrops (tile -> stone held, 10
 	// each, the tile is grass under the rock), stumps (tile -> tick it grows
 	// back into a tree) and the work in flight (chop ticks per tree, quarry

@@ -1397,6 +1397,17 @@ func (w *World) execute(i int, d Decision) bool {
 			// applyDecision carries this decision's feed line as "<kind>
 			// finished" (one event, one counted action — GOAL "Buildings").
 			w.finishKind = b.Kind
+			if b.Kind == "quarry_pit" { // goal-7 M7: the feed tells of the big moments
+				pits := 0
+				for _, pb := range w.buildings {
+					if pb.Kind == "quarry_pit" && pb.Done {
+						pits++
+					}
+				}
+				if pits == 1 {
+					w.say("The quarry pit is finished.")
+				}
+			}
 			if b.Kind == "house" {
 				w.assignBeds(si)
 			}
@@ -1424,6 +1435,10 @@ func (w *World) execute(i int, d Decision) bool {
 			v.CarryWood -= w.Rule("tool_wood")
 			v.CarryStone -= w.Rule("tool_stone")
 			w.village.Tools++
+			if !w.toolSeen { // goal-7 M7: the feed tells of the first tool (display only, off the hash)
+				w.toolSeen = true
+				w.say("The first tool is made.")
+			}
 			v.workKind, v.workTile = "", -1
 		}
 		return true
