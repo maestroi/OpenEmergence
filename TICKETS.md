@@ -62,7 +62,7 @@ User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.
   
   Outcomes 2, 3 and 4 are all read from the same `sweep --seeds 1-10 --ticks 4320` table. When the default rules already meet them, one run of that table proves all three and nothing needs building for them.
 
-- [ ] T6 · goal change · normal · 2026-12-25 12:29
+- [~] T6 · goal change · normal · 2026-12-25 12:29 -> (T6) rules carry the new numbers; M1/M3/M7/M10 items rewritten to the lighter targets; G7M2.sh/G7M5.sh retired in CHECKS.md; ACCEPTANCE.md updated
   Goal 7 gets lighter balance targets: build the features first. All numbers of the game are balanced together in a later goal, so tuning for exact targets now is lost time. Every important number of the quarry pit, the town, the workshop and the tools is a rule in the registry, so that it can be changed later without code.
   
   These outcomes change; everything else in GOAL.md stays:
