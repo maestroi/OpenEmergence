@@ -102,4 +102,8 @@ func (w *World) hashNature(h *quickHash) {
 		}
 	}
 	putResourceMap(h, r)
+	for i := range w.buildings { // goal-8 M4: the hens and the eggs lying ready
+		putInt(h, int64(w.buildings[i].Hens))
+		putInt(h, int64(w.buildings[i].Eggs))
+	}
 }

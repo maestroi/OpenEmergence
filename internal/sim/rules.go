@@ -106,6 +106,14 @@ var defaultRuleTable = []Rule{
 	// goal-8 M3: a square planted with rootsNow() holds roots, and a ripe
 	// root tile gives root_food instead of harvest_food.
 	{Name: "root_food", Unit: "food per ripe root tile", Default: 2, Min: 1, Max: 10},
+	// goal-8 M4: the henhouse — hens eat hen_feed food per 10 hens a day, lay
+	// hen_eggs eggs a day, gain a hen every hen_days up to hen_max, and a
+	// slaughtered one gives hen_meat food. The rules only count while nature is 1.
+	{Name: "hen_feed", Unit: "food per 10 hens a day", Default: 5, Min: 1, Max: 50},
+	{Name: "hen_eggs", Unit: "eggs per hen a day", Default: 1, Min: 0, Max: 10},
+	{Name: "hen_days", Unit: "game days per new hen", Default: 3, Min: 1, Max: 60},
+	{Name: "hen_max", Unit: "hens in one henhouse", Default: 8, Min: 0, Max: 40},
+	{Name: "hen_meat", Unit: "food per slaughtered hen", Default: 2, Min: 0, Max: 20},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

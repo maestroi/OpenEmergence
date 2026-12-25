@@ -541,6 +541,17 @@ func (w *World) haul(i int) string {
 // berries, else to a poorer one.
 func (w *World) forage(i, least int, goal string) string {
 	v := &w.villagers[i]
+	if bi, ok := w.eggHenhouse(); ok && v.carryTotal() < w.Rule("carry_cap") { // goal-8 M4: the eggs before the berries
+		b := &w.buildings[bi]
+		if b.atDoor(v.X, v.Y) {
+			b.Eggs--
+			v.Carry++
+			v.Action = "gather"
+			return "gather"
+		}
+		w.visit(i, *b, 0)
+		return ""
+	}
 	if bi := w.adjacentBush(i); bi >= 0 && v.carryTotal() < w.Rule("carry_cap") {
 		w.bushes[bi].Berries--
 		v.Carry++
@@ -884,6 +895,11 @@ func (w *World) choiceView(i int) ChoiceView {
 	}
 	for _, b := range w.bushes {
 		c.Berries += b.Berries
+	}
+	for _, b := range w.buildings { // goal-8 M4: the eggs lying ready count with the berries
+		if b.Kind == "henhouse" && b.Done {
+			c.Berries += b.Eggs
+		}
 	}
 	if sites := w.openSites(); len(sites) > 0 {
 		b := w.buildings[sites[0]]
