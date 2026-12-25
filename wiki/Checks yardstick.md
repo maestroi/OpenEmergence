@@ -25,7 +25,18 @@
   (water tiles draw banked over, so the bank is the lake signature). Capture
   needs `--enable-unsafe-swiftshader --virtual-time-budget` (WebGL atlas draw;
   a plain `--disable-gpu` shot is blank). `sh checks/M1.sh` / `M3.sh` → PASS.
-  **verified** (both controls run).
+  **verified** (both controls run). **corrected 2026-12-25**: that row-0 pin
+  counted path sand, not the lake — `(244,207,135)` is edges.png row 0, the
+  frame `edges.path+path` draws for paths (`edges.water+water` draws row 1,
+  the blue `(51,158,187)`); the 2026-12-21 green measured path pixels (36543
+  at 8b7c03e), and on a fresh world the rule `layout` leaves them unworn
+  (`paths` absent from /api/state), so the pin could never hold again. The
+  censuses were re-pointed to the drawn bank's measured night blend
+  `(32,84,122)` in a 1280x1400 view (lakes inside the desktop 2x-zoom camera
+  window); **verified** (our build: `sh checks/M1.sh`/`M3.sh` PASS; panning the
+  camera over a lake shows 23458 px of `(32,84,122)`; negative control: water
+  overlay removed in a scratch copy → `water bank pixels 0` FAIL; atlas sheets
+  unchanged since 14a4cce — the row-0 pin was mislabelled from birth).
 - M4–M7 compare against GOAL.md/ACCEPTANCE.md reference values (save-contract
   keys `memories`/`relations`/`decisions[].source`/`hashes`, feed source
   marks, `VERSION` 0.2.0, README coverage) — never against this program's
