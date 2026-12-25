@@ -45,6 +45,14 @@ import (
 // end never overlap; a rule nobody heard of takes part.
 //
 // Nothing here changes once the search is there. What misses is reported.
+//
+// Added later: the first version of the search failed. It repaired two of the
+// five and called targets out of reach that random search did reach. The search
+// was changed after seeing that, so the five above are no fair test of it any
+// more, just like villages that were tuned on. So there is one more point:
+//
+//  7. Five other broken games, drawn at random (freshlyBroken), are played once,
+//     when the search is final. The same rules as for the points 1 to 3.
 var broken = []struct {
 	name  string
 	rules Setting
@@ -152,38 +160,73 @@ func (l *Lab) change(set Setting) (sum float64) {
 // Every case says RESULT; count them. The five can run as processes side by side
 // (-run TestProofRepair/0), each with TUNE_JOBS villages at a time.
 func TestProofRepair(t *testing.T) {
-	seed, _ := strconv.ParseUint(os.Getenv("TUNE_PROOF"), 10, 64)
 	for i, b := range broken {
-		t.Run(strconv.Itoa(i), func(t *testing.T) {
-			l := proofLab(t, b.rules)
-			p := proofPlan(max(1, seed), proofRuns)
-			r, err := l.Tune(context.Background(), p)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Logf("%s: broken by %v\n%s", b.name, b.rules, r.Text())
-			score, change := 0.0, 0.0
-			for i := range uint64(3) {
-				o := proofLab(t, b.rules)
-				q := p
-				q.Runs, q.Seed = r.Runs, p.Seed*10+i
-				set, err := randomSearch(o, q)
-				if err != nil {
-					t.Fatal(err)
-				}
-				runs, err := o.Runs(context.Background(), []Setting{set}, r.Villages)
-				if err != nil {
-					t.Fatal(err)
-				}
-				got := o.Targets.Judge(r.Villages, runs[0])
-				t.Logf("RANDOM %s: score %.3f, met %v, %v", b.name, got.Score, got.Met(), set)
-				score, change = score+got.Score/3, change+o.change(set)/3
-			}
-			won := r.After.Score > score+0.01 || r.After.Score >= score-0.01 && l.change(r.Setting) < change
-			t.Logf("RESULT %s: repaired %v, holds %v, better than random %v. Score %.3f (tuning %.3f) with %.1f octaves of change in %d runs, random %.3f with %.1f",
-				b.name, r.After.Met(), r.Holds(), won, r.After.Score, r.TunedAfter.Score, l.change(r.Setting), r.Runs, score, change)
-		})
+		t.Run(strconv.Itoa(i), func(t *testing.T) { repair(t, b.name, b.rules) })
 	}
+}
+
+// freshlyBroken draws games in which two or three rules, whichever, are at the
+// lowest or the highest value they can have, and returns the n-th that misses a
+// target by far: a score under 0.8 on seeds 1-20.
+func freshlyBroken(t *testing.T, n int) Setting {
+	l := proofLab(t, nil)
+	rng, rules, v := rand.New(rand.NewPCG(20261225, 7)), l.movable(), seeds(1, 20, 64)
+	for {
+		set := Setting{}
+		for k := 2 + rng.IntN(2); len(set) < k; {
+			r := rules[rng.IntN(len(rules))]
+			if value := []int{r.Min, r.Max}[rng.IntN(2)]; value != r.Value {
+				set[r.Name] = value
+			}
+		}
+		runs, err := l.Runs(context.Background(), []Setting{set}, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l.Targets.Judge(v, runs[0]).Score < 0.8 {
+			if n--; n < 0 {
+				return set
+			}
+		}
+	}
+}
+
+// Point 7.
+func TestProofFresh(t *testing.T) {
+	for i := range 5 {
+		t.Run(strconv.Itoa(i), func(t *testing.T) { repair(t, "fresh "+strconv.Itoa(i), freshlyBroken(t, i)) })
+	}
+}
+
+func repair(t *testing.T, name string, rules Setting) {
+	seed, _ := strconv.ParseUint(os.Getenv("TUNE_PROOF"), 10, 64)
+	l := proofLab(t, rules)
+	p := proofPlan(max(1, seed), proofRuns)
+	r, err := l.Tune(context.Background(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%s: broken by %v\n%s", name, rules, r.Text())
+	score, change := 0.0, 0.0
+	for i := range uint64(3) {
+		o := proofLab(t, rules)
+		q := p
+		q.Runs, q.Seed = r.Runs, p.Seed*10+i
+		set, err := randomSearch(o, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runs, err := o.Runs(context.Background(), []Setting{set}, r.Villages)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := o.Targets.Judge(r.Villages, runs[0])
+		t.Logf("RANDOM %s: score %.3f, met %v, %v", name, got.Score, got.Met(), set)
+		score, change = score+got.Score/3, change+o.change(set)/3
+	}
+	won := r.After.Score > score+0.01 || r.After.Score >= score-0.01 && l.change(r.Setting) < change
+	t.Logf("RESULT %s: repaired %v, holds %v, better than random %v. Score %.3f (tuning %.3f) with %.1f octaves of change in %d runs, random %.3f with %.1f",
+		name, r.After.Met(), r.Holds(), won, r.After.Score, r.TunedAfter.Score, l.change(r.Setting), r.Runs, score, change)
 }
 
 // Point 4.

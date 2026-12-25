@@ -9,8 +9,8 @@ import (
 	"openemergence/internal/sim"
 )
 
-// Effect is what one rule does to the targets when it alone is moved: once to
-// about half and once to about double, or to the end of its range.
+// Effect is what one rule does to the targets when it alone is moved, once down
+// and once up.
 type Effect struct {
 	Rule   sim.Rule
 	Moves  []Move
@@ -25,12 +25,18 @@ type Move struct {
 	Clear  []bool
 }
 
-// Effects moves every one of the rules alone. The most important ones come first.
-func (l *Lab) Effects(ctx context.Context, villages []Village, rules []sim.Rule) ([]Effect, error) {
+// Effects moves every one of the rules alone: to about half and double, or with
+// far halfway to either end of its range, counted in octaves. The most important
+// rules come first.
+func (l *Lab) Effects(ctx context.Context, villages []Village, rules []sim.Rule, far bool) ([]Effect, error) {
 	settings, es := []Setting{nil}, []Effect{}
 	for _, r := range rules {
 		e := Effect{Rule: r}
-		for _, by := range []float64{-1, 1} {
+		down, up := -1.0, 1.0
+		if far {
+			down, up = l.halfway(r.Name, r.Value, r.Min), l.halfway(r.Name, r.Value, r.Max)
+		}
+		for _, by := range []float64{down, up} {
 			if v := l.step(r.Name, r.Value, by); v != r.Value {
 				settings = append(settings, Setting{r.Name: v})
 				e.Moves = append(e.Moves, Move{Value: v})

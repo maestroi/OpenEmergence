@@ -235,7 +235,7 @@ type Report struct {
 	Without                 []Result // for each change, in order: the result without it
 	Shaken                  []Shaken
 	Unshaken                Result // the result on the villages of Without and Shaken
-	Some                    int    // how many of the tuning villages those are
+	Some, Few               int    // how many of the tuning villages those are, and those of Effects
 	Missed                  []Missed
 	Effects                 []Effect
 }
@@ -350,7 +350,7 @@ func (r *Report) Text() string {
 		}
 	}
 
-	p("\n## Targets the numbers can't meet\n")
+	p("\n## Targets that are not met, and why\n")
 	if len(r.Missed) == 0 {
 		p("None: the villages it was tuned on meet every target.")
 	}
@@ -367,6 +367,9 @@ func (r *Report) Text() string {
 				costs = "but then this is missed: " + strings.Join(m.Costs, ", ")
 			}
 			p("- **%s** is in conflict with the others. `%v` meets it (%s), %s.", m.Target.Name, m.Reached, strings.Join(how, "; "), costs)
+		} else if !m.Settled {
+			p("- **%s** (%s) is not met, and the search was too short to say whether it can be. Of %d settings tried `%v` comes nearest: %s. More `--runs` will tell.",
+				m.Target.Name, m.Target.Asks(), m.Tried, m.Nearest, strings.Join(how, "; "))
 		} else {
 			p("- **%s** (%s) is out of reach. None of the %d settings tried meets it, also when nothing else counts. The nearest is `%v`: %s. Numbers alone don't do it: the game misses a feature for this, or the target asks too much. It was left out of the search, so nothing was bent for it.",
 				m.Target.Name, m.Target.Asks(), m.Tried, m.Nearest, strings.Join(how, "; "))
@@ -396,7 +399,7 @@ func (r *Report) Text() string {
 		p("\nHow it does with each number moved by 20%% was not tried: too few runs.")
 	}
 
-	p("\n## Which rules matter\n\nEach rule alone, to about half and double of today's number.\n\n%s", EffectsText(r.Targets, r.Effects))
+	p("\n## Which rules matter\n\nEach rule alone, moved halfway to the lower and the upper end of its range (as doublings go), on %d villages.\n\n%s", r.Few, EffectsText(r.Targets, r.Effects))
 
 	p("\n## How it was done\n")
 	p("- Tuned on seeds %s, checked on seeds %s, %d days each, maps %s.", spans(r.Plan.Seeds), spans(r.Plan.Final), r.Targets.Days, strings.Trim(fmt.Sprint(r.Targets.Maps), "[]"))

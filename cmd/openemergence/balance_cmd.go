@@ -113,12 +113,12 @@ func balanceCmd(stdout, stderr io.Writer, args []string) int {
 		}
 	}
 	if *effects {
-		es, err := lab.Effects(ctx, villages, lab.Rules)
+		es, err := lab.Effects(ctx, villages, lab.Rules, false)
 		if err != nil {
 			fmt.Fprintln(stderr, "balance:", err)
 			return 1
 		}
-		fmt.Fprintf(stdout, "\nWhat each rule does, moved alone:\n\n%s", tune.EffectsText(ts, es))
+		fmt.Fprintf(stdout, "\nWhat each rule does, moved alone to about half and double:\n\n%s", tune.EffectsText(ts, es))
 	}
 	return 0
 }

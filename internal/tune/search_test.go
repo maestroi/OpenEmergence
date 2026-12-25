@@ -69,7 +69,7 @@ func withTarget(t *testing.T, l *Lab, target string) *Lab {
 func TestTuneSaysWhatNoNumberCanDo(t *testing.T) {
 	l := withTarget(t, toy(t, 40, 8), `{"name": "a big city", "measure": "people", "day": 1, "min": 500}`)
 	r := tuned(t, l, plan(800))
-	if len(r.Missed) != 1 || r.Missed[0].Target.Name != "a big city" || r.Missed[0].Reached != nil {
+	if len(r.Missed) != 1 || r.Missed[0].Target.Name != "a big city" || r.Missed[0].Reached != nil || !r.Missed[0].Settled {
 		t.Fatalf("missed: %+v", r.Missed)
 	}
 	if len(r.Setting) != 0 {
@@ -106,6 +106,33 @@ func TestTuneKeepsToTheRangesAndLeavesSwitchesAlone(t *testing.T) {
 		return play(ctx, v, r)
 	}
 	tuned(t, l, plan(300))
+}
+
+// A number that is far off at the end of its range takes a leap: nothing near it
+// is any better.
+func TestTuneLeapsOutOfAHole(t *testing.T) {
+	l := toy(t, 40, 8)
+	l.rule("charm").Value = 100
+	play := l.Play
+	l.Play = func(ctx context.Context, v Village, r map[string]int) (Run, error) {
+		run, err := play(ctx, v, r)
+		if r["charm"] > 30 {
+			run.Values[0] = 10
+		}
+		return run, err
+	}
+	if r := tuned(t, l, plan(300)); !r.After.Met() || len(r.Setting) != 1 {
+		t.Errorf("changed %v:\n%s", r.Setting, r.Text())
+	}
+}
+
+// Out of reach is only said after a search for that target alone got no nearer.
+func TestTuneAdmitsThatItDoesNotKnow(t *testing.T) {
+	l := withTarget(t, toy(t, 40, 8), `{"name": "a big city", "measure": "people", "day": 1, "min": 500}`)
+	r := tuned(t, l, plan(230))
+	if len(r.Missed) != 1 || r.Missed[0].Settled || strings.Contains(r.Text(), "misses a feature") || !strings.Contains(r.Text(), "too short") {
+		t.Errorf("missed %+v:\n%s", r.Missed, r.Text())
+	}
 }
 
 func TestASwitchMovesOnlyWhenItIsNamed(t *testing.T) {
@@ -278,10 +305,11 @@ func TestPruneTakesBackWhatAddsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.full = []Setting{{"growth": 40, "luck": 80, "charm": 3}}
+	s.pool = s.full
 	if err := s.prune(); err != nil {
 		t.Fatal(err)
 	}
-	if elite, _, err := s.best(s.wanted); err != nil || len(elite[0]) != 1 || elite[0]["growth"] == 0 {
+	if elite, _, err := s.best(s.full, s.all(), s.wanted); err != nil || len(elite[0]) != 1 || elite[0]["growth"] == 0 {
 		t.Errorf("left %v, %v", elite[0], err)
 	}
 }

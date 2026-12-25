@@ -104,7 +104,7 @@ func TestStepStaysInRangeAndAlwaysMoves(t *testing.T) {
 
 func TestEffectsFindTheRulesThatMatter(t *testing.T) {
 	l := toy(t, 40, 8)
-	es, err := l.Effects(context.Background(), seeds(1, 10, 64), l.Rules)
+	es, err := l.Effects(context.Background(), seeds(1, 10, 64), l.Rules, false)
 	if err != nil {
 		t.Fatal(err)
 	}

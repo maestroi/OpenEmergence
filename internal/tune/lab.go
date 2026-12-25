@@ -166,3 +166,9 @@ func (l *Lab) step(name string, v int, by float64) int {
 	}
 	return max(min(v, r.Min), min(max(v, r.Max), n))
 }
+
+// halfway is the step from a value to the middle between it and an end of the
+// range, 0 when it is at that end.
+func (l *Lab) halfway(name string, v, end int) float64 {
+	return (l.octaves(name, end) - l.octaves(name, v)) / 2
+}
