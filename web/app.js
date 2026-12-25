@@ -768,6 +768,7 @@ function buildings(s) {
   if (key === buildingsKey) return;
   buildingsKey = key;
   buildL.removeChildren().forEach(o => o.destroy());
+  const names = [];
   for (const b of s.buildings || []) {
     if (!b.done) continue;
     const drawn = b.name && b.name !== BUILDING_NAMES[b.kind] ? b.name.replaceAll(' ', '_') : b.kind; // stone_house
@@ -785,7 +786,16 @@ function buildings(s) {
     name.anchor.set(.5, 1);
     name.x = sprite.x;
     name.y = sprite.y - h - 2;
-    buildL.addChild(name);
+    name.kind = b.kind;
+    names.push(name);
+  }
+  // A name that would run over another one is left out, the kinds there are
+  // many of first; a tap still says it.
+  const many = n => names.filter(o => o.kind === n.kind).length;
+  const shown = [];
+  for (const n of names.map(n => [many(n), n]).sort((a, b) => a[0] - b[0]).map(x => x[1])) {
+    if (shown.some(o => Math.abs(o.x - n.x) < (o.width + n.width) / 2 && Math.abs(o.y - n.y) < (o.height + n.height) / 2)) n.destroy();
+    else shown.push(buildL.addChild(n));
   }
   for (const site of sites) {
     const sprite = art.sprite(site.kind + '_site');

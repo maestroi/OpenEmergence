@@ -445,9 +445,9 @@ All of it is rules — `town`, `pit_work`, `pit_at`, `tool_wood`, `tool_stone`,
 `tool_work`, `tool_uses`, `tool_speed` — in the admin panel with the other 36.
 The top bar shows the tools in store beside stone once the village has a
 workshop or a tool; a villager's panel says `has a tool`; the feed tells of the
-first pit, the town and the first tool; `run` prints the stage, the pits, the
-workshops and the tools in its day-by-day report, and `--metrics` writes them
-(`stage`, `stone_in`, `tools`).
+first pit, the town and the first tool; `run` prints the
+tools in store each day, and `--metrics` writes `stage`, `stone_in` and `tools`
+per day.
 
 A world saved without the rule goes on with `evolve` 0 (and `town` 0), exactly
 as before, also with `rules/thriving.json` — the same state hash — and replays.

@@ -36,19 +36,19 @@ before this go on exactly as they were; a new world has all of it.
   their own art, and a tap says what they are, what they give and why they
   stand there; a villager's panel says `has a tool`. The map names every
   building with its own name — `stone house`, `big storehouse` — and the feed
-  tells of the first pit, the town and the first tool.
-- **Headless**: `run` prints the stage, the pits, the workshops and the tools
-  in its day-by-day report, and `--metrics` writes them (`stage`, `stone_in`,
-  `tools` per day).
+  tells of the first pit, the town and the first tool. Where buildings stand
+  close, only some show their name, so that names never run over each other.
+- **Headless**: `run` prints the tools in store each day, and `--metrics`
+  writes `stage`, `stone_in` and `tools` per day.
 - **New rules**, all in the admin panel with the others: `town` (1 in new
   worlds, 0 keeps the old world exactly), `pit_work` 10, `pit_at` 20,
   `tool_wood` 2, `tool_stone` 1, `tool_work` 12, `tool_uses` 60 and
   `tool_speed` 50. A world saved before this goal loads with `town` 0 and
   replays with the same state hash, also with `rules/thriving.json`.
 
-Known from the blind town play (2026-12-25): on a narrow screen the map's
-building labels can overlap, and tapping the middle of a 2x2 building can
-select the worker standing at its door rather than the building itself.
+Known from the blind town play (2026-12-25): tapping the middle of a 2x2
+building can select the worker standing at its door rather than the building
+itself.
 
 ## 0.8.0
 
