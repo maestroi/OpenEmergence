@@ -69,7 +69,8 @@ var buildingSpecs = map[string]buildingSpec{
 	"storehouse":  {15, 6, 20, 2, 2},
 	"fishing_hut": {8, 0, 10, 2, 2},
 	"farm_plot":   {4, 0, 6, 4, 2},
-	"quarry_pit":  {12, 0, 16, 2, 2}, // goal-7: costs only wood (GOAL "Quarry pit")
+	"quarry_pit":  {12, 0, 16, 2, 2},  // goal-7: costs only wood (GOAL "Quarry pit")
+	"workshop":    {20, 10, 30, 2, 2}, // goal-7: the town's workshop (GOAL "Workshop")
 }
 
 // stage is a step in the life of a village (evolve.go): what it takes to get
@@ -112,6 +113,10 @@ var stages = []stage{
 			"house":      {name: "stone house", wood: 6, stone: 5, work: 24, beds: 5, sleep: 2, couples: 2},
 			"storehouse": {name: "big storehouse", wood: 12, stone: 6, work: 30, hold: 50},
 		},
+	},
+	{
+		name: "town", people: 45, food: 40, wood: 100, stone: 60,
+		builds: []wish{{kind: "workshop", want: 1}},
 	},
 }
 

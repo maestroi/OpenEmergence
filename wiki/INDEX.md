@@ -64,3 +64,4 @@
 - [[Choice prompt]] — choicePrompt/ChoiceView, jobs-engine decision path, goal-5 list on the live prompt (Carry/nearest-food distance/stock/Actions), idle fixture invalid for choices → stub fallback, retirement `<new>` truncates at `)`
 - [[Playwright module path]] — browser-probe checks require `/tmp/opencode/uitest/node_modules/playwright-core`; /tmp pruning deletes it, module lives at `/tmp/opencode/node_modules`; symlink restore fixes the M8a gate with no product change
 - [[Quarry pit]] — goal-7 M1, town rule, quarry_pit {12 wood 0 stone 16 work 2x2}, wantsPit/pitStone/lands, Building.Dug, pit-door quarry, pit_work/pit_at rules, TestTownPit
+- [[Town stage]] — goal-7 M2, third stages entry town (45 people, food 40, 100 wood, 60 stone, one workshop want 1), workshop {20 wood 10 stone 30 work 2x2}, stageLimit helper, wished() town gate, TestTownStage

@@ -286,3 +286,137 @@ func TestTownPit(t *testing.T) {
 		t.Fatal("town 0: a quarry_pit proposal was accepted")
 	}
 }
+
+// townHamlet is hamlet with n people — more than the 20 a new world holds, so
+// the rest are appended with a house for every five of them, as hamlet does.
+func townHamlet(t *testing.T, n, stage int) *World {
+	t.Helper()
+	w := hamlet(t, 20, stage)
+	for len(w.villagers) < n {
+		i := len(w.villagers)
+		if i%5 == 0 {
+			w.buildings = append(w.buildings, Building{Kind: "house", X: 20 + 4*(i/5), Y: 24, Done: true, Work: 12})
+		}
+		w.villagers = append(w.villagers, Villager{ID: i, Name: fmt.Sprintf("v%d", i), Health: 100, X: 30, Y: 32, Home: len(w.buildings) - 1, Hunger: 0, Energy: 100})
+	}
+	return w
+}
+
+// TestTownStage — goal-7 M2 (GOAL.md "Town"/"Workshop", PLAN M2): the third
+// stage entry (town: 45 people, food 40 tenths, 100 wood, 60 stone, one
+// workshop wanted), the workshop spec {20 wood, 10 stone, 30 work, 2x2}, the
+// last stage a village can reach (2 without townOn(), so Stage() shows nothing
+// missing there and nobody moves on), and wished() never naming a workshop
+// without townOn(). A prepared stone village names what is missing, becomes a
+// town when it has everything, then wants and builds exactly one workshop; a
+// wooden camp that has everything becomes a stone village first.
+func TestTownStage(t *testing.T) {
+	// --- the spec (GOAL "Workshop": 2x2 with a door) and the cost ---
+	wood, stone, work, ok := BuildingSpec("workshop")
+	if !ok || wood != 20 || stone != 10 || work != 30 {
+		t.Fatalf("workshop spec %d/%d/%d (ok %v), want 20/10/30", wood, stone, work, ok)
+	}
+	if fw, fh, ok := BuildingSpan("workshop"); !ok || fw != 2 || fh != 2 {
+		t.Fatalf("workshop footprint %dx%d (ok %v), want 2x2", fw, fh, ok)
+	}
+
+	// --- a prepared stone village names what is missing for the town ---
+	w := townHamlet(t, 45, 1)
+	w.Rules().Set("town", 1)
+	name, next, missing := w.Stage()
+	if name != "stone village" || next != "town" || len(missing) != 1 || !strings.Contains(missing[0], "food") {
+		t.Fatalf("stage %q on its way to %q, missing %q, want the food line only", name, next, missing)
+	}
+	w.village.Food = 600 // 4.6 days for 45 people at eat_relief 50
+	if _, _, missing := w.Stage(); len(missing) != 0 {
+		t.Fatalf("everything is there, but it still misses %q", missing)
+	}
+
+	// --- it becomes a town, and the feed tells of it by itself ---
+	w.grow()
+	if w.stage != 2 {
+		t.Fatalf("stage %d after everything is there, want 2 (town)", w.stage)
+	}
+	if !said(w, "town") {
+		t.Fatal("the feed does not tell of the town")
+	}
+	if name, next, _ := w.Stage(); name != "town" || next != "" {
+		t.Fatalf("the town %q is on its way to %q — the town is the last stage a village can reach", name, next)
+	}
+
+	// --- it wants and builds exactly one workshop ---
+	if got := w.wished(); got != "workshop" {
+		t.Fatalf("wished() %q, want workshop", got)
+	}
+	if !w.allowed("workshop") {
+		t.Fatal("a town does not allow a workshop")
+	}
+	x, y := w.firstBuildTile("workshop")
+	if x < 0 {
+		t.Fatal("no workshop tile offered in the meadow")
+	}
+	if !w.execute(0, Decision{Action: "propose", Target: fmt.Sprintf("workshop,%d,%d", x, y), Source: "test"}) {
+		t.Fatalf("propose workshop at %d,%d refused: %s", x, y, w.proposeRefusal)
+	}
+	sites := w.openSites()
+	if len(sites) != 1 {
+		t.Fatalf("want 1 open site, got %d", len(sites))
+	}
+	if b := &w.buildings[sites[0]]; b.WoodNeed != 20 || b.StoneNeed != 10 {
+		t.Fatalf("site needs wood %d stone %d, want 20 and 10", b.WoodNeed, b.StoneNeed)
+	}
+	if a := adjTile(w, w.buildings[sites[0]].Y*w.size+w.buildings[sites[0]].X); a >= 0 {
+		stand(w, a)
+	} else {
+		t.Fatal("no passable tile beside the workshop site")
+	}
+	v := &w.villagers[0]
+	v.Carry, v.CarryWood, v.CarryStone, v.CarryFish = 0, 20, 10, 0
+	if !decide(w, "deliver") {
+		t.Fatal("deliver to the workshop site was refused")
+	}
+	for k := 0; k < 30; k++ {
+		if !decide(w, "build") {
+			t.Fatalf("build %d: refused", k+1)
+		}
+	}
+	n := 0
+	for _, b := range w.buildings {
+		if b.Kind == "workshop" && b.Done {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("%d workshops stand, want exactly 1", n)
+	}
+	if got := w.wished(); got != "" {
+		t.Fatalf("wished() %q after the one workshop, want \"\"", got)
+	}
+
+	// --- with town 0 it stays a stone village, and wished() never names
+	// a workshop without townOn() ---
+	w2 := townHamlet(t, 45, 1) // town defaults to 0
+	if name, next, missing := w2.Stage(); name != "stone village" || next != "" || len(missing) != 0 {
+		t.Fatalf("town 0: stage %q shows %q missing %q, want no next and nothing missing", name, next, missing)
+	}
+	w2.grow()
+	if w2.stage != 1 {
+		t.Fatalf("town 0: stage %d, want the stone village to stay", w2.stage)
+	}
+	w2.stage = 2 // an artificial state the guard must cover
+	if got := w2.wished(); got == "workshop" {
+		t.Fatal("town 0: wished() names a workshop")
+	}
+
+	// --- a wooden camp that has everything becomes a stone village first ---
+	w3 := townHamlet(t, 50, 0)
+	w3.Rules().Set("town", 1)
+	w3.village.Food = 600
+	if _, next, missing := w3.Stage(); next != "stone village" || len(missing) != 0 {
+		t.Fatalf("the camp is on its way to %q, missing %q, want the stone village with nothing missing", next, missing)
+	}
+	w3.grow()
+	if w3.stage != 1 {
+		t.Fatalf("stage %d after the camp has everything, want 1 (a stone village first)", w3.stage)
+	}
+}

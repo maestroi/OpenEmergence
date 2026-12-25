@@ -157,7 +157,7 @@ func (w *World) Stage() (name, next string, missing []string) {
 		return "", "", nil
 	}
 	name = stages[w.stage].name
-	if w.stage+1 == len(stages) {
+	if w.stage+1 >= w.stageLimit() { // the last stage a village can reach (town.go)
 		return name, "", nil
 	}
 	s, people, outside := stages[w.stage+1], w.Survivors(), 0
@@ -220,6 +220,9 @@ func (w *World) wished() string {
 	}
 	for _, s := range stages[:w.stage+1] {
 		for _, x := range s.builds {
+			if x.kind == "workshop" && !w.townOn() {
+				continue // GOAL "Workshop": allowed from the town stage on, and the town rule is what opens it
+			}
 			if have[x.kind] < x.want {
 				return x.kind
 			}
@@ -731,7 +734,7 @@ func (w *World) hashEvolve(h hash.Hash64) {
 // checkEvolve reports what is wrong with the stage, levels and tasks of a
 // loaded world.
 func (w *World) checkEvolve() error {
-	if w.stage < 0 || w.stage >= len(stages) {
+	if w.stage < 0 || w.stage >= w.stageLimit() { // the last stage a village can reach (town.go)
 		return fmt.Errorf("save: there is no stage %d", w.stage)
 	}
 	for i, b := range w.buildings {

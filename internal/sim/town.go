@@ -9,6 +9,17 @@ package sim
 // townOn reports whether the town rule is on (a new world's rule, 0 until M5).
 func (w *World) townOn() bool { return w.Rule("town") > 0 && w.evolveOn() }
 
+// stageLimit is how many stages a village can reach: the town entry stands
+// behind the town rule, so without it the stone village is the last stage a
+// village can reach (2) — Stage() shows nothing missing there and nobody moves
+// on. Used wherever the code looks at the length of stages.
+func (w *World) stageLimit() int {
+	if w.townOn() {
+		return len(stages)
+	}
+	return 2
+}
+
 // wantsPit reports whether the village wants a quarry pit now (GOAL "Quarry
 // pit": "A village without a model builds one when the rocks it can reach are
 // nearly used up"): the rule on, no pit standing or opening (an open site
