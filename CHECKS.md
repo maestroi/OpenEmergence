@@ -396,7 +396,7 @@ time (the half-core default is asserted from the startup line, not by
 timing); the >=3x leg measures the same 200-run shape at 144 ticks
 (parallel efficiency is tick-independent); G6M7's three legs run `--jobs 10`
 to stay inside the 10m item limit. Seen to fail on the current tree (all
-rc 1): G6M1 `FAIL: sweep refused the basic invocation (rc 2)`; G6M2
+rc 1): G6M1 `FAIL: seed 1: sweep alive=47, a single run ends 45 — rows are not the run's` (leg 2; the metrics' boundary day-row gap — fixed a744410) and `FAIL: parallel is only 6158ms vs 2688ms serial — under the 3x floor` (leg 3 under another session's burst; the product-side cause at Go's default GC target was 2.24x — fixed bbcc0b6; G6M1 green 2026-12-25 at 3.44x); G6M2
 `FAIL: run prints no focus line in GOAL's words (ACCEPTANCE M2)`; G6M3
 `FAIL: sweep failed (rc 2)`; G6M4 `FAIL: sweep failed (rc 2)`; G6M5
 `FAIL: sweep failed (rc 2)`; G6M6 `FAIL: sweep failed (rc 2)`; G6M7

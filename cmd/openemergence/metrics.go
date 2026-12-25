@@ -45,17 +45,24 @@ type dayJSON struct {
 	Layout int `json:"layout"`
 }
 
+// gameDays counts the game days a run has elapsed: every completed day, plus
+// the day under way (a partial day counts as one, a world stopped exactly at
+// a boundary counts the day just begun). It equals the metrics row count the
+// G6M1 fix predates, so `asks.per_day` keeps its old meaning — total over the
+// days the run covered, never diluted by a day whose ticks have not run.
+func gameDays(tick int) int { return (tick + sim.DayTicks - 1) / sim.DayTicks }
+
 // writeMetrics serialises the terrain counts, the per-game-day rows, the
 // decision source counts (M5, GOAL outcome 5: "the metrics count model, stub
 // and fallback decisions") and — M1a (PLAN metrics contract) — the four
 // action classes (GOAL outcome 2) and the asks (GOAL outcome 1: decision and
-// plan asks, their total and per_day = total / game days). cmd owns the file
-// I/O; sim computes the rows and the counts.
-func writeMetrics(path string, stats []sim.DayStat, terrain map[string]int, sources map[string]int, classes map[string]int, askDecision, askPlan int, adminTouched bool) error {
+// plan asks, their total and per_day = total / game days elapsed). cmd owns
+// the file I/O; sim computes the rows and the counts.
+func writeMetrics(path string, stats []sim.DayStat, days int, terrain map[string]int, sources map[string]int, classes map[string]int, askDecision, askPlan int, adminTouched bool) error {
 	total := askDecision + askPlan
 	perDay := 0.0
-	if len(stats) > 0 {
-		perDay = float64(total) / float64(len(stats))
+	if days > 0 {
+		perDay = float64(total) / float64(days)
 	}
 	doc := struct {
 		Terrain map[string]int `json:"terrain"`

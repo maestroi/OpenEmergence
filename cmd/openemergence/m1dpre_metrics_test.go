@@ -22,13 +22,13 @@ import (
 func TestMetricsVillageColumns(t *testing.T) {
 	w := sim.NewWorld(1)
 	w.SetBrain(llm.NewStub(1))
-	for i := 0; i < sim.DayTicks; i++ { // exactly one game day: day 0 freezes
+	for i := 0; i < sim.DayTicks; i++ { // one game day: day 0 freezes, day 1 begins
 		w.Tick()
 	}
 	stock := w.VillageStock()
 	path := filepath.Join(t.TempDir(), "m.json")
 	ac := w.AskCounts()
-	if err := writeMetrics(path, w.DayStats(), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"], w.AdminTouched()); err != nil {
+	if err := writeMetrics(path, w.DayStats(), gameDays(w.TickCount()), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"], w.AdminTouched()); err != nil {
 		t.Fatalf("writeMetrics: %v", err)
 	}
 	data, err := os.ReadFile(path)
@@ -50,8 +50,12 @@ func TestMetricsVillageColumns(t *testing.T) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		t.Fatalf("metrics JSON: %v", err)
 	}
-	if len(doc.Days) != 1 {
-		t.Fatalf("one game day must freeze one row, got %d", len(doc.Days))
+	if len(doc.Days) != 2 {
+		// Re-recorded for the G6M1 fix: at tick 144 day 0 is frozen and day 1
+		// has begun (its midnight turn ran), so the report carries the day
+		// under way too — the last row is the world's final state. The
+		// village-column checks below stay on the frozen day-0 row.
+		t.Fatalf("one game day must freeze one row and carry the day begun, got %d", len(doc.Days))
 	}
 	d := doc.Days[0]
 	for _, k := range []string{"food", "wood", "stone", "fish"} {
