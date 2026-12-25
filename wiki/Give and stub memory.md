@@ -38,6 +38,15 @@ carries 3 or more; the stub skips a bush it found empty in the last 36 ticks;
   StockCap=5 while not hungry, so hunger 70 usually finds food in hand.
   Empty-failure comparison after tuning: 71 vs 1508 (--no-memory). Negative
   control seen: old foraging restored → `dead: [Oskar]`.
+  Correction 2026-12-25 (done-gate part 3, **verified** on the current tree):
+  after T3a's jobs engine the rules-less default world lives by thriving.json
+  and ends `run --seed 1 --ticks 10000 --villagers 10` at 60 survivors
+  (outcome 4: the village grows), and the empty-bush signal is stripped
+  (measured 2 vs 2 even on the old-world pin) — `checks/M4.sh` was
+  re-recorded onto the pre-T3a pin (`--rules` shifts 0 / storehouse_cap 100
+  / catch_fish 1, the pin `TestM4FullMilestone` rides), where 10/10 + the
+  save contract still hold; the empty-bush comparison lives only in the M4c
+  unit gate. The 10/10 golden above now reads as the pinned-world result.
 - **ruled out:** give before eat (self-preservation first — GOAL's stub core
   eats when hungry and carrying); giving while asleep (wakes the villager,
   drains energy — probe-measured deaths).
