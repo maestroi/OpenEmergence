@@ -91,6 +91,12 @@ var defaultRuleTable = []Rule{
 	{Name: "tool_work", Unit: "ticks", Default: 12, Min: 1, Max: 100},
 	{Name: "tool_uses", Unit: "uses per tool", Default: 60, Min: 1, Max: 1000},
 	{Name: "tool_speed", Unit: "% faster", Default: 50, Min: 0, Max: 100},
+	// Nature (nature.go): 1 lets the forest live — a felled tree's stump grows
+	// back slowly (tree_days) and only near standing trees. The rules after it
+	// only count while it is 1. M5: 1 in a new world; a save from before the
+	// rule loads with 0 (laterRules, preChangeRuleDefaults).
+	{Name: "nature", Unit: "0 off, 1 on", Default: 0, Min: 0, Max: 1},
+	{Name: "tree_days", Unit: "game days", Default: 8, Min: 1, Max: 60},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

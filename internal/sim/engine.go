@@ -33,9 +33,32 @@ func (w *World) Tick() []Event {
 	}
 	// Goal-4 M1b (GOAL "Wood"): a stump grows back into a tree after 2 game
 	// days (the tile was a tree all along — the stump only blocks chopping).
-	for i, regrow := range w.stumpAt {
-		if regrow <= w.tick {
-			delete(w.stumpAt, i)
+	// Goal-8 M1: with nature on, a due stump becomes a tree only where a
+	// standing tree is within 2 squares; a lonely one is due again a day
+	// later. The due stumps are collected first and every one is decided on
+	// the forest as it was before this tick, then the map changes — so Go's
+	// map order cannot matter. Without the rule the loop is what it was.
+	if w.natureOn() {
+		var due []int
+		grow := make(map[int]bool, len(w.stumpAt))
+		for i, regrow := range w.stumpAt {
+			if regrow <= w.tick {
+				due = append(due, i)
+				grow[i] = w.treeNear(i)
+			}
+		}
+		for _, i := range due {
+			if grow[i] {
+				delete(w.stumpAt, i)
+			} else {
+				w.stumpAt[i] = w.tick + DayTicks
+			}
+		}
+	} else {
+		for i, regrow := range w.stumpAt {
+			if regrow <= w.tick {
+				delete(w.stumpAt, i)
+			}
 		}
 	}
 	// M6: decisions recorded during this tick (mixed into its state hash).
@@ -1156,7 +1179,11 @@ func (w *World) execute(i int, d Decision) bool {
 		if w.treeWork[ti] >= w.Rule("chop_work") {
 			delete(w.treeWork, ti)
 			v.CarryWood += w.Rule("chop_wood")
-			w.stumpAt[ti] = w.tick + w.Rule("stump_regrow_days")*DayTicks
+			regrow := w.Rule("stump_regrow_days")
+			if w.natureOn() {
+				regrow = w.Rule("tree_days") // goal-8 M1: the forest grows back slowly
+			}
+			w.stumpAt[ti] = w.tick + regrow*DayTicks
 			v.workKind, v.workTile = "", -1
 			w.wearTool(i, 1) // one finished tree is one use (GOAL "Tools")
 		}
