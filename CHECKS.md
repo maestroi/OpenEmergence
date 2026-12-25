@@ -54,6 +54,14 @@ verify/Terrain/SlowServer, VERSION is 0.3.0 with the CHANGELOG's `## 0.3.0`
 section, the release steps are reproduced locally (GOOS=linux build prints
 0.3.0, no tag pushed) and README covers plans/routine/model panel/auto/
 autosave/resume, the new flags and llama-server `-np 8` / `-c 32768`.
+2026-12-25 (done-gate part 3): G3M8.sh's name-box leg resolves
+playwright-core from `/tmp/opencode/uitest/node_modules` or
+`/tmp/opencode/node_modules`, restoring a missing one offline from the local
+npm cache (the M2.sh 2026-12-24 fix, previously missing here) — the recorded
+red was the pruned path `Cannot find module
+'/tmp/opencode/uitest/node_modules/playwright-core'`, environmental; the
+name-box assertion itself is unchanged, and the equivalent unit gate
+**M8a name-box layout gate** stands.
 Goal 2's `checks/M1..M8.sh` + `donegate.sh` stay green (M7.sh's version pin
 re-recorded 0.2.0→0.3.0 in the same increment, as GOAL M8 settles the bump);
 nothing tests PLAN.md or the loop's own files.
