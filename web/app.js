@@ -100,7 +100,7 @@ function element(tag, text, className) {
 
 // The chat box under the map: births, deaths, couples and buildings are news,
 // every other line is a villager's.
-const NEWS = /^admin:| died:|have a child|are a couple|proposes|finished|\brain\b|fallback:/i;
+const NEWS = /^admin:| died:|have a child|are a couple|proposes|finished|^(?:A|The) [a-z ]+(?: is now a | has moved| moves:| is taken down)|\brain\b|fallback:/i;
 let chatKind = '';
 const chatKinds = [['chatAll',''],['chatPeople','people'],['chatNews','news']];
 for (const [id, kind] of chatKinds) {
@@ -142,8 +142,9 @@ function renderFeed(s) {
       if (why) row.appendChild(element('span', ' (' + why + ')', ''));
     } else row.appendChild(element('span', message, ''));
     if (!talk) row.appendChild(element('span', line.slice(message.length), 'mark'));
+    if (/^The .* is now a .*!$/.test(line)) row.className += ' moment'; // a new stage
     return row;
-  }).filter(row => !chatKind || row.className === chatKind);
+  }).filter(row => row.className.startsWith(chatKind));
   feedEl.replaceChildren(...rows);
 }
 
@@ -200,8 +201,18 @@ function renderVillage(s) {
   const stock = goods.map(k => item(k, v[k], 'icon-' + k));
   if (v.capacity) stock.push(item('stored', goods.reduce((n, k) => n + v[k], 0) + '/' + v.capacity));
   const rows = [row(stock), row(people)];
+  if (v.stage) {
+    const {name, next, missing} = v.stage;
+    const stage = element('button', name, 'stage');
+    stage.onclick = () => { // on a phone the list is off to the right
+      byId('why').textContent = next ? 'For a ' + next + ': ' + missing.join(', ') + '.' : 'The village is a ' + name + '.';
+    };
+    rows.unshift(row([stage]));
+    if (next) rows.push(row([element('span', 'for a ' + next + ':', 'key'), ...missing.map(m => element('span', m, ''))]));
+  }
   for (const site of v.sites || []) {
-    rows.push(row([element('span', site.kind.replace('_', ' ') + ' site ' + site.progress + '% built, ' +
+    const what = {upgrade: ' upgrade ', move: ' moving ', demolish: ' coming down '}[site.task] || ' site ';
+    rows.push(row([element('span', (site.name || site.kind.replace('_', ' ')) + what + site.progress + '%' + (site.task ? ', ' : ' built, ') +
       (site.need ? 'needs ' + site.need : 'all materials there'), '')]));
   }
   villageEl.replaceChildren(...rows);
@@ -704,7 +715,9 @@ function paths(s) {
   for (const i of doors) place(pathL,art.details,art.details.gravel,px(i),foot(i),'door');
 }
 
-// A tap on a building says why it stands there; a tap elsewhere clears the line.
+// A tap on a building says what it is, what it gives and why it stands there; a
+// tap elsewhere clears the line. The admin's buttons act on the tapped one.
+let building = null;
 function tapBuilding(sprite, b) {
   const {width: w, height: h} = sprite.texture.frame;
   sprite.eventMode = 'static';
@@ -712,8 +725,9 @@ function tapBuilding(sprite, b) {
   sprite.hitArea = new PIXI.Rectangle(-w/2-6, -h-14, w+12, h+20); // with its name: 44 px for a finger
   sprite.addEventListener('pointertap', () => {
     if (drag?.moved) return;
-    const name = BUILDING_NAMES[b.kind] || b.kind;
-    byId('why').textContent = name[0].toUpperCase() + name.slice(1) + '. ' + b.why;
+    const name = nameOf(b);
+    building = {x: b.x, y: b.y, name};
+    byId('why').textContent = name[0].toUpperCase() + name.slice(1) + '. ' + (b.gives ? b.gives + ' ' : '') + b.why;
   });
 }
 
@@ -724,6 +738,15 @@ const BUILDING_NAMES = {
   house: 'house', storehouse: 'storehouse',
   fishing_hut: 'fishing hut', farm_plot: 'farm plot',
 };
+const nameOf = b => b.name || BUILDING_NAMES[b.kind] || b.kind;
+// Poles and planks in front of a building that is worked on while in use.
+function scaffold(sprite, w, h) {
+  const g = new PIXI.Graphics(), x = sprite.x - w / 2, y = sprite.y - h;
+  for (const at of [1, w / 2 - 1, w - 3]) g.rect(x + at, y + 6, 2, h - 6).fill(0xdc9150);
+  for (const at of [10, 19]) g.rect(x, y + at, w, 2).fill(0xffda8b);
+  g.label = 'scaffold';
+  buildL.addChild(g);
+}
 function buildings(s) {
   if (!buildL) return;
   const sites = s.village?.sites || [];
@@ -733,14 +756,16 @@ function buildings(s) {
   buildL.removeChildren().forEach(o => o.destroy());
   for (const b of s.buildings || []) {
     if (!b.done) continue;
-    const sprite = art.sprite(b.kind);
-    sprite.label = b.kind;
+    const drawn = b.name && b.name !== BUILDING_NAMES[b.kind] ? b.name.replaceAll(' ', '_') : b.kind; // stone_house
+    const sprite = art.sprite(drawn);
+    sprite.label = drawn;
     const {width: w, height: h} = sprite.texture.frame;
     sprite.anchor.set(.5, 1); // bottom-centre of the footprint
     sprite.x = b.x * TILE + w / 2;
     sprite.y = (b.y + h / TILE) * TILE;
     buildL.addChild(sprite);
     tapBuilding(sprite, b);
+    if (b.task) scaffold(sprite, w, h);
     const name = new PIXI.Text({text: BUILDING_NAMES[b.kind] || b.kind,
       style: {fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 12, fill: '#fff6ce'}});
     name.anchor.set(.5, 1);
@@ -755,8 +780,10 @@ function buildings(s) {
     sprite.anchor.set(.5, 1);
     sprite.x = site.x * TILE + w / 2;
     sprite.y = (site.y + h / TILE) * TILE;
-    buildL.addChild(sprite);
-    tapBuilding(sprite, s.buildings?.find(b => b.x === site.x && b.y === site.y) || site);
+    if (site.task !== 'upgrade') { // that one stands and is drawn above
+      buildL.addChild(sprite);
+      tapBuilding(sprite, s.buildings?.find(b => b.x === site.x && b.y === site.y) || site);
+    }
     const bar = new PIXI.Graphics(); // progress bar over the site
     const bw = w - 4, bx = sprite.x - bw / 2, by = sprite.y - h - 5;
     const done = Math.max(0, Math.min(100, site.progress || 0)) / 100;
@@ -814,6 +841,7 @@ function personNear(p) {
 function select(id) {
   if (drag?.moved) return;
   byId('why').textContent = '';
+  building = null;
   if (id !== selected) follow(false);
   selected = id;
   byId('follow').hidden = id === null;

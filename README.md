@@ -369,6 +369,31 @@ With the rule `layout` on 1, as in a new world, the place of a building matters:
 
 A world saved without the rule goes on with `layout` 0, exactly as before.
 
+## A village that evolves
+
+With the rule `evolve` on 1, as in a new world, a village goes through stages. It
+starts as a wooden camp. With 50 people, a home for everybody, food for 3 days, 60
+wood and 40 stone in store it becomes a stone village; the bar above the map shows
+what is still missing. It never falls back. From then on it can:
+
+- **Upgrade** a building on the same squares, while it stays in use. A stone house
+  has room for 5 more people, for two families, and better sleep. A big storehouse
+  holds half as much again. When beds are missing a house is upgraded rather than
+  one more built; otherwise the building most people use is next, every 6 days.
+- **Demolish** a building: half the material comes back and the squares are free.
+  Never the last storehouse, never one whose goods fit nowhere else or that
+  somebody could not do without, never a home whose people have no other place.
+- **Move** a building, with the rule `rebuild` on 1: when a better spot saves three
+  times the work within 30 days, the new one is built first, the people go over,
+  and the old one is taken down. One at a time, and a moved building stays for at
+  least 30 days.
+
+Nothing of this happens while there is food for less than 2 days. The admin panel
+upgrades or demolishes the building last tapped on the map, or says why not.
+
+A world saved without the rule goes on with `evolve` 0, exactly as before, also with
+`rules/thriving.json`.
+
 ## The size of the map
 
 A world is 64×64 squares unless you ask for more:
@@ -479,6 +504,8 @@ uses pixel rectangles relative to each sheet in `web/art/`. Tiles are 16 px.
 
 - `house`, `storehouse`, `fishing_hut` (2×2), `farm_plot` (4×2) and each
   name with `_site` appended. Original decorations are `cottage_0` through `cottage_3`.
+- `stone_house` and `big_storehouse` (`stone.png`) are what the first two become in a
+  stone village: the same drawings with slate roofs and stone walls.
 - `rock`, `stump`, `bush_empty`, `field_bare`, `field_planted`, `field_growing`, `field_ripe`.
 - `child_{down,left,right,up}_{idle,step1,step2,blink}` (16×20, feet at 8,20).
 - `icon_food`, `icon_wood`, `icon_stone`, `icon_fish`, `icon_bed`, `icon_outside`.

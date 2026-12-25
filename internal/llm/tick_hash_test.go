@@ -20,6 +20,7 @@ func TestTickHashesUnchanged(t *testing.T) {
 	for seed, want := range map[int64]uint64{1: 0x74f35b12d1acef2d, 2: 0x0d2553da12731120, 3: 0x0b0bdb4a53979676} {
 		w := sim.NewWorld(seed)
 		w.Rules().Set("layout", 0) // recorded before the rule
+		w.Rules().Set("evolve", 0)
 		w.SetBrain(NewStub(seed))
 		for i := 0; i < 1440; i++ {
 			w.Tick()

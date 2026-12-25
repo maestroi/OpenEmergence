@@ -462,6 +462,13 @@ type World struct {
 	wear      map[int]int
 	dayWalked int
 	anySpot   func(n int) int
+
+	// evolve.go: the stage, the move under way, the day of the last upgrade the
+	// village began by itself and the news of this tick.
+	stage    int
+	move     *Move
+	upgraded int
+	news     []Event
 }
 
 // names is the GOAL.md L31 fixed name list — it covers the stock world's 20
@@ -1004,6 +1011,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.layoutOn() {
 		w.hashLayout(h)
+	}
+	if w.Rule("evolve") > 0 {
+		w.hashEvolve(h)
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

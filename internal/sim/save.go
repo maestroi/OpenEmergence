@@ -177,7 +177,10 @@ type SaveBuilding struct {
 	WoodNeed  int    `json:"woodNeed,omitempty"`
 	StoneNeed int    `json:"stoneNeed,omitempty"`
 	Work      int    `json:"work,omitempty"`
-	Why       string `json:"why,omitempty"` // layout: why it stands there
+	Why       string `json:"why,omitempty"`   // layout: why it stands there
+	Level     int    `json:"level,omitempty"` // evolve: the stage it was built up to
+	Task      string `json:"task,omitempty"`  // evolve: what is being done to it
+	Moved     int    `json:"moved,omitempty"` // evolve: the tick it came to stand here by a move
 }
 
 // SaveDoc is the whole save file's shape. RNG records the seed the world's
@@ -204,6 +207,9 @@ type SaveDoc struct {
 	RockWork      map[int]int    `json:"rockWork,omitempty"`      // goal-4 M1b: quarry ticks banked per rock tile
 	Wear          map[int]int    `json:"wear,omitempty"`          // layout: tile -> steps, for the squares that have any
 	Size          int            `json:"size,omitempty"`          // squares on a side of the map (0 = 64, from before maps had a size)
+	Stage         int            `json:"stage,omitempty"`         // evolve: the village's stage, 0 = the first
+	Move          *Move          `json:"move,omitempty"`          // evolve: the move under way
+	Upgraded      int            `json:"upgraded,omitempty"`      // evolve: the day of the last upgrade the village began by itself
 	Tiles         []int          `json:"tiles"`
 	Deaths        []Death        `json:"deaths,omitempty"` // everybody who died so far
 	Bushes        []SaveBush     `json:"bushes"`
@@ -243,7 +249,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -270,7 +276,12 @@ func (w *World) Snapshot() SaveDoc {
 		Tiles:         append([]int(nil), w.tiles...),
 	}
 	for _, b := range w.buildings {
-		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Why: b.Why})
+		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
+	}
+	doc.Stage, doc.Upgraded = w.stage, w.upgraded
+	if w.move != nil {
+		m := *w.move
+		doc.Move = &m
 	}
 	doc.Wear = copyIntMap(w.wear)
 	doc.Deaths = w.Deaths()
@@ -423,7 +434,7 @@ func (w *World) TrimLogs(tick int) {
 // LoadSave rebuilds a world from a save document; a document that cannot
 // describe a world is an error, never a half-loaded world.
 func LoadSave(doc SaveDoc) (*World, error) {
-	doc = beforeLayout(doc)
+	doc = beforeRules(doc)
 	size := doc.mapSize()
 	if err := CheckMapSize(size); err != nil {
 		return nil, fmt.Errorf("save: %w", err)
@@ -459,7 +470,15 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		wear:          copyIntMap(doc.Wear),
 	}
 	for _, b := range doc.Buildings {
-		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Why: b.Why})
+		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
+	}
+	w.stage, w.upgraded = doc.Stage, doc.Upgraded
+	if doc.Move != nil {
+		m := *doc.Move
+		w.move = &m
+	}
+	if err := w.checkEvolve(); err != nil {
+		return nil, err
 	}
 	if doc.ResourceScale > 0 {
 		w.resScale = doc.ResourceScale
@@ -573,10 +592,10 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	// comes from the rules that differ from the defaults, not from the list's
 	// length; a pre-change document keeps the old mark (changed rules it
 	// recorded, or god actions).
-	w.adminTouched = slices.ContainsFunc(doc.God, func(g SaveGod) bool { return g != layoutOff })
+	w.adminTouched = slices.ContainsFunc(doc.God, func(g SaveGod) bool { return !isOff(g) })
 	if doc.RulesFormat == 1 {
 		for _, r := range w.Rules().List() {
-			if r.Changed && r.Name != "layout" { // 0 in an old world; an admin's change is in the god log
+			if r.Changed && !slices.Contains(laterRules, r.Name) { // 0 in an old world; an admin's change is in the god log
 				w.adminTouched = true
 				break
 			}

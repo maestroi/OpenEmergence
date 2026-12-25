@@ -1,5 +1,7 @@
 {
   "house": {"sheet": "village.png", "x": 0, "y": 0, "w": 32, "h": 32},
+  "stone_house": {"sheet": "stone.png", "x": 0, "y": 0, "w": 32, "h": 32},
+  "big_storehouse": {"sheet": "stone.png", "x": 32, "y": 0, "w": 32, "h": 32},
   "house_site": {"sheet": "village.png", "x": 0, "y": 32, "w": 32, "h": 32},
   "storehouse": {"sheet": "village.png", "x": 32, "y": 0, "w": 32, "h": 32},
   "storehouse_site": {"sheet": "village.png", "x": 32, "y": 32, "w": 32, "h": 32},

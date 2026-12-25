@@ -3,8 +3,10 @@ package sim_test
 import (
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 
+	"openemergence/internal/llm"
 	"openemergence/internal/sim"
 )
 
@@ -90,5 +92,198 @@ func TestEvolveOffIsTheOldGame(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// evolved is what became of one village in 120 days.
+type evolved struct {
+	deaths, day30, day120    int // people
+	stone                    int // the day the stone village came, 0 for never
+	upgrades, late           int // finished, and those between day 90 and 120
+	moves, demolished, stuck int // stuck: work that was open for more than ten days
+	land, walk               float64
+	bad                      string
+}
+
+func evolveRun(seed int64, size, evolve, rebuild int) (r evolved) {
+	w := sized(seed, size, 1)
+	for name, v := range map[string]int{"evolve": evolve, "rebuild": rebuild} {
+		if err := w.SetRule(name, v); err != nil {
+			panic(err)
+		}
+	}
+	guard := sim.NewGuard(w)
+	walked, days, open := 0, 0, map[sim.Building]int{}
+	for day := 1; day <= 120; day++ {
+		if day == 91 {
+			walked = w.SquaresWalked()
+		}
+		for i := 0; i < sim.DayTicks; i++ {
+			for _, ev := range w.Tick() {
+				switch {
+				case ev.Action != "village":
+				case strings.Contains(ev.Reason, "is now a stone village"):
+					r.stone = day
+				case strings.Contains(ev.Reason, " is now a "):
+					if r.upgrades++; day > 90 {
+						r.late++
+					}
+				case strings.Contains(ev.Reason, "has moved"):
+					r.moves++
+				case strings.Contains(ev.Reason, "taken down"):
+					r.demolished++
+				}
+			}
+			if evolve > 0 && r.bad == "" {
+				if bad := guard.Check(); bad != "" {
+					r.bad = fmt.Sprintf("tick %d: %s", w.TickCount(), bad)
+				}
+			}
+		}
+		if day == 30 {
+			r.day30 = w.Survivors()
+		}
+		if day > 90 {
+			days += w.Survivors()
+		}
+		for _, b := range w.Buildings() {
+			if b.Task != "" {
+				open[sim.Building{Kind: b.Kind, X: b.X, Y: b.Y, Level: b.Level, Task: b.Task}]++
+			}
+		}
+	}
+	for _, n := range open {
+		if n > 10 {
+			r.stuck++
+		}
+	}
+	r.deaths, r.day120 = len(w.Deaths()), w.Survivors()
+	r.walk = float64(w.SquaresWalked()-walked) / float64(max(1, days))
+	for _, b := range w.Buildings() {
+		if b.Kind == "house" {
+			r.land += 4 / float64(max(1, r.day120))
+		}
+	}
+	return r
+}
+
+// Points 2 to 7. EVOLVE_PROOF=1-10 plays seeds 1 to 10: 60 villages in all.
+func TestEvolveProof(t *testing.T) {
+	var from, to int
+	if n, _ := fmt.Sscanf(os.Getenv("EVOLVE_PROOF"), "%d-%d", &from, &to); n != 2 || to < from {
+		t.Skip("EVOLVE_PROOF=1-10 runs it")
+	}
+	seeds := to - from + 1
+	const off, still, on = 0, 1, 2 // evolve 0, evolve 1 without rebuild and with it
+	names := []string{"evolve 0", "evolve 1, rebuild 0", "evolve 1, rebuild 1"}
+	for _, size := range []int{64, 128} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			t.Parallel()
+			var runs [3][]evolved
+			t.Run("runs", func(t *testing.T) {
+				for how := range runs {
+					runs[how] = make([]evolved, seeds)
+					for i := range runs[how] {
+						t.Run(fmt.Sprintf("%s, seed %d", names[how], from+i), func(t *testing.T) {
+							t.Parallel()
+							runs[how][i] = evolveRun(int64(from+i), size, min(how, 1), how/2)
+						})
+					}
+				}
+			})
+			mean := func(how int, of func(evolved) float64) (n float64) {
+				for _, r := range runs[how] {
+					n += of(r)
+				}
+				return n / float64(seeds)
+			}
+			count := func(ok func(i int) bool) (n int) {
+				for i := range seeds {
+					if ok(i) {
+						n++
+					}
+				}
+				return n
+			}
+			for how, name := range names {
+				t.Logf("map %d, %s", size, name)
+				for i, r := range runs[how] {
+					t.Logf("  seed %2d: people %d/%d deaths %d, stone day %3d, upgrades %2d (%2d late), moves %2d, demolished %2d, stuck %d, land %.2f, walk %.1f",
+						from+i, r.day30, r.day120, r.deaths, r.stone, r.upgrades, r.late, r.moves, r.demolished, r.stuck, r.land, r.walk)
+					if r.bad != "" {
+						t.Errorf("%s, seed %d: %s", name, from+i, r.bad)
+					}
+				}
+			}
+			deaths := func(r evolved) float64 { return float64(r.deaths) }
+			day30 := func(r evolved) float64 { return float64(r.day30) }
+			day120 := func(r evolved) float64 { return float64(r.day120) }
+			land := func(r evolved) float64 { return r.land }
+			judge := func(ok bool, format string, args ...any) {
+				t.Helper()
+				if text := fmt.Sprintf(format, args...); ok {
+					t.Log("ok: " + text)
+				} else {
+					t.Error("NOT ENOUGH: " + text)
+				}
+			}
+			most := (seeds*8 + 9) / 10
+			noWorse := func(than, how int) {
+				judge(mean(how, deaths) <= mean(than, deaths), "deaths %.1f, were %.1f", mean(how, deaths), mean(than, deaths))
+				judge(mean(how, day30) >= mean(than, day30), "people on day 30 %.1f, were %.1f", mean(how, day30), mean(than, day30))
+				judge(mean(how, day120) >= mean(than, day120), "people on day 120 %.1f, were %.1f", mean(how, day120), mean(than, day120))
+			}
+			for _, how := range []int{still, on} {
+				t.Logf("map %d, %s against evolve 0:", size, names[how])
+				noWorse(off, how)
+				n := count(func(i int) bool { r := runs[how][i]; return r.stone > 1 && r.stone <= 90 })
+				judge(n >= most, "a stone village by day 90 on %d of %d", n, seeds)
+				n = count(func(i int) bool { return runs[how][i].stone == 1 })
+				judge(n == 0, "a stone village on day 1 on %d", n)
+				n = count(func(i int) bool { return runs[how][i].late > 0 })
+				judge(n >= most, "upgrades finished after day 90 on %d of %d", n, seeds)
+				judge(mean(how, land) < mean(off, land), "squares under houses per person %.2f, were %.2f", mean(how, land), mean(off, land))
+			}
+			t.Logf("map %d, rebuild 1 against rebuild 0:", size)
+			noWorse(still, on)
+			n := count(func(i int) bool { return runs[on][i].walk < runs[still][i].walk })
+			judge(n >= most, "less walking on %d of %d", n, seeds)
+		})
+	}
+}
+
+// Point 8, on a village of its own accord: the first upgrade, move and
+// demolition of seed 1, each saved halfway.
+func TestEvolveSaveAndReplay(t *testing.T) {
+	w := sized(1, 64, 1)
+	docs := map[string]sim.SaveDoc{}
+	for i := 0; i < 80*sim.DayTicks && len(docs) < 3; i++ {
+		w.Tick()
+		for _, b := range w.Buildings() {
+			if _, ok := docs[b.Task]; !ok && b.Task != "" && b.Work > 0 {
+				docs[b.Task] = roundTrip(t, w.Snapshot())
+			}
+		}
+	}
+	if len(docs) < 3 {
+		t.Fatalf("in 80 days only %d of an upgrade, a move and a demolition", len(docs))
+	}
+	end := w.TickCount() + 2*sim.DayTicks
+	ticks(w, end-w.TickCount())
+	for task, doc := range docs {
+		t.Run(task, func(t *testing.T) {
+			t.Parallel()
+			half, err := sim.LoadSave(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			half.SetBrain(llm.NewStub(1))
+			if ticks(half, end-half.TickCount()); half.StateHash() != w.StateHash() {
+				t.Errorf("state %016x, without the save %016x", half.StateHash(), w.StateHash())
+			}
+			if r := sim.ReplaySave(doc); !r.OK {
+				t.Errorf("it does not replay: tick %d %v", r.DifferTick, r.Err)
+			}
+		})
 	}
 }

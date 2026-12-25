@@ -23,7 +23,7 @@ func TestG6T3OldSaveGoesOnUnderItsSavedRules(t *testing.T) {
 	for _, r := range []struct {
 		name string
 		val  int
-	}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}} {
+	}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}} {
 		if err := w.SetRule(r.name, r.val); err != nil {
 			t.Fatal(err)
 		}

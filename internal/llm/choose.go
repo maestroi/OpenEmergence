@@ -47,11 +47,15 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	} else {
 		put("forager", min(4, v.Berries/8+1))
 	}
+	builders, haulers := 2+v.Adults/12, 1+v.Adults/16
+	if v.Task != "" {
+		builders, haulers = taskBuilders, taskHaulers
+	}
 	if build {
-		put("builder", 2+v.Adults/12)
+		put("builder", builders)
 	}
 	if build && (v.Wood > 0 || v.Stone > 0) { // a site wants what the store holds
-		put("hauler", 1+v.Adults/16)
+		put("hauler", haulers)
 	}
 	if v.Reserve < 15 {
 		put("fisher", left/2)
@@ -185,11 +189,22 @@ func choicePrompt(v sim.ChoiceView) string {
 	return b.String()
 }
 
+// Hands for a site that is a building that stands already (the rule evolve).
+// That work has time, and the more people walk to it, the less a move saves.
+const (
+	taskBuilders = 2
+	taskHaulers  = 1
+)
+
 // handsFor is how many people each job can use now. The lake has room for all.
 func handsFor(v sim.ChoiceView) map[string]int {
 	hands := map[string]int{"farmer": (v.Ripe + v.Bare + 9) / 10, "forager": v.Berries / 10}
 	if v.Site != "" || v.Lacks != "" {
-		hands["builder"] = 3
+		builders, haulers := 3, 2
+		if v.Task != "" {
+			builders, haulers = taskBuilders, taskHaulers
+		}
+		hands["builder"] = builders
 		if v.Wood < 20 {
 			hands["woodcutter"] = 2
 		}
@@ -197,7 +212,7 @@ func handsFor(v sim.ChoiceView) map[string]int {
 			hands["quarrier"] = 1
 		}
 		if v.Wood > 0 || v.Stone > 0 {
-			hands["hauler"] = 2
+			hands["hauler"] = haulers
 		}
 	}
 	if v.Reserve >= reserveGood {
