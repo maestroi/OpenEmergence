@@ -4,6 +4,34 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.7.0
+
+Villages evolve, on bigger maps, and it matters where a building stands. Worlds
+saved before this go on exactly as they were; a new world has all of it.
+
+- **Villages evolve**: a village starts as a wooden camp and becomes a stone
+  village when it has enough people, homes, food and materials. The bar above
+  the map shows what is missing. A stone village upgrades houses and storehouses
+  in place, and the admin panel can upgrade or demolish the building you tapped.
+  New rules: `evolve` (1 in new worlds) and `rebuild` (0; lets a village move
+  buildings to a better spot).
+- **It matters where a building stands**: people walk around houses, storehouses
+  and fishing huts and use them from their door. Squares that people often walk
+  on become paths, which are faster and fade when nobody uses them. A new
+  building goes where it saves the most walking. The map shows doors and paths,
+  and a tap on a building says why it stands there. New rules: `layout`,
+  `path_speed`, `path_steps` and `path_fade`. `run --metrics` reports the squares
+  walked.
+- **Bigger maps**: a world can be 64, 96 or 128 squares a side, with `--map-size`
+  for `serve`, `run` and `sweep`, or **Map** under New world in the admin panel.
+  The default is 64. Older versions cannot open a save of a bigger map.
+- **How full the storehouses are** shows in the top bar, as `stored 577/900`.
+- **Deaths stay counted** after loading a save or resuming an autosave. Before,
+  the count went back to 0.
+
+Known: on a 64 map a village can run out of stone before it becomes a stone
+village, and then stays a camp.
+
 ## 0.6.0
 
 - **A village that grows**: villagers work the day on their chosen job and

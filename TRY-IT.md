@@ -2,7 +2,7 @@
 
 What you need: Go 1.22+ to build from source (or the
 `openemergence-linux-x86_64` asset from this repository's Releases page — the
-`v0.6.0` release appears once a human pushes the tag) and a browser (desktop
+`v0.7.0` release appears once a human pushes the tag) and a browser (desktop
 or phone). Run every command below from a fresh clone of this repository
 (`git clone <repo> && cd <repo>`). No model server is needed — every step
 below runs on the built-in stub.
@@ -23,7 +23,7 @@ line is step 6).
 
 1. Build and version (the README's install): `go build -o openemergence
    ./cmd/openemergence` prints nothing; `./openemergence --version` prints
-   `0.6.0` (fresh-clone proof).
+   `0.7.0` (fresh-clone proof).
 
 2. The rules file every command shares (GOAL "How a person uses it"):
    `./openemergence rules > rules.json` writes the 24 game numbers with
