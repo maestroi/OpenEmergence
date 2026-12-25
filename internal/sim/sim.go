@@ -8,13 +8,25 @@ import (
 	"hash/fnv"
 	"math"
 	"math/rand"
+	"slices"
 	"sort"
 )
 
 const (
-	MapSize  = 64
-	DayTicks = 144 // 10 game minutes per tick (GOAL.md L23)
+	DefaultMapSize = 64
+	DayTicks       = 144 // 10 game minutes per tick (GOAL.md L23)
 )
+
+// MapSizes are the maps a world can have, by the squares of a side.
+var MapSizes = []int{DefaultMapSize, 96, 128}
+
+// CheckMapSize refuses any other size.
+func CheckMapSize(n int) error {
+	if !slices.Contains(MapSizes, n) {
+		return fmt.Errorf("map size %d: must be 64, 96 or 128", n)
+	}
+	return nil
+}
 
 // Tile kinds.
 const (
@@ -72,7 +84,8 @@ const (
 )
 
 // The farm field: FieldSize x FieldSize = 16 tiles (GOAL.md L25) at a fixed
-// spot near the map's centre, carved out of the terrain.
+// spot near the map's centre, carved out of the terrain. The corner is that of
+// the default map; on a bigger one it lies World.margin further.
 const (
 	FieldSize = 4
 	FieldX0   = 30
@@ -104,6 +117,9 @@ type VillagerView struct {
 	// act on — ripe first (harvest), else bare (plant); -1,-1 when the whole
 	// field is growing or nothing is reachable.
 	NearestFieldX, NearestFieldY int
+	// FieldShift is how much further than FieldX0, FieldY0 the field's corner
+	// is: 0 on a map of the default size.
+	FieldShift int
 	// AdjacentVillager is the ID of an orthogonally adjacent villager, -1
 	// when there is none.
 	AdjacentVillager int
@@ -376,6 +392,8 @@ type DayStat struct {
 type World struct {
 	seed           int64
 	tick           int
+	size           int     // squares on a side of the map, one of MapSizes
+	spare          []int32 // for search: the squares of a walk that is planned, to use again
 	tiles          []int
 	river          []riverRow   // the river's band rows, edge to opposite edge
 	riverVertical  bool         // true: rows span x; false: columns span y
@@ -485,7 +503,7 @@ func personalityFor(seed int64, name string) string {
 	return traits[h.Sum64()%uint64(len(traits))]
 }
 
-// NewWorld builds a seeded 64x64 map with GOAL.md "Terrain"'s landscape
+// NewWorld builds a seeded map of the default size with GOAL.md "Terrain"'s landscape
 // (lakes, the river, forests), 20 berry bushes on grass next to a forest and
 // the goal-4 stock village (GOAL.md "How a person uses it"): 20 named
 // villagers starting near the middle on grass with hunger 20, energy 80,
@@ -503,6 +521,14 @@ func NewWorld(seed int64) *World { return NewWorldScaled(seed, 20, 1) }
 // on scaled runs. Every world gets the stock village: one finished
 // storehouse beside the field holding 20 food + 10 wood.
 func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
+	return NewWorldSized(seed, villagers, resourceScale, DefaultMapSize)
+}
+
+// NewWorldSized is NewWorldScaled on a map of size x size squares, one of
+// MapSizes. The middle of a bigger map is made like a whole map of the default
+// size, so a village starts the same on all of them; around it the land goes on
+// just as full (terrain.go).
+func NewWorldSized(seed int64, villagers int, resourceScale float64, size int) *World {
 	if villagers <= 0 {
 		villagers = 20
 	}
@@ -530,7 +556,7 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 		bushCap = 1
 	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
+	w := &World{seed: seed, rng: rng, size: size, tiles: make([]int, size*size), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
@@ -542,22 +568,25 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 	// can reach it.
 	for fy := 0; fy < fieldSide; fy++ {
 		for fx := 0; fx < fieldSide; fx++ {
-			w.tiles[(FieldY0+fy)*MapSize+(FieldX0+fx)] = Grass
-			w.field = append(w.field, FieldTile{X: FieldX0 + fx, Y: FieldY0 + fy})
+			x, y := FieldX0+w.margin()+fx, FieldY0+w.margin()+fy
+			w.tiles[y*w.size+x] = Grass
+			w.field = append(w.field, FieldTile{X: x, Y: y})
 		}
 	}
 	// The berry bushes stand on grass next to a forest (GOAL.md L29), so
 	// the forests grow until that many candidates exist, then bushTarget
 	// are drawn (20 at scale 1).
 	w.growForestsForBushes(bushTarget + 4)
-	cands := w.bushCandidates()
-	w.rng.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
-	for _, i := range cands {
-		if len(w.bushes) >= bushTarget {
-			break
+	for _, middle := range []bool{true, false} { // around the middle is nothing on a default map
+		cands, n := w.bushCandidates(middle), bushTarget
+		if !middle {
+			n = w.around(n)
 		}
-		w.bushAt[i] = len(w.bushes)
-		w.bushes = append(w.bushes, Bush{X: i % MapSize, Y: i / MapSize, Berries: bushCap})
+		w.rng.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
+		for _, i := range cands[:min(n, len(cands))] {
+			w.bushAt[i] = len(w.bushes)
+			w.bushes = append(w.bushes, Bush{X: i % w.size, Y: i / w.size, Berries: bushCap})
+		}
 	}
 	// The stock village's storehouse stands beside the field (GOAL.md goal
 	// 4: one storehouse holding 20 food + 10 wood, no houses), before the
@@ -565,11 +594,11 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 	w.placeStorehouse()
 	// Villager starts: near the middle on grass (GOAL.md L29: the field and
 	// the starts are near the middle), distinct, off the field and bushes.
-	c := MapSize / 2
+	c := w.size / 2
 	var starts []int
 	for y := c - 8; y <= c+8; y++ {
 		for x := c - 8; x <= c+8; x++ {
-			i := y*MapSize + x
+			i := y*w.size + x
 			if w.tiles[i] != Grass || w.isField(i) || w.isBush(i) {
 				continue
 			}
@@ -587,7 +616,7 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 	for i, name := range namesFor(villagers) {
 		j := starts[i]
 		w.villagers = append(w.villagers, Villager{
-			ID: i, Name: name, Personality: personalityFor(seed, name), X: j % MapSize, Y: j / MapSize,
+			ID: i, Name: name, Personality: personalityFor(seed, name), X: j % w.size, Y: j / w.size,
 			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle", Job: "none", Home: -1, workTile: -1,
 		})
 	}
@@ -638,6 +667,7 @@ func (w *World) SetBrain(b Brain) { w.brain = b }
 func (w *World) SetMemory(on bool) { w.memoryOff = !on }
 
 func (w *World) Seed() int64      { return w.seed }
+func (w *World) Size() int        { return w.size }
 func (w *World) CurrentTick() int { return w.tick }
 
 func (w *World) Tiles() []int {
@@ -683,11 +713,12 @@ func (w *World) IsRaining() bool { return w.rainUntil > 0 && w.tick <= w.rainUnt
 
 // isField reports whether tile index i is one of the farm field tiles.
 func (w *World) isField(i int) bool {
-	x, y := i%MapSize, i/MapSize
+	x, y := i%w.size, i/w.size
 	side := w.fieldSize
 	if side <= 0 {
 		side = FieldSize
 	}
+	x, y = x-w.margin(), y-w.margin()
 	return x >= FieldX0 && x < FieldX0+side && y >= FieldY0 && y < FieldY0+side
 }
 
@@ -973,6 +1004,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.layoutOn() {
 		w.hashLayout(h)
+	}
+	if w.size != DefaultMapSize { // or every state from before maps had a size would change
+		putInt(h, int64(w.size))
 	}
 	return h.Sum64()
 }

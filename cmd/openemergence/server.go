@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"io/fs"
 	"net/http"
@@ -190,6 +191,9 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		}
 		w := box.get()
 		st := stateOfPanel(w, tracker, panel)
+		if r.URL.Query().Get("map") == st.Map {
+			st.Tiles = nil
+		}
 		st.Pace = paceOfCtrl(ctrl) // M6a (GOAL.md L6): the panel shows the pace
 		if ctrl != nil {           // goal-6 pause-sync fix: the page starts synced to the server's pause
 			st.Paused, _ = ctrl.current()
@@ -692,8 +696,10 @@ type stateJSON struct {
 	Day       int            `json:"day"`
 	Time      string         `json:"time"`
 	Rain      bool           `json:"rain"`
-	Paused    bool           `json:"paused"` // goal-6 pause-sync fix: /api/state carries the server's pause so a fresh page starts synced
-	Tiles     []int          `json:"tiles"`
+	Paused    bool           `json:"paused"`          // goal-6 pause-sync fix: /api/state carries the server's pause so a fresh page starts synced
+	Size      int            `json:"size"`            // squares on a side of the map
+	Map       string         `json:"map"`             // names the tiles: they never change while a world lives
+	Tiles     []int          `json:"tiles,omitempty"` // left out for whoever asks with ?map= and has them
 	Bushes    []bushJSON     `json:"bushes"`
 	Field     []fieldJSON    `json:"field"`
 	Villagers []villagerJSON `json:"villagers"`
@@ -792,13 +798,20 @@ func focusOf(w *sim.World, i int) focusJSON {
 func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	tick := w.CurrentTick()
 	minutes := (tick % sim.DayTicks) * 10
+	tiles := w.Tiles()
+	id := fnv.New64a()
+	for _, t := range tiles {
+		id.Write([]byte{byte(t)})
+	}
 	st := stateJSON{
 		Seed:   w.Seed(),
+		Size:   w.Size(),
+		Map:    fmt.Sprintf("%016x", id.Sum64()),
 		Tick:   tick,
 		Day:    tick / sim.DayTicks,
 		Time:   fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
 		Rain:   w.IsRaining(), // GOAL.md L9: the page shows when it rains
-		Tiles:  w.Tiles(),
+		Tiles:  tiles,
 		Feed:   []string{},
 		Deaths: []deathJSON{}, // M5: the deaths[] list is always there, empty while nobody died
 		// goal-4 M1a: the village block the panel reads — the storehouse

@@ -75,7 +75,7 @@ func TestBadProposals(t *testing.T) {
 	w := sim.NewWorld(1)
 	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	tiles := w.Tiles()
-	W := sim.MapSize
+	W := sim.DefaultMapSize
 
 	// The map facts the scenarios need, read from the live seed-1 world.
 	waterX, waterY, treeX, treeY := -1, -1, -1, -1

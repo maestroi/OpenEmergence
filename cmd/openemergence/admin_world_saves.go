@@ -54,6 +54,7 @@ func registerWorldSaves(mux *http.ServeMux, box *worldBox, mu *sync.Mutex, saves
 		var body struct {
 			Seed      int64          `json:"seed"`
 			Villagers int            `json:"villagers"`
+			Size      int            `json:"size"` // squares on a side of the map; left out it is 64
 			Rules     []sim.SaveRule `json:"rules"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -68,13 +69,20 @@ func registerWorldSaves(mux *http.ServeMux, box *worldBox, mu *sync.Mutex, saves
 			http.Error(rw, "seed must not be negative", http.StatusBadRequest)
 			return
 		}
+		if body.Size == 0 {
+			body.Size = sim.DefaultMapSize
+		}
+		if err := sim.CheckMapSize(body.Size); err != nil {
+			http.Error(rw, err.Error(), http.StatusBadRequest)
+			return
+		}
 		seed := body.Seed
 		if seed == 0 {
 			seed = box.get().Seed() // no seed chosen: keep the current one
 		}
 		// The new world is built whole before the swap, so a refused rule
 		// leaves the running world untouched.
-		nw := sim.NewWorldScaled(seed, body.Villagers, scale)
+		nw := sim.NewWorldSized(seed, body.Villagers, scale, body.Size)
 		if box.rulesPath != "" {
 			if err := applyRulesFile(box.rulesPath, nw); err != nil {
 				http.Error(rw, err.Error(), http.StatusInternalServerError)
@@ -89,8 +97,8 @@ func registerWorldSaves(mux *http.ServeMux, box *worldBox, mu *sync.Mutex, saves
 		}
 		box.set(nw)
 		rebrainOrStub(nw)
-		nw.LogAdmin(fmt.Sprintf("new world: seed %d, %d villagers", seed, body.Villagers), "started from the panel")
-		writeJSON(rw, map[string]any{"ok": true, "seed": seed, "villagers": body.Villagers})
+		nw.LogAdmin(fmt.Sprintf("new world: seed %d, %d villagers, map %dx%d", seed, body.Villagers, body.Size, body.Size), "started from the panel")
+		writeJSON(rw, map[string]any{"ok": true, "seed": seed, "villagers": body.Villagers, "size": body.Size})
 	})
 	mux.HandleFunc("/api/admin/saves", func(rw http.ResponseWriter, r *http.Request) {
 		switch r.Method {

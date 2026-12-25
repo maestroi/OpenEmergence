@@ -113,7 +113,7 @@ func TestTerrainRiver(t *testing.T) {
 			if row.ford {
 				fords++
 				for _, col := range row.cols {
-					i := riverIndex(w.riverVertical, row.pos, col)
+					i := w.riverIndex(row.pos, col)
 					if tiles[i] != Grass {
 						t.Fatalf("seed %d: ford tile %d is not grass", seed, i)
 					}
@@ -121,7 +121,7 @@ func TestTerrainRiver(t *testing.T) {
 				// A ford must be crossable: grass on both sides of the band.
 				lo, hi := row.cols[0], row.cols[len(row.cols)-1]
 				for _, col := range []int{lo - 1, hi + 1} {
-					i := riverIndex(w.riverVertical, row.pos, col)
+					i := w.riverIndex(row.pos, col)
 					x, y := i%MapSize, i/MapSize
 					if x < 0 || y < 0 || x >= MapSize || y >= MapSize || tiles[i] != Grass {
 						t.Fatalf("seed %d: ford band %v row %d has no grass crossing beside col %d", seed, row.cols, row.pos, col)
@@ -129,7 +129,7 @@ func TestTerrainRiver(t *testing.T) {
 				}
 			} else {
 				for _, col := range row.cols {
-					i := riverIndex(w.riverVertical, row.pos, col)
+					i := w.riverIndex(row.pos, col)
 					if tiles[i] != Water {
 						t.Fatalf("seed %d: river band tile %d is not water", seed, i)
 					}

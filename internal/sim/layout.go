@@ -27,9 +27,9 @@ func (b *Building) atDoor(x, y int) bool {
 }
 
 // doorTile is the first of the squares at the door.
-func (b *Building) doorTile() int {
+func (w *World) doorTile(b Building) int {
 	_, fh, _ := BuildingSpan(b.Kind)
-	return (b.Y+fh)*MapSize + b.X
+	return (b.Y+fh)*w.size + b.X
 }
 
 // blocked marks the squares nobody can walk on because of a building: all but
@@ -46,7 +46,7 @@ func (w *World) blocked() []bool {
 		fw, fh, _ := BuildingSpan(b.Kind)
 		for y := b.Y; y < b.Y+fh; y++ {
 			for x := b.X; x < b.X+fw; x++ {
-				out[y*MapSize+x] = true
+				out[y*w.size+x] = true
 			}
 		}
 	}
@@ -59,7 +59,7 @@ func (w *World) Doors(i int) (out []int) {
 	b := w.buildings[i]
 	fw, _, _ := BuildingSpan(b.Kind)
 	for x := 0; x < fw && b.Kind != "farm_plot" && w.layoutOn(); x++ {
-		out = append(out, b.doorTile()+x)
+		out = append(out, w.doorTile(b)+x)
 	}
 	return out
 }
@@ -95,8 +95,12 @@ func (w *World) isPath(t int) bool { return w.wear[t] >= w.Rule("path_steps") }
 // walking under the rule is planned here.
 func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev []int32) {
 	n, walls := len(w.tiles), w.blocked()
-	buf := make([]int32, 3*n)
-	enter, cost, prev := buf[:n], buf[n:2*n], buf[2*n:]
+	buf := w.spare
+	w.spare = nil // whoever is done with the result gives it back
+	if buf == nil {
+		buf = make([]int32, 3*n)
+	}
+	cost, prev, enter := buf[:n], buf[n:2*n], buf[2*n:]
 	grass, worn := int32(w.Rule("path_speed")), w.Rule("path_steps")
 	for t := range enter {
 		enter[t], cost[t] = grass, -1
@@ -123,9 +127,10 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 		if fits != nil && cost[t] > 0 && fits(t) {
 			return t, cost, prev
 		}
+		tx, ty := t%w.size, t/w.size
 		for _, d := range dirs {
-			x, y := t%MapSize+d[0], t/MapSize+d[1]
-			u := y*MapSize + x
+			x, y := tx+d[0], ty+d[1]
+			u := y*w.size + x
 			// out of a building is allowed, into one is not
 			if !w.passable(x, y) || cost[u] >= 0 || walls[u] && !walls[t] {
 				continue
@@ -143,19 +148,21 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 
 // nearest is the square that fits and is reached soonest from (x0,y0).
 func (w *World) nearest(x0, y0 int, fits func(x, y int) bool) (int, int, bool) {
-	end, _, _ := w.search([]int{y0*MapSize + x0}, func(t int) bool { return fits(t%MapSize, t/MapSize) })
+	end, cost, _ := w.search([]int{y0*w.size + x0}, func(t int) bool { return fits(t%w.size, t/w.size) })
+	w.spare = cost[:cap(cost)]
 	if end < 0 {
 		return -1, -1, false
 	}
-	return end % MapSize, end / MapSize, true
+	return end % w.size, end / w.size, true
 }
 
 // route is pathTo under the rule: the quickest way, not the shortest.
 func (w *World) route(x0, y0, x1, y1 int) (steps [][2]int) {
-	from, to := y0*MapSize+x0, y1*MapSize+x1
-	end, _, prev := w.search([]int{from}, func(t int) bool { return t == to })
+	from, to := y0*w.size+x0, y1*w.size+x1
+	end, cost, prev := w.search([]int{from}, func(t int) bool { return t == to })
+	w.spare = cost[:cap(cost)]
 	for t := end; t >= 0 && t != from; t = int(prev[t]) {
-		steps = append(steps, [2]int{t % MapSize, t / MapSize})
+		steps = append(steps, [2]int{t % w.size, t / w.size})
 	}
 	slices.Reverse(steps)
 	return steps
@@ -175,7 +182,7 @@ func (w *World) walk(i int) {
 	}
 	speed, worn := w.Rule("path_speed"), w.Rule("path_steps")
 	for v.stride += speed; len(v.path) > 0; v.path = v.path[1:] {
-		t, cost := v.path[0][1]*MapSize+v.path[0][0], speed
+		t, cost := v.path[0][1]*w.size+v.path[0][0], speed
 		if w.wear[t] >= worn {
 			cost = 100
 		}
@@ -203,7 +210,7 @@ func (w *World) fadePaths() {
 // square, and plans the walks that lead through one again.
 func (w *World) clearTheWay() {
 	walls := w.blocked()
-	free := func(x, y int) bool { return !walls[y*MapSize+x] }
+	free := func(x, y int) bool { return !walls[y*w.size+x] }
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		if v.Dead {
@@ -234,21 +241,21 @@ func (w *World) clearTheWay() {
 func (w *World) cutsOff(kind string, x, y int) bool {
 	b := Building{Kind: kind, X: x, Y: y}
 	for _, o := range w.buildings {
-		if d := o.doorTile(); b.covers(d%MapSize, d/MapSize) || b.covers(d%MapSize+1, d/MapSize) {
+		if d := w.doorTile(o); b.covers(d%w.size, d/w.size) || b.covers(d%w.size+1, d/w.size) {
 			return true
 		}
 	}
-	_, before, _ := w.search([]int{b.doorTile()}, nil)
+	_, before, _ := w.search([]int{w.doorTile(b)}, nil)
 	w.buildings = append(w.buildings, b)
-	_, after, _ := w.search([]int{b.doorTile()}, nil)
+	_, after, _ := w.search([]int{w.doorTile(b)}, nil)
 	w.buildings = w.buildings[:len(w.buildings)-1]
 	for t := range before {
-		if before[t] >= 0 && after[t] < 0 && !b.covers(t%MapSize, t/MapSize) {
+		if before[t] >= 0 && after[t] < 0 && !b.covers(t%w.size, t/w.size) {
 			return true
 		}
 	}
 	return !slices.ContainsFunc(w.buildings, func(o Building) bool {
-		return o.Kind == "storehouse" && o.Done && after[o.doorTile()] >= 0
+		return o.Kind == "storehouse" && o.Done && after[w.doorTile(o)] >= 0
 	})
 }
 
@@ -266,12 +273,12 @@ func (w *World) rate(kind string) func(x, y int) (score int, why string) {
 	var doors []int
 	for _, b := range w.buildings {
 		if b.Kind == "storehouse" && b.Done {
-			doors = append(doors, b.doorTile())
+			doors = append(doors, w.doorTile(b))
 		}
 	}
 	_, store, _ := w.search(doors, nil)
 	kinds := []func(t int) bool{
-		func(t int) bool { return w.fieldAt(t%MapSize, t/MapSize) >= 0 },
+		func(t int) bool { return w.fieldAt(t%w.size, t/w.size) >= 0 },
 		w.isBush,
 		w.nextToWater,
 		func(t int) bool { return w.adjacentTree(t) >= 0 },
@@ -289,7 +296,7 @@ func (w *World) rate(kind string) func(x, y int) (score int, why string) {
 		var at []int
 		near := -1
 		for t, c := range store {
-			if c >= 0 && fits(t) {
+			if c >= 0 && (k > 1 || w.inMiddle(t)) && fits(t) { // a bush further out is no daily work
 				at = append(at, t)
 				if near < 0 || c < store[near] {
 					near = t
@@ -302,7 +309,7 @@ func (w *World) rate(kind string) func(x, y int) (score int, why string) {
 		from := [][]int{at}
 		if kind == "storehouse" {
 			// Loads come from every field and bush, but from the nearest water, tree and rock.
-			// ponytail: one search a square, some 100 for a new store; search from the spots if maps get much bigger.
+			// ponytail: one search a square, some 100 for a new store; search from the spots if that gets too slow.
 			from = [][]int{{near}}
 			if k < 2 {
 				from = nil
@@ -324,7 +331,7 @@ func (w *World) rate(kind string) func(x, y int) (score int, why string) {
 	steps := func(cost int) int { return (cost + speed/2) / speed }
 	return func(x, y int) (int, string) {
 		b := Building{Kind: kind, X: x, Y: y}
-		d := b.doorTile()
+		d := w.doorTile(b)
 		if store[d] < 0 {
 			return -1, ""
 		}
@@ -343,7 +350,7 @@ func (w *World) rate(kind string) func(x, y int) (score int, why string) {
 		far, was = far/max(1, len(work)), was/max(1, len(work))
 		covered := 0
 		for i := 0; i < fw*fh && kind != "farm_plot"; i++ {
-			if w.wear[(y+i/fw)*MapSize+x+i%fw] >= worn {
+			if w.wear[(y+i/fw)*w.size+x+i%fw] >= worn {
 				covered += 2 * speed
 			}
 		}
@@ -369,8 +376,8 @@ func (w *World) rate(kind string) func(x, y int) (score int, why string) {
 func (w *World) bestSpot(kind string) (int, int) {
 	fw, fh, _ := BuildingSpan(kind)
 	var spots [][2]int
-	for y := 0; y <= len(w.tiles)/MapSize-fh; y++ {
-		for x := 0; x <= MapSize-fw; x++ {
+	for y := 0; y <= len(w.tiles)/w.size-fh; y++ {
+		for x := 0; x <= w.size-fw; x++ {
 			if w.buildDist(kind, x, y) <= BuildStorehouseRange && w.clearFootprint(kind, x, y) {
 				spots = append(spots, [2]int{x, y})
 			}
@@ -398,7 +405,7 @@ func (w *World) bestSpot(kind string) (int, int) {
 func (w *World) visit(i int, b Building, near int) bool {
 	v, x, y := &w.villagers[i], b.X+i%2, b.Y+i/2%2
 	if w.layoutOn() {
-		y = b.doorTile() / MapSize
+		y = w.doorTile(b) / w.size
 		b.Y = y
 	}
 	return abs(v.X-b.X)+abs(v.Y-b.Y) > near && w.walkTo(i, x, y, "")
