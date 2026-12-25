@@ -123,7 +123,19 @@ PIDS="$F1 $F2"
 cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null || true; done; }
 trap cleanup EXIT
 
-tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" --llm "http://127.0.0.1:$FAKE/v1" --model fake \
+# The 8-slot leg pins the pre-T3a ask-driven world via --rules (re-recorded
+# 2026-12-25, same pin as G3M4's share legs): T3a/T3 item 1 moved the default
+# world to the jobs engine, whose choice replies are {"do","why"} at
+# max_tokens 80 — the fake's decision reply is out of the options (dropped),
+# no plan (600) or decision (300) request is sent and no (model) mark appears
+# (the recorded red). The slot probe, the cap and the request fields are the
+# ask-driven contract this leg measures. The no-/props leg stays on the
+# default world (its startup line is world-independent).
+cat >/tmp/opencode/g3-m3-oldworld.json <<'JSON'
+{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}
+JSON
+
+tools/oe-probe "$BIN" serve --seed 1 --rules /tmp/opencode/g3-m3-oldworld.json --port "$PORT" --llm "http://127.0.0.1:$FAKE/v1" --model fake \
 	-- /tmp/opencode/g3-m3-assert.sh >>"$R" 2>&1 \
 	|| die "slots serve: 8-slot line, cap, max_tokens, thinking (see report)"
 ok "8-slot fake: 'model server: 8 slots', <=8 open, max_tokens 300/600, enable_thinking false, (model) marks at 4x"
