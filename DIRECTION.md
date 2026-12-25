@@ -1,0 +1,17 @@
+# DIRECTION — goal 7, "from stone village to town"
+
+**Focus:** M1b — the quarry pit digs: 2x2 quarry with a door in `buildingSpecs`, wood-only cost (buildable from a wooden camp with zero stone), `quarry` works at it from its door delivering stone slower than a loose rock, and a model-less village builds one when reachable rocks are nearly used up while using loose rocks first — pinned by `TestG7M1bQuarryPit` (check: `grep -rq 'func TestG7M1bQuarryPit' internal/sim && go test ./internal/sim -run 'TestG7M1bQuarryPit' -count=1 -v 2>&1 | grep -q '^--- PASS'`). M1/M2/M3 all need this stone inflow, so nothing else starts above it.
+
+**Parked:** M3a+ (town stage), M4a (tools), M9a/M9b (page) — each depends on M1b's quarry or on earlier rungs closing; [ux] Town play stays after M9 (PLAN ruling); the VERSION bump to 0.8.0 stays inside M10. No fix/re-verify items are filed: every recorded check passes on this tree (the two 1h-ago census failures re-run green), so there is no failing check to attach one to.
+
+**Watch:** (1) The recorded `M1/M3 yardstick script` failures ("census: map not drawn") were transient — both scripts re-run PASS on the same tree; the census is headless-chrome/WebGL and can flake under DONE-gate parallel load. If it recurs at the gate, retry the check once before planning any product fix. (2) The loop's note that donegate.sh/G6M10.sh re-run other yardsticks is false on this tree (see Rulings) — no speed item. (3) wiki State of M1/M3/M5/M6 pages are goal-6-era (old milestones G4M1/G6M3/births/g5fake); goal-7's M1/M3 are first attempts — no cause from those pages applies yet.
+
+**Rulings:**
+
+- **Release, tag and merge are human acts.** No check may push a tag, merge a PR or verify a published release; the release is proven locally only (workflow parses, steps reproduced, local build prints the manifest version). ACCEPTANCE M10's release wording is read as exactly this local proof. (carried from PLAN.md, still holds)
+- **Heavy yardsticks run seeds in parallel.** G7M1/G7M3/G7M5/G7M7 run their seed sweeps as background jobs with `wait`; thresholds and seed lists are never lowered. (carried, still holds)
+- **Version bump lives in M10.** VERSION stays 0.7.0 until M10, which re-records the five version pins in the same increment. (carried, still holds)
+- **Rung assertions are narrower than their yardsticks.** No two items share a check; each rung's unit test pins mechanics, the milestone item pins the outcome sweep. (carried, still holds)
+- **The two recorded check failures are stale, not open.** `sh checks/M1.sh` and `sh checks/M3.sh` were re-run once each on this tree 2026-12-25 and both PASS (census legs green); no fix item is filed for them and no product change is planned — the DONE gate re-runs them anyway.
+- **No speed item this run.** The re-run claim is false on the current tree: `checks/donegate.sh` runs no yardstick itself (de-duplicated 2026-12-22, pinned by `donedup_test.go`), and `checks/G6M10.sh`/`G7M10.sh` only grep the version-pin strings inside `M7/G3M8/G4M8/G5M8.sh` files — they never execute them. The slowest recorded check (4m) is inside the 10m item limit, so nothing needs rewriting for speed.
+- **State-of-M1/M3/M5/M6 pages are goal-6-era.** They summarize attempts on the old milestones (G4M1 starvation, G6M3 starved-with-food, births, g5fake capture); they do not evidence against any goal-7 item, so no open item is rewritten from them. Goal-7 M1/M3 attempts, when they exist, get their own state pages.
