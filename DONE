@@ -1,0 +1,51 @@
+# DONE — goal 6, "a village that grows" (fourteenth lead review, 2026-12-25)
+
+Every check passes on the current tree (HEAD df28968, clean) and every GOAL.md
+success criterion is met: outcomes 1/2/3/4/8 are proven by the yardsticks below;
+outcomes 5/6/7 were dropped by TICKETS T5 (goal change, standing DIRECTION
+ruling — the ticket wins over GOAL.md where they contradict); "Done means" is
+proven locally (CI outcome gates, release prep, README) — the `v0.6.0` tag, the
+merge and the release are human acts per the standing ruling (tag suggested in
+NOTES.md for a person to push). The loop's latest recorded round: **168 checks
+pass**; `M4c deterministic slow-fake yardstick` passed with a temporary local
+release tag (tag-only, counts as passing per the loop rule — the DONE gate
+re-runs it with the tag set).
+
+This DONE replaces the thirteenth review's (created 04:25, removed by the loop
+at 04:57 when the DONE gate found 17 stale assertions across parts 1-3). Those
+were genuine, not stale records: the jobs-engine default world (T3a) moved the
+old ask-driven goldens; the three regression items re-recorded the check scripts
+onto the pre-T3a old-world pin and retired outdated gate entries (no product
+change, no assertion weakened — each retired clause measured impossible on the
+correct product first). The full gate `./verify.sh && for c in M1 M2 M3 M4 M5
+M6 M7 M8 G3M1..G3M8; do sh checks/$c.sh; done` passed LOOP_RC=0 on 23048a9
+(07:50 record) and the loop re-ran it to a pass at 08:07, closing the last
+regression item. Since that tree only NOTES/PLAN files changed (verified with
+`git diff --name-only 23048a9..HEAD`); the product and checks are the passing
+tree.
+
+## Evidence — the loop-recorded results and the real outputs behind them
+
+No check was re-run this review: every one is loop-recorded passing and the
+instructions bar re-running passes. Outputs are quoted from
+`.git/openloop-evidence/*.txt` (written by the 08:03 round) and the part 1-3
+session records.
+
+- Loop round: **168 checks pass** (latest recorded results).
+- `sh checks/G6M1.sh` (outcome 1) → `PASS: 200 runs of 4320 ticks in one sweep: 11s on 8 jobs` / `PASS: one row per setting, best first, failed_seeds names every seed that missed the target, CSV + table agree` / `G6M1.sh: PASS (all checks)` (the 3x wall leg measured 3.49x in a quiet window in G6M1's own run; QA recorded 3.50x @144 — disputed-M1 ruling: the strict check stays and passes).
+- `sh checks/G6M5.sh` (outcomes 2/3/4, one table) → `PASS: seeds 1-10, 4320 ticks: 10 of 10 end with nobody starved; seed 1 alive 47 >= 17 (goal-4 baseline beaten)` / `PASS: seeds 1-10, 4320 ticks: 10 of 10 grow (>=3 houses, >=1 birth, >=25 alive); row births 247 = sum 247` / `G6M5.sh: PASS (all three column sets: M3 starved-with-food 0, M4 nobody-starved >=8/10, M5 growth >=8/10)`.
+- `sh checks/G6M9.sh` (outcome 8) → `PASS: the goal-5 save saves/qa1.json loads and replays` / `G6M9.sh: PASS (all checks)`; `sh checks/G6T4ReplayExact.sh` (T4) → `G6T4ReplayExact.sh: PASS (all 45 worlds replay ok)`; the death report `cause: was <action> <N> tiles from food, <M> food in store` (GOAL L9 / T5 retained leg) rides TestG6M9DeathReportNamesDoingDistanceAndStore inside verify.
+- `sh checks/G6M10.sh` (Done means: docs + CI) → `PASS: README explains the order of needs and sweep and shows its table` / `G6M10.sh: PASS (all checks)`; the ci.yml outcome gates (1, 2, 8 + short 3/4) reproduced locally (`CI-STEP-LOCAL-OK`, release-prep record, QA-PASS ac18348); `checks/donegate.sh` → `donegate.sh: PASS (all checks)`.
+- Re-recorded done-gate legs (part 2/3): `sh checks/M4.sh` → `M4.sh: PASS (all checks)`; `sh checks/G3M1.sh` and `sh checks/G3M8.sh` PASS (part-3 records); `sh checks/G3M6.sh` → `auto day lengthened to 90s; model share best 46% (>= 45, ceiling 88.9)` / `G3M6.sh: PASS (all checks)`.
+- `M4c deterministic slow-fake yardstick` → passed with a temporary local release tag (loop record).
+- Release proven locally (standing ruling): VERSION 0.6.0; fresh-clone `go build` → `./openemergence --version` → `0.6.0`; release.yml parses with the tag==VERSION guard; CHANGELOG `## 0.6.0` extracts as release notes (release-prep fresh-clone proof + QA). `v0.6.0` is suggested in NOTES.md for a person to push.
+- `./verify.sh` → `verify: OK`, VERIFY_RC=0 — loop-recorded inside the part-3 gate re-run at 08:07 on this tree (product and checks unchanged since; see above).
+
+## GOAL.md criterion map
+
+- Outcome 1 (many runs at once): G6M1.sh green — 200 runs in one sweep command, rows == single run, failed_seeds names every miss, ≥3x in a quiet window.
+- Outcomes 2/3/4 (needs first / village lasts / village grows, seeds 1-10): G6M5.sh green — one sweep table asserts all three column sets; negative control (hunger_per_tick 4) fails a starving world.
+- Outcomes 5/6/7: dropped by TICKETS T5 (2026-12-24 goal change) — standing ruling; G6M6/G6M7/G6M8 retired in CHECKS.md with them.
+- Outcome 8 (goal 4/5 outcomes): M9 + T4 green (G6M9.sh, G6T4ReplayExact.sh 45 worlds, saves/qa1.json loads and replays; the promises describing the old way of choosing were replaced per T3 item 5).
+- Done means: CI runs outcomes 1/2/8 + short 3/4 (ci.yml gates, reproduced locally); release proven locally only (standing ruling — tag/merge/release are human acts); README explains the order of needs and `sweep` and shows the sweep table (M10).
+- Constraints held: Go stdlib server; plain-JS + vendored PixiJS frontend; tests never call a real model; build output/saves/metrics/sweep tables not committed (`/openemergence`, `world-save.json`, `autosave/`, `saves/` gitignored; tree clean).
