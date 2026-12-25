@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"openemergence/internal/sim"
 )
 
 // table writes a Markdown table that can be read in a terminal as well.
@@ -217,4 +219,220 @@ func EffectsText(ts *Targets, es []Effect) string {
 		text += "\nNothing clear: " + strings.Join(nothing, ", ") + ".\n"
 	}
 	return text
+}
+
+// Report is what Tune found.
+type Report struct {
+	*Lab
+	Plan    Plan
+	Done    bool    // false: it was stopped, and Setting is the best until then
+	Setting Setting // the result, by what is not as today
+	Runs    int     // villages played for it, without the final check
+
+	TunedBefore, TunedAfter Result // on the villages it was tuned on
+	Villages                []Village
+	Before, After           Result   // on the final ones
+	Without                 []Result // for each change, in order: the result without it
+	Shaken                  []Shaken
+	Unshaken                Result // the result on the villages of Shaken
+	Missed                  []Missed
+	Effects                 []Effect
+}
+
+// Holds reports whether the score on the final villages is at most 10% below
+// that on the villages it was tuned on.
+func (r *Report) Holds() bool { return r.After.Score >= 0.9*r.TunedAfter.Score }
+
+// Better reports whether the final villages do better than with today's rules.
+func (r *Report) Better() bool { return r.After.Score > r.Before.Score+0.01 }
+
+func (r *Report) changes() string {
+	rows := [][]string{{"rule", "today", "proposed", "without this change", "what it does"}}
+	for i, name := range names(r.Setting) {
+		rule := r.rule(name)
+		row := []string{name, fmt.Sprint(rule.Value), fmt.Sprintf("%d %s", r.Setting[name], rule.Unit), "", ""}
+		if i < len(r.Without) {
+			w := r.Without[i]
+			row[3] = fmt.Sprintf("score %.2f, not %.2f", w.Score, r.TunedAfter.Score)
+			var why []string
+			for q, v := range w.Verdicts {
+				if now := r.TunedAfter.Verdicts[q]; now.Score > v.Score+0.02 {
+					why = append(why, fmt.Sprintf("%s: %s, without it %s", r.on(now), now.got(), v.got()))
+				}
+			}
+			if row[4] = strings.Join(why, "; "); len(why) == 0 {
+				row[4] = "makes targets safer that are met without it too"
+			}
+		}
+		rows = append(rows, row)
+	}
+	return table(rows)
+}
+
+// on names a target, with the map if there are more.
+func (r *Report) on(v Verdict) string {
+	if len(r.Targets.Maps) > 1 {
+		return fmt.Sprintf("%s (map %d)", v.Target.Name, v.Map)
+	}
+	return v.Target.Name
+}
+
+// worse are the lines about what the final villages do less well than with
+// today's rules, also where the target is met all the same.
+func (r *Report) worse() (lines []string) {
+	for q, now := range r.After.Verdicts {
+		old := r.Before.Verdicts[q]
+		if now.Score >= old.Score && (now.Target.Spread || now.In >= old.In) {
+			continue
+		}
+		line := fmt.Sprintf("%s: %s, was %s", r.on(now), now.got(), old.got())
+		if now.Met {
+			line += ", still met"
+		} else if old.Met {
+			line += ", **no longer met**"
+		}
+		if _, clear := now.moved(old); !clear {
+			line += " (this can be chance)"
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+func (r *Report) headline() string {
+	switch {
+	case !r.Done:
+		return fmt.Sprintf("**Not finished**: stopped after %d of %d runs, before the final check. The same command goes on from here. The best until now, not checked on other villages: %v.", r.Spent, r.Plan.Runs, r.Setting)
+	case len(r.Setting) == 0 && r.After.Met():
+		return fmt.Sprintf("**Nothing to change.** Today's rules meet every target on %d new villages.", len(r.Villages))
+	case len(r.Setting) == 0:
+		return fmt.Sprintf("**Nothing to change.** No other numbers do clearly better than today's, which score %.2f of 1 on %d new villages.", r.After.Score, len(r.Villages))
+	case !r.Better():
+		return fmt.Sprintf("**Keep today's rules.** What looked better in the search does not do better on %d new villages: score %.2f, today %.2f.", len(r.Villages), r.After.Score, r.Before.Score)
+	}
+	text := fmt.Sprintf("**Better**: score %.2f of 1 on %d villages that were never used before, today's rules %.2f. %d numbers change.", r.After.Score, len(r.Villages), r.Before.Score, len(r.Setting))
+	if r.After.Met() {
+		text += " Every target is met."
+	}
+	return text
+}
+
+// Text is the report in Markdown.
+func (r *Report) Text() string {
+	var b strings.Builder
+	p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
+	p("# Tuning report\n\n%s", r.headline())
+	if !r.Done {
+		return b.String()
+	}
+	if len(r.Setting) > 0 {
+		p("\n## What changed, and why\n\n%s", r.changes())
+		p("Both columns on the right are about the %d villages it was tuned on.", len(r.Plan.Seeds)*len(r.Targets.Maps))
+	}
+	p("\n## Before and after, on the final villages\n")
+	rows := [][]string{{"target", "asks", "map", "today", "proposed", "verdict", "chance it is met"}}
+	for q, v := range r.After.Verdicts {
+		old := r.Before.Verdicts[q]
+		rows = append(rows, []string{v.Target.Name, v.Target.Asks(), fmt.Sprint(v.Map), old.got() + ", middle " + old.typical(), v.got() + ", middle " + v.typical(), v.word(), percent(v.Sure)})
+	}
+	p("%s", table(rows))
+	p("The chance is the one that it is met by all villages there are, seen these %d a map. Not sure means it takes more villages to tell.", len(r.Plan.Final))
+
+	p("\n## What got worse\n")
+	if worse := r.worse(); len(r.Setting) == 0 {
+		p("Nothing changed.")
+	} else if len(worse) == 0 {
+		p("No target.")
+	} else {
+		for _, line := range worse {
+			p("- %s", line)
+		}
+	}
+
+	p("\n## Targets the numbers can't meet\n")
+	if len(r.Missed) == 0 {
+		p("None: the villages it was tuned on meet every target.")
+	}
+	for _, m := range r.Missed {
+		var how []string
+		for _, v := range m.Result.Verdicts {
+			if v.Target.Name == m.Target.Name {
+				how = append(how, fmt.Sprintf("%s, middle %s (map %d)", v.got(), v.typical(), v.Map))
+			}
+		}
+		if m.Reached != nil {
+			costs := "but does worse on the whole"
+			if len(m.Costs) > 0 {
+				costs = "but then this is missed: " + strings.Join(m.Costs, ", ")
+			}
+			p("- **%s** is in conflict with the others. `%v` meets it (%s), %s.", m.Target.Name, m.Reached, strings.Join(how, "; "), costs)
+		} else {
+			p("- **%s** (%s) is out of reach. None of the %d settings tried meets it, also when nothing else counts. The nearest is `%v`: %s. Numbers alone don't do it: the game misses a feature for this, or the target asks too much. It was left out of the search, so nothing was bent for it.",
+				m.Target.Name, m.Target.Asks(), m.Tried, m.Nearest, strings.Join(how, "; "))
+		}
+	}
+
+	p("\n## Does it hold?\n")
+	holds := "It holds: at most 10% less."
+	if !r.Holds() {
+		holds = "**It does not hold**: more than 10% less. These numbers fit the villages they were tuned on."
+	}
+	p("Score %.2f on the villages it was tuned on, %.2f on the final ones. %s", r.TunedAfter.Score, r.After.Score, holds)
+	if len(r.Shaken) > 0 {
+		p("\nEach new number 20%% lower and higher, on %d of the tuning villages, where the result itself scores %.2f:\n", r.shakenOn(), r.Unshaken.Score)
+		rows = [][]string{{"with", "score", "targets missed"}}
+		for _, x := range r.Shaken {
+			var missed []string
+			for _, v := range x.Result.Verdicts {
+				if !v.Met {
+					missed = append(missed, r.on(v))
+				}
+			}
+			rows = append(rows, []string{fmt.Sprintf("%s %d", x.Rule, x.Value), fmt.Sprintf("%.2f", x.Result.Score), strings.Join(missed, ", ")})
+		}
+		p("%s", table(rows))
+	} else if len(r.Setting) > 0 {
+		p("\nHow it does with each number moved by 20%% was not tried: too few runs.")
+	}
+
+	p("\n## Which rules matter\n\nEach rule alone, to about half and double of today's number.\n\n%s", EffectsText(r.Targets, r.Effects))
+
+	p("\n## How it was done\n")
+	p("- Tuned on seeds %s, checked on seeds %s, %d days each, maps %s.", spans(r.Plan.Seeds), spans(r.Plan.Final), r.Targets.Days, strings.Trim(fmt.Sprint(r.Targets.Maps), "[]"))
+	p("- %d of at most %d runs for tuning, search seed %d.", r.Runs, r.Plan.Runs, r.Plan.Seed)
+	var held []string
+	for _, rule := range r.Rules {
+		if !slices.ContainsFunc(r.movable(), func(m sim.Rule) bool { return m.Name == rule.Name }) {
+			held = append(held, rule.Name)
+		}
+	}
+	if len(held) > 0 {
+		p("- Not moved, because they are switches or the targets file holds them: %s.", strings.Join(held, ", "))
+	}
+	for text := b.String(); ; {
+		one := strings.ReplaceAll(text, "\n\n\n", "\n\n")
+		if one == text {
+			return text
+		}
+		text = one
+	}
+}
+
+func (r *Report) shakenOn() int { return r.Unshaken.Verdicts[0].Of * len(r.Targets.Maps) }
+
+// spans writes seeds short: 1-20, 31.
+func spans(seeds []int64) string {
+	sorted, text := slices.Clone(seeds), ""
+	slices.Sort(sorted)
+	for i := 0; i < len(sorted); {
+		k := i
+		for k+1 < len(sorted) && sorted[k+1] == sorted[k]+1 {
+			k++
+		}
+		if text += fmt.Sprintf(", %d", sorted[i]); k > i {
+			text += fmt.Sprintf("-%d", sorted[k])
+		}
+		i = k + 1
+	}
+	return strings.TrimPrefix(text, ", ")
 }

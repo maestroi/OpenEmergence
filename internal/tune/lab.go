@@ -30,10 +30,11 @@ type Lab struct {
 	Rules   []sim.Rule // every rule of the game; Value is today's
 	Jobs    int        // villages side by side
 	Play    func(ctx context.Context, v Village, rules map[string]int) (Run, error)
-	Say     func(format string, args ...any)        // progress
-	Keep    func(s Setting, v Village, r Run) error // called for every run that was played
-	Spent   int                                     // the runs asked for, also those that were known
+	Say     func(format string, args ...any) // progress
+	Spent   int                              // the runs asked for, also those that were known
 
+	keep  func(s Setting, v Village, r Run) error // for every run that is played (Remember)
+	close func() error
 	mu    sync.Mutex
 	known map[string]Run
 	asked map[string]bool
@@ -126,8 +127,8 @@ func (l *Lab) Runs(ctx context.Context, settings []Setting, villages []Village) 
 		l.mu.Lock()
 		defer l.mu.Unlock()
 		l.known[t.key] = r
-		if l.Keep != nil {
-			t.err = l.Keep(t.setting, t.village, r)
+		if l.keep != nil {
+			t.err = l.keep(t.setting, t.village, r)
 		}
 	})
 	for _, t := range list {

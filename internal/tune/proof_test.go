@@ -2,7 +2,9 @@ package tune
 
 import (
 	"context"
+	"math/rand/v2"
 	"os"
+	"strconv"
 	"testing"
 
 	"openemergence/internal/sim"
@@ -91,5 +93,116 @@ func TestProofStart(t *testing.T) {
 		if r.Met() != (i < 0) {
 			t.Errorf("%s: met is %v", name, r.Met())
 		}
+	}
+}
+
+const proofRuns = 800
+
+func proofPlan(seed uint64, runs int) Plan {
+	p := Plan{Runs: runs, Seed: seed}
+	for s := int64(1); s <= 20; s++ {
+		p.Seeds = append(p.Seeds, s)
+	}
+	for s := int64(1); s <= 40; s++ { // others for every search
+		p.Final = append(p.Final, 1000*int64(seed)+1_000_000+s)
+	}
+	return p
+}
+
+// randomSearch is point 2: the best of settings drawn at random.
+func randomSearch(t *testing.T, l *Lab, p Plan) (Setting, error) {
+	s, err := l.search(context.Background(), p)
+	if err != nil {
+		return nil, err
+	}
+	rng, rules := rand.New(rand.NewPCG(p.Seed, 99)), s.movable()
+	sets := []Setting{nil}
+	for (len(sets)+1)*10 <= p.Runs {
+		set := Setting{}
+		for n := 1 + rng.IntN(4); n > 0; n-- {
+			r := rules[rng.IntN(len(rules))]
+			lo, hi := l.octaves(r.Name, r.Min), l.octaves(r.Name, r.Max)
+			set = l.with(set, r.Name, l.step(r.Name, r.Min, rng.Float64()*(hi-lo)))
+		}
+		sets = append(sets, set)
+	}
+	v := Villages(l.Targets.Maps, p.Seeds[:10])
+	rs, err := s.judge(sets, v)
+	if err != nil {
+		return nil, err
+	}
+	return s.sorted(sets, rs, s.wanted)[0], nil
+}
+
+func (l *Lab) change(set Setting) (sum float64) {
+	for name, v := range set {
+		sum += l.far(name, v)
+	}
+	return sum
+}
+
+// Points 1, 2, 3 and 5. TUNE_PROOF=1 is the seed that counts, 2 and 3 are extra.
+func TestProofRepair(t *testing.T) {
+	seed, _ := strconv.ParseUint(os.Getenv("TUNE_PROOF"), 10, 64)
+	repaired, beaten := 0, 0
+	for _, b := range broken {
+		l := proofLab(t, b.rules)
+		p := proofPlan(max(1, seed), proofRuns)
+		r, err := l.Tune(context.Background(), p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.After.Met() {
+			repaired++
+		}
+		t.Logf("%s: broken by %v\n%s", b.name, b.rules, r.Text())
+		if !r.Holds() {
+			t.Errorf("point 3, %s: %.2f on the final villages, %.2f on the others", b.name, r.After.Score, r.TunedAfter.Score)
+		}
+		score, change := 0.0, 0.0
+		for i := range uint64(3) {
+			o := proofLab(t, b.rules)
+			q := p
+			q.Runs, q.Seed = r.Runs, p.Seed*10+i
+			set, err := randomSearch(t, o, q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			runs, err := o.Runs(context.Background(), []Setting{set}, r.Villages)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := o.Targets.Judge(r.Villages, runs[0])
+			t.Logf("RANDOM %s: score %.3f, met %v, %v", b.name, got.Score, got.Met(), set)
+			score, change = score+got.Score/3, change+o.change(set)/3
+		}
+		won := r.After.Score > score+0.01 || r.After.Score >= score-0.01 && l.change(r.Setting) < change
+		if won {
+			beaten++
+		}
+		t.Logf("RESULT %s: met %v, score %.3f with %.1f octaves of change in %d runs, random %.3f with %.1f, beaten %v",
+			b.name, r.After.Met(), r.After.Score, l.change(r.Setting), r.Runs, score, change, won)
+	}
+	t.Logf("RESULT repaired %d of 5, better than random in %d of 5", repaired, beaten)
+	if repaired < 4 || beaten < 4 {
+		t.Error("points 1 and 2 ask for 4 of 5")
+	}
+}
+
+// Point 4.
+func TestProofImpossible(t *testing.T) {
+	l := proofLab(t, nil)
+	hundred := 100.0
+	l.Targets.Targets = append(l.Targets.Targets, Target{Name: "a hundred people", Measure: "people", Day: 100, From: 100, To: 100, Min: &hundred, Villages: 0.8, Weight: 2})
+	r, err := l.Tune(context.Background(), proofPlan(1, proofRuns))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("\n%s", r.Text())
+	if len(r.Missed) != 1 || r.Missed[0].Target.Name != "a hundred people" || r.Missed[0].Reached != nil {
+		t.Errorf("missed: %+v", r.Missed)
+	}
+	if len(r.Setting) != 0 {
+		t.Errorf("strange numbers: %v", r.Setting)
 	}
 }

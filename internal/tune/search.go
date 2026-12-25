@@ -1,0 +1,599 @@
+package tune
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"math/rand/v2"
+	"slices"
+
+	"openemergence/internal/sim"
+)
+
+// What a change costs in score, so that a few small changes win from many big
+// ones: a target of weight 1 in 10 that goes from missed to met is worth 0.1.
+const (
+	priceChange = 0.01  // for every number that isn't today's
+	priceOctave = 0.005 // for every doubling or halving of one
+	priceDeath  = 0.1   // when everybody is dead from the first day; tells bad from worse
+)
+
+// Plan is how to look for better rules.
+type Plan struct {
+	Seeds []int64 // the villages to tune on
+	Final []int64 // the villages of the final check, played once at the end
+	Runs  int     // about how many villages to play for tuning, never more
+	Seed  uint64  // of the choices the search makes
+}
+
+// search is one Tune under way.
+type search struct {
+	*Lab
+	ctx     context.Context
+	plan    Plan
+	rng     *rand.Rand
+	rungs   [][]Village     // more and more of the villages; the last has them all
+	full    []Setting       // played on all of them
+	seen    map[string]bool // settings that climb tried
+	less    map[string]bool // and prune
+	dropped map[string]bool // the targets out of reach
+	effects []Effect
+	today   Result // on the first rung, as the effects are
+}
+
+// goal is the weight of each target. Another goal than all of them asks what the
+// rules can do for one alone.
+type goal func(t *Target) float64
+
+func (s *search) wanted(t *Target) float64 {
+	if s.dropped[t.Name] {
+		return 0
+	}
+	return t.Weight
+}
+
+// worth is what the search makes as high as it can. The score alone would be
+// content with 16 of 20 villages when 80% is asked; the chance that it is met by
+// all villages pulls it away from that edge.
+func (s *search) worth(set Setting, r Result, g goal) float64 {
+	sum, all := 0.0, 0.0
+	for _, v := range r.Verdicts {
+		w := g(v.Target)
+		sum, all = sum+w*(0.7*v.Score+0.3*v.Sure), all+w
+	}
+	if all > 0 {
+		sum /= all
+	}
+	return sum - priceDeath*(1-r.Lived) - s.price(set)
+}
+
+func (l *Lab) price(set Setting) (p float64) {
+	for name, v := range set {
+		p += priceChange + priceOctave*l.far(name, v)
+	}
+	return p
+}
+
+// far is how many octaves a value is from today's.
+func (l *Lab) far(name string, v int) float64 {
+	return math.Abs(l.octaves(name, v) - l.octaves(name, l.rule(name).Value))
+}
+
+func (s *search) all() []Village { return s.rungs[len(s.rungs)-1] }
+
+func (s *search) judge(sets []Setting, villages []Village) ([]Result, error) {
+	runs, err := s.Runs(s.ctx, sets, villages)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Result, len(sets))
+	for i := range sets {
+		out[i] = s.Targets.Judge(villages, runs[i])
+	}
+	return out, nil
+}
+
+// isSwitch tells a rule that turns something on from a number.
+func isSwitch(r sim.Rule) bool { return r.Min == 0 && r.Max == 1 }
+
+// movable are the rules the search may change.
+func (l *Lab) movable() (rules []sim.Rule) {
+	for _, r := range l.Rules {
+		if _, named := l.Targets.Rules[r.Name]; r.Min < r.Max && (named || !isSwitch(r)) {
+			rules = append(rules, r)
+		}
+	}
+	return rules
+}
+
+// search gets everything ready for the first round.
+func (l *Lab) search(ctx context.Context, p Plan) (*search, error) {
+	if len(p.Seeds) < 2 || len(p.Final) == 0 {
+		return nil, errors.New("tuning takes at least 2 seeds, and other ones for the final check")
+	}
+	for _, seed := range p.Final {
+		if slices.Contains(p.Seeds, seed) {
+			return nil, fmt.Errorf("seed %d is for tuning and for the final check: that proves nothing", seed)
+		}
+	}
+	rules := slices.Clone(l.Rules)
+	for i := range rules {
+		if r, ok := l.Targets.Rules[rules[i].Name]; ok && !isSwitch(rules[i]) {
+			rules[i].Min, rules[i].Max = r[0], r[1]
+		}
+	}
+	l.Rules, l.Spent, l.asked = rules, 0, map[string]bool{}
+	s := &search{Lab: l, ctx: ctx, plan: p, rng: rand.New(rand.NewPCG(p.Seed, 2)), seen: map[string]bool{}, less: map[string]bool{}, dropped: map[string]bool{}}
+
+	// A hopeless setting shows on a few villages of the smallest map. How many is
+	// a matter of the budget: moving every rule once may take a third of it.
+	few := min(max(2, min(6, p.Runs*3/10/max(1, 2*len(l.movable())))), len(p.Seeds))
+	half := max(few, len(p.Seeds)/2)
+	first, others := l.Targets.Maps[:1], l.Targets.Maps[1:]
+	some := Villages(first, p.Seeds[:few])
+	more := append(Villages(first, p.Seeds[:half]), Villages(others, p.Seeds[:few])...)
+	s.rungs = [][]Village{some, more, Villages(l.Targets.Maps, p.Seeds)}
+	return s, nil
+}
+
+// race plays the settings on more and more villages and drops the worse ones on
+// the way. What comes through has played them all and is added to full.
+func (s *search) race(sets []Setting, g goal) error {
+	for i, villages := range s.rungs {
+		rs, err := s.judge(sets, villages)
+		if err != nil {
+			return err
+		}
+		sets = s.sorted(sets, rs, g)
+		if i == len(s.rungs)-1 {
+			break
+		}
+		keep := max(2, len(sets)/4)
+		if i > 0 {
+			keep = max(1, len(sets)/3)
+		}
+		sets = sets[:min(len(sets), keep)]
+	}
+	for _, set := range sets {
+		if !slices.ContainsFunc(s.full, func(o Setting) bool { return o.String() == set.String() }) {
+			s.full = append(s.full, set)
+		}
+	}
+	return nil
+}
+
+// raceCost is about what a race of n settings plays.
+func (s *search) raceCost(n int) int {
+	a, b, c := len(s.rungs[0]), len(s.rungs[1]), len(s.rungs[2])
+	k := max(2, n/4)
+	return n*a + k*(b-a) + max(1, k/3)*(c-b)
+}
+
+// sorted puts the best first.
+func (s *search) sorted(sets []Setting, rs []Result, g goal) []Setting {
+	type row struct {
+		set   Setting
+		worth float64
+	}
+	rows := make([]row, len(sets))
+	for i := range sets {
+		rows[i] = row{sets[i], s.worth(sets[i], rs[i], g)}
+	}
+	slices.SortStableFunc(rows, func(a, b row) int { return cmp.Compare(b.worth, a.worth) })
+	out := make([]Setting, len(sets))
+	for i := range rows {
+		out[i] = rows[i].set
+	}
+	return out
+}
+
+// best are the settings that played all villages, best first, and the worth of
+// the first.
+func (s *search) best(g goal) ([]Setting, float64, error) {
+	rs, err := s.judge(s.full, s.all())
+	if err != nil {
+		return nil, 0, err
+	}
+	sets, top := s.sorted(s.full, rs, g), math.Inf(-1)
+	for i := range rs {
+		top = max(top, s.worth(s.full[i], rs[i], g))
+	}
+	return sets, top, nil
+}
+
+// move is a rule and the way it goes.
+type move struct {
+	rule string
+	up   bool
+}
+
+// credits is what each move did for the goal when it was tried alone, best
+// first; only those that helped.
+func (s *search) credits(g goal) (list []move, credit map[move]float64) {
+	credit = map[move]float64{}
+	base := s.worth(nil, s.today, g)
+	for _, e := range s.effects {
+		for _, m := range e.Moves {
+			if d := s.worth(nil, m.Result, g) - base; d > 0.005 {
+				by := move{e.Rule.Name, m.Value > e.Rule.Value}
+				list, credit[by] = append(list, by), d
+			}
+		}
+	}
+	slices.SortStableFunc(list, func(a, b move) int { return cmp.Compare(credit[b], credit[a]) })
+	return list, credit
+}
+
+const perRound = 16 // settings in a round
+
+// climb looks for better settings until so many runs are spent, or until all is
+// well and nothing cheaper turns up.
+func (s *search) climb(g goal, until int) error {
+	helped, credit := s.credits(g)
+	var first []Setting // what helped alone, together
+	for n := 1; n <= min(5, len(helped)); n++ {
+		for _, by := range []float64{1, 2} {
+			set := Setting{}
+			for _, m := range helped[:n] {
+				set = s.moved(set, m, by)
+			}
+			first = append(first, set)
+		}
+	}
+	top, dull := math.Inf(-1), 0
+	for round := 1; s.Spent+s.raceCost(perRound) <= until; round++ {
+		elite, worth, err := s.best(g)
+		if err != nil {
+			return err
+		}
+		if worth > top+0.002 {
+			top, dull = worth, 0
+		} else if dull++; dull >= 3 && s.well(elite[0], g) {
+			return nil
+		}
+		s.Say("%d of %d runs, best so far %.2f: %v", s.Spent, s.plan.Runs, worth, elite[0])
+		var sets []Setting
+		add := func(set Setting) {
+			if key := set.String(); !s.seen[key] && len(set) > 0 && len(sets) < perRound {
+				s.seen[key] = true
+				sets = append(sets, set)
+			}
+		}
+		if round == 1 {
+			for _, set := range first {
+				add(set)
+			}
+		}
+		for try := 0; try < 20*perRound; try++ {
+			add(s.child(elite, helped, credit))
+		}
+		if len(sets) == 0 {
+			return nil
+		}
+		if err := s.race(sets, g); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// well reports whether a setting meets all that the goal is about.
+func (s *search) well(set Setting, g goal) bool {
+	rs, err := s.judge([]Setting{set}, s.all())
+	return err == nil && !slices.ContainsFunc(rs[0].Verdicts, func(v Verdict) bool { return g(v.Target) > 0 && !v.Met })
+}
+
+func (s *search) moved(set Setting, m move, by float64) Setting {
+	if !m.up {
+		by = -by
+	}
+	return s.with(set, m.rule, s.step(m.rule, s.value(set, m.rule), by))
+}
+
+// child is a new setting made from the best ones: with one change taken back,
+// with changes of two of them together, or with one to four numbers moved. What
+// helped alone is moved more often, but every rule gets a turn.
+func (s *search) child(elite []Setting, helped []move, credit map[move]float64) Setting {
+	pick := func() Setting {
+		i := 0
+		for i < len(elite)-1 && s.rng.IntN(2) == 0 {
+			i++
+		}
+		return elite[i]
+	}
+	set := pick()
+	switch dice := s.rng.Float64(); {
+	case dice < 0.15 && len(set) > 1:
+		changed := names(set)
+		name := changed[s.rng.IntN(len(changed))]
+		return s.with(set, name, s.rule(name).Value)
+	case dice < 0.3 && len(elite) > 1:
+		other := pick()
+		for _, name := range names(other) {
+			if s.rng.IntN(2) == 0 {
+				set = s.with(set, name, other[name])
+			}
+		}
+		return set
+	}
+	rules, sum := s.movable(), 0.0
+	for _, m := range helped {
+		sum += credit[m]
+	}
+	for n := 1 + s.rng.IntN(4); n > 0; n-- {
+		m := move{rules[s.rng.IntN(len(rules))].Name, s.rng.IntN(2) == 0}
+		if sum > 0 && s.rng.Float64() < 0.7 {
+			at := s.rng.Float64() * sum
+			for _, m = range helped {
+				if at -= credit[m]; at <= 0 {
+					break
+				}
+			}
+			if s.rng.IntN(5) == 0 { // it may have gone too far
+				m.up = !m.up
+			}
+		}
+		set = s.moved(set, m, math.Exp2(3*s.rng.Float64()-1.5))
+	}
+	return set
+}
+
+// prune takes changes back, whole or half, for as long as that makes the best
+// setting better. What a change adds must be worth its price.
+func (s *search) prune() error {
+	for {
+		elite, _, err := s.best(s.wanted)
+		if err != nil {
+			return err
+		}
+		set, sets := elite[0], []Setting(nil)
+		for _, name := range names(set) {
+			half := s.step(name, set[name], (s.octaves(name, s.rule(name).Value)-s.octaves(name, set[name]))/2)
+			for _, v := range []int{s.rule(name).Value, half} {
+				if less := s.with(set, name, v); !s.less[less.String()] {
+					s.less[less.String()] = true
+					sets = append(sets, less)
+				}
+			}
+		}
+		if len(sets) == 0 || !s.fits(s.raceCost(len(sets))+s.shakeCost(set)+s.reserve(set)) {
+			return nil
+		}
+		if err := s.race(sets, s.wanted); err != nil {
+			return err
+		}
+	}
+}
+
+// Shaken is a setting with one of its numbers moved by 20%.
+type Shaken struct {
+	Rule   string
+	Value  int
+	Result Result
+}
+
+// shaken moves every number that a setting changes by 20% down and up, at least
+// by one.
+func (l *Lab) shaken(set Setting) (sets []Setting, list []Shaken) {
+	for _, name := range names(set) {
+		r := l.rule(name)
+		for _, by := range []float64{-0.2, 0.2} {
+			d := by * float64(set[name])
+			if math.Abs(d) < 1 {
+				d = math.Copysign(1, by)
+			}
+			if v := max(r.Min, min(r.Max, set[name]+int(math.Round(d)))); v != set[name] {
+				sets, list = append(sets, l.with(set, name, v)), append(list, Shaken{Rule: name, Value: v})
+			}
+		}
+	}
+	return sets, list
+}
+
+// shake says how well a setting does with each of its numbers moved by 20%, and
+// what it loses by that on average.
+func (s *search) shake(set Setting) (list []Shaken, own Result, loss float64, err error) {
+	sets, list := s.shaken(set)
+	rs, err := s.judge(append(sets, set), s.rungs[1])
+	if err != nil {
+		return nil, Result{}, 0, err
+	}
+	own = rs[len(sets)]
+	for i := range list {
+		list[i].Result = rs[i]
+		loss += max(0, s.worth(set, own, s.wanted)-s.worth(set, rs[i], s.wanted)) / float64(len(list))
+	}
+	return list, own, loss, nil
+}
+
+// sturdiest picks, of the three best settings, the one that does best when what
+// it loses by 20% more or less is taken off.
+func (s *search) sturdiest() (Setting, error) {
+	elite, _, err := s.best(s.wanted)
+	if err != nil {
+		return nil, err
+	}
+	pick, top := elite[0], math.Inf(-1)
+	for _, set := range elite[:min(3, len(elite))] {
+		if !s.fits(s.shakeCost(set) + max(s.reserve(set), s.reserve(pick))) {
+			break
+		}
+		_, _, loss, err := s.shake(set)
+		if err != nil {
+			return nil, err
+		}
+		rs, err := s.judge([]Setting{set}, s.all())
+		if err != nil {
+			return nil, err
+		}
+		if worth := s.worth(set, rs[0], s.wanted) - loss; worth > top {
+			pick, top = set, worth
+		}
+	}
+	return pick, nil
+}
+
+// fits reports whether the plan leaves room for n more runs.
+func (s *search) fits(n int) bool { return s.Spent+n <= s.plan.Runs }
+
+func (s *search) shakeCost(set Setting) int { return (2*len(set) + 1) * len(s.rungs[1]) }
+
+// reserve is what it takes to say why each change is there.
+func (s *search) reserve(set Setting) int { return len(set) * len(s.all()) }
+
+// Tune looks for better rules and checks them on villages it never used. The
+// report is there with an error as well: it has what was found until then.
+func (l *Lab) Tune(ctx context.Context, p Plan) (*Report, error) {
+	s, err := l.search(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	r := &Report{Lab: l, Plan: p}
+	if err := s.run(r); err != nil {
+		if len(s.full) > 0 { // what is known costs nothing
+			s.ctx = context.WithoutCancel(ctx)
+			if elite, _, e := s.best(s.wanted); e == nil {
+				r.Setting = elite[0]
+			}
+		}
+		return r, err
+	}
+	return r, nil
+}
+
+func (s *search) run(r *Report) (err error) {
+	part := func(percent int) int { return s.plan.Runs * percent / 100 }
+
+	s.full = []Setting{nil}
+	s.seen[Setting(nil).String()] = true
+	rs, err := s.judge([]Setting{nil}, s.all())
+	if err != nil {
+		return err
+	}
+	r.TunedBefore = rs[0]
+	s.Say("today's rules score %.2f; moving each of %d rules on %d villages", rs[0].Score, len(s.movable()), len(s.rungs[0]))
+	if s.effects, err = s.Effects(s.ctx, s.rungs[0], s.movable()); err != nil {
+		return err
+	}
+	r.Effects = s.effects
+	if rs, err = s.judge([]Setting{nil}, s.rungs[0]); err != nil {
+		return err
+	}
+	s.today = rs[0]
+
+	if err = s.climb(s.wanted, part(60)); err != nil {
+		return err
+	}
+	if r.Missed, err = s.outOfReach(part(75)); err != nil {
+		return err
+	}
+	if len(s.dropped) > 0 { // now without them, from the best that is known
+		if err = s.climb(s.wanted, part(80)); err != nil {
+			return err
+		}
+	}
+	if err = s.prune(); err != nil {
+		return err
+	}
+	if r.Setting, err = s.sturdiest(); err != nil {
+		return err
+	}
+	sets := []Setting{r.Setting}
+	for _, name := range names(r.Setting) {
+		if s.fits(s.reserve(r.Setting)) {
+			sets = append(sets, s.with(r.Setting, name, s.rule(name).Value))
+		}
+	}
+	if rs, err = s.judge(sets, s.all()); err != nil {
+		return err
+	}
+	r.TunedAfter, r.Without = rs[0], rs[1:]
+	if s.fits(s.shakeCost(r.Setting)) {
+		if r.Shaken, r.Unshaken, _, err = s.shake(r.Setting); err != nil {
+			return err
+		}
+	}
+	r.Missed = slices.DeleteFunc(r.Missed, func(m Missed) bool { return r.TunedAfter.met(m.Target) })
+
+	r.Runs = s.Spent
+	s.Say("%d runs; the final check on %d new villages", s.Spent, len(s.plan.Final)*len(s.Targets.Maps))
+	r.Villages = Villages(s.Targets.Maps, s.plan.Final)
+	runs, err := s.Runs(s.ctx, []Setting{nil, r.Setting}, r.Villages)
+	if err != nil {
+		return err
+	}
+	r.Before, r.After = s.Targets.Judge(r.Villages, runs[0]), s.Targets.Judge(r.Villages, runs[1])
+	r.Done = true
+	return nil
+}
+
+// met reports whether a target is met on every map.
+func (r Result) met(t *Target) bool {
+	return !slices.ContainsFunc(r.Verdicts, func(v Verdict) bool { return v.Target.Name == t.Name && !v.Met })
+}
+
+// Missed is a target that the best setting doesn't meet. Reached is a setting
+// that does, at the cost of other targets; nil when none was found.
+type Missed struct {
+	Target  *Target
+	Reached Setting
+	Costs   []string // the targets that Reached misses and the best setting meets
+	Nearest Setting  // the setting that came nearest
+	Result  Result   // of Reached or Nearest
+	Tried   int      // settings
+}
+
+// outOfReach takes every target that the best setting misses, and looks for
+// rules that meet it whatever happens to the others. One that nothing meets is
+// dropped, so that the search doesn't bend the game towards what can't be.
+func (s *search) outOfReach(until int) (list []Missed, err error) {
+	elite, _, err := s.best(s.wanted)
+	if err != nil {
+		return nil, err
+	}
+	rs, err := s.judge(elite[:1], s.all())
+	if err != nil {
+		return nil, err
+	}
+	best := rs[0]
+	var missed []*Target
+	for i := range s.Targets.Targets {
+		if t := &s.Targets.Targets[i]; !best.met(t) {
+			missed = append(missed, t)
+		}
+	}
+	for i, t := range missed {
+		alone := func(o *Target) float64 {
+			if o.Name == t.Name {
+				return 1
+			}
+			return 0
+		}
+		s.Say("%q is missed: looking for rules that meet it alone", t.Name)
+		if err := s.climb(alone, s.Spent+(until-s.Spent)/(len(missed)-i)); err != nil {
+			return nil, err
+		}
+		near, _, err := s.best(alone)
+		if err != nil {
+			return nil, err
+		}
+		if rs, err = s.judge(near[:1], s.all()); err != nil {
+			return nil, err
+		}
+		m := Missed{Target: t, Nearest: near[0], Result: rs[0], Tried: len(s.seen)}
+		if rs[0].met(t) {
+			m.Reached = near[0]
+			for k := range s.Targets.Targets {
+				if o := &s.Targets.Targets[k]; best.met(o) && !rs[0].met(o) {
+					m.Costs = append(m.Costs, o.Name)
+				}
+			}
+		} else {
+			s.dropped[t.Name] = true
+		}
+		list = append(list, m)
+	}
+	return list, nil
+}
