@@ -68,3 +68,7 @@
 ## Ladder
 
 - [x] fix: the pace label never follows the speed selector — `speed=16` changes the tick rate (96 vs 6 ticks per 3 s) but `/api/state` pace stays `day_seconds: 72` / "1 day = 72 s" at every speed (README: the panel shows the current pace, 1× = 2 ticks/s so 16× = 4.5 s per day): make the reported pace reflect the chosen speed (check: `bash -c './openemergence serve --seed 5 --port 8128 & p=$!; sleep 1; curl -sf -X POST -d speed=16 http://localhost:8128/api/speed >/dev/null; curl -sf http://localhost:8128/api/state | grep -q "\"day_seconds\":4.5"; r=$?; kill $p; exit $r'`)
+
+## Ladder
+
+- [x] M11 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the way the README says and uses it like a first-time person (for a game: plays it), and judges whether it is what such a person expects (no check: the play is the check)

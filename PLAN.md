@@ -13,7 +13,6 @@ check; the DONE gate re-runs every yardstick at the end with hours to spare.
 
 ## Ladder
 
-- [x] M11 [ux] Release play: a fresh tester, blind to the author's notes, installs the product the way the README says and uses it like a first-time person (for a game: plays it), and judges whether it is what such a person expects (no check: the play is the check)
 
 ## Rulings
 
