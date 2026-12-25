@@ -69,3 +69,4 @@
 - [[Town saves and old worlds]] — goal-7 M5, town Default 1, laterRules/preChangeRuleDefaults town 0 for old documents, hashTown (Village.Tools, buildings[].Dug, villagers[].Tool) under townOn(), Snapshot aliasing fixes (birthCooldown map, villagers[].from array), TestTownSaves
 - [[M6 village yardstick]] — goal-7 M6, checks/G7town.sh, metrics stage + stone_in, dayStoneIn counted in deposit and shift haul, seeds 512/612/621/650 end a town by day 79, stone days 100-150 flows, tools made 27-59
 - [[Town on the page]] — goal-7 M7, checks/G7page.sh, towns.png atlas frames (quarry_pit/workshop + _site), village.tools + villager tool in /api/state, tools beside stone in the top bar, map's own names (stone house, big storehouse), has-a-tool panel, first-pit/first-tool feed lines, fit-camera and toGlobal tap traps
+- [[Nature forest]] — goal-8 M1, nature rule Default 0, tree_days 8, natureOn, treeNear Chebyshev 2, due-stump two-phase loop, TestNatureForest
