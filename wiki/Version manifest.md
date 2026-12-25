@@ -1,6 +1,7 @@
 # Version manifest
 
-- The manifest of record is the root `VERSION` file (`0.6.0` since goal-6 M10,
+- The manifest of record is the root `VERSION` file (`0.9.0` since goal-7 M8b,
+  2026-12-25, commit 45cc581; `0.6.0` since goal-6 M10,
   2026-12-25; `0.5.0` since goal-5 M8,
   2026-12-23; `0.4.0` since goal-4 M8,
   2026-12-22; `0.3.0` since goal-3 M8, 2026-12-20; `0.2.0` during goal 2):
@@ -29,3 +30,4 @@
   play, NOTES dd7936f; refresh 2026-12-19: `--version` → `0.2.0`,
   `/vendor/pixi.min.js` → 200, item check rc 0).
 - Related: [[Walking skeleton]], [[Checks yardstick]].
+- Goal-7 M8b (2026-12-25): VERSION 0.8.0→0.9.0 with all pins re-recorded in the same increment — `m7_version_test.go` literal, checks/M7.sh, G3M8/G4M8/G5M8/G6M10.sh, deploy/stack.yml, TRY-IT.md, README examples; new `m8b_version_bump_test.go` (VERSION says 0.9.0, five pins carry 0.9.0, fresh build prints it) seen red first, then green; verify.sh OK, all five yardsticks PASS, fresh build `--version` → 0.9.0 (no tag, no release). **verified** (commands in NOTES.md).
