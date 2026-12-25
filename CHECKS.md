@@ -473,3 +473,40 @@ maps).
 - **Phone save note stays in the header** (goal-6 fix): `bash checks/ux-phone-savenote.sh` (exit 0 = pass — green on this tree 2026-12-24. The 2026-12-24 ux play saw the save confirmation wrap into a 64px-wide column starting above the viewport (y=-52) garbling the header over the Admin/••• buttons. The yardstick builds, serves in a temp dir, drives the real page in chrome-headless-shell over CDP at a 390×844 phone viewport (`Emulation.setDeviceMetricsOverride`), clicks `#save`, and measures `getBoundingClientRect`: `#saved` must be visible, fully inside the header row, fully on screen, and must not overlap `#adminToggle`, `#more summary`, `#inspect`, `#pause`, `#speed` or `#camera`. Falsifiable: on the pre-fix tree it fails with the play's own shape — `saved x194 y-26 w64 h104`, `FAIL: #saved leaves the 390x844 viewport / escapes the header/controls row / overlaps #speed / overlaps #camera` rc 1; post-fix `saved x152 y17 w62 h17`, PASS rc 0. The TDD sibling `TestG6FixSavedNoteStaysInPhoneHeader` (cmd) drives the same surface against `newHandlerLocked` and asserts the same rects plus the written save file; it was red before the fix with the same y=-52 column and green after.)
 - **Menu buttons act on real clicks** (goal-6 M11 fix): `sh checks/G6M11-menu.sh` (exit 0 = pass — green on this tree 2026-12-25, rc 0 in 6s. Reference: README "Save shows the path in the panel" and GOAL's admin-panel promise, never this program's own output. The yardstick builds, serves seed 1 on 8917, and drives chrome-headless-shell over CDP with real `Input.dispatchMouseEvent` clicks at a 1376x864 desktop viewport: a click on the ••• summary must open `#more`, a click on Rain must turn `state.rain` on (polled from /api/state), a click on Save must fill `#saved` with `saved: <path>` and the named file must exist. Falsifiable: on a copy with the rain listener removed it fails with the M11 play's own symptom shape — `FAIL a real click on Rain left state.rain false` rc 1. The M11 play's dead-click report did not reproduce on this tree in seven real-click configurations (desktop, admin-open, phone 390x844, 16x, double-summary, early click — wiki [[Menu buttons real clicks]]); the page's own tests click synthetically (`el.click()`), so this is the first real-click gate on the menu.)
 - **M10 release and docs local-ready** (goal-6 M10): `sh checks/G6M10.sh` (exit 0 = pass — green on this tree 2026-12-25, rc 0: VERSION 0.6.0 + the five pins re-recorded (`m7_version_test.go`, `checks/M7.sh`, G3M8/G4M8/G5M8 — the pin test seen red first: `--version output "0.5.4\n", want "0.6.0\n"`), ci.yml carries the three goal-6 outcome-gate tests beside verify.sh, the local build prints 0.6.0, README explains the order of needs and `sweep` and shows the default table (seeds 1-10 @4320: `default 10/10 0 0 128 247 447 none`) with T5's scope sentence. Reference: GOAL "Done means" + ACCEPTANCE M10, never this program's own output. Seen to fail: pre-bump `FAIL: VERSION says 0.5.4, must say 0.6.0 (ACCEPTANCE M10)` rc 1; the T5 scope leg fails on a README without the sentence (measured on a sed-deleted copy). The ci.yml **Goal-6 outcome gates (outcomes 1, 2, short 3/4)** step pins the literal names `TestG6SweepMatchesSingleRun`, `TestG6NoStarvedWithFoodInStore`, `TestG6VillageShortForm` (`cmd/openemergence/g6m10_ci_gates_test.go`, ~2.7s total) with count guards; negative control: a fast-hunger world (`hunger_per_tick: 4`) gives the starved-with-food-in-store column 8 and per-seed `starved_food>0`, which the outcome-2 gate's assertions fail.)
+
+Goal-7 yardsticks (PLAN.md `[checks]` item, 2026-12-25):
+`checks/G7M1.sh`…`checks/G7M10.sh`, one per goal-7 ACCEPTANCE milestone —
+`sh checks/G7M1.sh`, `sh checks/G7M2.sh`, `sh checks/G7M3.sh`,
+`sh checks/G7M4.sh`, `sh checks/G7M5.sh`, `sh checks/G7M6.sh`,
+`sh checks/G7M7.sh`, `sh checks/G7M8.sh`, `sh checks/G7M9.sh`,
+`sh checks/G7M10.sh` — headless, stub only (no model any of them talks to;
+the one serve leg rides `tools/oe-probe` on port 8981), artifacts under
+`/tmp/opencode`, reports to `.git/openloop-evidence/G7M<m>.txt`; the ten
+yardsticks test no PLAN.md or loop file. The red→green ratchet lives in the
+yardsticks themselves (no re-checkable `!` control): all ten are red on the
+pre-goal-7 tree and gate their milestones. Each asserts GOAL/ACCEPTANCE
+reference values, never this program's own output: M1 the 14-seed sweep
+(1-10, 512, 612, 621, 650 x 17280 ticks) ending stone village or town with
+the report and `--metrics` carrying stage, quarry pits, workshops and tools;
+M2 no empty stone day on days 150-200 (the day rows carry `stone_arrived`);
+M3 ≥8 of seeds 1-10 a town by day 150 on maps of 64 and 128, none a town
+before a stone village (the day rows carry `stage`); M4 the four-job
+with/without-tool tick comparison (`TestG7M4ToolsMakeWorkFaster`, gated on a
+literal `^--- PASS`); M5 the paired `town` 0/1 goods-per-working-villager
+comparison on ≥8 seeds (`goods_arrived`/`workers` day rows); M6
+`TestG7M6FirstThingsFirst`; M7 the paired `town` 0/1 zero-deaths and
+day-30/day-120 population comparison; M8 the old saves (`saves/t1.json`,
+`t2.json`, `qa1.json`, `qa2.json`, `world-save.json`) at the pre-goal state
+hashes recorded in the script (the pre-goal tree's own, measured twice per
+save — the reference), `town` 1 in a new world, absent from
+`rules/thriving.json`, a no-op under `evolve` 0, exact replay and the ≤10
+questions-per-villager-per-day budget; M9 the served state (tools beside
+food/wood/stone, stage/missing, quarry pit and workshop specs 2x2 with a
+door and a tap-able what/why), the page text ("stone house", "big
+storehouse") and `TestG7M9FullPage` (feed moments, tool yes/no, 1280x800 and
+390x844, `web/art/` style); M10 VERSION 0.8.0 with its five pins, ci.yml's
+outcome gates (3, 5, 7, 9 and outcome 1 on two seeds), the local build
+printing 0.8.0, the CHANGELOG 0.8.0 section and the README evolution chapter.
+M1/M2/M3/M5/M7 run their seed sweeps with the seeds in parallel (background
+jobs + `wait`, wall time recorded) so each fits the 10m item limit without
+lowering a threshold (the goal-6 M1 runtime precedent).
