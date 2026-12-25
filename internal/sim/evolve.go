@@ -80,6 +80,10 @@ func (w *World) Gives(i int) string {
 		return fmt.Sprintf("Has %d field squares.", PlotFieldTiles)
 	case "fishing_hut":
 		return "Faster fishing nearby."
+	case "quarry_pit":
+		return fmt.Sprintf("Stone, every %d ticks.", w.Rule("pit_work"))
+	case "workshop":
+		return "Makes tools from wood and stone." // goal-7 M7: a tap says what it gives
 	}
 	return ""
 }
@@ -155,7 +159,7 @@ func (w *World) Stage() (name, next string, missing []string) {
 		return "", "", nil
 	}
 	name = stages[w.stage].name
-	if w.stage+1 == len(stages) {
+	if w.stage+1 >= w.stageLimit() { // the last stage a village can reach (town.go)
 		return name, "", nil
 	}
 	s, people, outside := stages[w.stage+1], w.Survivors(), 0
@@ -186,8 +190,12 @@ func (w *World) grow() {
 	}
 }
 
-// allowed reports whether the village's stage knows how to build kind.
+// allowed reports whether the village's stage knows how to build kind. The
+// quarry pit is the town rule's own (town.go): town 0 never allows it.
 func (w *World) allowed(kind string) bool {
+	if kind == "quarry_pit" {
+		return w.townOn()
+	}
 	return !w.evolveOn() || w.wish(kind) != nil
 }
 
@@ -214,6 +222,9 @@ func (w *World) wished() string {
 	}
 	for _, s := range stages[:w.stage+1] {
 		for _, x := range s.builds {
+			if x.kind == "workshop" && !w.townOn() {
+				continue // GOAL "Workshop": allowed from the town stage on, and the town rule is what opens it
+			}
 			if have[x.kind] < x.want {
 				return x.kind
 			}
@@ -725,7 +736,7 @@ func (w *World) hashEvolve(h hash.Hash64) {
 // checkEvolve reports what is wrong with the stage, levels and tasks of a
 // loaded world.
 func (w *World) checkEvolve() error {
-	if w.stage < 0 || w.stage >= len(stages) {
+	if w.stage < 0 || w.stage >= w.stageLimit() { // the last stage a village can reach (town.go)
 		return fmt.Errorf("save: there is no stage %d", w.stage)
 	}
 	for i, b := range w.buildings {

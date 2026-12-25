@@ -655,6 +655,9 @@ type villagerJSON struct {
 	IsChild   bool           `json:"is_child"`  // goal-4 M1a: false until births land (M1d/M5)
 	Home      *int           `json:"home"`      // goal-4 M1a: null until houses land (M1c) — a building index or null
 	Family    []string       `json:"family"`    // living relatives: "Ana (partner)" (sim/household.go)
+	// goal-7 M7 (GOAL "How a person uses it"): whether this villager has a
+	// tool in hand — the panel says "has a tool".
+	Tool bool `json:"tool"`
 	// years: the age in days, and whether it is too old for children
 	Age *int `json:"age,omitempty"`
 	Old bool `json:"old,omitempty"`
@@ -798,6 +801,7 @@ type villageJSON struct {
 	SleepingOutside int        `json:"sleeping_outside"`
 	Sites           []siteJSON `json:"sites"`
 	Capacity        int        `json:"capacity"` // what the storehouses hold together
+	Tools           int        `json:"tools"`    // goal-7 M7: the tools in store (GOAL "How a person uses it")
 	Stage           *stageJSON `json:"stage,omitempty"`
 	// years: how long the food in store lasts, and why a village that lost half
 	// of its people did so
@@ -902,6 +906,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	pop := w.Survivors()
 	st.Village.Food, st.Village.Wood = stock.Food, stock.Wood
 	st.Village.Stone, st.Village.Fish = stock.Stone, stock.Fish
+	st.Village.Tools = stock.Tools // goal-7 M7: the tools in store
 	st.Village.Capacity = w.VillageCapacity()
 	st.Village.Population = pop
 	st.Village.Births = w.Births() // goal-4 M1d: the children born so far (GOAL "Families and births")
@@ -991,7 +996,8 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Plan:      plan,
 			Focus:     focusOf(w, i),
 			Job:       v.Job,
-			IsChild:   v.IsChild, // goal-4 M1d: children are born (GOAL "Families and births")
+			IsChild:   v.IsChild,  // goal-4 M1d: children are born (GOAL "Families and births")
+			Tool:      v.Tool > 0, // goal-7 M7: the panel says "has a tool"
 			Home:      homeOf(v.Home),
 			Family:    w.Family(i),
 			Age:       known(age),

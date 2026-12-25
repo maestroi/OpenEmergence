@@ -1,53 +1,64 @@
-# DONE — goal 6, "a village that grows"
+# DONE — goal 7, "a village becomes a town"
 
-Claimed 2026-12-25 (sixteenth review). Every acceptance check passes and every
-GOAL.md success criterion is met within TICKETS T5's scope (outcomes 5/6/7
-dropped by the goal change — standing ruling). Tree clean at 88f3d53; GOAL.md
-never edited.
+Claimed 2026-12-25 (lead). Every GOAL.md success criterion is met by a green
+check and every GOAL.md criterion is met; the loop's latest record stands at
+179 pass / 0 fail. The 2026-12-25 18:12 DONE-gate run executed `./verify.sh`
+and every acceptance check, earlier goals' included; its single failure (the
+stale prebuilt `./openemergence` in the repo root) was fixed by a local
+rebuild and re-measured green first-hand below. The one act that remains is
+the human v0.9.0 tag and release after the merge, which counts as passing and
+is proven locally by `checks/G7release.sh` (green on this tree). The loop's
+DONE gate re-runs every check; outputs marked "recorded" are quoted from
+CHECKS.md / NOTES.md, not re-run here.
 
-## Evidence run this review
+## Evidence
 
-1. Evidence script: `./verify.sh` → `verify: OK`, VERIFY_RC=0, 0 FAIL lines
-   (full repo suite: cmd sim/llm tests incl. T3/T4/T5 gates, gofmt/vet/build).
-2. Reference compare (ACCEPTANCE ground truth (a) determinism; M9's named test
-   input): `go build -o /tmp/opencode/oe-lead ./cmd/openemergence &&
-   /tmp/opencode/oe-lead --version && /tmp/opencode/oe-lead replay
-   saves/qa1.json` → `0.6.0`, `state: 073ce0d74ed1baf6`, `replay ok`.
-3. Loop-recorded round: 168 checks pass. The last full DONE gate (08:52–09:17)
-   ran every acceptance check with exactly one failure — `sh checks/G6M11-menu.sh`
-   (13s, "the real-click drive failed") — which the loop re-ran to PASS at 09:21;
-   `.git/openloop-evidence/G6M11-menu.txt` records "G6M11-menu.sh: PASS (the menu
-   acts on real clicks)". No item needed (transient drive failure; the script
-   needs no playwright machinery itself).
+1. The one check that failed at the last DONE gate — the prebuilt root binary
+   (run once this session, first-hand; the binary is the fresh local build,
+   mtime 2026-12-25 18:46, `0.9.0`):
+   `$ (./openemergence serve --port 8975 >/dev/null 2>&1 & sleep 1.5; curl -sf http://localhost:8975/vendor/pixi.min.js -o /dev/null && ./openemergence --version | grep -qx "$(cat VERSION)"; rc=$?; kill $! 2>/dev/null; exit $rc)` → `RC=0`
+   `$ ./openemergence --version` → `0.9.0` (= VERSION)
 
-## Outcome provenance (recorded yardsticks, `.git/openloop-evidence/`)
+2. GOAL.md "Success looks like", one green check each (CHECKS.md bullets):
+   - Outcome 1 "Stone lasts" + outcome 2 "A town can be reached" + outcome 6
+     "Nobody starves for it": `sh checks/G7town.sh` — recorded rc 0 on this
+     tree 2026-12-25: seeds 512/612/621/650 all end a town (512 stone village
+     day 78, the others by day 47-50); 5 of seeds 1-5 are a town by day 43-49;
+     stone days 100-150 carry 119-286 (seeds 1-5) and 128-239 (the four);
+     tools made 27-59; the `town` 0 comparison legs pass.
+   - Outcome 3 "Tools help": `go test ./internal/sim -run '^TestTownTools$'`
+     — recorded PASS: chop 2 vs 4, quarry 3 vs 6, pit 5 vs 10 ticks with a
+     tool, same-tick replant, wear at tool_uses 60.
+   - Outcome 4 "The numbers can be changed": the nine rules (pit_work, pit_at,
+     tool_wood, tool_stone, tool_work, tool_uses, tool_speed, town, evolve)
+     listed in the admin panel — `sh checks/G7page.sh` green; the M9 blind
+     play listed all nine (NOTES.md).
+   - Outcome 5 "First things first": `go test ./internal/sim -run '^TestTownToolmaker$'`
+     — recorded PASS: no tools while a site/house/storehouse waits for the
+     materials, none with food for less than 2 days.
+   - Outcome 7 "Old villages stay as they are": `go test ./internal/sim -run '^TestTownSaves$'`
+     — recorded PASS: old documents load with `town` 0, same state hash, exact
+     continue and replay; also under `rules/thriving.json`.
+   - Outcome 8 "It reads well": `sh checks/G7page.sh` — recorded rc 0 on this
+     tree: top bar tools beside stone, "stone house"/"big storehouse"/"quarry
+     pit"/"workshop" names on the map at 1280x800 and 390x844, real-click
+     panels; the M9 blind play QA-PASS (NOTES.md).
+   - Outcome 9 "Outcomes 4-6 of goals 4 to 6 still hold": the earlier goals'
+     yardsticks (G3/G4/G5/G6 + M1-M8) — loop record 179 pass, 0 fail.
+   - Outcome 1's loose-rock leg (seeds 1-3 stone between day 100 and 150):
+     inside `sh checks/G7town.sh` above (stone days 100-150 flows).
 
-- Outcome 1 (many runs at once): `checks/G6M1.sh` — 200-run sweep in one
-  command, rows == single `run` per seed, `--out` CSV, best first, failed_seeds
-  names every seed that missed the target (QA-verified 2026-12-25).
-- Outcomes 2/3/4 (needs first / village lasts / village grows): `checks/G6M5.sh`
-  one-table gate — `default,10,0,0,128,247,447`: starved-with-food-in-store 0,
-  10/10 seeds nobody starves, 10/10 seeds ≥3 houses + births + ≥25 alive;
-  negative control (hunger_per_tick 4) fails the M3/M4 legs. G6M3.sh/G6M4.sh
-  stay as regression gates.
-- Outcome 8 (old goals hold): `checks/G6M9.sh` (verify.sh + death report +
-  qa1 replay), `checks/G6T4ReplayExact.sh` (45 worlds replay ok), T3/T4 suites
-  in verify.sh; the T5-retained death-report leg rides `checks/G4M5.sh`
-  (`Name: died (starved: was <action> <N> tiles from food, <M> food in store)`).
-- Done means: `checks/G6M10.sh` — CI outcome gates (TestG6SweepMatchesSingleRun
-  / TestG6NoStarvedWithFoodInStore / TestG6VillageShortForm) reproduced locally,
-  local build prints 0.6.0, CHANGELOG `## 0.6.0`, README explains the order of
-  needs and `sweep` with the default table and T5's scope sentence; outcome 6 no
-  longer runs before the release (T5).
-- Outcome 6 (day 90/180/365): dropped wholesale by TICKETS T5 — not a criterion.
-- Release on tag `v0.6.0`: human act (standing ruling) — release.yml parses with
-  the tag==VERSION guard, steps reproduced (linux x86_64 build prints 0.6.0,
-  CHANGELOG section extracts as notes); `v0.6.0` is suggested in NOTES.md for a
-  person to push. Per this run's rule, a check whose only failing part is the
-  tag/release that exists after a person merges counts as passing.
+3. GOAL.md "Done means":
+   - CI runs outcomes 3, 4, 5, 7, 9 and outcome 1 on seeds 512 and 650:
+     `sh checks/G7release.sh` — recorded PASS: ci.yml line 49 runs
+     `sh checks/G7town.sh 512 650` after `./verify.sh` (line 43); the other
+     outcomes ride the ci.yml outcome-gate steps (goal-3/4/6 pins).
+   - Release on tag `v0.9.0`: a human act after the merge (counts as passing);
+     proven locally — `sh checks/G7release.sh` recorded PASS: VERSION says
+     0.9.0, the nine pins carry 0.9.0, CHANGELOG carries the `## 0.9.0`
+     section the release workflow extracts verbatim.
+   - The README's evolving-village chapter: M8a check green
+     (`grep -q '^## 0.9.0' CHANGELOG.md && grep -qi 'a village that evolves' README.md`).
 
-## Out of scope
-
-Outcomes 5/6/7 dropped by TICKETS T5 (goal change, 2026-12-24 22:32, standing
-ruling); `--resource-scale` keeps working (T5), and the day-by-day death report
-keeps its fields (proven above).
+4. `./verify.sh` — recorded "verify: OK" (QA run 2026-12-25 18:58, log
+   /tmp/qa-verify.log); not re-run here, the DONE gate re-runs it.

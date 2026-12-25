@@ -140,8 +140,11 @@ type SaveVillager struct {
 	// M1e: the multi-tick work the villager is mid-way through ("" when none)
 	// and its target tile — the save holds the whole world state, so a resumed
 	// villager keeps working at its work.
-	WorkKind string   `json:"workKind,omitempty"`
-	WorkTile int      `json:"workTile,omitempty"`
+	WorkKind string `json:"workKind,omitempty"`
+	WorkTile int    `json:"workTile,omitempty"`
+	// goal-7 M4 (GOAL "Tools"): the uses left on the carried tool, 0 for none
+	// — omitempty, so a town-0 world's document is the one from before this goal.
+	Tool     int      `json:"tool,omitempty"`
 	Stride   int      `json:"stride,omitempty"` // layout: the part of a step that is left over
 	Action   string   `json:"action"`
 	Dead     bool     `json:"dead"`
@@ -179,6 +182,7 @@ type SaveBuilding struct {
 	WoodNeed  int    `json:"woodNeed,omitempty"`
 	StoneNeed int    `json:"stoneNeed,omitempty"`
 	Work      int    `json:"work,omitempty"`
+	Dug       int    `json:"dug,omitempty"`   // town.go: quarry ticks banked at a finished pit
 	Why       string `json:"why,omitempty"`   // layout: why it stands there
 	Level     int    `json:"level,omitempty"` // evolve: the stage it was built up to
 	Task      string `json:"task,omitempty"`  // evolve: what is being done to it
@@ -253,7 +257,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -275,12 +279,12 @@ func (w *World) Snapshot() SaveDoc {
 		VillagerCount: w.spawnCount, // goal-5 M2c: the spawn population — births and admin adds ride the decisions and the god log, so a replay rebuilds the same world
 		Village:       w.village,
 		Births:        w.births,
-		BirthCooldown: w.birthCooldown, // goal-4 M1d: the per-house cooldown rides the save
+		BirthCooldown: copyIntMap(w.birthCooldown), // goal-4 M1d: the per-house cooldown rides the save (M5: a copy — the world writes it in place, and the document must stay frozen)
 		Size:          w.size,
 		Tiles:         append([]int(nil), w.tiles...),
 	}
 	for _, b := range w.buildings {
-		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
+		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
 	}
 	doc.Stage, doc.Upgraded = w.stage, w.upgraded
 	if w.move != nil {
@@ -315,6 +319,7 @@ func (w *World) Snapshot() SaveDoc {
 			CarryWood: v.CarryWood, CarryStone: v.CarryStone, CarryFish: v.CarryFish,
 			FishWork: v.fishWork,
 			WorkKind: v.workKind, WorkTile: v.workTile,
+			Tool:   v.Tool,
 			Stride: v.stride,
 			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
@@ -331,7 +336,7 @@ func (w *World) Snapshot() SaveDoc {
 		if doc.Calendar != nil {
 			sv.Since = v.since
 			if v.from != [2]string{} {
-				sv.From = v.from[:]
+				sv.From = append([]string(nil), v.from[:]...) // a copy — inheritance rewrites v.from in place (M5)
 			}
 		}
 		if v.Home >= 0 { // goal-4 M1c: the bed's building index
@@ -484,7 +489,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		wear:          copyIntMap(doc.Wear),
 	}
 	for _, b := range doc.Buildings {
-		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
+		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
 	}
 	w.stage, w.upgraded = doc.Stage, doc.Upgraded
 	if doc.Calendar != nil {
@@ -526,6 +531,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			CarryWood: sv.CarryWood, CarryStone: sv.CarryStone, CarryFish: sv.CarryFish,
 			fishWork: sv.FishWork,
 			workKind: sv.WorkKind, workTile: sv.WorkTile,
+			Tool:   sv.Tool,
 			stride: sv.Stride,
 			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,

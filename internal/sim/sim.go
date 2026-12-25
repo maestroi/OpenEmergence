@@ -315,6 +315,7 @@ type Villager struct {
 	modelFirst   bool             // M4b: a model brain's plan is unusable or finished — the model, not routine, gets the next ask
 	gatherIntent bool             // M5: this villager is walking to fulfill a model gather with no usable target — the gather completes on arrival
 	shift        ShiftState       // shift.go: the chosen job and family, used while the rule `shifts` is 1
+	Tool         int              // goal-7 M4 (GOAL "Tools"): uses left on the carried tool, 0 for none — saved, and one use per finished tree, stone or harvest and per 4 work of building
 
 	stride int // layout.go: the part of a step that is left over on a path
 
@@ -381,6 +382,15 @@ type DayStat struct {
 	// outcome 1 / PLAN metrics contract: `stock:{food,wood,stone,fish}` — the
 	// storehouse, not the map's berries; the birth threshold's source).
 	Stock Village
+	// Tools is the number of tools in store at the day's end (goal-7 M3,
+	// GOAL "Tools": the metrics have them per day).
+	Tools int
+	// Stage is the village's stage name at the day's end and StoneIn the
+	// stone brought into the store that day (goal-7 M6, GOAL outcome 1:
+	// "stone still comes into the store between day 100 and day 150" is
+	// read from the metrics rows).
+	Stage   string
+	StoneIn int
 	// Deaths lists the villagers that died in the game day with their cause
 	// (GOAL outcome 1: "deaths with their cause").
 	Deaths []Death
@@ -453,6 +463,9 @@ type World struct {
 	// "<kind> finished" (GOAL: the feed shows the house rise) — one event,
 	// one counted action, no parity break. Transient — never saved, hashed.
 	finishKind string
+	// goal-7 M7: whether the feed has told of the first tool already — like
+	// finishKind, transient and display only, never saved or hashed.
+	toolSeen bool
 	// Goal-4 M1b (GOAL "Resources"): rock outcrops (tile -> stone held, 10
 	// each, the tile is grass under the rock), stumps (tile -> tick it grows
 	// back into a tree) and the work in flight (chop ticks per tree, quarry
@@ -468,7 +481,10 @@ type World struct {
 	// today, and what picks among the allowed spots (only the proof sets it).
 	wear      map[int]int
 	dayWalked int
-	anySpot   func(n int) int
+	// dayStoneIn is the stone brought into the store today (goal-7 M6: the
+	// metrics row carries it; endTick resets it with the day's counters).
+	dayStoneIn int
+	anySpot    func(n int) int
 
 	// evolve.go: the stage, the move under way, the day of the last upgrade the
 	// village began by itself and the news of this tick.
@@ -931,7 +947,7 @@ func (w *World) daySnapshot(day int) DayStat {
 		}
 		jobs[j]++
 	}
-	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout")}
+	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn}
 	w.yearsRow(&row)
 	return row
 }
@@ -1038,6 +1054,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.yearsOn() {
 		w.hashYears(h)
+	}
+	if w.townOn() {
+		w.hashTown(h) // goal-7 M5: the tools and the Dug ride the hash only with the rule on
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

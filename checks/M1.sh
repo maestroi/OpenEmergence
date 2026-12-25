@@ -57,13 +57,19 @@ ok "serve --seed 1: seed line, open line, 10 named villagers in /api/state"
 # re-recorded against the merged palette: the world is paused near tick 0
 # (00:xx → night tint 0x101947 @ .56), and the expected colours are the
 # night blends (atlas ⊕ tint, ±3) of web/art sprites: meadow.png grass
-# (168,207,104), grove.png canopies (38,96,84)/(36,72,80), edges.png water
-# bank (244,207,135) — water tiles draw banked over, so the bank is the
-# lake's signature.
+# (168,207,104), grove.png canopies (38,96,84)/(36,72,80). The lake's
+# signature is the bank frame the page draws over water, edges.png row 1
+# (`edges.water+water` in web/app.js), measured at the night blend
+# (32,84,122) from a served screenshot; row 0 (244,207,135) is the path
+# sand (`edges.path+path`), which the rule `layout` leaves unworn on a fresh
+# world (no `paths` in /api/state), so the 2026-12-21 pin of row 0 counted
+# paths, not lakes — re-pointed 2026-12-25, threshold and ±3 shape unchanged.
+# The view is 1280x1400 so the lakes sit inside the desktop 2x-zoom camera
+# window (at 800 px tall they fell outside it and the census saw no water).
 curl -sf -X POST "http://localhost:$PORT/api/pause" >/dev/null || die "pause failed"
 /home/openloop/.local/bin/chrome-headless-shell --headless --enable-unsafe-swiftshader --no-sandbox \
 	--virtual-time-budget=6000 \
-	--screenshot=/tmp/opencode/oe-m1-g2.png --window-size=1280,800 "http://localhost:$PORT/" \
+	--screenshot=/tmp/opencode/oe-m1-g2.png --window-size=1280,1400 "http://localhost:$PORT/" \
 	>/dev/null 2>&1 || die "headless screenshot failed"
 census=$(python3 - <<'PY'
 from PIL import Image
@@ -75,7 +81,7 @@ def count(ts):
     return sum(1 for p in px if any(near(p, t) for t in ts))
 grass = count([(83, 105, 86)])
 tree  = count([(26, 56, 77), (25, 46, 75)])
-water = count([(116, 105, 99)])
+water = count([(32, 84, 122)])
 assert grass > 100000, "grass pixels %d" % grass
 assert tree > 5000, "tree pixels %d" % tree
 assert water > 1000, "water bank pixels %d" % water

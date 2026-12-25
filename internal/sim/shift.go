@@ -13,8 +13,10 @@ import (
 // ShiftJobs are the jobs a villager can choose for the day. The hauler is the
 // GOAL "Jobs" leg that carries goods between the storehouse, the sites and the
 // workers (goal-4 GOAL; README ships the name) — it answers the material
-// need a site leaves while the storehouse holds the materials.
-var ShiftJobs = []string{"farmer", "forager", "fisher", "woodcutter", "quarrier", "builder", "hauler"}
+// need a site leaves while the storehouse holds the materials. The toolmaker
+// (goal-7 M3, GOAL "The new job") is on offer only when townOn() and a
+// workshop stands; slotOptions keeps it out of every other world's list.
+var ShiftJobs = []string{"farmer", "forager", "fisher", "woodcutter", "quarrier", "builder", "hauler", "toolmaker"}
 
 // EveningChoices are what a villager can choose for the evening.
 var EveningChoices = []string{"company", "rest", "work on"}
@@ -58,6 +60,9 @@ type ChoiceView struct {
 	NearestFoodX    int
 	NearestFoodY    int
 	NearestFoodDist int
+	// ToolsWanted reports whether the village wants tools now (town.go);
+	// the stub, handsFor and jobLines ask for 1 toolmaker while it is true.
+	ToolsWanted bool
 	// years.go: the season ("" without the rule), the days until winter (0 in
 	// winter, -1 without one), how long winter lasts or goes on, and the own
 	// age in days (-1 when nobody ages).
@@ -204,11 +209,17 @@ func (w *World) choices() []Event {
 	return events
 }
 
-func slotOptions(slot string) []string {
+// slotOptions are the answers a villager can give in this slot. The morning's
+// list carries the toolmaker only when the job is on offer (town.go), so no
+// prompt or option changes in a world without the town's workshop.
+func (w *World) slotOptions(slot string) []string {
 	if slot == "evening" {
 		return EveningChoices
 	}
-	return ShiftJobs
+	if w.toolmakerOn() {
+		return ShiftJobs
+	}
+	return slices.DeleteFunc(slices.Clone(ShiftJobs), func(j string) bool { return j == "toolmaker" })
 }
 
 // applyChoice starts what villager i chose. An answer that is not on offer now
@@ -216,7 +227,7 @@ func slotOptions(slot string) []string {
 // stays due and is asked again.
 func (w *World) applyChoice(i int, c Choice) []Event {
 	v, s := &w.villagers[i], &w.villagers[i].shift
-	if v.Dead || !s.Need || !slices.Contains(slotOptions(s.Slot), c.Do) {
+	if v.Dead || !s.Need || !slices.Contains(w.slotOptions(s.Slot), c.Do) {
 		return nil
 	}
 	s.Need, s.Failed = false, ""
@@ -518,7 +529,9 @@ func (w *World) haul(i int) string {
 	put(&v.CarryFish, &w.village.Fish, w.foodRoom(free))
 	share := w.villageCapacity() * w.Rule("material_share") / 100
 	put(&v.CarryWood, &w.village.Wood, share-w.village.Wood-w.village.Stone)
+	before := w.village.Stone
 	put(&v.CarryStone, &w.village.Stone, share-w.village.Wood-w.village.Stone)
+	w.dayStoneIn += w.village.Stone - before // goal-7 M6: the metrics row carries the stone brought in
 	v.CarryWood, v.CarryStone = 0, 0
 	v.Action = "deposit"
 	return "deposit"
@@ -593,6 +606,8 @@ func (w *World) work(i int) (act, note string) {
 		return w.buildWork(i, room)
 	case "hauler":
 		return w.haulWork(i, room)
+	case "toolmaker":
+		return w.toolWork(i), ""
 	default: // forager, or waiting for an answer
 		if room > 0 {
 			if act := w.forage(i, 5, ""); act != "" || len(v.path) > 0 {
@@ -621,6 +636,11 @@ func (w *World) cut(i int, wood bool, load int) string {
 		w.goWork(i, func(t int) bool { return beside(t) >= 0 })
 	} else if x, y, ok := w.findRock(i); ok && w.walkTo(i, x, y, "") {
 		w.tooFar(i)
+	} else if bi, ok := w.pit(); ok { // town.go: no rock to reach — the pit's door gives stone
+		if w.do(i, act, "") {
+			return act
+		}
+		w.visit(i, w.buildings[bi], 0)
 	}
 	return ""
 }
@@ -783,6 +803,8 @@ func (w *World) lacks() string {
 	switch {
 	case supply*10 < crops*13:
 		return "farm_plot"
+	case w.wantsPit(): // town.go: the loose rocks it can reach are nearly used up
+		return "quarry_pit"
 	case w.villageCapacity() < 3*need && stores < 1+all/12,
 		w.layoutOn() && stores < min(2, 1+all/12): // the second one shortens the ways the most
 		return "storehouse"
@@ -807,10 +829,11 @@ func (w *World) foodReserve(n int) int {
 func (w *World) choiceView(i int) ChoiceView {
 	v, s := &w.villagers[i], &w.villagers[i].shift
 	c := ChoiceView{
-		Name: v.Name, Personality: v.Personality, Slot: s.Slot, Options: slotOptions(s.Slot), Tick: w.tick,
+		Name: v.Name, Personality: v.Personality, Slot: s.Slot, Options: w.slotOptions(s.Slot), Tick: w.tick,
 		Hunger: v.Hunger, Energy: v.Energy, Health: v.Health, Home: v.Home >= 0, Last: s.Last, Failed: s.Failed,
 		Food: w.village.Food + w.village.Fish, Wood: w.village.Wood, Stone: w.village.Stone,
 		Free: w.villageFree(), Cap: w.villageCapacity(), Tiles: len(w.field), Lacks: w.lacks(), Jobs: map[string]int{},
+		ToolsWanted: w.toolsWanted(),
 	}
 	c.Pop, c.Adults, c.Outside = w.people()
 	c.Reserve = w.foodReserve(c.Pop)

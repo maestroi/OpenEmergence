@@ -26,6 +26,7 @@ func meadow(t *testing.T) *World {
 		t.Fatal(err)
 	}
 	w.SetRule("years", 0)
+	w.SetRule("town", 0) // the meadow pins the world before the town rule (M5)
 	return w
 }
 

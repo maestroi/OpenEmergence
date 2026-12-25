@@ -199,6 +199,11 @@ function renderVillage(s) {
   if (v.sleeping_outside) people.push(element('span', v.sleeping_outside + ' sleeping outside', 'warn'));
   const goods = ['food','wood','stone','fish'];
   const stock = goods.map(k => item(k, v[k], 'icon-' + k));
+  // goal-7 M7 (GOAL "How a person uses it"): the tools in store sit beside
+  // the stone once the village has a workshop or a tool already.
+  if (v.tools || (s.buildings || []).some(b => b.kind === 'workshop')) {
+    stock.splice(goods.indexOf('stone') + 1, 0, item('tools', v.tools));
+  }
   if (v.capacity) stock.push(item('stored', goods.reduce((n, k) => n + v[k], 0) + '/' + v.capacity));
   if (v.food_days != null) people.push(element('span', 'food for ' + v.food_days.toFixed(1) + ' days', ''));
   const rows = [row(stock), row(people)];
@@ -354,6 +359,7 @@ function renderSel(s) {
   // goal-4 M7 (PLAN contract): the selected panel shows the chosen job, the
   // home — `sleeps outside` while home is null — and the family names.
   identity.appendChild(element('span', 'Job · ' + (v.job || 'none'), 'action'));
+  if (v.tool) identity.appendChild(element('span', 'has a tool', 'action')); // goal-7 M7
   const home = v.home == null ? 'sleeps outside'
     : 'home · ' + ((s.buildings || [])[v.home]?.kind || ('#' + v.home));
   identity.appendChild(element('span', home, 'action'));
@@ -744,6 +750,7 @@ function tapBuilding(sprite, b) {
 const BUILDING_NAMES = {
   house: 'house', storehouse: 'storehouse',
   fishing_hut: 'fishing hut', farm_plot: 'farm plot',
+  quarry_pit: 'quarry pit', workshop: 'workshop', // goal-7 M7
 };
 const nameOf = b => b.name || BUILDING_NAMES[b.kind] || b.kind;
 // Poles and planks in front of a building that is worked on while in use.
@@ -773,7 +780,7 @@ function buildings(s) {
     buildL.addChild(sprite);
     tapBuilding(sprite, b);
     if (b.task) scaffold(sprite, w, h);
-    const name = new PIXI.Text({text: BUILDING_NAMES[b.kind] || b.kind,
+    const name = new PIXI.Text({text: nameOf(b), // goal-7 M7: the building's own name — "stone house", "big storehouse"
       style: {fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 12, fill: '#fff6ce', stroke: {color: '#302339', width: 3}}});
     name.anchor.set(.5, 1);
     name.x = sprite.x;

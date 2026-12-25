@@ -62,12 +62,16 @@ curl -sf "http://localhost:$PORT/api/state" \
 	|| die "/api/state: not 4096 tiles"
 # PR #5 atlas census, re-recorded like M1.sh: paused near tick 0 (night tint
 # 0x101947 @ .56), expected colours are the night blends of web/art sprites —
-# edges.png water bank (244,207,135) is the lake's signature (water tiles
-# draw banked over), grove.png canopies (38,96,84)/(36,72,80) the forest.
+# the lake's signature is the bank frame the page draws over water, edges.png
+# row 1 (`edges.water+water`), measured at the night blend (32,84,122) from a
+# served screenshot (row 0 (244,207,135) is the path sand, unworn on a fresh
+# world by the rule `layout` — re-pointed 2026-12-25, shape unchanged), grove
+# canopies (38,96,84)/(36,72,80) the forest. 1280x1400 so the lakes sit inside
+# the desktop 2x-zoom camera window.
 curl -sf -X POST "http://localhost:$PORT/api/pause" >/dev/null || die "pause failed"
 /home/openloop/.local/bin/chrome-headless-shell --headless --enable-unsafe-swiftshader --no-sandbox \
 	--virtual-time-budget=6000 \
-	--screenshot=/tmp/opencode/oe-m3-g2.png --window-size=1280,800 "http://localhost:$PORT/" \
+	--screenshot=/tmp/opencode/oe-m3-g2.png --window-size=1280,1400 "http://localhost:$PORT/" \
 	>/dev/null 2>&1 || die "headless screenshot failed"
 census=$(python3 - <<'PY'
 from PIL import Image
@@ -77,7 +81,7 @@ def near(c, t, tol=3):
     return all(abs(a - b) <= tol for a, b in zip(c, t))
 def count(ts):
     return sum(1 for p in px if any(near(p, t) for t in ts))
-water = count([(116, 105, 99)])
+water = count([(32, 84, 122)])
 tree  = count([(26, 56, 77), (25, 46, 75)])
 assert water > 1000, "water bank pixels %d (lakes not drawn?)" % water
 assert tree > 1000, "tree pixels %d (forests not drawn?)" % tree

@@ -25,6 +25,7 @@ func hamlet(t *testing.T, n, stage int) *World {
 	w.rules.Set("harvest_food", 10) // food is no reason to build now
 	w.rules.Set("hunger_per_tick", 0)
 	w.rules.Set("house_beds", 7) // three places are free in every house
+	w.rules.Set("town", 0)       // the hamlet pins the world before the town rule (M5)
 	for x := 8; x < 18; x++ {
 		w.field = append(w.field, FieldTile{X: x, Y: 50}, FieldTile{X: x, Y: 51})
 	}
@@ -441,17 +442,27 @@ func TestEvolveMovesOnlyWhenItPays(t *testing.T) {
 
 // A building that only this test knows, a workshop, needs the spot of a house.
 func TestEvolveMakesRoom(t *testing.T) {
+	wasSpec, hadSpec := buildingSpecs["workshop"] // the product knows a workshop since goal-7 M2
 	buildingSpecs["workshop"] = buildingSpec{6, 2, 10, 2, 2}
 	was := stages
 	stages = slices.Clone(stages)
 	stages[1].builds = append(slices.Clone(stages[1].builds), wish{kind: "workshop", want: 1, over: []string{"house"}})
-	t.Cleanup(func() { delete(buildingSpecs, "workshop"); stages = was })
+	t.Cleanup(func() {
+		if hadSpec {
+			buildingSpecs["workshop"] = wasSpec
+		} else {
+			delete(buildingSpecs, "workshop")
+		}
+		stages = was
+	})
 
 	// Bushes everywhere, but for the two houses, one free spot far from the
 	// stores and the squares around them. Nothing can be built on a bush.
 	island := func() *World {
 		w := hamlet(t, 10, 1)
 		w.SetRule("rebuild", 1)
+		w.SetRule("town", 1)   // wished() never names a workshop without the town rule (town.go)
+		w.SetRule("pit_at", 0) // so that lacks() reaches the wish and not the pit's case
 		for i := range w.buildings {
 			w.buildings[i].Level = 1
 		}

@@ -28,6 +28,10 @@ type Village struct {
 	Wood  int `json:"wood"`
 	Stone int `json:"stone"`
 	Fish  int `json:"fish"`
+	// Tools is the number of tools in store (goal-7 M3, GOAL "Tools"): they
+	// take no room. Saved with omitempty, so a town-0 world's save stays as it
+	// was (M5: hashTown covers them).
+	Tools int `json:"tools,omitempty"`
 }
 
 // Building is one village building (GOAL "Buildings"): its kind (house,
@@ -41,6 +45,7 @@ type Building struct {
 	Done                bool
 	WoodNeed, StoneNeed int // materials a site still needs (0 on a finished building)
 	Work                int // work ticks banked on a site (GOAL: build adds 1 a tick)
+	Dug                 int // town.go: quarry ticks banked at a finished pit; every pit_work gives 1 stone
 
 	Why string // layout.go: why it stands there, in one short line
 
@@ -68,6 +73,8 @@ var buildingSpecs = map[string]buildingSpec{
 	"storehouse":  {15, 6, 20, 2, 2},
 	"fishing_hut": {8, 0, 10, 2, 2},
 	"farm_plot":   {4, 0, 6, 4, 2},
+	"quarry_pit":  {12, 0, 16, 2, 2},  // goal-7: costs only wood (GOAL "Quarry pit")
+	"workshop":    {20, 10, 30, 2, 2}, // goal-7: the town's workshop (GOAL "Workshop")
 }
 
 // stage is a step in the life of a village (evolve.go): what it takes to get
@@ -102,7 +109,7 @@ type upgrade struct {
 var stages = []stage{
 	{
 		name:   "wooden camp",
-		builds: []wish{{kind: "farm_plot"}, {kind: "storehouse"}, {kind: "house"}, {kind: "fishing_hut"}},
+		builds: []wish{{kind: "farm_plot"}, {kind: "storehouse"}, {kind: "house"}, {kind: "fishing_hut"}, {kind: "quarry_pit"}},
 	},
 	{
 		name: "stone village", people: 50, food: 30, wood: 60, stone: 40,
@@ -110,6 +117,10 @@ var stages = []stage{
 			"house":      {name: "stone house", wood: 6, stone: 5, work: 24, beds: 5, sleep: 2, couples: 2},
 			"storehouse": {name: "big storehouse", wood: 12, stone: 6, work: 30, hold: 50},
 		},
+	},
+	{
+		name: "town", people: 45, food: 40, wood: 100, stone: 60,
+		builds: []wish{{kind: "workshop", want: 1}},
 	},
 }
 
@@ -152,7 +163,7 @@ func parsePropose(s string) (string, int, int, bool) {
 // JobNames is GOAL "Jobs"' job names in the metrics order ("none" included —
 // naming none is the villager's choice). The metrics day rows carry one count
 // per name, so a row never omits a job.
-var JobNames = []string{"woodcutter", "quarrier", "fisher", "farmer", "builder", "hauler", "none"}
+var JobNames = []string{"woodcutter", "quarrier", "fisher", "farmer", "builder", "hauler", "toolmaker", "none"}
 
 // validJob reports whether name is one of GOAL "Jobs"' job names ("none"
 // included — naming none is the villager's choice).
