@@ -61,3 +61,4 @@
 - [[Replay parity limit]] — sync stub day plans never ride the save, full-history stub replay is setup-luck (main 251, merged tree: eat_relief 70 exact, 30/40/60 + carry_cap 5/9 diverge), StateHash covers no plans/paths, the parked real fix
 - [[M3 M4 M5 merged gate]] — merged goal-6 economy item: G6M5.sh one sweep run asserts all three column sets (T5), measured green + negative control 2026-12-25
 - [[Death report]] — GOAL L9 / T5 retained leg, run-feed death line `Name: died (cause: was <action> <N> tiles from food, <M> food in store)`, engine fields since M9 d7192e4, nearestFoodTiles, prepared-deaths test, scarce world no longer dies, G4M5 leg re-recorded death-free
+- [[Choice prompt]] — choicePrompt/ChoiceView, jobs-engine decision path, goal-5 list on the live prompt (Carry/nearest-food distance/stock/Actions), idle fixture invalid for choices → stub fallback, retirement `<new>` truncates at `)`
