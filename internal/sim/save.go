@@ -119,6 +119,15 @@ func copyIntMap(m map[int]int) map[int]int {
 	return out
 }
 
+// copyTileSet copies a tile set for the save document (goal-8 M2).
+func copyTileSet(m map[int]bool) map[int]bool {
+	out := map[int]bool{}
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
 // SaveVillager is one villager's full state, so a loaded world continues
 // exactly where the saved one stopped.
 type SaveVillager struct {
@@ -209,6 +218,7 @@ type SaveDoc struct {
 	BirthCooldown map[int]int    `json:"birthCooldown,omitempty"` // goal-4 M1d: building index -> tick of its last birth
 	Rocks         map[int]int    `json:"rocks,omitempty"`         // goal-4 M1b: tile -> stone held (10 each, GOAL "Stone")
 	Stumps        map[int]int    `json:"stumps,omitempty"`        // goal-4 M1b: tile -> tick it regrows into a tree
+	Saplings      map[int]bool   `json:"saplings,omitempty"`      // goal-8 M2: the tiles that are a sapling (also in Stumps, due in sapling_days)
 	TreeWork      map[int]int    `json:"treeWork,omitempty"`      // goal-4 M1b: chop ticks banked per tree
 	RockWork      map[int]int    `json:"rockWork,omitempty"`      // goal-4 M1b: quarry ticks banked per rock tile
 	Wear          map[int]int    `json:"wear,omitempty"`          // layout: tile -> steps, for the squares that have any
@@ -301,6 +311,7 @@ func (w *World) Snapshot() SaveDoc {
 	// (GOAL "Conventions": everything new rides the save document).
 	doc.Rocks = copyIntMap(w.rockAt)
 	doc.Stumps = copyIntMap(w.stumpAt)
+	doc.Saplings = copyTileSet(w.saplings) // goal-8 M2: the saplings ride the save
 	doc.TreeWork = copyIntMap(w.treeWork)
 	doc.RockWork = copyIntMap(w.rockWork)
 	if w.resScale > 0 {
@@ -480,6 +491,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		// goal-4 M1b: every map NewWorld holds, initialised (a nil map panics
 		// on the first chop/quarry of a resumed world — LESSONS).
 		stumpAt:       copyIntMap(doc.Stumps),
+		saplings:      copyTileSet(doc.Saplings), // goal-8 M2 (a pre-M2 document reads no saplings)
 		treeWork:      copyIntMap(doc.TreeWork),
 		rockWork:      copyIntMap(doc.RockWork),
 		rockAt:        copyIntMap(doc.Rocks),

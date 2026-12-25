@@ -48,7 +48,12 @@ func (w *World) Tick() []Event {
 			}
 		}
 		for _, i := range due {
-			if grow[i] {
+			if _, sap := w.saplings[i]; sap {
+				// goal-8 M2: a sapling is a tree in sapling_days, with or
+				// without trees near it.
+				delete(w.stumpAt, i)
+				delete(w.saplings, i)
+			} else if grow[i] {
 				delete(w.stumpAt, i)
 			} else {
 				w.stumpAt[i] = w.tick + DayTicks
@@ -58,6 +63,7 @@ func (w *World) Tick() []Event {
 		for i, regrow := range w.stumpAt {
 			if regrow <= w.tick {
 				delete(w.stumpAt, i)
+				delete(w.saplings, i) // a sapling turned into a tree before the rule went off
 			}
 		}
 	}
@@ -1186,6 +1192,31 @@ func (w *World) execute(i int, d Decision) bool {
 			w.stumpAt[ti] = w.tick + regrow*DayTicks
 			v.workKind, v.workTile = "", -1
 			w.wearTool(i, 1) // one finished tree is one use (GOAL "Tools")
+		}
+		return true
+	case "plant_tree":
+		// goal-8 M2: a woodcutter plants a sapling where a tree fell —
+		// plant_work ticks on the stump (its treeWork is free while it is a
+		// stump) give a sapling that stumpAt makes a tree in sapling_days.
+		// Planting needs nothing in hand and works with full hands.
+		if !w.natureOn() {
+			v.Action = "idle"
+			return false
+		}
+		ti := w.adjacentStumpToPlant(v.Y*w.size + v.X)
+		if ti < 0 {
+			v.Action = "idle"
+			return false
+		}
+		w.treeWork[ti] += w.effort(i)
+		v.Action = "plant_tree"
+		v.Sleeping = false
+		v.workKind, v.workTile = "plant_tree", ti
+		if w.treeWork[ti] >= w.Rule("plant_work") {
+			delete(w.treeWork, ti)
+			w.saplings[ti] = true
+			w.stumpAt[ti] = w.tick + w.Rule("sapling_days")*DayTicks
+			v.workKind, v.workTile = "", -1
 		}
 		return true
 	case "quarry":

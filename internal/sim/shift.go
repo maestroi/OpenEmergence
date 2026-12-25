@@ -625,6 +625,21 @@ func (w *World) cut(i int, wood bool, load int) string {
 	act, have, beside := "quarry", v.CarryStone, w.adjacentRock
 	if wood {
 		act, have, beside = "chop", v.CarryWood, w.adjacentTree
+		if w.natureOn() && w.forestThin() {
+			// goal-8 M2: the forest is thin — plant a sapling where a tree
+			// fell, before the load check: planting needs nothing in hand.
+			if w.adjacentStumpToPlant(v.Y*w.size+v.X) >= 0 {
+				if w.do(i, "plant_tree", "") {
+					return "plant_tree"
+				}
+			} else if _, _, ok := w.find(i, func(t int) bool { return beside(t) >= 0 }); !ok {
+				// no tree to reach: walk to the nearest stump without a
+				// sapling and plant there.
+				if x, y, ok := w.find(i, func(t int) bool { return w.adjacentStumpToPlant(t) >= 0 }); ok && w.walkTo(i, x, y, "") && !w.tooFar(i) {
+					return ""
+				}
+			}
+		}
 	}
 	if have >= load || w.Rule("carry_cap")-v.carryTotal() < 2 {
 		return w.haul(i)

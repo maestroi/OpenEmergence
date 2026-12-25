@@ -97,6 +97,12 @@ var defaultRuleTable = []Rule{
 	// rule loads with 0 (laterRules, preChangeRuleDefaults).
 	{Name: "nature", Unit: "0 off, 1 on", Default: 0, Min: 0, Max: 1},
 	{Name: "tree_days", Unit: "game days", Default: 8, Min: 1, Max: 60},
+	// goal-8 M2: woodcutters plant where they felled — a sapling is a tree in
+	// sapling_days, plant_work ticks plant it, and below plant_below% of the
+	// tree squares standing they do.
+	{Name: "sapling_days", Unit: "game days", Default: 4, Min: 1, Max: 60},
+	{Name: "plant_work", Unit: "ticks", Default: 3, Min: 1, Max: 20},
+	{Name: "plant_below", Unit: "% standing", Default: 70, Min: 0, Max: 100},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

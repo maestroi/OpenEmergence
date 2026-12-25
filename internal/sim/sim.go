@@ -474,6 +474,7 @@ type World struct {
 	rockRng  *rand.Rand // the outcrops' own stream (the landscape rng never moves)
 	wdist    []int      // lazy BFS distance to the nearest water per tile (shore placement; never saved)
 	stumpAt  map[int]int
+	saplings map[int]bool // goal-8 M2: the tiles that are a sapling (a stump due in sapling_days)
 	treeWork map[int]int
 	rockWork map[int]int
 
@@ -597,7 +598,7 @@ func NewWorldSized(seed int64, villagers int, resourceScale float64, size int) *
 		bushCap = 1
 	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, size: size, tiles: make([]int, size*size), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
+	w := &World{seed: seed, rng: rng, size: size, tiles: make([]int, size*size), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, saplings: map[int]bool{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
@@ -1057,6 +1058,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.townOn() {
 		w.hashTown(h) // goal-7 M5: the tools and the Dug ride the hash only with the rule on
+	}
+	if w.natureOn() {
+		w.hashNature(h) // goal-8 M2: the saplings ride the state hash only with the rule on
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

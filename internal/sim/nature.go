@@ -26,3 +26,56 @@ func (w *World) treeNear(i int) bool {
 	}
 	return false
 }
+
+// forestThin reports whether fewer than plant_below% of all tree squares stand
+// (goal-8 M2: the square stays a tree square through the stump and the
+// sapling, so they count in the whole; a standing tree is tile Tree and not a
+// stump). With no tree square at all the forest is not thin — there is nothing
+// to plant into either.
+func (w *World) forestThin() bool {
+	total, standing := 0, 0
+	for i, t := range w.tiles {
+		if t == Tree {
+			total++
+			if !w.isStump(i) {
+				standing++
+			}
+		}
+	}
+	if total == 0 {
+		return false
+	}
+	return standing*100 < w.Rule("plant_below")*total
+}
+
+// adjacentStumpToPlant returns an orthogonally adjacent stump that has no
+// sapling yet (goal-8 M2: the woodcutter plants where a tree fell), -1 when
+// none — a sapling is in stumpAt too, so it is neither chopable nor plantable.
+func (w *World) adjacentStumpToPlant(i int) int {
+	x, y := i%w.size, i/w.size
+	for _, d := range dirs {
+		nx, ny := x+d[0], y+d[1]
+		if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
+			continue
+		}
+		j := ny*w.size + nx
+		if w.tiles[j] == Tree && w.isStump(j) {
+			if _, sap := w.saplings[j]; !sap {
+				return j
+			}
+		}
+	}
+	return -1
+}
+
+// hashNature adds what the rule knows to the state hash (GOAL
+// "Conventions"): the saplings in the ground. It runs only with the rule on,
+// so a nature-0 world keeps the hash from before this goal. treeWork already
+// rides the hash for every world, planting progress with it.
+func (w *World) hashNature(h *quickHash) {
+	m := make(map[int]int, len(w.saplings))
+	for i := range w.saplings {
+		m[i] = 1
+	}
+	putResourceMap(h, m)
+}
