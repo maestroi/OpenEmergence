@@ -69,10 +69,15 @@ The page also has:
   up to 25 news lines stay in it when newer decisions arrive.
 
 Clicking a villager selects it: the panel then shows its name, its hunger,
-energy and health as bars, what it carries, its current action, today's
+energy and health as bars, what it carries, its current action, **what comes
+first for it now and why** (`fisher: fishing for food, food for 3 days in
+store`; a sleeping villager at night says `sleeping: tired (energy 100)` —
+the focus line names the priority and its reason), today's
 **day plan** (goal plus steps, current step marked), its last 10 decisions
 with the reason it gave, its **memories** (newest first) and its
-**friends and rivals** with their relationship scores. While a villager waits
+**friends and rivals** with their relationship scores. The villager list
+shows the same priority in short (`fisher`), and headless `run` prints
+`focus: <Name>: <full>` for every villager the feed named. While a villager waits
 for the model, the panel says `thinking…` and it keeps doing its current
 action; the event feed marks where each decision came from — `(model)`,
 `(stub)`, `(routine)` or `(fallback: timeout)`. A **model panel** shows the
@@ -85,8 +90,11 @@ model it says `stub`.
 speed, Rain, Save) sit in one row under it, then the selected villager, then
 the event feed — no zooming or sideways scrolling, every button at least
 44 CSS pixels tall. Tapping a villager selects it (a tap within one tile
-counts, so a finger can hit one on a small map); tapping empty ground clears
-the selection. The map is drawn with PixiJS (`web/vendor/pixi.min.js`, MIT).
+counts, so a finger can hit one on a small map); the selected panel shows the
+same **what comes first** line and the villager list its short form (yardstick
+`checks/G6M2.sh`: "the phone layout shows the same focus line and short");
+tapping empty ground clears the selection. The map is drawn with PixiJS
+(`web/vendor/pixi.min.js`, MIT).
 
 ## The admin panel
 
@@ -219,7 +227,11 @@ the stub column shows. `compare` says which setting ran.
     ./openemergence replay s.json
 
 `run` prints the seed, the feed lines, `survivors: N` and `state: <hex>`, then
-exits 0. `--rain-at TICK` makes it rain at that tick (the rainy run harvests
+exits 0. The day-by-day report says for each death what the villager was
+doing, how far it was from food and how much food was in store — for
+example `Dina: died (starved: was sleep 1 tiles from food, 0 food in store)`
+(a hungry world; the thriving default world records no deaths at all).
+`--rain-at TICK` makes it rain at that tick (the rainy run harvests
 more crops than the same run without rain). `replay FILE` prints the state hash
 and `replay ok`, or the first tick where the state differs.
 

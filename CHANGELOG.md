@@ -12,6 +12,10 @@ are that version's section below (the release workflow extracts it verbatim).
   `rules/thriving.json` defaults (`shifts` 1, `storehouse_cap` 300,
   `eat_relief` 50, `harvest_food` 3, `catch_fish` 2); older saves load and
   go on under the rules they were saved with.
+- **Tap a villager to see what comes first for it now and why**:
+  `fisher: fishing for food, food for 3 days in store`, `hungry (82):
+  walking to the storehouse, 23 food there` — the villager list shows the
+  same priority in short.
 - **`sweep` tries many settings side by side**:
   `openemergence sweep --rules FILE --vary FILE --seeds 1-20 --ticks 4320
   --llm stub` runs every combination at once on half of the cores
