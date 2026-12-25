@@ -216,6 +216,12 @@
   contract the yardsticks pin (startup line + per-seed lines on stderr, CSV
   header, per-setting target defaulting to GOAL outcome 4) is recorded in
   CHECKS.md's goal-6 section — the M1 implementer builds to it.
+- T1 load-test knobs golden 32 → 34 (**verified**, our build: measured on
+  2026-12-25): the merged human releases 0.7.0/0.8.0 moved the count, not the
+  water-census item's script-only diff — goal-6 tip d8163fd prints
+  `survivors: 32` / state d37c4e1a674e08dc, HEAD prints `survivors: 34` /
+  state 8299ebd2f1e0b27e, 0 deaths, 9 births, TestLoadKnobs PASS; re-recorded
+  in CHECKS.md with the goal-6-tip comparison as the reference leg.
 - Related: [[Walking skeleton]], [[Serve probe]], [[Village world]] (the
   goal-4 M1a alignment: yardsticks that measured at 10 villagers now pass
   `--villagers 10` explicitly, ruling in NOTES.md 2026-12-21).
