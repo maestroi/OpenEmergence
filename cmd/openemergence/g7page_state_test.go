@@ -49,17 +49,27 @@ func TestG7PageState(t *testing.T) {
 	}
 	t.Logf("pit at tick %d, town seen, first tool at tick %d", pitTick, toolTick)
 
+	// seed 512 becomes a town in winter, when most people fish: it takes some days
+	// until somebody who works with a tool passes the store
+	withTool := func() (n int) {
+		for _, v := range stateOf(w, nil).Villagers {
+			if v.Tool {
+				n++
+			}
+		}
+		return n
+	}
+	for day := 0; day < 10 && withTool() == 0; day++ {
+		for range sim.DayTicks {
+			w.Tick()
+		}
+	}
+
 	st := stateOf(w, nil)
 	if st.Village.Tools <= 0 {
 		t.Fatalf("the state carries %d tools in store, want some", st.Village.Tools)
 	}
-	toolless := 0
-	for _, v := range st.Villagers {
-		if !v.Tool {
-			toolless++
-		}
-	}
-	if toolless == len(st.Villagers) {
+	if withTool() == 0 {
 		t.Fatal("no villager in /api/state has a tool")
 	}
 	kinds := map[string]bool{}
