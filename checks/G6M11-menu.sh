@@ -21,6 +21,9 @@ LOG=/tmp/opencode/oe-g6m11-menu.log
 S="http://localhost:$PORT"
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 ( "$BIN" serve --seed 1 --port "$PORT" >"$LOG" 2>&1 & echo $! > "$PID" )
+# Every exit path (including the die legs below) must release the port, or a
+# failed run squats it and the next run's serve silently answers from the squat.
+trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null' EXIT
 i=0
 until curl -sf "$S/api/state" >/dev/null 2>&1; do
 	i=$((i+1))
