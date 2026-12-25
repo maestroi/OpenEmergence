@@ -39,3 +39,34 @@
       $ sh checks/M7.sh; sh checks/G3M8.sh; sh checks/G4M8.sh; sh checks/G5M8.sh; sh checks/G6M10.sh  ->  M7 PASS, G3M8 PASS, G4M8 PASS, G5M8 PASS, G6M10 PASS
 - No tag pushed, no release made — a human acts (v0.9.0 suggested tag per M8a notes). M8c (checks/G7release.sh) and M9 stay parked below this per DIRECTION.md.
 - [qa] QA-PASS M8b: all claims true, goal met. | - VERSION says 0.9.0; fresh build `go build -o /tmp/opencode/oe-qa-m8b ./cmd/openemergence && ... --version` -> 0.9.0; all nine named pins re-recorded (grep: m7_version_test.go, checks/M7.sh incl. `^## 0.9.0` CHANGELOG grep, G3M8/G4M8/G5M8/G6M10.sh incl. escaped-dot pin grep, deploy/stack.yml, TRY-IT.md, README 591/613); new m8b_version_bump_test.go pins manifest+five pins. | - ./verify.sh -> "verify: OK" (VERIFY_RC=0); checks M7/G3M8/G4M8/G5M8/G6M10 -> all PASS; no v0.9.0 tag, clean tree (loop's go test check not re-run, per instructions). | - User-facing surface: only `--version` output changes (0.9.0, exercised on a real build); no UI/timing/input change in this increment. | - Bookkeeping: ACCEPTANCE M8 overall still not met — checks/G7release.sh absent, owned by parked M8c per DIRECTION.md, not by M8b.
+
+## goal-7 M8c checks/G7release.sh — the 0.9.0 release proven locally (2026-12-25): commit 6ae2413, check green, retire nothing
+- Added `checks/G7release.sh` (the item's check) and its CHECKS.md bullet; nothing retired. The script asserts exactly the item's four claims: VERSION says 0.9.0; the nine pins M8b re-recorded in the same bump carry 0.9.0 (`cmd/openemergence/m7_version_test.go`, `checks/M7.sh`, `checks/G3M8.sh`, `checks/G4M8.sh`, `checks/G5M8.sh`, `checks/G6M10.sh`, `deploy/stack.yml`, `TRY-IT.md`, README — the M8b list, verified all nine carry `0.9.0`); CHANGELOG carries the `## 0.9.0` section (the release notes release.yml extracts verbatim); ci.yml runs `sh checks/G7town.sh 512 650` after `./verify.sh` (line-order assertion: verify line 43, town line 49 — the step was already there, M8a measured it). Both workflows parse as YAML (python3 yaml.safe_load; actionlint not installed on this box). No tag pushed, no release made — a human acts (suggested tag `v0.9.0` per the M8a note).
+- Evidence (real output):
+      $ sh checks/G7release.sh
+      PASS: VERSION says 0.9.0
+      PASS: the nine pins M8b re-recorded carry 0.9.0
+      PASS: CHANGELOG carries the '## 0.9.0' section
+      PASS: ci.yml runs 'sh checks/G7town.sh 512 650' (line 49) after ./verify.sh (line 43)
+      G7release.sh: PASS (all checks)
+      RC=0
+      # negative controls (/tmp clones, never this tree):
+      $ echo 0.8.0 > VERSION && sh checks/G7release.sh
+      FAIL: VERSION says 0.8.0, must say 0.9.0 (M8b bumped the manifest)
+      CONTROL-A-RC=1
+      $ # swap the two run: lines (town step above verify) && sh checks/G7release.sh
+      FAIL: ci.yml runs the G7town step (line 43) not after ./verify.sh (line 49)
+      CONTROL-B-RC=1
+- **Fresh-clone proof** (`git clone . $(mktemp -d)` of commit 6ae2413 into /tmp/opencode/oe-g7rel-fresh-*):
+      $ go build -o openemergence ./cmd/openemergence && echo "build: OK"
+      build: OK
+      $ ./openemergence --version
+      0.9.0
+      $ sh checks/G7release.sh
+      PASS: VERSION says 0.9.0
+      PASS: the nine pins M8b re-recorded carry 0.9.0
+      PASS: CHANGELOG carries the '## 0.9.0' section
+      PASS: ci.yml runs 'sh checks/G7town.sh 512 650' (line 49) after ./verify.sh (line 43)
+      G7release.sh: PASS (all checks)
+      FRESH-CLONE-CHECK-RC=0
+- Scope held: no source, test or verify.sh change (the new check script only reads pins); PLAN.md's M8c line untouched — the loop marks it done. M9 (release play) stays parked below per DIRECTION.md.
