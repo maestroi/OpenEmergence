@@ -62,12 +62,17 @@ curl -sf "http://localhost:$PORT/api/state" \
 	|| die "/api/state: not 4096 tiles"
 # PR #5 atlas census, re-recorded like M1.sh: paused near tick 0 (night tint
 # 0x101947 @ .56), expected colours are the night blends of web/art sprites —
-# edges.png water bank (244,207,135) is the lake's signature (water tiles
-# draw banked over), grove.png canopies (38,96,84)/(36,72,80) the forest.
+# the lake's signature is edges.png row 1, the water frames (`water: 16`):
+# water blue (51,158,187) and teals (99,216,209)/(180,241,215); grove.png
+# canopies (38,96,84)/(36,72,80) the forest. The old record counted row 0's
+# path sand (244,207,135), which the rule `layout` clears once buildings have
+# doors. The census window is 1400 px tall so the centered zoom-2 view reaches
+# the lake (seed 1's water sits at rows 1-12 and 42-56 of 64); thresholds
+# unchanged.
 curl -sf -X POST "http://localhost:$PORT/api/pause" >/dev/null || die "pause failed"
 /home/openloop/.local/bin/chrome-headless-shell --headless --enable-unsafe-swiftshader --no-sandbox \
 	--virtual-time-budget=6000 \
-	--screenshot=/tmp/opencode/oe-m3-g2.png --window-size=1280,800 "http://localhost:$PORT/" \
+	--screenshot=/tmp/opencode/oe-m3-g2.png --window-size=1280,1400 "http://localhost:$PORT/" \
 	>/dev/null 2>&1 || die "headless screenshot failed"
 census=$(python3 - <<'PY'
 from PIL import Image
@@ -77,15 +82,15 @@ def near(c, t, tol=3):
     return all(abs(a - b) <= tol for a, b in zip(c, t))
 def count(ts):
     return sum(1 for p in px if any(near(p, t) for t in ts))
-water = count([(116, 105, 99)])
+water = count([(31, 84, 122), (53, 109, 132), (88, 120, 135)])
 tree  = count([(26, 56, 77), (25, 46, 75)])
-assert water > 1000, "water bank pixels %d (lakes not drawn?)" % water
+assert water > 1000, "water pixels %d (lakes not drawn?)" % water
 assert tree > 1000, "tree pixels %d (forests not drawn?)" % tree
 print("water %d tree %d" % (water, tree))
 PY
 ) || die "census: landscape not drawn on the served map"
 printf 'census: %s\n' "$census" >> "$R"
-ok "serve --seed 1 draws the landscape (atlas water-bank/forest pixels at the night blend)"
+ok "serve --seed 1 draws the landscape (atlas lake-water/forest pixels at the night blend)"
 
 kill $(echo $PIDS | awk '{print $NF}') 2>/dev/null
 printf 'M3.sh: PASS (all checks)\n' | tee -a "$R"
