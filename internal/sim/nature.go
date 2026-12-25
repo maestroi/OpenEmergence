@@ -68,8 +68,25 @@ func (w *World) adjacentStumpToPlant(i int) int {
 	return -1
 }
 
+// rootsNow reports whether a square planted now holds roots instead of grain
+// (goal-8 M3): with natureOn() in winter, and in autumn when a crop planted
+// now would not ripen before winter in dry weather (fewer than CropRipeTicks
+// ticks left, from Season() — Until is the days before winter). With years 0
+// there is no winter and the Season is empty: only grain, ever.
+func (w *World) rootsNow() bool {
+	if !w.natureOn() {
+		return false
+	}
+	s := w.Season()
+	if s.Name == "winter" {
+		return true
+	}
+	return s.Name == "autumn" && s.Until >= 0 && s.Until*DayTicks < CropRipeTicks
+}
+
 // hashNature adds what the rule knows to the state hash (GOAL
-// "Conventions"): the saplings in the ground. It runs only with the rule on,
+// "Conventions"): the saplings in the ground and the field squares that hold
+// roots (goal-8 M3). It runs only with the rule on,
 // so a nature-0 world keeps the hash from before this goal. treeWork already
 // rides the hash for every world, planting progress with it.
 func (w *World) hashNature(h *quickHash) {
@@ -78,4 +95,11 @@ func (w *World) hashNature(h *quickHash) {
 		m[i] = 1
 	}
 	putResourceMap(h, m)
+	r := make(map[int]int)
+	for f := range w.field {
+		if w.field[f].Roots {
+			r[f] = 1
+		}
+	}
+	putResourceMap(h, r)
 }

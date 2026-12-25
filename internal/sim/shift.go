@@ -574,7 +574,13 @@ func (w *World) work(i int) (act, note string) {
 		if w.do(i, "plant", "") { // before the haul, or the bare tile costs a second trip
 			return "plant", ""
 		}
-		if room < w.Rule("harvest_food") {
+		roomWant := w.Rule("harvest_food")
+		if _, _, ok := w.nearestFieldTileMatching(v.X, v.Y, func(f FieldTile) bool {
+			return f.Ripe() && f.Roots
+		}); ok {
+			roomWant = w.Rule("root_food") // goal-8 M3: the ripe tile is roots
+		}
+		if room < roomWant {
 			return w.haul(i), ""
 		}
 		if w.do(i, "harvest", "") {

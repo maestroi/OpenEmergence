@@ -70,3 +70,4 @@
 - [[M6 village yardstick]] — goal-7 M6, checks/G7town.sh, metrics stage + stone_in, dayStoneIn counted in deposit and shift haul, seeds 512/612/621/650 end a town by day 79, stone days 100-150 flows, tools made 27-59
 - [[Town on the page]] — goal-7 M7, checks/G7page.sh, towns.png atlas frames (quarry_pit/workshop + _site), village.tools + villager tool in /api/state, tools beside stone in the top bar, map's own names (stone house, big storehouse), has-a-tool panel, first-pit/first-tool feed lines, fit-camera and toGlobal tap traps
 - [[Nature forest]] — goal-8 M1, nature rule Default 0, tree_days 8, natureOn, treeNear Chebyshev 2, due-stump two-phase loop, TestNatureForest
+- [[Nature roots]] — goal-8 M3, FieldTile.Roots, rootsNow (winter + last autumn day), grain rests in winter, roots grow every second tick, root_food 2, SaveField roots omitempty, hashNature roots, TestNatureRoots

@@ -343,6 +343,7 @@ type FieldTile struct {
 	X, Y    int
 	Planted bool
 	Growth  int
+	Roots   bool // goal-8 M3: the crop is roots (winter), not grain; bare is false
 }
 
 // Ripe reports whether the tile holds a ripe crop.

@@ -108,6 +108,7 @@ type SaveField struct {
 	Y       int  `json:"y"`
 	Planted bool `json:"planted"`
 	Growth  int  `json:"growth"`
+	Roots   bool `json:"roots,omitempty"` // goal-8 M3: the crop is roots
 }
 
 // copyIntMap copies a tile-keyed resource map for the save document.
@@ -321,7 +322,7 @@ func (w *World) Snapshot() SaveDoc {
 		doc.Bushes = append(doc.Bushes, SaveBush{X: b.X, Y: b.Y, Berries: b.Berries})
 	}
 	for _, f := range w.field {
-		doc.Field = append(doc.Field, SaveField{X: f.X, Y: f.Y, Planted: f.Planted, Growth: f.Growth})
+		doc.Field = append(doc.Field, SaveField{X: f.X, Y: f.Y, Planted: f.Planted, Growth: f.Growth, Roots: f.Roots})
 	}
 	for _, v := range w.villagers {
 		sv := SaveVillager{
@@ -530,7 +531,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		w.bushes = append(w.bushes, Bush{X: b.X, Y: b.Y, Berries: b.Berries})
 	}
 	for _, f := range doc.Field {
-		w.field = append(w.field, FieldTile{X: f.X, Y: f.Y, Planted: f.Planted, Growth: f.Growth})
+		w.field = append(w.field, FieldTile{X: f.X, Y: f.Y, Planted: f.Planted, Growth: f.Growth, Roots: f.Roots})
 	}
 	for _, sv := range doc.Villagers {
 		job := sv.Job

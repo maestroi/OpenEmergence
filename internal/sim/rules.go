@@ -103,6 +103,9 @@ var defaultRuleTable = []Rule{
 	{Name: "sapling_days", Unit: "game days", Default: 4, Min: 1, Max: 60},
 	{Name: "plant_work", Unit: "ticks", Default: 3, Min: 1, Max: 20},
 	{Name: "plant_below", Unit: "% standing", Default: 70, Min: 0, Max: 100},
+	// goal-8 M3: a square planted with rootsNow() holds roots, and a ripe
+	// root tile gives root_food instead of harvest_food.
+	{Name: "root_food", Unit: "food per ripe root tile", Default: 2, Min: 1, Max: 10},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

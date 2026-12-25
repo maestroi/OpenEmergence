@@ -258,15 +258,24 @@ func (w *World) Tick() []Event {
 		}
 	}
 	// Crops grow one tick per tick, twice as fast while it rains (GOAL.md
-	// L9/L25: ripe in 288 dry ticks, 144 while it rains).
+	// L9/L25: ripe in 288 dry ticks, 144 while it rains). Goal-8 M3: a root
+	// tile grows like grain outside winter; in winter grain rests and roots
+	// grow 1 every second tick, rain or not, counted from w.tick.
 	for f := range w.field {
 		tile := &w.field[f]
-		if !tile.Planted || tile.Ripe() || winter {
+		if !tile.Planted || tile.Ripe() {
 			continue
 		}
-		tile.Growth++
-		if w.IsRaining() {
+		if winter {
+			if !tile.Roots || w.tick%2 != 0 {
+				continue
+			}
 			tile.Growth++
+		} else {
+			tile.Growth++
+			if w.IsRaining() {
+				tile.Growth++
+			}
 		}
 		if tile.Growth > CropRipeTicks {
 			tile.Growth = CropRipeTicks
@@ -1142,6 +1151,7 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		w.field[fi].Planted = true
 		w.field[fi].Growth = 0
+		w.field[fi].Roots = w.rootsNow() // goal-8 M3: roots late in autumn and in winter
 		v.Action = "plant"
 		v.Sleeping = false
 		return true
@@ -1153,18 +1163,23 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		w.takeToolIfBesideStore(i)    // goal-7 M4: a toolless farmer beside a store takes one
 		add := w.Rule("harvest_food") // M3-pre: the registry's crop yield
+		if w.field[fi].Roots {
+			add = w.Rule("root_food") // goal-8 M3: a root tile gives root_food
+		}
 		if v.carryTotal()+add > w.Rule("carry_cap") {
 			add = w.Rule("carry_cap") - v.carryTotal()
 		}
 		v.Carry += add
 		w.field[fi].Planted = false // the tile is bare again
 		w.field[fi].Growth = 0
-		w.wearTool(i, 1) // one harvest is one use (GOAL "Tools")
+		w.field[fi].Roots = false // a bare square holds no crop (goal-8 M3)
+		w.wearTool(i, 1)          // one harvest is one use (GOAL "Tools")
 		if v.Tool > 0 {
 			// farming has no longer work to speed up: a farmer with a tool
 			// plants the square again in the same tick as the harvest
 			w.field[fi].Planted = true
 			w.field[fi].Growth = 0
+			w.field[fi].Roots = w.rootsNow() // goal-8 M3: the right crop for the season
 		}
 		v.Action = "harvest"
 		v.Sleeping = false
