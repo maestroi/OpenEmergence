@@ -88,7 +88,7 @@ func changedRules(rules []sim.Rule) (text string) {
 func balanceCmd(stdout, stderr io.Writer, args []string) int {
 	fs := flag.NewFlagSet("balance", flag.ExitOnError)
 	f := addLabFlags(fs)
-	effects := fs.Bool("effects", false, "also move every rule down and up, to see what it does to each target (plays some 60 times as many villages)")
+	effects := fs.Bool("effects", false, "also move every rule down and up, to see what it does to each target (plays some 70 times as many villages)")
 	fs.Parse(args)
 	lab, villages, err := f.lab()
 	if err != nil {

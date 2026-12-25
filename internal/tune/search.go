@@ -256,7 +256,11 @@ func (s *search) climb(g goal, until int) error {
 		} else if dull++; dull >= 3 && s.well(elite[0], g) {
 			return nil
 		}
-		s.Say("%d of %d runs, best so far %.2f: %v", s.Spent, s.plan.Runs, worth, elite[0])
+		rs, err := s.judge(elite[:1], s.all())
+		if err != nil {
+			return err
+		}
+		s.Say("%d of %d runs, best score so far %.2f: %v", s.Spent, s.plan.Runs, rs[0].Score, elite[0])
 		var sets []Setting
 		add := func(set Setting) {
 			if key := set.String(); !s.seen[key] && len(set) > 0 && len(sets) < perRound {
