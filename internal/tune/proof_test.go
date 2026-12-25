@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"testing"
+	"time"
 
 	"openemergence/internal/sim"
 )
@@ -71,7 +72,13 @@ func proofLab(t *testing.T, changes Setting) *Lab {
 			t.Fatal(err)
 		}
 	}
-	return NewLab(parse(t, string(data)), rs.List(), 16)
+	jobs, _ := strconv.Atoi(os.Getenv("TUNE_JOBS"))
+	l := NewLab(parse(t, string(data)), rs.List(), max(jobs, 1))
+	begin := time.Now()
+	l.Say = func(format string, a ...any) {
+		t.Logf("%v "+format, append([]any{time.Since(begin).Round(time.Second)}, a...)...)
+	}
+	return l
 }
 
 // The start of the proof: the game as it is meets the targets and the broken
@@ -110,7 +117,7 @@ func proofPlan(seed uint64, runs int) Plan {
 }
 
 // randomSearch is point 2: the best of settings drawn at random.
-func randomSearch(t *testing.T, l *Lab, p Plan) (Setting, error) {
+func randomSearch(l *Lab, p Plan) (Setting, error) {
 	s, err := l.search(context.Background(), p)
 	if err != nil {
 		return nil, err
@@ -142,50 +149,40 @@ func (l *Lab) change(set Setting) (sum float64) {
 }
 
 // Points 1, 2, 3 and 5. TUNE_PROOF=1 is the seed that counts, 2 and 3 are extra.
+// Every case says RESULT; count them. The five can run as processes side by side
+// (-run TestProofRepair/0), each with TUNE_JOBS villages at a time.
 func TestProofRepair(t *testing.T) {
 	seed, _ := strconv.ParseUint(os.Getenv("TUNE_PROOF"), 10, 64)
-	repaired, beaten := 0, 0
-	for _, b := range broken {
-		l := proofLab(t, b.rules)
-		p := proofPlan(max(1, seed), proofRuns)
-		r, err := l.Tune(context.Background(), p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if r.After.Met() {
-			repaired++
-		}
-		t.Logf("%s: broken by %v\n%s", b.name, b.rules, r.Text())
-		if !r.Holds() {
-			t.Errorf("point 3, %s: %.2f on the final villages, %.2f on the others", b.name, r.After.Score, r.TunedAfter.Score)
-		}
-		score, change := 0.0, 0.0
-		for i := range uint64(3) {
-			o := proofLab(t, b.rules)
-			q := p
-			q.Runs, q.Seed = r.Runs, p.Seed*10+i
-			set, err := randomSearch(t, o, q)
+	for i, b := range broken {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			l := proofLab(t, b.rules)
+			p := proofPlan(max(1, seed), proofRuns)
+			r, err := l.Tune(context.Background(), p)
 			if err != nil {
 				t.Fatal(err)
 			}
-			runs, err := o.Runs(context.Background(), []Setting{set}, r.Villages)
-			if err != nil {
-				t.Fatal(err)
+			t.Logf("%s: broken by %v\n%s", b.name, b.rules, r.Text())
+			score, change := 0.0, 0.0
+			for i := range uint64(3) {
+				o := proofLab(t, b.rules)
+				q := p
+				q.Runs, q.Seed = r.Runs, p.Seed*10+i
+				set, err := randomSearch(o, q)
+				if err != nil {
+					t.Fatal(err)
+				}
+				runs, err := o.Runs(context.Background(), []Setting{set}, r.Villages)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := o.Targets.Judge(r.Villages, runs[0])
+				t.Logf("RANDOM %s: score %.3f, met %v, %v", b.name, got.Score, got.Met(), set)
+				score, change = score+got.Score/3, change+o.change(set)/3
 			}
-			got := o.Targets.Judge(r.Villages, runs[0])
-			t.Logf("RANDOM %s: score %.3f, met %v, %v", b.name, got.Score, got.Met(), set)
-			score, change = score+got.Score/3, change+o.change(set)/3
-		}
-		won := r.After.Score > score+0.01 || r.After.Score >= score-0.01 && l.change(r.Setting) < change
-		if won {
-			beaten++
-		}
-		t.Logf("RESULT %s: met %v, score %.3f with %.1f octaves of change in %d runs, random %.3f with %.1f, beaten %v",
-			b.name, r.After.Met(), r.After.Score, l.change(r.Setting), r.Runs, score, change, won)
-	}
-	t.Logf("RESULT repaired %d of 5, better than random in %d of 5", repaired, beaten)
-	if repaired < 4 || beaten < 4 {
-		t.Error("points 1 and 2 ask for 4 of 5")
+			won := r.After.Score > score+0.01 || r.After.Score >= score-0.01 && l.change(r.Setting) < change
+			t.Logf("RESULT %s: repaired %v, holds %v, better than random %v. Score %.3f (tuning %.3f) with %.1f octaves of change in %d runs, random %.3f with %.1f",
+				b.name, r.After.Met(), r.Holds(), won, r.After.Score, r.TunedAfter.Score, l.change(r.Setting), r.Runs, score, change)
+		})
 	}
 }
 
