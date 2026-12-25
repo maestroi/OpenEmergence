@@ -1,16 +1,19 @@
 # Version manifest
 
-- The manifest of record is the root `VERSION` file (`0.5.0` since goal-5 M8,
+- The manifest of record is the root `VERSION` file (`0.6.0` since goal-6 M10,
+  2026-12-25; `0.5.0` since goal-5 M8,
   2026-12-23; `0.4.0` since goal-4 M8,
   2026-12-22; `0.3.0` since goal-3 M8, 2026-12-20; `0.2.0` during goal 2):
   single source for `--version`, the release workflow's tag check and the
   CHANGELOG section. **verified** (PLAN.md Rulings, DIRECTION.md — a lead
   ruling, not our code; the bump is proven by
-  `cmd/openemergence/m7_version_test.go`, pin re-recorded 0.4.0→0.5.0 in the
-  same increment — the re-recorded pin went red on the old manifest first —
-  and `sh checks/G4M8.sh`/`G3M8.sh`/`M7.sh`'s local-build steps printing
-  0.5.0; the goal-2/3/4 pins in `checks/M7.sh`/`G3M8.sh`/`G4M8.sh`
-  re-recorded the same way, all three yardsticks re-run fully green).
+  `cmd/openemergence/m7_version_test.go`, pin re-recorded 0.5.4→0.6.0 in the
+  same increment — the re-recorded pin went red on the old manifest first
+  (`--version output "0.5.4\n", want "0.6.0\n"`), and the CHANGELOG `## 0.6.0`
+  section landed with it; `sh checks/G6M10.sh` green: `PASS: the local build
+  prints 0.6.0 (--version)`; the five pins (`m7_version_test.go`,
+  `checks/M7.sh`, G3M8/G4M8/G5M8) re-recorded the same way, all four
+  yardsticks re-run fully green rc 0).
 - `openemergence --version` prints the VERSION file's content alone, byte for
   byte. **our build: verified** —
   `cmd/openemergence/version_test.go` compares the flag output to the file;

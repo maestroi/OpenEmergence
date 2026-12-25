@@ -50,7 +50,7 @@ User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.
   
   Done when a check records and replays seeds 1-3 at 300, 1440 and 4320 ticks under: the default rules, `rules/thriving.json`, the standard rules of 0.5.4 (shifts 0), eat_relief 40 and carry_cap 5, and every one answers `replay ok`. A test that covers replay keeps the settings it had on main (eat_relief 50 in TestRulesFileReplays); changing the settings until it passes does not count.
 
-- [~] T5 · goal change · normal · 2026-12-24 22:32 -> (T5) outcome 5/6/7 items deleted from the ladder (done, lead); (T5) M9 death-report ordinary test; (T5) M10 README scope sentence; (T5) M3+M4+M5 merged onto one sweep table
+- [x] T5 · goal change · normal · 2026-12-24 22:32 -> (T5) outcome 5/6/7 items deleted from the ladder (done, lead); (T5) M9 death-report ordinary test; (T5) M10 README scope sentence; (T5) M3+M4+M5 merged onto one sweep table
   Goal 6 gets smaller, so 0.6.0 ships sooner. The next goals (layout, then villagers' own stats) change the balance again, so long proofs of today's balance are not worth their time.
   
   Dropped from this goal, with their milestones, checks and play tests:

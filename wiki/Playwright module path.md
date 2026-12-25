@@ -1,0 +1,7 @@
+# Playwright module path
+
+The loop's browser-probe checks (M8a done-gate item, `checks/G3M8.sh`, `checks/M2.sh`) run node scripts that `require` playwright-core. **verified (our environment):** the M8a item command hardcodes `require('/tmp/opencode/uitest/node_modules/playwright-core')`; /tmp is pruned daily, which deletes that tree while the module itself lives on at `/tmp/opencode/node_modules/playwright-core` (and the chromium at `/home/openloop/.cache/ms-playwright/chromium-1260/...` survives).
+
+**verified (2026-12-25):** the M8a gate failure was exactly `Cannot find module '/tmp/opencode/uitest/node_modules/playwright-core'` (`.git/openloop-gate-failures-1.md`); restoring the path with `ln -sfn /tmp/opencode/node_modules /tmp/opencode/uitest/node_modules` made `openloop gate 'plan M8a …'` print `gate: every acceptance check passes` with no product change. The page's `__nameBoxes` layout was already correct on this tree.
+
+**theory:** if /tmp is pruned again the symlink dies with it; any future "Cannot find module …playwright-core" failure is the same environmental cause — re-create the symlink (or run the offline npm restore G3M8.sh uses) before touching product code. Related: [[Menu buttons real clicks]].

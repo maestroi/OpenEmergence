@@ -47,6 +47,16 @@ type ChoiceView struct {
 	Children               int    // living and not grown up
 	Closest                string // the warmest person it could become a couple with
 	ClosestAt              int    // of BirthScoreMin
+	Carry                  int    // the food it carries
+	// NearestFood is the nearest food the villager knows of (a bush with
+	// berries, a ripe field crop, a storehouse holding food), with the
+	// walking distance to reach it; NearestFoodDist is -1 when nothing is
+	// known. GOAL.md "What comes first for an AI" keeps goal 5's promise
+	// that the model is told these.
+	NearestFood     string
+	NearestFoodX    int
+	NearestFoodY    int
+	NearestFoodDist int
 }
 
 // Chooser is a Brain that answers choices. ErrChoicePending says that the
@@ -781,6 +791,12 @@ func (w *World) choiceView(i int) ChoiceView {
 	}
 	c.Pop, c.Adults, c.Outside = w.people()
 	c.Reserve = w.foodReserve(c.Pop)
+	c.Carry = v.Carry
+	if what, fx, fy, d := w.nearestFoodSource(v.X, v.Y); d >= 0 {
+		c.NearestFood, c.NearestFoodX, c.NearestFoodY, c.NearestFoodDist = what, fx, fy, d
+	} else {
+		c.NearestFoodDist = -1
+	}
 	for j := range w.villagers {
 		if o := &w.villagers[j]; j != i && !o.Dead && !o.IsChild {
 			c.Jobs[o.shift.Do]++
