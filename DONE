@@ -1,0 +1,39 @@
+# DONE — goal 6, "a village that grows" (thirteenth lead review, 2026-12-25 04:25 UTC)
+
+Every check passes on the current tree (HEAD 250ca28) and every GOAL.md success
+criterion is met: outcomes 1/2/3/4/8 are proven by the yardsticks below; outcomes
+5/6/7 were dropped by TICKETS T5 (goal change, standing DIRECTION ruling — the
+ticket wins over GOAL.md where they contradict); "Done means" is proven locally
+(CI outcome gates, release prep, README) — the `v0.6.0` tag, the merge and the
+release are human acts per the standing ruling (tag suggested in NOTES.md for a
+person to push).
+
+## Evidence — commands run this review, once each, with their real output
+
+- `./verify.sh` → `verify: OK`, `VERIFY_RC=0`, 0 FAIL lines (gofmt / go vet / go build / go test clean; the repo's own suites, ACCEPTANCE ground truth (c)).
+- T1 load-test knobs (CHECKS.md bullet): `go build -o /tmp/opencode/oe-g3 ./cmd/openemergence && /tmp/opencode/oe-g3 run --seed 1 --ticks 1440 --villagers 25 --resource-scale 2 --metrics /tmp/opencode/oe-g3-t1.json | grep -q "^survivors: 32" && go test ./internal/sim -run TestLoadKnobs -count=1 -v | grep -q '^--- PASS'` → rc 0 (exact count 32, 0 deaths, golden re-recorded at f2c135e).
+- `sh checks/G4M2.sh` → five PASS legs (`sim unit gate: TestJobsByNeed`, `llm unit gate: TestVillageStateInUserMessage`, `M1 ratchet guards: survivors 47 >= 16, house by day 20`, `every job held by someone on some day`, `fisher+farmer is the largest job group`) / `G4M2.sh: PASS (all checks)` rc 0 (hauler fix eff2037 live).
+- `sh checks/G4M5.sh` → `PASS: child rows: Bea marked in #villager-list`, `PASS: TestBirths + TestStubChildNeverWork gate green`, `PASS: death-free thriving world (survivors 47), no old-age death, cap 60 held (max 47)` / `G4M5.sh: PASS (all checks)` rc 0 (M9's re-recorded leg).
+- `sh checks/G4M6.sh` → `PASS: cmd unit gate: TestBadProposals`, `PASS: proposal targets read from the live map …`, `PASS: bad proposals refused with reasons, world keeps running, <=2 open sites` / `G4M6.sh: PASS (all checks)` rc 0.
+- M1a walking skeleton (CHECKS.md bullet, oe-probe on :8961): build + `run --seed 1 --ticks 144` + `jq '.days[0].population == 20'` + served-state assert → `true`, rc 0.
+- `sh checks/M2.sh` → `PASS: viewport meta present`, `PASS: 390x844 phone layout + taps; 1280x800 desktop layout` / `M2.sh: PASS (all checks)` rc 0 (offline PWDIR restore live).
+- `sh checks/G5M2b.sh` → `PASS: browser clicks: food 20->40, wood 10->30, stone 0->20, fish 0->20, villagers 20->21, rain true, 7 admin: lines` / `G5M2b.sh: PASS (all checks)` rc 0.
+
+The seven loop-recorded failures (M2b 16:31, M2 05:37, M1a 12:03, T1 20:16,
+M2 jobs-shift 21:12, M5 children 23:10, M6 20:19 — all 2026-12-24) were each
+re-run once on this tree: all rc 0. Every record's timestamp predates the fix
+it contradicts (PWDIR restore; jq typo fix; f2c135e 20:30; eff2037 21:25;
+G5M2b 22:21; M9's G4M5 re-record 02:05) — the twelfth-review ruling, now
+confirmed by fresh runs, not only by age.
+
+## Loop-recorded greens standing in for re-runs (review instructions bar re-running passes)
+
+151 checks pass, including: `sh checks/G6M1.sh` (outcome 1: 200-run sweep, rows == single run, 3.49x ≥ 3x in a quiet window, failed_seeds names every miss); `sh checks/G6M5.sh` (outcomes 2/3/4: `default,10,0,0,128,247,447` on seeds 1-10 @4320 — starved 0, starved-with-food 0, ≥8/10 seeds with houses/births/pop ≥25, negative control fails a starving world); `sh checks/G6M9.sh` + `sh checks/G4M5.sh` (outcome 8: death report `cause: was <action> <N> tiles from food, <M> food in store`, replay/autosave/goal-5 save); `sh checks/G6T4ReplayExact.sh` (`PASS (all 45 worlds replay ok)`); `sh checks/G6M10.sh` + the release-prep grep (`## 0.6.0` in CHANGELOG, VERSION 0.6.0, ci.yml outcome gates, README order-of-needs + sweep table + T5 scope sentence); `sh checks/G6M11-menu.sh`; M4c and the page-assertion rework (passed with a temporary local release tag).
+
+## GOAL.md criterion map
+
+- Outcome 1 (many runs at once): G6M1.sh green (QA re-measured 3.50x @144 quiet).
+- Outcomes 2/3/4 (needs first / village lasts / village grows, seeds 1-10): G6M5.sh green, one sweep table asserts all three.
+- Outcomes 5/6/7: dropped by TICKETS T5 (2026-12-24 goal change) — standing ruling; G6M6/G6M7/G6M8 retired in CHECKS.md with them.
+- Outcome 8 (goal 4/5 outcomes): M9 + T4 green (G6M9.sh, G6T4ReplayExact.sh 45 worlds, saves/qa1.json replay ok).
+- Done means: CI runs outcomes 1/2/8 + short 3/4 (ci.yml gates, reproduced locally); release proven locally only (standing ruling — tag `v0.6.0` is suggested for a person to push); README explains the order of needs and `sweep` and shows the sweep table (M10).
