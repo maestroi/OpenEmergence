@@ -234,7 +234,8 @@ type Report struct {
 	Before, After           Result   // on the final ones
 	Without                 []Result // for each change, in order: the result without it
 	Shaken                  []Shaken
-	Unshaken                Result // the result on the villages of Shaken
+	Unshaken                Result // the result on the villages of Without and Shaken
+	Some                    int    // how many of the tuning villages those are
 	Missed                  []Missed
 	Effects                 []Effect
 }
@@ -253,10 +254,10 @@ func (r *Report) changes() string {
 		row := []string{name, fmt.Sprint(rule.Value), fmt.Sprintf("%d %s", r.Setting[name], rule.Unit), "", ""}
 		if i < len(r.Without) {
 			w := r.Without[i]
-			row[3] = fmt.Sprintf("score %.2f, not %.2f", w.Score, r.TunedAfter.Score)
+			row[3] = fmt.Sprintf("score %.2f, not %.2f", w.Score, r.Unshaken.Score)
 			var why []string
 			for q, v := range w.Verdicts {
-				if now := r.TunedAfter.Verdicts[q]; now.Score > v.Score+0.02 {
+				if now := r.Unshaken.Verdicts[q]; now.Score > v.Score+0.02 {
 					why = append(why, fmt.Sprintf("%s: %s, without it %s", r.on(now), now.got(), v.got()))
 				}
 			}
@@ -327,7 +328,7 @@ func (r *Report) Text() string {
 	}
 	if len(r.Setting) > 0 {
 		p("\n## What changed, and why\n\n%s", r.changes())
-		p("Both columns on the right are about the %d villages it was tuned on.", len(r.Plan.Seeds)*len(r.Targets.Maps))
+		p("Both columns on the right are about %d of the villages it was tuned on.", r.Some)
 	}
 	p("\n## Before and after, on the final villages\n")
 	rows := [][]string{{"target", "asks", "map", "today", "proposed", "verdict", "chance it is met"}}
@@ -379,7 +380,7 @@ func (r *Report) Text() string {
 	}
 	p("Score %.2f on the villages it was tuned on, %.2f on the final ones. %s", r.TunedAfter.Score, r.After.Score, holds)
 	if len(r.Shaken) > 0 {
-		p("\nEach new number 20%% lower and higher, on %d of the tuning villages, where the result itself scores %.2f:\n", r.shakenOn(), r.Unshaken.Score)
+		p("\nEach new number 20%% lower and higher, on the same %d villages, where the result itself scores %.2f:\n", r.Some, r.Unshaken.Score)
 		rows = [][]string{{"with", "score", "targets missed"}}
 		for _, x := range r.Shaken {
 			var missed []string
@@ -417,8 +418,6 @@ func (r *Report) Text() string {
 		text = one
 	}
 }
-
-func (r *Report) shakenOn() int { return r.Unshaken.Verdicts[0].Of * len(r.Targets.Maps) }
 
 // spans writes seeds short: 1-20, 31.
 func spans(seeds []int64) string {

@@ -3,7 +3,9 @@ package tune
 import (
 	"context"
 	"fmt"
+	"hash/fnv"
 	"runtime/debug"
+	"slices"
 	"sync"
 
 	"openemergence/internal/llm"
@@ -91,4 +93,17 @@ func Villages(maps []int, seeds []int64) (all []Village) {
 		}
 	}
 	return all
+}
+
+// FreshSeeds picks n seeds for a final check, other ones for every search and
+// none that is for tuning. So nobody tunes on them by doing it over and over.
+func FreshSeeds(search string, n int, tuning []int64) (seeds []int64) {
+	h := fnv.New64a()
+	h.Write([]byte(search))
+	for seed := int64(1_000_000 + h.Sum64()%1_000_000_000); len(seeds) < n; seed++ {
+		if !slices.Contains(tuning, seed) {
+			seeds = append(seeds, seed)
+		}
+	}
+	return seeds
 }

@@ -120,7 +120,7 @@ func (l *Lab) search(ctx context.Context, p Plan) (*search, error) {
 	}
 	rules := slices.Clone(l.Rules)
 	for i := range rules {
-		if r, ok := l.Targets.Rules[rules[i].Name]; ok && !isSwitch(rules[i]) {
+		if r, ok := l.Targets.Rules[rules[i].Name]; ok {
 			rules[i].Min, rules[i].Max = r[0], r[1]
 		}
 	}
@@ -243,10 +243,13 @@ func (s *search) climb(g goal, until int) error {
 		}
 	}
 	top, dull := math.Inf(-1), 0
-	for round := 1; s.Spent+s.raceCost(perRound) <= until; round++ {
+	for round := 1; ; round++ {
 		elite, worth, err := s.best(g)
 		if err != nil {
 			return err
+		}
+		if n := s.raceCost(perRound); s.Spent+n > until || !s.fits(n+s.finish(elite[0])) {
+			return nil
 		}
 		if worth > top+0.002 {
 			top, dull = worth, 0
@@ -276,7 +279,6 @@ func (s *search) climb(g goal, until int) error {
 			return err
 		}
 	}
-	return nil
 }
 
 // well reports whether a setting meets all that the goal is about.
@@ -323,7 +325,13 @@ func (s *search) child(elite []Setting, helped []move, credit map[move]float64) 
 		sum += credit[m]
 	}
 	for n := 1 + s.rng.IntN(4); n > 0; n-- {
-		m := move{rules[s.rng.IntN(len(rules))].Name, s.rng.IntN(2) == 0}
+		r := rules[s.rng.IntN(len(rules))]
+		if s.rng.IntN(10) == 0 { // to anywhere: from 0 to 100 is a long way in steps
+			lo, hi := s.octaves(r.Name, r.Min), s.octaves(r.Name, r.Max)
+			set = s.with(set, r.Name, s.step(r.Name, r.Min, s.rng.Float64()*(hi-lo)))
+			continue
+		}
+		m := move{r.Name, s.rng.IntN(2) == 0}
 		if sum > 0 && s.rng.Float64() < 0.7 {
 			at := s.rng.Float64() * sum
 			for _, m = range helped {
@@ -349,16 +357,29 @@ func (s *search) prune() error {
 			return err
 		}
 		set, sets := elite[0], []Setting(nil)
-		for _, name := range names(set) {
-			half := s.step(name, set[name], (s.octaves(name, s.rule(name).Value)-s.octaves(name, set[name]))/2)
-			for _, v := range []int{s.rule(name).Value, half} {
-				if less := s.with(set, name, v); !s.less[less.String()] {
-					s.less[less.String()] = true
-					sets = append(sets, less)
-				}
+		add := func(less Setting) {
+			if key := less.String(); !s.less[key] {
+				s.less[key] = true
+				sets = append(sets, less)
 			}
 		}
-		if len(sets) == 0 || !s.fits(s.raceCost(len(sets))+s.shakeCost(set)+s.reserve(set)) {
+		changed := names(set)
+		for keep := range 1 << min(4, len(changed)) { // every part of up to four changes
+			less := set
+			for i, name := range changed[:min(4, len(changed))] {
+				if keep>>i&1 == 0 {
+					less = s.with(less, name, s.rule(name).Value)
+				}
+			}
+			add(less)
+		}
+		for i, name := range changed {
+			if i >= 4 {
+				add(s.with(set, name, s.rule(name).Value))
+			}
+			add(s.with(set, name, s.step(name, set[name], (s.octaves(name, s.rule(name).Value)-s.octaves(name, set[name]))/2)))
+		}
+		if len(sets) == 0 || !s.fits(s.finish(set)) {
 			return nil
 		}
 		if err := s.race(sets, s.wanted); err != nil {
@@ -374,17 +395,13 @@ type Shaken struct {
 	Result Result
 }
 
-// shaken moves every number that a setting changes by 20% down and up, at least
-// by one.
+// shaken moves every number that a setting changes by 20% down and up. A 1 or a
+// 2 can't move by so little, and a switch not at all.
 func (l *Lab) shaken(set Setting) (sets []Setting, list []Shaken) {
 	for _, name := range names(set) {
 		r := l.rule(name)
 		for _, by := range []float64{-0.2, 0.2} {
-			d := by * float64(set[name])
-			if math.Abs(d) < 1 {
-				d = math.Copysign(1, by)
-			}
-			if v := max(r.Min, min(r.Max, set[name]+int(math.Round(d)))); v != set[name] {
+			if v := max(r.Min, min(r.Max, set[name]+int(math.Round(by*float64(set[name]))))); v != set[name] {
 				sets, list = append(sets, l.with(set, name, v)), append(list, Shaken{Rule: name, Value: v})
 			}
 		}
@@ -441,7 +458,13 @@ func (s *search) fits(n int) bool { return s.Spent+n <= s.plan.Runs }
 func (s *search) shakeCost(set Setting) int { return (2*len(set) + 1) * len(s.rungs[1]) }
 
 // reserve is what it takes to say why each change is there.
-func (s *search) reserve(set Setting) int { return len(set) * len(s.all()) }
+func (s *search) reserve(set Setting) int { return len(set) * len(s.rungs[1]) }
+
+// finish is what is still to be done with a setting: take back what can go,
+// shake it, and say why the rest is there.
+func (s *search) finish(set Setting) int {
+	return s.raceCost(1<<min(4, len(set))+len(set)) + s.shakeCost(set) + s.reserve(set)
+}
 
 // Tune looks for better rules and checks them on villages it never used. The
 // report is there with an error as well: it has what was found until then.
@@ -464,6 +487,7 @@ func (l *Lab) Tune(ctx context.Context, p Plan) (*Report, error) {
 }
 
 func (s *search) run(r *Report) (err error) {
+	r.Some = len(s.rungs[1])
 	part := func(percent int) int { return s.plan.Runs * percent / 100 }
 
 	s.full = []Setting{nil}
@@ -489,10 +513,9 @@ func (s *search) run(r *Report) (err error) {
 	if r.Missed, err = s.outOfReach(part(75)); err != nil {
 		return err
 	}
-	if len(s.dropped) > 0 { // now without them, from the best that is known
-		if err = s.climb(s.wanted, part(80)); err != nil {
-			return err
-		}
+	// now without what is out of reach, from the best that is known
+	if err = s.climb(s.wanted, part(78)); err != nil {
+		return err
 	}
 	if err = s.prune(); err != nil {
 		return err
@@ -500,18 +523,25 @@ func (s *search) run(r *Report) (err error) {
 	if r.Setting, err = s.sturdiest(); err != nil {
 		return err
 	}
-	sets := []Setting{r.Setting}
-	for _, name := range names(r.Setting) {
-		if s.fits(s.reserve(r.Setting)) {
-			sets = append(sets, s.with(r.Setting, name, s.rule(name).Value))
-		}
-	}
-	if rs, err = s.judge(sets, s.all()); err != nil {
+	if rs, err = s.judge([]Setting{r.Setting}, s.all()); err != nil {
 		return err
 	}
-	r.TunedAfter, r.Without = rs[0], rs[1:]
+	r.TunedAfter = rs[0]
+	if s.fits(s.reserve(r.Setting)) {
+		var sets []Setting
+		for _, name := range names(r.Setting) {
+			sets = append(sets, s.with(r.Setting, name, s.rule(name).Value))
+		}
+		if r.Without, err = s.judge(sets, s.rungs[1]); err != nil {
+			return err
+		}
+	}
+	if rs, err = s.judge([]Setting{r.Setting}, s.rungs[1]); err != nil {
+		return err
+	}
+	r.Unshaken = rs[0]
 	if s.fits(s.shakeCost(r.Setting)) {
-		if r.Shaken, r.Unshaken, _, err = s.shake(r.Setting); err != nil {
+		if r.Shaken, _, _, err = s.shake(r.Setting); err != nil {
 			return err
 		}
 	}

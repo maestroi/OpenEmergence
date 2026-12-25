@@ -94,7 +94,7 @@ func TestTuneTellsAConflictFromTheImpossible(t *testing.T) {
 
 func TestTuneKeepsToTheRangesAndLeavesSwitchesAlone(t *testing.T) {
 	l := toy(t, 4, 45)
-	l.Targets.Rules = map[string][2]int{"comfort": {45, 45}, "growth": {4, 30}}
+	l.Targets.Rules = map[string][2]int{"comfort": {45, 45}, "growth": {4, 30}, "moon": {1, 1}}
 	var mu sync.Mutex
 	play := l.Play
 	l.Play = func(ctx context.Context, v Village, r map[string]int) (Run, error) {
@@ -106,6 +106,20 @@ func TestTuneKeepsToTheRangesAndLeavesSwitchesAlone(t *testing.T) {
 		return play(ctx, v, r)
 	}
 	tuned(t, l, plan(300))
+}
+
+func TestASwitchMovesOnlyWhenItIsNamed(t *testing.T) {
+	for named, want := range map[bool]bool{false: false, true: true} {
+		l := toy(t, 40, 8)
+		l.rule("moon").Value = 0 // nobody lives without a moon
+		if named {
+			l.Targets.Rules = map[string][2]int{"moon": {0, 1}}
+		}
+		r := tuned(t, l, plan(400))
+		if _, moved := r.Setting["moon"]; moved != want {
+			t.Errorf("named %v: %v", named, r.Setting)
+		}
+	}
 }
 
 func TestFinalVillagesAreNewAndPlayedOnce(t *testing.T) {
