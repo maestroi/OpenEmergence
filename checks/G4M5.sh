@@ -9,9 +9,10 @@
 # T2 — the 30-day run does not need a birth. Kept lifecycle legs: the child
 # rows in #villager-list (the map draws child_* since M3b, the list gets the
 # child marker), the birth-rule unit gates TestBirths / TestStubChildNeverWork,
-# the feed's `died: starved` line, and the 4320-run's no-old-age death +
-# pop <= 60 (GOAL Non-goals). Headless, no human action; artifacts under
-# /tmp/opencode; report to $(git rev-parse --git-dir)/openloop-evidence/G4M5.txt.
+# the 4320-run's death-free thriving world (re-recorded per T3 item 5 / M9:
+# GOAL 6 outcome 3 replaced the old seed-1 starvation-death promise) + the
+# no-old-age death + pop <= 60 (GOAL Non-goals). Headless, no human action;
+# artifacts under /tmp/opencode; report to $(git rev-parse --git-dir)/openloop-evidence/G4M5.txt.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1
@@ -43,23 +44,29 @@ go test ./internal/llm -run 'TestStubChildNeverWork$' -count=1 -v 2>&1 | grep -q
 	|| die "TestStubChildNeverWork did not report PASS (the stub must never set a child to work)"
 ok "TestBirths + TestStubChildNeverWork gate green"
 
-# 3. The 30-game-day stub run: the feed's death line, no aging death, cap 60.
-#    The run feed prints deaths as `Tomas: died (starved)` (Name: action
-#    (reason)); the GOAL example form `Tomas died: starved` is the serve
-#    feed, pinned by G3M5.sh and the M3a fixture census.
+# 3. The 30-game-day stub run: the thriving default world is DEATH-FREE
+#    (re-recorded per T3 item 5 / M9, 2026-12-25: the old leg demanded a
+#    seed-1 starvation death line — a promise of the old way of choosing;
+#    GOAL 6 outcome 3, "nobody starves in 30 game days", replaces it, and
+#    the death REPORT content rides the ordinary test
+#    TestG6M9DeathReportNamesDoingDistanceAndStore via ./verify.sh inside
+#    G6M9.sh), no aging death, cap 60. The run feed prints deaths as
+#    `Name: died (cause: was …)` (Name: action (reason)); the GOAL example
+#    form `Tomas died: starved` is the serve feed, pinned by G3M5.sh and
+#    the M3a fixture census.
 BIN=/tmp/opencode/oe-g4-m5
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 "$BIN" run --seed 1 --ticks 4320 --metrics /tmp/opencode/g4-m5.json \
 	>/tmp/opencode/g4-m5-run.log 2>&1 \
 	|| { sed -n '1,5p' /tmp/opencode/g4-m5-run.log >> "$R"; die "run --ticks 4320 exited non-zero"; }
 M=/tmp/opencode/g4-m5.json
-grep -q "died (starved)" /tmp/opencode/g4-m5-run.log \
-	|| die "the feed never printed a starvation death line (GOAL: deaths are caused, \`Tomas died: starved\`)"
+jq -e '([.days[].deaths[]?] | length) == 0' "$M" >/dev/null \
+	|| die "the thriving default world recorded a death (GOAL 6 outcome 3: nobody starves in 30 game days): $(jq -c '[.days[].deaths[]?]' "$M")"
 jq -e '[.days[].deaths[]?.cause] | index("old age") == null' "$M" >/dev/null \
 	|| die "an old-age death appeared (GOAL rules out aging deaths): $(jq -c '[.days[].deaths[]?.cause] | unique' "$M")"
 jq -e '([.days[].population] | max) <= 60' "$M" >/dev/null \
 	|| die "population passed the 60 cap: $(jq -c '[.days[].population] | max' "$M")"
-ok "feed starvation death line, no old-age death, cap 60 held (max $(jq -c '[.days[].population] | max' "$M"), $(sed -n 's/^survivors: //p' /tmp/opencode/g4-m5-run.log | sed 's/^/survivors /'))"
+ok "death-free thriving world (survivors $(sed -n 's/^survivors: //p' /tmp/opencode/g4-m5-run.log)), no old-age death, cap 60 held (max $(jq -c '[.days[].population] | max' "$M"))"
 
 # The births proof itself is the prepared-village couple test the gate above
 # runs (TestBirths: couple >=50 both ways + house bed + >=2 food/villager -> a
