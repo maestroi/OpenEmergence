@@ -1,11 +1,11 @@
 #!/bin/sh
 # checks/G6M10.sh — goal-6 M10 yardstick: release and docs local-ready
-# (ACCEPTANCE M10 + PLAN §Rulings). VERSION says 0.7.0 with its pins
+# (ACCEPTANCE M10 + PLAN §Rulings). VERSION says 0.8.0 with its pins
 # re-recorded in the same increment (m7_version_test.go, checks/M7.sh,
 # checks/G3M8.sh, checks/G4M8.sh, checks/G5M8.sh); ci.yml carries the
 # goal-6 outcome gates (GOAL "Done means": outcomes 1, 2 and 8 and a short
 # form of 3 and 4 — outcome 8 rides the repo suites ci.yml already runs);
-# the local build prints 0.7.0; the README explains the order of needs and
+# the local build prints 0.8.0; the README explains the order of needs and
 # `sweep` and shows the sweep table behind the chosen defaults. The release
 # itself is a human act — proven locally only, no tag is pushed. Red until
 # M10 closes. Headless; artifacts under /tmp/opencode; report to
@@ -21,14 +21,14 @@ BIN=/tmp/opencode/oe-g6m10
 W=/tmp/opencode
 
 v=$(cat VERSION)
-[ "$v" = "0.7.0" ] || die "VERSION says $v, must say 0.7.0 (ACCEPTANCE M10)"
-ok "VERSION says 0.7.0"
+[ "$v" = "0.8.0" ] || die "VERSION says $v, must say 0.8.0 (ACCEPTANCE M10)"
+ok "VERSION says 0.8.0"
 
 for f in cmd/openemergence/m7_version_test.go checks/M7.sh checks/G3M8.sh checks/G4M8.sh checks/G5M8.sh; do
 	test -f "$f" || die "the version pin file $f is missing"
-	grep -q '0\.7\.0' "$f" || die "the version pin $f was not re-recorded to 0.7.0 (VERSION is $v)"
+	grep -q '0\.8\.0' "$f" || die "the version pin $f was not re-recorded to 0.8.0 (VERSION is $v)"
 done
-ok "the five version pins carry 0.7.0"
+ok "the five version pins carry 0.8.0"
 
 python3 -c "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" \
 	.github/workflows/ci.yml .github/workflows/release.yml \
