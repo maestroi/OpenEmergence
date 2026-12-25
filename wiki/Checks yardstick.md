@@ -208,3 +208,30 @@
 - Related: [[Walking skeleton]], [[Serve probe]], [[Village world]] (the
   goal-4 M1a alignment: yardsticks that measured at 10 villagers now pass
   `--villagers 10` explicitly, ruling in NOTES.md 2026-12-21).
+
+- Goal-7 yardsticks (2026-12-25, PLAN `[checks]` item): `checks/G7M1.sh`…
+  `G7M10.sh`, one per goal-7 ACCEPTANCE milestone, stub-only and headless,
+  reports `.git/openloop-evidence/G7M<m>.txt`, artifacts /tmp/opencode, serve
+  leg via tools/oe-probe port 8981; M1/M2/M3/M5/M7 run seed sweeps as parallel
+  background jobs + `wait` with wall time recorded. Each asserts GOAL/
+  ACCEPTANCE values, never own output: M1 14 seeds @17280 end stone village/
+  town + report/metrics carry stage, quarry pits, workshops, tools; M2
+  `stone_arrived` day rows > 0 on days 150-199 (day 200 begins at tick 28800);
+  M3 `stage` day rows, ≥8 towns by day 150 on maps 64+128, stone before town;
+  M4/M6/M9 named tests (`TestG7M4ToolsMakeWorkFaster`,
+  `TestG7M6FirstThingsFirst`, `TestG7M9FullPage`) gated on literal `^--- PASS`;
+  M5/M7 paired `town` 0/1 (`goods_arrived`/`workers`, deaths, day-30/120
+  population); M8 old saves at the pre-goal hashes recorded in the script
+  (t1 717c2967d81d7f06, t2 72b8eb5630865a37, qa1 e3118d8a8e71a2a6 /
+  72b8eb5630865a37 thriving, qa2 568082ddb4bdd96d / e755c7f7c06ba4f4,
+  world-save 1afed34be6bec97a — measured twice per save on the pre-goal tree,
+  the reference) + town default 1 + absent from thriving.json + evolve-0 no-op
+  + replay + ask budget; M9 state specs (quarry pit/workshop 2x2 door gives
+  why) + tools count + page text "stone house"/"big storehouse"; M10 VERSION
+  0.8.0 + five pins + ci.yml outcome phrases + build version + CHANGELOG +
+  README evolution chapter. **verified** (our build, 2026-12-25): all ten
+  `sh -n` clean and red on the pre-goal-7 tree for the missing features
+  (M1/M2/M3 red on missing stage/stone_arrived, M4/M6 "no tests to run"
+  without the `^--- PASS` gate, M5/M7 `unknown rule town` rc 2, M8 no town
+  rule, M9 no tools count, M10 VERSION 0.7.0); walls 71s/54s/80s for the
+  14/10/20-job sweeps (10m limit safe); item check rc 0.
