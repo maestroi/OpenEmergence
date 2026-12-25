@@ -130,7 +130,14 @@ Goal-5 yardsticks (PLAN.md `[checks]` item, 2026-12-22):
 (the only model any of them talks to; never a real model), artifacts under
 `/tmp/opencode`, reports to `.git/openloop-evidence/G5M<m>.txt` (goal 2/3/4
 evidence, their yardsticks and ci.yml untouched); the 8 yardsticks test no
-PLAN.md or loop file. The re-verified `[checks]` item re-recorded the closed
+PLAN.md or loop file. 2026-12-25 re-record: G5M6's leg 2 no longer demands the
+net-off fixture run starve a villager — the jobs engine left no run-shaped
+starvation (wiki [[Choice prompt]]: the model only picks a job, the body eats
+and sleeps by itself; ruled out, measured net-off 0 starved / 27 alive) — the
+leg now asserts the switch is accepted, the fixture's out-of-options idle reply
+is dropped and the stub's choice keeps the village working (≥15, no starved
+line), net-on the same floor; the net's rescue stays pinned by the
+prepared-world boundary tests. Legs 1/3/4 unchanged, all four PASS rc 0. The re-verified `[checks]` item re-recorded the closed
 item's check (PLAN.md ladder) as a narrow meta-proof — existence + parse +
 CHECKS.md recording — dropping the point-in-time red control `! sh
 checks/G5M1.sh`; the red→green ratchet is carried by the yardsticks
