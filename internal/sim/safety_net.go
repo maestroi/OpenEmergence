@@ -148,6 +148,9 @@ func (w *World) netWalk(i int, d Decision, x, y int, reason string) Decision {
 // the nearest one matching, within maxD Manhattan steps; false when none is
 // reachable in reach.
 func (w *World) nearestTileMatching(x0, y0, maxD int, match func(x, y int) bool) (int, int, bool) {
+	if w.layoutOn() {
+		return w.nearest(x0, y0, func(x, y int) bool { return abs(x-x0)+abs(y-y0) <= maxD && match(x, y) })
+	}
 	type pt struct{ x, y int }
 	seen := map[pt]bool{{x0, y0}: true}
 	queue := []pt{{x0, y0}}

@@ -143,7 +143,7 @@ SH
 # world the old defaults gave — the same world the cmd unit gate above pins
 # in-test — so the served leg pins the pre-T3a rules here (shifts 0,
 # storehouse_cap 100, catch_fish 1). Every assertion is unchanged.
-printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}' \
+printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}' \
 	>/tmp/opencode/g4-m6-rules.json || die "could not write the rules pin"
 tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" \
 	--rules /tmp/opencode/g4-m6-rules.json \

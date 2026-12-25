@@ -58,6 +58,13 @@ var defaultRuleTable = []Rule{
 	{Name: "child_days", Unit: "game days", Default: 12, Min: 1, Max: 60},
 	{Name: "birth_gap_days", Unit: "game days per couple", Default: 10, Min: 1, Max: 60},
 	{Name: "birth_reserve", Unit: "food, tenths of a day", Default: 20, Min: 0, Max: 100},
+	// Layout (layout.go): 1 makes buildings block walking, wears paths and
+	// puts a new building where it saves the most walking. The rules after it
+	// only count while it is 1.
+	{Name: "layout", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "path_speed", Unit: "% of the speed on grass", Default: 120, Min: 100, Max: 300},
+	{Name: "path_steps", Unit: "steps that wear a path", Default: 30, Min: 1, Max: 200},
+	{Name: "path_fade", Unit: "steps a path loses a day", Default: 5, Min: 0, Max: 100},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

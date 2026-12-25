@@ -300,6 +300,8 @@ type Villager struct {
 	modelFirst   bool             // M4b: a model brain's plan is unusable or finished — the model, not routine, gets the next ask
 	gatherIntent bool             // M5: this villager is walking to fulfill a model gather with no usable target — the gather completes on arrival
 	shift        ShiftState       // shift.go: the chosen job and family, used while the rule `shifts` is 1
+
+	stride int // layout.go: the part of a step that is left over on a path
 }
 
 // Bush is one berry bush on the map (GOAL.md L25).
@@ -309,9 +311,9 @@ type Bush struct{ X, Y, Berries int }
 // and the cause ("starved" above hunger 90, "exhausted" below energy 10).
 // Deaths stay listed — /api/state carries them in deaths[].
 type Death struct {
-	Name  string
-	Tick  int
-	Cause string
+	Name  string `json:"name"`
+	Tick  int    `json:"tick"`
+	Cause string `json:"cause"`
 }
 
 // FieldTile is one of the 16 farm field tiles (GOAL.md L25): bare until a
@@ -367,6 +369,8 @@ type DayStat struct {
 	// (GOAL outcome 1: "how many villagers hold each job"; every job name in
 	// ActionJobs, so a row never omits a job).
 	Jobs map[string]int
+	// Walked counts the squares everybody walked that day; Layout is the rule.
+	Walked, Layout int
 }
 
 type World struct {
@@ -434,6 +438,12 @@ type World struct {
 	stumpAt  map[int]int
 	treeWork map[int]int
 	rockWork map[int]int
+
+	// layout.go: the steps on every square that has any, the squares walked
+	// today, and what picks among the allowed spots (only the proof sets it).
+	wear      map[int]int
+	dayWalked int
+	anySpot   func(n int) int
 }
 
 // names is the GOAL.md L31 fixed name list — it covers the stock world's 20
@@ -865,7 +875,7 @@ func (w *World) daySnapshot(day int) DayStat {
 		}
 		jobs[j]++
 	}
-	return DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Deaths: deaths, Jobs: jobs}
+	return DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout")}
 }
 
 // StateHash covers every villager's needs, position and inventory, every
@@ -960,6 +970,9 @@ func (w *World) StateHash() uint64 {
 			}
 			putInt(h, int64(w.relations[i][j]))
 		}
+	}
+	if w.layoutOn() {
+		w.hashLayout(h)
 	}
 	return h.Sum64()
 }

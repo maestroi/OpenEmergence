@@ -273,9 +273,9 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 	}
 	if len(v.path) > 0 {
-		v.X, v.Y = v.path[0][0], v.path[0][1]
+		w.walk(i)
 		v.Action = "move_to" // also after a bite on the way
-		if v.path = v.path[1:]; len(v.path) == 0 {
+		if len(v.path) == 0 {
 			s.Goal = ""
 		}
 		return "", ""
@@ -380,8 +380,7 @@ func (w *World) goHome(i, near int) bool {
 	if v.Home < 0 {
 		return false
 	}
-	b := w.buildings[v.Home]
-	return abs(v.X-b.X)+abs(v.Y-b.Y) > near && w.walkTo(i, b.X+i%2, b.Y+i/2%2, "")
+	return w.visit(i, w.buildings[v.Home], near)
 }
 
 // claimed reports whether another living villager is walking to (x,y).
@@ -418,7 +417,7 @@ func (w *World) company(i int) string {
 		if w.goHome(i, 3) {
 			return ""
 		}
-	} else if b := w.buildings[0]; b.Kind == "storehouse" && b.Done && abs(v.X-b.X)+abs(v.Y-b.Y) > 3 && w.walkTo(i, b.X+i%2, b.Y+i/2%2, "") {
+	} else if b := w.eveningStore(i); b.Kind == "storehouse" && b.Done && w.visit(i, b, 3) {
 		return ""
 	}
 	if w.tick-s.LastTalk < companyEvery {
@@ -745,10 +744,13 @@ func (w *World) lacks() string {
 	switch {
 	case supply*10 < need*13:
 		return "farm_plot"
-	case w.villageCapacity() < 3*need && stores < 1+all/12:
+	case w.villageCapacity() < 3*need && stores < 1+all/12,
+		w.layoutOn() && stores < min(2, 1+all/12): // the second one shortens the ways the most
 		return "storehouse"
 	case outside > 0 || w.homesShort():
 		return "house"
+	case w.layoutOn() && stores < 1+all/12: // also with room left, for the ways
+		return "storehouse"
 	case supply*10 < need*16:
 		return "farm_plot"
 	}

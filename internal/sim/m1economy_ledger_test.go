@@ -19,6 +19,7 @@ import "testing"
 func TestLedgerRoutineEatingCountsFish(t *testing.T) {
 	// fish-only storehouse: the meal takes a fish
 	w := NewWorld(1)
+	w.Rules().Set("layout", 0) // the store is open on every side
 	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(&recordBrain{})
 	bs := w.Buildings()[0]
@@ -37,6 +38,7 @@ func TestLedgerRoutineEatingCountsFish(t *testing.T) {
 	}
 	// food first: a meal takes the food before the fish
 	w2 := NewWorld(1)
+	w2.Rules().Set("layout", 0)
 	w2.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w2.SetBrain(&recordBrain{})
 	bs2 := w2.Buildings()[0]

@@ -158,7 +158,9 @@ func TestM1bRainDrawnWhileStateRain(t *testing.T) {
 }
 
 func TestVillageSeedSix(t *testing.T) {
-	snapshot := stateOf(sim.NewWorld(6), newAskTracker())
+	w := sim.NewWorld(6)
+	pinOldWorld(t, w) // the rule `layout` draws the paths people walked instead of these trails
+	snapshot := stateOf(w, newAskTracker())
 	data, err := json.Marshal(snapshot)
 	if err != nil {
 		t.Fatal(err)

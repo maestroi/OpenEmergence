@@ -138,6 +138,7 @@ func (w *World) villageSpawnTile() (int, int) {
 	if len(w.villagers) > 0 {
 		bx, by = w.villagers[0].X, w.villagers[0].Y
 	}
+	walls := w.blocked()
 	for r := 0; r < 16; r++ {
 		for dx := -r; dx <= r; dx++ {
 			for dy := -r; dy <= r; dy++ {
@@ -145,7 +146,7 @@ func (w *World) villageSpawnTile() (int, int) {
 					continue // only the ring, inner tiles were tried already
 				}
 				x, y := bx+dx, by+dy
-				if x >= 0 && y >= 0 && x < MapSize && y < MapSize && w.passable(x, y) {
+				if x >= 0 && y >= 0 && x < MapSize && y < MapSize && w.passable(x, y) && !walls[y*MapSize+x] {
 					return x, y
 				}
 			}

@@ -46,6 +46,10 @@ summary::-webkit-details-marker { display:none }
 #mapwrap { flex:1; min-width:0; min-height:0; overflow:hidden; position:relative }
 canvas { position:absolute; display:block; image-rendering:pixelated; touch-action:none; cursor:grab }
 canvas:active { cursor:grabbing }
+/* layout: why the tapped building stands there, over the map */
+#why { position:absolute; z-index:1; left:50%; bottom:10px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 20px);
+  margin:0; padding:6px 10px; background:var(--pine); border:1px solid var(--edge); border-radius:6px; font-size:13px; pointer-events:none }
+#why:empty { display:none }
 #panel { background:var(--pine); display:flex; flex-direction:column; min-height:0; overflow-wrap:anywhere }
 #tabs { padding:8px 12px 0; border-bottom:1px solid var(--edge) }
 #tabs button { background:none; border:none; border-radius:0; color:var(--muted); height:44px }
@@ -243,7 +247,7 @@ body:not(.admin-open) #admin { display:none }
 <!-- Stock, people and building sites in one thin row (app.js renderVillage). -->
 <section id="village-panel" aria-label="Village"></section>
 <div id="layout">
-  <div id="mapwrap"></div>
+  <div id="mapwrap"><p id="why" role="status"></p></div>
   <div id="village-shell"><!-- the one column on the right: inspector or admin -->
   <aside id="panel" hidden aria-label="Inspector">
     <div id="tabs">

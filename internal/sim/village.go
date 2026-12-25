@@ -41,6 +41,8 @@ type Building struct {
 	Done                bool
 	WoodNeed, StoneNeed int // materials a site still needs (0 on a finished building)
 	Work                int // work ticks banked on a site (GOAL: build adds 1 a tick)
+
+	Why string // layout.go: why it stands there, in one short line
 }
 
 // Goal-4 M1c building numbers (GOAL "Buildings" table and rules).
@@ -116,6 +118,9 @@ func validJob(name string) bool {
 
 // VillageStock reports the storehouse stock (GOAL "Storehouse").
 func (w *World) VillageStock() Village { return w.village }
+
+// VillageCapacity is how much all finished storehouses hold together.
+func (w *World) VillageCapacity() int { return w.villageCapacity() }
 
 // Buildings lists the village's buildings in creation order.
 func (w *World) Buildings() []Building { return append([]Building(nil), w.buildings...) }
@@ -336,6 +341,9 @@ func (w *World) proposeReason(kind string, x, y int) string {
 	if w.buildDist(kind, x, y) > BuildStorehouseRange {
 		return "far from the storehouse"
 	}
+	if w.layoutOn() && w.cutsOff(kind, x, y) {
+		return "it would block a door or cut somebody off"
+	}
 	spec := buildingSpecs[kind]
 	if w.village.Wood < spec.wood || w.village.Stone < spec.stone {
 		return "the village lacks the materials"
@@ -354,6 +362,9 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 	// what proposeReason asks of the village is the same for every tile
 	if sp := buildingSpecs[kind]; len(w.openSites()) >= SiteCap || w.village.Wood < sp.wood || w.village.Stone < sp.stone {
 		return -1, -1
+	}
+	if w.layoutOn() {
+		return w.bestSpot(kind)
 	}
 	bestX, bestY, bestDist := -1, -1, BuildStorehouseRange+1
 	for y := 0; y <= MapSize-fh; y++ {
@@ -411,6 +422,9 @@ func (w *World) firstBuildTileShore(kind string) (int, int) {
 	fw, fh, ok := BuildingSpan(kind)
 	if !ok {
 		return -1, -1
+	}
+	if w.layoutOn() {
+		return w.firstBuildTile(kind)
 	}
 	dist := w.waterDistMap()
 	bestX, bestY, bestD := -1, -1, 1<<30

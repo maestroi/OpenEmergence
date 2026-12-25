@@ -719,6 +719,8 @@ type stateJSON struct {
 	Failures   int64   `json:"failures"`
 	LastPrompt string  `json:"last_prompt"`
 	LastAnswer string  `json:"last_answer"`
+	// layout: the squares worn to a path
+	Paths []int `json:"paths,omitempty"`
 }
 
 // brainJSON is the Brain panel's state (goal-5 M5b, GOAL.md L10): mode is the
@@ -749,6 +751,7 @@ type villageJSON struct {
 	Deaths          int        `json:"deaths"`
 	SleepingOutside int        `json:"sleeping_outside"`
 	Sites           []siteJSON `json:"sites"`
+	Capacity        int        `json:"capacity"` // what the storehouses hold together
 }
 
 // siteJSON is one open construction site (PLAN contract; M1c fills progress
@@ -767,6 +770,9 @@ type buildingJSON struct {
 	X    int    `json:"x"`
 	Y    int    `json:"y"`
 	Done bool   `json:"done"`
+	// layout: the squares at the door, and in one line why it stands there
+	Doors []int  `json:"doors,omitempty"`
+	Why   string `json:"why"`
 }
 
 // paceOfCtrl reports ctrl's pace, defaulting to the fixed 72s day.
@@ -817,18 +823,22 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	pop := w.Survivors()
 	st.Village.Food, st.Village.Wood = stock.Food, stock.Wood
 	st.Village.Stone, st.Village.Fish = stock.Stone, stock.Fish
+	st.Village.Capacity = w.VillageCapacity()
 	st.Village.Population = pop
 	st.Village.Births = w.Births() // goal-4 M1d: the children born so far (GOAL "Families and births")
-	st.Village.Deaths = len(w.Deaths())
 	sleepingOutside := 0
 	for _, v := range w.Villagers() {
 		if !v.Dead && v.Home < 0 {
 			sleepingOutside++
 		}
+		if v.Dead { // not len(w.Deaths()): an older save lacks that list
+			st.Village.Deaths++
+		}
 	}
 	st.Village.SleepingOutside = sleepingOutside
-	for _, b := range w.Buildings() {
-		st.Buildings = append(st.Buildings, buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done})
+	st.Paths = w.Paths()
+	for i, b := range w.Buildings() {
+		st.Buildings = append(st.Buildings, buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i)})
 		if !b.Done { // goal-4 M1c: the open sites with their progress and need
 			_, _, work, _ := sim.BuildingSpec(b.Kind)
 			need := ""

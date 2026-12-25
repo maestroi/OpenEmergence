@@ -44,7 +44,8 @@ For a two-minute tour, see [TRY-IT.md](TRY-IT.md).
 The page shows the 64×64 map — lakes, a river with fords, forests, berry
 bushes and the farm field, all generated from the seed — with the villagers as
 coloured circles, their names above them. A thin bar at the top shows food,
-wood, stone, fish, the population and open building sites. The chat box under
+wood, stone, fish, how full the storehouses are (`stored 577/900`), the
+population and open building sites. The chat box under
 the map holds the event feed, newest line at the bottom, with **All**,
 **Villagers** and **News** (couples, births, deaths, finished buildings). One
 column on the right shows the villagers, or the one you selected; **Admin**
@@ -127,7 +128,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (24 rules ship):
+unit, default and allowed min/max (28 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -136,7 +137,8 @@ unit, default and allowed min/max (24 rules ship):
 A world started without a rules file lives by the default values in
 `rules/thriving.json` — the shipped source of the registry's defaults
 (`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3,
-`catch_fish` 2).
+`catch_fish` 2). A new world also starts with `layout` 1, which is not in that
+file, so that an old village loaded with it keeps its buildings as they were.
 An unknown name or an out-of-range value is refused with a clear message
 naming the rule and its bound, and the process exits 2:
 
@@ -352,6 +354,31 @@ release it was made with to replay exactly.
 
 Why it works this way, with the measurements:
 [docs/GOAL-6-SIMULATION-REVIEW.md](docs/GOAL-6-SIMULATION-REVIEW.md).
+
+## Where a building stands
+
+With the rule `layout` on 1, as in a new world, the place of a building matters:
+
+- **Doors**: people walk around houses, storehouses and fishing huts, and use
+  them from the two squares in front of the south side. Farm plots stay open
+  ground. A spot that blocks a door or cuts anybody or anything off is refused,
+  and whoever stands on a new site steps aside.
+- **Paths**: a square with `path_steps` steps (30) on it becomes a path, where
+  walking goes at `path_speed` percent (120). Every day takes `path_fade` steps
+  (5) off again, so a path nobody uses goes away. People take the quickest way,
+  not the shortest.
+- **The spot**: a new building goes where it asks for the least walking: a house
+  near a store and work, a farm plot near a store, a fishing hut near water and
+  a store, a storehouse where it shortens the way from work to a store the most.
+  Nobody builds over a path if a spot beside it is as good. Because it
+  shortens the walks, the village builds a second storehouse at once and, when
+  everybody has a home, one for every 12 people, even with room left in the
+  others.
+- **The map** shows the doors and paths, and a tap on a building says why it
+  stands there. `run --metrics m.json` reports the squares walked a day
+  (`walked`) and the average for a person (`walked_per_person_day`).
+
+A world saved without the rule goes on with `layout` 0, exactly as before.
 
 ## What comes first
 
