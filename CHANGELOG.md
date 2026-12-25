@@ -49,6 +49,8 @@ before this go on exactly as they were; a new world has all of it.
 Known from the blind town play (2026-12-25): on a narrow screen the map's
 building labels can overlap, and tapping the middle of a 2x2 building can
 select the worker standing at its door rather than the building itself.
+- **Names on the map** no longer run over each other: where buildings stand
+  close, only some show their name, and a tap still says it.
 
 ## 0.8.0
 
