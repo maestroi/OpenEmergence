@@ -70,10 +70,15 @@ The page also has:
   up to 25 news lines stay in it when newer decisions arrive.
 
 Clicking a villager selects it: the panel then shows its name, its hunger,
-energy and health as bars, what it carries, its current action, today's
+energy and health as bars, what it carries, its current action, **what comes
+first for it now and why** (`fisher: fishing for food, food for 3 days in
+store`; a sleeping villager at night says `sleeping: tired (energy 100)` —
+the focus line names the priority and its reason), today's
 **day plan** (goal plus steps, current step marked), its last 10 decisions
 with the reason it gave, its **memories** (newest first) and its
-**friends and rivals** with their relationship scores. While a villager waits
+**friends and rivals** with their relationship scores. The villager list
+shows the same priority in short (`fisher`), and headless `run` prints
+`focus: <Name>: <full>` for every villager the feed named. While a villager waits
 for the model, the panel says `thinking…` and it keeps doing its current
 action; the event feed marks where each decision came from — `(model)`,
 `(stub)`, `(routine)` or `(fallback: timeout)`. A **model panel** shows the
@@ -86,8 +91,11 @@ model it says `stub`.
 speed, Rain, Save) sit in one row under it, then the selected villager, then
 the event feed — no zooming or sideways scrolling, every button at least
 44 CSS pixels tall. Tapping a villager selects it (a tap within one tile
-counts, so a finger can hit one on a small map); tapping empty ground clears
-the selection. The map is drawn with PixiJS (`web/vendor/pixi.min.js`, MIT).
+counts, so a finger can hit one on a small map); the selected panel shows the
+same **what comes first** line and the villager list its short form (yardstick
+`checks/G6M2.sh`: "the phone layout shows the same focus line and short");
+tapping empty ground clears the selection. The map is drawn with PixiJS
+(`web/vendor/pixi.min.js`, MIT).
 
 ## The admin panel
 
@@ -221,7 +229,11 @@ the stub column shows. `compare` says which setting ran.
     ./openemergence replay s.json
 
 `run` prints the seed, the feed lines, `survivors: N` and `state: <hex>`, then
-exits 0. `--rain-at TICK` makes it rain at that tick (the rainy run harvests
+exits 0. The day-by-day report says for each death what the villager was
+doing, how far it was from food and how much food was in store — for
+example `Dina: died (starved: was sleep 1 tiles from food, 0 food in store)`
+(a hungry world; the thriving default world records no deaths at all).
+`--rain-at TICK` makes it rain at that tick (the rainy run harvests
 more crops than the same run without rain). `replay FILE` prints the state hash
 and `replay ok`, or the first tick where the state differs.
 
@@ -305,13 +317,12 @@ A new world starts with 20 villagers, one storehouse beside the field holding
   per-day population, births, deaths with cause, stock, buildings and job
   counts. Everything new rides the save, the metrics and the state hash.
 
-**What the village usually does**: an honest note — in this build the stock
-village usually shrinks over 30 game days rather than growing. The stock
-seed-1 stub run (`run --seed 1 --ticks 4320`) ends with 17 of 20 villagers
-alive and 1 house built, the deaths reported with their cause
-(`Tomas died: starved`). A village that grows to 25+ is the next goal; the
-supply-vs-demand numbers in Supply and load show why the stock map runs
-short.
+**What the village usually does**: a new world lives by the thriving
+defaults, and the village grows: the seed-1 stub run
+(`run --seed 1 --ticks 4320`) ends with 47 villagers alive (from 20) and no
+deaths. The goal-4 stock world — the old rules with 20 food in store — still
+runs short over 30 game days; the supply-vs-demand numbers in Supply and
+load show why the stock map runs short.
 
 ## A village that grows
 
@@ -418,6 +429,55 @@ size of the save.
 `GET /api/state?map=ID` leaves the tiles out when ID is the `map` of the last
 answer, because they never change while a world lives. Without it the answer is
 complete.
+
+## What comes first
+
+Every villager without a model looks after its own needs in this order. The
+first line that applies wins, and a lower one never holds up a higher one:
+
+1. **Stay alive**: when hungry, get food from whichever source it can reach
+   soonest — what it carries, the storehouse, a bush, a ripe field, fish. It
+   puts work down for this and leaves early enough to arrive. Very tired
+   villagers sleep, but a starving one wakes up, also at night, and goes to
+   eat.
+2. **Keep the village fed**: when the store holds less than 2 days of food,
+   more villagers gather, farm and fish.
+3. **Homes**: when the village is fed, gather materials and finish the site
+   that is already open before opening another.
+4. **Family and friends**: fed villagers with a home spend time with the
+   people they live with.
+5. **More**: extra storage, fishing huts and fields.
+
+A model decides for itself, survival included — this order is not forced on
+it; it is told the village's needs in the same words the panel uses.
+
+## Trying many settings at once
+
+`sweep` runs every combination of settings side by side, with the stub and no
+model:
+
+    ./openemergence sweep --rules rules.json --vary settings.json --seeds 1-20 --ticks 4320
+
+Each entry of the vary file is one setting: a name, rule overrides applied
+through the rules registry, and a target such as `{"alive": 20}`. Runs happen
+at the same time on half of the computer's cores (`--jobs N` changes that);
+the table prints one row per setting, best first — how many seeds met the
+target, how many starved, how many starved while food was in store, houses,
+births, final population and the seeds that failed — and `--out FILE` writes
+the full table as CSV. Every row is the same as a single `run` with that seed
+and those rules.
+
+With the chosen defaults (`rules/thriving.json`'s values, which a new world
+already lives by) over seeds 1-10 at 4320 ticks (30 game days):
+
+| setting | met target | starved | starved with food in store | houses | births | final pop | failed seeds |
+|---|---|---|---|---|---|---|---|
+| default | 10/10 | 0 | 0 | 128 | 247 | 447 | none |
+
+The default rules were measured on seeds 1-10 for 30 game days — not longer,
+and not on other maps. A setting that misses the target on some seeds lists
+them in the failed-seeds column, so a person comparing settings can see which
+maps fail without parsing the per-run lines.
 
 ## Supply and load
 

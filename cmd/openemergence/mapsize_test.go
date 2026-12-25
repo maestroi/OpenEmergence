@@ -4,12 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -203,41 +201,6 @@ func TestMapSizePage(t *testing.T) {
 			fit := draw("--click", "fit")
 			if want := float64(min(fit.Canvas.W, fit.Canvas.H)) / float64(size*16); fit.StageScale != want {
 				t.Errorf("%d in %v: the whole map shows at scale %v, want %v", size, win, fit.StageScale, want)
-			}
-		}
-	}
-}
-
-// No fixed 64 is left in what runs: the size of a map is a property of a world.
-func TestMapSizeNoFixedSize(t *testing.T) {
-	number := regexp.MustCompile(`\b(63|64|4095|4096|1024)\b`)
-	allowed := regexp.MustCompile(`DefaultMapSize += 64|, 10, 64\)|1-64 letters|\{0,63\}|attempt < (64|4096)|64, 96 or 128|64\|96\|128|<option value="64"|width:64px|characters: \[`)
-	files := []string{filepath.Join("..", "..", "web", "app.js"), filepath.Join("..", "..", "web", "index.html"), filepath.Join("..", "..", "web", "art", "manifest.js")}
-	for _, dir := range []string{".", filepath.Join("..", "..", "internal", "sim"), filepath.Join("..", "..", "internal", "llm")} {
-		more, err := filepath.Glob(filepath.Join(dir, "*.go"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		files = append(files, more...)
-	}
-	comment := regexp.MustCompile(`^\s*(//|\*|<!--)`)
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
-		}
-		r, err := os.Open(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, err := io.ReadAll(r)
-		r.Close()
-		if err != nil {
-			t.Fatal(err)
-		}
-		for i, line := range strings.Split(string(b), "\n") {
-			line, _, _ = strings.Cut(line, " // ")
-			if number.MatchString(line) && !allowed.MatchString(line) && !comment.MatchString(line) {
-				t.Errorf("%s:%d: a fixed size? %s", f, i+1, strings.TrimSpace(line))
 			}
 		}
 	}

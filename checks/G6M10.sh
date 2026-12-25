@@ -47,6 +47,11 @@ ok "the local build prints $v (--version)"
 grep -qi 'sweep' README.md || die "README does not explain sweep (GOAL Done means)"
 grep -qiE 'order of needs|what comes first' README.md || die "README does not explain the order of needs (GOAL Done means)"
 grep -qE '^\|.*setting.*births' README.md || die "README lacks the sweep table behind the chosen defaults (GOAL Done means)"
+# T5 (2026-12-24 goal change): the README says plainly the scope the default
+# rules were measured on — seeds 1-10, 30 game days, nothing beyond.
+grep -qiE 'measured on seeds 1-10 for 30 game days' README.md \
+	|| die "README lacks the measurement-scope sentence (seeds 1-10, 30 game days — not longer, not other maps; T5)"
+grep -qiE 'not longer' README.md || die "the scope sentence does not say the measurement stops at 30 game days (T5)"
 ok "README explains the order of needs and sweep and shows its table"
 
 printf 'G6M10.sh: PASS (all checks)\n' | tee -a "$R"

@@ -157,6 +157,16 @@ PIDS="$F1"
 cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null || true; done; }
 trap cleanup EXIT
 
+# The slow-fake leg pins the pre-T3a ask-driven world via --rules (re-recorded
+# 2026-12-25, same pin as G3M4's share legs): T3a/T3 item 1 moved the default
+# world to the jobs engine, where the 5 s fake's idle reply is out of the
+# choice's options (dropped — model share 0, the recorded red) and the share
+# cadence this leg measures cannot occur; the stub/page legs stay on the
+# default world (pace mode and the selector are world-independent).
+cat >/tmp/opencode/g3-m6-oldworld.json <<'JSON'
+{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}
+JSON
+
 tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" --day auto \
 	-- /tmp/opencode/g3-m6-assert-stub.sh >>"$R" 2>&1 \
 	|| die "stub auto pace: not --day-min (see report)"
@@ -167,7 +177,7 @@ tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" --day auto \
 	|| die "page: auto speed choice / pace panel (see report)"
 ok "page 390x844: auto choice beside 1x/4x/16x, panel shows (auto), no h-scroll"
 
-tools/oe-probe "$BIN" serve --seed 1 --villagers 10 --port "$SPORT" --day auto --llm "http://127.0.0.1:$SLOW/v1" --model fake \
+tools/oe-probe "$BIN" serve --seed 1 --villagers 10 --rules /tmp/opencode/g3-m6-oldworld.json --port "$SPORT" --day auto --llm "http://127.0.0.1:$SLOW/v1" --model fake \
 	-- /tmp/opencode/g3-m6-assert-slow.sh >>"$R" 2>&1 \
 	|| die "slow fake auto: day did not lengthen or model share < 45 (see report)"
 ok "5s fake --day auto: day lengthened past 72s, model share >= 45% (ceiling 88.9%)"

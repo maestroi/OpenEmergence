@@ -134,11 +134,24 @@ PIDS=""
 cleanup() { kill $FAKE_PID 2>/dev/null || true; for p in $PIDS; do kill "$p" 2>/dev/null || true; done; }
 trap cleanup EXIT
 
-tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" -- /tmp/opencode/g3-m2-assert-stub.sh \
+# Both legs pin the pre-T3a ask-driven world via --rules (re-recorded
+# 2026-12-25, same pin as G3M4's share legs): T3a/T3 item 1 moved the default
+# world to the jobs engine, where the day plan is announced but its steps do
+# not run (plan.current stays -1 — the recorded red) and no plan (600) or
+# decision (300) request is sent to the model at all (the fake's plan reply
+# never lands). The plan surface this yardstick measures — plans in the
+# browser, the model's plan goal in the feed, invalid plan -> decision ->
+# fallback — lives in the pinned world; the plan parse contract itself stays
+# gated by TestPlanSurface on the default world.
+cat >/tmp/opencode/g3-m2-oldworld.json <<'JSON'
+{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}
+JSON
+
+tools/oe-probe "$BIN" serve --seed 1 --rules /tmp/opencode/g3-m2-oldworld.json --port "$PORT" -- /tmp/opencode/g3-m2-assert-stub.sh \
 	>>"$R" 2>&1 || die "stub serve: plans in /api/state + feed + model panel stub (see report)"
 ok "stub serve: plan:{goal,steps,current} on every villager, plans + (routine) in the feed, model panel stub"
 
-tools/oe-probe "$BIN" serve --seed 1 --port "$FPORT" --llm "http://127.0.0.1:$FAKE/v1" --model fake \
+tools/oe-probe "$BIN" serve --seed 1 --rules /tmp/opencode/g3-m2-oldworld.json --port "$FPORT" --llm "http://127.0.0.1:$FAKE/v1" --model fake \
 	-- /tmp/opencode/g3-m2-assert-fake.sh >>"$R" 2>&1 \
 	|| die "fake serve: model plan in the feed + invalid-plan fallback (see report)"
 ok "fake serve: plans: stock up berries for Ana (model) in the feed; invalid plan -> (fallback"

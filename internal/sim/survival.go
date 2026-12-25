@@ -162,6 +162,43 @@ func (w *World) survivalErrand(i int) []Event {
 // storehouse while the store has food (M9's death report, GOAL L9: "how far
 // it was from food"). With no food anywhere it falls back to the nearest
 // bush — the tile food grows at; with no bushes at all, 0.
+// nearestFoodSource is the nearest food the villager knows of — a bush with
+// berries, a ripe field crop or a storehouse holding food — with its tile and
+// the Manhattan distance to reach it (the same source set as
+// nearestFoodTiles); the distance is -1 when nothing is known. GOAL.md "What
+// comes first for an AI" tells the model the nearest food it knows of with
+// the distance.
+func (w *World) nearestFoodSource(x, y int) (string, int, int, int) {
+	best, bwhat, bx, by := -1, "", 0, 0
+	consider := func(what string, cx, cy int) {
+		d := abs(x-cx) + abs(y-cy)
+		if best < 0 || d < best {
+			best, bwhat, bx, by = d, what, cx, cy
+		}
+	}
+	for _, b := range w.bushes {
+		if b.Berries > 0 {
+			consider("berry bush", b.X, b.Y)
+		}
+	}
+	for _, f := range w.field {
+		if f.Ripe() {
+			consider("ripe field crop", f.X, f.Y)
+		}
+	}
+	if w.village.Food+w.village.Fish > 0 {
+		for _, b := range w.buildings {
+			if b.Kind == "storehouse" && b.Done {
+				consider("storehouse", b.X, b.Y)
+			}
+		}
+	}
+	if best < 0 {
+		return "", 0, 0, -1
+	}
+	return bwhat, bx, by, best
+}
+
 func (w *World) nearestFoodTiles(x, y int) int {
 	best, fallback := -1, -1
 	consider := func(bx, by int, food bool) {

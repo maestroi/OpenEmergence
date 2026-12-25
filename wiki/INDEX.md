@@ -5,6 +5,7 @@
 - [[Admin login]] — goal-5 M4a/M4b, GOAL outcome 2, page lock disabled title "log in to change", --admin-password-file, POST /api/admin/login, oe_session cookie HttpOnly+SameSite=Strict, 401 without login, adminAuth gate, watching stays open, 429 wrong-password slowdown, --addr, watch-only 403
 - [[Checks yardstick]] — checks/M1–M8.sh + donegate.sh done-gate yardstick, goal-2 yardsticks, G6M1–G6M10 goal-6 yardsticks + sweep contract, tile-pixel census, fake model servers
 - [[Version manifest]] — VERSION, --version, embed, manifest of record
+- [[Goal-6 outcome gates in CI]] — ci.yml Goal-6 outcome gates step, TestG6SweepMatchesSingleRun, TestG6NoStarvedWithFoodInStore, TestG6VillageShortForm, GOAL Done means outcomes 1/2/short 3/4
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
 - [[Serve probe]] — tools/oe-probe, OE_PROBE_URL/LOG/PID, port polling, SIGTERM kill, serve-probe job
 - [[Metrics ledger tool]] — tools/oe-metrics, per-day ledger decode, supply-vs-demand at hunger+1/tick / EatRelief 30, exits non-zero on missing/malformed
@@ -22,7 +23,7 @@
 - [[Terrain generation]] — M3, terrain.go, lakes, river fords, forests, keepsGrassConnected, seeds 1-20, M3 green
 - [[Villager memory]] — goal-2 M4a, Memory kinds, cap 20 oldest dropped, model view 8 newest + adjacent, /api/state memories[], renderSel, not goal 1's M4a
 - [[Villager relationships]] — goal-2 M4b, one-sided pair scores −100..100 from 0, talk +5 both, give +15 receiver→giver, stolen berries −10 walker→taker, friends ≥30 rivals ≤−30, /api/state relations[], AdjacentRelations model view, not goal 1's M4b
-- [[Give and stub memory]] — goal-2 M4c/M4, give action hands 1 carried item to adjacent, stub gives friend hunger >70 + carry ≥3, empty-bush skip 36 ticks, --no-memory, feed "bush empty", seed-1 10000 = 10/10 alive (M4 closed: harvest-before-seek + pantry stocking StockCap 5)
+- [[Give and stub memory]] — goal-2 M4c/M4, give action hands 1 carried item to adjacent, stub gives friend hunger >70 + carry ≥3, empty-bush skip 36 ticks, --no-memory, feed "bush empty", seed-1 10000 = 10/10 alive on the old-world pin (M4 closed: harvest-before-seek + pantry stocking StockCap 5; default world now thrives to 60)
 - [[Background model requests]] — goal-2 M5a/M5b, --llm-parallel/--llm-timeout absent (M5a false green: tick commit touched only PLAN.md), feed source marks + json_object + thinking surface landed (our build), live thinking needs M5a background asks
 - [[Stub day plans]] — goal-3 M1a, Plan/PlanStep/Planner/validPlan (3-6 steps), engine plan loop (step = recorded decision; refusal skipped + noted; finished plan cleared, ask RETURNs — replay parity), re-plan clears (clock/spawn/needs/arrival/meeting), Stub.Plan mirrors decide priorities, classes/asks metrics, seed-1 10/10 @10000
 - [[Plans on the page]] — goal-3 M2a, /api/state plan{goal,steps,current}, model panel stub/shares, feed plans line + (routine), renderSel plan current step, HTTPClient.Plan max_tokens 600, target forms [31,18] {"x":31,"y":18}, PlanArrival/ErrPlanPending, TestPlanSurface
@@ -39,6 +40,7 @@
 - [[Bad proposals]] — goal-4 M6, GOAL outcome 3, propose `<kind>,<x>,<y>`, refusal order cap→footprint→distance→materials, rock/stump overlays + storehouse footprint not in tile values, SiteCap 2, TestBadProposals, G4M6.sh
 - [[M7 choices and cost]] — goal-4 M7, GOAL outcome 5, asks 112.5/day ≤ 10×pop, TestVillageAskBudget, renderSel job/home/sleeps outside/family, g4-m7.json fixture, G4M7.sh closed
 - [[Save confirmation]] — #saved innerText, closed details never renders, Save button nav confirmation, role=status aria-live, oe-mapshot textContent blind spot, phone header grid cell ellipsized (ux-phone-savenote.sh)
+- [[Menu buttons real clicks]] — ••• menu Rain/Save, real CDP mouse clicks, M11 play dead-click report not reproducible, G6M11-menu.sh first real-click gate, synthetic el.click() blind spot, OE_LOCK ruled out
 - [[Fake model server]] — g5fake.py, goal-5 fixture fake, g5m5/g5m6 fixtures, --capture, OpenAI-compatible stdlib server
 - [[Brain panel]] — goal-5 M5b, brainPanel routes stub/model per villager, POST /api/admin/brain mode+id, /api/state brain block + root avg_reply_ms/failures/last_prompt/last_answer, HTTPClient LastPrompt/LastAnswer
 
@@ -59,3 +61,5 @@
 - [[Replay parity limit]] — sync stub day plans never ride the save, full-history stub replay is setup-luck (main 251, merged tree: eat_relief 70 exact, 30/40/60 + carry_cap 5/9 diverge), StateHash covers no plans/paths, the parked real fix
 - [[M3 M4 M5 merged gate]] — merged goal-6 economy item: G6M5.sh one sweep run asserts all three column sets (T5), measured green + negative control 2026-12-25
 - [[Death report]] — GOAL L9 / T5 retained leg, run-feed death line `Name: died (cause: was <action> <N> tiles from food, <M> food in store)`, engine fields since M9 d7192e4, nearestFoodTiles, prepared-deaths test, scarce world no longer dies, G4M5 leg re-recorded death-free
+- [[Choice prompt]] — choicePrompt/ChoiceView, jobs-engine decision path, goal-5 list on the live prompt (Carry/nearest-food distance/stock/Actions), idle fixture invalid for choices → stub fallback, retirement `<new>` truncates at `)`
+- [[Playwright module path]] — browser-probe checks require `/tmp/opencode/uitest/node_modules/playwright-core`; /tmp pruning deletes it, module lives at `/tmp/opencode/node_modules`; symlink restore fixes the M8a gate with no product change

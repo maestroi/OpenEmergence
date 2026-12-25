@@ -49,10 +49,10 @@ ok "ci.yml: verify + Terrain + SlowServer + literal outcome gates 1/3/4/6/7/8, n
 # 0.4.0 -> 0.5.0 in the same increment, as GOAL-4 M8 did for 0.3.0 -> 0.4.0
 # and goal-3 M8 for 0.2.0 -> 0.3.0).
 v=$(cat VERSION)
-[ "$v" = "0.5.4" ] || die "VERSION says $v, must say 0.5.4 (GOAL-5 M8 bumps the manifest)"
-awk '/^## 0\.5\.0/{f=1;next} f&&/^## /{f=0} f' CHANGELOG.md | grep -q . \
-	|| die "CHANGELOG lacks a non-empty ## 0.5.4 section"
-ok "VERSION 0.5.4 + CHANGELOG ## 0.5.4 section"
+[ "$v" = "0.6.0" ] || die "VERSION says $v, must say 0.6.0 (goal-6 M10 bumps the manifest)"
+awk '/^## 0\.6\.0/{f=1;next} f&&/^## /{f=0} f' CHANGELOG.md | grep -q . \
+	|| die "CHANGELOG lacks a non-empty ## 0.6.0 section"
+ok "VERSION 0.6.0 + CHANGELOG ## 0.6.0 section"
 
 # Release workflow steps, reproduced locally (PLAN Rulings: no tag is pushed).
 grep -q 'tags:' .github/workflows/release.yml || die "release.yml lacks the tag trigger"
@@ -91,19 +91,37 @@ ok "constraints: go>=1.22, stdlib-only, no Node/bundler/CDN, clean tree"
 # Villager names never draw on top of each other at 390x844 (GOAL convention;
 # goal 2's page overlapped them around the field at seed 1 start). The page
 # records the laid-out name boxes on window.__nameBoxes (PLAN contract).
+# 2026-12-25 (done-gate part 3): resolve playwright-core from the known local
+# locations and restore offline from the npm cache when /tmp was pruned — the
+# M2.sh 2026-12-24 fix, previously missing here (recorded red:
+# `Cannot find module '/tmp/opencode/uitest/node_modules/playwright-core'`);
+# the name-box assertion itself is unchanged.
+PWDIR=""
+for d in /tmp/opencode/uitest/node_modules /tmp/opencode/node_modules; do
+	[ -d "$d/playwright-core" ] && { PWDIR="$d/playwright-core"; break; }
+done
+if [ -z "$PWDIR" ] && command -v npm >/dev/null 2>&1; then
+	npm install --prefix /tmp/opencode/uitest --offline --no-audit --no-fund \
+		playwright-core >/dev/null 2>&1 || true
+	[ -d /tmp/opencode/uitest/node_modules/playwright-core ] && \
+		PWDIR=/tmp/opencode/uitest/node_modules/playwright-core
+fi
+CHROME=/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome
+[ -d "$PWDIR" ] && [ -x "$CHROME" ] \
+	|| die "playwright machinery missing ($PWDIR / $CHROME; offline npm restore from the local cache failed)"
 for port in "$PORT"; do
 	if curl -sf --max-time 1 "http://localhost:$port/" >/dev/null 2>&1; then
 		die "port $port already in use (stale server?)"
 	fi
 done
 cat >/tmp/opencode/g3-m8-names.js <<'JS'
-const {chromium}=require('/tmp/opencode/uitest/node_modules/playwright-core');
-(async()=>{const b=await chromium.launch({executablePath:'/home/openloop/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:390,height:844}});await p.goto(process.env.OE_PROBE_URL+'/');await p.waitForFunction(()=>window.__nameBoxes&&window.__nameBoxes.length>=10,{timeout:20000});const ok=await p.evaluate(()=>{const bs=window.__nameBoxes;if(bs.length<10)return false;let inside=0;for(const x of bs){const touches=x.x<innerWidth&&x.y<844&&x.x+x.w>0&&x.y+x.h>0;if(!touches)continue;if(x.x<0||x.y<0||x.x+x.w>innerWidth||x.y+x.h>844)return false;inside++}if(!inside)return false;for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){const a=bs[i],c=bs[j];if(a.x<c.x+c.w&&c.x<a.x+a.w&&a.y<c.y+c.h&&c.y<a.y+a.h)return false}return true});await b.close();process.exit(ok?0:1)})()
+const {chromium}=require(process.env.PWDIR);
+(async()=>{const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox']});const p=await b.newPage({viewport:{width:390,height:844}});await p.goto(process.env.OE_PROBE_URL+'/');await p.waitForFunction(()=>window.__nameBoxes&&window.__nameBoxes.length>=10,{timeout:20000});const ok=await p.evaluate(()=>{const bs=window.__nameBoxes;if(bs.length<10)return false;let inside=0;for(const x of bs){const touches=x.x<innerWidth&&x.y<844&&x.x+x.w>0&&x.y+x.h>0;if(!touches)continue;if(x.x<0||x.y<0||x.x+x.w>innerWidth||x.y+x.h>844)return false;inside++}if(!inside)return false;for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){const a=bs[i],c=bs[j];if(a.x<c.x+c.w&&c.x<a.x+a.w&&a.y<c.y+c.h&&c.y<a.y+a.h)return false}return true});await b.close();process.exit(ok?0:1)})()
 JS
 printf '%s\n' "node /tmp/opencode/g3-m8-names.js" >/tmp/opencode/g3-m8-names.sh
 
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" -- /tmp/opencode/g3-m8-names.sh >>"$R" 2>&1 \
+PWDIR="$PWDIR" CHROME="$CHROME" tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" -- /tmp/opencode/g3-m8-names.sh >>"$R" 2>&1 \
 	|| die "name boxes overlap or leave the viewport at 390x844 (see report)"
 ok "390x844: 10 name boxes, none overlapping, all inside the viewport"
 

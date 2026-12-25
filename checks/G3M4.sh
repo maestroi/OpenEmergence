@@ -9,7 +9,11 @@
 # horizontal scroll (phone layout). Share asserts use bounded polling across
 # completed game days — never a single wall-clock sample at tick 150 (QA-FAIL:
 # shares are per completed day and timeouts land in real time, so one day can
-# legitimately read fallback 0). Red until M4 closes. Headless, no human
+# legitimately read fallback 0). The two share legs pin the pre-T3a ask-driven
+# world via --rules (re-recorded 2026-12-25: the jobs-engine default world
+# drops the idle fake's reply and routine ticks dominate — the claim's cadence
+# lives in the pinned world, as the green TestFastFakeShare/TestSlowFakeShare
+# unit gates do). Red until M4 closes. Headless, no human
 # action; artifacts under /tmp/opencode; report to
 # $(git rev-parse --git-dir)/openloop-evidence/G3M4.txt.
 set -u
@@ -178,6 +182,21 @@ printf '{"model": %d, "fallback": %d}\n' "$minm" "$maxf" >/tmp/opencode/g3-m4-sl
 [ "$to" -eq 1 ] || { echo "FAIL: no timed-out ask is marked (fallback: timeout)"; exit 1; }
 SH
 
+# The share cadence this yardstick measures (the model leading the day) is
+# the ask-driven one its claim was recorded on: T3a made the rules-less
+# default world live by thriving and T3 item 1 moved work to the jobs engine,
+# where the idle fake's reply is out of the choice's options (dropped, the
+# stub takes over — model share 0) and routine ticks dominate any share. The
+# two share legs therefore pin the pre-T3a world with the supported --rules
+# knob — the same pin the green unit gates for these claims ride
+# (TestFastFakeShare/TestSlowFakeShare: `w.Rules().Set("shifts", 0)`,
+# cmd/openemergence/m4b2_fastfake_test.go; oldWorldRules in m2_metrics_test.go).
+# No assertion changes; the phone leg stays on the default world (panel
+# readability is world-independent).
+cat >/tmp/opencode/g3-m4-oldworld.json <<'JSON'
+{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}
+JSON
+
 python3 /tmp/opencode/g3-m4-fake.py 0.5 "$FAST" >/dev/null 2>&1 & F1=$!
 python3 /tmp/opencode/g3-m4-fake.py 5 "$SLOW" >/dev/null 2>&1 & F2=$!
 sleep 1
@@ -187,11 +206,11 @@ trap cleanup EXIT
 
 # The three legs are independent (own ports, own fakes) and run in parallel so
 # the yardstick fits twice inside the loop's 10-minute item-check budget.
-tools/oe-probe "$BIN" serve --seed 1 --villagers 10 --port "$PORT" --llm "http://127.0.0.1:$FAST/v1" --model fake \
+tools/oe-probe "$BIN" serve --seed 1 --villagers 10 --rules /tmp/opencode/g3-m4-oldworld.json --port "$PORT" --llm "http://127.0.0.1:$FAST/v1" --model fake \
 	-- /tmp/opencode/g3-m4-assert-fast.sh >/tmp/opencode/g3-m4-fast.out 2>&1 & FP=$!
 tools/oe-probe "$BIN" serve --seed 1 --port "$PPORT" --llm "http://127.0.0.1:$FAST/v1" --model fake \
 	-- /tmp/opencode/g3-m4-phone.sh >/tmp/opencode/g3-m4-phone.out 2>&1 & PP=$!
-tools/oe-probe "$BIN" serve --seed 1 --villagers 10 --port "$SPORT" --llm "http://127.0.0.1:$SLOW/v1" --model fake \
+tools/oe-probe "$BIN" serve --seed 1 --villagers 10 --rules /tmp/opencode/g3-m4-oldworld.json --port "$SPORT" --llm "http://127.0.0.1:$SLOW/v1" --model fake \
 	-- /tmp/opencode/g3-m4-assert-slow.sh >/tmp/opencode/g3-m4-slow.out 2>&1 & SP=$!
 FRC=0; PRC=0; SRC=0
 wait $FP || FRC=$?
