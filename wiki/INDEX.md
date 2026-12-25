@@ -7,6 +7,7 @@
 - [[Version manifest]] — VERSION, --version, embed, manifest of record
 - [[Goal-6 outcome gates in CI]] — ci.yml Goal-6 outcome gates step, TestG6SweepMatchesSingleRun, TestG6NoStarvedWithFoodInStore, TestG6VillageShortForm, GOAL Done means outcomes 1/2/short 3/4
 - [[Goal-7 outcome gates in CI]] — ci.yml goal-7 block, outcome 9/7 gate steps, outcome 1 on two seeds/3/5 ratchets, seeds 1/2/3 stone village @17280, seed 512 camp, GOAL Done means
+- [[Quarry pit]] — goal-7 M1b, quarry_pit 2x2 wood-only spec, door dig QuarryPitWork 10 > rock 6, never runs out, lacks() wish under critical food gated on rockAt non-empty (hamlet worlds), TestG7M1bQuarryPit
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
 - [[Serve probe]] — tools/oe-probe, OE_PROBE_URL/LOG/PID, port polling, SIGTERM kill, serve-probe job
 - [[Metrics ledger tool]] — tools/oe-metrics, per-day ledger decode, supply-vs-demand at hunger+1/tick / EatRelief 30, exits non-zero on missing/malformed
