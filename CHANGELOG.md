@@ -4,6 +4,30 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.8.0
+
+Villages live through the years. Worlds saved before this keep their rules; a
+new world has seasons and old age.
+
+- **Seasons, old age and generations**: a year has spring, summer, autumn and
+  winter, 10 days each, and in winter nothing grows. People work ahead for it,
+  age, die of old age and leave their home to their family, and their children
+  take over. The top bar shows the season, the map changes with it, and a
+  villager's panel shows age, partner, parents and children. A village that dies
+  out or loses half its people says why. New rules: `years` (1 in new worlds),
+  `life_days`, `winter_days`, `winter_fish`, `choosy_days` and `crowd_places`.
+- **Long games are faster**: 120 days take about a third of the time on a 64 map
+  and half on a 128 map, and a village that has run for years no longer gets
+  slower.
+- **A loaded village builds where it would have built without the save.** Before,
+  a village with farm plots took its first field for bigger after loading, and
+  avoided good spots.
+
+Known: switching `years` on in an old village can cost it more than half its
+people, because nearly everybody has the same age; it recovers. Start a new
+world instead. The file of `run --save` keeps every decision and grows with the
+length of the run.
+
 ## 0.7.0
 
 Villages evolve, on bigger maps, and it matters where a building stands. Worlds
