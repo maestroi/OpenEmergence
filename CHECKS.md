@@ -431,7 +431,14 @@ already shows all three — starved_food=0 and starved=0 on 10/10 seeds, growth
 10/10 (houses 10-14, births 19-29, alive 39-49; G6M5.sh PASSes on its
 growth-only leg) — so the merged item's remaining work is the script's M3/M4
 column assertions; the item's check carries the existence leg against the
-auto-close trap. M10's README leg gains T5's scope sentence (the
+auto-close trap. The merged script landed 2026-12-25: its one sweep run
+asserts all three column sets (M3 starved-with-food-in-store column 0 +
+every per-seed count, M4 >=8/10 nobody-starved + seed-1 baseline 17, M5
+growth) — measured `sh checks/G6M5.sh` → three PASS lines +
+`G6M5.sh: PASS (all three column sets …)` rc 0; seen to fail on a
+deliberately wrong input (a copy with `hunger_per_tick: 4`):
+`FAIL: starved-with-food-in-store column is 8, want 0 (ACCEPTANCE M3)`
+rc 1. M10's README leg gains T5's scope sentence (the
 default rules measured on seeds 1-10 for 30 game days, not longer or on other
 maps).
 - **Sweep row equals the single run with that seed and rules** (goal-6 M1a walking skeleton): `go test ./cmd/openemergence -run 'TestSweepRowMatchesASingleRunWithThatSeedAndRules$' -count=1` (exit 0 = pass — green on this tree 2026-12-23. Reference: GOAL outcome 1 "every row is the same as a single run with that seed and those rules"; `checks/G6M1.sh` asserts the same equivalence over the full 200-run shape. The test varies one setting (`eat_relief: 5`) over seed 1 and compares the sweep's per-seed line against a single world run — `sim.NewWorld(1)`, the same registry override, `llm.NewStub(1)`, safety net on — across all five columns (alive, starved, starved_food, houses, births); at 1440 ticks the override starves the village to 0 alive where the default run ends 18, so the columns show it. Seen to fail on a deliberately wrong input: with the vary-file rule application removed from `playSweepRun`, `sweep starved_food=2, the single run says 20` → FAIL rc 1; restored → pass. Its sibling `TestSweepPrintsOneRowPerSettingWithTheMilestoneColumns` pins the M1a table shape (header + one row per setting, the GOAL columns, the G6M1 startup/per-seed stderr contract) and `TestSweepRefusesAVaryFileWithAnUnknownRule` the registry refusal (rc 2 naming the rule); all three were red before the increment (`undefined: sweepTo`).)
