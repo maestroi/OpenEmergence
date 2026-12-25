@@ -27,9 +27,11 @@ const (
 const (
 	BushCount       = 20
 	BushCapacity    = 5
-	BushRegrowEvery = 36 // one berry per bush per 36 ticks
+	BushRegrowEvery = 24 // one berry per bush per 24 ticks (M3-pre rebalance, GOAL L37)
 	CarryCap        = 10 // a villager can carry 10 items
-	EatRelief       = 30 // eating lowers hunger by 30
+	EatRelief       = 50 // eating lowers hunger by 50 (M3-pre rebalance: 2.9 meals a day, GOAL L37's ≥2)
+	HungerPerTick   = 1  // hunger climbs 1 a tick (M3-pre: the registry's hunger_per_tick)
+	StartingStock   = 20 // the stock storehouse starts holding 20 food (the GOAL-4 stock world, pinned by the M1a walking-skeleton golden; GOAL L37 may re-default it, but the recorded check keeps 20 — M3-pre guard 2026-12-24)
 	HungerEventAt   = 70 // hunger passes 70 -> event
 	EnergyEventAt   = 20 // energy drops below 20 -> event
 	// M1b-1 (GOAL "Routine"): eating and sleeping happen without the model —
@@ -50,7 +52,7 @@ const (
 	PlanStepsMax    = 6
 	CropRipeTicks   = 288 // a planted field tile ripens in 288 ticks dry (144
 	// while it rains: crops grow twice as fast, L9/L25)
-	HarvestFood = 2 // a ripe tile gives 2 food when harvested (L25)
+	HarvestFood = 3 // a ripe tile gives 3 food when harvested (M3-pre rebalance, GOAL L37 "crop yield")
 	// Goal-4 M1b (GOAL.md "Resources"): the gather work cycles. One work tick
 	// is one decided action (chop/quarry/fish); the resource pays when its
 	// cycle completes.
@@ -62,7 +64,7 @@ const (
 	FishWork         = 6   // 6 ticks of fishing give 1 fish
 	FishWorkHut      = 4   // 4 ticks within 5 tiles of a fishing hut
 	FishingHutRange  = 5   // "within 5 tiles": Chebyshev distance to the hut footprint
-	StorehouseCap    = 100 // one storehouse holds 100 items — the village capacity
+	StorehouseCap    = 300 // one storehouse holds 300 items — the village capacity (rules/thriving.json, T3a)
 	RockOutcropMin   = 2   // the terrain carries 2–4 rock outcrops…
 	RockOutcropMax   = 4
 	RockBlobMin      = 6 // …of 6–20 rock tiles (GOAL "Stone")
@@ -379,7 +381,6 @@ type World struct {
 	bushes         []Bush
 	field          []FieldTile // the farm field tiles (GOAL.md L25): FieldSize² at scale 1, scaled by T1's --resource-scale
 	fieldSize      int         // T1: field side in tiles (4 at scale 1)
-	regrowEvery    int         // T1: berries regrow into every bush this often (36 at scale 1)
 	bushCap        int         // T1: berries a bush holds (5 at scale 1)
 	resScale       float64     // T1: the --resource-scale F this world was built with (1 = stock)
 	spawnCount     int         // T1/M2c: the villagers this world was built with — the save's VillagerCount, so a replay rebuilds the spawn population, not the current one (births and admin adds re-derive from the seed)
@@ -394,6 +395,7 @@ type World struct {
 	starvedInStore int            // goal-5 M5a: starvation deaths while the storehouse held food (compare's column)
 	decisions      []SaveDecision // every decision with its tick (GOAL.md L32)
 	decisionBase   int            // M7: ticks <= this are not in the log (autosave windowing)
+	docModelRun    int            // T4: the save document's ModelRun (1 model-backed, 2 stub, 0 pre-T4) — the replay's model-first loop consults it
 	planLog        []SavePlan     // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
 	godLog         []SaveGod      // every god action with its tick (GOAL.md L32)
 	hashes         []uint64       // StateHash after each tick (M6 replay diffs)
@@ -512,17 +514,13 @@ func NewWorldScaled(seed int64, villagers int, resourceScale float64) *World {
 	if fieldSide < 1 {
 		fieldSide = 1
 	}
-	regrowEvery := int(BushRegrowEvery / resourceScale)
-	if regrowEvery < 1 {
-		regrowEvery = 1
-	}
 	// A bush holds its stock scaled too (T1: "every resource source").
 	bushCap := int(BushCapacity * resourceScale)
 	if bushCap < 1 {
 		bushCap = 1
 	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, regrowEvery: regrowEvery, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
+	w := &World{seed: seed, rng: rng, tiles: make([]int, MapSize*MapSize), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
@@ -683,9 +681,23 @@ func (w *World) isField(i int) bool {
 	return x >= FieldX0 && x < FieldX0+side && y >= FieldY0 && y < FieldY0+side
 }
 
-// BushRegrowEvery reports the berry regrowth interval in ticks (T1:
-// BushRegrowEvery / resource scale, 36 at scale 1).
-func (w *World) BushRegrowEvery() int { return w.regrowEvery }
+// BushRegrowEvery reports the berry regrowth interval in ticks: the
+// berry_regrow_ticks rule divided by the resource scale (T1), never below 1.
+func (w *World) BushRegrowEvery() int {
+	n := w.Rule("berry_regrow_ticks")
+	if n < 1 {
+		n = 1
+	}
+	f := w.resScale
+	if f <= 0 {
+		f = 1
+	}
+	n = int(float64(n) / f)
+	if n < 1 {
+		n = 1
+	}
+	return n
+}
 
 // fieldAt returns the index of the field tile at (x,y), or -1.
 func (w *World) fieldAt(x, y int) int {
@@ -737,6 +749,10 @@ func (w *World) Survivors() int {
 	return n
 }
 
+// TickCount reports how many ticks the world has run since it was born (the
+// metrics' game-day count derives from it, G6M1).
+func (w *World) TickCount() int { return w.tick }
+
 // IsNight reports game time 22:00-06:00 (GOAL.md L23).
 func (w *World) IsNight() bool {
 	min := (w.tick % DayTicks) * 10
@@ -745,10 +761,13 @@ func (w *World) IsNight() bool {
 
 // DayStats returns one row per game day: every completed day, then the
 // current (possibly partial) day from the counters so far (GOAL.md L16).
+// A world stopped at a day boundary carries the day just begun too — its
+// midnight turn (engine.go endTick: the row freezes, then the turn) already
+// ran, so the report's last row is always the world's final state (G6M1).
 func (w *World) DayStats() []DayStat {
 	out := make([]DayStat, 0, len(w.dayStats)+1)
 	out = append(out, w.dayStats...)
-	if w.tick%DayTicks != 0 { // a partial day is under way
+	if w.tick > 0 { // the day under way, partial or just begun
 		out = append(out, w.daySnapshot(w.tick/DayTicks))
 	}
 	return out

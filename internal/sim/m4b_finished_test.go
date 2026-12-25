@@ -51,6 +51,7 @@ func (b *finishedModelBrain) Decide(v VillagerView) (Decision, error) {
 // night, and the feed marks that act "(model)" (Source "model").
 func TestFinishedPlanAsksModel(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	for i := 1; i < len(w.villagers); i++ {
 		w.villagers[i].Dead = true // only Mira: no meetings to ask
 	}

@@ -39,15 +39,20 @@ var defaultRuleTable = []Rule{
 	{Name: "fish_work", Unit: "ticks", Default: FishWork, Min: 1, Max: 30},
 	{Name: "fish_work_hut", Unit: "ticks", Default: FishWorkHut, Min: 1, Max: 20},
 	{Name: "eat_relief", Unit: "hunger", Default: EatRelief, Min: 5, Max: 100},
+	{Name: "hunger_per_tick", Unit: "hunger per tick", Default: HungerPerTick, Min: 0, Max: 5},
+	{Name: "berry_regrow_ticks", Unit: "ticks per berry per bush", Default: BushRegrowEvery, Min: 6, Max: 144},
+	{Name: "harvest_food", Unit: "food per ripe tile", Default: HarvestFood, Min: 1, Max: 10},
+	{Name: "starting_stock", Unit: "food in store at start", Default: StartingStock, Min: 0, Max: 1000},
 	{Name: "energy_routine_at", Unit: "energy", Default: EnergyRoutineAt, Min: 1, Max: 60},
 	{Name: "bed_energy_per_tick", Unit: "energy per tick", Default: BedEnergyPerTick, Min: 1, Max: 10},
 	{Name: "outside_energy_per_tick", Unit: "energy per tick", Default: OutsideEnergyPerTick, Min: 1, Max: 10},
 	{Name: "house_beds", Unit: "beds", Default: HouseBeds, Min: 1, Max: 8},
-	{Name: "catch_fish", Unit: "fish per catch", Default: 1, Min: 0, Max: 10},
-	{Name: "harvest_food", Unit: "food per ripe tile", Default: HarvestFood, Min: 1, Max: 10},
+	{Name: "catch_fish", Unit: "fish per catch", Default: 2, Min: 0, Max: 10},
 	// Shifts (shift.go): 1 lets villagers choose a job for the day and carry
 	// it out by themselves. The rules after it only count while it is 1.
-	{Name: "shifts", Unit: "0 off, 1 on", Default: 0, Min: 0, Max: 1},
+	// T3a: a new world without a rules file lives by the jobs system's
+	// defaults — the values in rules/thriving.json (shifts 1 on).
+	{Name: "shifts", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "evening_at", Unit: "tick of the day", Default: 102, Min: 60, Max: 131},
 	{Name: "material_share", Unit: "% of the store for wood and stone", Default: 40, Min: 10, Max: 90},
 	{Name: "child_days", Unit: "game days", Default: 12, Min: 1, Max: 60},
@@ -91,6 +96,26 @@ func (rs *Ruleset) Get(name string) (int, bool) {
 // outside the rule's range is refused with a message naming the rule and its
 // bound (PLAN's admin API contract).
 func (rs *Ruleset) Set(name string, value int) error {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	for i := range rs.rules {
+		if rs.rules[i].Name != name {
+			continue
+		}
+		if value < rs.rules[i].Min || value > rs.rules[i].Max {
+			return fmt.Errorf("rule %s: value %d outside %d..%d", name, value, rs.rules[i].Min, rs.rules[i].Max)
+		}
+		rs.rules[i].Value = value
+		rs.rules[i].Changed = value != rs.rules[i].Default
+		return nil
+	}
+	return fmt.Errorf("unknown rule %s", name)
+}
+
+// setPlain sets one rule's value the way the world's own rules do, without
+// the admin mark — T3b: the load plumbing gives a pre-change world its saved
+// rules (its defaults then, not an admin change now).
+func (rs *Ruleset) setPlain(name string, value int) error {
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 	for i := range rs.rules {

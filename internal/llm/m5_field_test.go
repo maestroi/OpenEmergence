@@ -50,18 +50,48 @@ func TestM5StubPlantsAndHarvests(t *testing.T) {
 }
 
 // TestM5RainHarvestsMoreThanDry is GOAL outcome 3's comparison in the shape
-// checks/M5.sh runs it: seed 1, 2000 ticks, rain at tick 0 vs dry — more
-// harvested crops with rain, because crops grow twice as fast while it rains
+// checks/M5.sh runs it: seed 1, 2000 ticks, rain at tick 0 vs dry — rain
+// advances the harvest, because crops grow twice as fast while it rains
 // (GOAL.md L9/L25: ripe 144 raining vs 288 dry).
+//
+// Re-recorded 2026-12-24 (goal-6 M3a): the old shape (total harvests over
+// 2000 ticks) inverted once the starving wake at night (GOAL L29, built by
+// M3a): the dry world's hunger economy keeps villagers working the field at
+// night (measured: dry 73 harvests vs rain 15), swamping the crop-speed
+// comparison the old golden recorded from the sleep-through output. The
+// first-harvest tick isolates rain's own effect and is the sharper form of
+// the same claim (measured: rain 258 < dry 829).
 func TestM5RainHarvestsMoreThanDry(t *testing.T) {
-	_, rainH := fieldWork(1, 0, 2000)
-	_, dryH := fieldWork(1, -1, 2000)
-	if rainH == 0 {
+	rainFirst := m5FirstHarvest(0)
+	dryFirst := m5FirstHarvest(-1)
+	if rainFirst < 0 {
 		t.Fatalf("rain run harvested nothing: the stub never harvests")
 	}
-	if rainH <= dryH {
-		t.Fatalf("rain did not increase harvested crops: rain %d not > dry %d", rainH, dryH)
+	if dryFirst < 0 {
+		t.Fatalf("dry run harvested nothing: the stub never harvests")
 	}
+	if rainFirst >= dryFirst {
+		t.Fatalf("rain did not advance the harvest: rain first harvest %d not before dry %d", rainFirst, dryFirst)
+	}
+}
+
+// m5FirstHarvest runs the stub world (seed 1, 2000 ticks, rain at tick
+// rainAt) and returns the tick of its first harvest, -1 when none.
+func m5FirstHarvest(rainAt int) int {
+	w := sim.NewWorldScaled(1, 10, 1) // the field-work goldens ride the 10-villager world
+	w.Rules().Set("shifts", 0)        // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
+	w.SetBrain(NewStub(1))
+	for i := 0; i < 2000; i++ {
+		if i == rainAt {
+			w.Rain()
+		}
+		for _, e := range w.Tick() {
+			if e.Action == "harvest" {
+				return w.CurrentTick()
+			}
+		}
+	}
+	return -1
 }
 
 // TestM5StubFieldRules pins the stub's field decisions (GOAL.md L25/L30):

@@ -24,3 +24,40 @@ User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.
   No longer part of this goal: nobody starves, 3 houses, a population of 25, a birth or a day with more than 5 days of food in the 30-day run. The blocked items about those (M1, M1e, M2b, M5b) are not needed any more. Do not work on the food balance in this goal; keep what was measured about it in the wiki, the next goal starts from it.
   
   Everything else in GOAL.md stays, including the release. The README and the CHANGELOG say honestly that the village usually shrinks over 30 days and that growing it comes next.
+
+- [x] T3 · goal change · urgent · 2026-12-24 15:29 -> (T3) merge main jobs system [landed]; (T3a) thriving default; (T3b) old save under its saved rules; (T3c) job focus line; (T3) births cap + admin controls
+  Goal 6 continues from the jobs system that is now on main (pull request 12): villagers choose a job for the day and an evening, and the game carries it out.
+  
+  This replaces how the village gets there, not what a person should see:
+  
+  1. Bring main into this goal's branch first. Where the two differ in how villagers find food and choose work, main's jobs system wins. This goal keeps its own `sweep` command, the "what comes first and why" line in the panel and the list, and the phone and pause fixes.
+  2. The jobs system becomes the default: a new world started without a rules file lives by the values in `rules/thriving.json`. A world saved before this change still loads and goes on under the rules it was saved with. A recording made before it may need the release it was made with; the README says so.
+  3. The order of needs for villagers without a model is the jobs system's: the body first (eat, sleep), then the chosen work. The panel line says that in the same words as before, with the job: `farmer: harvesting the field, food for 3 days in store`. Milestones and items about the old order (store under 2 days, finish the open site first) and about tuning the old way of choosing are not needed any more.
+  4. Outcomes 2 to 5 stay as they are. Outcome 6 keeps its population numbers for day 90, 180 and 365. Its births count only while the village is below its population limit: a full village has no births, and old age is not part of this goal.
+  5. Recordings and promises of earlier goals that describe the old way of choosing (state hashes, "at least 15 of 20 alive on seed 1", when a villager is asked) are replaced by this goal's outcomes. Every other promise of earlier goals stays.
+  6. The admin controls are behind the Admin button. A person opens the panel first, and then every control works as before, on the desktop and on the phone.
+  
+  What was measured, and what is still open, is in docs/GOAL-6-SIMULATION-REVIEW.md and docs/GOAL-6-PROPOSAL.md. They are background, not extra work for this goal: old age, technology, trades and taxes are later goals.
+  follow-up by the reporter: About item 6 (small, not urgent): the page now opens with the admin panel open on the desktop (65e1f37). It should start closed on the desktop and on the phone, as on main; a person opens it with the Admin button. An older check that uses the admin controls (checks/G5M2b.sh) clicks the Admin button first, as a person does. Take this along with the item about the admin controls.
+
+- [x] T4 · bug · normal · 2026-12-24 18:11 -> (T4) reproduce; (T4) fix; (T4) [ux] re-check
+  A recorded village without a model does not replay exactly.
+  
+  Seen with release 0.5.4:
+  `openemergence run --seed 1 --ticks 1440 --save world.json`, then `openemergence replay world.json` answers `tick 251 differs`. Seed 2 differs at tick 221, seed 3 at tick 261. A rules file with only eat_relief 40 differs at ticks 370, 388 and 551; one with only carry_cap 5 at 251, 221 and 261. With `rules/thriving.json` the same three seeds answer `replay ok`.
+  
+  Expected: `replay` answers `replay ok` for every world saved by this version with `run --save`, whatever its rules and seed, for a day, four days and 30 days. GOAL.md promises that replay stays exact.
+  
+  Done when a check records and replays seeds 1-3 at 300, 1440 and 4320 ticks under: the default rules, `rules/thriving.json`, the standard rules of 0.5.4 (shifts 0), eat_relief 40 and carry_cap 5, and every one answers `replay ok`. A test that covers replay keeps the settings it had on main (eat_relief 50 in TestRulesFileReplays); changing the settings until it passes does not count.
+
+- [x] T5 · goal change · normal · 2026-12-24 22:32 -> (T5) outcome 5/6/7 items deleted from the ladder (done, lead); (T5) M9 death-report ordinary test; (T5) M10 README scope sentence; (T5) M3+M4+M5 merged onto one sweep table
+  Goal 6 gets smaller, so 0.6.0 ships sooner. The next goals (layout, then villagers' own stats) change the balance again, so long proofs of today's balance are not worth their time.
+  
+  Dropped from this goal, with their milestones, checks and play tests:
+  1. Outcome 5 ("not tuned to those maps", seeds 11-20).
+  2. Outcome 6 ("the village keeps going": day 90, 180 and 365), all three steps. "Done means" no longer runs it before the release.
+  3. Outcome 7 ("it can still go wrong", `--resource-scale 0.5`) and the scarcity play test. The `--resource-scale` option itself keeps working. The day-by-day report still says for each death what the villager was doing, how far it was from food and how much food was in store; an ordinary test is enough for that.
+  
+  Everything else stays as it is: exact replay (T4), `sweep` (outcome 1), outcomes 2, 3 and 4 on seeds 1-10, outcome 8, the docs and the 0.6.0 release. The README says plainly that the default rules were measured on seeds 1-10 for 30 game days, and not longer or on other maps.
+  
+  Outcomes 2, 3 and 4 are all read from the same `sweep --seeds 1-10 --ticks 4320` table. When the default rules already meet them, one run of that table proves all three and nothing needs building for them.

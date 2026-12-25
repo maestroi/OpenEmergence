@@ -57,6 +57,12 @@
   (144 ticks/day): demand = ceil(pop*144/30) food items, supply = stock.food delta
   + eat actions (day 0 baseline: its own stock). Exits non-zero on a missing/
   malformed file (usage error rc 2). Pinned by `TestOeMetricsTool`.
+- `tools/sweep-gogc.sh [BIN] [REPS]` — measures the G6M1 leg-3 shape (200 runs,
+  144 ticks, 10 settings × seeds 1-20) serial `--jobs 1` vs parallel `--jobs 4`
+  for each GOGC value and prints the wall ratio; the sweep pool's GC target
+  (800 in `sweep.go`) was chosen with it (2.24x at Go's default 100 → 3.5x at
+  800, quiet window). Run it only when `/proc/pressure/cpu` avg10 is ≈ 0 —
+  loadavg misses the box's seconds-long other-session bursts.
 - `tools/m1dump [seed] [ticks]` — the M1 death-state probe: runs the stub world
   and at each starved death dumps hunger/health/carry/sleeping/action/job, the
   storehouse stock, the nearest berry bush with berries and its Manhattan

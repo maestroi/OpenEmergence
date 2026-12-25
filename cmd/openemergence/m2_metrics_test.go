@@ -10,11 +10,42 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+
+	"openemergence/internal/sim"
 	"strings"
 	"testing"
 )
 
 var feedLine = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*: [a-z_]+ \(.+\)$`)
+
+// oldWorldRules writes a rules file pinning the pre-T3a ask-driven world:
+// T3a made the rules-less default world live by rules/thriving.json (shifts
+// 1, storehouse_cap 300, catch_fish 2), and these goldens describe the old
+// ask-driven world (shifts 0, storehouse_cap 100, catch_fish 1) the rules
+// keep reachable unchanged.
+func oldWorldRules(t *testing.T) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "old-world.json")
+	if err := os.WriteFile(p, []byte(`{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// pinOldWorld pins a sim world to the pre-T3a ask-driven defaults (the world
+// the goal-3/4/5 goldens measured: shifts 0, storehouse_cap 100, catch_fish
+// 1); T3a made the rules-less world live by rules/thriving.json.
+func pinOldWorld(t *testing.T, w *sim.World) {
+	t.Helper()
+	for _, r := range []struct {
+		name string
+		val  int
+	}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}} {
+		if err := w.Rules().Set(r.name, r.val); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
 
 // captureRun runs the run command with stdout captured.
 func captureRun(t *testing.T, args ...string) (string, int) {
@@ -74,7 +105,7 @@ func stateLine(out string) string {
 
 func TestRunMetricsPerDayReport(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "m.json")
-	out, code := captureRun(t, "--seed", "1", "--ticks", "300", "--metrics", path)
+	out, code := captureRun(t, "--seed", "1", "--ticks", "300", "--rules", oldWorldRules(t), "--metrics", path)
 	if code != 0 {
 		t.Fatalf("run --metrics exited %d, want 0", code)
 	}

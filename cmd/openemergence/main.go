@@ -31,7 +31,7 @@ const llmTimeoutDefault = 10 * time.Second
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --safety-net on|off --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] [--safety-net on|off] | replay FILE | rules | compare --llm URL --model NAME [--seeds 1-5 --ticks 1440 --safety-net on|off]")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --safety-net on|off --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] [--safety-net on|off] | replay FILE | rules | compare --llm URL --model NAME [--seeds 1-5 --ticks 1440 --safety-net on|off] | sweep --vary FILE [--rules FILE] [--seeds 1-20 --ticks T --llm stub --jobs N --out FILE --safety-net on|off]")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -48,6 +48,8 @@ func main() {
 		os.Exit(rulesCmd(os.Stdout))
 	case "compare":
 		os.Exit(compareCmd(os.Stdout, os.Args[2:]))
+	case "sweep":
+		os.Exit(sweep(os.Stdout, os.Stderr, os.Args[2:]))
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", os.Args[1])
 		os.Exit(2)
@@ -164,7 +166,18 @@ func runTo(out io.Writer, args []string) int {
 	w.SetSafetyNet(*safetyNet == "on") // GOAL outcome 4: the net is a switch, on by default
 
 	fmt.Fprintf(out, "seed %d\n", w.Seed())
+	// goal-6 M2a (GOAL "How a person uses it"): the run says what comes first
+	// for the feed's villagers — collect their names as the feed prints.
+	feedOrder := []string{}
+	seenFeed := map[string]bool{}
+	noteFeed := func(name string) {
+		if name != "" && !seenFeed[name] {
+			seenFeed[name] = true
+			feedOrder = append(feedOrder, name)
+		}
+	}
 	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
+		noteFeed(ev.Villager)
 		// M1a (GOAL "Day plan"): a plan ask prints `Mira plans: <goal>`;
 		// GOAL.md L10: the feed marks where each decision came from.
 		if ev.Action == "plans" {
@@ -178,6 +191,15 @@ func runTo(out io.Writer, args []string) int {
 		}
 		fmt.Fprintf(out, "%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
 	})
+	// The focus line in GOAL's words for every villager the feed named.
+	for _, name := range feedOrder {
+		for j, v := range w.Villagers() {
+			if v.Name == name {
+				fmt.Fprintf(out, "focus: %s: %s\n", name, w.Focus(j).Full)
+				break
+			}
+		}
+	}
 	fmt.Fprintf(out, "survivors: %d\n", w.Survivors())
 	fmt.Fprintf(out, "state: %016x\n", w.StateHash())
 	if *savePath != "" {
@@ -188,7 +210,7 @@ func runTo(out io.Writer, args []string) int {
 	}
 	if *metricsPath != "" {
 		ac := w.AskCounts()
-		if err := writeMetrics(*metricsPath, w.DayStats(), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"], w.AdminTouched()); err != nil {
+		if err := writeMetrics(*metricsPath, w.DayStats(), gameDays(w.TickCount()), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"], w.AdminTouched()); err != nil {
 			fmt.Fprintf(os.Stderr, "metrics: %v\n", err)
 			return 1
 		}

@@ -1,5 +1,13 @@
 # State of M6 (goal 5: AI decides, net optional, complete)
 
+**2026-12-25 update (done-gate part 2):** `sh checks/G5M6.sh` is green again
+with its leg 2 re-recorded for the jobs engine — the net-off fixture run no
+longer demands a `starved` line (ruled out, [[Choice prompt]]: the model only
+picks a job, the body eats and sleeps by itself; measured 0 starved / 27
+alive); the leg now asserts the switch is accepted, the fixture's
+out-of-options idle reply is dropped and both floors hold (≥15). Legs 1/3/4
+unchanged. The goal-5-era "M6 [!] open" state below is history.
+
 M6a [x], M6b both rungs [x] (net landed, T2 floor), M6 [!] open. The miss is no longer the item's check — `sh checks/G5M6.sh` is green at HEAD — it is the recorded gate `python3 checks/test_g5fake.py` (FAILED errors=1); the guard wants both true at once (NOTES 274). Waiting: M7, CI, M8, release prep, M9. HINTS §M6 carries the diagnosis and dedup diff (saved patches gone). NOTES-archive's M6 hits are goal-1/3 ids — excluded.
 
 ## Target and today

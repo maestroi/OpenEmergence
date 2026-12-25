@@ -187,10 +187,10 @@ rockLoop:
 	if !decide(w, "fish") {
 		t.Fatal("the 6th fish tick was refused")
 	}
-	if v.CarryFish != 1 {
-		t.Fatalf("6 fish ticks gave %d fish, want 1 (GOAL: 6 ticks → 1 fish)", v.CarryFish)
+	if v.CarryFish != 2 {
+		t.Fatalf("6 fish ticks gave %d fish, want 2 (catch_fish 2, rules/thriving.json — T3a)", v.CarryFish)
 	}
-	// Within 5 tiles of a fishing hut: 4 ticks give 1 fish.
+	// Within 5 tiles of a fishing hut: 4 ticks give catch_fish fish.
 	w.buildings = append(w.buildings, Building{Kind: "fishing_hut", X: v.X, Y: v.Y, Done: true})
 	v.CarryFish = 0
 	for k := 0; k < 3; k++ {
@@ -204,11 +204,11 @@ rockLoop:
 	if !decide(w, "fish") {
 		t.Fatal("the 4th hut fish tick was refused")
 	}
-	if v.CarryFish != 1 {
-		t.Fatalf("4 hut fish ticks gave %d fish, want 1 (GOAL: 4 within 5 tiles of a fishing hut)", v.CarryFish)
+	if v.CarryFish != 2 {
+		t.Fatalf("4 hut fish ticks gave %d fish, want 2 (catch_fish 2, rules/thriving.json — T3a)", v.CarryFish)
 	}
 
-	// --- deposit/take: capacity 100 per storehouse; over-full refused ---
+	// --- deposit/take: capacity 300 per storehouse (rules/thriving.json, T3a); over-full refused ---
 	w = NewWorld(1)
 	bs := w.Buildings()
 	if len(bs) != 1 || bs[0].Kind != "storehouse" {
@@ -244,7 +244,7 @@ scan:
 		t.Fatal("deposit beside the storehouse was refused")
 	}
 	stock := w.VillageStock()
-	if stock.Food != 25 || stock.Wood != 13 || stock.Stone != 1 || stock.Fish != 2 {
+	if stock.Food != 25 || stock.Wood != 13 || stock.Stone != 1 || stock.Fish != 2 { // 20 starting_stock + the 5 deposited
 		t.Fatalf("stock after deposit %+v, want food 25 wood 13 stone 1 fish 2", stock)
 	}
 	if v.Carry+v.CarryWood+v.CarryStone+v.CarryFish != 0 {
@@ -254,14 +254,14 @@ scan:
 	if !decide(w, "take") {
 		t.Fatal("take beside the storehouse was refused")
 	}
-	if v.Carry != 10 || w.VillageStock().Food != 15 {
+	if v.Carry != 10 || w.VillageStock().Food != 15 { // 25 after the deposit (20 starting_stock + 5), take 10
 		t.Fatalf("take gave carry %d, stock food %d — want 10 and 15 (GOAL: take up to 10)", v.Carry, w.VillageStock().Food)
 	}
-	// Over-full deposit: one storehouse holds 100; fill the stock, refuse.
-	w.village.Food = 99 // stock 99+13+1+0 = 113 > capacity 100 already; even 1 carried must be refused
+	// Over-full deposit: one storehouse holds 300 (T3a); fill the stock, refuse.
+	w.village.Food = 299 // stock 299+10 wood+1 carried = 310 > capacity 300; even 1 carried must be refused
 	v.Carry, v.CarryWood, v.CarryStone, v.CarryFish = 1, 0, 0, 0
 	if decide(w, "deposit") {
-		t.Fatal("deposit accepted with the storehouse over its 100-item capacity")
+		t.Fatal("deposit accepted with the storehouse over its 300-item capacity")
 	}
 	if v.Carry != 1 {
 		t.Fatalf("the refused deposit took carry %d, want it kept", v.Carry)
@@ -269,7 +269,8 @@ scan:
 
 	// --- routine eating takes food from a storehouse next to the villager ---
 	w = NewWorld(1)
-	w.Tick() // the world-start tick asks everyone (spawn event) — warm it up
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
+	w.Tick()                   // the world-start tick asks everyone (spawn event) — warm it up
 	v = stand(w, by*MapSize+bx)
 	v.Carry, v.CarryWood, v.CarryStone, v.CarryFish = 0, 0, 0, 0
 	v.Hunger = 80

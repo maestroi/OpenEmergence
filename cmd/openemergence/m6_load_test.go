@@ -28,6 +28,7 @@ func (alwaysDecideBrain) Decide(v sim.VillagerView) (sim.Decision, error) {
 // keeps advancing.
 func TestM6LoadContinuesWithBrainWired(t *testing.T) {
 	w := sim.NewWorld(5)
+	pinOldWorld(t, w) // T3a: the ask golden measures the ask-driven world; the pin rides the save and the loaded world goes on under it
 	w.SetBrain(llm.NewStub(5))
 	for i := 0; i < 50; i++ {
 		w.Tick()

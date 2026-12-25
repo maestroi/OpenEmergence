@@ -83,6 +83,7 @@ func TestModelPanel(t *testing.T) {
 		tracker.setModel()
 		b := newAsyncBrain(c, tracker)
 		w := sim.NewWorld(1)
+		w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 		w.SetBrain(b)
 		n := len(w.Villagers()) // one backgrounded plan ask per villager
 

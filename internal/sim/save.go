@@ -65,6 +65,12 @@ type SavePlan struct {
 	Goal     string     `json:"goal,omitempty"`
 	Steps    []PlanStep `json:"steps,omitempty"`
 	Source   string     `json:"source,omitempty"`
+	// Sync marks a plan a synchronous Planner answered in-line (T4): the
+	// replay re-sets it through the Planner path where the live run set it —
+	// not through the arrival handler, whose extra ask fires for async plans.
+	// A document without the field carries no synchronous plans and keeps
+	// today's behaviour.
+	Sync bool `json:"sync,omitempty"`
 }
 
 // SaveGod is one recorded god action with its tick (GOAL.md L32). goal-5
@@ -202,9 +208,37 @@ type SaveDoc struct {
 	Decisions     []SaveDecision `json:"decisions"`
 	Plans         []SavePlan     `json:"plans,omitempty"`
 	God           []SaveGod      `json:"god"`
-	Rules         []SaveRule     `json:"rules,omitempty"` // goal-5 M2c: the changed rules (GOAL "Admin changes are part of the save")
-	Hashes        []uint64       `json:"hashes,omitempty"`
-	States        []uint64       `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
+	Rules         []SaveRule     `json:"rules,omitempty"`       // goal-5 M2c: the changed rules (GOAL "Admin changes are part of the save"); T3b: with RulesFormat 1 every rule and its value
+	RulesFormat   int            `json:"rulesFormat,omitempty"` // T3b: 1 = the document carries the world's full rule set; 0 (absent) = a pre-change document, whose rules the load keeps (save.go)
+	// T4: how the recorded run's brain answered — 1 = model-backed, 2 = a
+	// stub (non-model) world, 0 (absent) = a pre-T4 document, which keeps
+	// today's behaviour. The replay's model-first loop only consumes a
+	// recorded decision for a model-backed live run: a stub world's
+	// recorded decision belongs to the trigger that recorded it (Isla @224).
+	ModelRun int      `json:"modelRun,omitempty"`
+	Hashes   []uint64 `json:"hashes,omitempty"`
+	States   []uint64 `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
+}
+
+// preChangeRuleDefaults are the registry values a world ran with before the
+// jobs-system default change (T3a made the rules-less world live by
+// rules/thriving.json): shifts 0, storehouse_cap 100, catch_fish 1. A
+// pre-change save (no RulesFormat 1) carries no record of them — the old
+// build recorded only the rules it had changed — so the load and the replay
+// put them back and the world goes on under the rules it was saved with.
+var preChangeRuleDefaults = []struct {
+	name string
+	val  int
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}}
+
+// applyPreChangeDefaults gives a world the rules a pre-change save ran with.
+func applyPreChangeDefaults(w *World) error {
+	for _, r := range preChangeRuleDefaults {
+		if err := w.Rules().setPlain(r.name, r.val); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Snapshot freezes the world into the save document.
@@ -314,12 +348,22 @@ func (w *World) Snapshot() SaveDoc {
 		}
 	}
 	doc.God = append([]SaveGod(nil), w.godLog...)
-	// goal-5 M2c: the changed rules ride the save document (GOAL "Admin
-	// changes are part of the save and the replay").
+	// goal-5 M2c / T3b: the world's rules ride the save document — with
+	// RulesFormat 1 every rule and its value, so a world saved today goes on
+	// under exactly the rules it was saved with whatever the registry's
+	// defaults become (GOAL "Settings used in a run are part of the save").
+	doc.RulesFormat = 1
+	// T4: the document records how the live run's brain answered, so the
+	// replay knows whether its model-first loop may consume a recorded
+	// decision (a model-backed live run) or must leave it to the trigger
+	// that recorded it (a stub world).
+	if w.modelBacked() {
+		doc.ModelRun = 1
+	} else {
+		doc.ModelRun = 2
+	}
 	for _, r := range w.Rules().List() {
-		if r.Changed {
-			doc.Rules = append(doc.Rules, SaveRule{Name: r.Name, Value: r.Value})
-		}
+		doc.Rules = append(doc.Rules, SaveRule{Name: r.Name, Value: r.Value})
 	}
 	if w.decisionBase < len(w.hashes) {
 		doc.Hashes = append([]uint64(nil), w.hashes[w.decisionBase:]...)
@@ -393,10 +437,6 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	}
 	if doc.ResourceScale > 0 {
 		w.resScale = doc.ResourceScale
-	}
-	w.regrowEvery = int(BushRegrowEvery / w.resScale)
-	if w.regrowEvery < 1 {
-		w.regrowEvery = 1
 	}
 	w.bushCap = int(BushCapacity * w.resScale)
 	if w.bushCap < 1 {
@@ -480,18 +520,43 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	}
 	w.decisions = append([]SaveDecision(nil), doc.Decisions...)
 	w.decisionBase = doc.BaseTick // M7: a windowed save keeps its window
+	w.docModelRun = doc.ModelRun  // T4
 	w.planLog = append([]SavePlan(nil), doc.Plans...)
 	w.godLog = append([]SaveGod(nil), doc.God...)
 	// goal-5 M2c: the changed rules ride the save; an unknown name or an
 	// out-of-range value is an error, never a half-loaded world. A world whose
 	// document carries god actions or rule overrides is admin-touched (GOAL
 	// "Facts about the target").
+	// T3b: a document without RulesFormat 1 is a pre-change save — the old
+	// build recorded only the rules it had changed, so a world saved with the
+	// pre-change defaults (shifts 0, storehouse_cap 100, catch_fish 1) carries
+	// no record of them. The load keeps those rules and the world goes on
+	// under them; a document's own recorded rules still apply on top.
+	if doc.RulesFormat != 1 {
+		if err := applyPreChangeDefaults(w); err != nil {
+			return nil, err
+		}
+	}
 	for _, r := range doc.Rules {
 		if err := w.Rules().Set(r.Name, r.Value); err != nil {
 			return nil, err
 		}
 	}
-	w.adminTouched = len(doc.God) > 0 || len(doc.Rules) > 0
+	// A full-rule-set document records every rule, so its admin-touched mark
+	// comes from the rules that differ from the defaults, not from the list's
+	// length; a pre-change document keeps the old mark (changed rules it
+	// recorded, or god actions).
+	w.adminTouched = len(doc.God) > 0
+	if doc.RulesFormat == 1 {
+		for _, r := range w.Rules().List() {
+			if r.Changed {
+				w.adminTouched = true
+				break
+			}
+		}
+	} else if len(doc.Rules) > 0 {
+		w.adminTouched = true
+	}
 	w.hashes = append([]uint64(nil), doc.Hashes...)
 	w.states = append([]uint64(nil), doc.States...)
 	w.dayActions = map[string]int{}

@@ -80,6 +80,16 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 		return ReplayResult{OK: true, Hash: want}
 	}
 	p := NewWorldScaled(doc.Seed, doc.VillagerCount, doc.ResourceScale)
+	p.docModelRun = doc.ModelRun // T4: the model-first loop's rec leg
+	// T3b: a pre-change document (no RulesFormat 1) was saved under the
+	// pre-change defaults; the replayed world starts under them too, so it
+	// goes on under the rules the save was made with (M9: "loads and replays
+	// under the rules it was saved with").
+	if doc.RulesFormat != 1 {
+		if err := applyPreChangeDefaults(p); err != nil {
+			return ReplayResult{Err: err}
+		}
+	}
 	// goal-5 M2c: every god action recorded at a tick — rain and the admin
 	// actions alike, with their parameters — fires before the next tick, in
 	// recorded order (GOAL "Facts about the target": replaying a world with
@@ -96,9 +106,22 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 	// tick, so the replay re-runs the engine's plan-arrival handler (a valid
 	// plan is held and its steps run; an invalid one asks a decision, holding
 	// the ask slot the live run held) instead of letting the routine layer
-	// fill the gap (M6 replay parity under plan asks).
+	// fill the gap (M6 replay parity under plan asks). T4: a synchronous
+	// plan (Sync) does not ride the arrival handler — the replay re-sets it
+	// through the Planner path at the tick and trigger where the live run
+	// answered it, without the extra ask the handler fires for async plans.
 	plansByTick := map[int][]PlanArrival{}
+	syncByTick := map[int]map[string][]Plan{}
 	for _, p := range doc.Plans {
+		if p.Sync {
+			m := syncByTick[p.Tick]
+			if m == nil {
+				m = map[string][]Plan{}
+				syncByTick[p.Tick] = m
+			}
+			m[p.Villager] = append(m[p.Villager], Plan{Goal: p.Goal, Steps: p.Steps, Source: p.Source})
+			continue
+		}
 		plansByTick[p.Tick] = append(plansByTick[p.Tick], PlanArrival{
 			Name: p.Villager, OK: p.OK,
 			Plan: Plan{Goal: p.Goal, Steps: p.Steps, Source: p.Source},
@@ -111,7 +134,7 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 				applyGodAction(p, g)
 			}
 		}
-		p.SetBrain(&replayBrain{queue: byTick[t], plans: plansByTick[t]})
+		p.SetBrain(&replayBrain{queue: byTick[t], plans: plansByTick[t], sync: syncByTick[t]})
 		p.Tick()
 		// The save's per-tick hash covers the world state and the tick's
 		// recorded decisions (PLAN M6 item), so the replay mixes the same
@@ -167,10 +190,31 @@ func applyGodAction(w *World, g SaveGod) {
 // a tick after the ask that started them and are recorded at the arrival
 // tick, so an applied idle fallback would reset the action one tick early).
 type replayBrain struct {
-	queue  []SaveDecision
-	plans  []PlanArrival // the plans the save recorded for this tick (outcome 9)
-	byName map[string][]SaveDecision
-	next   map[string]int
+	queue    []SaveDecision
+	plans    []PlanArrival     // the plans the save recorded for this tick (outcome 9)
+	sync     map[string][]Plan // the synchronous plans the save recorded for this tick (T4)
+	byName   map[string][]SaveDecision
+	next     map[string]int
+	nextSync map[string]int
+}
+
+// Plan is the Planner leg of the replay (T4): a synchronous day plan the
+// save recorded for this villager at this tick is re-set where the live run
+// answered it — the engine's plan-ask path, so the trigger, the clearing and
+// the step flow all run exactly as they ran live. A villager with nothing
+// recorded falls through to the no-plan path, which drains the recorded
+// decisions (M6 parity).
+func (b *replayBrain) Plan(v VillagerView) (Plan, error) {
+	list := b.sync[v.Name]
+	i := b.nextSync[v.Name]
+	if i >= len(list) {
+		return Plan{}, errNoRecordedDecision
+	}
+	if b.nextSync == nil {
+		b.nextSync = map[string]int{}
+	}
+	b.nextSync[v.Name] = i + 1
+	return list[i], nil
 }
 
 // PlanArrivals hands the engine the plans the save recorded for this tick, so

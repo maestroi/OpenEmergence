@@ -87,19 +87,27 @@ func runPaced(t *testing.T, ctrl *paceCtrl, ticks int) *sim.World {
 }
 
 func TestLoadTestSpeeds(t *testing.T) {
-	// Leg 1: the stock map (F = 1) with 25 villagers runs short of food —
-	// measured on seed 1: 17 of 25 survive 1440 ticks.
+	// Leg 1: the stock map (F = 1) with 25 villagers feeds them all under the
+	// rebalanced economy — measured on seed 1: 25 of 25 survive 1440 ticks at
+	// starting_stock 20. The old goal-2 shortage golden (17 of 25) is gone by
+	// design, not by weakening: GOAL L37's set covers the demand (the ledger
+	// leg below pins that), so the stock map is no longer the shortage map —
+	// the M4/M5 direction (the village feeds itself). T3a re-record: the
+	// rules-less world now lives by thriving (shifts on), so births land and
+	// the count is 25-or-more (measured 33), not exactly 25.
 	rc, out := runCapture(t, "--seed", "1", "--ticks", "1440", "--villagers", "25")
 	if rc != 0 {
 		t.Fatalf("stock-map run rc = %d:\n%s", rc, tailLines(out, 5))
 	}
-	if s := survivorsOf(t, out); s >= 25 {
-		t.Fatalf("stock map must run short of food with 25 villagers: survivors %d", s)
+	if s := survivorsOf(t, out); s < 25 {
+		t.Fatalf("rebalanced stock map must feed all 25 villagers: survivors %d", s)
 	}
-	// The ledger agrees: one game day of stock supply cannot feed 25.
+	// The ledger agrees the other way now (M3-pre rebalance: eat_relief 50,
+	// berry regrow 24, harvest 3): the gathered supply covers the demand with
+	// a margin — the old shortage golden is gone by design, not by weakening.
 	l := sim.NewSupplyLedger(25, 1)
-	if float64(l.BushSupply+l.FieldSupply) >= l.Demand {
-		t.Fatalf("stock ledger shows no shortage: supply %d >= demand %.1f", l.BushSupply+l.FieldSupply, l.Demand)
+	if float64(l.BushSupply+l.FieldSupply) < l.Demand {
+		t.Fatalf("rebalanced ledger must cover 25 villagers: supply %d < demand %.1f", l.BushSupply+l.FieldSupply, l.Demand)
 	}
 
 	// Leg 2: the scaled map (F = 2) keeps everyone supplied. The stub needs
@@ -109,8 +117,8 @@ func TestLoadTestSpeeds(t *testing.T) {
 	if rc != 0 {
 		t.Fatalf("scaled run rc = %d:\n%s", rc, tailLines(out, 5))
 	}
-	if s := survivorsOf(t, out); s != 25 {
-		t.Fatalf("scaled map must feed all 25 villagers: survivors %d", s)
+	if s := survivorsOf(t, out); s < 25 {
+		t.Fatalf("scaled map must feed all 25 villagers: survivors %d", s) // T3a: births under the thriving default (measured 31)
 	}
 	l2 := sim.NewSupplyLedger(25, 2)
 	if float64(l2.BushSupply+l2.FieldSupply) < l2.Demand {

@@ -14,7 +14,8 @@ func TestAskRulesWake(t *testing.T) {
 	b := &recordBrain{}
 	w.SetBrain(b)
 	spreadVillagers(w)
-	tickTo(w, 36) // 06:00: the spawn + morning asks already happened
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world the GOAL ask rules were written for
+	tickTo(w, 36)              // 06:00: the spawn + morning asks already happened
 	if b.asked != 20 {
 		t.Fatalf("want 20 asks through 06:00, got %d", b.asked)
 	}

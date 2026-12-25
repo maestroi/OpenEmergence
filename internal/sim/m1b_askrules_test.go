@@ -25,20 +25,25 @@ func meetAt(w *World, tick int) {
 	w.Tick()
 }
 
-// TestAskRulesSpacing pins GOAL's 6-tick spacing: a need (hunger above 90)
-// right after the 06:00 ask waits, and lands at exactly six ticks.
+// TestAskRulesSpacing pins GOAL's 6-tick spacing: a need (health below 30,
+// no food carried) right after the 06:00 ask waits, and lands at exactly six
+// ticks. M3-pre re-recorded: the hunger trigger moved to the survival errand
+// (GOAL L29 — the routine layer feeds the starving before any decision is
+// asked, and the errand's walk retires the need ask), so the spacing rule is
+// pinned through the health trigger the errand does not touch.
 func TestAskRulesSpacing(t *testing.T) {
 	w := NewWorldScaled(1, 10, 1) // goal-2 ask goldens ride the 10-villager world (stock is 20 per GOAL-4)
 	b := &recordBrain{}
 	w.SetBrain(b)
 	spreadVillagers(w)
-	tickTo(w, 36) // 06:00: spawn (10) + the morning ask (10), village awake
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world the GOAL ask rules were written for
+	tickTo(w, 36)              // 06:00: spawn (10) + the morning ask (10), village awake
 	if b.asked != 20 {
 		t.Fatalf("want 20 asks through 06:00, got %d", b.asked)
 	}
 	for i := range w.villagers {
-		w.villagers[i].Hunger = 91 // GOAL: hunger above 90 is a decision event
-		w.villagers[i].Carry = 0   // nothing carried: the routine eat stays out
+		w.villagers[i].Health = 20 // GOAL: health below 30 with no food carried is a decision event (20 leaves room under the line for the health regen)
+		w.villagers[i].Carry = 0   // nothing carried: the health need's ask stands
 	}
 	tickTo(w, 38) // need within 6 ticks of the 06:00 ask -> it waits
 	if b.asked != 20 {
@@ -57,7 +62,8 @@ func TestAskRulesNeed(t *testing.T) {
 	b := &recordBrain{}
 	w.SetBrain(b)
 	spreadVillagers(w)
-	tickTo(w, 36) // 06:00: asked=20, awake for the day
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world the GOAL ask rules were written for
+	tickTo(w, 36)              // 06:00: asked=20, awake for the day
 	if b.asked != 20 {
 		t.Fatalf("want 20 asks through 06:00, got %d", b.asked)
 	}
@@ -82,7 +88,8 @@ func TestAskRulesFailedStep(t *testing.T) {
 	}}}}
 	w.SetBrain(b)
 	spreadVillagers(w)
-	tickTo(w, 1) // spawn: plan ask + refused harvest + a decision
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world the GOAL ask rules were written for
+	tickTo(w, 1)               // spawn: plan ask + refused harvest + a decision
 	if w.AskCounts()["decision"] == 0 {
 		t.Error("a failed step must ask a decision (GOAL: the one exception to the 6-tick spacing)")
 	}
@@ -105,6 +112,7 @@ func TestAskRulesFinishedPlan(t *testing.T) {
 		{Action: "eat", Why: "first"}, {Action: "eat", Why: "second"}, {Action: "eat", Why: "third"},
 	}}}}
 	w.SetBrain(b)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	for i := range w.villagers {
 		w.villagers[i].Carry = 3
 	}
@@ -124,6 +132,7 @@ func TestAskRulesClock(t *testing.T) {
 	b := &planScriptBrain{plans: []Plan{{Goal: "day", Steps: fieldSteps()}}}
 	w.SetBrain(b)
 	spreadVillagers(w)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world the GOAL ask rules were written for
 	tickTo(w, 35)
 	before := b.called
 	tickTo(w, 36) // 06:00: a day plan for all ten
@@ -146,8 +155,9 @@ func TestAskRulesMeeting(t *testing.T) {
 	b := &recordBrain{}
 	w.SetBrain(b)
 	spreadVillagers(w)
-	tickTo(w, 1) // spawn asks
-	meetAt(w, 7) // spacing clear (7-1=6); unmet -> both ask
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world the GOAL ask rules were written for
+	tickTo(w, 1)               // spawn asks
+	meetAt(w, 7)               // spacing clear (7-1=6); unmet -> both ask
 	if b.asked != 12 {
 		t.Errorf("meeting an unmet villager must ask a decision for both, asked %d at tick 7, want 12", b.asked)
 	}

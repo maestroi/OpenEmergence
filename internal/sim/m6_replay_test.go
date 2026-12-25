@@ -71,6 +71,7 @@ func TestM6ReplayReproducesRecordedRun(t *testing.T) {
 // ripens inside the rain; the replay must not drift a tick either way.
 func TestM6ReplayRainTicksAlign(t *testing.T) {
 	w := NewWorldScaled(3, 10, 1) // the replay-parity golden rides the 10-villager world: a sync scripted brain
+	w.SetRule("shifts", 0)        // T3a (recorded: the replay rebuilds the world from its defaults): the default world lives by thriving (shifts on); this test pins the ask-driven world
 	// chains asks differently from a replay drain under 9 simultaneous askers (the
 	// recorded sync-stub dead end, LESSONS); serve+model replay stays exact (m6_asyncreplay)
 	b := newScriptBrain()
@@ -94,8 +95,10 @@ func TestM6ReplayRainTicksAlign(t *testing.T) {
 		t.Fatal("test world never planted a field tile")
 	}
 	doc := w.Snapshot()
-	if len(doc.God) != 1 || doc.God[0].Tick != 0 || doc.God[0].Action != "rain" {
-		t.Fatalf("save must hold the god action with its tick, got %v", doc.God)
+	// T3a: the rule pin is recorded (the replay rebuilds the world from its
+	// defaults), so the save holds the set_rule god beside the rain one.
+	if len(doc.God) != 2 || doc.God[0].Tick != 0 || doc.God[0].Action != "set_rule" || doc.God[1].Tick != 0 || doc.God[1].Action != "rain" {
+		t.Fatalf("save must hold the god actions with their ticks, got %v", doc.God)
 	}
 	res := ReplaySave(doc)
 	if res.Err != nil {
@@ -113,6 +116,7 @@ func TestM6ReplayRainTicksAlign(t *testing.T) {
 // missing there).
 func TestM6ReplayTamperedDecisionTick(t *testing.T) {
 	w := NewWorld(7)
+	w.SetRule("shifts", 0) // T3a (recorded: the replay rebuilds the world from its defaults): the default world lives by thriving (shifts on); this test pins the ask-driven world
 	b := newScriptBrain()
 	for _, v := range w.Villagers() {
 		b.script(v.Name, Decision{Action: "move_to", Target: "30,30", Reason: "to the field"})

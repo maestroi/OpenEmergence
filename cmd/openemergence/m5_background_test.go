@@ -77,7 +77,7 @@ func drain(t *testing.T, w *sim.World, ticks int) {
 func TestParallelFlagsOnRun(t *testing.T) {
 	f := newM5Fake(t, 0, false)
 	metrics := filepath.Join(t.TempDir(), "m.json")
-	out, code := captureRun(t, "--seed", "1", "--ticks", "5",
+	out, code := captureRun(t, "--seed", "1", "--ticks", "5", "--rules", oldWorldRules(t),
 		"--llm", f.srv.URL+"/v1", "--model", "fake",
 		"--llm-parallel", "1", "--llm-timeout", "5s", "--metrics", metrics)
 	if code != 0 {
@@ -110,6 +110,7 @@ func TestParallelBackgroundedAsks(t *testing.T) {
 	c := llm.NewHTTP(f.srv.URL+"/v1", "fake")
 	c.Parallel = 2
 	w := sim.NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	b := newAsyncBrain(c, tracker)
 	w.SetBrain(b)
 
@@ -179,6 +180,7 @@ func TestParallel600TicksMostFromModel(t *testing.T) {
 	c := llm.NewHTTP(f.srv.URL+"/v1", "fake")
 	c.Parallel = 2
 	w := sim.NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	b := newAsyncBrain(c, tracker)
 	w.SetBrain(b)
 	for i := 0; i < 600; i++ {

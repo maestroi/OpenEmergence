@@ -56,6 +56,7 @@ func TestRoutineRules(t *testing.T) {
 	b := &recordBrain{}
 	w.SetBrain(b)
 	spreadVillagers(w)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world the GOAL ask rules were written for
 
 	// The spawn is 00:00 — night. The spawn ask owns tick 1 (GOAL L27: the
 	// model is asked at the events, anything else is routine) and answers

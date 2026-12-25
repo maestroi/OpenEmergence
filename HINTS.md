@@ -1,138 +1,115 @@
-# HINTS — investigation findings for the open increment(s)
+# HINTS
 
-## M6
+## M3b
 
-Increment: "M6 AI decides, net optional, complete: rework the M6 fixture/yardstick area as a
-whole — `checks/G5M6.sh` plus the safety-net wiring of `run`/`compare`/g5fake — so one green
-gate proves the whole behaviour … the G5M6.sh net-on leg uses that T2-floor discriminator
-instead of the false `die "the net-on run starved a villager"` line, every other leg stays,
-and `./verify.sh` passes with the rewritten gate (check: `sh checks/G5M6.sh`)"
+Lineage: M3b = village order below survival (`internal/sim/village_order.go`,
+save/replay plumbing, `g6m3b_test.go`), landed on the M3-pre baseline.
+Check = two sim tests + `TestM4FullMilestone` (cmd) green; verify.sh green.
 
-### Measured state of the tree first (this session, HEAD f0c22bc)
+### ROOT CAUSE 1 (the M4 binder) — rung-2 foraging contention — CONFIRMED
 
-- `sh checks/G5M6.sh` → **rc 0, all four legs PASS** (run by me): prompt words; net-off 20
-  starved vs net-on survivors 17 ≥ 15; stub 18 ≥ 15; compare on/off. The G5M6.sh rewrite the
-  item asks for already landed at 1b19d2c — the check itself is green on this tree.
-- What is RED: `python3 checks/test_g5fake.py` → `Ran 5 tests … FAILED (errors=1)`; the error
-  is `test_capture_holds_last_request_body`, `json.load` on the capture raises
-  `JSONDecodeError: Extra data: line 2 column 1`. That is the guard's "FAILED (errors=1)":
-  the loop ran the recorded gates, found this one broken by the increment's own commit, and
-  kept the item open (openloop.log 13:10:22 "the item broke 1 thing(s) that passed before
-  it; it stays open"). `python3 checks/test_g5fake_capture.py` is green.
-- Attempt 2 (13:10–13:23, 0 commits) built the reconciliation; its patch is saved at
-  `.git/openloop-attempt-20261223-132301.762384600.patch`. It died at verify: the recorded
-  tail is a `go test ./...` FAIL, and the session's last step was re-running
-  `TestSaveConfirmationVisible` in isolation — the documented chrome-profile TempDir-cleanup
-  flake class (LESSONS.md:13; NOTES 28/40/235/249). The patch itself is sound (below), and
-  the tree's Go side is green at HEAD (measured: `go test ./...` → all packages ok, cmd
-  256.8s — so verify passes once the Python fix lands).
+Patch 145832 applies clean on HEAD; item tests green; M4 RED `dead: [Mira]`
+(exhausted t7426: h=54 e=9 hp=0; stock 0 since day 43).
 
-### (1) Root cause, with file:line
+Bisect (each = TestM4FullMilestone on the patched tree):
+- order wiring off (engine.go:490 `else if false`): GREEN → the order kills
+  Mira, not the parity/stargate hunks. Attempt-3's recorded claim "order
+  disabled still fails M4 (Mira)" is WRONG on this patch — correct it.
+- rung-2 off (village_order.go:56 `if false &&`): GREEN → rung 2 (keep-fed
+  forage) is the killer; rungs 3-5 + keeper are inert for M4.
+- Mira trace: stock 62@d10 → 28@d20 → 0@d43 (baseline ~0@d69, all survive);
+  she dies after 30 stock-0 days walking to a 21-tile source. No births in
+  the 10-villager M4 world — the crash is foraging contention, not mouths.
 
-The append-all capture that landed at 1b19d2c — `checks/g5fake.py:51-54` (`do_POST` appends
-every request body, one JSON per line) — collides with the recorded scaffold gate
-`checks/test_g5fake.py:113-119`: `test_capture_holds_last_request_body` POSTs the **same**
-body twice (`chat()` at :76-78 sends the identical `{"model":"fake", …, "content":"probe"}`
-both times) and then `json.load`s the **whole** capture file (:117). With append-all the file
-is two identical JSON lines → `Extra data: line 2 column 1` → errors=1.
-
-Both readers are recorded ground truth and neither may change (guard: "Do not edit, skip or
-loosen any of these … a reference-suite file is outside ground truth, never a wrong golden"):
-
-- `checks/test_g5fake_capture.py:48-61` (CHECKS.md:323, landed with 1b19d2c) demands every
-  **distinct** body in order — `checks/G5M6.sh:39-50` greps the capture for eight prompt
-  words across a 200-tick run whose asks come from many villagers; a last-request-only
-  capture is provably flaky (the last ask can be an adjacent-bush villager whose prompt
-  omits `distance` by M6a's design — observed at 1b19d2c, NOTES 271).
-- Reverting append-all would undo 1b19d2c's fix and break its own gate ("do not undo another
-  item's fix to pass this one").
-
-The two readers reconcile **only** at the intersection: collapse a repeat of the immediately
-preceding body. Identical bodies carry identical words, so no prompt-word grep loses one; a
-capture of one repeated body stays a single JSON document for the `json.load` reader. That
-is attempt 2's fix, and it is the only shape that satisfies all three gates plus the item
-check (a JSON-array capture is dead on arrival: test_g5fake.py:118 indexes the doc as a
-dict, `captured["model"]` → TypeError on a list).
-
-Cause-removal experiment (run this session): real tree (append-all, no dedup) →
-test_g5fake.py errors=1 (measured); scratch clone `/tmp/opencode/m6-dedup` with the saved
-patch applied → test_g5fake.py **OK, all 5** (measured). Removing the dedup conflict removes
-the failure exactly — the cause is pinned, not just correlated.
-
-### (2) The exact edit
-
-Apply the saved patch, excluding its NOTES.md hunk (NOTES.md moved on; write the entry
-fresh): `git apply --exclude=NOTES.md
-.git/openloop-attempt-20261223-132301.762384600.patch` — verified `git apply --check` clean
-on HEAD. Substance (≤40 lines):
-
-```diff
---- a/checks/g5fake.py            (do_POST, :51-56; and main())
-+++ b/checks/g5fake.py
-         with self.server.state_lock:
-             if self.server.capture_path:
--                with open(self.server.capture_path, "a") as f:
--                    f.write(raw.decode("utf-8", "replace") + "\n")
-+                text = raw.decode("utf-8", "replace")
-+                if text != self.server.last_capture:
-+                    with open(self.server.capture_path, "a") as f:
-+                        f.write(text + "\n")
-+                    self.server.last_capture = text
-             decision = self.server.decisions[...]
- ...
-     srv.capture_path = args.capture
-+    srv.last_capture = None
+FIX (the wiki's recorded untested candidate, claim-aware source pick): wire
+the dead-code `sourceIdle(x,y)` (village_order.go:161) into all three
+forageErrand candidates — rung 2 forages only where no villager stands within
+1 tile (the stub economy is not already working the source):
 ```
+--- a/internal/sim/village_order.go   (forageErrand, 3 candidates)
+-	if x, y := w.nearestGatherTileFor(i); x >= 0 && w.nearVillage(x, y, 24) && w.gatherableFor(i, x, y) {
++	if x, y := w.nearestGatherTileFor(i); x >= 0 && w.nearVillage(x, y, 24) && w.gatherableFor(i, x, y) && w.sourceIdle(x, y) {
+-	if x, y, ok := w.nearestFieldTileMatching(v.X, v.Y, func(f FieldTile) bool { return f.Ripe() }); ok && w.nearVillage(x, y, 24) {
++	if x, y, ok := w.nearestFieldTileMatching(v.X, v.Y, func(f FieldTile) bool { return f.Ripe() }); ok && w.nearVillage(x, y, 24) && w.sourceIdle(x, y) {
+-	}); ok {
++	}); ok && w.sourceIdle(x, y) {    (the fish candidate)
+```
+Measured: M4 GREEN; both item tests PASS; full sim suite ok (54.8s);
+G6M3 column 10→6 (patch w/o sourceIdle: 10; baseline HEAD: 20).
 
-plus new file `checks/test_g5fake_dedup.py` (pins the contract: same/same → whole file is
-one JSON document; other/same → `["same","other","same"]` kept in order — only immediate
-exact repeats collapse), a CHECKS.md bullet
-("**g5fake capture collapses consecutive repeats**"), and one wiki line in
-[[Model client and fallback]]. Nothing else: G5M6.sh, run/compare wiring and the Go tree are
-untouched (the item's check is already green there).
+### ROOT CAUSE 2 (the M7 replay parity red) — CONFIRMED
 
-Scratch-copy verification (/tmp/opencode/m6-dedup, patch applied — ALL measured this session):
-- `python3 checks/test_g5fake.py` → `Ran 5 tests … OK` rc 0
-- `python3 checks/test_g5fake_capture.py` → `PASS: capture holds every request body, in order` rc 0
-- `python3 checks/test_g5fake_dedup.py` → `PASS: consecutive repeats collapse; every other body kept in order` rc 0
-- `sh checks/G5M6.sh` → rc 0, all four legs (`survivors 17 >= 15`, stub `18 >= 15`)
-- TDD red control (measured): `git stash` the patch's g5fake.py (back to append-all HEAD) →
-  `python3 checks/test_g5fake_dedup.py` → `FAIL: a capture of one repeated body must be a
-  single JSON document (json.load reader): Extra data: line 2 column 1 (char 19)
-  ('{"marker": "same"}\n{"marker": "same"}\n')` rc 1; restored → PASS rc 0.
+`TestM7RunLLMFlag` red on the patched tree: "replay of the model run exited 1:
+tick 37 differs". Mechanism: the order's gate reads `!w.modelBacked()` — the
+CURRENT brain. The replay brain (`replayBrain`, replay.go:169) has no
+ModelBacked method → modelBacked=false in replay → villageOrder FIRES during
+replay of a model run (live: HTTPClient.ModelBacked=true, order inert) →
+state diverges at the first routine action (tick 37). HTTPClient is NOT an
+AsyncBrain (no Arrivals()/Waiting), so doc.Arrivals=false — Arrivals is not a
+proxy for model-ness (a scratch proof using it stayed red).
 
-### (3) Verify commands and expected output (in commit order)
+FIX (tested, M7 green): record model-ness in the save.
+```
+--- a/internal/sim/save.go  (next to the Arrivals field, ~:205)
++	ModelBacked   bool           `json:"modelBacked,omitempty"` // the live run was model-backed: the replay's routine gates (the M3b order) must see the same model-ness
+--- a/internal/sim/save.go  (after the Arrivals set, ~:226)
++	doc.ModelBacked = w.modelBacked()
+--- a/internal/sim/replay.go:114
+-		p.SetBrain(&replayBrain{queue: byTick[t], plans: plansByTick[t], arrivals: doc.Arrivals})
++		p.SetBrain(&replayBrain{queue: byTick[t], plans: plansByTick[t], arrivals: doc.Arrivals, modelBacked: doc.ModelBacked})
+--- a/internal/sim/replay.go  (new method)
++func (b *replayBrain) ModelBacked() bool { return b.modelBacked }
+```
+This repairs every modelBacked reader in replay (the order gate, needAskPending's
+needLine, the safety-net gate). Stub saves omit the field (false) → stub replays
+unchanged. omitempty keeps the goal-5 save contract loadable.
 
-1. `python3 checks/test_g5fake.py` → `Ran 5 tests in ~0.6s` + `OK`, rc 0 (was errors=1).
-2. `python3 checks/test_g5fake_capture.py` → `PASS: capture holds every request body, in order`, rc 0.
-3. `python3 checks/test_g5fake_dedup.py` → `PASS: consecutive repeats collapse; every other body kept in order`, rc 0.
-4. `sh checks/G5M6.sh` → four `PASS:` lines + `G5M6.sh: PASS (all checks)`, rc 0 (the item
-   check; unchanged — if it fails here the dedup broke leg 1, which should be impossible:
-   the first occurrence of every body is always written, `last_capture` starts None).
-5. Commit, then `./verify.sh` → `verify: OK`. If `TestSaveConfirmationVisible` flakes
-   (chrome-profile TempDir cleanup, documented), re-run
-   `go test ./cmd/openemergence -run 'TestSaveConfirmationVisible$' -count=1` → ok, then
-   re-run verify; do not touch the test.
+### Goldens the increment must re-record (premise/shape changed, NOT bugs)
+All fail identically with and without sourceIdle (patch-specific):
+1. `TestDeathsListedInStateAndFeed` (g3m5_deaths_test.go:47): "no villager
+   died in 4320 brainless ticks — the premise (a death to list) is gone".
+   The order saves the 10-villager brainless world. Re-record to a scarcity
+   scenario that still kills (candidate: NewWorldScaled(1, 10, 0.5) — G6M8's
+   shrink shape; our build: unverified) keeping the listing assertions.
+2. `TestLoadKnobsSurvive` (t1_knobs_test.go:67): expects `survivors: 25\n`
+   exactly; the order opens the birth gate → 26 (25 spawn + 1 birth).
+   Re-record to the measured shape (or all-spawned-survive).
+3. `TestLoadTestSpeeds` leg 1 (t1_loadspeeds_test.go:101): `survivors != 25`
+   → 26 (birth). Same re-record; the ledger leg is independent.
+Also: delete the patch's scratch `cmd/openemergence/zz_m4probe_test.go`
+(unformatted — failed gofmt; not needed).
 
-### (4) Pitfalls and dead ends (from NOTES.md / wiki, all measured)
+### Theories listed and tested (task requirement)
+1. "Give window between the walls; rung 2 suppresses hunger-spike dynamics"
+   (inherited): RULED OUT as the M4 binder — order off → M4 green (the give
+   golden holds without the order); deaths, not gives, killed it.
+2. "Patch's other engine changes (stargate/walk-drop/parity) not neutral"
+   (attempt-3 record): RULED OUT for M4 — order-off green. The parity hunk
+   set IS implicated, but only via root cause 2 (replay gate), not live.
+3. "Rung-2 foraging contention strips the margin cases' food base" (State of
+   M3 zero-slack theory applied to rung 2): SUPPORTED — rung2 off → green;
+   sourceIdle → green.
+4. Keeper (walkEndsAtFood) sole cause: RULED OUT — keeper was on in both
+   green runs.
 
-- **Never re-tune for zero `starved`** on the net-on leg: the lead's ruling (PLAN.md:99-119)
-  — the only zero plateau (FARM_CAP 104–118 × PREV_D 6–8, 24/24) corrects a t1 hunger-20
-  well-fed choice and is verify-RED on TestPlanSurface/TestFastFakeShare/
-  TestSourceMarkFeedLines/TestM7PanelCarriesModelReason; the GOAL-faithful net floors at
-  1–2 starved over ~200 swept configs. The T2 floor ≥15 is the recorded discriminator and
-  the current G5M6.sh leg states it correctly (lines 69-79).
-- **Do not edit** `checks/test_g5fake.py` or `checks/test_g5fake_capture.py` (recorded
-  gates), **do not revert append-all** (undoes 1b19d2c; breaks CHECKS.md:323's gate), **do
-  not** bake a point-in-time red control into any recorded check (PLAN §Rulings 87-98).
-- **No sweep applies**: this increment has no free numbers left — every measured target
-  holds (net-on 17 ≥ 15, stub 18 ≥ 15, net-off 20 starved, compare prints the setting). The
-  net's knobs were swept at rung 2 (`tools/oe-g5m6b2-sweep.sh`, plateau 16-17); the remaining
-  failure is a capture-format contract collision, not a value. Do not invent one.
-- Attempt 2's failure was the verify flake, not the patch — confirmed: `go test ./...` on the
-  real tree at HEAD f0c22bc → all packages ok (cmd 256.8s, llm 23.3s, sim cached), i.e.
-  TestSaveConfirmationVisible passes in this full run; the attempt-2 tail FAIL was the
-  transient chrome-profile TempDir race (LESSONS:13). Keep the increment small (LESSONS:37).
-- Stale doc to fix in the same increment: `wiki/Fake model server.md:16` still says capture
-  "overwrites … last request body" — wrong since 1b19d2c; update it with the dedup landing.
-  ([[State of M6]] is the loop's page — never edit it.)
+### Numbers for the record (our build)
+- G6M3 column: baseline 20 (evidence G6M3.txt) → patch 10 → patch+sourceIdle 6.
+  Failing seeds with sourceIdle: 1,5,8,10 (starved_food 1,2,2,1); met_target 7;
+  births 88, pop 274 @4320 (the order opens the birth gate — GOAL outcome 4
+  direction). Column 0 is M3's yardstick, not M3b's check; the remaining 6 are
+  margin cases (food-in-store deaths — the page's delivery-failure causes).
+- Seed robustness, 10-villager 10000-tick shape (seeds 1-6, dead of 10):
+  baseline 0,0,5,0,0,0; patch+sourceIdle 0,0,5,2,4. Seed 3's 5 deaths are
+  pre-existing (baseline identical); seeds 5-6 (0→2, 0→4) are patch
+  regressions in a shape the check does not pin (M4 pins seed 1 only) —
+  the page's chaos holds off the pinned seed; the increment lands the check,
+  M3's column work continues.
+- verify.sh on the full fix (sourceIdle + modelBacked field, zz deleted):
+  expected green except the 3 re-record goldens (see /tmp/opencode/m3b-verify4.log).
+- gofmt: the save.go/replay.go edits need `gofmt -w` (field alignment) before
+  commit; scratch zz files to drop: zz_m4probe_test.go (patch's, unformatted),
+  zz_seedrob/zz_mirror2/zz_miraprobe (investigation scratch).
+
+VERDICT: fix known — (1) sourceIdle into forageErrand's 3 candidates;
+(2) save records modelBacked, replayBrain reports it; (3) re-record the 3
+premise-changed goldens + drop zz_m4probe_test.go in the same increment.

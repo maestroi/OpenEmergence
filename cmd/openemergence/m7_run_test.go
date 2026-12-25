@@ -51,7 +51,7 @@ func deadURL(t *testing.T) string {
 func TestM7RunLLMFlag(t *testing.T) {
 	srv := fakeModel(t, `{"action":"idle","target":"","say":"hello","reason":"model said so"}`)
 	save := filepath.Join(t.TempDir(), "m7-save.json")
-	out, code := captureRun(t, "--seed", "1", "--ticks", "60",
+	out, code := captureRun(t, "--seed", "1", "--ticks", "60", "--rules", oldWorldRules(t),
 		"--llm", srv.URL+"/v1", "--model", "fake-model", "--save", save)
 	if code != 0 {
 		t.Fatalf("run against the fake model exited %d: %s", code, out)
@@ -93,6 +93,7 @@ func TestM7RunDeadServerFallsBack(t *testing.T) {
 func TestM7PanelCarriesModelReason(t *testing.T) {
 	srv := fakeModel(t, `{"action":"idle","target":"","say":"hello","reason":"model said so"}`)
 	w := sim.NewWorld(1)
+	pinOldWorld(t, w) // T3a: the panel golden measures the ask-driven world (the rules-less world lives by thriving)
 	w.SetBrain(llm.NewHTTP(srv.URL+"/v1", "fake-model"))
 	stepRun(w, 5, -1, nil)
 	rec := httptest.NewRecorder()

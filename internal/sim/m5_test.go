@@ -53,6 +53,7 @@ func (b *fakeAsyncBrain) queue(name string, d Decision) {
 // the save records that tick").
 func TestAsyncArrivalAppliedAtArrivalTick(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	fake := &fakeAsyncBrain{waiting: map[string]bool{}}
 	w.SetBrain(fake)
 

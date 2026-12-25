@@ -43,3 +43,13 @@ with no model URL.
 - **our build: check** `sh checks/G3M2.sh` → PASS (all checks) on
   2026-12-20: stub serve + fake serve (model plan line, invalid-plan
   fallback) and `TestPlanSurface`.
+- **re-recorded 2026-12-25 (done-gate part 2)**: the yardstick's two serve
+  legs pin the pre-T3a ask-driven world via `--rules` (shifts 0 / cap 100 /
+  catch_fish 1 — the `oldWorldRules` pin). **verified** (our build: the
+  jobs-engine default world announces plans but never runs their steps —
+  `plan.current` stays -1 — and sends no 300/600 requests at all, only
+  max_tokens-80 choice replies; measured 2026-12-25). The plan-step surface
+  this gate measures lives in the pinned world; on the default world the M2
+  surface is the focus line + job (T3 item 3), gated by `sh checks/G6M2.sh`.
+  `TestPlanSurface` (parse contract) still rides the default world. PASS rc 0
+  with the pin.

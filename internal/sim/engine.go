@@ -111,7 +111,10 @@ func (w *World) Tick() []Event {
 			continue
 		}
 		if v.Hunger < 100 {
-			v.Hunger++
+			v.Hunger += w.Rule("hunger_per_tick") // M3-pre: the registry's hunger per tick
+			if v.Hunger > 100 {
+				v.Hunger = 100
+			}
 		}
 		if v.Sleeping {
 			if v.Energy < 100 {
@@ -139,6 +142,17 @@ func (w *World) Tick() []Event {
 		if v.Health <= 0 {
 			v.Health = 0
 			v.Dead = true
+			// M9 (T5's retained death-report leg, GOAL L9): the death line
+			// names what the villager was doing, how far it was from food
+			// and how much food was in store — captured before Action
+			// becomes "grave" and before the carry goes back (the carry was
+			// the villager's, not the village's store).
+			wasAction := v.Action
+			if wasAction == "" {
+				wasAction = "idle"
+			}
+			storeFood := w.village.Food + w.village.Fish
+			tilesFromFood := w.nearestFoodTiles(v.X, v.Y)
 			v.Action = "grave"
 			v.path = nil
 			// goal-5 M5a (GOAL outcome 6, compare's column): a starvation
@@ -165,7 +179,12 @@ func (w *World) Tick() []Event {
 				cause = "starved"
 			}
 			w.deaths = append(w.deaths, Death{Name: v.Name, Tick: w.tick, Cause: cause})
-			de := Event{Tick: w.tick, Villager: v.Name, Action: "died", Reason: cause}
+			// The feed/report line carries the cause plus the doing, the
+			// tiles from food and the store (GOAL L9; the form the retired
+			// G6M8 yardstick pinned); deaths[] keeps the bare cause for the
+			// panel's `Name died: cause` list.
+			de := Event{Tick: w.tick, Villager: v.Name, Action: "died",
+				Reason: fmt.Sprintf("%s: was %s %d tiles from food, %d food in store", cause, wasAction, tilesFromFood, storeFood)}
 			w.pushFeed(de)
 			events = append(events, de)
 			// M4a: a death it saw — every living villager next to the dead
@@ -181,7 +200,7 @@ func (w *World) Tick() []Event {
 			continue
 		}
 	}
-	if w.tick%w.regrowEvery == 0 {
+	if w.tick%w.BushRegrowEvery() == 0 { // M3-pre: the berry_regrow_ticks rule, scale-divided
 		cap := w.bushCap
 		if cap <= 0 {
 			cap = BushCapacity
@@ -248,12 +267,13 @@ func (w *World) Tick() []Event {
 			// arrival is not an ask event — GOAL "When the model is asked").
 			// On a plan-event tick the clock re-plans below, so the old plan
 			// is not continued into the new day. Only the plan flow runs a
-			// step at this arrival, live and replay alike (M6): a recorded
-			// decision without a plan is consumed where the live run applied
-			// it — the meeting/need asks below — so the two orders cannot
-			// swap (the seed-3 rain-replay golden caught the swap: two
-			// walkers planting one tile applied plant in a different order).
-			if !planEvent && (v.plan != nil || w.brainHasRecordedFor(v.Name)) {
+			// step at this arrival, live and replay alike (M6): with the
+			// day plan riding the save (T4), a replayed walker holds the
+			// plan the live run held, so the plan alone owns the arrival —
+			// a recorded decision without a plan belongs to the trigger
+			// that recorded it (a need ask after the routine errand), and
+			// consuming it here stole it from that trigger (Isla @224).
+			if !planEvent && v.plan != nil {
 				events = append(events, w.askMany(i, &asks, false)...)
 			}
 		}
@@ -365,11 +385,14 @@ func (w *World) Tick() []Event {
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		rec := w.brainHasRecordedFor(v.Name)
-		if !v.modelFirst && !rec {
+		// T4: the model-first loop consumes a recorded decision only for a
+		// model-backed live run (docModelRun != 2); a stub world's recorded
+		// decision belongs to the trigger that recorded it (Isla @224).
+		if !v.modelFirst && !(rec && w.docModelRun != 2) {
 			continue
 		}
-		if v.Dead || v.Sleeping || v.plan != nil || len(v.path) > 0 || asks[i] > 0 {
-			continue
+		if v.Dead || v.Sleeping || v.plan != nil || len(v.path) > 0 || asks[i] > 0 || w.foodErrandWork(i) {
+			continue // M3-pre: the errand's own work at a food source keeps the villager (foodErrandWork)
 		}
 		if ab, ok := w.brain.(AsyncBrain); ok && ab.Waiting(v.Name) {
 			continue
@@ -415,9 +438,11 @@ func (w *World) Tick() []Event {
 			// GOAL goal-4 "Fish": a fish eases hunger like a berry — the
 			// routine meal takes carried fish too (execute eats fish first).
 			events = append(events, w.routineAction(i, Decision{Action: "eat", Reason: "hunger above 70 with food carried"})...)
-		} else if v.Hunger > HungerRoutineAt && v.carryTotal() == 0 && w.nextToStorehouse(v.Y*MapSize+v.X) && (w.village.Food > 0 || w.village.Fish > 0) {
+		} else if v.Hunger > HungerRoutineAt && v.Carry == 0 && v.CarryFish == 0 && w.nextToStorehouse(v.Y*MapSize+v.X) && (w.village.Food > 0 || w.village.Fish > 0) {
 			// GOAL goal-4 "Storehouse": routine eating takes food from the
-			// storehouse when the villager is next to it and carries none.
+			// storehouse when the villager is next to it and carries no food.
+			// M3-pre: a material carrier eats from the store too (the meal
+			// goes to hunger, not to the hands) — GOAL L29 owns the hungry.
 			// M1 economy rework (GOAL "Fish"): a fish eases hunger like a
 			// berry, so the storehouse's fish is food too — the meal takes
 			// the food first and the fish once the food is gone, and a
@@ -440,15 +465,36 @@ func (w *World) Tick() []Event {
 			w.dayRoutines++
 			w.classCounts["routine"]++
 			events = append(events, ev)
+		} else if w.errandIdle(i) {
+			// M3a (GOAL "Stay alive"), M3-pre widened: hunger puts work down
+			// and sends the villager to whichever food source it can reach
+			// soonest — the routine layer's errand, for every hungry idle
+			// villager past the routine line (the old band stopped at the
+			// health line and at any day plan; GOAL L29 owns them all).
+			// It leaves at the routine line, early enough to arrive.
+			events = append(events, w.survivalErrand(i)...)
+		} else if w.walkerStarving(i) {
+			// M3-pre (GOAL L29): a starving walker re-decides — the pin that
+			// froze walkers is gone. The path and the day plan go down for
+			// the errand, and the survival order sends the villager to the
+			// soonest food instead of finishing the old walk.
+			v.path = nil
+			v.plan, v.planIdx = nil, -1
+			events = append(events, w.survivalErrand(i)...)
 		}
-		if v.Sleeping && !night && v.Energy >= EnergyWakeAt {
+		if v.Sleeping && (v.Hunger > HealthHungerAt || (!night && v.Energy >= EnergyWakeAt)) {
 			// A daytime nap ends when energy has recovered (GOAL "When
 			// the model is asked": "or when a villager wakes after 06:00:
-			// a day plan"). A night's sleep holds until 06:00.
+			// a day plan"). A night's sleep holds until 06:00 — except a
+			// starving villager, who wakes at night too and goes to eat
+			// (GOAL M3a: "a starving one wakes up, also at night").
 			v.Sleeping = false
 			v.Action = "idle"
+			if v.Hunger > HealthHungerAt && len(v.path) == 0 {
+				events = append(events, w.survivalErrand(i)...)
+			}
 		}
-		if !v.Sleeping && len(v.path) == 0 && (night || v.Energy < w.Rule("energy_routine_at")) {
+		if !v.Sleeping && len(v.path) == 0 && v.Hunger <= HealthHungerAt && (night || v.Energy < w.Rule("energy_routine_at")) {
 			events = append(events, w.routineAction(i, Decision{Action: "sleep", Reason: "night or energy below 15"})...)
 		}
 		// M1e (GOAL counts work in ticks): a villager mid-way through multi-tick
@@ -493,8 +539,8 @@ func (w *World) Tick() []Event {
 	}
 	for i := range w.villagers {
 		v := &w.villagers[i]
-		if v.Dead || v.Sleeping || asks[i] > 0 || len(v.path) > 0 {
-			continue
+		if v.Dead || v.Sleeping || asks[i] > 0 || len(v.path) > 0 || w.foodErrandWork(i) {
+			continue // M3-pre: a villager mid the errand's fish work is not asked (it resets the cycle)
 		}
 		if !w.askReady(i) {
 			continue
@@ -640,6 +686,15 @@ func (w *World) askMany(i int, asks *[]int, wantDecision bool) []Event {
 			if err == nil && validPlan(got) {
 				if got.Source == "" {
 					got.Source = "stub"
+				}
+				// T4 (GOAL Conventions "replay stays exact"): the synchronous
+				// day plan rides the save with its tick, so a full-history
+				// replay re-sets it where the live run set it instead of
+				// rebuilding villagers without the plans they lived with.
+				// A replay's own brain answers from the save and records
+				// nothing.
+				if !w.brainIsRecorded() {
+					w.planLog = append(w.planLog, SavePlan{Tick: w.tick, Villager: v.Name, OK: true, Goal: got.Goal, Steps: got.Steps, Source: got.Source, Sync: true})
 				}
 				v.plan, v.planIdx = &got, 0
 				v.modelFirst = false // a usable plan takes over the day again (M4b)
@@ -1044,7 +1099,7 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "idle" // not ripe, not on the field, or hands full
 			return false
 		}
-		add := w.Rule("harvest_food")
+		add := w.Rule("harvest_food") // M3-pre: the registry's crop yield
 		if v.carryTotal()+add > w.Rule("carry_cap") {
 			add = w.Rule("carry_cap") - v.carryTotal()
 		}
@@ -1118,7 +1173,7 @@ func (w *World) execute(i int, d Decision) bool {
 	case "deposit":
 		// GOAL goal-4 "Storehouse": carried items go into an adjacent
 		// storehouse; a deposit that does not fit the village capacity (the
-		// sum of its storehouses, 100 items each) is refused.
+		// sum of its storehouses, 300 items each — rules/thriving.json, T3a) is refused.
 		if !w.nextToStorehouse(v.Y*MapSize+v.X) || v.carryTotal() == 0 || v.carryTotal() > w.villageFree() {
 			v.Action = "idle"
 			return false

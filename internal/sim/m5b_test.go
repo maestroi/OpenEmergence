@@ -88,6 +88,7 @@ func TestSaveRoundTripRestoresWorld(t *testing.T) {
 // decision with its tick, so a replay never needs the model).
 func TestSaveDecisionsCarryTickAndVillager(t *testing.T) {
 	w := NewWorld(5)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(&m5bBrain{acts: []Decision{
 		{Action: "sleep", Reason: "night"},
 		{Action: "eat", Reason: "hungry"},

@@ -137,7 +137,16 @@ jq -e '.village.sites != null and (.village.sites | type == "array") and (.villa
 echo "PASS: $refus refusals in the feed, tick $T0 -> $T1, sites $(jq -c '[.village.sites[].kind]' /tmp/opencode/g4-m6-state.json)"
 exit 0
 SH
+# T3a re-record (2026-12-24): a rules-less world now lives by
+# rules/thriving.json (shifts on; shiftTick replaces the event asks, so the
+# fake model is never asked for plans). This yardstick measures the ask-driven
+# world the old defaults gave — the same world the cmd unit gate above pins
+# in-test — so the served leg pins the pre-T3a rules here (shifts 0,
+# storehouse_cap 100, catch_fish 1). Every assertion is unchanged.
+printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}' \
+	>/tmp/opencode/g4-m6-rules.json || die "could not write the rules pin"
 tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" \
+	--rules /tmp/opencode/g4-m6-rules.json \
 	--llm "http://localhost:$FAKE" --model fake -- /tmp/opencode/g4-m6-assert.sh >>"$R" 2>&1 \
 	|| die "bad proposals not refused, or the world broke (see report)"
 ok "bad proposals refused with reasons, world keeps running, <=2 open sites"

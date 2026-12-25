@@ -22,6 +22,7 @@ func (netIdleModel) ModelBacked() bool { return true }
 func TestG5M6b2NetSendsAStarvingVillagerToReachableFood(t *testing.T) {
 	w := NewWorld(1)
 	w.SetBrain(netIdleModel{})
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world the net corrects
 	pol := DefaultNetPolicy()
 	w.SafetyNet = &pol
 	w.villagers[1].Hunger = 95 // starving: above the health line (ID 1 is no farmer — the berry errand)
@@ -48,6 +49,7 @@ func TestG5M6b2NetSendsAStarvingVillagerToReachableFood(t *testing.T) {
 func TestG5M6b2NetLeavesAWellFedChoiceAlone(t *testing.T) {
 	w := NewWorld(1)
 	w.SetBrain(netIdleModel{})
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world the net corrects
 	pol := DefaultNetPolicy()
 	w.SafetyNet = &pol
 	w.villagers[0].Hunger = 20 // well fed: below every net line

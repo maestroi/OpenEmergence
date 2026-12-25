@@ -99,14 +99,20 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
   padding:0 10px; border-radius:10px; background:#162431; color:#fff6ce;
   font:bold 14px/24px sans-serif; max-width:min(280px,90%); overflow-wrap:anywhere;
 }
+/* The right column is main's (top bar + tabbed inspector): the goal-6 focus
+   line and the short list line render into #sel / #villager-list from app.js,
+   so the row grid keeps the branch's six columns (portrait, name, job, doing,
+   focus, bars) with main's click affordance. */
 #villager-list { padding-top:6px }
 .villager-row:first-child { border-top:0 }
-.villager-row { cursor:pointer; display:grid; grid-template-columns:16px minmax(0,1fr) 78px minmax(0,1fr) auto;
+.villager-row { cursor:pointer; display:grid; grid-template-columns:16px minmax(0,1fr) auto minmax(0,1.3fr) minmax(0,1fr) auto;
   align-items:center; gap:6px; padding:10px 0; border-top:1px solid var(--edge); font-size:13px }
 .villager-row img { width:16px; image-rendering:pixelated }
-.villager-row :is(strong,.doing,.job) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.villager-row :is(strong,.doing,.job,.focus) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .doing { color:var(--muted) }
 .job { color:var(--gold) }
+/* goal-6 M2b: the focus line — full in the panel, short in the list row. */
+.focus { display:block; color:var(--muted); font-size:12px; font-weight:400; margin-top:2px }
 .child-tag { color:var(--muted); font-size:9px } /* goal-4 M5: child rows */
 .tiny-bars { display:grid; gap:2px }
 .tiny-bars .bar { font-size:6px; line-height:1; letter-spacing:0 }
@@ -153,9 +159,20 @@ body:not(.admin-open) #admin { display:none }
   #time { gap:5px }
 }
 @media (max-width: 699px) {
-  header { height:104px; grid-template-columns:1fr auto; grid-template-rows:52px 52px }
-  #controls { grid-row:2; grid-column:1/-1; justify-self:center; flex-direction: row }
-  nav { grid-row:1; grid-column:2; gap:6px }
+  /* Header height is auto: the control row (Pause, speed, Rain, Save, zoom —
+     the menu's Rain/Save are moved in by app.js on phone) wraps to two 44px
+     rows, and the fixed #admin hangs below it via --header-h (2026-12-24
+     phone-controls fix). */
+  header { height:auto; grid-template-columns:min-content minmax(0,1fr); grid-template-rows:52px auto }
+  #controls { grid-row:2; grid-column:1/-1; justify-self:center; flex-direction: row;
+    flex-wrap:wrap; row-gap:4px; width:100%; justify-content:center; padding:4px 0 }
+  /* The time column is pinned to min-content so the nav column gets the
+     rest; nav fills its track and right-aligns its content (the buttons stay
+     fixed) so only #saved can shrink — one ellipsized line instead of the
+     wrapping tall column that escaped the header (2026-12-24 phone garble). */
+  nav { grid-row:1; grid-column:2; gap:6px; width:100%; justify-content:flex-end }
+  nav > :is(button,details) { flex:none }
+  #saved { min-width:0; max-width:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   #layout { flex-direction: column }
   #village-shell { display:contents }
   #panel { flex:0 0 min(41dvh,360px); max-height:50%; border-top:2px solid var(--edge) }
@@ -171,7 +188,7 @@ body:not(.admin-open) #admin { display:none }
   #village-panel [class*=icon-] .key { font-size:0 } /* the icon says it; still read aloud */
   button,select,summary { min-height: 44px; padding:0 8px }
   body:not(.admin-open) #admin { display:none }
-  body.admin-open #admin { position:fixed; top:104px; left:0; right:0; bottom:0; z-index:6; border-left:0 }
+  body.admin-open #admin { position:fixed; top:var(--header-h,104px); left:0; right:0; bottom:0; z-index:6; border-left:0 }
   #pause { width:88px }
   #camera { margin-left:2px; padding-left:8px }
   #zoomIn,#zoomOut,#close,summary,#inspect { width:44px }
@@ -211,7 +228,9 @@ body:not(.admin-open) #admin { display:none }
     </button>
     <!-- Save confirmation lives in the nav, not inside the collapsed menu:
          a closed <details> never renders, so #saved there stayed invisible
-         (innerText "") after every save. -->
+         (innerText "") after every save. On phone it stays one ellipsized
+         line inside the nav row (see the max-width:699px block) — a wrapping
+         span collapsed to a tall column that escaped the header. -->
     <span id="saved" role="status" aria-live="polite"></span>
     <button id="adminToggle" aria-label="Admin panel" aria-expanded="false" aria-controls="admin" title="Admin panel">Admin</button>
     <details id="more"><summary aria-label="More actions" title="More actions">•••</summary>
@@ -263,7 +282,7 @@ body:not(.admin-open) #admin { display:none }
         <button id="admin-villager-add">Add villager</button>
         <button id="admin-villager-feed">Feed selected</button>
         <button id="admin-villager-wake">Wake selected</button>
-        <button id="admin-rain">Rain</button>
+        <button id="admin-rain">Rain 1 day</button>
       </div>
       <div id="admin-world-new">
         <label>Seed <input id="admin-new-seed" type="number" value="1" aria-label="New world seed"></label>
@@ -293,7 +312,7 @@ body:not(.admin-open) #admin { display:none }
       <h3>Saves</h3>
       <div id="admin-saves-controls">
         <input id="admin-save-name" type="text" placeholder="save name" aria-label="Save name">
-        <button id="admin-save-do">Save</button>
+        <button id="admin-save-do">Save as</button>
         <button id="admin-saves-load">Load</button>
       </div>
       <ul id="admin-saves-list"></ul>
@@ -467,6 +486,10 @@ body:not(.admin-open) #admin { display:none }
   });
   refreshSaves();
   pollAdmin();
+  // TICKETS T3 item 6 follow-up (2026-12-24, outranks the merge item's
+  // 65e1f37 guard fix): the page starts with the admin panel CLOSED on the
+  // desktop and the phone, as on main — a person opens it with the Admin
+  // button (checks/G5M2b.sh clicks it first).
   // app.js dispatches oe-admin-login after a successful browser login.
   document.addEventListener('oe-admin-login', refreshSaves);
 })();

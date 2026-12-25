@@ -54,6 +54,7 @@ func TestPlanSteps(t *testing.T) {
 	// GOAL.md L27) starts where the walk ended — a planner never targets the
 	// tile it stands on.
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	b := &planScriptBrain{plans: []Plan{
 		{Goal: "test goal", Steps: fieldSteps()},
 		{Goal: "test goal", Steps: []PlanStep{
@@ -105,6 +106,7 @@ func TestPlanSteps(t *testing.T) {
 	// field is always refused (the spawn is off the field), so the first step
 	// of this plan is refused for sure.
 	w2 := NewWorld(1)
+	w2.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	b2 := &planScriptBrain{plans: []Plan{{Goal: "skip", Steps: []PlanStep{
 		{Action: "harvest", Why: "grab a crop"},
 		{Action: "move_to", Target: "30,30", Why: "to the field"},
@@ -131,6 +133,7 @@ func TestPlanSteps(t *testing.T) {
 	// recorded); at tick 40 (past the 06:00 re-plan) every villager has been
 	// re-planned.
 	w3 := NewWorld(1)
+	w3.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	b3 := &planScriptBrain{plans: []Plan{
 		{Goal: "first", Steps: []PlanStep{
 			{Action: "move_to", Target: "30,30"}, {Action: "move_to", Target: "31,30"}, {Action: "move_to", Target: "32,30"},
@@ -153,6 +156,7 @@ func TestPlanSteps(t *testing.T) {
 	// (d) an invalid plan (too few steps) triggers a decision instead, and a
 	// non-Planner brain's decisions count as the decision class.
 	w4 := NewWorld(1)
+	w4.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	b4 := &planScriptBrain{plans: []Plan{{Goal: "short", Steps: []PlanStep{{Action: "idle"}}}}}
 	w4.SetBrain(b4)
 	w4.Tick()

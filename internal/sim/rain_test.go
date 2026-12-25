@@ -75,6 +75,7 @@ func TestRainCropsRipen288Dry(t *testing.T) {
 
 func TestRainPlantHarvestOnField(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	if !plantOn(t, w, 0) {
 		t.Fatal("planting on a field tile must be possible")
 	}
@@ -93,8 +94,8 @@ func TestRainPlantHarvestOnField(t *testing.T) {
 	if !w.execute(0, Decision{Action: "harvest"}) {
 		t.Fatal("harvesting a ripe crop must be possible")
 	}
-	if w.villagers[0].Carry != carry+2 {
-		t.Fatalf("harvest must give 2 food, carry %d -> %d", carry, w.villagers[0].Carry)
+	if w.villagers[0].Carry != carry+3 { // harvest_food 3 (M3-pre rebalance)
+		t.Fatalf("harvest must give 3 food, carry %d -> %d", carry, w.villagers[0].Carry)
 	}
 	if w.field[0].Planted {
 		t.Fatal("a harvested tile must be bare again")

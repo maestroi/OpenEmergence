@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -123,12 +124,20 @@ func (c *paceCtrl) setAuto() {
 // panel shows it, e.g. `1 day = 4 min (auto)`).
 func (c *paceCtrl) paceOf() paceJSON {
 	c.mu.Lock()
-	d, auto := c.dayLen, c.auto
+	d, auto, speed := c.dayLen, c.auto, c.speed
 	c.mu.Unlock()
 	if d <= 0 {
 		d = defaultDayLen
 	}
-	secs := int(d.Seconds())
+	if speed <= 0 {
+		speed = 1
+	}
+	// The panel shows the CURRENT pace (README: the speed selector changes
+	// it — 16× at the 72 s default is 4.5 s per day), so report the day
+	// length divided by the speed multiplier, rounded to a tenth of a
+	// second (the auto tuner's +25% steps land on fractions like
+	// 98.876953125 s; 4.5 and whole seconds survive untouched).
+	secs := math.Round(d.Seconds()/float64(speed)*10) / 10
 	return paceJSON{Mode: map[bool]string{true: "auto", false: "fixed"}[auto], DaySeconds: secs, Text: formatPace(secs, auto)}
 }
 
@@ -191,6 +200,9 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		w := box.get()
 		st := stateOfPanel(w, tracker, panel)
 		st.Pace = paceOfCtrl(ctrl) // M6a (GOAL.md L6): the panel shows the pace
+		if ctrl != nil {           // goal-6 pause-sync fix: the page starts synced to the server's pause
+			st.Paused, _ = ctrl.current()
+		}
 		rw.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(rw).Encode(st)
 	})
@@ -599,6 +611,7 @@ type villagerJSON struct {
 	Memories  []memoryJSON   `json:"memories"`  // M4a: newest first, ≤20 (GOAL.md L9)
 	Relations []relationJSON `json:"relations"` // M4b: friends/rivals with scores (GOAL.md L9, PLAN contract)
 	Plan      planJSON       `json:"plan"`      // M2a: today's day plan with the current step (GOAL "Day plan")
+	Focus     focusJSON      `json:"focus"`     // goal-6 M2a: what comes first for the villager now, in GOAL's words (GOAL "How a person uses it")
 	Job       string         `json:"job"`       // goal-4 M1a: the villager's job ("none" until one is named, M2)
 	IsChild   bool           `json:"is_child"`  // goal-4 M1a: false until births land (M1d/M5)
 	Home      *int           `json:"home"`      // goal-4 M1a: null until houses land (M1c) — a building index or null
@@ -611,6 +624,14 @@ type planStepJSON struct {
 	Action string `json:"action"`
 	Target string `json:"target"`
 	Why    string `json:"why"`
+}
+
+// focusJSON is a villager's focus line (goal-6 M2a, GOAL "How a person uses
+// it"): the stub's current priority and its reason in GOAL's words — full
+// for the selected panel, short (the priority alone) for the villager list.
+type focusJSON struct {
+	Full  string `json:"full"`
+	Short string `json:"short"`
 }
 
 // planJSON is a villager's day plan (M2a, PLAN contract): the goal, the
@@ -680,6 +701,7 @@ type stateJSON struct {
 	Day       int            `json:"day"`
 	Time      string         `json:"time"`
 	Rain      bool           `json:"rain"`
+	Paused    bool           `json:"paused"` // goal-6 pause-sync fix: /api/state carries the server's pause so a fresh page starts synced
 	Tiles     []int          `json:"tiles"`
 	Bushes    []bushJSON     `json:"bushes"`
 	Field     []fieldJSON    `json:"field"`
@@ -750,7 +772,7 @@ type buildingJSON struct {
 // paceOfCtrl reports ctrl's pace, defaulting to the fixed 72s day.
 func paceOfCtrl(ctrl *paceCtrl) paceJSON {
 	if ctrl == nil {
-		return paceJSON{Mode: "fixed", DaySeconds: int(defaultDayLen.Seconds()), Text: formatPace(int(defaultDayLen.Seconds()), false)}
+		return paceJSON{Mode: "fixed", DaySeconds: defaultDayLen.Seconds(), Text: formatPace(defaultDayLen.Seconds(), false)}
 	}
 	return ctrl.paceOf()
 }
@@ -760,6 +782,14 @@ type deathJSON struct {
 	Name  string `json:"name"`
 	Tick  int    `json:"tick"`
 	Cause string `json:"cause"`
+}
+
+// focusOf is the villager's focus line for /api/state (goal-6 M2a, GOAL "How
+// a person uses it"): the engine's Focus — the full line for the selected
+// panel, the short (the priority alone) for the villager list.
+func focusOf(w *sim.World, i int) focusJSON {
+	f := w.Focus(i)
+	return focusJSON{Full: f.Full, Short: f.Short}
 }
 
 func stateOf(w *sim.World, tracker *askTracker) stateJSON {
@@ -855,6 +885,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Memories:  memoriesOf(w, i),
 			Relations: relationsOf(w, i),
 			Plan:      plan,
+			Focus:     focusOf(w, i),
 			Job:       v.Job,
 			IsChild:   v.IsChild, // goal-4 M1d: children are born (GOAL "Families and births")
 			Home:      homeOf(v.Home),

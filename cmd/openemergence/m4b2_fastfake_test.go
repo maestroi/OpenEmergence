@@ -50,6 +50,7 @@ func TestFastFakeShare(t *testing.T) {
 	tracker := newAskTracker()
 	tracker.setModel()
 	w := sim.NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(newAsyncBrain(c, tracker))
 
 	// 1x is 2 ticks/s (GOAL.md L23): run one full game day like the pace loop.

@@ -15,8 +15,9 @@ import "testing"
 // each other by the night's sleep.
 func TestHousematesMeetAtNight(t *testing.T) {
 	w := NewWorldScaled(1, 20, 1)
-	tickTo(w, 60)       // day
-	w.village.Food = 60 // above the subsistence line (2 food per villager): the evening meet is affordable
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
+	tickTo(w, 60)              // day
+	w.village.Food = 60        // above the subsistence line (2 food per villager): the evening meet is affordable
 	// A finished 2x2 house on grass six-to-nine tiles from the spawn cluster.
 	v0 := w.villagers[0]
 	hx, hy := -1, -1

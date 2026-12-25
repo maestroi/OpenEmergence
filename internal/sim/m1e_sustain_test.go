@@ -50,9 +50,10 @@ func treeEdge(w *World) int {
 // the six work ticks give one fish.
 func TestSustainedFishWork(t *testing.T) {
 	w := NewWorldScaled(1, 16, 1)
-	w.village.Food = 40 // above the subsistence line (2 food per villager, 16 villagers): work is sustainable
-	spreadVillagers(w)  // no meeting steals the work
-	tickTo(w, 36)       // day: the routine sleeps the night
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
+	w.village.Food = 40        // above the subsistence line (2 food per villager, 16 villagers): work is sustainable
+	spreadVillagers(w)         // no meeting steals the work
+	tickTo(w, 36)              // day: the routine sleeps the night
 	spot := waterEdge(w)
 	if spot < 0 {
 		t.Fatal("no grass tile next to water on seed 1")
@@ -66,8 +67,8 @@ func TestSustainedFishWork(t *testing.T) {
 		w.Tick()
 	}
 	got := w.Villagers()[0].CarryFish
-	if got != 1 {
-		t.Errorf("five quiet ticks after the first fish tick gave %d fish, want 1 (GOAL: 6 work ticks give 1 fish; work advances a tick at a time)", got)
+	if got != 2 {
+		t.Errorf("five quiet ticks after the first fish tick gave %d fish, want 2 (catch_fish 2, rules/thriving.json — T3a; 6 work ticks give one catch; work advances a tick at a time)", got)
 	}
 }
 
@@ -75,7 +76,8 @@ func TestSustainedFishWork(t *testing.T) {
 // ticks — 4 work ticks give 2 wood and the tree becomes a stump.
 func TestSustainedChopWork(t *testing.T) {
 	w := NewWorldScaled(1, 16, 1)
-	w.village.Food = 40 // above the subsistence line (2 food per villager, 16 villagers): work is sustainable
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
+	w.village.Food = 40        // above the subsistence line (2 food per villager, 16 villagers): work is sustainable
 	spreadVillagers(w)
 	tickTo(w, 36)
 	spot := treeEdge(w)

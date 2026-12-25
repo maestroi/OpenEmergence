@@ -10,8 +10,11 @@ import (
 	"slices"
 )
 
-// ShiftJobs are the jobs a villager can choose for the day.
-var ShiftJobs = []string{"farmer", "forager", "fisher", "woodcutter", "quarrier", "builder"}
+// ShiftJobs are the jobs a villager can choose for the day. The hauler is the
+// GOAL "Jobs" leg that carries goods between the storehouse, the sites and the
+// workers (goal-4 GOAL; README ships the name) — it answers the material
+// need a site leaves while the storehouse holds the materials.
+var ShiftJobs = []string{"farmer", "forager", "fisher", "woodcutter", "quarrier", "builder", "hauler"}
 
 // EveningChoices are what a villager can choose for the evening.
 var EveningChoices = []string{"company", "rest", "work on"}
@@ -44,6 +47,16 @@ type ChoiceView struct {
 	Children               int    // living and not grown up
 	Closest                string // the warmest person it could become a couple with
 	ClosestAt              int    // of BirthScoreMin
+	Carry                  int    // the food it carries
+	// NearestFood is the nearest food the villager knows of (a bush with
+	// berries, a ripe field crop, a storehouse holding food), with the
+	// walking distance to reach it; NearestFoodDist is -1 when nothing is
+	// known. GOAL.md "What comes first for an AI" keeps goal 5's promise
+	// that the model is told these.
+	NearestFood     string
+	NearestFoodX    int
+	NearestFoodY    int
+	NearestFoodDist int
 }
 
 // Chooser is a Brain that answers choices. ErrChoicePending says that the
@@ -555,6 +568,8 @@ func (w *World) work(i int) (act, note string) {
 		return w.cut(i, false, materialLoad), ""
 	case "builder":
 		return w.buildWork(i, room)
+	case "hauler":
+		return w.haulWork(i, room)
 	default: // forager, or waiting for an answer
 		if room > 0 {
 			if act := w.forage(i, 5, ""); act != "" || len(v.path) > 0 {
@@ -647,6 +662,53 @@ func (w *World) buildWork(i, room int) (act, note string) {
 	return w.cut(i, b.WoodNeed > 0, 6), ""
 }
 
+// haulWork carries materials from the storehouse to the open site (GOAL
+// "Jobs": the hauler carries goods between storehouse, sites and workers).
+// Without a site, or with nothing the site still needs, it deposits what it
+// carries at the storehouse and picks berries meanwhile.
+func (w *World) haulWork(i, room int) (act, note string) {
+	v := &w.villagers[i]
+	sites := w.openSites()
+	if len(sites) > 0 {
+		b := &w.buildings[sites[0]]
+		beside := func(t int) bool { return w.siteAdjacentTo(t) == sites[0] }
+		needs := room > 0 && (b.WoodNeed > 0 && w.village.Wood > 0 || b.StoneNeed > 0 && w.village.Stone > 0)
+		switch {
+		case v.CarryWood > 0 || v.CarryStone > 0:
+			if beside(v.Y*MapSize + v.X) {
+				if w.do(i, "deliver", "") {
+					return "deliver", ""
+				}
+			} else if x, y, ok := w.find(i, beside); ok {
+				w.walkTo(i, x, y, "")
+				return "", ""
+			}
+		case needs:
+			if !w.nextToStorehouse(v.Y*MapSize + v.X) {
+				if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+					w.walkTo(i, x, y, "")
+				}
+				return "", ""
+			}
+			wood := min(room, b.WoodNeed, w.village.Wood)
+			stone := min(room-wood, b.StoneNeed, w.village.Stone)
+			w.village.Wood, v.CarryWood = w.village.Wood-wood, v.CarryWood+wood
+			w.village.Stone, v.CarryStone = w.village.Stone-stone, v.CarryStone+stone
+			v.Action = "take"
+			return "take", ""
+		}
+	}
+	if v.carryTotal() > 0 {
+		return w.haul(i), ""
+	}
+	if room > 0 {
+		if act := w.forage(i, 5, ""); act != "" || len(v.path) > 0 {
+			return act, ""
+		}
+	}
+	return "", ""
+}
+
 // people counts the living, the adults among them and the adults without a bed.
 func (w *World) people() (all, adults, outside int) {
 	for i := range w.villagers {
@@ -673,7 +735,7 @@ func (w *World) lacks() string {
 	}
 	all, _, outside := w.people()
 	need := all * DayTicks / w.Rule("eat_relief") // food a day
-	supply := len(w.field)*w.Rule("harvest_food")*DayTicks/CropRipeTicks + len(w.bushes)*DayTicks/w.regrowEvery
+	supply := len(w.field)*w.Rule("harvest_food")*DayTicks/CropRipeTicks + len(w.bushes)*DayTicks/w.BushRegrowEvery()
 	stores := 0
 	for _, b := range w.buildings {
 		if b.Kind == "storehouse" {
@@ -711,6 +773,12 @@ func (w *World) choiceView(i int) ChoiceView {
 	}
 	c.Pop, c.Adults, c.Outside = w.people()
 	c.Reserve = w.foodReserve(c.Pop)
+	c.Carry = v.Carry
+	if what, fx, fy, d := w.nearestFoodSource(v.X, v.Y); d >= 0 {
+		c.NearestFood, c.NearestFoodX, c.NearestFoodY, c.NearestFoodDist = what, fx, fy, d
+	} else {
+		c.NearestFoodDist = -1
+	}
 	for j := range w.villagers {
 		if o := &w.villagers[j]; j != i && !o.Dead && !o.IsChild {
 			c.Jobs[o.shift.Do]++

@@ -61,6 +61,7 @@ func (b *invalidPlanLagBrain) PlanArrivals() []PlanArrival {
 // sides, so the night's sleep does not fire a tick early in the replay.
 func TestM6ReplayOfLaggedPlanAskRun(t *testing.T) {
 	w := NewWorld(1)
+	w.SetRule("shifts", 0) // T3a (recorded: the replay rebuilds the world from its defaults): the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(&invalidPlanLagBrain{waiting: map[string]bool{}})
 	for i := 0; i < 50; i++ {
 		w.Tick()
@@ -134,6 +135,7 @@ func (b *validPlanLagBrain) PlanArrivals() []PlanArrival {
 // match tick for tick.
 func TestM6ReplayOfValidLaggedPlanRun(t *testing.T) {
 	w := NewWorld(1)
+	w.SetRule("shifts", 0) // T3a (recorded: the replay rebuilds the world from its defaults): the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(&validPlanLagBrain{waiting: map[string]bool{}})
 	for i := 0; i < 60; i++ {
 		w.Tick()

@@ -35,6 +35,7 @@ type m4aMemState struct {
 // first; PLAN contract: memories[] newest first, ≤20).
 func TestMemoryInStateNewestFirst(t *testing.T) {
 	w := sim.NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(llm.NewStub(1))
 	for i := 0; i < 60; i++ {
 		w.Tick()

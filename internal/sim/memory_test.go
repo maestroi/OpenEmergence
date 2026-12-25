@@ -108,6 +108,7 @@ func TestMemoryCap20OldestDroppedFirst(t *testing.T) {
 // TestMemoryMeal: an applied eat is remembered (GOAL.md: "what it ate").
 func TestMemoryMeal(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(&memScript{ds: []Decision{{Action: "eat", Reason: "hungry"}}})
 	w.Tick()
 	m, ok := hasMemory(w.Memories(0), MemAte)
@@ -124,6 +125,7 @@ func TestMemoryMeal(t *testing.T) {
 // and what they said").
 func TestMemoryMeetingAndSpeech(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(memTalkBrain{})
 	moveOthersFar(w, 0, 1) // strangers spawned next to v0 would meet and talk too
 	v0, v1 := &w.villagers[0], &w.villagers[1]
@@ -202,6 +204,7 @@ func moveOthersFar(w *World, keep ...int) {
 // finds the adjacent bush empty records it.
 func TestMemoryEmptyBushWithTile(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	bi, x, y := loneBushTile(w)
 	if bi < 0 {
 		t.Fatal("no lone bush tile on the map")
@@ -224,6 +227,7 @@ func TestMemoryEmptyBushWithTile(t *testing.T) {
 // bush also records it (the stub's "found empty" errand ends in a look).
 func TestMemoryEmptyBushNotedOnArrival(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	bi, x, y := loneBushTile(w)
 	if bi < 0 {
 		t.Fatal("no lone bush tile on the map")
@@ -278,6 +282,7 @@ func TestMemoryFoodReceivedHook(t *testing.T) {
 // "someone taking the last berries of a bush it was walking to").
 func TestMemoryBerriesTakenFromWalkedBush(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	bi, x, y := loneBushTile(w)
 	if bi < 0 {
 		t.Fatal("no lone bush tile on the map")

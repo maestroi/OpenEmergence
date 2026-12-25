@@ -1,69 +1,18 @@
-# DIRECTION — goal 5, "a village you can play with"
+# DIRECTION — goal 6, "a village that grows"
 
-**Focus:** the goal is met and DONE is re-claimed at HEAD d8a31a9 — this run's proof:
-`./verify.sh` → `verify: OK` (fresh, cmd 377.9s ok); the loop's records stand for the
-rest (152 pass; the two tag-gated checks pass under a temporary local release tag; the
-20:33 gate's sole failure — the stale root `./openemergence` — refreshed and re-ran green
-20:52:21). Only the human merge/tag of v0.5.0 remains; if the DONE gate reds a check, fix
-that named check at HEAD — plan nothing else.
+**Focus:** none — the ladder is empty and DONE is recreated (2026-12-25, sixteenth review); the next acts are the loop's DONE gate (re-runs all 168 checks) and then the human merge + `v0.6.0` tag (human acts, standing ruling). Proof: this run `./verify.sh` → `verify: OK` (VERIFY_RC=0, 0 FAIL lines) and `replay saves/qa1.json` → `replay ok` on a fresh 0.6.0 build; loop-recorded 168 pass; the 09:17 gate's sole red (G6M11-menu) passed the loop's 09:21 re-run.
 
-**Parked:** no fix/speed/tool/re-verify items — PLAN.md holds no `- [ ]` and no `- [!]`
-item; donegate.sh runs no yardsticks (sixth read); the release-prep milestone is not
-weak-check-only (M8.sh's fresh-clone legs back it), so no strengthening increment.
+**Parked:** nothing left to park. Sessions: use `tools/oe-probe`, `openloop play` and `tools/oe-metrics` instead of hand curls/sleeps/jq (standing ruling).
 
-**Watch:** the loop's records lag the tree — the 20:33 "1 check fail" was a point-in-time
-stale-binary gate failure that healed the moment the gitignored root binary was refreshed;
-trust the log and the tree. No product-side red remains at HEAD.
+**Watch:** browser-gate greens can flake transiently — the G6M11-menu 13s real-click failure passed on immediate re-run (evidence PASS), and the G3M6 share sits at its floor (45-46 vs 45): re-run clean before attacking code. /tmp pruning no longer breaks yardsticks — every active browser check resolves playwright-core from /tmp/opencode/uitest or /tmp/opencode/node_modules (verified this run; the uitest symlink is absent and G6M11-menu still passed).
 
 **Rulings:**
 
-- **Release is proven locally, never by a human act.** GOAL's "release on tag v0.5.0" and the
-  image publish are human acts (a person merges/tags); a check that needed a pushed tag could never
-  pass. The devops pipeline item and M8 therefore prove: workflow files exist and parse, the
-  release workflow carries the GitHub Release + `ghcr.io` steps, a fresh-clone build prints the
-  manifest version, and CHANGELOG/README carry the 0.5.0 content. ACCEPTANCE M8's CHANGELOG leg is
-  proven by the release-prep item's mandated check (no two items share a check), so `G5M8.sh`
-  omits it; `G5M3.sh` carries the identity leg only, the refusal leg being M3b's check.
-- **No Docker daemon on this box** (`docker info` rc 1): M7 proves the container headlessly —
-  `docker stack config -c deploy/stack.yml` (works daemon-less, verified rc 0), `/healthz`,
-  autosave→resume continuity, and a non-root `USER` in the Dockerfile (built with
-  `CGO_ENABLED=0 go build` on a copy per LESSONS). No check claims a `docker run` it did not make.
-- **[ux] play is the check**: the owner/password/AI plays have no shell command; the tester's blind
-  session in the real browser is what passes or fails them.
-- **ACCEPTANCE.md's goal-4 leg quoted superseded numbers; corrected to T2** (2026-12-22, lead): the
-  line said "no starvation, ≥3 houses, pop ≥25 [known: goals/04 GOAL.md]", but TICKETS T2 (the
-  user's own urgent goal change, 2026-12-22) superseded outcome 1's numbers — village-survives =
-  run-completes + ≥15/20 alive + ≥1 house + deaths-with-cause, proven by `checks/G4M1.sh`. The line
-  now quotes T2; a goal-5 check that demanded the strict legs would chase numbers the user retired
-  and food balance is goal 6's non-goal.
-- **Ladder items are plain `- [ ]` lines** (2026-12-22, lead): the bootstrap wrote every item as a
-  numbered, backtick-wrapped line (`1. `- [ ] …``), which the loop's item parser does not see —
-  three lead runs reported "plan exhausted" with all 27 milestones still open and no session could
-  ever start the work. Converted to the canonical `- [ ]` format: same 27 items, same order, same
-  checks, nothing added, merged or dropped. New items must use the plain format.
-- **donegate.sh runs no yardsticks** (2026-12-23, lead run, confirmed six reads): the 42-line
-  script's header says "this script runs none itself"; its body is the M1–M8 existence/parse ladder
-  (`test -f` + `sh -n`) and the ci.yml token assertions only. The loop's "re-runs 8 (M1.sh…)" note
-  is a static-reference artifact; no speed item is planned from it, and the 8m CI-regression check
-  stands as is.
-- **The stale M8 FAIL is confirmed stale by direct re-run, no item filed** (2026-12-23, lead run
-  5): `sh checks/M8.sh` → rc 0 `M8.sh: PASS (all checks)` at HEAD 94d3249 (Dockerfile carries
-  `CMD ["serve"]`, `USER oe`, `ENV OPENEMERGENCE_ADDR=0.0.0.0`); the loop's 9h50m-old record
-  predates the fix — same shape as the run-4 ruling above, now with fresh evidence; the DONE gate
-  re-confirms.
-- **M8 FAIL stale a third time; never-run list is archived greens; no item filed** (2026-12-23,
-  lead run 6): `sh checks/M8.sh` rc 0 at e72b4b8 (fresh-clone build reproduces `--version =
-  0.5.0`), the 12h47m-old record and the 46+ never-run `plan …` entries predate the archiving;
-  the 45 earlier-goal checks wait for the DONE gate, which re-runs them.
-- **DONE created; plan exhausted with every item green** (2026-12-23, lead run 6): `./verify.sh`
-  → verify: OK; `sh checks/G4M1.sh` → PASS (17 survivors ≥ 15, 1 house, deaths-with-cause = GOAL
-  outcome 7 per T2); outcomes 1–6 backed by the loop-closed M6 gate (19:34), the green M9 [ux]
-  plays and recorded QA notes; every GOAL criterion met, tag/release proven locally per the
-  standing ruling, so DONE holds the evidence and the loop's remaining work is only the human
-  merge/tag of v0.5.0.
-- **DONE re-claimed after the sole gate failure healed** (2026-12-23, lead run 7): the 20:33 gate
-  red was the stale gitignored root `./openemergence` (prebuilt binary, not a source defect); the
-  regression item refreshed it and the loop re-ran the gate green at 20:52:21, and the fresh
-  `./verify.sh` at d8a31a9 → verify: OK. Every recorded check passes (152 + the two under a
-  temporary local tag, which count as passing per the release ruling), so DONE holds the
-  evidence and no plan change was made.
+- **Release, tag and merge are human acts** (standing, carried from PLAN §Rulings): the release is proven locally only (release.yml parses, tag-equals-VERSION guard, steps reproduced, build prints the manifest version); the `v0.6.0` tag is suggested in NOTES.md for a person to push.
+- **T3 retires the M3b lineage and the old-order economy work (2026-12-24 sixth review).** TICKETS T3 (urgent, 15:29) items 1/3: main's jobs system wins where the two differ in how villagers find food and choose work; old-order milestones/items are not needed. The loop's lineage-replacement instruction is set aside for this reason: the HINTS diagnosis (sourceIdle, modelBacked) fixes `village_order.go`, code the merge does not bring in (the module lived only in reverted patches) — M3b-r1 would plan work T3 retires. The M3b line is deleted; M3/M4/M5 cite the page causes as measurements of the replaced ask-driven engine (review §2) with the jobs-engine evidence (review §1 table; proposal status table). The GOAL-L37 clause of ruling 1 stands.
+- **T3 outcome semantics and default rules (2026-12-24 sixth review).** Outcomes 2-5 keep GOAL's numbers; outcome 6 keeps its population numbers and its births count only below the population limit (a full village has no births — the engine gates births at PopulationCap 60, village.go:513; no old age). Goal-4/5 promises describing the old way of choosing (state hashes, seed-1 survivor counts, ask timing) are replaced by this goal's outcomes (T3 item 5) — M9 retired those assertions in the same increment. A new world without a rules file lives by `rules/thriving.json` (shifts 1, storehouse_cap 300, eat_relief 50, harvest_food 3, catch_fish 2; knobs on main's rules.go); old saves keep their saved rules; the README says an older recording may need its release. (Outcome 6's steps were later dropped wholesale by T5 — this ruling's outcome-2-5 half and the default-rules half stand.)
+- **T5 shrinks goal 6; outcomes 2-4 ride one table (2026-12-24 ninth review).** TICKETS T5 (goal change, normal, 22:32): outcomes 5/6/7 drop — the M6/M7a/M7b/M7/M8/[ux]-scarcity items were deleted (ticket-directed, never a reachability ruling), G6M6/G6M7/G6M8 retired in CHECKS.md, ACCEPTANCE.md's M6-M8 lines rewritten as the drop. Survivors rode existing items per T5's own wording: the death-report content rode M9 as an ordinary test, the README measurement-scope sentence rode M10's G6M10.sh README leg. Outcomes 2/3/4 merged into ONE item (M3+M4+M5, check `sh checks/G6M5.sh`) per T5's "one run of that table proves all three" — G6M5.sh's single sweep run asserts all three column sets, G6M3.sh/G6M4.sh stayed as regression gates. GOAL.md is never edited; T5 wins where it contradicts it.
+- **The done-gate parts 1-3 failures were genuine and are fixed, not stale (2026-12-25 fourteenth review).** The 17 recorded DONE-gate failures (04:57-07:08: 9 outdated gate entries incl. M6a's prompt words; M4/G3M1/G3M2/G3M3/G3M4/G3M6/G5M6 old-world goldens; M4.sh/G3M8.sh legs) were real on their trees — the jobs-engine default world (T3a) moved the old ask-driven goldens — and were fixed by re-recording the check scripts onto the pre-T3a old-world pin (`--rules` shifts 0/cap 100/catch_fish 1), retiring outdated gate entries with measured-impossible `<new>` successors, and restoring M6a's goal-5 prompt words (source fix 14c5a6c); no product regression, no assertion weakened. The full part-3 gate passed LOOP_RC=0 on 23048a9 (07:50) and the loop re-ran it to a pass at 08:07, closing the last item. The seventh-review "stale records" ruling does not cover these; it is spent (its seven records predate fixes that landed, and its M4c-parked/tool halves ride now-closed items).
+- **Speed and tool items: none (2026-12-25 fifteenth review; re-verified sixteenth).** `checks/donegate.sh` and `checks/G6M10.sh` read again for the loop's "re-runs 7/4" premise: donegate.sh runs no yardstick (M1–M8 `test -f` + `sh -n` syntax ladder + ci.yml assertions only) and G6M10.sh only greps the version pins inside M7/G3M8/G4M8/G5M8 (`grep -q '0\.6\.0'`) — neither executes them; the premise is stale for the seventh time, nothing to de-duplicate. No tool item: the counted `require('.../playwright-core')` hand-runs are the one-line symlink diagnostic of wiki [[Playwright module path]] (recipe recorded; the fix session's own probes), a tool would save little, and no unchecked milestone stands above which one could ride.
+- **G6M11-menu gate red was transient; no item (2026-12-25 sixteenth review).** The 09:17 DONE gate's only failure (`sh checks/G6M11-menu.sh`, 13s, "the real-click drive failed") passed the loop's immediate re-run at 09:21 — `.git/openloop-evidence/G6M11-menu.txt` records "G6M11-menu.sh: PASS (the menu acts on real clicks)" — and the auto-closed item needed no session; the script needs no playwright-core itself (only the oe-mapshot real-click drive), so a 13s drive failure on a loaded box is a timing flake, not a defect: re-run clean before attacking (same discipline as the G3M6 floor flake).
+- **Browser machinery is prune-proof; DONE recreated (2026-12-25 sixteenth review).** Every active browser check resolves playwright-core from `/tmp/opencode/uitest/node_modules` or `/tmp/opencode/node_modules` (M2.sh, G3M4, G3M8.sh, G5M2b.sh, m8a_nameboxes_test.go — verified this run; the uitest symlink is currently absent and G6M11-menu still passed), so /tmp pruning no longer eats a DONE via a hardcoded path; the wiki [[Playwright module path]] symlink recipe now applies only to the archived hardcoded done-gate command. This run proved: `./verify.sh` → `verify: OK` VERIFY_RC=0, 0 FAIL lines; fresh build `--version` 0.6.0 + `replay saves/qa1.json` → `replay ok`; loop-recorded 168 pass (the 09:17 gate's sole red resolved 09:21). Outcomes 1/2/3/4/8 proven (G6M1, G6M5, G6M9, G6T4ReplayExact 45 worlds, G4M5, G6M10 + release prep); 5/6/7 dropped by T5 (standing ruling); `v0.6.0` suggested for a person to push. Tree clean at 88f3d53; no items filed; PLAN.md unchanged.

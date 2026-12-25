@@ -13,10 +13,10 @@ import (
 // with no job and sleep outside. The village rides the save document and the
 // state hash (GOAL "Conventions"), so replay stays exact.
 
-// The stock world's storehouse stock (GOAL.md "How a person uses it").
+// The stock world's storehouse stock (GOAL.md "How a person uses it"; M3-pre:
+// the food column is the registry's starting_stock, GOAL L37 "starting stock").
 const (
-	StorehouseFood = 20 // the stock storehouse starts holding 20 food
-	StorehouseWood = 10 // and 10 wood
+	StorehouseWood = 10 // the stock storehouse starts holding 10 wood
 )
 
 // Village is the village's shared storehouse stock (GOAL "Storehouse"): the
@@ -125,7 +125,7 @@ func (w *World) Buildings() []Building { return append([]Building(nil), w.buildi
 // its footprint clear of water, trees, bushes and the field itself. The
 // block closest to the field in row-major order wins; if the field's margin
 // holds none, the first clear block on the whole map does (row-major). The
-// building is a finished storehouse holding StorehouseFood food and
+// building is a finished storehouse holding StartingStock food and
 // StorehouseWood wood.
 func (w *World) placeStorehouse() {
 	x0, y0 := FieldX0, FieldY0
@@ -213,10 +213,10 @@ func (w *World) placeStorehouse() {
 }
 
 // addStorehouse records one finished storehouse and seeds the village stock
-// with the GOAL numbers (20 food + 10 wood).
+// with the GOAL numbers (the starting_stock rule's food + 10 wood).
 func (w *World) addStorehouse(x, y int) {
 	w.buildings = append(w.buildings, Building{Kind: "storehouse", X: x, Y: y, Done: true})
-	w.village.Food += StorehouseFood
+	w.village.Food += w.Rule("starting_stock")
 	w.village.Wood += StorehouseWood
 }
 

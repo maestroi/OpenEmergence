@@ -40,7 +40,7 @@ func captureRunDrain(t *testing.T, args ...string) (string, int) {
 
 func TestRunMetricsClassesAsks(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "g3-m1a.json")
-	out, code := captureRunDrain(t, "--seed", "1", "--ticks", "1440", "--metrics", path)
+	out, code := captureRunDrain(t, "--seed", "1", "--ticks", "1440", "--rules", oldWorldRules(t), "--metrics", path)
 	if code != 0 {
 		t.Fatalf("run --metrics exited %d, want 0", code)
 	}

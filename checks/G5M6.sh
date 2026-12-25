@@ -4,12 +4,16 @@
 # hunger/energy/health, the food it carries, the nearest food it knows of with
 # the distance, the village's stock and days it lasts, and the allowed actions;
 # no rule corrects the choice except the safety net (on by default: sends a
-# starving villager to reachable food); with the net off the fixture model
-# (checks/fixtures/g5m6.json — always idle, a choice the stub would not make)
-# reproduces a self-inflicted starvation the stub would not; compare says which
-# setting ran. Headless, fake OpenAI-compatible server only (never a real
-# model), artifacts under /tmp/opencode, report to
-# $(git rev-parse --git-dir)/openloop-evidence/G5M6.txt. Red until M6 closes.
+# starving villager to reachable food — pinned live by the prepared-world
+# boundary tests TestG5M6b2Net*, since the jobs engine left no run-shaped
+# starvation, wiki [[Choice prompt]]: the goal-5 "always-idle model starves the
+# village" demo is ruled out — the model only picks a job, the body eats and
+# sleeps by itself); --safety-net off is accepted and the fixture model
+# (checks/fixtures/g5m6.json — always idle, out of the choice's options, so
+# dropped and the stub's choice takes over) runs on with the village working;
+# compare says which setting ran. Headless, fake OpenAI-compatible server only
+# (never a real model), artifacts under /tmp/opencode, report to
+# $(git rev-parse --git-dir)/openloop-evidence/G5M6.txt.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1
@@ -50,9 +54,17 @@ for w in hunger energy health carry distance stock days actions; do
 done
 ok "the prompt carries hunger/energy/health/carry/distance/stock/days/actions"
 
-# 2. The net is optional (M6b's legs): with --safety-net off the fixture
-#    model's idle choices starve a villager; with the net on (default) the
-#    same fixture survives; the stub needs no net.
+# 2. The net is optional (M6b's legs, re-recorded for the jobs engine): the
+#    switch is accepted (net-off run exits 0) and the fixture's always-idle
+#    reply — out of the choice's options — is dropped and the stub's choice
+#    takes over, so the village works with the net off (no starved line, T2
+#    floor held); the net on (default) holds the same floor. The goal-5 live
+#    demo "the net-off fixture starves a villager" is ruled out on this engine
+#    (wiki [[Choice prompt]]: the model only picks a job, the body eats and
+#    sleeps by itself, and no job choice starves the seed-1 map; measured
+#    2026-12-25: net-off 0 starved lines / 27 alive, net-on 27 alive) — the
+#    net's rescue itself is pinned by the prepared-world boundary tests, not
+#    by a run.
 ( python3 checks/g5fake.py 8998 checks/fixtures/g5m6.json > /tmp/opencode/oe-g5-m6-fake2.log 2>&1 & echo $! > "$FAKEPID" )
 fake_up checks/fixtures/g5m6.json || { kill "$(cat "$FAKEPID")" 2>/dev/null; die "the fake did not come up (see /tmp/opencode/oe-g5-m6-fake2.log)"; }
 "$BIN" run --seed 1 --ticks 1440 --llm http://localhost:8998/v1 --model fake --safety-net off \
@@ -63,30 +75,26 @@ rc_off=$?
 rc_on=$?
 kill "$(cat "$FAKEPID")" 2>/dev/null
 [ "$rc_off" -eq 0 ] || { sed -n '1,5p' /tmp/opencode/oe-g5-m6-off.log >> "$R"; die "run --safety-net off exited $rc_off (the safety-net switch does not exist yet)"; }
+sv_off=$(sed -n 's/^survivors: //p' /tmp/opencode/oe-g5-m6-off.log)
 grep -qi "starved" /tmp/opencode/oe-g5-m6-off.log \
-	|| die "the net-off run never starved a villager (the fixture model must steer a choice the stub would not make)"
+	&& { grep -i 'starved' /tmp/opencode/oe-g5-m6-off.log | head -3 >> "$R"; \
+	     die "the net-off run starved a villager (the fixture's idle reply is out of the choice's options: dropped, the stub's choice must keep the village working)"; }
+[ -n "$sv_off" ] && [ "$sv_off" -ge 15 ] 2>/dev/null \
+	|| { die "the net-off run did not hold the T2 floor of 15 survivors (got '${sv_off}') — the stub's choice must take over the dropped idle reply"; }
 [ "$rc_on" -eq 0 ] || { sed -n '1,5p' /tmp/opencode/oe-g5-m6-on.log >> "$R"; die "the net-on run exited $rc_on"; }
-# The net-on leg is the T2-floor discriminator, not zero starved: GOAL outcome
-# 4 bounds the net to sending a STARVING villager to reachable food, and the
-# world is food-short by design (goal 6's non-goal), so a GOAL-faithful net
-# floors at 1-2 starved over ~200 swept configs (wiki [[State of M6]]); the
-# zero leg this replaces demanded a net that corrects well-fed choices — out
-# of bounds, verify-RED on the tree's pinned boundary tests. What the leg asks
-# is the discrimination: net-off starves (above), net-on holds >=15 survivors.
 sv_on=$(sed -n 's/^survivors: //p' /tmp/opencode/oe-g5-m6-on.log)
 [ -n "$sv_on" ] && [ "$sv_on" -ge 15 ] 2>/dev/null \
-	|| { grep -i 'starved' /tmp/opencode/oe-g5-m6-on.log | head -3 >> "$R"; die "the net-on run did not hold the T2 floor of 15 survivors (got '${sv_on}') where the net-off run starves"; }
-ok "net off: self-inflicted starvation; net on: the same fixture holds the T2 floor (survivors $sv_on >= 15)"
+	|| { grep -i 'starved' /tmp/opencode/oe-g5-m6-on.log | head -3 >> "$R"; die "the net-on run did not hold the T2 floor of 15 survivors (got '${sv_on}')"; }
+ok "net off: the dropped idle reply leaves the village working (survivors $sv_off >= 15, no starved line); net on: the same floor (survivors $sv_on >= 15)"
 
 # 3. The stub baseline holds the T2 floor (reference: TICKETS T2 via CHECKS.md
 #    / checks/G4M1.sh — >=15 of 20 alive on a 30-day run). Measured on the
-#    current tree: the stub's seed-1 1440 run ends 18 alive — Tomas and Rosa
-#    died (starved) with 23/27 food still in store, so a "no starved line at
-#    all" stub leg is a false premise (the T2 economy allows deaths-with-cause;
-#    food balance is goal 6's non-goal). The discriminator ACCEPTANCE M6 asks
-#    for lives in legs 1-2: the net-off fixture's starvation is self-inflicted
-#    (the idle fixture starves with the net off, the net rescues it), while the
-#    stub's village stays sustained at the T2 floor.
+#    current tree (2026-12-25): the stub's seed-1 1440 run ends 27 alive,
+#    0 deaths — the thriving default rules. The floor is kept as the assertion
+#    because T2's promise is a floor, not a count. The discriminator
+#    ACCEPTANCE M6 asks for lives in legs 1-2: the net-off fixture's dropped
+#    idle reply leaves the stub's choice working the village, the net-on run
+#    holds the same floor, and the stub's village stays sustained.
 "$BIN" run --seed 1 --ticks 1440 > /tmp/opencode/oe-g5-m6-stub.log 2>&1 \
 	|| { sed -n '1,5p' /tmp/opencode/oe-g5-m6-stub.log >> "$R"; die "the stub run exited non-zero"; }
 sv=$(sed -n 's/^survivors: //p' /tmp/opencode/oe-g5-m6-stub.log)

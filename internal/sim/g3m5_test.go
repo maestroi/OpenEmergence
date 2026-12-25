@@ -56,7 +56,8 @@ func TestCarelessGatherCompletesOnArrival(t *testing.T) {
 	// end in a wasted cycle while the village starves).
 	w := NewWorld(1)
 	w.SetBrain(silentBrain{})
-	w.Tick() // the spawn ask owns the first tick
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven gather mechanics
+	w.Tick()                   // the spawn ask owns the first tick
 	i, best := -1, 1<<30
 	for j := range w.villagers {
 		if w.adjacentBush(j) >= 0 {

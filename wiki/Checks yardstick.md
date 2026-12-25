@@ -39,6 +39,20 @@
   for page behaviour; httptest/python fake OpenAI servers for model checks —
   never a real model, no human action. The old "no browser exists on this
   machine" claim is **ruled out** (PLAN Contracts pin both, 2026-12-19).
+- **verified (2026-12-24, fixed the same day):** `checks/M2.sh` hardcoded
+  `/tmp/opencode/uitest/node_modules/playwright-core` with no offline
+  fallback (unlike G3M4/G3M6/G5M2b, which restore from the local npm cache),
+  so a /tmp prune killed the yardstick (`FAIL: playwright machinery
+  missing`) while the chromium cache survived. The standing fix item landed:
+  M2.sh now resolves playwright-core from `/tmp/opencode/uitest/node_modules`
+  or `/tmp/opencode/node_modules`, and when both are gone restores it with
+  `npm install --prefix /tmp/opencode/uitest --offline --no-audit --no-fund
+  playwright-core` (tarball in `~/.npm/_cacache`, no network) before the
+  guard. Item check `rm -rf /tmp/opencode/uitest/node_modules && sh checks/M2.sh`
+  → `M2.sh: PASS (all checks)` rc 0; negative control (a copy with both
+  candidate roots missing and npm off PATH) → `FAIL: playwright machinery
+  missing … offline npm restore … failed` rc 1 — the guard still dies when
+  the offline restore cannot run, so the check stays falsifiable.
 - ci.yml (layout changed 2026-12-19 by the done-gate regression; the older
   "yardstick step per closed milestone" layout is **ruled out** — superseded)
   runs `./verify.sh` plus direct `go test ./internal/sim -run Terrain`
@@ -178,6 +192,19 @@
   a positive duration" — PLAN's M7a rung check uses `--day 6` and will fail
   at serve start; G5M7 uses `--day 4s`, verified: autosave-1-00000037.json →
   resume tick 41 ≥ 37).
+- Goal-6 yardsticks (2026-12-23, PLAN `[checks]` item): `checks/G6M1.sh`…
+  `G6M10.sh`, one per goal-6 ACCEPTANCE milestone, stub-only and headless,
+  reports to `.git/openloop-evidence/G6M<m>.txt`; G6M7 takes a leg argument
+  (`day90`/`day180`/default all), G6M9 runs `./verify.sh` + the goal-5 save
+  load, G6M10 asserts VERSION 0.6.0 with its pins re-recorded, ci.yml's
+  goal-6 gates, the local build printing it and the README's coverage.
+  **verified** (our build, 2026-12-23): all ten `sh -n` clean; G6M1-G6M8 and
+  G6M10 red on the pre-goal-6 tree for the missing features (sweep rc 2, no
+  focus line, old death lines, VERSION 0.5.0 — FAIL lines in CHECKS.md and
+  NOTES.md); G6M9 green by design (goal-5 outcomes already hold). The sweep
+  contract the yardsticks pin (startup line + per-seed lines on stderr, CSV
+  header, per-setting target defaulting to GOAL outcome 4) is recorded in
+  CHECKS.md's goal-6 section — the M1 implementer builds to it.
 - Related: [[Walking skeleton]], [[Serve probe]], [[Village world]] (the
   goal-4 M1a alignment: yardsticks that measured at 10 villagers now pass
   `--villagers 10` explicitly, ruling in NOTES.md 2026-12-21).

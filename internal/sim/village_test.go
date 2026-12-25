@@ -37,6 +37,7 @@ func TestJobsByNeed(t *testing.T) {
 	// even when the named action itself is refused (naming is the decision's
 	// content; an idle action applies as false).
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.SetBrain(&needJobBrain{})
 	w.applyDecision(0, Decision{Action: "idle", Job: "fisher", Source: "stub"}, "decision")
 	if got := w.villagers[0].Job; got != "fisher" {
@@ -89,10 +90,12 @@ func TestJobsByNeed(t *testing.T) {
 	// scripted brain names fisher/farmer) ends with more fishers+farmers than
 	// a plentiful one (it names builders).
 	scarce := NewWorld(1)
-	scarce.village.Food = 0 // under 2 food per villager
+	scarce.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
+	scarce.village.Food = 0         // under 2 food per villager
 	scarce.SetBrain(&needJobBrain{})
 	plentiful := NewWorld(1)
-	plentiful.village.Food = 100 // over 5 per villager (cap 100/storehouse)
+	plentiful.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
+	plentiful.village.Food = 100       // over 5 per villager (cap 100/storehouse)
 	plentiful.SetBrain(&needJobBrain{})
 	for i := 0; i < 3; i++ {
 		scarce.Tick()
@@ -124,11 +127,12 @@ func TestJobsByNeed(t *testing.T) {
 // stock, buildings and jobs, and a tampered stock differs in the hash.
 func TestVillageWorld(t *testing.T) {
 	w := NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	if n := len(w.Villagers()); n != 20 {
 		t.Fatalf("stock world: %d villagers, want 20 (GOAL-4 default)", n)
 	}
 	stock := w.VillageStock()
-	if stock.Food != 20 || stock.Wood != 10 || stock.Stone != 0 || stock.Fish != 0 {
+	if stock.Food != 20 || stock.Wood != 10 || stock.Stone != 0 || stock.Fish != 0 { // starting_stock 20 (the GOAL-4 stock world, M1a golden)
 		t.Errorf("storehouse stock %+v, want food 20 wood 10 stone 0 fish 0", stock)
 	}
 	bs := w.Buildings()

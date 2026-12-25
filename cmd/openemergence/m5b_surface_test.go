@@ -84,7 +84,7 @@ func TestSourceMarkFeedLines(t *testing.T) {
 		_, _ = rw.Write([]byte(`{"choices":[{"message":{"content":"{\"action\":\"idle\",\"target\":\"\",\"say\":\"\",\"reason\":\"model said so\"}"}}]}`))
 	}))
 	t.Cleanup(msrv.Close)
-	out, code = captureRun(t, "--seed", "1", "--ticks", "40", "--llm", msrv.URL+"/v1", "--model", "fake")
+	out, code = captureRun(t, "--seed", "1", "--ticks", "40", "--rules", oldWorldRules(t), "--llm", msrv.URL+"/v1", "--model", "fake")
 	if code != 0 {
 		t.Fatalf("run --llm exited %d: %s", code, out)
 	}
@@ -106,6 +106,7 @@ func TestSourceMarkFeedLines(t *testing.T) {
 	}))
 	t.Cleanup(tsrv.Close)
 	wf := sim.NewWorld(1)
+	pinOldWorld(t, wf) // T3a: the timeout goldens measure the ask-driven world (the rules-less world lives by thriving)
 	wf.SetBrain(&llm.HTTPClient{BaseURL: tsrv.URL + "/v1", Model: "fake", Timeout: 30 * time.Millisecond})
 	evs := 0
 	stepRun(wf, 1, -1, func(ev sim.Event) {
@@ -144,6 +145,7 @@ func TestThinkingPanelWhileWaiting(t *testing.T) {
 	tracker := newAskTracker()
 	release := make(chan struct{})
 	w := sim.NewWorld(1)
+	w.Rules().Set("shifts", 0)                         // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	entered := make(chan string, len(w.Villagers())+1) // every spawn ask announces, one send each
 	w.SetBrain(trackedBrain(blockingBrain{entered: entered, release: release}, tracker))
 	done := make(chan struct{})

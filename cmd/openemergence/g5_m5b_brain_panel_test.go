@@ -31,6 +31,7 @@ func TestG5M5bBrainPanelSwitchesVillageAndVillager(t *testing.T) {
 	t.Cleanup(msrv.Close)
 
 	w := sim.NewWorld(1)
+	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	tracker := newAskTracker()
 	tracker.setModel()
 	c := llm.NewHTTP(msrv.URL+"/v1", "fake")

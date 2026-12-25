@@ -69,7 +69,7 @@ func farAway(t *testing.T, w *World, i, d int) {
 
 func TestShiftRules(t *testing.T) {
 	w := NewWorld(1)
-	for name, want := range map[string]int{"shifts": 0, "evening_at": 102, "material_share": 40, "harvest_food": 2, "child_days": 12, "birth_gap_days": 10, "birth_reserve": 20} {
+	for name, want := range map[string]int{"shifts": 1, "evening_at": 102, "material_share": 40, "harvest_food": 3, "child_days": 12, "birth_gap_days": 10, "birth_reserve": 20} { // T3a: shifts 1 — the default world lives by rules/thriving.json
 		if got, ok := w.Rules().Get(name); !ok || got != want {
 			t.Errorf("rule %s = %d (known %v), want %d", name, got, ok, want)
 		}
@@ -82,8 +82,8 @@ func TestMealUntilFull(t *testing.T) {
 	v := &w.villagers[0]
 	v.Hunger, v.CarryWood = 99, 10
 	w.Tick()
-	if v.Hunger != 0 || w.village.Food != StorehouseFood-2 {
-		t.Errorf("from the store: hunger %d, store %d; want 0 and %d", v.Hunger, w.village.Food, StorehouseFood-2)
+	if v.Hunger != 0 || w.village.Food != StartingStock-2 {
+		t.Errorf("from the store: hunger %d, store %d; want 0 and %d", v.Hunger, w.village.Food, StartingStock-2)
 	}
 	w = shiftWorld(t, 1, 50, always("farmer"))
 	farAway(t, w, 0, 10)
@@ -166,7 +166,7 @@ func TestChildFetchesFood(t *testing.T) {
 	for i := 0; i < 40 && v.Hunger > 50; i++ {
 		w.Tick()
 	}
-	if v.Hunger > 50 || w.village.Food == StorehouseFood {
+	if v.Hunger > 50 || w.village.Food == StartingStock {
 		t.Errorf("the child has hunger %d, the store %d food", v.Hunger, w.village.Food)
 	}
 }
@@ -241,8 +241,8 @@ func TestShiftFarmer(t *testing.T) {
 	if done < 12 || bare > 1 {
 		t.Errorf("%d tiles replanted, %d left bare; want at least 12 and at most the one in hand", done, bare)
 	}
-	if w.village.Food < StorehouseFood+30 {
-		t.Errorf("%d food in store, want at least %d", w.village.Food, StorehouseFood+30)
+	if w.village.Food < StartingStock+30 {
+		t.Errorf("%d food in store, want at least %d", w.village.Food, StartingStock+30)
 	}
 	if asked != 2 {
 		t.Errorf("asked %d times, want morning and evening", asked)
