@@ -1,7 +1,10 @@
 // OpenEmergence page script: polls /api/state and draws the world with the
 // vendored PixiJS — the only renderer (GOAL.md Success 1; PLAN M1a rung-1
 // ruling: the hand-written canvas look-alikes are gone).
-const TILE = 16, N = 64;
+const TILE = 16;
+// The map is N x N squares and MAP_PX wide. Its size comes with the tiles, see
+// takeMap; until then it is one square.
+let N = 1, MAP_PX = TILE;
 
 // Spectator toolbar and inspector.
 const clock = document.getElementById('clock');
@@ -399,8 +402,7 @@ document.getElementById('save').addEventListener('click', () => {
   }).catch(() => { /* server not up yet */ });
 });
 
-const RAIN_COLOR = '#85c1e9', RAIN_DROPS = 96;
-const MAP_PX = N * TILE;
+const RAIN_COLOR = '#85c1e9', RAIN_DROPS = 3/128; // a square
 const views = new Map();
 let overlay;
 let state, mapG, groundG, villagersL, rainG, night, fieldL, buildL, pathL;
@@ -434,6 +436,42 @@ function layoutMap() {
   app.render();
 
   byId('fit').setAttribute('aria-pressed', String(!zoom));
+}
+
+// takeMap gives a new state its tiles. They never change while a world lives,
+// so the server leaves them out for a page that names the map it has. False: a
+// late answer about a map that is gone.
+let mapId = '', tiles;
+function takeMap(s) {
+  const id = s.map || '';
+  if (!s.tiles) {
+    s.tiles = tiles;
+    return id === mapId;
+  }
+  tiles = s.tiles;
+  mapId = id;
+  const size = Math.sqrt(tiles.length);
+  if (size !== N) {
+    N = size;
+    MAP_PX = N*TILE;
+    centerX = centerY = MAP_PX/2;
+    coverMap();
+    layoutMap();
+  }
+  return true;
+}
+// The night and the ground to tap on cover the whole map.
+function coverMap() {
+  if (!groundG) return; // the page is still loading
+  night.clear();
+  night.rect(0,0,MAP_PX,MAP_PX).fill(0x101947);
+  // Empty-ground tap target (GOAL.md L8): a full-map hit area under the
+  // villager sprites whose pointertap clears the selection. The fill is
+  // invisible (alpha 0) — PixiJS hit-testing is geometric.
+  groundG.clear();
+  groundG.beginFill('#222222', 0);
+  groundG.rect(0,0,MAP_PX,MAP_PX);
+  groundG.endFill();
 }
 window.addEventListener('resize', () => {
   if (currentTab === 'events' && desktop()) inspector(!panel.hidden, 'list');
@@ -763,6 +801,16 @@ function drawMap(s) {
 // villager sprite is a PIXI.Container with eventMode 'static' and a
 // pointertap listener, so a mouse click and a finger tap both select;
 // tapping empty ground (the full-map groundG target) clears the selection.
+// Zoomed out to a whole big map a person is a few pixels: a tap on the ground
+// then means whoever is within a finger's reach.
+function personNear(p) {
+  let id = null, reach = 22;
+  if (mapScale < 1) for (const [key,{c}] of views) {
+    const d = Math.hypot(app.stage.x+c.x*mapScale-p.x, app.stage.y+(c.y-TILE/2)*mapScale-p.y);
+    if (d < reach) [id,reach] = [key,d];
+  }
+  return id;
+}
 function select(id) {
   if (drag?.moved) return;
   byId('why').textContent = '';
@@ -980,7 +1028,8 @@ function badges(s, now) {
 // unless that would overlap an already-placed name, in which case it moves up
 // until it is clear (villagers-array order decides who is "later") — and
 // record the laid-out boxes on window.__nameBoxes in viewport CSS px (PLAN
-// contract) so the overlap check can see them.
+// contract) so the overlap check can see them. The text itself stays on its
+// plate: badges() has already found that a free spot.
 function layoutNames() {
   if (!app || !app.canvas || !state || !villagersL) return;
   const rect = app.canvas.getBoundingClientRect();
@@ -1003,7 +1052,6 @@ function layoutNames() {
         }
       }
     }
-    name.y = top + h - view.c.y;
     placed.push({ x: left, y: top, w, h });
     boxes.push({
       // Viewport CSS px: the camera pans the stage (PR #5 spectator view),
@@ -1054,9 +1102,9 @@ function frame(now) {
     layoutNames();
     rainG.clear();
     if (state.rain) { // GOAL.md: rain drawn while the state reports rain
-      for (let i = 0; i < RAIN_DROPS; i++) {
+      for (let i = 0; i < RAIN_DROPS*N*N; i++) {
         rainG.beginFill(RAIN_COLOR);
-        rainG.rect((i * 53 + frameNo * 29) % (N * TILE - 4), (i * 97 + frameNo * 17) % (N * TILE - 8), 2, 6);
+        rainG.rect((i * 53 + frameNo * 29) % (MAP_PX - 4), (i * 97 + frameNo * 17) % (MAP_PX - 8), 2, 6);
         rainG.endFill();
       }
     }
@@ -1065,7 +1113,8 @@ function frame(now) {
 }
 
 function poll() {
-  fetch('/api/state').then(r => r.json()).then(s => {
+  fetch('/api/state' + (mapId && '?map=' + mapId)).then(r => r.json()).then(s => {
+    if (!takeMap(s)) return;
     state = s;
     // goal-6 pause-sync fix: the page starts synced to the server's pause —
     // a reload over a paused world shows "Play" and one click resumes.
@@ -1118,19 +1167,13 @@ app.init({
     fieldL = new PIXI.Container();
     pathL = new PIXI.Container();
     night = new PIXI.Graphics();
-    night.rect(0,0,MAP_PX,MAP_PX).fill(0x101947);
     groundG = new PIXI.Graphics();
     villagersL = new PIXI.Container();
     villagersL.sortableChildren = true;
     rainG = new PIXI.Graphics();
-    // Empty-ground tap target (GOAL.md L8): a full-map hit area under the
-    // villager sprites whose pointertap clears the selection. The fill is
-    // invisible (alpha 0) — PixiJS hit-testing is geometric.
-    groundG.beginFill('#222222', 0);
-    groundG.rect(0, 0, N * TILE, N * TILE);
-    groundG.endFill();
+    coverMap();
     groundG.eventMode = 'static';
-    groundG.addEventListener('pointertap', () => select(null));
+    groundG.addEventListener('pointertap', e => select(personNear(e.global)));
     buildL = new PIXI.Container(); // goal-4 M3b: atlas buildings and sites
     app.stage.addChild(mapG);
     app.stage.addChild(pathL);

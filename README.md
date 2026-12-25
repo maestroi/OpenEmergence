@@ -1,6 +1,6 @@
 # OpenEmergence
 
-A tiny village simulation: a seeded 64×64 world with named villagers, served by
+A tiny village simulation: a seeded world of 64×64 squares or more with named villagers, served by
 a single self-contained Go binary with an embedded web page.
 
 ## Install
@@ -41,7 +41,7 @@ For a two-minute tour, see [TRY-IT.md](TRY-IT.md).
 
 ## The page
 
-The page shows the 64×64 map — lakes, a river with fords, forests, berry
+The page shows the map — lakes, a river with fords, forests, berry
 bushes and the farm field, all generated from the seed — with the villagers as
 coloured circles, their names above them. A thin bar at the top shows food,
 wood, stone, fish, how full the storehouses are (`stored 577/900`), the
@@ -368,6 +368,30 @@ With the rule `layout` on 1, as in a new world, the place of a building matters:
   (`walked`) and the average for a person (`walked_per_person_day`).
 
 A world saved without the rule goes on with `layout` 0, exactly as before.
+
+## The size of the map
+
+A world is 64×64 squares unless you ask for more:
+
+    ./openemergence serve --seed 42 --map-size 128
+
+`--map-size` takes 64, 96 or 128, on `serve`, `run` and `sweep`, and **New
+world** in the admin panel has the same choice. The size belongs to the world:
+it is in the save, the metrics (`map_size`) and `/api/state` (`size`), and a
+save from before maps had a size is a 64 map. `--load` and `--resume` keep the
+size of the save.
+
+- The middle 64×64 squares of a bigger map are made like a whole small map, so
+  a village starts with food, water, wood and stone as near as ever. Around it
+  the land goes on with as many trees, bushes, rocks and as much water a square.
+  The same seed gives another map at every size.
+- Out there a villager goes to work only as far as its energy lasts, there and
+  back. A 64 map has no such outside and plays exactly as before.
+- The population limit is the same on every size.
+
+`GET /api/state?map=ID` leaves the tiles out when ID is the `map` of the last
+answer, because they never change while a world lives. Without it the answer is
+complete.
 
 ## Supply and load
 
