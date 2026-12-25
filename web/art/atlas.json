@@ -49,5 +49,9 @@
   "cottage_0": {"sheet": "cottages.png", "x": 0, "y": 0, "w": 64, "h": 64},
   "cottage_1": {"sheet": "cottages.png", "x": 64, "y": 0, "w": 64, "h": 64},
   "cottage_2": {"sheet": "cottages.png", "x": 128, "y": 0, "w": 64, "h": 64},
-  "cottage_3": {"sheet": "cottages.png", "x": 192, "y": 0, "w": 64, "h": 64}
+  "cottage_3": {"sheet": "cottages.png", "x": 192, "y": 0, "w": 64, "h": 64},
+  "quarry_pit": {"sheet": "towns.png", "x": 0, "y": 0, "w": 32, "h": 32},
+  "workshop": {"sheet": "towns.png", "x": 32, "y": 0, "w": 32, "h": 32},
+  "quarry_pit_site": {"sheet": "towns.png", "x": 0, "y": 32, "w": 32, "h": 32},
+  "workshop_site": {"sheet": "towns.png", "x": 32, "y": 32, "w": 32, "h": 32}
 }
