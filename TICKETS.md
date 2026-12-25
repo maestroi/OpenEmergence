@@ -25,7 +25,7 @@ User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.
   
   Everything else in GOAL.md stays, including the release. The README and the CHANGELOG say honestly that the village usually shrinks over 30 days and that growing it comes next.
 
-- [~] T3 · goal change · urgent · 2026-12-24 15:29 -> (T3) merge main jobs system [landed]; (T3a) thriving default; (T3b) old save under its saved rules; (T3c) job focus line; (T3) births cap + admin controls
+- [x] T3 · goal change · urgent · 2026-12-24 15:29 -> (T3) merge main jobs system [landed]; (T3a) thriving default; (T3b) old save under its saved rules; (T3c) job focus line; (T3) births cap + admin controls
   Goal 6 continues from the jobs system that is now on main (pull request 12): villagers choose a job for the day and an evening, and the game carries it out.
   
   This replaces how the village gets there, not what a person should see:
@@ -40,7 +40,7 @@ User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.
   What was measured, and what is still open, is in docs/GOAL-6-SIMULATION-REVIEW.md and docs/GOAL-6-PROPOSAL.md. They are background, not extra work for this goal: old age, technology, trades and taxes are later goals.
   follow-up by the reporter: About item 6 (small, not urgent): the page now opens with the admin panel open on the desktop (65e1f37). It should start closed on the desktop and on the phone, as on main; a person opens it with the Admin button. An older check that uses the admin controls (checks/G5M2b.sh) clicks the Admin button first, as a person does. Take this along with the item about the admin controls.
 
-- [~] T4 · bug · normal · 2026-12-24 18:11 -> (T4) reproduce; (T4) fix; (T4) [ux] re-check
+- [x] T4 · bug · normal · 2026-12-24 18:11 -> (T4) reproduce; (T4) fix; (T4) [ux] re-check
   A recorded village without a model does not replay exactly.
   
   Seen with release 0.5.4:
