@@ -577,6 +577,7 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		w.dayStats = append(w.dayStats, w.daySnapshot(w.tick/DayTicks-1))
 		w.dayActions = make(map[string]int)
 		w.dayWalked = 0
+		w.dayStoneIn = 0
 		if w.layoutOn() {
 			w.fadePaths()
 		}
@@ -1242,6 +1243,7 @@ func (w *World) execute(i int, d Decision) bool {
 		w.village.Wood += v.CarryWood
 		w.village.Stone += v.CarryStone
 		w.village.Fish += v.CarryFish
+		w.dayStoneIn += v.CarryStone // goal-7 M6: the metrics row carries the stone brought in
 		v.Carry, v.CarryWood, v.CarryStone, v.CarryFish = 0, 0, 0, 0
 		v.Action = "deposit"
 		v.Sleeping = false

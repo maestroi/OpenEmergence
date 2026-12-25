@@ -385,6 +385,12 @@ type DayStat struct {
 	// Tools is the number of tools in store at the day's end (goal-7 M3,
 	// GOAL "Tools": the metrics have them per day).
 	Tools int
+	// Stage is the village's stage name at the day's end and StoneIn the
+	// stone brought into the store that day (goal-7 M6, GOAL outcome 1:
+	// "stone still comes into the store between day 100 and day 150" is
+	// read from the metrics rows).
+	Stage   string
+	StoneIn int
 	// Deaths lists the villagers that died in the game day with their cause
 	// (GOAL outcome 1: "deaths with their cause").
 	Deaths []Death
@@ -472,7 +478,10 @@ type World struct {
 	// today, and what picks among the allowed spots (only the proof sets it).
 	wear      map[int]int
 	dayWalked int
-	anySpot   func(n int) int
+	// dayStoneIn is the stone brought into the store today (goal-7 M6: the
+	// metrics row carries it; endTick resets it with the day's counters).
+	dayStoneIn int
+	anySpot    func(n int) int
 
 	// evolve.go: the stage, the move under way, the day of the last upgrade the
 	// village began by itself and the news of this tick.
@@ -935,7 +944,7 @@ func (w *World) daySnapshot(day int) DayStat {
 		}
 		jobs[j]++
 	}
-	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout")}
+	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn}
 	w.yearsRow(&row)
 	return row
 }
