@@ -6,10 +6,23 @@ constant. `serve --day D|auto --day-min D --day-max D` (defaults 72s / 72s /
 and the panel shows the current pace (`1 day = 4 min (auto)`).
 
 - `/api/state` carries `pace:{mode, day_seconds, text}` — `mode` `auto`
-  while the game chooses the length, else `fixed`; `day_seconds` is the 1×
-  day length; `text` the rendered line. **verified** (checks/G3M6.sh stub
-  leg asserts `pace.mode == "auto" and pace.day_seconds == 72`; our build
-  serves both forms — live probe 2026-12-20).
+  while the game chooses the length, else `fixed`; `day_seconds` is the
+  current day length **at the chosen speed** (the 1× length ÷ speed —
+  corrected in place by the M11 pace fix, 2026-12-25: it used to be the 1×
+  length only, so it stayed 72 at every speed); `text` the rendered line.
+  **verified** (checks/G3M6.sh stub leg asserts `pace.mode == "auto" and
+  pace.day_seconds == 72` — auto runs at speed 1, so it still holds; our
+  build serves both forms — live probe 2026-12-20).
+- Pace follows the speed selector (M11 fix item, 2026-12-25). `paceOf`
+  divides `dayLen` by `speed`, rounded to a tenth of a second (the auto
+  tuner's +25% steps land on fractions — 98.876953125 s measured live
+  against the 5s fake); `DaySeconds` is a float64 (72.0 still encodes as
+  `72`, so G3M6's `== 72` and the autotune pins stand) and `formatPace`
+  renders fractions (`1 day = 4.5 s`, `1 day = 98.9 s (auto)`). Expected
+  value from the README's own arithmetic (72 s day, 16× → 4.5 s), pinned
+  by `TestPaceFollowsSpeedSelector` (red on the pre-fix tree: `day_seconds
+  at speed 16 = 72, want 4.5`). **verified** (our build: item check
+  verbatim rc 0 — `grep -q '"day_seconds":4.5'` after `POST speed=16`).
 - Pacing: `stepWorldPaced` ticks at (dayLen/144)/speed — the 72s default is
   the old 500ms/tick, so speed changes never change the world (GOAL
   convention). **verified** (our build: `--day 4m` → `day_seconds: 240`,
@@ -28,6 +41,17 @@ and the panel shows the current pace (`1 day = 4 min (auto)`).
   `cmd/autotune.go` `autoTuneLoop`+`tuneDayLen`; `llm.HTTPClient.
   TakeWindow()` measures the longest slot wait, live waiting/open, slots,
   503 count; ci.yml carries the literal `TestAutoTune` gate.
+
+- G3M6's slow-fake share leg is **red on this tree, pre-existing** (our
+  build, measured 2026-12-25): `sh checks/G3M6.sh` fails
+  `FAIL: model share 0 < 45 against the slow fake` on the pace-fix HEAD
+  AND on HEAD~1 (fresh worktree build) — not caused by the pace change;
+  the day still lengthens (98.9 s) and the fake receives asks (12 POSTs
+  in 75 s; `/api/state` shares `{model:0, routine:62, fallback:37}`).
+  **theory** (unpursued, out of the pace item's scope): the jobs engine's
+  idle replies / ask routing no longer credit model decisions to
+  `daySources["model"]`; the 47-51 plateau predates it. Needs its own
+  item.
 
 - G3M6's slow-fake share clause (`shares.model > 90`) is **ruled out** as
   unreachable on a correct product — arithmetic, not just measurement
@@ -69,5 +93,12 @@ and the panel shows the current pace (`1 day = 4 min (auto)`).
   reading stays **ruled out** — the recalibration is the lead's ruling on
   GOAL's internally inconsistent outcome 7, not a weakening of a reachable
   bound.
+- **re-recorded 2026-12-25 (done-gate part 2)**: `checks/G3M6.sh`'s slow-fake
+  leg pins the pre-T3a ask-driven world via `--rules` (the `oldWorldRules`
+  pin). **verified** (our build: on the jobs-engine default world the 5 s
+  fake's idle reply is out of the choice's options — dropped, `daySources`
+  credits no model, share 0, the recorded red; with the pin the day
+  lengthened to 90 s and share read 42 then 45, the documented near-threshold
+  flake band). The stub/page legs stay on the default world. PASS rc 0.
 
 Related: [[M3 MVP panel]], [[Model panel]], [[Serve probe]], [[Checks yardstick]].

@@ -92,7 +92,7 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 const choiceSystem = `You are one villager in a small village. You choose what to do with your day; your body eats, sleeps and carries by itself.
 Jobs: farmer (grows crops, best food while there are field tiles), forager (berries, fast food), fisher (fish, slow but never runs out), woodcutter (wood), quarrier (stone), builder (raises farm plots, storehouses and houses; fetches what the site needs), hauler (carries the site's materials from the storehouse).
 A village needs food first, then homes. When a job has enough hands, another job helps more. Follow your own nature too.
-Reply with JSON only: {"do": one of the options, "why": "under 10 words, in your own voice"}`
+Reply with JSON only: {"do": one of the actions, "why": "under 10 words, in your own voice"}`
 
 // Choose asks the model. An answer that is late, broken or not on offer
 // becomes the built-in choice, marked and counted as a failure.
@@ -144,6 +144,16 @@ func choicePrompt(v sim.ChoiceView) string {
 		b.WriteString(" You sleep outside.")
 	}
 	fmt.Fprintf(&b, " Hunger %d, energy %d, health %d (of 100).\n", v.Hunger, v.Energy, v.Health)
+	// GOAL.md "What comes first for an AI" keeps goal 5's list for the live
+	// prompt: the food it carries and the nearest food it knows of, with the
+	// distance, plus the village's stock (below) and what it may do (at the
+	// end, the Actions line).
+	fmt.Fprintf(&b, " Carry: %d food in hand.", v.Carry)
+	if v.NearestFoodDist >= 0 {
+		fmt.Fprintf(&b, " Nearest food: %s at %d,%d — distance %d steps.\n", v.NearestFood, v.NearestFoodX, v.NearestFoodY, v.NearestFoodDist)
+	} else {
+		b.WriteString(" Nearest food: none known.\n")
+	}
 	state := "plenty"
 	switch {
 	case v.Reserve < 5:
@@ -153,7 +163,7 @@ func choicePrompt(v sim.ChoiceView) string {
 	case v.Reserve < 25:
 		state = "enough for now"
 	}
-	fmt.Fprintf(&b, "Village: %d people, food for %s days (%s), wood %d, stone %d, store %d%% full. %d adults without a bed.\n",
+	fmt.Fprintf(&b, "Village: %d people, stock food for %s days (%s), wood %d, stone %d, store %d%% full. %d adults without a bed.\n",
 		v.Pop, days(v.Reserve), state, v.Wood, v.Stone, 100*(v.Cap-v.Free)/max(1, v.Cap), v.Outside)
 	fmt.Fprintf(&b, "Field: %d tiles, %d ripe, %d bare. Berries on bushes: %d.\n", v.Tiles, v.Ripe, v.Bare, v.Berries)
 	if v.Site != "" {
@@ -181,7 +191,7 @@ func choicePrompt(v sim.ChoiceView) string {
 	default:
 		b.WriteString("It is morning. What will you work as today?")
 	}
-	fmt.Fprintf(&b, " Options: %s.", strings.Join(v.Options, ", "))
+	fmt.Fprintf(&b, " Actions: %s.", strings.Join(v.Options, ", "))
 	return b.String()
 }
 
