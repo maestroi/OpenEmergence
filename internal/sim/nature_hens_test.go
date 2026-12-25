@@ -58,7 +58,10 @@ func TestNatureHens(t *testing.T) {
 
 	// --- with nature 0 nobody wants one and it cannot be proposed ---
 	{
-		w := hamlet(t, 20, 1) // nature 0 is the default
+		w := hamlet(t, 20, 1)
+		if err := w.SetRule("nature", 0); err != nil { // the world before the nature rule (goal-8 M5)
+			t.Fatal(err)
+		}
 		if got := w.wished(); got == "henhouse" {
 			t.Fatal("nature 0: wished() names a henhouse")
 		}

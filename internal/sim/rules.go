@@ -95,7 +95,7 @@ var defaultRuleTable = []Rule{
 	// back slowly (tree_days) and only near standing trees. The rules after it
 	// only count while it is 1. M5: 1 in a new world; a save from before the
 	// rule loads with 0 (laterRules, preChangeRuleDefaults).
-	{Name: "nature", Unit: "0 off, 1 on", Default: 0, Min: 0, Max: 1},
+	{Name: "nature", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "tree_days", Unit: "game days", Default: 8, Min: 1, Max: 60},
 	// goal-8 M2: woodcutters plant where they felled — a sapling is a tree in
 	// sapling_days, plant_work ticks plant it, and below plant_below% of the

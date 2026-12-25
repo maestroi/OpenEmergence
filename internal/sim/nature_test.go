@@ -175,7 +175,10 @@ func TestNatureForest(t *testing.T) {
 
 	// --- with nature 0 a stump is back after stump_regrow_days, wherever it stands ---
 	{
-		w := NewWorld(5) // nature defaults to 0
+		w := NewWorld(5)
+		if err := w.SetRule("nature", 0); err != nil { // the world before the nature rule (goal-8 M5)
+			t.Fatal(err)
+		}
 		fullHands(w)
 		si := 5*w.size + 5
 		w.tiles[si] = Tree
