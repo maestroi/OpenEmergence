@@ -63,3 +63,4 @@
 - [[Death report]] — GOAL L9 / T5 retained leg, run-feed death line `Name: died (cause: was <action> <N> tiles from food, <M> food in store)`, engine fields since M9 d7192e4, nearestFoodTiles, prepared-deaths test, scarce world no longer dies, G4M5 leg re-recorded death-free
 - [[Choice prompt]] — choicePrompt/ChoiceView, jobs-engine decision path, goal-5 list on the live prompt (Carry/nearest-food distance/stock/Actions), idle fixture invalid for choices → stub fallback, retirement `<new>` truncates at `)`
 - [[Playwright module path]] — browser-probe checks require `/tmp/opencode/uitest/node_modules/playwright-core`; /tmp pruning deletes it, module lives at `/tmp/opencode/node_modules`; symlink restore fixes the M8a gate with no product change
+- [[Quarry pit]] — goal-7 M1, town rule, quarry_pit {12 wood 0 stone 16 work 2x2}, wantsPit/pitStone/lands, Building.Dug, pit-door quarry, pit_work/pit_at rules, TestTownPit
