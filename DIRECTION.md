@@ -1,8 +1,8 @@
 # DIRECTION — goal 7, "a village becomes a town"
 
-**Focus:** M2 — a stone village becomes a town: the third `stages` entry, the `workshop` spec, the last-stage helper and `wished()` gating, proved by `go test ./internal/sim -run '^TestTownStage$' -count=1 -v 2>&1 | grep -q '^--- PASS: TestTownStage'`. M1 (quarry pit) and the water-census fix are closed and green.
-**Parked:** the `town` default stays 0 until M5. Long runs and tuning wait for M6. No speed item: donegate.sh only does `test -f`/`sh -n` on M1–M8 and G6M10.sh only greps pin files (re-verified 2026-12-25) — the loop's re-run note predates the 2026-12-22 dedup. The 12:40 CI-failed log is the abandoned from-stone attempt, not this branch.
-**Watch:** recorded reds go stale: all four loop-recorded failures were already fixed on the tree before the record updated (census re-point 22f2282, T1 re-record 145525e) — re-measure once, never re-plan from them. Human release merges move pinned counts (T1 32→34); re-record with both sides measured (LESSONS: old baselines are dead).
+**Focus:** M4 — tools make work faster and wear out: `Villager.tool`, the `effort(i)` helper in `chop`/`quarry`/`build`, the farmer's same-tick replant, wear at `tool_uses`, proved by `go test ./internal/sim -run '^TestTownTools$' -count=1 -v 2>&1 | grep -q '^--- PASS: TestTownTools'`. M1–M3 (quarry pit, town stage, toolmaker) are closed and green.
+**Parked:** `town` default stays 0 until M5. M6 long runs and tuning wait for M4/M5. No speed item: donegate.sh and G6M10.sh read directly this run — neither re-runs any yardstick (donegate only `test -f`/`sh -n` + ci.yml greps; G6M10 only greps pin files and builds); the loop's re-run note is stale.
+**Watch:** recorded reds go stale — all four loop-recorded failures were superseded by same-day green runs before the record updated; re-measure once, never re-plan from them. The ladder is green today (water fix, M1, M2, M3); no repeated-failure pattern to attack.
 
 **Rulings:**
 
