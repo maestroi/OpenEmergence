@@ -4,6 +4,52 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.9.0
+
+A village never runs out of stone for good: it can dig a quarry pit, become a
+town, and in a town people make tools that make their work faster. Worlds saved
+before this go on exactly as they were; a new world has all of it.
+
+- **Stone lasts**: when the loose rocks it can reach hold less than `pit_at`
+  (20) stone, the village builds a **quarry pit** — 12 wood, no stone, so a
+  village without stone can still build one. Quarriers dig stone at its door,
+  one stone every `pit_work` (10) ticks; a rock still goes first. On the seeds
+  that used to run dry (512, 612, 621, 650) stone keeps coming in: seed 512
+  brings 128 stone between day 100 and 150.
+- **A town**: the third stage, after the stone village — 45 people, food for 4
+  days, 100 wood and 60 stone. All five seeds 1-5 reach it within 200 days and
+  the four that used to run dry reach it on day 48 to 79; no village is a town
+  before it was a stone village.
+- **Tools**: the town builds one **workshop** (20 wood, 10 stone, 30 work)
+  where a `toolmaker` makes tools from 2 wood and 1 stone, 12 ticks of work
+  each. A tool is kept in the store and taken by a farmer, woodcutter,
+  quarrier or builder who has none and stands beside a store — nobody walks
+  extra for it. With a tool the same work takes fewer ticks — the work counts
+  two where it counted one in `tool_speed` (50) percent of ticks — and farming
+  plants the square again in the same tick as the harvest. A tool wears out
+  after `tool_uses` (60) uses, and the work goes on without one until there is
+  a new one. Making tools never takes materials an open site, house or
+  storehouse is waiting for, and nobody makes tools with less than 2 days of
+  food in store.
+- **The page**: the top bar shows the tools in store (`tools 12`) beside
+  stone; the pit and the workshop are drawn like the other buildings, with
+  their own art, and a tap says what they are, what they give and why they
+  stand there; a villager's panel says `has a tool`. The map names every
+  building with its own name — `stone house`, `big storehouse` — and the feed
+  tells of the first pit, the town and the first tool.
+- **Headless**: `run` prints the stage, the pits, the workshops and the tools
+  in its day-by-day report, and `--metrics` writes them (`stage`, `stone_in`,
+  `tools` per day).
+- **New rules**, all in the admin panel with the others: `town` (1 in new
+  worlds, 0 keeps the old world exactly), `pit_work` 10, `pit_at` 20,
+  `tool_wood` 2, `tool_stone` 1, `tool_work` 12, `tool_uses` 60 and
+  `tool_speed` 50. A world saved before this goal loads with `town` 0 and
+  replays with the same state hash, also with `rules/thriving.json`.
+
+Known from the blind town play (2026-12-25): on a narrow screen the map's
+building labels can overlap, and tapping the middle of a 2x2 building can
+select the worker standing at its door rather than the building itself.
+
 ## 0.8.0
 
 Villages live through the years. Worlds saved before this keep their rules; a

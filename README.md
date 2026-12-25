@@ -45,7 +45,8 @@ The page shows the map — lakes, a river with fords, forests, berry
 bushes and the farm field, all generated from the seed — with the villagers as
 coloured circles, their names above them. A thin bar at the top shows food,
 wood, stone, fish, how full the storehouses are (`stored 577/900`), the
-population and open building sites. The chat box under
+population and open building sites — and, once the village has a workshop or a
+tool, the tools in store (`tools 12`, "A village that evolves with the pit"). The chat box under
 the map holds the event feed, newest line at the bottom, with **All**,
 **Villagers** and **News** (couples, births, deaths, finished buildings). One
 column on the right shows the villagers, or the one you selected; **Admin**
@@ -128,7 +129,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (36 rules ship):
+unit, default and allowed min/max (44 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -382,9 +383,10 @@ With the rule `layout` on 1, as in a new world, the place of a building matters:
 
 A world saved without the rule goes on with `layout` 0, exactly as before.
 
-## A village that evolves
+## A village that evolves with the pit
 
-With the rule `evolve` on 1, as in a new world, a village goes through stages. It
+With the rule `evolve` on 1, as in a new world, a village goes through stages:
+a wooden camp, a stone village and, with the rule `town` on 1, a town. It
 starts as a wooden camp. With 50 people, a home for everybody, food for 3 days, 60
 wood and 40 stone in store it becomes a stone village; the bar above the map shows
 what is still missing. It never falls back. From then on it can:
@@ -405,8 +407,50 @@ what is still missing. It never falls back. From then on it can:
 Nothing of this happens while there is food for less than 2 days. The admin panel
 upgrades or demolishes the building last tapped on the map, or says why not.
 
-A world saved without the rule goes on with `evolve` 0, exactly as before, also with
-`rules/thriving.json`.
+### The quarry pit, the town and the tools
+
+With the rule `town` on 1 (a new world has it; `evolve` 0 ignores it), a village
+never runs out of stone for good:
+
+- **Quarry pit**: when the stone in the loose rocks within reach falls below
+  `pit_at` (20), the village builds one — a 2x2 building with a door, costing
+  only 12 wood, so a village without any stone can still build one. Loose rocks
+  are used first; a quarrier with no rock beside it digs at the pit's door, one
+  stone every `pit_work` (10) ticks. A rock holds 10 stone and is then gone; on
+  the seeds that used to run dry between day 60 and 80, the pit keeps stone
+  coming in (seed 512 brings 128 stone between day 100 and 150).
+- **Town**: the third stage — with 45 people, food for 4 days, 100 wood and 60
+  stone a healthy stone village becomes one. All five of the seeds 1-5 reach it
+  within 200 days (the four that used to run dry on day 48 to 79); no village is
+  a town before it was a stone village. The top bar shows the stage and what is
+  still missing, as for the stone village.
+- **Workshop and toolmaker**: a town wants one workshop (20 wood, 10 stone, 30
+  work, 2x2 with a door), and a `toolmaker` works in it — one more job in the
+  morning choice, offered only when a workshop stands and tools are wanted.
+- **Tools**: one tool is made from 2 wood (`tool_wood`) and 1 stone
+  (`tool_stone`) with 12 ticks of work (`tool_work`), and is kept in the store
+  (tools take no room). A farmer, woodcutter, quarrier or builder without one
+  takes a tool standing beside a store — nobody walks extra for it. With a tool
+  the same work takes fewer ticks — the work counts two where it counted one in
+  `tool_speed` (50) percent of ticks — and a farmer with a tool plants the
+  square again in the same tick as the harvest. Every finished tree, stone or
+  harvest, and every 4 ticks of building, is one use; a tool is gone after
+  `tool_uses` (60) uses and the work goes on without one until there is a new
+  one. Fishing and picking berries need no tool.
+- **First things first**: making tools never takes wood or stone that an open
+  building site, a missing house or storehouse is waiting for, and nobody makes
+  tools while there is less than 2 days of food in store.
+
+All of it is rules — `town`, `pit_work`, `pit_at`, `tool_wood`, `tool_stone`,
+`tool_work`, `tool_uses`, `tool_speed` — in the admin panel with the other 36.
+The top bar shows the tools in store beside stone once the village has a
+workshop or a tool; a villager's panel says `has a tool`; the feed tells of the
+first pit, the town and the first tool; `run` prints the stage, the pits, the
+workshops and the tools in its day-by-day report, and `--metrics` writes them
+(`stage`, `stone_in`, `tools`).
+
+A world saved without the rule goes on with `evolve` 0 (and `town` 0), exactly
+as before, also with `rules/thriving.json` — the same state hash — and replays.
 
 ## A village through the years
 
