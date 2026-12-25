@@ -120,3 +120,12 @@ feed → /api/state → embedded web page.
   stock changes) clicked all 7: food 20→40, wood 10→30, stone 0→20, fish 0→20, villagers 20→21,
   rain true, 7 `admin:` lines; negative control: stashed `web/index.html` → `FAIL: the browser
   clicks failed` rc 1, popped. See [[Walking skeleton]] §M1 bullet for the panel scaffold.
+- **verified (our build, goal-7 M1a walking skeleton done 2026-12-25)**: `run` now ends its report
+  with `stage: wooden camp` / `quarry pits: 0` / `workshops: 0` / `tools: 0` (fresh world, seed 1
+  @144 — sim `StageName()`/`BuildingCount("quarry"|"workshop")`/`Tools()` stub 0 until M4a), and
+  `/api/state`'s village block carries `"tools": 0` beside food/wood/stone (villageJSON.Tools,
+  stateOf fills it). TDD `cmd/openemergence/g7_m1a_skeleton_test.go` red first (no stage line, no
+  tools key) → green. Collision found and fixed in the same increment: goal-6 M2a's feed-name
+  regex `^([A-Za-z]+): [a-z_]+ ` matched the new `stage: wooden camp` line as a "feed villager"
+  (TestG6M2aFocusLine red); the regex now skips the reserved report keyword `stage` (assertion
+  unchanged for real feed lines). Item check verbatim → rc 0; `./verify.sh` → OK.

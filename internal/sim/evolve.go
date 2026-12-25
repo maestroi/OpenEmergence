@@ -148,6 +148,11 @@ func gathersFood(job string) bool {
 	return job != "builder" && job != "hauler" && job != "woodcutter" && job != "quarrier"
 }
 
+// StageName is the village's stage name, also with the evolve rule off: the
+// run report's `stage:` line names the stage a village is in either way
+// (goal-7 M1a).
+func (w *World) StageName() string { return stages[w.stage].name }
+
 // Stage is the name of the village's stage and of the next one, and what is
 // still missing for that. All empty without the rule, next empty at the last.
 func (w *World) Stage() (name, next string, missing []string) {

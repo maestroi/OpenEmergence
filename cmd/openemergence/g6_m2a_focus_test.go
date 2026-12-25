@@ -86,6 +86,11 @@ func TestG6M2aFocusLine(t *testing.T) {
 	focusRe := regexp.MustCompile(`(?m)^focus: ([A-Za-z]+): `)
 	feedNames := map[string]bool{}
 	for _, m := range feedRe.FindAllStringSubmatch(out, -1) {
+		// goal-7 M1a: the report's own `stage: wooden camp` line matches the
+		// feed shape but names no villager — reserved report keywords only.
+		if m[1] == "stage" {
+			continue
+		}
 		feedNames[m[1]] = true
 	}
 	focusNames := map[string]bool{}

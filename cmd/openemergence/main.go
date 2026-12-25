@@ -196,6 +196,12 @@ func runTo(out io.Writer, args []string) int {
 	}
 	fmt.Fprintf(out, "survivors: %d\n", w.Survivors())
 	fmt.Fprintf(out, "state: %016x\n", w.StateHash())
+	// goal-7 M1a: the report ends with the village's stage and the goal-7
+	// counts — zero on a fresh world (quarry pits M1b, workshops/tools M4a).
+	fmt.Fprintf(out, "stage: %s\n", w.StageName())
+	fmt.Fprintf(out, "quarry pits: %d\n", w.BuildingCount("quarry"))
+	fmt.Fprintf(out, "workshops: %d\n", w.BuildingCount("workshop"))
+	fmt.Fprintf(out, "tools: %d\n", w.Tools())
 	if *savePath != "" {
 		if err := writeSaveFile(*savePath, w); err != nil {
 			fmt.Fprintf(os.Stderr, "save: %v\n", err)

@@ -785,6 +785,7 @@ type villageJSON struct {
 	Food            int        `json:"food"`
 	Wood            int        `json:"wood"`
 	Stone           int        `json:"stone"`
+	Tools           int        `json:"tools"` // goal-7 M1a: tools in store beside the stock (M4a fills it)
 	Fish            int        `json:"fish"`
 	Population      int        `json:"population"`
 	Births          int        `json:"births"`
@@ -884,6 +885,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	pop := w.Survivors()
 	st.Village.Food, st.Village.Wood = stock.Food, stock.Wood
 	st.Village.Stone, st.Village.Fish = stock.Stone, stock.Fish
+	st.Village.Tools = w.Tools() // goal-7 M1a: the tools count beside the stock
 	st.Village.Capacity = w.VillageCapacity()
 	st.Village.Population = pop
 	st.Village.Births = w.Births() // goal-4 M1d: the children born so far (GOAL "Families and births")

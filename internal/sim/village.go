@@ -173,6 +173,23 @@ func (w *World) VillageCapacity() int { return w.villageCapacity() }
 // Buildings lists the village's buildings in creation order.
 func (w *World) Buildings() []Building { return append([]Building(nil), w.buildings...) }
 
+// BuildingCount counts the finished buildings of a kind — the report's
+// quarry pits and workshops lines (goal-7 M1a; the kinds join with M1b/M4a,
+// so a fresh world counts 0).
+func (w *World) BuildingCount(kind string) int {
+	n := 0
+	for _, b := range w.buildings {
+		if b.Kind == kind && b.Done {
+			n++
+		}
+	}
+	return n
+}
+
+// Tools counts the tools in the store. The walking skeleton (goal-7 M1a)
+// reports 0: the tool lifecycle is M4a's, and a fresh world has no tools.
+func (w *World) Tools() int { return 0 }
+
 // placeStorehouse carves the stock world's one storehouse beside the field
 // (GOAL.md "How a person uses it"): a 2×2 grass block touching the field,
 // its footprint clear of water, trees, bushes and the field itself. The
