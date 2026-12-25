@@ -53,6 +53,14 @@ import (
 //
 //  7. Five other broken games, drawn at random (freshlyBroken), are played once,
 //     when the search is final. The same rules as for the points 1 to 3.
+//
+// Added later still: point 7 was met (four of five), but the real run on today's
+// game then showed a fault. The search threw its best find away, because at 20%
+// less it was no better than today's rules. That was put right in sturdiest, so
+// the search is another one again:
+//
+//  8. Points 1 to 3 are run again, and for point 7 the next five games are drawn
+//     (TestProofFresh/5 to 9), which nothing used before.
 var broken = []struct {
 	name  string
 	rules Setting
@@ -191,9 +199,9 @@ func freshlyBroken(t *testing.T, n int) Setting {
 	}
 }
 
-// Point 7.
+// Points 7 (0 to 4) and 8 (5 to 9).
 func TestProofFresh(t *testing.T) {
-	for i := range 5 {
+	for i := range 10 {
 		t.Run(strconv.Itoa(i), func(t *testing.T) { repair(t, "fresh "+strconv.Itoa(i), freshlyBroken(t, i)) })
 	}
 }

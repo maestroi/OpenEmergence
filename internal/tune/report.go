@@ -369,11 +369,12 @@ func (r *Report) Text() string {
 			}
 		}
 		if m.Found {
-			costs := "but does worse on the whole"
 			if len(m.Costs) > 0 {
-				costs = "but then this is missed: " + strings.Join(m.Costs, ", ")
+				p("- **%s** is in conflict with the others. `%v` meets it (%s), but then this is missed: %s.", m.Target.Name, m.Nearest, strings.Join(how, "; "), strings.Join(m.Costs, ", "))
+			} else {
+				p("- **%s** is met by `%v` (%s), which misses nothing else and scores %.2f where the result has %.2f. It wasn't chosen because it is less sure, changes more, or does badly when a number moves by 20%%. Worth a look by a person.",
+					m.Target.Name, m.Nearest, strings.Join(how, "; "), m.Result.Score, r.TunedAfter.Score)
 			}
-			p("- **%s** is in conflict with the others. `%v` meets it (%s), %s.", m.Target.Name, m.Nearest, strings.Join(how, "; "), costs)
 		} else if !m.Settled {
 			p("- **%s** (%s) is not met, and the search was too short to say whether it can be. Of %d settings tried `%v` comes nearest: %s. More `--runs` will tell.",
 				m.Target.Name, m.Target.Asks(), m.Tried, m.Nearest, strings.Join(how, "; "))

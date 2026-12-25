@@ -496,8 +496,10 @@ func (s *search) shake(set Setting) (list []Shaken, own Result, loss float64, er
 	return list, own, loss, nil
 }
 
-// sturdiest picks, of the three best settings, the one that does best when what
-// it loses by 20% more or less is taken off.
+// sturdiest picks one of the three best settings: what it is worth as it is counts
+// half, and what it is worth when 20% more or less hits it worst the other half.
+// Not all, because today's rules have no number to move: they would win from a
+// better setting that at worst falls back to their level.
 func (s *search) sturdiest() (Setting, error) {
 	elite, _, err := s.best(s.full, s.all(), s.wanted)
 	if err != nil {
@@ -516,7 +518,7 @@ func (s *search) sturdiest() (Setting, error) {
 		if err != nil {
 			return nil, err
 		}
-		if worth := s.worth(set, rs[0], s.wanted) - loss; worth > top {
+		if worth := s.worth(set, rs[0], s.wanted) - loss/2; worth > top {
 			pick, top = set, worth
 		}
 	}

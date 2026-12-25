@@ -275,6 +275,43 @@ func TestSturdyBeatsBrittle(t *testing.T) {
 	}
 }
 
+// Today's rules have no number to move by 20%. A better setting that at worst
+// falls back to their level must not lose to them for that, nor to a change that
+// does nothing. One that kills everybody at 20% less does.
+func TestTheWorstOfTwentyPercentIsNoVeto(t *testing.T) {
+	for worst, want := range map[float64]string{50: "charm=40", 0: "today's rules"} {
+		l := toy(t, 40, 8)
+		l.Play = func(_ context.Context, v Village, r map[string]int) (Run, error) {
+			switch {
+			case r["charm"] >= 38:
+				return Run{Values: []float64{90, 10}, Lived: 1}, nil
+			case r["charm"] >= 20 && worst == 0:
+				return Run{Values: []float64{0, out}, Lived: 0.1}, nil
+			}
+			return Run{Values: []float64{50, 10}, Lived: 1}, nil
+		}
+		s, err := l.search(context.Background(), plan(1000))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.full = []Setting{nil, {"luck": 12}, {"charm": 40}}
+		if got, err := s.sturdiest(); err != nil || got.String() != want {
+			t.Errorf("with %v people at worst it picked %v, %v, want %s", worst, got, err, want)
+		}
+	}
+}
+
+// A target that another setting meets at no cost is no conflict.
+func TestTheReportCallsNothingAConflictThatIsNone(t *testing.T) {
+	l := toy(t, 40, 8)
+	r := tuned(t, l, plan(500))
+	r.Missed = []Missed{{Target: &l.Targets.Targets[0], Nearest: Setting{"charm": 40}, Found: true, Result: r.TunedAfter}}
+	text := r.Text()
+	if strings.Contains(text, "in conflict") || !strings.Contains(text, "misses nothing else") {
+		t.Errorf("%s", text)
+	}
+}
+
 // Even if a target out of reach is what the person wants most, the rules aren't
 // bent to get a little nearer to it.
 func TestNothingIsBentForATargetOutOfReach(t *testing.T) {
