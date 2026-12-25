@@ -257,7 +257,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -279,7 +279,7 @@ func (w *World) Snapshot() SaveDoc {
 		VillagerCount: w.spawnCount, // goal-5 M2c: the spawn population — births and admin adds ride the decisions and the god log, so a replay rebuilds the same world
 		Village:       w.village,
 		Births:        w.births,
-		BirthCooldown: w.birthCooldown, // goal-4 M1d: the per-house cooldown rides the save
+		BirthCooldown: copyIntMap(w.birthCooldown), // goal-4 M1d: the per-house cooldown rides the save (M5: a copy — the world writes it in place, and the document must stay frozen)
 		Size:          w.size,
 		Tiles:         append([]int(nil), w.tiles...),
 	}
@@ -336,7 +336,7 @@ func (w *World) Snapshot() SaveDoc {
 		if doc.Calendar != nil {
 			sv.Since = v.since
 			if v.from != [2]string{} {
-				sv.From = v.from[:]
+				sv.From = append([]string(nil), v.from[:]...) // a copy — inheritance rewrites v.from in place (M5)
 			}
 		}
 		if v.Home >= 0 { // goal-4 M1c: the bed's building index

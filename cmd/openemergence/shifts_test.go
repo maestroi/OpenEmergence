@@ -64,6 +64,9 @@ func TestChoicesMatter(t *testing.T) {
 			if err := w.SetRule("years", years); err != nil {
 				t.Fatal(err)
 			}
+			if err := w.SetRule("town", 0); err != nil { // the comparison pins the world before the town rule (M5)
+				t.Fatal(err)
+			}
 			if w.SetBrain(llm.NewStub(seed)); random {
 				w.SetBrain(randomBrain{llm.NewStub(seed), rand.New(rand.NewSource(seed))})
 			}

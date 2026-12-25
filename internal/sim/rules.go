@@ -80,9 +80,10 @@ var defaultRuleTable = []Rule{
 	{Name: "choosy_days", Unit: "game days alone before asking less of a partner", Default: 5, Min: 1, Max: 60},
 	{Name: "crowd_places", Unit: "places left below which births slow down", Default: 30, Min: 0, Max: 60},
 	// Town (town.go): 1 lets the village dig a quarry pit when the loose rocks
-	// it can reach run low, and (with the later milestones) become a town and
-	// make tools. The rules after it only count while it is 1.
-	{Name: "town", Unit: "0 off, 1 on", Default: 0, Min: 0, Max: 1},
+	// it can reach run low, become a town and make tools. The rules after it
+	// only count while it is 1. M5: 1 in a new world; a save from before the
+	// rule loads with 0 (laterRules, preChangeRuleDefaults).
+	{Name: "town", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "pit_work", Unit: "ticks", Default: 10, Min: 1, Max: 100},
 	{Name: "pit_at", Unit: "stone in loose rocks", Default: 20, Min: 0, Max: 1000},
 	{Name: "tool_wood", Unit: "wood per tool", Default: 2, Min: 1, Max: 20},

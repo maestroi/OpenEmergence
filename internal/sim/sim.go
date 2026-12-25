@@ -1043,6 +1043,9 @@ func (w *World) StateHash() uint64 {
 	if w.yearsOn() {
 		w.hashYears(h)
 	}
+	if w.townOn() {
+		w.hashTown(h) // goal-7 M5: the tools and the Dug ride the hash only with the rule on
+	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))
 	}

@@ -21,6 +21,9 @@ func layoutWorld(t *testing.T, layout int) *sim.World {
 	if err := w.SetRule("layout", layout); err != nil {
 		t.Fatal(err)
 	}
+	if err := w.SetRule("town", 0); err != nil { // the world this page pins is before the town rule (M5)
+		t.Fatal(err)
+	}
 	w.SetBrain(llm.NewStub(1))
 	for i := 0; i < 10*sim.DayTicks; i++ {
 		w.Tick()

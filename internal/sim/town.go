@@ -215,3 +215,17 @@ func (w *World) toolWork(i int) string {
 	w.visit(i, w.buildings[bi], 0)
 	return ""
 }
+
+// hashTown adds what the rule knows to the state hash (GOAL "Conventions":
+// stage, buildings and tools are part of the state hash): the tools in store,
+// the tools in hand and the Dug the buildings bank. It runs only with the
+// rule on (M5), so a town-0 world keeps the hash from before this goal.
+func (w *World) hashTown(h *quickHash) {
+	putInt(h, int64(w.village.Tools))
+	for i := range w.buildings {
+		putInt(h, int64(w.buildings[i].Dug))
+	}
+	for i := range w.villagers {
+		putInt(h, int64(w.villagers[i].Tool))
+	}
+}
