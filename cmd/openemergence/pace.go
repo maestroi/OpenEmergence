@@ -34,6 +34,7 @@ func parseDaySpec(spec string, dayMin time.Duration) (auto bool, d time.Duration
 // (auto)`); whole minutes read as "N min", anything else as "N s" (a
 // fractional day like 4.5 s at 16× reads as "4.5 s").
 func formatPace(daySeconds float64, auto bool) string {
+	daySeconds = math.Round(daySeconds*10) / 10 // a tenth of a second is plenty
 	s := "1 day = "
 	if daySeconds >= 60 && math.Mod(daySeconds, 60) == 0 {
 		s += fmt.Sprintf("%d min", int(daySeconds)/60)

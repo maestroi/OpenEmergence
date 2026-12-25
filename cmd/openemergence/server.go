@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -133,8 +134,10 @@ func (c *paceCtrl) paceOf() paceJSON {
 	}
 	// The panel shows the CURRENT pace (README: the speed selector changes
 	// it — 16× at the 72 s default is 4.5 s per day), so report the day
-	// length divided by the speed multiplier.
-	secs := d.Seconds() / float64(speed)
+	// length divided by the speed multiplier, rounded to a tenth of a
+	// second (the auto tuner's +25% steps land on fractions like
+	// 98.876953125 s; 4.5 and whole seconds survive untouched).
+	secs := math.Round(d.Seconds()/float64(speed)*10) / 10
 	return paceJSON{Mode: map[bool]string{true: "auto", false: "fixed"}[auto], DaySeconds: secs, Text: formatPace(secs, auto)}
 }
 

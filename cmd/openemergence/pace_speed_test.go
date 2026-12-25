@@ -81,4 +81,11 @@ func TestPaceFollowsSpeedSelector(t *testing.T) {
 	if ds, text := getPace(); ds != 72 || text != "1 day = 72 s" {
 		t.Errorf("pace back at 1x = (%v, %q), want (72, %q)", ds, text, "1 day = 72 s")
 	}
+
+	// The auto tuner's +25% steps land on fractions (98.876953125 s was
+	// measured live): the report rounds to a tenth, whole seconds and the
+	// 4.5 s at 16× untouched.
+	if got := formatPace(98.876953125, true); got != "1 day = 98.9 s (auto)" {
+		t.Errorf("formatPace(98.876953125s, auto) = %q, want %q", got, "1 day = 98.9 s (auto)")
+	}
 }
