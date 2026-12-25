@@ -68,6 +68,9 @@ var buildingSpecs = map[string]buildingSpec{
 	"storehouse":  {15, 6, 20, 2, 2},
 	"fishing_hut": {8, 0, 10, 2, 2},
 	"farm_plot":   {4, 0, 6, 4, 2},
+	// goal-7 M1b (GOAL "Quarry pit"): 2x2 with a door, wood only — a village
+	// with no stone at all can build one.
+	"quarry_pit": {12, 0, 16, 2, 2},
 }
 
 // stage is a step in the life of a village (evolve.go): what it takes to get
@@ -102,7 +105,7 @@ type upgrade struct {
 var stages = []stage{
 	{
 		name:   "wooden camp",
-		builds: []wish{{kind: "farm_plot"}, {kind: "storehouse"}, {kind: "house"}, {kind: "fishing_hut"}},
+		builds: []wish{{kind: "farm_plot"}, {kind: "storehouse"}, {kind: "house"}, {kind: "fishing_hut"}, {kind: "quarry_pit"}},
 	},
 	{
 		name: "stone village", people: 50, food: 30, wood: 60, stone: 40,

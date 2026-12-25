@@ -618,6 +618,17 @@ func (w *World) cut(i int, wood bool, load int) string {
 	act, have, beside := "quarry", v.CarryStone, w.adjacentRock
 	if wood {
 		act, have, beside = "chop", v.CarryWood, w.adjacentTree
+	} else {
+		rock := beside
+		// goal-7 M1b (GOAL "Quarry pit"): the loose rocks come first; the
+		// quarry pit's door is what is left to dig when they are gone — the
+		// engine works a rock before the pit on the same tile.
+		beside = func(t int) int {
+			if rock(t) >= 0 || w.adjacentQuarryPit(t) >= 0 {
+				return t
+			}
+			return -1
+		}
 	}
 	if have >= load || w.Rule("carry_cap")-v.carryTotal() < 2 {
 		return w.haul(i)
@@ -767,6 +778,27 @@ func (w *World) harvests(fields int) int {
 	return fields*w.Rule("harvest_food")*DayTicks/CropRipeTicks + len(w.bushes)*DayTicks/w.BushRegrowEvery()
 }
 
+// rocksLeft is the stone the rock tiles still hold — the loose rock the
+// village can reach (goal-7 M1b, GOAL "Quarry pit").
+func (w *World) rocksLeft() int {
+	n := 0
+	for _, v := range w.rockAt {
+		n += v
+	}
+	return n
+}
+
+// quarryPitAround reports whether a quarry pit stands or is being built, so
+// the village does not ask for a second one (GOAL: "builds one").
+func (w *World) quarryPitAround() bool {
+	for _, b := range w.buildings {
+		if b.Kind == "quarry_pit" {
+			return true
+		}
+	}
+	return false
+}
+
 // lacks names the building the village needs most, "" when a site is open or
 // nothing is missing. It informs; a villager still has to propose it.
 func (w *World) lacks() string {
@@ -787,6 +819,8 @@ func (w *World) lacks() string {
 	switch {
 	case supply*10 < need*13:
 		return "farm_plot"
+	case w.evolveOn() && len(w.rockAt) > 0 && w.rocksLeft() < QuarryRocksLow && !w.quarryPitAround():
+		return "quarry_pit" // goal-7 M1b (GOAL "Quarry pit"): the loose rocks the village can reach are nearly used up
 	case w.villageCapacity() < 3*need && stores < 1+all/12,
 		w.layoutOn() && stores < min(2, 1+all/12): // the second one shortens the ways the most
 		return "storehouse"

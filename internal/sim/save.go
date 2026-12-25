@@ -205,6 +205,7 @@ type SaveDoc struct {
 	Stumps        map[int]int    `json:"stumps,omitempty"`        // goal-4 M1b: tile -> tick it regrows into a tree
 	TreeWork      map[int]int    `json:"treeWork,omitempty"`      // goal-4 M1b: chop ticks banked per tree
 	RockWork      map[int]int    `json:"rockWork,omitempty"`      // goal-4 M1b: quarry ticks banked per rock tile
+	PitWork       map[int]int    `json:"pitWork,omitempty"`       // goal-7 M1b: quarry ticks banked per quarry pit (building index)
 	Wear          map[int]int    `json:"wear,omitempty"`          // layout: tile -> steps, for the squares that have any
 	Size          int            `json:"size,omitempty"`          // squares on a side of the map (0 = 64, from before maps had a size)
 	Stage         int            `json:"stage,omitempty"`         // evolve: the village's stage, 0 = the first
@@ -291,6 +292,7 @@ func (w *World) Snapshot() SaveDoc {
 	doc.Stumps = copyIntMap(w.stumpAt)
 	doc.TreeWork = copyIntMap(w.treeWork)
 	doc.RockWork = copyIntMap(w.rockWork)
+	doc.PitWork = copyIntMap(w.pitWork)
 	if w.resScale > 0 {
 		doc.ResourceScale = w.resScale
 	}
@@ -463,6 +465,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		stumpAt:       copyIntMap(doc.Stumps),
 		treeWork:      copyIntMap(doc.TreeWork),
 		rockWork:      copyIntMap(doc.RockWork),
+		pitWork:       copyIntMap(doc.PitWork),
 		rockAt:        copyIntMap(doc.Rocks),
 		birthCooldown: copyIntMap(doc.BirthCooldown), // goal-4 M1d (a pre-M1d document reads no cooldown)
 		births:        doc.Births,

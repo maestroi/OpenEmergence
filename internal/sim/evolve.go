@@ -80,6 +80,8 @@ func (w *World) Gives(i int) string {
 		return fmt.Sprintf("Has %d field squares.", PlotFieldTiles)
 	case "fishing_hut":
 		return "Faster fishing nearby."
+	case "quarry_pit": // goal-7 M1b (GOAL "Quarry pit")
+		return "Stone, slowly, and never out."
 	}
 	return ""
 }

@@ -1138,9 +1138,29 @@ func (w *World) execute(i int, d Decision) bool {
 		return true
 	case "quarry":
 		// GOAL goal-4 "Stone": 6 ticks of work on one adjacent rock tile
-		// give 1 stone; the tile holds 10 stone, then becomes grass.
+		// give 1 stone; the tile holds 10 stone, then becomes grass. Loose
+		// rocks come first; goal-7 M1b (GOAL "Quarry pit"): with no rock
+		// next to it, a quarry pit's door yields stone slower (QuarryPitWork
+		// ticks) and the pit never runs out.
 		ri := w.adjacentRock(v.Y*w.size + v.X)
-		if ri < 0 || v.carryTotal()+1 > w.Rule("carry_cap") {
+		if ri < 0 {
+			bi := w.adjacentQuarryPit(v.Y*w.size + v.X)
+			if bi < 0 || v.carryTotal()+1 > w.Rule("carry_cap") {
+				v.Action = "idle"
+				return false
+			}
+			w.pitWork[bi]++
+			v.Action = "quarry"
+			v.Sleeping = false
+			v.workKind, v.workTile = "quarry", bi // M1e: the work continues tick by tick at the pit
+			if w.pitWork[bi] >= QuarryPitWork {
+				delete(w.pitWork, bi)
+				v.CarryStone++
+				v.workKind, v.workTile = "", -1
+			}
+			return true
+		}
+		if v.carryTotal()+1 > w.Rule("carry_cap") {
 			v.Action = "idle"
 			return false
 		}
@@ -1758,6 +1778,20 @@ func (w *World) adjacentRock(i int) int {
 		j := ny*w.size + nx
 		if n, ok := w.rockAt[j]; ok && n > 0 {
 			return j
+		}
+	}
+	return -1
+}
+
+// adjacentQuarryPit returns the index of the done quarry pit the villager on
+// tile i works at from its door, -1 when none (goal-7 M1b, GOAL "Quarry
+// pit": quarriers work at it from its door).
+func (w *World) adjacentQuarryPit(i int) int {
+	x, y := i%w.size, i/w.size
+	for bi := range w.buildings {
+		b := &w.buildings[bi]
+		if b.Kind == "quarry_pit" && b.Done && b.Task == "" && b.atDoor(x, y) {
+			return bi
 		}
 	}
 	return -1

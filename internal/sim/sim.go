@@ -68,10 +68,15 @@ const (
 	// Goal-4 M1b (GOAL.md "Resources"): the gather work cycles. One work tick
 	// is one decided action (chop/quarry/fish); the resource pays when its
 	// cycle completes.
-	ChopWork         = 4   // 4 ticks of chopping give 2 wood
-	ChopWood         = 2   // wood per completed chop cycle
-	StumpRegrowDays  = 2   // a stump grows back into a tree after 2 game days
-	QuarryWork       = 6   // 6 ticks of quarrying give 1 stone
+	ChopWork        = 4 // 4 ticks of chopping give 2 wood
+	ChopWood        = 2 // wood per completed chop cycle
+	StumpRegrowDays = 2 // a stump grows back into a tree after 2 game days
+	QuarryWork      = 6 // 6 ticks of quarrying give 1 stone
+	// Goal-7 M1b (GOAL.md "Quarry pit"): the pit digs from its door, slower
+	// than a loose rock, and never runs out; below this much stone left in the
+	// rocks a village builds one (it uses loose rocks first).
+	QuarryPitWork    = 10  // 10 ticks of pit quarrying give 1 stone — slower than QuarryWork
+	QuarryRocksLow   = 20  // the rocks are "nearly used up" below this much stone left
 	RockStonePerTile = 10  // a rock tile holds 10 stone, then becomes grass
 	FishWork         = 6   // 6 ticks of fishing give 1 fish
 	FishWorkHut      = 4   // 4 ticks within 5 tiles of a fishing hut
@@ -456,6 +461,7 @@ type World struct {
 	stumpAt  map[int]int
 	treeWork map[int]int
 	rockWork map[int]int
+	pitWork  map[int]int // goal-7 M1b: quarry ticks banked per quarry pit (building index)
 
 	// layout.go: the steps on every square that has any, the squares walked
 	// today, and what picks among the allowed spots (only the proof sets it).
@@ -563,7 +569,7 @@ func NewWorldSized(seed int64, villagers int, resourceScale float64, size int) *
 		bushCap = 1
 	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, size: size, tiles: make([]int, size*size), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
+	w := &World{seed: seed, rng: rng, size: size, tiles: make([]int, size*size), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, pitWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
@@ -977,6 +983,9 @@ func (w *World) StateHash() uint64 {
 	putResourceMap(h, w.stumpAt)
 	putResourceMap(h, w.treeWork)
 	putResourceMap(h, w.rockWork)
+	if len(w.pitWork) > 0 { // goal-7 M1b: the pit's work in flight rides the hash (GOAL "Conventions"); guarded so a world without a pit keeps its pre-goal hash
+		putResourceMap(h, w.pitWork)
+	}
 	// goal-4 M1d: the birth count and the per-house cooldown ride the hash
 	// too (GOAL "Conventions": everything new rides the state hash).
 	putInt(h, int64(w.births))
