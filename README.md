@@ -44,7 +44,8 @@ For a two-minute tour, see [TRY-IT.md](TRY-IT.md).
 The page shows the 64×64 map — lakes, a river with fords, forests, berry
 bushes and the farm field, all generated from the seed — with the villagers as
 coloured circles, their names above them. A thin bar at the top shows food,
-wood, stone, fish, the population and open building sites. The chat box under
+wood, stone, fish, how full the storehouses are (`stored 577/900`), the
+population and open building sites. The chat box under
 the map holds the event feed, newest line at the bottom, with **All**,
 **Villagers** and **News** (couples, births, deaths, finished buildings). One
 column on the right shows the villagers, or the one you selected; **Admin**
@@ -357,8 +358,10 @@ With the rule `layout` on 1, as in a new world, the place of a building matters:
 - **The spot**: a new building goes where it asks for the least walking: a house
   near a store and work, a farm plot near a store, a fishing hut near water and
   a store, a storehouse where it shortens the way from work to a store the most.
-  Nobody builds over a path if a spot beside it is as good. The village builds a
-  storehouse for every 8 people, also when there is room left in the others.
+  Nobody builds over a path if a spot beside it is as good. Because it
+  shortens the walks, the village builds a second storehouse at once and, when
+  everybody has a home, one for every 12 people, even with room left in the
+  others.
 - **The map** shows the doors and paths, and a tap on a building says why it
   stands there. `run --metrics m.json` reports the squares walked a day
   (`walked`) and the average for a person (`walked_per_person_day`).

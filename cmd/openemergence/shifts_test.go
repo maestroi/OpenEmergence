@@ -52,17 +52,24 @@ func (b randomBrain) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	return sim.Choice{Do: v.Options[b.r.Intn(len(v.Options))], Source: "stub"}, nil
 }
 
-// Choices matter: the engine keeps people fed whatever they choose, but five
+// Choices matter: the engine keeps people fed whatever they choose, but twenty
 // villages that choose at random end with at most three quarters of the people.
+// (Over 100 seeds it is 73%; five are too few to tell that from 75%.)
 func TestChoicesMatter(t *testing.T) {
 	people := func(random bool) (n int) {
-		for seed := int64(1); seed <= 5; seed++ {
+		left := make(chan int)
+		for seed := int64(1); seed <= 20; seed++ {
 			w := thrivingWorld(t, seed)
 			if w.SetBrain(llm.NewStub(seed)); random {
 				w.SetBrain(randomBrain{llm.NewStub(seed), rand.New(rand.NewSource(seed))})
 			}
-			stepRun(w, 30*sim.DayTicks, -1, nil)
-			n += w.Survivors()
+			go func() {
+				stepRun(w, 30*sim.DayTicks, -1, nil)
+				left <- w.Survivors()
+			}()
+		}
+		for range 20 {
+			n += <-left
 		}
 		return n
 	}

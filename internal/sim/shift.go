@@ -735,10 +735,12 @@ func (w *World) lacks() string {
 	case supply*10 < need*13:
 		return "farm_plot"
 	case w.villageCapacity() < 3*need && stores < 1+all/12,
-		w.layoutOn() && stores < 1+all/8: // also with room left: it shortens the ways
+		w.layoutOn() && stores < min(2, 1+all/12): // the second one shortens the ways the most
 		return "storehouse"
 	case outside > 0 || w.homesShort():
 		return "house"
+	case w.layoutOn() && stores < 1+all/12: // also with room left, for the ways
+		return "storehouse"
 	case supply*10 < need*16:
 		return "farm_plot"
 	}

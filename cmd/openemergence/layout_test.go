@@ -61,7 +61,7 @@ func TestLayoutMetrics(t *testing.T) {
 	for _, layout := range []int{0, 1} {
 		w := layoutWorld(t, layout)
 		p := filepath.Join(t.TempDir(), "m.json")
-		if err := writeMetrics(p, w.DayStats(), nil, nil, nil, 0, 0, false); err != nil {
+		if err := writeMetrics(p, w.DayStats(), gameDays(w.TickCount()), nil, nil, nil, 0, 0, false); err != nil {
 			t.Fatal(err)
 		}
 		b, err := os.ReadFile(p)
@@ -80,7 +80,7 @@ func TestLayoutMetrics(t *testing.T) {
 			t.Fatal(err)
 		}
 		walked, people := 0, 0
-		for _, d := range m.Days {
+		for _, d := range m.Days[:10] { // the eleventh has only begun
 			if walked, people = walked+d.Walked, people+d.Population; d.Layout != layout {
 				t.Errorf("a day row says layout %d, want %d", d.Layout, layout)
 			}
@@ -107,26 +107,36 @@ func TestLayoutPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	house := st.Buildings[len(st.Buildings)-1]
-	root := filepath.Join("..", "..")
-	for _, size := range [][2]string{{"1280", "800"}, {"390", "844"}} {
-		run := func(taps ...string) (sum struct {
-			Sprites map[string]int
-			Texts   map[string]string
-		}) {
-			args := append([]string{filepath.Join(root, "tools", "oe-mapshot"), filepath.Join(root, "web", "app.js"), state, "--width", size[0], "--height", size[1]}, taps...)
-			out, err := exec.Command(node, args...).CombinedOutput()
-			if err == nil {
-				err = json.Unmarshal(out, &sum)
-			}
-			if err != nil {
-				t.Fatalf("%v\n%s", err, out)
-			}
-			return sum
+	stock, stores := st.Village, 0
+	for _, b := range st.Buildings {
+		if b.Kind == "storehouse" && b.Done {
+			stores++
 		}
+	}
+	stored := fmt.Sprintf("stored %d/%d", stock.Food+stock.Wood+stock.Stone+stock.Fish, stores*300)
+	root := filepath.Join("..", "..")
+	run := func(size [2]string, taps ...string) (sum struct {
+		Sprites map[string]int
+		Texts   map[string]string
+	}) {
+		args := append([]string{filepath.Join(root, "tools", "oe-mapshot"), filepath.Join(root, "web", "app.js"), state, "--width", size[0], "--height", size[1]}, taps...)
+		out, err := exec.Command(node, args...).CombinedOutput()
+		if err == nil {
+			err = json.Unmarshal(out, &sum)
+		}
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		return sum
+	}
+	for _, size := range [][2]string{{"1280", "800"}, {"390", "844"}} {
 		at := []string{"--tap", fmt.Sprint(house.X*8 + 8), fmt.Sprint(house.Y*8 + 8)} // its middle, in the tool's 8 a square
-		sum := run(at...)
+		sum := run(size, at...)
 		if sum.Sprites["path"] == 0 || sum.Sprites["door"] == 0 {
 			t.Errorf("%v: %d path and %d door sprites on the map", size, sum.Sprites["path"], sum.Sprites["door"])
+		}
+		if got := sum.Texts["village-panel"]; !strings.Contains(got, stored) {
+			t.Errorf("%v: the top bar reads %q, want %q in it", size, got, stored)
 		}
 		if sum.Sprites["trail"] > 0 {
 			t.Errorf("%v: %d painted road sprites that are no path", size, sum.Sprites["trail"])
@@ -134,8 +144,19 @@ func TestLayoutPage(t *testing.T) {
 		if got := sum.Texts["why"]; !strings.HasSuffix(got, ". "+house.Why) {
 			t.Errorf("%v: tapping the %s shows %q, want its name and %q", size, house.Kind, got, house.Why)
 		}
-		if got := run(append(at, "--tap", "4", "4")...).Texts["why"]; got != "" {
+		if got := run(size, append(at, "--tap", "4", "4")...).Texts["why"]; got != "" {
 			t.Errorf("%v: %q still shows after a tap on the ground", size, got)
 		}
+	}
+	// A door nobody walked to is a doorstep, not a piece of path.
+	st.Paths = nil
+	if b, err = json.Marshal(st); err == nil {
+		err = os.WriteFile(state, b, 0o644)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum := run([2]string{"1280", "800"}); sum.Sprites["path"] > 0 || sum.Sprites["door"] == 0 {
+		t.Errorf("no paths in the village, but %d path and %d door sprites", sum.Sprites["path"], sum.Sprites["door"])
 	}
 }

@@ -119,6 +119,9 @@ func validJob(name string) bool {
 // VillageStock reports the storehouse stock (GOAL "Storehouse").
 func (w *World) VillageStock() Village { return w.village }
 
+// VillageCapacity is how much all finished storehouses hold together.
+func (w *World) VillageCapacity() int { return w.villageCapacity() }
+
 // Buildings lists the village's buildings in creation order.
 func (w *World) Buildings() []Building { return append([]Building(nil), w.buildings...) }
 

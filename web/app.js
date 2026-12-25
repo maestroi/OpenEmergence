@@ -193,7 +193,10 @@ function renderVillage(s) {
   died.title = deaths;
   const people = [item('population', v.population), item('births', v.births), died];
   if (v.sleeping_outside) people.push(element('span', v.sleeping_outside + ' sleeping outside', 'warn'));
-  const rows = [row(['food','wood','stone','fish'].map(k => item(k, v[k], 'icon-' + k))), row(people)];
+  const goods = ['food','wood','stone','fish'];
+  const stock = goods.map(k => item(k, v[k], 'icon-' + k));
+  if (v.capacity) stock.push(item('stored', goods.reduce((n, k) => n + v[k], 0) + '/' + v.capacity));
+  const rows = [row(stock), row(people)];
   for (const site of v.sites || []) {
     rows.push(row([element('span', site.kind.replace('_', ' ') + ' site ' + site.progress + '% built, ' +
       (site.need ? 'needs ' + site.need : 'all materials there'), '')]));
@@ -641,8 +644,8 @@ function terrain(s) {
 }
 
 const hasDoors = s => !!s.buildings?.some(b => b.doors);
-// The rule `layout`: the squares worn to a path and those at the doors, in the
-// art of the roads. Like there every square paints a quarter of four tiles.
+// The rule `layout`: a doorstep at every door, and the squares worn to a path in
+// the art of the roads. Like there every square paints a quarter of four tiles.
 function paths(s) {
   const doors = (s.buildings || []).flatMap(b => b.doors || []);
   const key = JSON.stringify([s.paths, doors]);
@@ -650,7 +653,7 @@ function paths(s) {
   pathsKey = key;
   pathL.removeChildren().forEach(o => o.destroy());
   const corners = new Map();
-  for (const i of new Set([...s.paths || [], ...doors])) {
+  for (const i of s.paths || []) {
     for (const [dx,dy,bit] of [[0,0,8],[1,0,4],[0,1,2],[1,1,1]]) {
       const at = [i%N+dx, Math.floor(i/N)+dy].join();
       corners.set(at, corners.get(at) | bit);

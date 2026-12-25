@@ -90,8 +90,10 @@ func writeMetrics(path string, stats []sim.DayStat, days int, terrain map[string
 	doc.Asks.Total = total
 	doc.Asks.PerDay = perDay
 	walked, people := 0, 0
-	for _, s := range stats {
-		walked, people = walked+s.Walked, people+s.Population
+	for i, s := range stats {
+		if i < days { // not a day that has only begun
+			walked, people = walked+s.Walked, people+s.Population
+		}
 		dj := dayJSON{
 			Day: s.Day, Population: s.Population, Food: s.Food, Actions: s.Actions,
 			Buildings: s.Buildings, Births: s.Births, Walked: s.Walked, Layout: s.Layout,

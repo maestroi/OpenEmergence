@@ -370,3 +370,31 @@ func TestLayoutInTheStateHash(t *testing.T) {
 	}
 	check("layout 0")
 }
+
+// Under the rule a second store goes up at once, because it saves the most
+// walking; the later ones wait until everybody has a home.
+func TestLayoutStoresAndHomes(t *testing.T) {
+	w := NewWorld(1)
+	w.rules.Set("harvest_food", 10) // food is no reason to build now
+	want := func(what, when string) {
+		t.Helper()
+		if got := w.lacks(); got != what {
+			t.Errorf("%s the village lacks %q, want %q", when, got, what)
+		}
+	}
+	want("storehouse", "with one store and no homes")
+	w.buildings = append(w.buildings, Building{Kind: "storehouse", Done: true})
+	want("house", "with two stores and no homes")
+	w.villagers = append(w.villagers, w.villagers[:4]...) // 24 people
+	want("house", "with two stores for 24 people and no homes")
+	for i := range w.villagers {
+		if i%4 == 0 {
+			w.buildings = append(w.buildings, Building{Kind: "house", Done: true})
+		}
+		w.villagers[i].Home = len(w.buildings) - 1
+	}
+	w.buildings = append(w.buildings, Building{Kind: "house", Done: true}) // and a free one
+	want("storehouse", "with two stores and homes for 24 people")
+	w.villagers = w.villagers[:20]
+	want("", "with two stores and homes for 20 people")
+}
