@@ -26,7 +26,7 @@ var feedLine = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*: [a-z_]+ \(.+\)$`)
 func oldWorldRules(t *testing.T) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "old-world.json")
-	if err := os.WriteFile(p, []byte(`{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}`), 0o644); err != nil {
+	if err := os.WriteFile(p, []byte(`{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return p
@@ -40,7 +40,7 @@ func pinOldWorld(t *testing.T, w *sim.World) {
 	for _, r := range []struct {
 		name string
 		val  int
-	}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}} {
+	}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}} {
 		if err := w.Rules().Set(r.name, r.val); err != nil {
 			t.Fatal(err)
 		}

@@ -15,6 +15,7 @@ import "testing"
 // each other by the night's sleep.
 func TestHousematesMeetAtNight(t *testing.T) {
 	w := NewWorldScaled(1, 20, 1)
+	w.Rules().Set("layout", 0) // home is inside the house, not at its door
 	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	tickTo(w, 60)              // day
 	w.village.Food = 60        // above the subsistence line (2 food per villager): the evening meet is affordable

@@ -252,6 +252,7 @@ func TestShiftFarmer(t *testing.T) {
 func TestShiftForagerFisher(t *testing.T) {
 	for _, job := range []string{"forager", "fisher"} {
 		w := shiftWorld(t, 1, 35, always(job))
+		w.Rules().Set("layout", 0) // to its door it is so far that the fisher eats on the way, and with room in its hands turns back to fish
 		w.village.Food = 0
 		most := 0
 		for i := 0; i < 2*DayTicks; i++ { // the shore is 16 tiles from the store here

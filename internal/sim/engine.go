@@ -27,6 +27,9 @@ import (
 // MaxAsksPerTick asks per villager per tick bounds instant-action chains.
 func (w *World) Tick() []Event {
 	w.tick++
+	if w.layoutOn() {
+		w.clearTheWay()
+	}
 	// Goal-4 M1b (GOAL "Wood"): a stump grows back into a tree after 2 game
 	// days (the tile was a tree all along — the stump only blocks chopping).
 	for i, regrow := range w.stumpAt {
@@ -223,9 +226,7 @@ func (w *World) Tick() []Event {
 		if v.Dead || len(v.path) == 0 {
 			continue
 		}
-		step := v.path[0]
-		v.path = v.path[1:]
-		v.X, v.Y = step[0], step[1]
+		w.walk(i)
 		if len(v.path) == 0 {
 			w.noteEmptyBush(i) // M4a: arriving next to an empty bush notes it
 			if v.gatherIntent && w.adjacentBush(i) >= 0 {
@@ -343,6 +344,9 @@ func (w *World) Tick() []Event {
 						continue
 					}
 					tx, ty := b.X+(k%2), b.Y+(k/2)
+					if w.layoutOn() {
+						ty = b.doorTile() / MapSize
+					}
 					k++
 					if v.X == tx && v.Y == ty {
 						continue // already home
@@ -542,6 +546,10 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 	if w.tick%DayTicks == 0 { // the day just ended: freeze its metrics row
 		w.dayStats = append(w.dayStats, w.daySnapshot(w.tick/DayTicks-1))
 		w.dayActions = make(map[string]int)
+		w.dayWalked = 0
+		if w.layoutOn() {
+			w.fadePaths()
+		}
 		// M2a: the day's source shares become the model panel's last-day
 		// shares, and the counters start fresh for the new day.
 		w.lastDaySrc = make(map[string]int, len(w.daySources))
@@ -1251,7 +1259,12 @@ func (w *World) execute(i int, d Decision) bool {
 			return false
 		}
 		spec := buildingSpecs[kind]
-		w.buildings = append(w.buildings, Building{Kind: kind, X: px, Y: py, WoodNeed: spec.wood, StoneNeed: spec.stone})
+		b := Building{Kind: kind, X: px, Y: py, WoodNeed: spec.wood, StoneNeed: spec.stone}
+		if w.layoutOn() {
+			_, b.Why = w.rate(kind)(px, py)
+		}
+		w.buildings = append(w.buildings, b)
+		w.clearTheWay() // nothing is in it without the rule
 		v.Action = "propose"
 		v.Sleeping = false
 		return true
@@ -1776,7 +1789,7 @@ func (w *World) nextToStorehouse(i int) bool {
 		}
 		for _, d := range dirs {
 			nx, ny := x+d[0], y+d[1]
-			if nx >= b.X && nx <= b.X+1 && ny >= b.Y && ny <= b.Y+1 {
+			if nx >= b.X && nx <= b.X+1 && ny >= b.Y && ny <= b.Y+1 && (!w.layoutOn() || b.atDoor(x, y)) {
 				return true
 			}
 		}
@@ -1925,6 +1938,10 @@ func (w *World) gatherable(x, y int) bool {
 // nearestGatherTile breadth-first searches passable tiles for the nearest
 // one adjacent to a bush holding berries; -1,-1 when none is reachable.
 func (w *World) nearestGatherTile(x0, y0 int) (int, int) {
+	if w.layoutOn() {
+		x, y, _ := w.nearest(x0, y0, w.gatherable)
+		return x, y
+	}
 	type pt struct{ x, y int }
 	var seen [MapSize * MapSize]bool
 	seen[y0*MapSize+x0] = true
@@ -1980,6 +1997,9 @@ func (w *World) nearestGatherTileFor(i int) (int, int) {
 // gatherTileMatching breadth-first searches passable tiles from (x0,y0) for
 // the nearest one matching; -1,-1,false when none is reachable.
 func (w *World) gatherTileMatching(x0, y0 int, match func(x, y int) bool) (int, int, bool) {
+	if w.layoutOn() {
+		return w.nearest(x0, y0, match)
+	}
 	type pt struct{ x, y int }
 	var seen [MapSize * MapSize]bool
 	seen[y0*MapSize+x0] = true
@@ -2045,6 +2065,9 @@ func (w *World) nearestFieldTile(x0, y0 int) (int, int) {
 // nearestFieldTileMatching breadth-first searches passable tiles for the
 // nearest farm field tile matching; -1,-1,false when none is reachable.
 func (w *World) nearestFieldTileMatching(x0, y0 int, match func(FieldTile) bool) (int, int, bool) {
+	if w.layoutOn() {
+		return w.nearest(x0, y0, func(x, y int) bool { fi := w.fieldAt(x, y); return fi >= 0 && match(w.field[fi]) })
+	}
 	type pt struct{ x, y int }
 	var seen [MapSize * MapSize]bool
 	seen[y0*MapSize+x0] = true
@@ -2072,6 +2095,9 @@ func (w *World) nearestFieldTileMatching(x0, y0 int, match func(FieldTile) bool)
 func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 	if !w.passable(x1, y1) {
 		return nil
+	}
+	if w.layoutOn() {
+		return w.route(x0, y0, x1, y1)
 	}
 	type pt struct{ x, y int }
 	start := pt{x0, y0}
@@ -2125,7 +2151,7 @@ func (w *World) isHomeWalk(i int) bool {
 		return false
 	}
 	p := v.path[len(v.path)-1]
-	return abs(p[0]-b.X)+abs(p[1]-b.Y) <= 2
+	return abs(p[0]-b.X)+abs(p[1]-b.Y) <= 2 || w.layoutOn() && b.atDoor(p[0], p[1])
 }
 
 func wasAdjacent(pos [][2]int, i, j int) bool {

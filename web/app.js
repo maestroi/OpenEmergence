@@ -400,8 +400,8 @@ const RAIN_COLOR = '#85c1e9', RAIN_DROPS = 96;
 const MAP_PX = N * TILE;
 const views = new Map();
 let overlay;
-let state, mapG, groundG, villagersL, rainG, night, fieldL, buildL;
-let landscape, harvest, buildingsKey;
+let state, mapG, groundG, villagersL, rainG, night, fieldL, buildL, pathL;
+let landscape, harvest, buildingsKey, pathsKey;
 const ripples = [];
 // The viewport is in CSS pixels. The camera focus stays in world pixels
 // across drawer changes and resizes, even when an axis is temporarily clamped.
@@ -593,6 +593,7 @@ function terrain(s) {
   ripples.length = 0;
   const {meadow,grove,edges,details} = art;
   const {roads,bridges} = trails(s);
+  if (hasDoors(s)) roads.clear(); // the rule `layout`: only real paths, see paths()
   const bushes = new Set(s.bushes?.map(at));
   s.tiles.forEach((t,i) => {
     // Stable visual variation, independent of the world's RNG.
@@ -639,6 +640,42 @@ function terrain(s) {
   }
 }
 
+const hasDoors = s => !!s.buildings?.some(b => b.doors);
+// The rule `layout`: the squares worn to a path and those at the doors, in the
+// art of the roads. Like there every square paints a quarter of four tiles.
+function paths(s) {
+  const doors = (s.buildings || []).flatMap(b => b.doors || []);
+  const key = JSON.stringify([s.paths, doors]);
+  if (key === pathsKey) return;
+  pathsKey = key;
+  pathL.removeChildren().forEach(o => o.destroy());
+  const corners = new Map();
+  for (const i of new Set([...s.paths || [], ...doors])) {
+    for (const [dx,dy,bit] of [[0,0,8],[1,0,4],[0,1,2],[1,1,1]]) {
+      const at = [i%N+dx, Math.floor(i/N)+dy].join();
+      corners.set(at, corners.get(at) | bit);
+    }
+  }
+  for (const [at,mask] of corners) {
+    const [x,y] = at.split(',');
+    place(pathL,art.edges,art.edges.path+mask,x*TILE,y*TILE,'path');
+  }
+  for (const i of doors) place(pathL,art.details,art.details.gravel,px(i),foot(i),'door');
+}
+
+// A tap on a building says why it stands there; a tap elsewhere clears the line.
+function tapBuilding(sprite, b) {
+  const {width: w, height: h} = sprite.texture.frame;
+  sprite.eventMode = 'static';
+  sprite.cursor = 'pointer';
+  sprite.hitArea = new PIXI.Rectangle(-w/2-6, -h-14, w+12, h+20); // with its name: 44 px for a finger
+  sprite.addEventListener('pointertap', () => {
+    if (drag?.moved) return;
+    const name = BUILDING_NAMES[b.kind] || b.kind;
+    byId('why').textContent = name[0].toUpperCase() + name.slice(1) + '. ' + b.why;
+  });
+}
+
 // goal-4 M3b (GOAL "How a person uses it"): buildings draw with their atlas
 // sprites (`house`, `storehouse`, `fishing_hut`, `farm_plot`) and their name;
 // an open site draws the matching `_site` sprite with a progress bar.
@@ -662,6 +699,7 @@ function buildings(s) {
     sprite.x = b.x * TILE + w / 2;
     sprite.y = (b.y + h / TILE) * TILE;
     buildL.addChild(sprite);
+    tapBuilding(sprite, b);
     const name = new PIXI.Text({text: BUILDING_NAMES[b.kind] || b.kind,
       style: {fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 12, fill: '#fff6ce'}});
     name.anchor.set(.5, 1);
@@ -677,6 +715,7 @@ function buildings(s) {
     sprite.x = site.x * TILE + w / 2;
     sprite.y = (site.y + h / TILE) * TILE;
     buildL.addChild(sprite);
+    tapBuilding(sprite, s.buildings?.find(b => b.x === site.x && b.y === site.y) || site);
     const bar = new PIXI.Graphics(); // progress bar over the site
     const bw = w - 4, bx = sprite.x - bw / 2, by = sprite.y - h - 5;
     const done = Math.max(0, Math.min(100, site.progress || 0)) / 100;
@@ -692,7 +731,8 @@ function drawMap(s) {
   byId('time').className = hour>=22 || hour<6 ? 'night' : '';
   night.alpha = hour>=22 || hour<6 ? .56 : hour===21 || hour===6 ? .21 : 0;
   buildings(s);
-  const key = JSON.stringify([s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at)]);
+  paths(s);
+  const key = JSON.stringify([s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at),hasDoors(s)]);
   if (key !== landscape) {
     landscape = key;
     harvest = null;
@@ -722,6 +762,7 @@ function drawMap(s) {
 // tapping empty ground (the full-map groundG target) clears the selection.
 function select(id) {
   if (drag?.moved) return;
+  byId('why').textContent = '';
   if (id !== selected) follow(false);
   selected = id;
   byId('follow').hidden = id === null;
@@ -1072,6 +1113,7 @@ app.init({
   .then(() => {
     mapG = new PIXI.Container();
     fieldL = new PIXI.Container();
+    pathL = new PIXI.Container();
     night = new PIXI.Graphics();
     night.rect(0,0,MAP_PX,MAP_PX).fill(0x101947);
     groundG = new PIXI.Graphics();
@@ -1088,6 +1130,7 @@ app.init({
     groundG.addEventListener('pointertap', () => select(null));
     buildL = new PIXI.Container(); // goal-4 M3b: atlas buildings and sites
     app.stage.addChild(mapG);
+    app.stage.addChild(pathL);
     app.stage.addChild(fieldL);
     app.stage.addChild(groundG);
     app.stage.addChild(buildL);

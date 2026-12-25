@@ -210,6 +210,7 @@ rockLoop:
 
 	// --- deposit/take: capacity 300 per storehouse (rules/thriving.json, T3a); over-full refused ---
 	w = NewWorld(1)
+	w.Rules().Set("layout", 0) // the store is open on every side
 	bs := w.Buildings()
 	if len(bs) != 1 || bs[0].Kind != "storehouse" {
 		t.Fatalf("stock world buildings %+v, want one storehouse", bs)
@@ -269,6 +270,7 @@ scan:
 
 	// --- routine eating takes food from a storehouse next to the villager ---
 	w = NewWorld(1)
+	w.Rules().Set("layout", 0)
 	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.Tick()                   // the world-start tick asks everyone (spawn event) — warm it up
 	v = stand(w, by*MapSize+bx)

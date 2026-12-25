@@ -32,6 +32,7 @@ type ReplayResult struct {
 // re-pins every tick's decision digest, so a decision shifted anywhere inside
 // the window is caught at the tick it left or joined (M6 tamper clause).
 func ReplaySave(doc SaveDoc) ReplayResult {
+	doc = beforeLayout(doc)
 	// M7 (GOAL.md L42): a windowed save (baseTick > 0 — an autosave holding
 	// the whole world state plus the decisions since the previous autosave)
 	// never replays history: the saved world is the reference, and the last
