@@ -28,7 +28,7 @@ func always(job string) chooseFunc {
 func shiftWorld(t *testing.T, n, tod int, b Brain) *World {
 	t.Helper()
 	w := NewWorld(1)
-	for name, v := range map[string]int{"shifts": 1, "storehouse_cap": 300, "eat_relief": 50, "harvest_food": 3} {
+	for name, v := range map[string]int{"shifts": 1, "storehouse_cap": 300, "eat_relief": 50, "harvest_food": 3, "years": 0} {
 		if err := w.SetRule(name, v); err != nil {
 			t.Fatal(err)
 		}

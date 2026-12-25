@@ -1,6 +1,9 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // Focus is what comes first for a villager now (goal-6 M2a, GOAL "How a
 // person uses it"): the stub's current priority and its reason in GOAL's own
@@ -62,6 +65,9 @@ func (w *World) Focus(i int) Focus {
 	// rungs below are the ask-driven world's order and stay for it.
 	if w.shiftsOn() {
 		if reason, ok := jobReason(v.shift.Do); ok {
+			if w.saving() && gathersFood(v.shift.Do) {
+				reason = strings.NewReplacer(" the field", "", " for food", "").Replace(reason) + " for winter"
+			}
 			return Focus{Full: v.shift.Do + ": " + reason + ", " + store, Short: v.shift.Do}
 		}
 	}

@@ -40,8 +40,21 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 		want[job] += n
 		left -= n
 	}
-	build := v.Site != "" || v.Lacks != ""
-	put("farmer", max(1, (v.Tiles+15)/16))
+	build, good, quarry := v.Site != "" || v.Lacks != "", reserveGood, reserveGood
+	switch v.Season {
+	case "winter": // the fields rest; with too little food until spring everybody looks for more
+		if v.Reserve < 10*v.WinterDays {
+			build = false
+		}
+		good = max(good, 10*v.WinterDays)
+		quarry = good
+		put("farmer", (v.Ripe+v.Bare+15)/16)
+	case "summer", "autumn": // work ahead
+		good = max(good, 10*v.WinterDays)
+		fallthrough
+	default:
+		put("farmer", max(1, (v.Tiles+15)/16))
+	}
 	if v.Reserve < reserveShort {
 		put("forager", min(8, v.Berries/8+1))
 	} else {
@@ -66,13 +79,11 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	if v.Stone < 10 && build {
 		put("quarrier", 1+left/4)
 	}
-	if v.Reserve >= reserveGood { // well fed: spare hands stock up for the next house
-		if v.Wood < v.Cap/5 {
-			put("woodcutter", left/3)
-		}
-		if v.Stone < v.Cap/10 {
-			put("quarrier", left/3)
-		}
+	if v.Reserve >= good && v.Wood < v.Cap/5 { // well fed: spare hands stock up for the next house
+		put("woodcutter", left/3)
+	}
+	if v.Reserve >= quarry && v.Stone < v.Cap/10 { // stone is far away and holds up all building: also before winter
+		put("quarrier", left/3)
 	}
 	put("forager", left/2)
 	put("fisher", left)
@@ -141,6 +152,9 @@ func days(tenths int) string { return fmt.Sprintf("%d.%d", tenths/10, tenths%10)
 func choicePrompt(v sim.ChoiceView) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "You are %s: %s.", v.Name, v.Personality)
+	if v.Season != "" && v.Age >= 0 {
+		fmt.Fprintf(&b, " You are %d days old.", v.Age)
+	}
 	if v.Last != "" {
 		fmt.Fprintf(&b, " Last you worked as %s.", v.Last)
 	}
@@ -169,6 +183,14 @@ func choicePrompt(v sim.ChoiceView) string {
 	}
 	fmt.Fprintf(&b, "Village: %d people, stock food for %s days (%s), wood %d, stone %d, store %d%% full. %d adults without a bed.\n",
 		v.Pop, days(v.Reserve), state, v.Wood, v.Stone, 100*(v.Cap-v.Free)/max(1, v.Cap), v.Outside)
+	switch {
+	case v.Season == "winter":
+		fmt.Fprintf(&b, "It is winter for %d more days: nothing grows, fishing is slow, and the food in store has to last.\n", v.WinterDays)
+	case v.Season != "" && v.Winter > 0:
+		fmt.Fprintf(&b, "It is %s. Winter comes in %d days and lasts %d: then nothing grows, and the village lives on the food in store.\n", v.Season, v.Winter, v.WinterDays)
+	case v.Season != "":
+		fmt.Fprintf(&b, "It is %s.\n", v.Season)
+	}
 	fmt.Fprintf(&b, "Field: %d tiles, %d ripe, %d bare. Berries on bushes: %d.\n", v.Tiles, v.Ripe, v.Bare, v.Berries)
 	if v.Site != "" {
 		fmt.Fprintf(&b, "Being built: %s, still needs %d wood, %d stone and builders.\n", v.Site, v.SiteWood, v.SiteStone)
@@ -254,11 +276,15 @@ func NeededJob(v sim.ChoiceView) string {
 // jobLines lists the jobs with how many hands each can use and has.
 func jobLines(b *strings.Builder, v sim.ChoiceView) {
 	short, hands := v.Reserve < reserveShort, handsFor(v)
+	farm, forage, fish := "best food per walk while tiles are ripe or bare", "quick food, but bushes refill slowly", "steady food, the lake never runs out"
+	if v.Season == "winter" {
+		farm, forage, fish = "ripe tiles still give food, but nothing grows before spring", "no new berries before spring", "the only new food, but it takes much longer than in summer"
+	}
 	b.WriteString("Work today, and who already does it:\n")
 	for _, j := range []struct{ job, note string }{
-		{"farmer", "best food per walk while tiles are ripe or bare"},
-		{"forager", "quick food, but bushes refill slowly"},
-		{"fisher", "steady food, the lake never runs out"},
+		{"farmer", farm},
+		{"forager", forage},
+		{"fisher", fish},
 		{"woodcutter", "wood for building"},
 		{"quarrier", "stone for building"},
 		{"builder", "farm plots for more food, storehouses, homes"},

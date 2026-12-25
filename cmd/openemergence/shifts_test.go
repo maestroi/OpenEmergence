@@ -54,17 +54,21 @@ func (b randomBrain) Choose(v sim.ChoiceView) (sim.Choice, error) {
 
 // Choices matter: the engine keeps people fed whatever they choose, but twenty
 // villages that choose at random end with at most three quarters of the people.
-// (Over 100 seeds it is 73%; five are too few to tell that from 75%.)
+// (Over 100 seeds it is 73%; five are too few to tell that from 75%.) With the
+// rule years growth slows down before day 30 and choices tell in the winter.
 func TestChoicesMatter(t *testing.T) {
-	people := func(random bool) (n int) {
+	people := func(random bool, years, days int) (n int) {
 		left := make(chan int)
 		for seed := int64(1); seed <= 20; seed++ {
 			w := thrivingWorld(t, seed)
+			if err := w.SetRule("years", years); err != nil {
+				t.Fatal(err)
+			}
 			if w.SetBrain(llm.NewStub(seed)); random {
 				w.SetBrain(randomBrain{llm.NewStub(seed), rand.New(rand.NewSource(seed))})
 			}
 			go func() {
-				stepRun(w, 30*sim.DayTicks, -1, nil)
+				stepRun(w, days*sim.DayTicks, -1, nil)
 				left <- w.Survivors()
 			}()
 		}
@@ -73,8 +77,10 @@ func TestChoicesMatter(t *testing.T) {
 		}
 		return n
 	}
-	if chosen, random := people(false), people(true); random*4 > chosen*3 {
-		t.Errorf("%d people with choices by need, %d with random ones; want at most three quarters", chosen, random)
+	for years, days := range []int{30, 45} {
+		if chosen, random := people(false, years, days), people(true, years, days); random*4 > chosen*3 {
+			t.Errorf("years %d, day %d: %d people with choices by need, %d with random ones; want at most three quarters", years, days, chosen, random)
+		}
 	}
 }
 

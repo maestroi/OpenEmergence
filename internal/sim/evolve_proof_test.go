@@ -82,6 +82,7 @@ func TestEvolveOffIsTheOldGame(t *testing.T) {
 				if err := w.SetRule("evolve", 0); err != nil {
 					t.Fatal(err)
 				}
+				w.SetRule("years", 0)
 				if ticks(w, month); w.StateHash() != want.day30[i] {
 					t.Fatalf("state %016x after 30 days, was %016x", w.StateHash(), want.day30[i])
 				}

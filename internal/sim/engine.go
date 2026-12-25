@@ -27,6 +27,7 @@ import (
 // MaxAsksPerTick asks per villager per tick bounds instant-action chains.
 func (w *World) Tick() []Event {
 	w.tick++
+	w.yearsTick()
 	if w.layoutOn() {
 		w.clearTheWay()
 	}
@@ -142,7 +143,8 @@ func (w *World) Tick() []Event {
 		} else if v.Health < 100 {
 			v.Health++
 		}
-		if v.Health <= 0 {
+		old := v.Health > 0 && w.dueToDie(i)
+		if v.Health <= 0 || old {
 			v.Health = 0
 			v.Dead = true
 			// M9 (T5's retained death-report leg, GOAL L9): the death line
@@ -162,13 +164,15 @@ func (w *World) Tick() []Event {
 			// death while the storehouse still held food is counted — before
 			// the dead villager's carry goes back, so the carry is not the
 			// village's store.
-			if v.Hunger > HealthHungerAt && w.village.Food+w.village.Fish > 0 {
+			if !old && v.Hunger > HealthHungerAt && w.village.Food+w.village.Fish > 0 {
 				w.starvedInStore++
 			}
 			// Goal-4 M1c (GOAL "Buildings"/"Storehouse"): a villager's carried
 			// materials go back to the village storehouse when they die — the
 			// shared stock does not lose what a carrier was hauling, so a site
-			// is never stranded by the death of its hauler.
+			// is never stranded by the death of its hauler. With the rule
+			// `years` the household comes first.
+			w.bequeath(i)
 			w.village.Food += v.Carry
 			w.village.Wood += v.CarryWood
 			w.village.Stone += v.CarryStone
@@ -178,16 +182,25 @@ func (w *World) Tick() []Event {
 			// into /api/state's deaths[] (the panel's death list) and the
 			// feed says "Ana died: starved".
 			cause := "exhausted"
-			if v.Hunger > HealthHungerAt {
+			if old {
+				cause = oldAge
+			} else if v.Hunger > HealthHungerAt {
 				cause = "starved"
 			}
-			w.deaths = append(w.deaths, Death{Name: v.Name, Tick: w.tick, Cause: cause})
+			w.deaths = append(w.deaths, Death{Name: v.Name, Tick: w.tick, Cause: cause, Age: max(0, w.Age(i))})
 			// The feed/report line carries the cause plus the doing, the
 			// tiles from food and the store (GOAL L9; the form the retired
 			// G6M8 yardstick pinned); deaths[] keeps the bare cause for the
 			// panel's `Name died: cause` list.
 			de := Event{Tick: w.tick, Villager: v.Name, Action: "died",
 				Reason: fmt.Sprintf("%s: was %s %d tiles from food, %d food in store", cause, wasAction, tilesFromFood, storeFood)}
+			if w.yearsOn() {
+				if last := w.farewell(i, cause); old {
+					de.Reason = cause + ", " + last
+				} else if last != "" { // the other causes keep their line
+					w.say("%s was %s.", v.Name, last)
+				}
+			}
 			w.pushFeed(de)
 			events = append(events, de)
 			// M4a: a death it saw — every living villager next to the dead
@@ -203,7 +216,8 @@ func (w *World) Tick() []Event {
 			continue
 		}
 	}
-	if w.tick%w.BushRegrowEvery() == 0 { // M3-pre: the berry_regrow_ticks rule, scale-divided
+	winter := w.winter()                            // years.go: nothing grows
+	if !winter && w.tick%w.BushRegrowEvery() == 0 { // M3-pre: the berry_regrow_ticks rule, scale-divided
 		cap := w.bushCap
 		if cap <= 0 {
 			cap = BushCapacity
@@ -218,7 +232,7 @@ func (w *World) Tick() []Event {
 	// L9/L25: ripe in 288 dry ticks, 144 while it rains).
 	for f := range w.field {
 		tile := &w.field[f]
-		if !tile.Planted || tile.Ripe() {
+		if !tile.Planted || tile.Ripe() || winter {
 			continue
 		}
 		tile.Growth++
@@ -1169,6 +1183,9 @@ func (w *World) execute(i int, d Decision) bool {
 		if w.nearFishingHut(v.Y*w.size + v.X) {
 			need = w.Rule("fish_work_hut")
 		}
+		if w.winter() {
+			need *= w.Rule("winter_fish")
+		}
 		v.fishWork++
 		v.Action = "fish"
 		v.Sleeping = false
@@ -1803,14 +1820,20 @@ func (w *World) nearFishingHut(i int) bool {
 // to a finished storehouse's footprint — the tiles deposit/take and the
 // routine storehouse meal work from (GOAL "Storehouse").
 func (w *World) nextToStorehouse(i int) bool {
-	x, y := i%w.size, i/w.size
+	x, y, layout := i%w.size, i/w.size, w.layoutOn()
 	for _, b := range w.buildings {
 		if b.Kind != "storehouse" || !b.Done {
 			continue
 		}
+		if layout {
+			if b.atDoor(x, y) {
+				return true
+			}
+			continue
+		}
 		for _, d := range dirs {
 			nx, ny := x+d[0], y+d[1]
-			if nx >= b.X && nx <= b.X+1 && ny >= b.Y && ny <= b.Y+1 && (!w.layoutOn() || b.atDoor(x, y)) {
+			if nx >= b.X && nx <= b.X+1 && ny >= b.Y && ny <= b.Y+1 {
 				return true
 			}
 		}
@@ -2087,7 +2110,7 @@ func (w *World) nearestFieldTile(x0, y0 int) (int, int) {
 // nearest farm field tile matching; -1,-1,false when none is reachable.
 func (w *World) nearestFieldTileMatching(x0, y0 int, match func(FieldTile) bool) (int, int, bool) {
 	if w.layoutOn() {
-		return w.nearest(x0, y0, func(x, y int) bool { fi := w.fieldAt(x, y); return fi >= 0 && match(w.field[fi]) })
+		return w.nearestField(x0, y0, match)
 	}
 	type pt struct{ x, y int }
 	seen := make([]bool, len(w.tiles))

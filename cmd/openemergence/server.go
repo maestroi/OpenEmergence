@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
@@ -654,6 +655,9 @@ type villagerJSON struct {
 	IsChild   bool           `json:"is_child"`  // goal-4 M1a: false until births land (M1d/M5)
 	Home      *int           `json:"home"`      // goal-4 M1a: null until houses land (M1c) — a building index or null
 	Family    []string       `json:"family"`    // living relatives: "Ana (partner)" (sim/household.go)
+	// years: the age in days, and whether it is too old for children
+	Age *int `json:"age,omitempty"`
+	Old bool `json:"old,omitempty"`
 }
 
 // planStepJSON is one step of a villager's day plan (M2a, GOAL "Day plan
@@ -761,6 +765,8 @@ type stateJSON struct {
 	LastAnswer string  `json:"last_answer"`
 	// layout: the squares worn to a path
 	Paths []int `json:"paths,omitempty"`
+	// years
+	Season *seasonJSON `json:"season,omitempty"`
 }
 
 // brainJSON is the Brain panel's state (goal-5 M5b, GOAL.md L10): mode is the
@@ -793,6 +799,10 @@ type villageJSON struct {
 	Sites           []siteJSON `json:"sites"`
 	Capacity        int        `json:"capacity"` // what the storehouses hold together
 	Stage           *stageJSON `json:"stage,omitempty"`
+	// years: how long the food in store lasts, and why a village that lost half
+	// of its people did so
+	FoodDays *float64 `json:"food_days,omitempty"`
+	Decline  string   `json:"decline,omitempty"`
 }
 
 // stageJSON is the village's stage under the rule evolve, the next one and
@@ -842,6 +852,14 @@ type deathJSON struct {
 	Name  string `json:"name"`
 	Tick  int    `json:"tick"`
 	Cause string `json:"cause"`
+	Age   *int   `json:"age,omitempty"` // years
+}
+
+// seasonJSON is the season under the rule years. Text is how the page and the
+// report say it.
+type seasonJSON struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
 }
 
 // focusOf is the villager's focus line for /api/state (goal-6 M2a, GOAL "How
@@ -896,6 +914,12 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			st.Village.Deaths++
 		}
 	}
+	if s := w.Season(); s.Name != "" {
+		st.Season = &seasonJSON{Name: s.Name, Text: s.String()}
+		food := float64(w.FoodDays()) / 10
+		st.Village.FoodDays, st.Village.Decline = &food, w.Decline()
+		st.Village.Deaths = len(w.Deaths()) // the villagers list forgets the dead after a while
+	}
 	st.Village.SleepingOutside = sleepingOutside
 	if name, next, missing := w.Stage(); name != "" {
 		st.Village.Stage = &stageJSON{Name: name, Next: next, Missing: missing}
@@ -911,8 +935,12 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			st.Village.Sites = append(st.Village.Sites, siteJSON{Kind: b.Kind, X: b.X, Y: b.Y, Progress: w.Progress(i), Need: need, Name: w.Name(i), Task: b.Task})
 		}
 	}
-	for _, d := range w.Deaths() { // M5 (GOAL outcome 6): deaths stay listed
-		st.Deaths = append(st.Deaths, deathJSON{Name: d.Name, Tick: d.Tick, Cause: d.Cause})
+	deaths := w.Deaths()
+	if st.Season != nil { // a village of many years has hundreds, and the page asks twice a second
+		deaths = deaths[max(0, len(deaths)-50):]
+	}
+	for _, d := range deaths { // M5 (GOAL outcome 6): deaths stay listed
+		st.Deaths = append(st.Deaths, deathJSON{Name: d.Name, Tick: d.Tick, Cause: d.Cause, Age: known(cmp.Or(d.Age, -1))})
 	}
 	for _, b := range w.Bushes() {
 		st.Bushes = append(st.Bushes, bushJSON{X: b.X, Y: b.Y, Berries: b.Berries})
@@ -932,6 +960,13 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		st.Model.Open, st.Model.Waiting, st.Model.AvgReplyMS = tracker.snapshot()
 	}
 	for i, v := range w.Villagers() {
+		if w.Gone(i) {
+			continue
+		}
+		age := w.Age(i)
+		if v.Dead { // it doesn't grow older; the list of deaths has its age
+			age = -1
+		}
 		last := []any{}
 		for _, r := range w.Recent(i) {
 			last = append(last, map[string]any{
@@ -959,6 +994,8 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			IsChild:   v.IsChild, // goal-4 M1d: children are born (GOAL "Families and births")
 			Home:      homeOf(v.Home),
 			Family:    w.Family(i),
+			Age:       known(age),
+			Old:       age >= 0 && w.Old(i),
 		})
 	}
 	for _, e := range w.Feed() {
@@ -970,6 +1007,14 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		st.Feed = append(st.Feed, eventLine(e))
 	}
 	return st
+}
+
+// known is an age for the page, nil for -1: nobody has one, or nobody wrote it down.
+func known(age int) *int {
+	if age < 0 {
+		return nil
+	}
+	return &age
 }
 
 // eventLine is a decision as the feed and the headless run print it, with its

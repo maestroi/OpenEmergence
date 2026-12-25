@@ -2,7 +2,6 @@ package sim
 
 import (
 	"fmt"
-	"hash"
 	"slices"
 )
 
@@ -118,27 +117,36 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 	}
 	// A step costs one of two numbers, so two plain queues stay in order by
 	// themselves: the squares reached over a path and those over grass.
-	var paths, rest []int32
+	paths, rest := w.queues[0][:0], w.queues[1][:0]
+	w.queues = [2][]int32{} // fits may search too
+	defer func(p, r *[]int32) { w.queues = [2][]int32{*p, *r} }(&paths, &rest)
+	nextP, nextR := 0, 0
 	for _, t := range from {
 		cost[t] = 0
 		paths = append(paths, int32(t))
 	}
-	for len(paths)+len(rest) > 0 {
-		q := &paths
-		if len(paths) == 0 || len(rest) > 0 && cost[rest[0]] < cost[paths[0]] {
-			q = &rest
+	size, tiles := w.size, w.tiles
+	for nextP < len(paths) || nextR < len(rest) {
+		var t int
+		if nextP == len(paths) || nextR < len(rest) && cost[rest[nextR]] < cost[paths[nextP]] {
+			t = int(rest[nextR])
+			nextR++
+		} else {
+			t = int(paths[nextP])
+			nextP++
 		}
-		t := int((*q)[0])
-		*q = (*q)[1:]
 		if fits != nil && cost[t] > 0 && fits(t) {
 			return t, cost, prev
 		}
-		tx, ty := t%w.size, t/w.size
+		tx, ty := t%size, t/size
 		for _, d := range dirs {
 			x, y := tx+d[0], ty+d[1]
-			u := y*w.size + x
+			if x < 0 || y < 0 || x >= size || y >= size {
+				continue
+			}
+			u := y*size + x
 			// out of a building is allowed, into one is not
-			if !w.passable(x, y) || cost[u] >= 0 || walls[u] && !walls[t] {
+			if cost[u] >= 0 || tiles[u] != Grass || walls[u] && !walls[t] {
 				continue
 			}
 			cost[u], prev[u] = cost[t]+enter[u], int32(t)
@@ -154,7 +162,11 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 
 // nearest is the square that fits and is reached soonest from (x0,y0).
 func (w *World) nearest(x0, y0 int, fits func(x, y int) bool) (int, int, bool) {
-	end, cost, _ := w.search([]int{y0*w.size + x0}, func(t int) bool { return fits(t%w.size, t/w.size) })
+	return w.nearestSquare(y0*w.size+x0, func(t int) bool { return fits(t%w.size, t/w.size) })
+}
+
+func (w *World) nearestSquare(from int, fits func(t int) bool) (int, int, bool) {
+	end, cost, _ := w.search([]int{from}, fits)
 	w.spare = cost[:cap(cost)]
 	if end < 0 {
 		return -1, -1, false
@@ -442,7 +454,7 @@ func (w *World) eveningStore(i int) Building {
 }
 
 // hashLayout adds what the rule knows to the state hash.
-func (w *World) hashLayout(h hash.Hash64) {
+func (w *World) hashLayout(h *quickHash) {
 	fmt.Fprint(h, w.Rule("path_speed"), w.Rule("path_steps"), w.Rule("path_fade"))
 	putResourceMap(h, w.wear)
 	for i := range w.villagers {
@@ -454,7 +466,7 @@ func (w *World) hashLayout(h hash.Hash64) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve"}
+var laterRules = []string{"layout", "evolve", "years"}
 
 // isOff reports the entry in the god log of a world that began without a rule.
 func isOff(g SaveGod) bool {

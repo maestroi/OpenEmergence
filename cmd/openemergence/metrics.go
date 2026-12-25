@@ -36,6 +36,7 @@ type dayJSON struct {
 	Deaths []struct {
 		Name  string `json:"name"`
 		Cause string `json:"cause"`
+		Age   int    `json:"age,omitempty"` // in days, with the rule years
 	} `json:"deaths"`
 	// Jobs counts the living villagers per job at the day's end (GOAL
 	// outcome 1: every job name, so a row never omits one).
@@ -43,6 +44,18 @@ type dayJSON struct {
 	// Walked is every square walked that day; Layout is the rule `layout`.
 	Walked int `json:"walked"`
 	Layout int `json:"layout"`
+	// With the rule years: the season of that day, the days of food in store,
+	// and how many are children, too old for children, and couples.
+	*yearsRow
+}
+
+type yearsRow struct {
+	Season   string  `json:"season"`
+	Year     int     `json:"year"`
+	FoodDays float64 `json:"food_days"`
+	Children int     `json:"children"`
+	Old      int     `json:"old"`
+	Couples  int     `json:"couples"`
 }
 
 // gameDays counts the game days a run has elapsed: every completed day, plus
@@ -107,12 +120,17 @@ func writeMetrics(path string, mapSize int, stats []sim.DayStat, days int, terra
 		dj.Deaths = []struct {
 			Name  string `json:"name"`
 			Cause string `json:"cause"`
+			Age   int    `json:"age,omitempty"`
 		}{}
 		for _, d := range s.Deaths {
 			dj.Deaths = append(dj.Deaths, struct {
 				Name  string `json:"name"`
 				Cause string `json:"cause"`
-			}{Name: d.Name, Cause: d.Cause})
+				Age   int    `json:"age,omitempty"`
+			}{Name: d.Name, Cause: d.Cause, Age: d.Age})
+		}
+		if s.Season.Name != "" {
+			dj.yearsRow = &yearsRow{s.Season.Name, s.Season.Year, float64(s.FoodDays) / 10, s.Children, s.Old, s.Couples}
 		}
 		doc.Days = append(doc.Days, dj)
 	}

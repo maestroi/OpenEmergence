@@ -30,7 +30,7 @@ func (w *World) pairWarmth(a, b string) int {
 func (w *World) couldPair(i, j int) bool {
 	a, b := &w.villagers[i], &w.villagers[j]
 	if i == j || a.Dead || b.Dead || a.IsChild || b.IsChild || a.shift.Partner > 0 || b.shift.Partner > 0 ||
-		slices.Contains(a.shift.Parents[:], j+1) || slices.Contains(b.shift.Parents[:], i+1) {
+		slices.Contains(a.shift.Parents[:], j+1) || slices.Contains(b.shift.Parents[:], i+1) || !w.suits(i, j) {
 		return false
 	}
 	for _, p := range a.shift.Parents {
@@ -128,17 +128,20 @@ func (w *World) households() []Event {
 			continue
 		}
 		if p := v.shift.Partner; p > 0 && w.villagers[p-1].Dead {
-			v.shift.Partner = 0
+			v.shift.Partner, v.since = 0, w.tick
 		}
 		if v.IsChild && w.tick-v.bornTick >= w.Rule("child_days")*DayTicks {
 			v.IsChild = false
+			if w.yearsOn() {
+				w.say("%s is grown up and starts to work.", v.Name)
+			}
 		}
 	}
 	for { // the warmest pair first
-		warm, a, b := BirthScoreMin-1, -1, -1
+		warm, a, b := 0, -1, -1
 		for i := range w.villagers {
 			for j := i + 1; j < len(w.villagers); j++ {
-				if m := min(w.Relation(i, j), w.Relation(j, i)); m > warm && w.couldPair(i, j) {
+				if m := min(w.Relation(i, j), w.Relation(j, i)); m > warm && m >= max(w.asks(i), w.asks(j)) && w.couldPair(i, j) {
 					warm, a, b = m, i, j
 				}
 			}
@@ -152,26 +155,43 @@ func (w *World) households() []Event {
 		w.pushFeed(ev)
 		events = append(events, ev)
 	}
+	w.clearGraves()
 	w.assignHomes()
+	missing := noCouple // for a birth today
 	for i, n := 0, len(w.villagers); i < n; i++ {
 		v := &w.villagers[i]
 		j := v.shift.Partner - 1
-		if v.Dead || j < i || v.Home < 0 || v.Home != w.villagers[j].Home || w.livesIn(v.Home) >= w.room(v.Home) {
+		if v.Dead || j < i || !w.parentAge(i) || !w.parentAge(j) {
 			continue
 		}
-		last := max(v.shift.LastKid, w.villagers[j].shift.LastKid)
-		if last > 0 && w.tick-last < w.Rule("birth_gap_days")*DayTicks {
+		if v.Home < 0 || v.Home != w.villagers[j].Home || w.livesIn(v.Home) >= w.room(v.Home) {
+			missing = max(missing, noRoom)
 			continue
 		}
-		if all := w.Survivors(); all >= PopulationCap || w.foodReserve(all) < w.Rule("birth_reserve") {
+		last, all := max(v.shift.LastKid, w.villagers[j].shift.LastKid), w.Survivors()
+		if last > 0 && w.tick-last < w.birthGap(all) {
+			missing = max(missing, tooSoon)
+			continue
+		}
+		if all >= PopulationCap {
+			missing = noPlace
+			break
+		} else if w.foodReserve(all) < w.birthReserve() {
+			missing = noFood
 			break
 		}
 		v.shift.LastKid, w.villagers[j].shift.LastKid = w.tick, w.tick
 		home := v.Home
-		events = append(events, w.birth(home, i, j)) // moves w.villagers: v is stale from here
-		kid := &w.villagers[len(w.villagers)-1]
+		ev := w.birth(home, i, j) // moves w.villagers: v is stale from here
+		events = append(events, ev)
+		kid := &w.villagers[w.villagerByName(ev.Villager)]
 		kid.Home, kid.shift.Parents = home, [2]int{i + 1, j + 1}
 	}
+	w.tally(func(s *SeasonStat) {
+		if s.Born += w.birthDay; w.birthDay == 0 {
+			s.No[missing]++
+		}
+	})
 	return events
 }
 
@@ -241,6 +261,9 @@ func (w *World) Family(i int) []string {
 		if slices.Contains(w.villagers[j].shift.Parents[:], i+1) {
 			add(j+1, "child")
 		}
+	}
+	if w.yearsOn() {
+		return append(out, w.parents(i)...)
 	}
 	add(s.Parents[0], "parent")
 	add(s.Parents[1], "parent")

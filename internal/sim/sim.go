@@ -9,7 +9,6 @@ import (
 	"math"
 	"math/rand"
 	"slices"
-	"sort"
 )
 
 const (
@@ -318,6 +317,9 @@ type Villager struct {
 	shift        ShiftState       // shift.go: the chosen job and family, used while the rule `shifts` is 1
 
 	stride int // layout.go: the part of a step that is left over on a path
+
+	since int       // years.go: the tick it became single, of a dead one the tick it died
+	from  [2]string // years.go: the names of its parents, which stay when their graves are gone
 }
 
 // Bush is one berry bush on the map (GOAL.md L25).
@@ -330,6 +332,7 @@ type Death struct {
 	Name  string `json:"name"`
 	Tick  int    `json:"tick"`
 	Cause string `json:"cause"`
+	Age   int    `json:"age,omitempty"` // years.go: in days
 }
 
 // FieldTile is one of the 16 farm field tiles (GOAL.md L25): bare until a
@@ -387,6 +390,10 @@ type DayStat struct {
 	Jobs map[string]int
 	// Walked counts the squares everybody walked that day; Layout is the rule.
 	Walked, Layout int
+	// years: the season, the food in store in tenths of a day, and how many
+	// were children, too old for children, and couples
+	Season                           Season
+	FoodDays, Children, Old, Couples int
 }
 
 type World struct {
@@ -469,6 +476,17 @@ type World struct {
 	move     *Move
 	upgraded int
 	news     []Event
+
+	calendar calendar     // years.go
+	seasons  []SeasonStat // years.go: what happened in each season so far
+
+	// speed.go: room to work in, no part of the world.
+	goals  marks
+	hasher quickHash
+	land   []int32 // lands() of landOf
+	landOf []int
+	landAt int
+	queues [2][]int32
 }
 
 // names is the GOAL.md L31 fixed name list — it covers the stock world's 20
@@ -913,7 +931,9 @@ func (w *World) daySnapshot(day int) DayStat {
 		}
 		jobs[j]++
 	}
-	return DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout")}
+	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout")}
+	w.yearsRow(&row)
+	return row
 }
 
 // StateHash covers every villager's needs, position and inventory, every
@@ -921,7 +941,8 @@ func (w *World) daySnapshot(day int) DayStat {
 // determinism and replay compare the world itself. The save's per-tick hashes
 // additionally mix in the tick's decision digest (Tick; PLAN M6 item).
 func (w *World) StateHash() uint64 {
-	h := fnv.New64a()
+	h := &w.hasher
+	h.sum = fnvStart
 	putInt(h, w.seed)
 	putInt(h, int64(w.tick))
 	for _, v := range w.villagers {
@@ -986,8 +1007,8 @@ func (w *World) StateHash() uint64 {
 		h.Write([]byte(v.Job))
 	}
 	if w.shiftsOn() {
-		for _, v := range w.villagers {
-			fmt.Fprintf(h, "%+v", v.shift)
+		for i := range w.villagers {
+			h.shift(&w.villagers[i].shift)
 		}
 	}
 	// GOAL.md L52: the state hash covers memories and relationship scores.
@@ -1014,6 +1035,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.Rule("evolve") > 0 {
 		w.hashEvolve(h)
+	}
+	if w.yearsOn() {
+		w.hashYears(h)
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))
@@ -1056,6 +1080,10 @@ func putStr(h hash.Hash64, s string) {
 }
 
 func putInt(h hash.Hash64, x int64) {
+	if q, ok := h.(*quickHash); ok {
+		q.int(x)
+		return
+	}
 	var buf [8]byte
 	for i := 0; i < 8; i++ {
 		buf[i] = byte(x >> (8 * i))
@@ -1068,18 +1096,7 @@ func putByte(h hash.Hash64, b byte) { h.Write([]byte{b}) }
 // putResourceMap mixes a tile-keyed resource map (rock, stump, work in
 // flight) into the hash in tile order — deterministic for the state hash
 // and the replay comparison (GOAL "Conventions").
-func putResourceMap(h hash.Hash64, m map[int]int) {
-	keys := make([]int, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Ints(keys)
-	putInt(h, int64(len(keys)))
-	for _, k := range keys {
-		putInt(h, int64(k))
-		putInt(h, int64(m[k]))
-	}
-}
+func putResourceMap(h *quickHash, m map[int]int) { h.resources(m) }
 
 func b2(b bool) byte {
 	if b {

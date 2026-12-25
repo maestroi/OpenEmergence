@@ -19,6 +19,7 @@ import (
 
 type m4bRelState struct {
 	Villagers []struct {
+		ID        int    `json:"id"`
 		Name      string `json:"name"`
 		Relations []struct {
 			Name  string `json:"name"`
@@ -57,7 +58,7 @@ func TestM4bRelationsInState(t *testing.T) {
 	}
 	total := 0
 	ws := w.Villagers()
-	for i, v := range st.Villagers {
+	for _, v := range st.Villagers {
 		if v.Relations == nil {
 			t.Errorf("%s: relations must be present (empty list allowed)", v.Name)
 			continue
@@ -71,8 +72,8 @@ func TestM4bRelationsInState(t *testing.T) {
 					j = k
 				}
 			}
-			if j < 0 || w.Relation(i, j) != r.Score {
-				t.Errorf("%s: relation %s score %d must match the sim (%d)", v.Name, r.Name, r.Score, w.Relation(i, j))
+			if j < 0 || w.Relation(v.ID, j) != r.Score {
+				t.Errorf("%s: relation %s score %d must match the sim (%d)", v.Name, r.Name, r.Score, w.Relation(v.ID, j))
 			}
 			switch {
 			case r.Score >= 30 && r.Kind != "friend":

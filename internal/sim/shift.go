@@ -58,6 +58,11 @@ type ChoiceView struct {
 	NearestFoodX    int
 	NearestFoodY    int
 	NearestFoodDist int
+	// years.go: the season ("" without the rule), the days until winter (0 in
+	// winter, -1 without one), how long winter lasts or goes on, and the own
+	// age in days (-1 when nobody ages).
+	Season                  string
+	Winter, WinterDays, Age int
 }
 
 // Chooser is a Brain that answers choices. ErrChoicePending says that the
@@ -405,6 +410,9 @@ func (w *World) find(i int, fits func(tile int) bool) (int, int, bool) {
 	if fits(v.Y*w.size + v.X) {
 		return v.X, v.Y, true
 	}
+	if w.layoutOn() {
+		return w.nearestSquare(v.Y*w.size+v.X, fits)
+	}
 	return w.gatherTileMatching(v.X, v.Y, func(x, y int) bool { return fits(y*w.size + x) })
 }
 
@@ -527,9 +535,7 @@ func (w *World) forage(i, least int, goal string) string {
 		return "gather"
 	}
 	for ; least > 0; least -= 2 {
-		if x, y, ok := w.find(i, func(t int) bool {
-			return w.bushBeside(t, least) && !w.claimed(i, t%w.size, t/w.size)
-		}); ok {
+		if x, y, ok := w.findBush(i, least); ok {
 			w.walkTo(i, x, y, goal)
 			if goal == "" {
 				w.tooFar(i)
@@ -538,20 +544,6 @@ func (w *World) forage(i, least int, goal string) string {
 		}
 	}
 	return ""
-}
-
-// bushBeside reports whether a bush with at least n berries is next to tile t.
-func (w *World) bushBeside(t, n int) bool {
-	for _, d := range dirs {
-		x, y := t%w.size+d[0], t/w.size+d[1]
-		if x < 0 || y < 0 || x >= w.size || y >= w.size {
-			continue
-		}
-		if bi, ok := w.bushAt[y*w.size+x]; ok && w.bushes[bi].Berries >= n {
-			return true
-		}
-	}
-	return false
 }
 
 // do carries out one action where villager i stands.
@@ -625,7 +617,11 @@ func (w *World) cut(i int, wood bool, load int) string {
 	if beside(v.Y*w.size+v.X) >= 0 && w.do(i, act, "") {
 		return act
 	}
-	w.goWork(i, func(t int) bool { return beside(t) >= 0 })
+	if wood {
+		w.goWork(i, func(t int) bool { return beside(t) >= 0 })
+	} else if x, y, ok := w.findRock(i); ok && w.walkTo(i, x, y, "") {
+		w.tooFar(i)
+	}
 	return ""
 }
 
@@ -777,7 +773,7 @@ func (w *World) lacks() string {
 	}
 	all, _, outside := w.people()
 	need := all * DayTicks / w.Rule("eat_relief") // food a day
-	supply := w.harvests(len(w.field))
+	supply, crops := w.harvests(len(w.field)), w.yearRound(need)
 	stores := 0
 	for _, b := range w.buildings {
 		if b.Kind == "storehouse" && b.Task != "demolish" {
@@ -785,16 +781,16 @@ func (w *World) lacks() string {
 		}
 	}
 	switch {
-	case supply*10 < need*13:
+	case supply*10 < crops*13:
 		return "farm_plot"
 	case w.villageCapacity() < 3*need && stores < 1+all/12,
 		w.layoutOn() && stores < min(2, 1+all/12): // the second one shortens the ways the most
 		return "storehouse"
-	case (outside > 0 || w.homesShort()) && w.toUpgrade("house") < 0 && !w.upgrading("house"):
+	case (outside > 0 || w.homesShort()) && !w.homesEmpty() && w.toUpgrade("house") < 0 && !w.upgrading("house"):
 		return "house"
-	case w.layoutOn() && stores < 1+all/12: // also with room left, for the ways
+	case w.layoutOn() && stores < 1+all/12, !w.roomForWinter(stores, all, need): // also with room left, for the ways
 		return "storehouse"
-	case supply*10 < need*16:
+	case supply*10 < crops*16:
 		return "farm_plot"
 	}
 	return w.wished()
@@ -819,6 +815,12 @@ func (w *World) choiceView(i int) ChoiceView {
 	c.Pop, c.Adults, c.Outside = w.people()
 	c.Reserve = w.foodReserve(c.Pop)
 	c.Carry = v.Carry
+	c.Age = w.Age(i)
+	if s := w.Season(); s.Name == "winter" {
+		c.Season, c.WinterDays = s.Name, s.Of-s.Day+1
+	} else if s.Name != "" {
+		c.Season, c.Winter, c.WinterDays = s.Name, s.Until, w.Rule("winter_days")
+	}
 	if what, fx, fy, d := w.nearestFoodSource(v.X, v.Y); d >= 0 {
 		c.NearestFood, c.NearestFoodX, c.NearestFoodY, c.NearestFoodDist = what, fx, fy, d
 	} else {

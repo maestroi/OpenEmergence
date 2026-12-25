@@ -18,7 +18,7 @@ const deathsEl = document.getElementById('deaths');
 const savedEl = document.getElementById('saved');
 const villageEl = document.getElementById('village-panel'); // goal-4 M3a (GOAL "How a person uses it")
 const listEl = document.getElementById('villager-list'); // goal-4 M4 (GOAL "How a person uses it")
-let selected = null; // selected villager id, kept across polls
+let selected = null, selectedName; // selected villager id, kept across polls
 let paused = false;
 
 const byId = id => document.getElementById(id);
@@ -100,7 +100,7 @@ function element(tag, text, className) {
 
 // The chat box under the map: births, deaths, couples and buildings are news,
 // every other line is a villager's.
-const NEWS = /^admin:| died:|have a child|are a couple|proposes|finished|^(?:A|The) [a-z ]+(?: is now a | has moved| moves:| is taken down)|\brain\b|fallback:/i;
+const NEWS = /^admin:| died:|have a child|^(?:Spring of year \d+|Summer|Autumn|Winter) begins|is grown up|was \d+ days old|are a couple|proposes|finished|^(?:A|The) [a-z ]+(?: is now a | has moved| moves:| is taken down)|\brain\b|fallback:/i;
 let chatKind = '';
 const chatKinds = [['chatAll',''],['chatPeople','people'],['chatNews','news']];
 for (const [id, kind] of chatKinds) {
@@ -164,7 +164,7 @@ function renderModel(s) {
 // starved (Day 1 19:30)", oldest first. Blank while nobody died.
 function renderDeaths(s) {
   const ds = s.deaths || [];
-  deathsEl.textContent = ds.map(d => d.name + ' died: ' + d.cause + ' (' + gameTime(d.tick,s.day) + ')').join('\n');
+  deathsEl.textContent = ds.map(d => d.name + ' died: ' + d.cause + (d.age == null ? '' : ', ' + d.age + ' days old') + ' (' + gameTime(d.tick,s.day) + ')').join('\n');
 }
 
 // goal-4 M3a (GOAL "How a person uses it"): the village panel — the
@@ -200,7 +200,9 @@ function renderVillage(s) {
   const goods = ['food','wood','stone','fish'];
   const stock = goods.map(k => item(k, v[k], 'icon-' + k));
   if (v.capacity) stock.push(item('stored', goods.reduce((n, k) => n + v[k], 0) + '/' + v.capacity));
+  if (v.food_days != null) people.push(element('span', 'food for ' + v.food_days.toFixed(1) + ' days', ''));
   const rows = [row(stock), row(people)];
+  if (v.decline) rows.push(row([element('span', v.decline, 'warn decline')]));
   if (v.stage) {
     const {name, next, missing} = v.stage;
     const stage = element('button', name, 'stage');
@@ -239,7 +241,7 @@ function portraitIcon(v) {
 let lastList;
 function renderVillagerList(s) {
   const key = JSON.stringify([(s.villagers || []).map(v =>
-    [v.id, v.name, v.job, v.action, v.hunger, v.energy, v.health, !!v.is_child,
+    [v.id, v.name, v.job, v.action, v.hunger, v.energy, v.health, !!v.is_child, !!v.old,
       v.last?.at(-1)?.tick, v.focus?.short])]);
   if (key === lastList) return;
   lastList = key;
@@ -252,6 +254,7 @@ function renderVillagerList(s) {
     // the map already draws the atlas child_* sprites (M3b); the list's
     // lifecycle surface is this marker (the mapshot census reads it).
     if (v.is_child) nameEl.appendChild(element('span', ' child', 'child-tag'));
+    else if (v.old) nameEl.appendChild(element('span', ' old', 'child-tag'));
     row.appendChild(nameEl);
     row.appendChild(element('span', v.job || 'none', 'job'));
     row.appendChild(element('span', describe(v.action || 'idle',
@@ -354,6 +357,9 @@ function renderSel(s) {
   const home = v.home == null ? 'sleeps outside'
     : 'home · ' + ((s.buildings || [])[v.home]?.kind || ('#' + v.home));
   identity.appendChild(element('span', home, 'action'));
+  if (v.age != null) {
+    identity.appendChild(element('span', 'Age · ' + v.age + ' days' + (v.is_child ? ', a child' : v.old ? ', old' : ''), 'action'));
+  }
   if (v.family?.length) {
     identity.appendChild(element('span', 'Family · ' + v.family.join(', '), 'action'));
   }
@@ -547,8 +553,9 @@ async function loadArt() {
   }));
 }
 
+let look = ''; // the season whose colours the map has
 function place(layer, sheet, index, x, y, label) {
-  const sprite = new PIXI.Sprite(sheet.frames[index]);
+  const sprite = new PIXI.Sprite((sheet[look] || sheet.frames)[index]);
   sprite.label = label;
   sprite.anchor.set(sheet.anchor[0] / sheet.size[0], sheet.anchor[1] / sheet.size[1]);
   sprite.x = x;
@@ -767,7 +774,7 @@ function buildings(s) {
     tapBuilding(sprite, b);
     if (b.task) scaffold(sprite, w, h);
     const name = new PIXI.Text({text: BUILDING_NAMES[b.kind] || b.kind,
-      style: {fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 12, fill: '#fff6ce'}});
+      style: {fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 12, fill: '#fff6ce', stroke: {color: '#302339', width: 3}}});
     name.anchor.set(.5, 1);
     name.x = sprite.x;
     name.y = sprite.y - h - 2;
@@ -798,9 +805,15 @@ function drawMap(s) {
   const hour = parseInt(s.time,10);
   byId('time').className = hour>=22 || hour<6 ? 'night' : '';
   night.alpha = hour>=22 || hour<6 ? .56 : hour===21 || hour===6 ? .21 : 0;
+  const season = s.season?.name || '';
+  if (season !== look) {
+    look = season;
+    pathsKey = null;
+    art.dress(look);
+  }
   buildings(s);
   paths(s);
-  const key = JSON.stringify([s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at),hasDoors(s)]);
+  const key = JSON.stringify([look,s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at),hasDoors(s)]);
   if (key !== landscape) {
     landscape = key;
     harvest = null;
@@ -844,6 +857,7 @@ function select(id) {
   building = null;
   if (id !== selected) follow(false);
   selected = id;
+  selectedName = state?.villagers.find(v => v.id === id)?.name;
   byId('follow').hidden = id === null;
   if (id !== null) {
     inspector(true, 'person');
@@ -866,7 +880,8 @@ function villagerSprite(v) {
   const child = !!v.is_child;
   const childTex = child ? Object.fromEntries(['up','down','left','right']
     .map(dir => [dir, art.sprite('child_' + dir + '_idle').texture])) : null;
-  const body = child
+  const grave = v.action === 'grave';
+  const body = grave ? place(c,art.gravestones,v.id%3,0,0,'grave') : child
     ? (() => {
         const sprite = art.sprite('child_down_idle');
         sprite.label = 'child';
@@ -903,20 +918,23 @@ function villagerSprite(v) {
   });
   c.addEventListener('pointerover', () => { c.hovered = true; });
   c.addEventListener('pointerout', () => { c.hovered = false; });
-  return {c,body,name,base,badge,pill,marker,icon,labelWidth,direction:p.down,child,childTex};
+  return {c,body,name,base,badge,pill,marker,icon,labelWidth,direction:p.down,child,childTex,grave,is:who(v)};
 }
 
 // Villagers glide between tiles: each poll sets a new target and the frame
 // loop lerps the sprite's position from the last drawn spot (GOAL.md L6:
 // move smoothly). The sprites themselves are created by syncSprites when
 // the state first reports a villager.
+// A grown child, a grave, and somebody new in the place of a dead one (the rule
+// years) each need a new sprite.
+const who = v => [v.name, !!v.is_child, v.action === 'grave'].join();
 const anim = new Map(); // villager id -> {fx, fy, tx, ty, t0}
 let frameNo = 0;
 
 function syncSprites(s) {
   if (!villagersL) return;
   for (const [id,view] of views) {
-    if (!s.villagers.some(v => v.id === id)) {
+    if (!s.villagers.some(v => v.id === id && who(v) === view.is)) {
       view.badge.destroy({children:true});
       view.marker.destroy();
       view.c.destroy({children:true});
@@ -1110,7 +1128,9 @@ function frame(now) {
       const walking = k<1 && (dx || dy);
       const frames = walking ? p.walk : p.idle;
       const phase = walking ? k*frames.length : now/650+v.id*.37;
-      if (view.child) {
+      if (view.grave) {
+        // stands still
+      } else if (view.child) {
         view.body.texture = view.childTex[view.direction] || view.childTex.down;
       } else {
         view.body.texture = p.frames[view.base+view.direction+frames[Math.floor(phase)%frames.length]];
@@ -1153,12 +1173,15 @@ function poll() {
     clock.textContent = 'Day ' + (s.day + 1) + ' — ' + s.time; // GOAL.md L7: day + time of day
     // M6a (GOAL.md L6): the panel shows the current pace, e.g. `1 day = 4 min (auto)`.
     paceEl.textContent = (s.pace && s.pace.text) || '';
+    byId('season').textContent = s.season?.text || ''; // the rule years: `winter, day 4 of 10, year 2`
     if (s.pace && s.pace.mode === 'auto' && speedSel.value !== 'auto') speedSel.value = 'auto';
     renderFeed(s); // GOAL.md L7: event feed of latest decisions with reasons
     renderVillage(s); // goal-4 M3a: the village panel (stock, births/deaths, sites)
     renderVillagerList(s); // goal-4 M4: one row per villager (name, job, action, bars)
     renderModel(s); // M2a: the model panel (stub or the day's shares)
     renderDeaths(s); // M5: deaths stay listed in the panel
+    const chosen = s.villagers.find(v => v.id === selected);
+    if (chosen && chosen.name !== selectedName) selected = null; // a child has the place of the dead one
     renderSel(s);  // selection follows the villager across polls
     drawMap(s);    // paint the static tile layer
     syncSprites(s); // one PIXI.Container sprite per villager

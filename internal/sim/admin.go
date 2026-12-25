@@ -80,31 +80,17 @@ func (w *World) AdminAddStock(kind string, amount int) error {
 
 // AdminAddVillager adds one adult villager beside the village: a seed name
 // and personality like any villager's, no job, sleeping outside until a bed
-// exists. The per-villager matrices grow with the population, exactly as a
-// birth does (the relation guards and the meeting rule index them).
+// exists.
 func (w *World) AdminAddVillager() (Villager, error) {
-	taken := make(map[string]bool, len(w.villagers))
-	for _, v := range w.villagers {
-		taken[v.Name] = true
-	}
-	name := birthName(w.seed, len(w.villagers)+w.births, taken)
+	name := birthName(w.seed, len(w.villagers)+w.births, w.taken())
 	x, y := w.villageSpawnTile()
 	v := Villager{
-		ID: len(w.villagers), Name: name, Personality: personalityFor(w.seed, name),
+		Name: name, Personality: personalityFor(w.seed, name),
 		X: x, Y: y,
 		Hunger: 20, Energy: 80, Health: 100, Carry: 0,
 		Action: "idle", Job: "none", Home: -1, // an adult with no bed sleeps outside (M5)
 	}
-	w.villagers = append(w.villagers, v)
-	for k := range w.relations {
-		w.relations[k] = append(w.relations[k], 0)
-	}
-	w.relations = append(w.relations, make([]int, len(w.villagers)))
-	w.lastAsk = append(w.lastAsk, -1)
-	for k := range w.metToday {
-		w.metToday[k] = append(w.metToday[k], false)
-	}
-	w.metToday = append(w.metToday, make([]bool, len(w.villagers)))
+	v.ID = w.settle(v)
 	w.RecordGod("add_villager", SaveGod{})
 	return v, nil
 }

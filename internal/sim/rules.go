@@ -71,6 +71,14 @@ var defaultRuleTable = []Rule{
 	// saves walking on big maps, but on a map of 64 not often enough to be on.
 	{Name: "evolve", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "rebuild", Unit: "0 off, 1 on", Default: 0, Min: 0, Max: 1},
+	// Years (years.go): 1 gives the year its seasons and people an age. It
+	// needs `shifts`. The rules after it only count while it is 1.
+	{Name: "years", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "life_days", Unit: "game days, 0 nobody ages", Default: 120, Min: 0, Max: 1000},
+	{Name: "winter_days", Unit: "game days, 0 no winter", Default: 10, Min: 0, Max: 20},
+	{Name: "winter_fish", Unit: "times the work for a fish in winter", Default: 15, Min: 1, Max: 50},
+	{Name: "choosy_days", Unit: "game days alone before asking less of a partner", Default: 5, Min: 1, Max: 60},
+	{Name: "crowd_places", Unit: "places left below which births slow down", Default: 30, Min: 0, Max: 60},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.
@@ -96,9 +104,9 @@ func (rs *Ruleset) List() []Rule {
 func (rs *Ruleset) Get(name string) (int, bool) {
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
-	for _, r := range rs.rules {
-		if r.Name == name {
-			return r.Value, true
+	for i := range rs.rules { // read every tick by everybody: no copies
+		if rs.rules[i].Name == name {
+			return rs.rules[i].Value, true
 		}
 	}
 	return 0, false
