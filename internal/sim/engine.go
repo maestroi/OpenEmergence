@@ -1386,6 +1386,28 @@ func (w *World) execute(i int, d Decision) bool {
 			}
 		}
 		return true
+	case "toolmake":
+		// goal-7 M3 (GOAL "Tools"): the toolmaker works at the workshop's
+		// door — every tool_work ticks one tool, made from the materials in
+		// hand (Building.Dug, town.go); the tool is in the store.
+		bi := w.workshopDoor(v.X, v.Y)
+		if bi < 0 {
+			v.Action = "idle"
+			return false
+		}
+		b := &w.buildings[bi]
+		b.Dug++
+		v.Action = "toolmake"
+		v.Sleeping = false
+		v.workKind, v.workTile = "toolmake", -1
+		if b.Dug >= w.Rule("tool_work") {
+			b.Dug = 0
+			v.CarryWood -= w.Rule("tool_wood")
+			v.CarryStone -= w.Rule("tool_stone")
+			w.village.Tools++
+			v.workKind, v.workTile = "", -1
+		}
+		return true
 	case "move_to":
 		x, y, ok := w.parsePoint(d.Target)
 		if !ok {

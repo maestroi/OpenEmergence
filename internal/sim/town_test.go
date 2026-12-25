@@ -12,6 +12,7 @@ package sim
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -299,6 +300,18 @@ func townHamlet(t *testing.T, n, stage int) *World {
 		}
 		w.villagers = append(w.villagers, Villager{ID: i, Name: fmt.Sprintf("v%d", i), Health: 100, X: 30, Y: 32, Home: len(w.buildings) - 1, Hunger: 0, Energy: 100})
 	}
+	// the appended villagers ride the relations square too (M3: a tick over
+	// this world hashes it, StateHash walks every pair)
+	if len(w.relations) < n {
+		sq := make([][]int, n)
+		for i := range sq {
+			sq[i] = make([]int, n)
+			if i < len(w.relations) {
+				copy(sq[i], w.relations[i])
+			}
+		}
+		w.relations = sq
+	}
 	return w
 }
 
@@ -418,5 +431,217 @@ func TestTownStage(t *testing.T) {
 	w3.grow()
 	if w3.stage != 1 {
 		t.Fatalf("stage %d after the camp has everything, want 1 (a stone village first)", w3.stage)
+	}
+}
+
+// --- goal-7 M3 (GOAL "Tools"/"The new job", PLAN M3): the store's tools, the
+// toolmaker job and toolsWanted() ---
+
+// toolTown is a town (stage 2, the town rule on) of 45 people with one
+// finished workshop, food for days and fields enough for lacks() to get past
+// its farm_plot case.
+func toolTown(t *testing.T) *World {
+	t.Helper()
+	w := townHamlet(t, 45, 2)
+	w.Rules().Set("town", 1)
+	w.village.Food = 600
+	feedFields(w)
+	x, y := w.firstBuildTile("workshop")
+	if x < 0 {
+		t.Fatal("no workshop tile offered")
+	}
+	if !w.execute(0, Decision{Action: "propose", Target: fmt.Sprintf("workshop,%d,%d", x, y), Source: "test"}) {
+		t.Fatalf("propose workshop refused: %s", w.proposeRefusal)
+	}
+	sites := w.openSites()
+	if len(sites) != 1 {
+		t.Fatalf("want 1 open site, got %d", len(sites))
+	}
+	if a := adjTile(w, w.buildings[sites[0]].Y*w.size+w.buildings[sites[0]].X); a >= 0 {
+		stand(w, a)
+	} else {
+		t.Fatal("no passable tile beside the workshop site")
+	}
+	v := &w.villagers[0]
+	v.Carry, v.CarryWood, v.CarryStone, v.CarryFish = 0, 20, 10, 0
+	if !decide(w, "deliver") {
+		t.Fatal("deliver to the workshop site was refused")
+	}
+	for k := 0; k < 30; k++ {
+		if !decide(w, "build") {
+			t.Fatalf("build %d: refused", k+1)
+		}
+	}
+	bi, ok := w.workshop()
+	if !ok {
+		t.Fatal("the workshop did not finish")
+	}
+	b := &w.buildings[bi]
+	if !b.atDoor(b.X, b.Y+2) {
+		t.Fatal("the workshop's door is not in front of it")
+	}
+	return w
+}
+
+func TestTownToolmaker(t *testing.T) {
+	// --- the rules carry the first values (PLAN "Where things go") ---
+	w := toolTown(t)
+	if w.Rule("tool_wood") != 2 || w.Rule("tool_stone") != 1 || w.Rule("tool_work") != 12 {
+		t.Fatalf("tool rules %d/%d/%d, want 2/1/12", w.Rule("tool_wood"), w.Rule("tool_stone"), w.Rule("tool_work"))
+	}
+	if !slices.Contains(ShiftJobs, "toolmaker") || !slices.Contains(JobNames, "toolmaker") {
+		t.Fatal("toolmaker is not in ShiftJobs and JobNames")
+	}
+
+	// --- tools are wanted in the town: none in store, no shortness, the
+	// materials left after what lacks() names cover one tool ---
+	if !w.toolsWanted() {
+		t.Fatal("the town with 45 adults, food and materials wants no tools")
+	}
+	if got := w.lacks(); got != "quarry_pit" {
+		t.Fatalf("lacks() %q, want quarry_pit (the meadow holds no rock)", got)
+	}
+
+	// --- the job is on offer: in the morning's options and an answer lands ---
+	if !slices.Contains(w.slotOptions("morning"), "toolmaker") {
+		t.Fatal("toolmaker is not among the morning options in the town")
+	}
+	if got := w.slotOptions("evening"); !slices.Contains(got, "company") || slices.Contains(got, "toolmaker") {
+		t.Fatalf("the evening options changed: %q", got)
+	}
+	v := &w.villagers[0]
+	v.shift.Slot, v.shift.Need, v.shift.Do = "morning", true, ""
+	if ev := w.applyChoice(0, Choice{Do: "toolmaker", Why: "test", Source: "stub"}); len(ev) != 1 {
+		t.Fatal("the toolmaker answer was dropped")
+	}
+	if v.Job != "toolmaker" || v.shift.Do != "toolmaker" {
+		t.Fatalf("job %q do %q, want toolmaker", v.Job, v.shift.Do)
+	}
+	if !w.choiceView(0).ToolsWanted {
+		t.Fatal("the view does not tell tools are wanted")
+	}
+
+	// --- the toolmaker takes the materials at a store, as haulWork does ---
+	sh := w.buildings[0] // the storehouse
+	stand(w, (sh.Y+2)*w.size+sh.X)
+	v.CarryWood, v.CarryStone = 0, 0
+	if act := w.toolWork(0); act != "take" {
+		t.Fatalf("toolWork at the store acted %q, want take", act)
+	}
+	if v.CarryWood != 2 || v.CarryStone != 1 || w.village.Wood != 98 || w.village.Stone != 99 {
+		t.Fatalf("take: carry %d/%d, store %d/%d, want 2/1 and 98/99", v.CarryWood, v.CarryStone, w.village.Wood, w.village.Stone)
+	}
+
+	// --- walks to the workshop's door and works tool_work ticks: the tool
+	// is in the store (Building.Dug again) ---
+	bi, _ := w.workshop()
+	b := &w.buildings[bi]
+	stand(w, (b.Y+2)*w.size+b.X) // the door tile
+	for k := 0; k < 11; k++ {
+		if act := w.toolWork(0); act != "toolmake" {
+			t.Fatalf("toolWork %d at the door acted %q, want toolmake", k+1, act)
+		}
+		if b.Dug != k+1 {
+			t.Fatalf("dug %d after %d ticks, want %d", b.Dug, k+1, k+1)
+		}
+	}
+	if act := w.toolWork(0); act != "toolmake" {
+		t.Fatalf("the 12th tick acted %q, want toolmake", act)
+	}
+	if w.village.Tools != 1 || b.Dug != 0 || v.CarryWood != 0 || v.CarryStone != 0 {
+		t.Fatalf("12 ticks: tools %d dug %d carry %d/%d, want 1/0/0/0", w.village.Tools, b.Dug, v.CarryWood, v.CarryStone)
+	}
+	// the work() dispatch carries the job
+	w.villagers[0].shift.Do = "toolmaker"
+	v.CarryWood, v.CarryStone = 0, 0
+	stand(w, (sh.Y+2)*w.size+sh.X) // back at the storehouse's door
+	if act, _ := w.work(0); act != "take" {
+		t.Fatalf("work as toolmaker at the store acted %q, want take", act)
+	}
+
+	// --- the save carries the tools, omitempty leaves them out at 0 ---
+	doc := w.Snapshot()
+	if doc.Village.Tools != 1 {
+		t.Fatalf("save carries %d tools, want 1", doc.Village.Tools)
+	}
+	out, _ := json.Marshal(Village{Food: 1})
+	if strings.Contains(string(out), "tools") {
+		t.Fatalf("tools is not omitempty: %s", out)
+	}
+	out, _ = json.Marshal(Village{Tools: 2})
+	if !strings.Contains(string(out), `"tools":2`) {
+		t.Fatalf("the save does not carry tools: %s", out)
+	}
+	// the metrics have them per day (one whole day, so DayStats has a row)
+	for k := 0; k < DayTicks; k++ {
+		w.Tick()
+	}
+	if rows := w.DayStats(); rows[len(rows)-1].Tools != 1 {
+		t.Fatalf("the day row carries %d tools, want 1", rows[len(rows)-1].Tools)
+	}
+
+	// --- none while a site waits for wood or stone ---
+	w2 := toolTown(t)
+	x2, y2 := w2.firstBuildTile("house")
+	if x2 < 0 {
+		t.Fatal("no house tile offered")
+	}
+	if !w2.execute(0, Decision{Action: "propose", Target: fmt.Sprintf("house,%d,%d", x2, y2), Source: "test"}) {
+		t.Fatalf("propose house refused: %s", w2.proposeRefusal)
+	}
+	w2.village.Wood, w2.village.Stone = 10, 4 // the site waits for exactly these
+	if got := w2.lacks(); got != "" {
+		t.Fatalf("lacks() %q with an open site, want \"\"", got)
+	}
+	if w2.toolsWanted() {
+		t.Fatal("tools are wanted while a site waits for the store's wood and stone")
+	}
+
+	// --- none while a house is missing: lacks() names the house and its
+	// cost eats the materials ---
+	w3 := toolTown(t)
+	w3.Rules().Set("years", 0)
+	buildPitFromWood(t, w3) // the rocks are gone: no pit is wanted any more
+	w3.buildings = slices.DeleteFunc(w3.buildings, func(b Building) bool { return b.Kind == "house" })
+	for i := range w3.villagers {
+		w3.villagers[i].Home = -1
+	}
+	w3.buildings = append(w3.buildings, Building{Kind: "storehouse", X: 44, Y: 30, Done: true, Work: 20})
+	w3.village.Wood, w3.village.Stone = 11, 1
+	if got := w3.lacks(); got != "house" {
+		t.Fatalf("lacks() %q without a house, want house", got)
+	}
+	if w3.toolsWanted() {
+		t.Fatal("tools are wanted while a house is missing")
+	}
+
+	// --- none with food for less than 2 days ---
+	w4 := toolTown(t)
+	w4.village.Food = 100 // 0.7 days for 45 people at eat_relief 50
+	if !w4.short() {
+		t.Fatal("food for 0.7 days is not short")
+	}
+	if w4.toolsWanted() {
+		t.Fatal("tools are wanted with food for less than 2 days")
+	}
+
+	// --- with town 0 nothing is offered and nothing is wanted; with the
+	// rule on but no workshop standing the job stays off too ---
+	w5 := townHamlet(t, 45, 2)
+	if w5.toolsWanted() || slices.Contains(w5.slotOptions("morning"), "toolmaker") {
+		t.Fatal("town 0: tools are wanted or offered")
+	}
+	w5.villagers[0].shift.Need, w5.villagers[0].shift.Slot = true, "morning"
+	if ev := w5.applyChoice(0, Choice{Do: "toolmaker", Source: "stub"}); len(ev) != 0 {
+		t.Fatal("town 0: a toolmaker answer was accepted")
+	}
+	w6 := townHamlet(t, 45, 2)
+	w6.Rules().Set("town", 1)
+	w6.village.Food = 600
+	if !w6.toolsWanted() {
+		t.Fatal("the town without a workshop wants no tools (the materials are there)")
+	}
+	if slices.Contains(w6.slotOptions("morning"), "toolmaker") {
+		t.Fatal("the toolmaker is on offer without a workshop")
 	}
 }

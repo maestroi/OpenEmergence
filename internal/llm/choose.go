@@ -85,11 +85,17 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	if v.Reserve >= quarry && v.Stone < v.Cap/10 { // stone is far away and holds up all building: also before winter
 		put("quarrier", left/3)
 	}
+	if v.ToolsWanted { // goal-7 M3, GOAL "The new job": one toolmaker while tools are short
+		put("toolmaker", 1)
+	}
 	put("forager", left/2)
 	put("fisher", left)
 	best, most := "", 0
 	for _, job := range sim.ShiftJobs {
 		if job == v.Failed {
+			continue
+		}
+		if job == "toolmaker" && !slices.Contains(v.Options, job) { // not on offer: never answer it
 			continue
 		}
 		score := -50
@@ -200,6 +206,9 @@ func choicePrompt(v sim.ChoiceView) string {
 	if v.Slot == "evening" {
 		var others []string
 		for _, job := range sim.ShiftJobs {
+			if job == "toolmaker" && !v.ToolsWanted { // goal-7 M3: one more line, and nothing else
+				continue
+			}
 			others = append(others, fmt.Sprintf("%s %d", job, v.Jobs[job]))
 		}
 		fmt.Fprintf(&b, "Others today: %s.\n", strings.Join(others, ", "))
@@ -255,6 +264,9 @@ func handsFor(v sim.ChoiceView) map[string]int {
 			hands["quarrier"] = 2
 		}
 	}
+	if v.ToolsWanted { // goal-7 M3: one toolmaker while tools are wanted
+		hands["toolmaker"] = 1
+	}
 	return hands
 }
 
@@ -281,7 +293,7 @@ func jobLines(b *strings.Builder, v sim.ChoiceView) {
 		farm, forage, fish = "ripe tiles still give food, but nothing grows before spring", "no new berries before spring", "the only new food, but it takes much longer than in summer"
 	}
 	b.WriteString("Work today, and who already does it:\n")
-	for _, j := range []struct{ job, note string }{
+	jobs := []struct{ job, note string }{
 		{"farmer", farm},
 		{"forager", forage},
 		{"fisher", fish},
@@ -289,7 +301,11 @@ func jobLines(b *strings.Builder, v sim.ChoiceView) {
 		{"quarrier", "stone for building"},
 		{"builder", "farm plots for more food, storehouses, homes"},
 		{"hauler", "carries the site's materials from the store"},
-	} {
+	}
+	if v.ToolsWanted { // goal-7 M3, PLAN M3: one more line for the job and nothing else
+		jobs = append(jobs, struct{ job, note string }{"toolmaker", "makes tools in the workshop from wood and stone"})
+	}
+	for _, j := range jobs {
 		n, at := hands[j.job], v.Jobs[j.job]
 		food := j.job == "farmer" || j.job == "forager" || j.job == "fisher"
 		var say string

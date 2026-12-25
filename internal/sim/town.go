@@ -87,3 +87,95 @@ func (w *World) pitDoor(x, y int) int {
 	}
 	return -1
 }
+
+// workshop is the index of the village's finished workshop, ok false when there
+// is none (GOAL "Workshop").
+func (w *World) workshop() (bi int, ok bool) {
+	for i, b := range w.buildings {
+		if b.Kind == "workshop" && b.Done {
+			return i, true
+		}
+	}
+	return -1, false
+}
+
+// workshopDoor is the index of the finished workshop whose door the tile (x,y)
+// stands in front of, -1 when there is none (GOAL "Tools": a tool is made in
+// the workshop).
+func (w *World) workshopDoor(x, y int) int {
+	for i, b := range w.buildings {
+		if b.Kind == "workshop" && b.Done && b.atDoor(x, y) {
+			return i
+		}
+	}
+	return -1
+}
+
+// toolmakerOn reports whether the toolmaker job is on offer (GOAL "The new
+// job"): the rule on and a workshop standing — no prompt or option changes
+// otherwise.
+func (w *World) toolmakerOn() bool {
+	if !w.townOn() {
+		return false
+	}
+	_, ok := w.workshop()
+	return ok
+}
+
+// toolsWanted reports whether the village wants tools now (GOAL "Tools" and
+// outcome 5 "First things first"): fewer tools in store than one for every 4
+// adults, not short of food, and the wood and stone no open site claims still
+// leave the cost of one tool after the building lacks() names takes its share.
+func (w *World) toolsWanted() bool {
+	if !w.townOn() {
+		return false
+	}
+	_, adults, _ := w.people()
+	if w.village.Tools >= (adults+3)/4 {
+		return false
+	}
+	if w.short() {
+		return false
+	}
+	wood, stone := w.unclaimed()
+	if kind := w.lacks(); kind != "" {
+		sp := buildingSpecs[kind]
+		wood, stone = wood-sp.wood, stone-sp.stone
+	}
+	return wood >= w.Rule("tool_wood") && stone >= w.Rule("tool_stone")
+}
+
+// toolWork is one tick of the toolmaker's day (GOAL "Tools"/"The new job"):
+// take the tool's materials at a store, as haulWork does, walk to the
+// workshop's door and work tool_work ticks there (Building.Dug again) — then
+// the tool is in the store. When tools are not wanted and nothing is in hand
+// the job has no work left, like the other jobs.
+func (w *World) toolWork(i int) string {
+	v := &w.villagers[i]
+	if !w.toolsWanted() && v.CarryWood+v.CarryStone == 0 {
+		return ""
+	}
+	bi, ok := w.workshop()
+	if !ok {
+		return ""
+	}
+	if v.CarryWood < w.Rule("tool_wood") || v.CarryStone < w.Rule("tool_stone") {
+		if !w.nextToStorehouse(v.Y*w.size + v.X) {
+			if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+				w.walkTo(i, x, y, "")
+			}
+			return ""
+		}
+		wood := min(w.Rule("tool_wood")-v.CarryWood, w.village.Wood)
+		stone := min(w.Rule("tool_stone")-v.CarryStone, w.village.Stone)
+		w.village.Wood, v.CarryWood = w.village.Wood-wood, v.CarryWood+wood
+		w.village.Stone, v.CarryStone = w.village.Stone-stone, v.CarryStone+stone
+		v.Action = "take"
+		return "take"
+	}
+	if w.do(i, "toolmake", "") {
+		return "toolmake"
+	}
+	w.visit(i, w.buildings[bi], 0)
+	return ""
+}

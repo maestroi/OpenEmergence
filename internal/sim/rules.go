@@ -85,6 +85,9 @@ var defaultRuleTable = []Rule{
 	{Name: "town", Unit: "0 off, 1 on", Default: 0, Min: 0, Max: 1},
 	{Name: "pit_work", Unit: "ticks", Default: 10, Min: 1, Max: 100},
 	{Name: "pit_at", Unit: "stone in loose rocks", Default: 20, Min: 0, Max: 1000},
+	{Name: "tool_wood", Unit: "wood per tool", Default: 2, Min: 1, Max: 20},
+	{Name: "tool_stone", Unit: "stone per tool", Default: 1, Min: 0, Max: 20},
+	{Name: "tool_work", Unit: "ticks", Default: 12, Min: 1, Max: 100},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

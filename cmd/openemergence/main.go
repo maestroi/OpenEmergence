@@ -187,10 +187,13 @@ func runTo(out io.Writer, args []string) int {
 			noteFeed(ev.Villager)
 			fmt.Fprintln(out, eventLine(ev))
 		})
-		if rows := w.DayStats(); w.CurrentTick()%sim.DayTicks == 0 && w.Season().Name != "" {
-			d := rows[len(rows)-2]
-			fmt.Fprintf(out, "day %d: %s. %d people, food for %d.%d days, born %d, died %d\n",
-				d.Day+1, d.Season, d.Population, d.FoodDays/10, d.FoodDays%10, d.Births, len(d.Deaths))
+		if rows := w.DayStats(); w.CurrentTick()%sim.DayTicks == 0 {
+			if w.Season().Name != "" {
+				d := rows[len(rows)-2]
+				fmt.Fprintf(out, "day %d: %s. %d people, food for %d.%d days, born %d, died %d\n",
+					d.Day+1, d.Season, d.Population, d.FoodDays/10, d.FoodDays%10, d.Births, len(d.Deaths))
+			}
+			fmt.Fprintf(out, "tools: %d\n", w.VillageStock().Tools) // goal-7 M3, PLAN M3
 		}
 	}
 	// The focus line in GOAL's words for every villager the feed named.

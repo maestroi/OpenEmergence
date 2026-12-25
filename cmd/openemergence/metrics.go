@@ -32,6 +32,9 @@ type dayJSON struct {
 		Stone int `json:"stone"`
 		Fish  int `json:"fish"`
 	} `json:"stock"`
+	// Tools is the number of tools in store at the day's end (goal-7 M3,
+	// PLAN M3: the metrics have them per day).
+	Tools int `json:"tools"`
 	// Deaths lists the day's deaths with their cause (GOAL outcome 1).
 	Deaths []struct {
 		Name  string `json:"name"`
@@ -116,6 +119,7 @@ func writeMetrics(path string, mapSize int, stats []sim.DayStat, days int, terra
 		dj.Stock.Wood = s.Stock.Wood
 		dj.Stock.Stone = s.Stock.Stone
 		dj.Stock.Fish = s.Stock.Fish
+		dj.Tools = s.Tools
 		dj.Jobs = s.Jobs
 		dj.Deaths = []struct {
 			Name  string `json:"name"`

@@ -381,6 +381,9 @@ type DayStat struct {
 	// outcome 1 / PLAN metrics contract: `stock:{food,wood,stone,fish}` — the
 	// storehouse, not the map's berries; the birth threshold's source).
 	Stock Village
+	// Tools is the number of tools in store at the day's end (goal-7 M3,
+	// GOAL "Tools": the metrics have them per day).
+	Tools int
 	// Deaths lists the villagers that died in the game day with their cause
 	// (GOAL outcome 1: "deaths with their cause").
 	Deaths []Death
@@ -931,7 +934,7 @@ func (w *World) daySnapshot(day int) DayStat {
 		}
 		jobs[j]++
 	}
-	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout")}
+	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout")}
 	w.yearsRow(&row)
 	return row
 }

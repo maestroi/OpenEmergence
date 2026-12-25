@@ -28,6 +28,10 @@ type Village struct {
 	Wood  int `json:"wood"`
 	Stone int `json:"stone"`
 	Fish  int `json:"fish"`
+	// Tools is the number of tools in store (goal-7 M3, GOAL "Tools"): they
+	// take no room. Saved with omitempty, so a town-0 world's save stays as it
+	// was (M5: hashTown covers them).
+	Tools int `json:"tools,omitempty"`
 }
 
 // Building is one village building (GOAL "Buildings"): its kind (house,
@@ -159,7 +163,7 @@ func parsePropose(s string) (string, int, int, bool) {
 // JobNames is GOAL "Jobs"' job names in the metrics order ("none" included —
 // naming none is the villager's choice). The metrics day rows carry one count
 // per name, so a row never omits a job.
-var JobNames = []string{"woodcutter", "quarrier", "fisher", "farmer", "builder", "hauler", "none"}
+var JobNames = []string{"woodcutter", "quarrier", "fisher", "farmer", "builder", "hauler", "toolmaker", "none"}
 
 // validJob reports whether name is one of GOAL "Jobs"' job names ("none"
 // included — naming none is the villager's choice).
