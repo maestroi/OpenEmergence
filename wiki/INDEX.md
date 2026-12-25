@@ -5,6 +5,7 @@
 - [[Admin login]] — goal-5 M4a/M4b, GOAL outcome 2, page lock disabled title "log in to change", --admin-password-file, POST /api/admin/login, oe_session cookie HttpOnly+SameSite=Strict, 401 without login, adminAuth gate, watching stays open, 429 wrong-password slowdown, --addr, watch-only 403
 - [[Checks yardstick]] — checks/M1–M8.sh + donegate.sh done-gate yardstick, goal-2 yardsticks, G6M1–G6M10 goal-6 yardsticks + sweep contract, tile-pixel census, fake model servers
 - [[Version manifest]] — VERSION, --version, embed, manifest of record
+- [[Goal-6 outcome gates in CI]] — ci.yml Goal-6 outcome gates step, TestG6SweepMatchesSingleRun, TestG6NoStarvedWithFoodInStore, TestG6VillageShortForm, GOAL Done means outcomes 1/2/short 3/4
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
 - [[Serve probe]] — tools/oe-probe, OE_PROBE_URL/LOG/PID, port polling, SIGTERM kill, serve-probe job
 - [[Metrics ledger tool]] — tools/oe-metrics, per-day ledger decode, supply-vs-demand at hunger+1/tick / EatRelief 30, exits non-zero on missing/malformed
