@@ -48,6 +48,9 @@ func TestG7PageState(t *testing.T) {
 		t.Fatal("the feed never told of the first tool")
 	}
 	t.Logf("pit at tick %d, town seen, first tool at tick %d", pitTick, toolTick)
+	for range sim.DayTicks { // the first tool may be made late in the evening; next day somebody works with one
+		w.Tick()
+	}
 
 	st := stateOf(w, nil)
 	if st.Village.Tools <= 0 {
