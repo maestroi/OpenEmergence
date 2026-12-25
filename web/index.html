@@ -18,7 +18,7 @@ header { background:var(--pine); box-shadow:0 2px #12282855; z-index:1; display:
 #time,#controls,#camera,nav,#tabs { display:flex; align-items:center; gap:6px }
 #time { gap:12px; font-variant-numeric:tabular-nums }
 #clock { font-weight:700; font-size:16px; color:var(--gold); white-space:nowrap }
-#pace,#model { color:var(--muted); font-size:12px }
+#pace,#model,#season { color:var(--muted); font-size:12px }
 #sun { width:32px; height:32px; fill:var(--gold); shape-rendering:crispEdges }
 #time.night #sun { fill:#c6defc }
 #time.night .day, #time:not(.night) .moon { display:none }
@@ -201,6 +201,7 @@ body:not(.admin-open) #admin { display:none }
   #camera { margin-left:2px; padding-left:8px }
   #zoomIn,#zoomOut,#close,summary,#inspect { width:44px }
   #clock { font-size:14px }
+  #season { font-size:11px; line-height:1.2 }
   #sun { width:26px }
   #speed { width:62px }
   #fit { width:42px }
@@ -214,7 +215,7 @@ body:not(.admin-open) #admin { display:none }
       <path class="day" d="M7 0h2v3H7zM7 13h2v3H7zM0 7h3v2H0zM13 7h3v2h-3zM2 2h2v2H2zM12 2h2v2h-2zM2 12h2v2H2zM12 12h2v2h-2zM6 4h4v1h1v1h1v4h-1v1h-1v1H6v-1H5v-1H4V6h1V5h1z"/>
       <path class="moon" d="M5 1h3v2H6v5h2v2h6v2h-2v2H5v-1H3v-2H2V5h1V3h2zM12 1h1v2h2v1h-2v2h-1V4h-2V3h2z"/>
     </svg>
-    <div><div id="clock">Day 1 — 00:00</div><div id="pace"></div></div>
+    <div><div id="clock">Day 1 — 00:00</div><div id="season"></div><div id="pace"></div></div>
   </div>
   <div id="controls">
     <button id="pause" {{OE_LOCK}}>Pause</button>

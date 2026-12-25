@@ -181,10 +181,18 @@ func runTo(out io.Writer, args []string) int {
 			feedOrder = append(feedOrder, name)
 		}
 	}
-	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
-		noteFeed(ev.Villager)
-		fmt.Fprintln(out, eventLine(ev))
-	})
+	for done, n := 0, 0; done < *ticks; done += n { // day by day, for the line at its end
+		n = min(*ticks-done, sim.DayTicks-w.CurrentTick()%sim.DayTicks)
+		stepRun(w, n, *rainAt-done, func(ev sim.Event) {
+			noteFeed(ev.Villager)
+			fmt.Fprintln(out, eventLine(ev))
+		})
+		if rows := w.DayStats(); w.CurrentTick()%sim.DayTicks == 0 && w.Season().Name != "" {
+			d := rows[len(rows)-2]
+			fmt.Fprintf(out, "day %d: %s. %d people, food for %d.%d days, born %d, died %d\n",
+				d.Day+1, d.Season, d.Population, d.FoodDays/10, d.FoodDays%10, d.Births, len(d.Deaths))
+		}
+	}
 	// The focus line in GOAL's words for every villager the feed named.
 	for _, name := range feedOrder {
 		for j, v := range w.Villagers() {
@@ -193,6 +201,9 @@ func runTo(out io.Writer, args []string) int {
 				break
 			}
 		}
+	}
+	if why := w.Decline(); why != "" { // the rule years: it died out or lost half its people
+		fmt.Fprintln(out, why)
 	}
 	fmt.Fprintf(out, "survivors: %d\n", w.Survivors())
 	fmt.Fprintf(out, "state: %016x\n", w.StateHash())

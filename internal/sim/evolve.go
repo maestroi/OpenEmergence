@@ -238,6 +238,9 @@ func (w *World) evolve() {
 		return
 	}
 	w.grow()
+	if w.tooFew() {
+		w.dropUpgrades()
+	}
 	if w.stage == 0 { // a camp is busy enough, and plays as it did without the rule
 		return
 	}
@@ -296,6 +299,9 @@ func (w *World) uses(i int) (n int) {
 // those that can be upgraded now. -1 when there is none.
 func (w *World) toUpgrade(kind string) int {
 	best, most := -1, -1
+	if w.tooFew() {
+		return best
+	}
 	for i, b := range w.buildings {
 		if kind != "" && b.Kind != kind || w.upgradeReason(i) != "" {
 			continue

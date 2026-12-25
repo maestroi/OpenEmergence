@@ -164,6 +164,8 @@ type SaveVillager struct {
 	BornTick   int            `json:"bornTick,omitempty"` // goal-4 M1d: the tick the child was born
 	Recent     []SaveDecision `json:"recent"`
 	Shift      *ShiftState    `json:"shift,omitempty"` // the chosen job and family (shift.go)
+	Since      int            `json:"since,omitempty"` // years: the tick it became single, or died
+	From       []string       `json:"from,omitempty"`  // years: the names of its parents
 }
 
 // SaveBuilding is one village building in the save document (GOAL
@@ -210,6 +212,8 @@ type SaveDoc struct {
 	Stage         int            `json:"stage,omitempty"`         // evolve: the village's stage, 0 = the first
 	Move          *Move          `json:"move,omitempty"`          // evolve: the move under way
 	Upgraded      int            `json:"upgraded,omitempty"`      // evolve: the day of the last upgrade the village began by itself
+	Calendar      *calendar      `json:"calendar,omitempty"`      // years: where in the year the village is
+	Seasons       []SeasonStat   `json:"seasons,omitempty"`       // years: what happened in each season
 	Tiles         []int          `json:"tiles"`
 	Deaths        []Death        `json:"deaths,omitempty"` // everybody who died so far
 	Bushes        []SaveBush     `json:"bushes"`
@@ -249,7 +253,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -282,6 +286,10 @@ func (w *World) Snapshot() SaveDoc {
 	if w.move != nil {
 		m := *w.move
 		doc.Move = &m
+	}
+	if w.calendar != (calendar{}) {
+		c := w.calendar
+		doc.Calendar, doc.Seasons = &c, w.Seasons()
 	}
 	doc.Wear = copyIntMap(w.wear)
 	doc.Deaths = w.Deaths()
@@ -320,6 +328,12 @@ func (w *World) Snapshot() SaveDoc {
 			shift := v.shift
 			sv.Shift = &shift
 		}
+		if doc.Calendar != nil {
+			sv.Since = v.since
+			if v.from != [2]string{} {
+				sv.From = v.from[:]
+			}
+		}
 		if v.Home >= 0 { // goal-4 M1c: the bed's building index
 			home := v.Home
 			sv.Home = &home
@@ -350,7 +364,7 @@ func (w *World) Snapshot() SaveDoc {
 	}
 	for i, a := range w.villagers {
 		for j, b := range w.villagers {
-			if i == j {
+			if i == j || doc.Calendar != nil && w.Relation(i, j) == 0 {
 				continue
 			}
 			doc.Relations = append(doc.Relations, SaveRelation{
@@ -473,6 +487,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
 	}
 	w.stage, w.upgraded = doc.Stage, doc.Upgraded
+	if doc.Calendar != nil {
+		w.calendar, w.seasons = *doc.Calendar, slices.Clone(doc.Seasons)
+	}
 	if doc.Move != nil {
 		m := *doc.Move
 		w.move = &m
@@ -522,7 +539,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			Home:         -1, // a pre-M1c document reads "sleeps outside"
 			IsChild:      sv.IsChild,
 			bornTick:     sv.BornTick,
+			since:        sv.Since,
 		}
+		copy(v.from[:], sv.From)
 		if sv.Home != nil {
 			v.Home = *sv.Home
 		}

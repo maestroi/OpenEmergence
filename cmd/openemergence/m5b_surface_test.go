@@ -67,6 +67,9 @@ func TestSourceMarkFeedLines(t *testing.T) {
 		}
 	}
 	w := sim.NewWorld(1)
+	if err := w.SetRule("years", 0); err != nil { // the first day of spring is nobody's decision
+		t.Fatal(err)
+	}
 	w.SetBrain(llm.NewStub(1))
 	for i := 0; i < 40; i++ {
 		w.Tick()

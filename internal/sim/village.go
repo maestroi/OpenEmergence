@@ -633,32 +633,17 @@ func (w *World) dayTurnVillage() []Event {
 // personality, sleeping outside, never working (GOAL "Families and births").
 // It returns the birth's feed event.
 func (w *World) birth(bi, i, j int) Event {
-	taken := make(map[string]bool, len(w.villagers))
-	for _, v := range w.villagers {
-		taken[v.Name] = true
-	}
-	name := birthName(w.seed, w.births, taken)
+	name := birthName(w.seed, w.births, w.taken())
 	personality := personalityFor(w.seed, name)
 	parents := &w.villagers[i]
 	kids := &w.villagers[j]
-	w.villagers = append(w.villagers, Villager{
-		ID: len(w.villagers), Name: name, Personality: personality,
+	w.settle(Villager{
+		Name: name, Personality: personality,
 		X: parents.X, Y: parents.Y,
 		Hunger: 20, Energy: 80, Health: 100, Carry: 0,
 		Action: "idle", Job: "none", Home: -1, // a child sleeps outside (M5 beds)
-		IsChild: true, bornTick: w.tick,
+		IsChild: true, bornTick: w.tick, from: [2]string{parents.Name, kids.Name},
 	})
-	// the pair matrices grow with the population (Relation guards reads; the
-	// hash and the meeting rule index the full matrices)
-	for k := range w.relations {
-		w.relations[k] = append(w.relations[k], 0)
-	}
-	w.relations = append(w.relations, make([]int, len(w.villagers)))
-	w.lastAsk = append(w.lastAsk, -1) // the ask-spacing clock grows with the population
-	for k := range w.metToday {
-		w.metToday[k] = append(w.metToday[k], false)
-	}
-	w.metToday = append(w.metToday, make([]bool, len(w.villagers)))
 	w.births++
 	w.birthDay++
 	w.birthCooldown[bi] = w.tick

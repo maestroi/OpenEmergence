@@ -21,6 +21,7 @@ func TestTickHashesUnchanged(t *testing.T) {
 		w := sim.NewWorld(seed)
 		w.Rules().Set("layout", 0) // recorded before the rule
 		w.Rules().Set("evolve", 0)
+		w.Rules().Set("years", 0)
 		w.SetBrain(NewStub(seed))
 		for i := 0; i < 1440; i++ {
 			w.Tick()

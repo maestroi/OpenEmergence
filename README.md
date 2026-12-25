@@ -52,7 +52,7 @@ column on the right shows the villagers, or the one you selected; **Admin**
 opens the admin panel in its place and **Inspector** hides it for a wider map.
 The page also has:
 
-- the day and the time of day;
+- the day and the time of day, and under them the season;
 - **Pause/Play** — freezes and resumes the world;
 - a speed selector — 1×, 4×, 16× or **auto** (1× is 2 ticks a second; one
   tick is 10 game minutes, so 144 ticks make a game day; auto retunes the
@@ -128,7 +128,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (28 rules ship):
+unit, default and allowed min/max (36 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -137,8 +137,8 @@ unit, default and allowed min/max (28 rules ship):
 A world started without a rules file lives by the default values in
 `rules/thriving.json` — the shipped source of the registry's defaults
 (`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3,
-`catch_fish` 2). A new world also starts with `layout` 1, which is not in that
-file, so that an old village loaded with it keeps its buildings as they were.
+`catch_fish` 2). A new world also starts with `layout` 1 and `years` 1, which are
+not in that file, so that an old village loaded with it goes on as it was.
 An unknown name or an out-of-range value is refused with a clear message
 naming the rule and its bound, and the process exits 2:
 
@@ -232,7 +232,9 @@ the stub column shows. `compare` says which setting ran.
 exits 0. The day-by-day report says for each death what the villager was
 doing, how far it was from food and how much food was in store — for
 example `Dina: died (starved: was sleep 1 tiles from food, 0 food in store)`
-(a hungry world; the thriving default world records no deaths at all).
+(a hungry world), or `Dina: died (old age, 118 days old; Ben keeps the house)`.
+With the rule `years` every day ends with a line such as `day 34: winter, day 4 of
+10, year 1. 42 people, food for 7.5 days, born 1, died 0`.
 `--rain-at TICK` makes it rain at that tick (the rainy run harvests
 more crops than the same run without rain). `replay FILE` prints the state hash
 and `replay ok`, or the first tick where the state differs.
@@ -405,6 +407,42 @@ upgrades or demolishes the building last tapped on the map, or says why not.
 
 A world saved without the rule goes on with `evolve` 0, exactly as before, also with
 `rules/thriving.json`.
+
+## A village through the years
+
+With the rule `years` on 1, as in a new world, time does something. A year has 40
+days: spring, summer, autumn and winter, 10 days each. The top bar says
+`winter, day 4 of 10, year 2`, and the map turns yellow in autumn and white in winter.
+
+- **Winter**: crops and bushes stand still and lose nothing, and a fish takes 15
+  times the work (`winter_fish`). The village lives on what it has in store. From
+  summer on people who think with the built-in brain work ahead: more hands for
+  food, more fields, storage for a season's food. `winter_days` (0 to 20) is the
+  length of winter; 0 is a year without one.
+- **Age**: a child works after `child_days` (12) and people live for `life_days`
+  (120) on average, each a sixth more or less. Nobody has children after two thirds
+  of that. `life_days` 0: nobody ages. The founders are young adults.
+- **Families**: whoever dies leaves what they carried to the household and the home
+  to the partner, else the children, else whoever lives there. An orphan stays, eats
+  and grows up. A house without people is free, and nobody builds a new one while one
+  is empty. A grave stays for 10 days.
+- **What keeps it going**: with fewer than 30 places left under the limit of 60
+  people (`crowd_places`) couples wait longer for the next child, so a village settles
+  at about 50 people of all ages and doesn't fill up and then grow old all at once.
+  Who stays alone for more than 5 days (`choosy_days`) asks less of a partner, and
+  those who can have children find each other.
+
+A village can still go wrong, most of all by hunger in a long winter. A village
+that lost half its people or died out says why in the bar above the map and at the
+end of `run`. It never falls back a stage; with fewer than half the people its stage
+took, it stops upgrading.
+
+A model is told its age, the season, the days until winter and the days of food in
+store, in the same words as the page, and decides by itself.
+
+A world saved without the rule goes on with `years` 0, exactly as before, also with
+`rules/thriving.json`. Switched on there, everybody whose birthday is not known, or
+who would be too old by now, gets an age from the seed, spread over a whole life.
 
 ## The size of the map
 

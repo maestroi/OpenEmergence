@@ -25,6 +25,7 @@ func meadow(t *testing.T) *World {
 	if err := w.SetRule("layout", 1); err != nil {
 		t.Fatal(err)
 	}
+	w.SetRule("years", 0)
 	return w
 }
 
@@ -375,6 +376,7 @@ func TestLayoutInTheStateHash(t *testing.T) {
 // walking; the later ones wait until everybody has a home.
 func TestLayoutStoresAndHomes(t *testing.T) {
 	w := NewWorld(1)
+	w.rules.Set("years", 0)         // no winter to store food for
 	w.rules.Set("harvest_food", 10) // food is no reason to build now
 	want := func(what, when string) {
 		t.Helper()
