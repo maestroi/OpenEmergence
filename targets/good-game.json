@@ -1,0 +1,15 @@
+{
+  "days": 400,
+  "maps": [64, 128],
+  "targets": [
+    {"name": "villages live on", "measure": "people", "day": 400, "min": 1, "villages": 0.9, "weight": 3},
+    {"name": "villages thrive", "measure": "people", "from": 100, "to": 400, "min": 35, "max": 58, "villages": 0.8, "weight": 2},
+    {"name": "stone village in time", "measure": "stage_day.stone village", "min": 40, "max": 90, "villages": 0.8, "weight": 2},
+    {"name": "winter is felt", "measure": "food_days", "at": "last day of winter", "min": 1, "max": 6, "villages": 0.8, "weight": 2},
+    {"name": "many kinds of work", "measure": "jobs", "from": 100, "to": 400, "min": 4, "villages": 0.8, "weight": 1},
+    {"name": "villages differ", "measure": "people", "from": 100, "to": 400, "spread": true, "min": 8, "weight": 1}
+  ],
+  "rules": {
+    "hunger_per_tick": [1, 1]
+  }
+}
