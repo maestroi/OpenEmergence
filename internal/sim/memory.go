@@ -96,10 +96,10 @@ func (w *World) noteEmptyBush(i int) {
 	v := &w.villagers[i]
 	for _, d := range dirs {
 		x, y := v.X+d[0], v.Y+d[1]
-		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+		if x < 0 || y < 0 || x >= w.size || y >= w.size {
 			continue
 		}
-		if bi, ok := w.bushAt[y*MapSize+x]; ok && w.bushes[bi].Berries == 0 {
+		if bi, ok := w.bushAt[y*w.size+x]; ok && w.bushes[bi].Berries == 0 {
 			w.remember(i, Memory{Tick: w.tick, Kind: MemEmptyBush,
 				Text:  fmt.Sprintf("the bush at (%d,%d) is empty", x, y),
 				BushX: x, BushY: y})

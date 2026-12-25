@@ -134,7 +134,7 @@ func (w *World) AdminWake(i int) error {
 // villager (the village's own ground), widening until it finds one — the
 // added villager never lands in water or on a tree.
 func (w *World) villageSpawnTile() (int, int) {
-	bx, by := FieldX0, FieldY0
+	bx, by := FieldX0+w.margin(), FieldY0+w.margin()
 	if len(w.villagers) > 0 {
 		bx, by = w.villagers[0].X, w.villagers[0].Y
 	}
@@ -146,7 +146,7 @@ func (w *World) villageSpawnTile() (int, int) {
 					continue // only the ring, inner tiles were tried already
 				}
 				x, y := bx+dx, by+dy
-				if x >= 0 && y >= 0 && x < MapSize && y < MapSize && w.passable(x, y) && !walls[y*MapSize+x] {
+				if x >= 0 && y >= 0 && x < w.size && y < w.size && w.passable(x, y) && !walls[y*w.size+x] {
 					return x, y
 				}
 			}

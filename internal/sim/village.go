@@ -133,18 +133,18 @@ func (w *World) Buildings() []Building { return append([]Building(nil), w.buildi
 // building is a finished storehouse holding StartingStock food and
 // StorehouseWood wood.
 func (w *World) placeStorehouse() {
-	x0, y0 := FieldX0, FieldY0
-	x1, y1 := FieldX0+w.fieldSize-1, FieldY0+w.fieldSize-1
+	x0, y0 := FieldX0+w.margin(), FieldY0+w.margin()
+	x1, y1 := x0+w.fieldSize-1, y0+w.fieldSize-1
 	// footprint reports whether the 2×2 block at (x,y) is buildable grass:
 	// every tile grass, off the field and off the bushes.
 	footprint := func(x, y int) bool {
 		for dy := 0; dy < 2; dy++ {
 			for dx := 0; dx < 2; dx++ {
 				tx, ty := x+dx, y+dy
-				if tx < 0 || ty < 0 || tx >= MapSize || ty >= MapSize {
+				if tx < 0 || ty < 0 || tx >= w.size || ty >= w.size {
 					return false
 				}
-				i := ty*MapSize + tx
+				i := ty*w.size + tx
 				if w.tiles[i] != Grass || w.isField(i) || w.isBush(i) {
 					return false
 				}
@@ -159,10 +159,10 @@ func (w *World) placeStorehouse() {
 		for dy := -1; dy <= 2; dy++ {
 			for dx := -1; dx <= 2; dx++ {
 				tx, ty := x+dx, y+dy
-				if tx < 0 || ty < 0 || tx >= MapSize || ty >= MapSize {
+				if tx < 0 || ty < 0 || tx >= w.size || ty >= w.size {
 					return false
 				}
-				i := ty*MapSize + tx
+				i := ty*w.size + tx
 				if w.tiles[i] != Grass || w.isBush(i) {
 					return false
 				}
@@ -204,8 +204,8 @@ func (w *World) placeStorehouse() {
 		}
 	}
 	// Pass 3: the whole map, row-major (a defensive fallback).
-	for y := 0; y < MapSize-1; y++ {
-		for x := 0; x < MapSize-1; x++ {
+	for y := 0; y < w.size-1; y++ {
+		for x := 0; x < w.size-1; x++ {
 			if footprint(x, y) {
 				w.addStorehouse(x, y)
 				return
@@ -241,7 +241,7 @@ func (w *World) openSites() []int {
 // stands orthogonally next to, -1 when there is none (deliver and build work
 // from there).
 func (w *World) siteAdjacentTo(i int) int {
-	x, y := i%MapSize, i/MapSize
+	x, y := i%w.size, i/w.size
 	for bi, b := range w.buildings {
 		if b.Done {
 			continue
@@ -270,10 +270,10 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 	for dy := -1; dy <= fh; dy++ {
 		for dx := -1; dx <= fw; dx++ {
 			tx, ty := x+dx, y+dy
-			if tx < 0 || ty < 0 || tx >= MapSize || ty >= MapSize {
+			if tx < 0 || ty < 0 || tx >= w.size || ty >= w.size {
 				return false
 			}
-			i := ty*MapSize + tx
+			i := ty*w.size + tx
 			if w.tiles[i] != Grass || w.isBush(i) {
 				return false
 			}
@@ -367,8 +367,8 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 		return w.bestSpot(kind)
 	}
 	bestX, bestY, bestDist := -1, -1, BuildStorehouseRange+1
-	for y := 0; y <= MapSize-fh; y++ {
-		for x := 0; x <= MapSize-fw; x++ {
+	for y := 0; y <= w.size-fh; y++ {
+		for x := 0; x <= w.size-fw; x++ {
 			if d := w.buildDist(kind, x, y); d < bestDist && w.clearFootprint(kind, x, y) {
 				bestX, bestY, bestDist = x, y, d
 			}
@@ -384,11 +384,11 @@ func (w *World) waterDistMap() []int {
 	if w.wdist != nil {
 		return w.wdist
 	}
-	dist := make([]int, MapSize*MapSize)
+	dist := make([]int, w.size*w.size)
 	for i := range dist {
 		dist[i] = -1
 	}
-	q := make([]int, 0, MapSize*MapSize)
+	q := make([]int, 0, w.size*w.size)
 	for j, t := range w.tiles {
 		if t == Water {
 			dist[j] = 0
@@ -398,13 +398,13 @@ func (w *World) waterDistMap() []int {
 	for len(q) > 0 {
 		j := q[0]
 		q = q[1:]
-		x, y := j%MapSize, j/MapSize
+		x, y := j%w.size, j/w.size
 		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
 			nx, ny := x+d[0], y+d[1]
-			if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+			if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 				continue
 			}
-			k := ny*MapSize + nx
+			k := ny*w.size + nx
 			if dist[k] < 0 {
 				dist[k] = dist[j] + 1
 				q = append(q, k)
@@ -428,15 +428,15 @@ func (w *World) firstBuildTileShore(kind string) (int, int) {
 	}
 	dist := w.waterDistMap()
 	bestX, bestY, bestD := -1, -1, 1<<30
-	for y := 0; y <= MapSize-fh; y++ {
-		for x := 0; x <= MapSize-fw; x++ {
+	for y := 0; y <= w.size-fh; y++ {
+		for x := 0; x <= w.size-fw; x++ {
 			if w.proposeReason(kind, x, y) != "" {
 				continue
 			}
 			d := 1 << 30
 			for dy := 0; dy < fh; dy++ {
 				for dx := 0; dx < fw; dx++ {
-					if v := dist[(y+dy)*MapSize+(x+dx)]; v >= 0 && v < d {
+					if v := dist[(y+dy)*w.size+(x+dx)]; v >= 0 && v < d {
 						d = v
 					}
 				}
@@ -640,10 +640,10 @@ func (w *World) addPlotTiles(bi int) {
 			if !((x == b.X-1 || x == b.X+4) && inRow) && !((y == b.Y-1 || y == b.Y+2) && inCol) {
 				continue
 			}
-			if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+			if x < 0 || y < 0 || x >= w.size || y >= w.size {
 				continue
 			}
-			i := y*MapSize + x
+			i := y*w.size + x
 			if w.tiles[i] != Grass || w.isField(i) || w.isBush(i) {
 				continue
 			}

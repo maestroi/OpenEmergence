@@ -58,13 +58,14 @@ func gameDays(tick int) int { return (tick + sim.DayTicks - 1) / sim.DayTicks }
 // action classes (GOAL outcome 2) and the asks (GOAL outcome 1: decision and
 // plan asks, their total and per_day = total / game days elapsed). cmd owns
 // the file I/O; sim computes the rows and the counts.
-func writeMetrics(path string, stats []sim.DayStat, days int, terrain map[string]int, sources map[string]int, classes map[string]int, askDecision, askPlan int, adminTouched bool) error {
+func writeMetrics(path string, mapSize int, stats []sim.DayStat, days int, terrain map[string]int, sources map[string]int, classes map[string]int, askDecision, askPlan int, adminTouched bool) error {
 	total := askDecision + askPlan
 	perDay := 0.0
 	if days > 0 {
 		perDay = float64(total) / float64(days)
 	}
 	doc := struct {
+		MapSize int            `json:"map_size"` // squares on a side
 		Terrain map[string]int `json:"terrain"`
 		Days    []dayJSON      `json:"days"`
 		Sources map[string]int `json:"sources"`
@@ -82,7 +83,7 @@ func writeMetrics(path string, stats []sim.DayStat, days int, terrain map[string
 		// Walked is the average over all days of the squares a person walks.
 		Walked float64 `json:"walked_per_person_day"`
 	}{
-		Terrain: terrain, Days: make([]dayJSON, 0, len(stats)), Sources: sources,
+		MapSize: mapSize, Terrain: terrain, Days: make([]dayJSON, 0, len(stats)), Sources: sources,
 		Classes: classes, AdminTouched: adminTouched,
 	}
 	doc.Asks.Decision = askDecision

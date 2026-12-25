@@ -79,10 +79,10 @@ func (w *World) netCorrect(i int, d Decision) (Decision, bool) {
 	// The bank sub-line (dormant at 999): a carrier above the bank line
 	// deposits at the storehouse — beside it, deposit; away, walk there.
 	if v.Hunger >= pol.BankH && v.carryTotal() > 0 {
-		if w.nextToStorehouse(v.Y*MapSize + v.X) {
+		if w.nextToStorehouse(v.Y*w.size + v.X) {
 			return Decision{Action: "deposit", Source: d.Source, Reason: "the safety net: deposit the carry at the storehouse"}, true
 		}
-		if x, y, ok := w.nearestTileMatching(v.X, v.Y, pol.StoreD, func(x, y int) bool { return w.nextToStorehouse(y*MapSize + x) }); ok {
+		if x, y, ok := w.nearestTileMatching(v.X, v.Y, pol.StoreD, func(x, y int) bool { return w.nextToStorehouse(y*w.size + x) }); ok {
 			return w.netWalk(i, d, x, y, "the safety net: bank the carry at the storehouse"), true
 		}
 	}
@@ -111,7 +111,7 @@ func (w *World) netCorrect(i int, d Decision) (Decision, bool) {
 				}
 			}
 		}
-		if w.nextToWater(v.Y*MapSize + v.X) {
+		if w.nextToWater(v.Y*w.size + v.X) {
 			return Decision{Action: "fish", Source: d.Source, Reason: "the safety net: fish at the shore"}, true
 		}
 		if farmer && pol.FarmD > 0 {
@@ -130,7 +130,7 @@ func (w *World) netCorrect(i int, d Decision) (Decision, bool) {
 			return Decision{Action: "gather", Source: d.Source, Reason: fmt.Sprintf("the safety net: walk to the berry bush at %d,%d", x, y)}, true
 		}
 		if pol.FishD > 0 {
-			if x, y, ok := w.nearestTileMatching(v.X, v.Y, pol.FishD, func(x, y int) bool { return w.nextToWater(y*MapSize + x) }); ok {
+			if x, y, ok := w.nearestTileMatching(v.X, v.Y, pol.FishD, func(x, y int) bool { return w.nextToWater(y*w.size + x) }); ok {
 				return w.netWalk(i, d, x, y, fmt.Sprintf("the safety net: walk to the shore at %d,%d to fish", x, y)), true
 			}
 		}

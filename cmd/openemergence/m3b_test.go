@@ -37,7 +37,7 @@ func TestM3BStateCarriesBushes(t *testing.T) {
 		t.Fatalf("bushes: want %d, got %d", sim.BushCount, len(st.Bushes))
 	}
 	for i, b := range st.Bushes {
-		if b.X < 0 || b.X >= sim.MapSize || b.Y < 0 || b.Y >= sim.MapSize {
+		if b.X < 0 || b.X >= sim.DefaultMapSize || b.Y < 0 || b.Y >= sim.DefaultMapSize {
 			t.Errorf("bush %d off the map: (%d,%d)", i, b.X, b.Y)
 		}
 		if b.Berries < 0 || b.Berries > sim.BushCapacity {

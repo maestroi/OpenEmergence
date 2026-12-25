@@ -327,7 +327,7 @@ func (s *Stub) planSteps(v sim.VillagerView) ([]sim.PlanStep, string) {
 	case v.AdjacentVillager >= 0:
 		return []sim.PlanStep{{Action: "talk", Why: "good company"}}, "visit a friend"
 	}
-	return []sim.PlanStep{s.patrolStep()}, "walk the field"
+	return []sim.PlanStep{s.patrolStep(v)}, "walk the field"
 }
 
 // stoneNeed is the stone cost of a building kind the stub would stock for.
@@ -395,14 +395,14 @@ func (s *Stub) nextPad(v sim.VillagerView, have []sim.PlanStep) sim.PlanStep {
 			return c
 		}
 	}
-	return s.patrolStep()
+	return s.patrolStep(v)
 }
 
 // patrolStep walks one row of the field (the stub's patrol, decide's tail) —
 // the last resort pad, when nothing local is reachable.
-func (s *Stub) patrolStep() sim.PlanStep {
-	x := sim.FieldX0 + s.rng.Intn(sim.FieldSize)
-	y := sim.FieldY0 + s.rng.Intn(sim.FieldSize)
+func (s *Stub) patrolStep(v sim.VillagerView) sim.PlanStep {
+	x := sim.FieldX0 + v.FieldShift + s.rng.Intn(sim.FieldSize)
+	y := sim.FieldY0 + v.FieldShift + s.rng.Intn(sim.FieldSize)
 	return sim.PlanStep{
 		Action: "move_to",
 		Target: point(x, y),

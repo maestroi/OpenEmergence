@@ -1,6 +1,9 @@
 package sim
 
-import "math/rand"
+import (
+	"math/rand"
+	"slices"
+)
 
 // terrain.go — GOAL.md "Terrain": the seeded landscape. 2-4 lakes (connected
 // patches of 12-40 water tiles), one 1-2-tile river from one edge to the
@@ -22,11 +25,42 @@ type riverRow struct {
 }
 
 // riverIndex maps one band row's tile (pos, col) to its tile index.
-func riverIndex(vertical bool, pos, col int) int {
-	if vertical {
-		return pos*MapSize + col
+func (w *World) riverIndex(pos, col int) int {
+	if w.riverVertical {
+		return pos*w.size + col
 	}
-	return col*MapSize + pos
+	return col*w.size + pos
+}
+
+// margin is how far the middle of the map, a square of the default size, is
+// from the edges. It is 0 on a map of that size.
+func (w *World) margin() int { return (w.size - DefaultMapSize) / 2 }
+
+// inMiddle reports whether tile i lies in the middle of the map. The middle is
+// made like a whole map of the default size, so that a village finds the same
+// within reach on every map.
+func (w *World) inMiddle(i int) bool {
+	x, y, m := i%w.size, i/w.size, w.margin()
+	return x >= m && x < w.size-m && y >= m && y < w.size-m
+}
+
+// around is how many of something the land around the middle holds, to be as
+// full as a middle with n of them.
+func (w *World) around(n int) int {
+	const middle = DefaultMapSize * DefaultMapSize
+	return (n*(w.size*w.size-middle) + middle/2) / middle
+}
+
+// somewhere draws a tile in the middle, or around it on a bigger map.
+func (w *World) somewhere(rng *rand.Rand, middle bool) (x, y int) {
+	if m := w.margin(); middle {
+		return m + rng.Intn(DefaultMapSize), m + rng.Intn(DefaultMapSize)
+	}
+	for {
+		if x, y = rng.Intn(w.size), rng.Intn(w.size); !w.inMiddle(y*w.size + x) {
+			return x, y
+		}
+	}
 }
 
 // riverBand returns the set of tile indices the river corridor occupies
@@ -35,7 +69,7 @@ func (w *World) riverBand() map[int]bool {
 	band := map[int]bool{}
 	for _, row := range w.river {
 		for _, col := range row.cols {
-			band[riverIndex(w.riverVertical, row.pos, col)] = true
+			band[w.riverIndex(row.pos, col)] = true
 		}
 	}
 	return band
@@ -44,8 +78,8 @@ func (w *World) riverBand() map[int]bool {
 // generateRiver carves the one river (GOAL: 1-2 tiles wide, one edge to the
 // opposite, >=2 grass fords). A 1-wide river runs straight; a 2-wide one
 // meanders by a tile per row, its bands overlapping so the water stays
-// 4-connected. The band never enters the field margin (tiles 28..35 on the
-// perpendicular axis), so the field carve below never cuts it.
+// 4-connected. The band never enters the field margin (tiles 28..35 of the
+// middle on the perpendicular axis), so the field carve below never cuts it.
 func (w *World) generateRiver() {
 	w.riverVertical = w.rng.Intn(2) == 0
 	width := 1 + w.rng.Intn(2) // GOAL: 1 or 2 tiles wide
@@ -59,6 +93,12 @@ func (w *World) generateRiver() {
 	}
 	fordA := 8 + w.rng.Intn(14)  // two well-spaced fords (GOAL: >=2)
 	fordB := 36 + w.rng.Intn(14) // segments between them stay >=8 tiles
+	m := w.margin()
+	fords := []int{m + fordA, m + fordB}
+	if m > 0 { // and one on either side of the middle
+		fords = append(fords, m/4+w.rng.Intn(m/2), w.size-m+m/4+w.rng.Intn(m/2))
+	}
+	lo, hi, base = lo+m, hi+m, base+m
 	x := base
 	if x < lo {
 		x = lo
@@ -66,19 +106,19 @@ func (w *World) generateRiver() {
 	if x > hi {
 		x = hi
 	}
-	for pos := 0; pos < MapSize; pos++ {
+	for pos := 0; pos < w.size; pos++ {
 		if x < lo {
 			x = lo
 		}
 		if x > hi {
 			x = hi
 		}
-		ford := pos == fordA || pos == fordB
+		ford := slices.Contains(fords, pos)
 		cols := make([]int, width)
 		for c := 0; c < width; c++ {
 			col := x + c
 			cols[c] = col
-			i := riverIndex(w.riverVertical, pos, col)
+			i := w.riverIndex(pos, col)
 			if ford {
 				w.tiles[i] = Grass
 				w.fordAt[i] = true
@@ -96,24 +136,25 @@ func (w *World) generateRiver() {
 // fieldMargin reports whether tile i lies within two tiles of the farm field
 // (features never touch the field's neighbourhood).
 func (w *World) fieldMargin(i int) bool {
-	x, y := i%MapSize, i/MapSize
+	x, y := i%w.size, i/w.size
 	side := w.fieldSize
 	if side <= 0 {
 		side = FieldSize
 	}
+	x, y = x-w.margin(), y-w.margin()
 	return x >= FieldX0-2 && x < FieldX0+side+2 && y >= FieldY0-2 && y < FieldY0+side+2
 }
 
 // nextToFord reports whether tile i touches a ford tile orthogonally (the
 // crossings stay clear so villagers can use them).
 func (w *World) nextToFord(i int) bool {
-	x, y := i%MapSize, i/MapSize
+	x, y := i%w.size, i/w.size
 	for _, d := range dirs {
 		nx, ny := x+d[0], y+d[1]
-		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+		if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 			continue
 		}
-		if w.fordAt[ny*MapSize+nx] {
+		if w.fordAt[ny*w.size+nx] {
 			return true
 		}
 	}
@@ -125,16 +166,16 @@ func (w *World) nextToFord(i int) bool {
 // outside its own patch (lakes stay separate 12-40-tile patches, clear of
 // the river).
 func (w *World) lakeSpot(x, y int, self map[int]bool) bool {
-	i := y*MapSize + x
+	i := y*w.size + x
 	if w.tiles[i] != Grass || w.fieldMargin(i) || w.nextToFord(i) {
 		return false
 	}
 	for _, d := range dirs {
 		nx, ny := x+d[0], y+d[1]
-		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+		if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 			continue
 		}
-		if w.tiles[ny*MapSize+nx] == Water && !self[ny*MapSize+nx] {
+		if w.tiles[ny*w.size+nx] == Water && !self[ny*w.size+nx] {
 			return false
 		}
 	}
@@ -145,16 +186,16 @@ func (w *World) lakeSpot(x, y int, self map[int]bool) bool {
 // of the field margin, the fords and water, and never orthogonally adjacent
 // to a tree outside its own patch (forests stay separate 15-60-tile patches).
 func (w *World) forestSpot(x, y int, self map[int]bool) bool {
-	i := y*MapSize + x
+	i := y*w.size + x
 	if w.tiles[i] != Grass || w.fieldMargin(i) || w.nextToFord(i) {
 		return false
 	}
 	for _, d := range dirs {
 		nx, ny := x+d[0], y+d[1]
-		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+		if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 			continue
 		}
-		j := ny*MapSize + nx
+		j := ny*w.size + nx
 		if (w.tiles[j] == Water || w.tiles[j] == Tree) && !self[j] {
 			return false
 		}
@@ -164,17 +205,18 @@ func (w *World) forestSpot(x, y int, self map[int]bool) bool {
 
 // growBlob grows one connected patch of exactly target tiles of kind. It
 // seeds the walk at random tiles (64 attempts), then at the first scan-order
-// tile, and gives up only if no seed can reach the target.
-func (w *World) growBlob(kind, target int, spot func(x, y int, self map[int]bool) bool) bool {
+// tile, and gives up only if no seed can reach the target. middle says where
+// the patch begins.
+func (w *World) growBlob(kind, target int, spot func(x, y int, self map[int]bool) bool, middle bool) bool {
 	for attempt := 0; attempt < 64; attempt++ {
-		x, y := w.rng.Intn(MapSize), w.rng.Intn(MapSize)
+		x, y := w.somewhere(w.rng, middle)
 		if spot(x, y, nil) && w.growFrom(x, y, kind, target, spot) {
 			return true
 		}
 	}
-	for y := 0; y < MapSize; y++ {
-		for x := 0; x < MapSize; x++ {
-			if spot(x, y, nil) && w.growFrom(x, y, kind, target, spot) {
+	for y := 0; y < w.size; y++ {
+		for x := 0; x < w.size; x++ {
+			if w.inMiddle(y*w.size+x) == middle && spot(x, y, nil) && w.growFrom(x, y, kind, target, spot) {
 				return true
 			}
 		}
@@ -186,19 +228,24 @@ func (w *World) growBlob(kind, target int, spot func(x, y int, self map[int]bool
 // a stuck walk undoes itself and reports false. Growth never encloses a
 // grass tile (GOAL: every grass tile reachable).
 func (w *World) growFrom(sx, sy, kind, target int, spot func(x, y int, self map[int]bool) bool) bool {
+	// The first tile can shut a pocket of grass off too. On the default size that
+	// goes unchecked, or some of its maps would change.
+	if w.margin() > 0 && !w.keepsGrassConnected(sx, sy, kind) {
+		return false
+	}
 	patch := [][2]int{{sx, sy}}
-	self := map[int]bool{sy*MapSize + sx: true}
-	w.tiles[sy*MapSize+sx] = kind
+	self := map[int]bool{sy*w.size + sx: true}
+	w.tiles[sy*w.size+sx] = kind
 	for len(patch) < target {
 		var cands [][2]int
 		seenC := map[int]bool{}
 		for _, p := range patch {
 			for _, d := range dirs {
 				nx, ny := p[0]+d[0], p[1]+d[1]
-				if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+				if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 					continue
 				}
-				j := ny*MapSize + nx
+				j := ny*w.size + nx
 				if seenC[j] || !spot(nx, ny, self) {
 					continue
 				}
@@ -215,7 +262,7 @@ func (w *World) growFrom(sx, sy, kind, target int, spot func(x, y int, self map[
 			if !w.keepsGrassConnected(c[0], c[1], kind) {
 				continue
 			}
-			j := c[1]*MapSize + c[0]
+			j := c[1]*w.size + c[0]
 			w.tiles[j] = kind
 			self[j] = true
 			patch = append(patch, c)
@@ -230,7 +277,7 @@ func (w *World) growFrom(sx, sy, kind, target int, spot func(x, y int, self map[
 		return true
 	}
 	for _, p := range patch {
-		w.tiles[p[1]*MapSize+p[0]] = Grass
+		w.tiles[p[1]*w.size+p[0]] = Grass
 	}
 	return false
 }
@@ -238,17 +285,15 @@ func (w *World) growFrom(sx, sy, kind, target int, spot func(x, y int, self map[
 // keepsGrassConnected reports whether turning (x,y) into kind would leave
 // some grass tile unreachable: it flood-fills (x,y) blocked from one grass
 // neighbour of (x,y) and requires the tile's other grass neighbours to be
-// reached. A tile with fewer than two grass neighbours cannot bridge
-// anything away while grass starts connected (the invariant every step
-// maintains), so it always passes.
+// reached.
 func (w *World) keepsGrassConnected(x, y, kind int) bool {
 	var nb [][2]int
 	for _, d := range dirs {
 		nx, ny := x+d[0], y+d[1]
-		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+		if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 			continue
 		}
-		if w.tiles[ny*MapSize+nx] == Grass {
+		if w.tiles[ny*w.size+nx] == Grass {
 			nb = append(nb, [2]int{nx, ny})
 		}
 	}
@@ -256,32 +301,30 @@ func (w *World) keepsGrassConnected(x, y, kind int) bool {
 		return true // an isolated grass tile predates this step; nothing to bridge
 	}
 	if len(nb) == 1 {
-		// Blocking (x,y) keeps grass connected iff its single grass neighbour
-		// g still reaches every grass tile (g's other edge may lead to a
-		// dead-end island, so the whole map must be flooded).
-		return w.floodAllGrass(nb[0][0], nb[0][1], x, y)
+		return false // the end of a dead end is never taken, or every map would change
 	}
-	i0 := nb[0][1]*MapSize + nb[0][0]
-	target := y*MapSize + x
-	seen := map[int]bool{i0: true}
+	i0 := nb[0][1]*w.size + nb[0][0]
+	target := y*w.size + x
+	seen := make([]bool, len(w.tiles))
+	seen[i0] = true
 	queue := []int{i0}
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
-		px, py := p%MapSize, p/MapSize
+		px, py := p%w.size, p/w.size
 		for _, d := range dirs {
 			nx, ny := px+d[0], py+d[1]
-			if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+			if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 				continue
 			}
-			j := ny*MapSize + nx
+			j := ny*w.size + nx
 			if j == target || w.tiles[j] != Grass || seen[j] {
 				continue
 			}
 			seen[j] = true
 			all := true
 			for _, g := range nb {
-				if !seen[g[1]*MapSize+g[0]] {
+				if !seen[g[1]*w.size+g[0]] {
 					all = false
 					break
 				}
@@ -295,51 +338,22 @@ func (w *World) keepsGrassConnected(x, y, kind int) bool {
 	return false
 }
 
-// floodAllGrass reports whether every grass tile is reachable from (sx,sy)
-// while (bx,by) is blocked — the len(nb)==1 case of keepsGrassConnected,
-// where the single neighbour's component must still cover the whole map.
-func (w *World) floodAllGrass(sx, sy, bx, by int) bool {
-	block := by*MapSize + bx
-	start := sy*MapSize + sx
-	total := 0
-	for _, tl := range w.tiles {
-		if tl == Grass {
-			total++
-		}
-	}
-	if start == block {
-		return false
-	}
-	seen := map[int]bool{start: true}
-	queue := []int{start}
-	reached := 1
-	for len(queue) > 0 && reached < total {
-		p := queue[0]
-		queue = queue[1:]
-		px, py := p%MapSize, p/MapSize
-		for _, d := range dirs {
-			nx, ny := px+d[0], py+d[1]
-			if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
-				continue
-			}
-			j := ny*MapSize + nx
-			if j == block || w.tiles[j] != Grass || seen[j] {
-				continue
-			}
-			seen[j] = true
-			reached++
-			queue = append(queue, j)
-		}
-	}
-	return reached == total
-}
-
 // generateLakes places the 2-4 lakes (GOAL: connected patches of 12-40
 // water tiles).
 func (w *World) generateLakes() {
+	river := w.TerrainCounts()["water"]
 	n := 2 + w.rng.Intn(3)
 	for i := 0; i < n; i++ {
-		w.growBlob(Water, 12+w.rng.Intn(29), w.lakeSpot)
+		w.growBlob(Water, 12+w.rng.Intn(29), w.lakeSpot, true)
+	}
+	if w.margin() == 0 {
+		return
+	}
+	// The one river does not fill a bigger map as well: lakes, of 26 tiles on
+	// average, make up for it.
+	n = w.around(2+w.rng.Intn(3)) + river*(w.size-DefaultMapSize)/DefaultMapSize/26
+	for i := 0; i < n; i++ {
+		w.growBlob(Water, 12+w.rng.Intn(29), w.lakeSpot, false)
 	}
 }
 
@@ -348,26 +362,34 @@ func (w *World) generateLakes() {
 func (w *World) generateForests() {
 	n := 3 + w.rng.Intn(4)
 	for i := 0; i < n; i++ {
-		w.growBlob(Tree, 15+w.rng.Intn(46), w.forestSpot)
+		w.growBlob(Tree, 15+w.rng.Intn(46), w.forestSpot, true)
+	}
+	if w.margin() == 0 {
+		return
+	}
+	n = w.around(3 + w.rng.Intn(4))
+	for i := 0; i < n; i++ {
+		w.growBlob(Tree, 15+w.rng.Intn(46), w.forestSpot, false)
 	}
 }
 
 // bushCandidates returns the grass tiles (scan order) orthogonally adjacent
 // to at least one tree tile, off the field — the tiles a berry bush may
-// stand on (GOAL: the 20 bushes stand on grass next to a forest).
-func (w *World) bushCandidates() []int {
+// stand on (GOAL: the 20 bushes stand on grass next to a forest) — in the
+// middle of the map, or around it.
+func (w *World) bushCandidates(middle bool) []int {
 	var out []int
 	for i, tl := range w.tiles {
-		if tl != Grass || w.isField(i) {
+		if tl != Grass || w.isField(i) || w.inMiddle(i) != middle {
 			continue
 		}
-		x, y := i%MapSize, i/MapSize
+		x, y := i%w.size, i/w.size
 		for _, d := range dirs {
 			nx, ny := x+d[0], y+d[1]
-			if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+			if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 				continue
 			}
-			if w.tiles[ny*MapSize+nx] == Tree {
+			if w.tiles[ny*w.size+nx] == Tree {
 				out = append(out, i)
 				break
 			}
@@ -377,40 +399,40 @@ func (w *World) bushCandidates() []int {
 }
 
 // growForestsForBushes extends the forests deterministically until at least
-// want grass tiles stand next to a forest — GOAL needs 20 bushes there
+// want grass tiles in the middle stand next to a forest — GOAL needs 20 bushes there
 // whatever the forest draw. New trees keep the forest rules (clear of water,
 // the field margin, the fords) and never enclose grass.
 func (w *World) growForestsForBushes(want int) {
-	cands := w.bushCandidates()
+	cands := w.bushCandidates(true)
 	trees := 0
-	for _, tl := range w.tiles {
-		if tl == Tree {
+	for i, tl := range w.tiles {
+		if tl == Tree && w.inMiddle(i) {
 			trees++
 		}
 	}
 	for len(cands) < want && trees < 6*60 {
 		progress := false
 		for i, tl := range w.tiles {
-			if progress || tl != Tree {
+			if progress || tl != Tree || !w.inMiddle(i) {
 				continue
 			}
-			x, y := i%MapSize, i/MapSize
+			x, y := i%w.size, i/w.size
 			for _, d := range dirs {
 				nx, ny := x+d[0], y+d[1]
-				if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+				if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 					continue
 				}
-				j := ny*MapSize + nx
+				j := ny*w.size + nx
 				if w.tiles[j] != Grass || w.fieldMargin(j) || w.nextToFord(j) {
 					continue
 				}
 				waterNear := false
 				for _, d2 := range dirs {
 					mx, my := nx+d2[0], ny+d2[1]
-					if mx < 0 || my < 0 || mx >= MapSize || my >= MapSize {
+					if mx < 0 || my < 0 || mx >= w.size || my >= w.size {
 						continue
 					}
-					if w.tiles[my*MapSize+mx] == Water {
+					if w.tiles[my*w.size+mx] == Water {
 						waterNear = true
 					}
 				}
@@ -426,7 +448,7 @@ func (w *World) growForestsForBushes(want int) {
 		if !progress {
 			break
 		}
-		cands = w.bushCandidates()
+		cands = w.bushCandidates(true)
 	}
 }
 
@@ -452,16 +474,16 @@ func (w *World) TerrainCounts() map[string]int {
 // or another rock outside its own patch (outcrops stay separate patches of
 // 6-20 tiles, GOAL goal-4 "Stone").
 func (w *World) rockSpot(x, y int, self map[int]bool) bool {
-	i := y*MapSize + x
+	i := y*w.size + x
 	if w.tiles[i] != Grass || w.fieldMargin(i) {
 		return false
 	}
 	for _, d := range dirs {
 		nx, ny := x+d[0], y+d[1]
-		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+		if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 			continue
 		}
-		j := ny*MapSize + nx
+		j := ny*w.size + nx
 		if w.tiles[j] == Water || w.tiles[j] == Tree || w.isBush(j) {
 			return false
 		}
@@ -487,11 +509,17 @@ func (w *World) generateRocks() {
 	// outcome 6's goldens and the M5 rain-vs-dry field comparison keep
 	// their seeds-1 terrain).
 	w.rockRng = rand.New(rand.NewSource(w.seed ^ 0x526F636B)) // "Rock"
-	n := RockOutcropMin + w.rockRng.Intn(RockOutcropMax-RockOutcropMin+1)
+	w.growRocks(RockOutcropMin+w.rockRng.Intn(RockOutcropMax-RockOutcropMin+1), true)
+	if w.margin() > 0 {
+		w.growRocks(w.around(RockOutcropMin+w.rockRng.Intn(RockOutcropMax-RockOutcropMin+1)), false)
+	}
+}
+
+func (w *World) growRocks(n int, middle bool) {
 	for o := 0; o < n; o++ {
 		target := RockBlobMin + w.rockRng.Intn(RockBlobMax-RockBlobMin+1)
 		for t := target; t >= RockBlobMin; t-- {
-			if w.growRockBlob(t) {
+			if w.growRockBlob(t, middle) {
 				break
 			}
 		}
@@ -500,16 +528,16 @@ func (w *World) generateRocks() {
 
 // growRockBlob places one rock outcrop of exactly target tiles: random
 // seeds first (64 attempts), then the scan order (the growBlob pattern).
-func (w *World) growRockBlob(target int) bool {
+func (w *World) growRockBlob(target int, middle bool) bool {
 	for attempt := 0; attempt < 64; attempt++ {
-		x, y := w.rockRng.Intn(MapSize), w.rockRng.Intn(MapSize)
+		x, y := w.somewhere(w.rockRng, middle)
 		if w.rockSpot(x, y, nil) && w.growRockFrom(x, y, target) {
 			return true
 		}
 	}
-	for y := 0; y < MapSize; y++ {
-		for x := 0; x < MapSize; x++ {
-			if w.rockSpot(x, y, nil) && w.growRockFrom(x, y, target) {
+	for y := 0; y < w.size; y++ {
+		for x := 0; x < w.size; x++ {
+			if w.inMiddle(y*w.size+x) == middle && w.rockSpot(x, y, nil) && w.growRockFrom(x, y, target) {
 				return true
 			}
 		}
@@ -521,18 +549,18 @@ func (w *World) growRockBlob(target int) bool {
 // tiles; a stuck walk undoes itself and reports false.
 func (w *World) growRockFrom(sx, sy, target int) bool {
 	patch := [][2]int{{sx, sy}}
-	self := map[int]bool{sy*MapSize + sx: true}
-	w.rockAt[sy*MapSize+sx] = RockStonePerTile
+	self := map[int]bool{sy*w.size + sx: true}
+	w.rockAt[sy*w.size+sx] = RockStonePerTile
 	for len(patch) < target {
 		var cands [][2]int
 		seenC := map[int]bool{}
 		for _, p := range patch {
 			for _, d := range dirs {
 				nx, ny := p[0]+d[0], p[1]+d[1]
-				if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+				if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 					continue
 				}
-				j := ny*MapSize + nx
+				j := ny*w.size + nx
 				if seenC[j] || !w.rockSpot(nx, ny, self) {
 					continue
 				}
@@ -548,7 +576,7 @@ func (w *World) growRockFrom(sx, sy, target int) bool {
 		}
 		w.rockRng.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
 		c := cands[0]
-		j := c[1]*MapSize + c[0]
+		j := c[1]*w.size + c[0]
 		w.rockAt[j] = RockStonePerTile
 		self[j] = true
 		patch = append(patch, c)
@@ -557,7 +585,7 @@ func (w *World) growRockFrom(sx, sy, target int) bool {
 		return true
 	}
 	for _, p := range patch {
-		delete(w.rockAt, p[1]*MapSize+p[0])
+		delete(w.rockAt, p[1]*w.size+p[0])
 	}
 	return false
 }

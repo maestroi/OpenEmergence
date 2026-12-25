@@ -133,7 +133,7 @@ func (w *World) hungryErrand(v *Villager) string {
 		return "eating what it carries"
 	}
 	if stock := w.edibleStock(); stock > 0 {
-		if w.nextToStorehouse(v.Y*MapSize + v.X) {
+		if w.nextToStorehouse(v.Y*w.size + v.X) {
 			return fmt.Sprintf("at the storehouse, %d food there", stock)
 		}
 		return fmt.Sprintf("walking to the storehouse, %d food there", stock)
@@ -150,7 +150,7 @@ func (w *World) hungryErrand(v *Villager) string {
 	}
 	for _, d := range dirs {
 		x, y := v.X+d[0], v.Y+d[1]
-		if x >= 0 && y >= 0 && x < MapSize && y < MapSize && w.tiles[y*MapSize+x] == Water {
+		if x >= 0 && y >= 0 && x < w.size && y < w.size && w.tiles[y*w.size+x] == Water {
 			return "fishing by the water"
 		}
 	}
@@ -160,7 +160,7 @@ func (w *World) hungryErrand(v *Villager) string {
 // walkErrand names where a walking villager's path ends, for the hungry
 // errand's reason (GOAL's words: "walking to the storehouse, 23 food there").
 func (w *World) walkErrand(x, y int) string {
-	dest := y*MapSize + x
+	dest := y*w.size + x
 	dx, dy := x, y
 	for _, si := range w.openSites() {
 		b := w.buildings[si]

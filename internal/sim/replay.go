@@ -80,7 +80,10 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 		}
 		return ReplayResult{OK: true, Hash: want}
 	}
-	p := NewWorldScaled(doc.Seed, doc.VillagerCount, doc.ResourceScale)
+	if err := CheckMapSize(doc.mapSize()); err != nil {
+		return ReplayResult{Err: err}
+	}
+	p := NewWorldSized(doc.Seed, doc.VillagerCount, doc.ResourceScale, doc.mapSize())
 	p.docModelRun = doc.ModelRun // T4: the model-first loop's rec leg
 	// T3b: a pre-change document (no RulesFormat 1) was saved under the
 	// pre-change defaults; the replayed world starts under them too, so it

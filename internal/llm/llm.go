@@ -409,8 +409,8 @@ func (s *Stub) decide(v sim.VillagerView) sim.Decision {
 	// ends a move and asks again (GOAL.md L27), so patrolling keeps the ask
 	// chain going and a tile ripening under a walker is caught within a few
 	// ticks instead of waiting for the next hunger/time event.
-	x := sim.FieldX0 + s.rng.Intn(sim.FieldSize)
-	y := sim.FieldY0 + s.rng.Intn(sim.FieldSize)
+	x := sim.FieldX0 + v.FieldShift + s.rng.Intn(sim.FieldSize)
+	y := sim.FieldY0 + v.FieldShift + s.rng.Intn(sim.FieldSize)
 	return sim.Decision{
 		Action: "move_to",
 		Target: fmt.Sprintf("%d,%d", x, y),

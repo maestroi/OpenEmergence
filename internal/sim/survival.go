@@ -54,7 +54,7 @@ func (w *World) soonestFood(i int) (foodSource, bool) {
 	}
 	if w.edibleStock() > 0 {
 		x, y, ok := w.nearestTileMatching(v.X, v.Y, survivalReach, func(x, y int) bool {
-			return w.nextToStorehouse(y*MapSize + x)
+			return w.nextToStorehouse(y*w.size + x)
 		})
 		cand("storehouse", x, y, ok)
 	}
@@ -71,7 +71,7 @@ func (w *World) soonestFood(i int) (foodSource, bool) {
 	// goal-4 shore-commute catastrophe — wiki [[State of M1]] — was a
 	// 16-tile walk with no closer source, which survivalReach bounds).
 	if x, y, ok := w.nearestTileMatching(v.X, v.Y, survivalReach, func(x, y int) bool {
-		return w.nextToWater(y*MapSize + x)
+		return w.nextToWater(y*w.size + x)
 	}); ok && !handsFull {
 		cand("fish", x, y, true)
 	}
@@ -111,7 +111,7 @@ func (w *World) walkerStarving(i int) bool {
 // until the errand completes).
 func (w *World) foodErrandWork(i int) bool {
 	v := &w.villagers[i]
-	return v.workKind == "fish" && v.Hunger > HungerRoutineAt && w.nextToWater(v.Y*MapSize+v.X)
+	return v.workKind == "fish" && v.Hunger > HungerRoutineAt && w.nextToWater(v.Y*w.size+v.X)
 }
 
 // survivalErrand sends a hungry villager to the soonest-reachable food: the
@@ -134,7 +134,7 @@ func (w *World) survivalErrand(i int) []Event {
 	}
 	switch src.kind {
 	case "storehouse":
-		if w.nextToStorehouse(v.Y*MapSize + v.X) {
+		if w.nextToStorehouse(v.Y*w.size + v.X) {
 			return nil // the routine storehouse meal owns it
 		}
 		return walk(fmt.Sprintf("hungry, walking to the storehouse, %d food there", w.edibleStock()))
@@ -149,7 +149,7 @@ func (w *World) survivalErrand(i int) []Event {
 		}
 		return walk("hungry, walking to the ripe field")
 	case "fish":
-		if w.nextToWater(v.Y*MapSize + v.X) {
+		if w.nextToWater(v.Y*w.size + v.X) {
 			return w.routineAction(i, Decision{Action: "fish", Reason: "hungry, fishing for food"})
 		}
 		return walk("hungry, walking to the water to fish")

@@ -136,6 +136,8 @@ body:not(.admin-open) #admin { display:none }
 #admin-world-controls button { flex:1 1 auto; height:32px; padding:0 8px; font-size:12px }
 #admin-world-new { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 8px; font-size:12px }
 #admin-world-new input { width:64px; height:28px }
+#admin-world-new label { display:flex; gap:4px; align-items:center }
+#admin-world-new select { height:28px }
 #admin-world-new button { height:32px; padding:0 8px; font-size:12px }
 #admin-saves-controls { display:flex; gap:6px; margin:0 0 8px }
 #admin-saves-controls input { flex:1 1 auto; min-width:0; height:28px }
@@ -291,6 +293,11 @@ body:not(.admin-open) #admin { display:none }
       <div id="admin-world-new">
         <label>Seed <input id="admin-new-seed" type="number" value="1" aria-label="New world seed"></label>
         <label>Villagers <input id="admin-new-villagers" type="number" value="20" aria-label="New world villager count"></label>
+        <label>Map <select id="admin-new-size" aria-label="New world map size">
+          <option value="64">64 × 64</option>
+          <option value="96">96 × 96</option>
+          <option value="128">128 × 128</option>
+        </select></label>
         <button id="admin-world-new">New world</button>
       </div>
       <p id="admin-world-note" role="status" aria-live="polite"></p>
@@ -350,8 +357,10 @@ body:not(.admin-open) #admin { display:none }
 // phone tab opens/closes the aside.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  var map = ''; // the map this script has seen; it needs no tiles, so it names it
   function pollAdmin() {
-    fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) {
+    fetch('/api/state' + (map && '?map=' + map)).then(function (r) { return r.json(); }).then(function (s) {
+      map = s.map || '';
       var v = s.village || {}, b = s.brain || {};
       $('admin-brain-mode').textContent = b.mode === 'model' ? 'model' : 'stub';
       $('admin-brain-model').textContent = b.model || 'none';
@@ -421,7 +430,8 @@ body:not(.admin-open) #admin { display:none }
   $('admin-world-new').addEventListener('click', function () {
     adminPost('/api/admin/world', {
       seed: Number($('admin-new-seed').value) || 0,
-      villagers: Number($('admin-new-villagers').value) || 0
+      villagers: Number($('admin-new-villagers').value) || 0,
+      size: Number($('admin-new-size').value)
     }, 'new world');
   });
   function saveNote(msg) { $('admin-save-note').textContent = msg; }

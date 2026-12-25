@@ -93,14 +93,14 @@ type sweepRunResult struct {
 // playSweepRun steps one fresh world for one (setting, seed): rules through
 // the registry before the first tick, the chosen brain, the safety-net
 // switch — the same path `run` takes, so a row equals that single run.
-func playSweepRun(seed int64, setting sweepSetting, rulesPath, llmSpec, modelName string, safetyNet bool, ticks int) (r sweepRunResult, retErr error) {
+func playSweepRun(seed int64, mapSize int, setting sweepSetting, rulesPath, llmSpec, modelName string, safetyNet bool, ticks int) (r sweepRunResult, retErr error) {
 	r = sweepRunResult{seed: seed}
 	defer func() {
 		if p := recover(); p != nil {
 			retErr = fmt.Errorf("panic: %v", p)
 		}
 	}()
-	w := sim.NewWorld(seed)
+	w := sim.NewWorldSized(seed, 20, 1, mapSize)
 	if rulesPath != "" {
 		if err := applyRulesFile(rulesPath, w); err != nil {
 			return r, err
@@ -188,6 +188,7 @@ func sweepTo(stdout, stderr io.Writer, args []string) int {
 	ticks := fs.Int("ticks", 0, "ticks per run")
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")
+	mapSize := fs.Int("map-size", sim.DefaultMapSize, "squares on a side of every run's map: 64, 96 or 128")
 	jobs := fs.Int("jobs", 0, "runs side by side (default: half the computer's cores)")
 	safetyNet := fs.String("safety-net", "on", "safety-net setting: on (default) or off")
 	outPath := fs.String("out", "", "write the full table as CSV to FILE")
@@ -199,6 +200,10 @@ func sweepTo(stdout, stderr io.Writer, args []string) int {
 	}
 	if *safetyNet != "on" && *safetyNet != "off" {
 		fmt.Fprintf(stderr, "--safety-net must be on or off, got %q\n", *safetyNet)
+		return 2
+	}
+	if err := sim.CheckMapSize(*mapSize); err != nil {
+		fmt.Fprintln(stderr, "--map-size: "+err.Error())
 		return 2
 	}
 	data, err := os.ReadFile(*varyPath)
@@ -267,7 +272,7 @@ func sweepTo(stdout, stderr io.Writer, args []string) int {
 			defer wg.Done()
 			for jb := range jobsCh {
 				setting := settings[jb.si]
-				r, err := playSweepRun(seeds[jb.ki], setting, *rulesPath, *llmSpec, *modelName, *safetyNet == "on", *ticks)
+				r, err := playSweepRun(seeds[jb.ki], *mapSize, setting, *rulesPath, *llmSpec, *modelName, *safetyNet == "on", *ticks)
 				r.setting = jb.si
 				r.err = err
 				results <- r

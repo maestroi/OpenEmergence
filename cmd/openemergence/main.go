@@ -31,7 +31,7 @@ const llmTimeoutDefault = 10 * time.Second
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--port P] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --safety-net on|off --autosave DIR --resume DIR] | run [--seed N] --ticks T [--rain-at TICK] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] [--safety-net on|off] | replay FILE | rules | compare --llm URL --model NAME [--seeds 1-5 --ticks 1440 --safety-net on|off] | sweep --vary FILE [--rules FILE] [--seeds 1-20 --ticks T --llm stub --jobs N --out FILE --safety-net on|off]")
+		fmt.Fprintln(os.Stderr, "usage: openemergence serve [--seed N] [--map-size 64|96|128] [--port P] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--day D|auto --day-min D --day-max D --safety-net on|off --autosave DIR --resume DIR] | run [--seed N] [--map-size 64|96|128] --ticks T [--rain-at TICK] [--load FILE] [--rules FILE] [--llm stub|URL --model NAME] [--llm-parallel N] [--llm-timeout D] [--llm-think off|on] [--llm-max-tokens N] [--no-memory] [--metrics FILE] [--save FILE] [--safety-net on|off] | replay FILE | rules | compare --llm URL --model NAME [--seeds 1-5 --ticks 1440 --safety-net on|off] | sweep --vary FILE [--rules FILE] [--map-size 64|96|128] [--seeds 1-20 --ticks T --llm stub --jobs N --out FILE --safety-net on|off]")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -106,6 +106,7 @@ func runTo(out io.Writer, args []string) int {
 	ticks := fs.Int("ticks", 0, "ticks to step")
 	villagers := fs.Int("villagers", 20, "villagers to spawn (stock 20, GOAL-4; T1 load-test knob)")
 	resScale := fs.Float64("resource-scale", 1, "multiply every resource source: bush count, regrowth, field tiles (T1 load-test knob)")
+	mapSize := fs.Int("map-size", sim.DefaultMapSize, "squares on a side of a new world's map: 64, 96 or 128")
 	rainAt := fs.Int("rain-at", -1, "tick at which the god action Rain() fires")
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")
@@ -115,7 +116,7 @@ func runTo(out io.Writer, args []string) int {
 	maxTokens := fs.Int("llm-max-tokens", 0, "max_tokens per model request: a decision uses N, a day plan 2N (default 300 / 600)")
 	metricsPath := fs.String("metrics", "", "write per-day metrics JSON to FILE")
 	savePath := fs.String("save", "", "write the world's save JSON to FILE")
-	loadPath := fs.String("load", "", "continue the saved world in FILE (metrics/run the save's world; --seed/--villagers ignored)")
+	loadPath := fs.String("load", "", "continue the saved world in FILE (metrics/run the save's world; --seed/--villagers/--map-size ignored)")
 	rulesPath := fs.String("rules", "", "apply a rules document (the `rules` command's shape with value per entry) to the world")
 	noMemory := fs.Bool("no-memory", false, "turn memory off (GOAL outcome 4's comparison)")
 	safetyNet := fs.String("safety-net", "on", "safety-net setting: on (default) or off (GOAL outcome 4: a starving villager is sent to food it can reach)")
@@ -123,6 +124,10 @@ func runTo(out io.Writer, args []string) int {
 
 	if *safetyNet != "on" && *safetyNet != "off" {
 		fmt.Fprintf(os.Stderr, "--safety-net must be on or off, got %q\n", *safetyNet)
+		return 2
+	}
+	if err := sim.CheckMapSize(*mapSize); err != nil {
+		fmt.Fprintln(os.Stderr, "--map-size: "+err.Error())
 		return 2
 	}
 
@@ -135,7 +140,7 @@ func runTo(out io.Writer, args []string) int {
 		}
 		w = lw // the save's world, admin-touched and all (GOAL "Facts about the target")
 	} else {
-		w = sim.NewWorldScaled(*seed, *villagers, *resScale)
+		w = sim.NewWorldSized(*seed, *villagers, *resScale, *mapSize)
 	}
 	if *rulesPath != "" { // goal-5 M3b: --rules FILE applies before the first tick
 		if err := applyRulesFile(*rulesPath, w); err != nil {
@@ -210,7 +215,7 @@ func runTo(out io.Writer, args []string) int {
 	}
 	if *metricsPath != "" {
 		ac := w.AskCounts()
-		if err := writeMetrics(*metricsPath, w.DayStats(), gameDays(w.TickCount()), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"], w.AdminTouched()); err != nil {
+		if err := writeMetrics(*metricsPath, w.Size(), w.DayStats(), gameDays(w.TickCount()), w.TerrainCounts(), w.SourceCounts(), w.Classes(), ac["decision"], ac["plan"], w.AdminTouched()); err != nil {
 			fmt.Fprintf(os.Stderr, "metrics: %v\n", err)
 			return 1
 		}
@@ -241,6 +246,7 @@ func serve(args []string) int {
 	loadPath := fs.String("load", "", "continue the saved world in FILE")
 	villagers := fs.Int("villagers", 20, "villagers to spawn (stock 20, GOAL-4; T1 load-test knob)")
 	resScale := fs.Float64("resource-scale", 1, "multiply every resource source: bush count, regrowth, field tiles (T1 load-test knob)")
+	mapSize := fs.Int("map-size", sim.DefaultMapSize, "squares on a side of a new world's map: 64, 96 or 128")
 	llmSpec := fs.String("llm", "stub", "brain: stub, or an OpenAI-compatible base URL ending /v1")
 	modelName := fs.String("model", "", "model name for an --llm URL")
 	parallel := fs.Int("llm-parallel", 0, "how many model requests may be open at once (GOAL outcome 5); 0 asks the server's /props")
@@ -265,6 +271,10 @@ func serve(args []string) int {
 	}
 	if *dayMin > *dayMax {
 		fmt.Fprintln(os.Stderr, "--day-min must not exceed --day-max")
+		return 2
+	}
+	if err := sim.CheckMapSize(*mapSize); err != nil {
+		fmt.Fprintln(os.Stderr, "--map-size: "+err.Error())
 		return 2
 	}
 
@@ -311,7 +321,7 @@ func serve(args []string) int {
 		}
 		savePath = ap
 	} else {
-		w = sim.NewWorldScaled(*seed, *villagers, *resScale)
+		w = sim.NewWorldSized(*seed, *villagers, *resScale, *mapSize)
 	}
 	if *rulesPath != "" { // goal-5 M3b: --rules FILE applies before the first tick
 		if err := applyRulesFile(*rulesPath, w); err != nil {

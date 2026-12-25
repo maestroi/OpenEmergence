@@ -361,7 +361,7 @@ func (w *World) Tick() []Event {
 					}
 					tx, ty := b.X+(k%2), b.Y+(k/2)
 					if w.layoutOn() {
-						ty = b.doorTile() / MapSize
+						ty = w.doorTile(b) / w.size
 					}
 					k++
 					if v.X == tx && v.Y == ty {
@@ -442,7 +442,7 @@ func (w *World) Tick() []Event {
 			// GOAL goal-4 "Fish": a fish eases hunger like a berry — the
 			// routine meal takes carried fish too (execute eats fish first).
 			events = append(events, w.routineAction(i, Decision{Action: "eat", Reason: "hunger above 70 with food carried"})...)
-		} else if v.Hunger > HungerRoutineAt && v.Carry == 0 && v.CarryFish == 0 && w.nextToStorehouse(v.Y*MapSize+v.X) && (w.village.Food > 0 || w.village.Fish > 0) {
+		} else if v.Hunger > HungerRoutineAt && v.Carry == 0 && v.CarryFish == 0 && w.nextToStorehouse(v.Y*w.size+v.X) && (w.village.Food > 0 || w.village.Fish > 0) {
 			// GOAL goal-4 "Storehouse": routine eating takes food from the
 			// storehouse when the villager is next to it and carries no food.
 			// M3-pre: a material carrier eats from the store too (the meal
@@ -1120,7 +1120,7 @@ func (w *World) execute(i int, d Decision) bool {
 	case "chop":
 		// GOAL goal-4 "Wood": 4 ticks of work on one adjacent tree give 2
 		// wood and leave a stump that grows back after 2 game days.
-		ti := w.adjacentTree(v.Y*MapSize + v.X)
+		ti := w.adjacentTree(v.Y*w.size + v.X)
 		if ti < 0 || v.carryTotal()+w.Rule("chop_wood") > w.Rule("carry_cap") {
 			v.Action = "idle" // no tree next to it, or the wood would overflow
 			return false
@@ -1139,7 +1139,7 @@ func (w *World) execute(i int, d Decision) bool {
 	case "quarry":
 		// GOAL goal-4 "Stone": 6 ticks of work on one adjacent rock tile
 		// give 1 stone; the tile holds 10 stone, then becomes grass.
-		ri := w.adjacentRock(v.Y*MapSize + v.X)
+		ri := w.adjacentRock(v.Y*w.size + v.X)
 		if ri < 0 || v.carryTotal()+1 > w.Rule("carry_cap") {
 			v.Action = "idle"
 			return false
@@ -1161,12 +1161,12 @@ func (w *World) execute(i int, d Decision) bool {
 	case "fish":
 		// GOAL goal-4 "Fish": from a tile next to water, 6 ticks give 1
 		// fish — 4 within 5 tiles of a fishing hut (M1c builds them).
-		if !w.nextToWater(v.Y*MapSize+v.X) || v.carryTotal()+1 > w.Rule("carry_cap") {
+		if !w.nextToWater(v.Y*w.size+v.X) || v.carryTotal()+1 > w.Rule("carry_cap") {
 			v.Action = "idle"
 			return false
 		}
 		need := w.Rule("fish_work")
-		if w.nearFishingHut(v.Y*MapSize + v.X) {
+		if w.nearFishingHut(v.Y*w.size + v.X) {
 			need = w.Rule("fish_work_hut")
 		}
 		v.fishWork++
@@ -1182,7 +1182,7 @@ func (w *World) execute(i int, d Decision) bool {
 		// GOAL goal-4 "Storehouse": carried items go into an adjacent
 		// storehouse; a deposit that does not fit the village capacity (the
 		// sum of its storehouses, 300 items each — rules/thriving.json, T3a) is refused.
-		if !w.nextToStorehouse(v.Y*MapSize+v.X) || v.carryTotal() == 0 || v.carryTotal() > w.villageFree() {
+		if !w.nextToStorehouse(v.Y*w.size+v.X) || v.carryTotal() == 0 || v.carryTotal() > w.villageFree() {
 			v.Action = "idle"
 			return false
 		}
@@ -1199,7 +1199,7 @@ func (w *World) execute(i int, d Decision) bool {
 		// storehouse — haul-first (M1c): what the village's open sites
 		// still need goes to the carrier before food, so the storehouse's
 		// materials reach the sites without new chop/quarry trips.
-		if !w.nextToStorehouse(v.Y*MapSize + v.X) {
+		if !w.nextToStorehouse(v.Y*w.size + v.X) {
 			v.Action = "idle"
 			return false
 		}
@@ -1287,7 +1287,7 @@ func (w *World) execute(i int, d Decision) bool {
 	case "deliver":
 		// GOAL goal-4 "Buildings": a builder delivers materials from what
 		// it carries to the site it stands next to.
-		si := w.siteAdjacentTo(v.Y*MapSize + v.X)
+		si := w.siteAdjacentTo(v.Y*w.size + v.X)
 		if si < 0 {
 			v.Action = "idle"
 			return false
@@ -1316,7 +1316,7 @@ func (w *World) execute(i int, d Decision) bool {
 		// adds 1 work a tick; the building is done when its work is
 		// complete — the house's beds go to the sleep-outside villagers
 		// and the farm plot adds its 8 field tiles.
-		si := w.siteAdjacentTo(v.Y*MapSize + v.X)
+		si := w.siteAdjacentTo(v.Y*w.size + v.X)
 		if si < 0 {
 			v.Action = "idle"
 			return false
@@ -1345,7 +1345,7 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		return true
 	case "move_to":
-		x, y, ok := parsePoint(d.Target)
+		x, y, ok := w.parsePoint(d.Target)
 		if !ok {
 			v.Action = "idle"
 			return false
@@ -1401,11 +1401,11 @@ func (w *World) view(i int) VillagerView {
 	var adjTiles []string
 	for _, d := range dirs {
 		x, y := v.X+d[0], v.Y+d[1]
-		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+		if x < 0 || y < 0 || x >= w.size || y >= w.size {
 			adjTiles = append(adjTiles, "edge")
 			continue
 		}
-		adjTiles = append(adjTiles, w.tileName(y*MapSize+x))
+		adjTiles = append(adjTiles, w.tileName(y*w.size+x))
 	}
 	adjName := ""
 	if w.adjacentVillager(i) >= 0 {
@@ -1430,10 +1430,10 @@ func (w *World) view(i int) VillagerView {
 	adjEmptyBush := false
 	for _, d := range dirs {
 		x, y := v.X+d[0], v.Y+d[1]
-		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+		if x < 0 || y < 0 || x >= w.size || y >= w.size {
 			continue
 		}
-		if bi, ok := w.bushAt[y*MapSize+x]; ok && w.bushes[bi].Berries == 0 && !tileIn(skip, [2]int{x, y}) {
+		if bi, ok := w.bushAt[y*w.size+x]; ok && w.bushes[bi].Berries == 0 && !tileIn(skip, [2]int{x, y}) {
 			adjEmptyBush = true
 			break
 		}
@@ -1444,10 +1444,10 @@ func (w *World) view(i int) VillagerView {
 	adjTree, adjRock, nearWater := false, false, false
 	for _, d := range dirs {
 		x, y := v.X+d[0], v.Y+d[1]
-		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+		if x < 0 || y < 0 || x >= w.size || y >= w.size {
 			continue
 		}
-		j := y*MapSize + x
+		j := y*w.size + x
 		if w.tiles[j] == Tree && !w.isStump(j) {
 			adjTree = true
 		}
@@ -1458,12 +1458,12 @@ func (w *World) view(i int) VillagerView {
 			nearWater = true
 		}
 	}
-	adjStore := w.nextToStorehouse(v.Y*MapSize + v.X)
+	adjStore := w.nextToStorehouse(v.Y*w.size + v.X)
 	nwX, nwY, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
-		return w.nextToWater(y*MapSize + x)
+		return w.nextToWater(y*w.size + x)
 	})
 	ntX, ntY, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
-		return w.adjacentTree(y*MapSize+x) >= 0
+		return w.adjacentTree(y*w.size+x) >= 0
 	})
 	ripeTiles, growingTiles := 0, 0
 	for _, f := range w.field {
@@ -1474,10 +1474,10 @@ func (w *World) view(i int) VillagerView {
 		}
 	}
 	nsX, nsY, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
-		return w.nextToStorehouse(y*MapSize + x)
+		return w.nextToStorehouse(y*w.size + x)
 	})
 	nrX, nrY, _ := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
-		return w.adjacentRock(y*MapSize+x) >= 0
+		return w.adjacentRock(y*w.size+x) >= 0
 	})
 	// Goal-4 M1c (GOAL "Buildings"): the village's construction work the
 	// stub and the model see — the open sites, the nearest one's walkable
@@ -1496,7 +1496,7 @@ func (w *World) view(i int) VillagerView {
 			for dy := -1; dy <= fh; dy++ {
 				for dx := -1; dx <= fw; dx++ {
 					tx, ty := b.X+dx, b.Y+dy
-					if tx < 0 || ty < 0 || tx >= MapSize || ty >= MapSize || !w.passable(tx, ty) {
+					if tx < 0 || ty < 0 || tx >= w.size || ty >= w.size || !w.passable(tx, ty) {
 						continue
 					}
 					onRing := (dx >= 0 && dx < fw && (dy == -1 || dy == fh)) || (dy >= 0 && dy < fh && (dx == -1 || dx == fw))
@@ -1509,7 +1509,7 @@ func (w *World) view(i int) VillagerView {
 				}
 			}
 		}
-		siteAdj = w.siteAdjacentTo(v.Y*MapSize+v.X) >= 0
+		siteAdj = w.siteAdjacentTo(v.Y*w.size+v.X) >= 0
 		if bestSite >= 0 {
 			b := w.buildings[bestSite]
 			siteReady = b.WoodNeed+b.StoneNeed == 0
@@ -1617,6 +1617,7 @@ func (w *World) view(i int) VillagerView {
 		OnField:            onField,
 		FieldPlanted:       planted,
 		FieldRipe:          ripe,
+		FieldShift:         w.margin(),
 		NearestFieldX:      nfx,
 		NearestFieldY:      nfy,
 		AdjacentVillager:   w.adjacentVillager(i),
@@ -1660,7 +1661,7 @@ func (w *World) view(i int) VillagerView {
 		Day:               w.tick / DayTicks,
 		Personality:       v.Personality,
 		Time:              w.clockString(w.tick),
-		TileUnder:         w.tileName(v.Y*MapSize + v.X),
+		TileUnder:         w.tileName(v.Y*w.size + v.X),
 		AdjacentTiles:     adjTiles,
 		AdjacentName:      adjName,
 		Recent:            append([]RecentDecision(nil), v.recent...),
@@ -1727,13 +1728,13 @@ func (v *Villager) carryTotal() int { return v.Carry + v.CarryWood + v.CarrySton
 // adjacentTree returns an orthogonally adjacent chopable tree tile (a stump
 // is not a tree), -1 when none.
 func (w *World) adjacentTree(i int) int {
-	x, y := i%MapSize, i/MapSize
+	x, y := i%w.size, i/w.size
 	for _, d := range dirs {
 		nx, ny := x+d[0], y+d[1]
-		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+		if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 			continue
 		}
-		j := ny*MapSize + nx
+		j := ny*w.size + nx
 		if w.tiles[j] == Tree && !w.isStump(j) {
 			return j
 		}
@@ -1744,13 +1745,13 @@ func (w *World) adjacentTree(i int) int {
 // adjacentRock returns an orthogonally adjacent rock tile still holding
 // stone, -1 when none.
 func (w *World) adjacentRock(i int) int {
-	x, y := i%MapSize, i/MapSize
+	x, y := i%w.size, i/w.size
 	for _, d := range dirs {
 		nx, ny := x+d[0], y+d[1]
-		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+		if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 			continue
 		}
-		j := ny*MapSize + nx
+		j := ny*w.size + nx
 		if n, ok := w.rockAt[j]; ok && n > 0 {
 			return j
 		}
@@ -1761,10 +1762,10 @@ func (w *World) adjacentRock(i int) int {
 // nextToWater reports whether the villager stands on a tile orthogonally
 // adjacent to water — the shore a fisher works from (GOAL "Fish").
 func (w *World) nextToWater(i int) bool {
-	x, y := i%MapSize, i/MapSize
+	x, y := i%w.size, i/w.size
 	for _, d := range dirs {
 		nx, ny := x+d[0], y+d[1]
-		if nx >= 0 && ny >= 0 && nx < MapSize && ny < MapSize && w.tiles[ny*MapSize+nx] == Water {
+		if nx >= 0 && ny >= 0 && nx < w.size && ny < w.size && w.tiles[ny*w.size+nx] == Water {
 			return true
 		}
 	}
@@ -1775,7 +1776,7 @@ func (w *World) nextToWater(i int) bool {
 // FishingHutRange tiles (Chebyshev, to the hut's footprint) — fishing near
 // one takes FishWorkHut ticks instead of FishWork.
 func (w *World) nearFishingHut(i int) bool {
-	x, y := i%MapSize, i/MapSize
+	x, y := i%w.size, i/w.size
 	for _, b := range w.buildings {
 		if b.Kind != "fishing_hut" || !b.Done {
 			continue
@@ -1798,7 +1799,7 @@ func (w *World) nearFishingHut(i int) bool {
 // to a finished storehouse's footprint — the tiles deposit/take and the
 // routine storehouse meal work from (GOAL "Storehouse").
 func (w *World) nextToStorehouse(i int) bool {
-	x, y := i%MapSize, i/MapSize
+	x, y := i%w.size, i/w.size
 	for _, b := range w.buildings {
 		if b.Kind != "storehouse" || !b.Done {
 			continue
@@ -1843,10 +1844,10 @@ func (w *World) isBush(i int) bool {
 // passable reports whether a villager can stand on (x,y): grass, water and
 // trees block (GOAL.md L26: paths avoid water and trees).
 func (w *World) passable(x, y int) bool {
-	if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+	if x < 0 || y < 0 || x >= w.size || y >= w.size {
 		return false
 	}
-	return w.tiles[y*MapSize+x] == Grass
+	return w.tiles[y*w.size+x] == Grass
 }
 
 // gatherRefusal explains a refused gather for the feed: an empty bush stands
@@ -1855,10 +1856,10 @@ func (w *World) gatherRefusal(i int) string {
 	v := &w.villagers[i]
 	for _, d := range dirs {
 		x, y := v.X+d[0], v.Y+d[1]
-		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+		if x < 0 || y < 0 || x >= w.size || y >= w.size {
 			continue
 		}
-		if w.isBush(y*MapSize + x) {
+		if w.isBush(y*w.size + x) {
 			return ", bush empty"
 		}
 	}
@@ -1871,10 +1872,10 @@ func (w *World) adjacentBush(i int) int {
 	v := &w.villagers[i]
 	for _, d := range dirs {
 		x, y := v.X+d[0], v.Y+d[1]
-		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+		if x < 0 || y < 0 || x >= w.size || y >= w.size {
 			continue
 		}
-		if bi, ok := w.bushAt[y*MapSize+x]; ok && w.bushes[bi].Berries > 0 {
+		if bi, ok := w.bushAt[y*w.size+x]; ok && w.bushes[bi].Berries > 0 {
 			return bi
 		}
 	}
@@ -1890,10 +1891,10 @@ func (w *World) adjacentBushFor(i int) int {
 	v := &w.villagers[i]
 	for _, d := range dirs {
 		x, y := v.X+d[0], v.Y+d[1]
-		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+		if x < 0 || y < 0 || x >= w.size || y >= w.size {
 			continue
 		}
-		bi, ok := w.bushAt[y*MapSize+x]
+		bi, ok := w.bushAt[y*w.size+x]
 		if !ok || w.bushes[bi].Berries <= 0 {
 			continue
 		}
@@ -1926,10 +1927,10 @@ func (w *World) bushShared(i, bx, by int) bool {
 func (w *World) gatherableFor(i, x, y int) bool {
 	for _, d := range dirs {
 		nx, ny := x+d[0], y+d[1]
-		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+		if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 			continue
 		}
-		if bi, ok := w.bushAt[ny*MapSize+nx]; ok && w.bushes[bi].Berries > 0 && !w.bushShared(i, nx, ny) {
+		if bi, ok := w.bushAt[ny*w.size+nx]; ok && w.bushes[bi].Berries > 0 && !w.bushShared(i, nx, ny) {
 			return true
 		}
 	}
@@ -1941,10 +1942,10 @@ func (w *World) gatherableFor(i, x, y int) bool {
 func (w *World) gatherable(x, y int) bool {
 	for _, d := range dirs {
 		nx, ny := x+d[0], y+d[1]
-		if nx < 0 || ny < 0 || nx >= MapSize || ny >= MapSize {
+		if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
 			continue
 		}
-		if bi, ok := w.bushAt[ny*MapSize+nx]; ok && w.bushes[bi].Berries > 0 {
+		if bi, ok := w.bushAt[ny*w.size+nx]; ok && w.bushes[bi].Berries > 0 {
 			return true
 		}
 	}
@@ -1959,18 +1960,18 @@ func (w *World) nearestGatherTile(x0, y0 int) (int, int) {
 		return x, y
 	}
 	type pt struct{ x, y int }
-	var seen [MapSize * MapSize]bool
-	seen[y0*MapSize+x0] = true
+	seen := make([]bool, len(w.tiles))
+	seen[y0*w.size+x0] = true
 	queue := append(make([]pt, 0, 512), pt{x0, y0})
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
+			if !w.passable(q.x, q.y) || seen[q.y*w.size+q.x] {
 				continue
 			}
-			seen[q.y*MapSize+q.x] = true
+			seen[q.y*w.size+q.x] = true
 			if w.gatherable(q.x, q.y) {
 				return q.x, q.y
 			}
@@ -2017,18 +2018,18 @@ func (w *World) gatherTileMatching(x0, y0 int, match func(x, y int) bool) (int, 
 		return w.nearest(x0, y0, match)
 	}
 	type pt struct{ x, y int }
-	var seen [MapSize * MapSize]bool
-	seen[y0*MapSize+x0] = true
+	seen := make([]bool, len(w.tiles))
+	seen[y0*w.size+x0] = true
 	queue := append(make([]pt, 0, 512), pt{x0, y0})
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
+			if !w.passable(q.x, q.y) || seen[q.y*w.size+q.x] {
 				continue
 			}
-			seen[q.y*MapSize+q.x] = true
+			seen[q.y*w.size+q.x] = true
 			if match(q.x, q.y) {
 				return q.x, q.y, true
 			}
@@ -2085,18 +2086,18 @@ func (w *World) nearestFieldTileMatching(x0, y0 int, match func(FieldTile) bool)
 		return w.nearest(x0, y0, func(x, y int) bool { fi := w.fieldAt(x, y); return fi >= 0 && match(w.field[fi]) })
 	}
 	type pt struct{ x, y int }
-	var seen [MapSize * MapSize]bool
-	seen[y0*MapSize+x0] = true
+	seen := make([]bool, len(w.tiles))
+	seen[y0*w.size+x0] = true
 	queue := append(make([]pt, 0, 512), pt{x0, y0})
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
+			if !w.passable(q.x, q.y) || seen[q.y*w.size+q.x] {
 				continue
 			}
-			seen[q.y*MapSize+q.x] = true
+			seen[q.y*w.size+q.x] = true
 			if fi := w.fieldAt(q.x, q.y); fi >= 0 && match(w.field[fi]) {
 				return q.x, q.y, true
 			}
@@ -2117,9 +2118,9 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 	}
 	type pt struct{ x, y int }
 	start := pt{x0, y0}
-	var prev [MapSize * MapSize]pt
-	var seen [MapSize * MapSize]bool
-	seen[y0*MapSize+x0] = true
+	prev := make([]pt, len(w.tiles))
+	seen := make([]bool, len(w.tiles))
+	seen[y0*w.size+x0] = true
 	queue := append(make([]pt, 0, 512), start)
 	for len(queue) > 0 {
 		p := queue[0]
@@ -2129,7 +2130,7 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 			cur := pt{x1, y1}
 			for cur != start {
 				steps = append(steps, [2]int{cur.x, cur.y})
-				cur = prev[cur.y*MapSize+cur.x]
+				cur = prev[cur.y*w.size+cur.x]
 			}
 			for i, j := 0, len(steps)-1; i < j; i, j = i+1, j-1 {
 				steps[i], steps[j] = steps[j], steps[i]
@@ -2138,11 +2139,11 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 		}
 		for _, d := range dirs {
 			q := pt{p.x + d[0], p.y + d[1]}
-			if !w.passable(q.x, q.y) || seen[q.y*MapSize+q.x] {
+			if !w.passable(q.x, q.y) || seen[q.y*w.size+q.x] {
 				continue
 			}
-			seen[q.y*MapSize+q.x] = true
-			prev[q.y*MapSize+q.x] = p
+			seen[q.y*w.size+q.x] = true
+			prev[q.y*w.size+q.x] = p
 			queue = append(queue, q)
 		}
 	}
@@ -2196,12 +2197,12 @@ func byModel(d Decision) bool { return d.Source == "model" || d.Source == "fallb
 // same bush). ok is false when it is already there or no such place is left.
 func (w *World) errandTile(i int, d Decision) (int, int, bool) {
 	v := &w.villagers[i]
-	here := v.Y*MapSize + v.X
+	here := v.Y*w.size + v.X
 	near := func(match func(tile int) bool) (int, int, bool) {
 		if match(here) {
 			return -1, -1, false
 		}
-		return w.gatherTileMatching(v.X, v.Y, func(x, y int) bool { return match(y*MapSize + x) })
+		return w.gatherTileMatching(v.X, v.Y, func(x, y int) bool { return match(y*w.size + x) })
 	}
 	bush := func() (int, int, bool) {
 		if w.adjacentBush(i) >= 0 {
@@ -2209,12 +2210,12 @@ func (w *World) errandTile(i int, d Decision) (int, int, bool) {
 		}
 		// The named bush while it holds berries (the target is the bush or
 		// the tile beside it), else the nearest one nobody walks to yet.
-		if nx, ny, ok := pointIn(d.Target); ok {
+		if nx, ny, ok := w.pointIn(d.Target); ok {
 			if x, y, ok := w.gatherTileMatching(v.X, v.Y, func(x, y int) bool {
 				if x == nx && y == ny {
 					return w.gatherable(x, y)
 				}
-				bi, isBush := w.bushAt[ny*MapSize+nx]
+				bi, isBush := w.bushAt[ny*w.size+nx]
 				return isBush && w.bushes[bi].Berries > 0 && abs(x-nx)+abs(y-ny) == 1
 			}); ok {
 				return x, y, true
@@ -2260,7 +2261,7 @@ func (w *World) errandTile(i int, d Decision) (int, int, bool) {
 			return near(w.nextToWater)
 		}
 	case "move_to":
-		if _, _, ok := parsePoint(d.Target); ok {
+		if _, _, ok := w.parsePoint(d.Target); ok {
 			return -1, -1, false // a plain tile: move_to's own walk
 		}
 		target := strings.ToLower(d.Target)
@@ -2282,11 +2283,11 @@ func (w *World) errandTile(i int, d Decision) (int, int, bool) {
 var pointPattern = regexp.MustCompile(`(\d+)\s*,\s*(\d+)`)
 
 // pointIn finds the tile a target names, also inside words ("bush 31,18").
-func pointIn(s string) (int, int, bool) {
-	return parsePoint(pointPattern.FindString(s))
+func (w *World) pointIn(s string) (int, int, bool) {
+	return w.parsePoint(pointPattern.FindString(s))
 }
 
-func parsePoint(s string) (int, int, bool) {
+func (w *World) parsePoint(s string) (int, int, bool) {
 	parts := strings.Split(s, ",")
 	if len(parts) != 2 {
 		return 0, 0, false
@@ -2296,7 +2297,7 @@ func parsePoint(s string) (int, int, bool) {
 	if err1 != nil || err2 != nil {
 		return 0, 0, false
 	}
-	if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+	if x < 0 || y < 0 || x >= w.size || y >= w.size {
 		return 0, 0, false
 	}
 	return x, y, true

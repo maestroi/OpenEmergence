@@ -203,6 +203,7 @@ type SaveDoc struct {
 	TreeWork      map[int]int    `json:"treeWork,omitempty"`      // goal-4 M1b: chop ticks banked per tree
 	RockWork      map[int]int    `json:"rockWork,omitempty"`      // goal-4 M1b: quarry ticks banked per rock tile
 	Wear          map[int]int    `json:"wear,omitempty"`          // layout: tile -> steps, for the squares that have any
+	Size          int            `json:"size,omitempty"`          // squares on a side of the map (0 = 64, from before maps had a size)
 	Tiles         []int          `json:"tiles"`
 	Deaths        []Death        `json:"deaths,omitempty"` // everybody who died so far
 	Bushes        []SaveBush     `json:"bushes"`
@@ -223,6 +224,14 @@ type SaveDoc struct {
 	ModelRun int      `json:"modelRun,omitempty"`
 	Hashes   []uint64 `json:"hashes,omitempty"`
 	States   []uint64 `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
+}
+
+// mapSize is the size of the document's map.
+func (d SaveDoc) mapSize() int {
+	if d.Size == 0 {
+		return DefaultMapSize
+	}
+	return d.Size
 }
 
 // preChangeRuleDefaults are the registry values a world ran with before the
@@ -257,6 +266,7 @@ func (w *World) Snapshot() SaveDoc {
 		Village:       w.village,
 		Births:        w.births,
 		BirthCooldown: w.birthCooldown, // goal-4 M1d: the per-house cooldown rides the save
+		Size:          w.size,
 		Tiles:         append([]int(nil), w.tiles...),
 	}
 	for _, b := range w.buildings {
@@ -414,8 +424,12 @@ func (w *World) TrimLogs(tick int) {
 // describe a world is an error, never a half-loaded world.
 func LoadSave(doc SaveDoc) (*World, error) {
 	doc = beforeLayout(doc)
-	if len(doc.Tiles) != MapSize*MapSize {
-		return nil, fmt.Errorf("save: tiles must be %d entries, got %d", MapSize*MapSize, len(doc.Tiles))
+	size := doc.mapSize()
+	if err := CheckMapSize(size); err != nil {
+		return nil, fmt.Errorf("save: %w", err)
+	}
+	if len(doc.Tiles) != size*size {
+		return nil, fmt.Errorf("save: tiles must be %d entries, got %d", size*size, len(doc.Tiles))
 	}
 	if len(doc.Villagers) == 0 {
 		return nil, fmt.Errorf("save: no villagers")
@@ -423,6 +437,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	w := &World{
 		seed:      doc.Seed,
 		tick:      doc.Tick,
+		size:      size,
 		rng:       rand.New(rand.NewSource(doc.Seed)),
 		tiles:     append([]int(nil), doc.Tiles...),
 		bushAt:    map[int]int{},
@@ -462,7 +477,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		w.fieldSize = FieldSize
 	}
 	for _, b := range doc.Bushes {
-		i := b.Y*MapSize + b.X
+		i := b.Y*w.size + b.X
 		w.bushAt[i] = len(w.bushes)
 		w.bushes = append(w.bushes, Bush{X: b.X, Y: b.Y, Berries: b.Berries})
 	}

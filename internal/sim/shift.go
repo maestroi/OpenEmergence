@@ -241,7 +241,7 @@ func (w *World) applyChoice(i int, c Choice) []Event {
 func (w *World) shiftStep(i int) (act, note string) {
 	v, s := &w.villagers[i], &w.villagers[i].shift
 	tod, night, relief := w.tick%DayTicks, w.IsNight(), w.Rule("eat_relief")
-	atStore := w.nextToStorehouse(v.Y*MapSize + v.X)
+	atStore := w.nextToStorehouse(v.Y*w.size + v.X)
 	carried, stock := v.Carry+v.CarryFish, w.village.Food+w.village.Fish
 	if v.Sleeping {
 		starving := v.Hunger >= wakeToEatAt && carried+stock > 0 && v.Energy > 15
@@ -397,16 +397,29 @@ func (w *World) claimed(i, x, y int) bool {
 // find returns the nearest reachable tile that fits, villager i's own first.
 func (w *World) find(i int, fits func(tile int) bool) (int, int, bool) {
 	v := &w.villagers[i]
-	if fits(v.Y*MapSize + v.X) {
+	if fits(v.Y*w.size + v.X) {
 		return v.X, v.Y, true
 	}
-	return w.gatherTileMatching(v.X, v.Y, func(x, y int) bool { return fits(y*MapSize + x) })
+	return w.gatherTileMatching(v.X, v.Y, func(x, y int) bool { return fits(y*w.size + x) })
 }
 
 // goWork walks villager i to the nearest tile that fits and nobody else walks to.
 func (w *World) goWork(i int, fits func(tile int) bool) bool {
-	x, y, ok := w.find(i, func(t int) bool { return fits(t) && !w.claimed(i, t%MapSize, t/MapSize) })
-	return ok && w.walkTo(i, x, y, "")
+	x, y, ok := w.find(i, func(t int) bool { return fits(t) && !w.claimed(i, t%w.size, t/w.size) })
+	return ok && w.walkTo(i, x, y, "") && !w.tooFar(i)
+}
+
+// tooFar stops villager i when the walk to work it has just begun leads out of
+// the middle of a bigger map and its energy does not last there and back. When
+// everything nearby is used up the next rock can be a hundred squares away, and
+// nobody eats or sleeps on the way.
+func (w *World) tooFar(i int) bool {
+	v := &w.villagers[i]
+	if w.inMiddle(v.shift.TY*w.size+v.shift.TX) || 2*len(v.path) <= v.Energy {
+		return false
+	}
+	v.path, v.Action = nil, "idle"
+	return true
 }
 
 // company spends the evening with others: a couple at home on two evenings of
@@ -467,7 +480,7 @@ func (w *World) haul(i int) string {
 	if v.carryTotal() == 0 || free == 0 {
 		return ""
 	}
-	if !w.nextToStorehouse(v.Y*MapSize + v.X) {
+	if !w.nextToStorehouse(v.Y*w.size + v.X) {
 		if x, y, ok := w.find(i, w.nextToStorehouse); ok {
 			w.walkTo(i, x, y, "")
 		}
@@ -499,9 +512,12 @@ func (w *World) forage(i, least int, goal string) string {
 	}
 	for ; least > 0; least -= 2 {
 		if x, y, ok := w.find(i, func(t int) bool {
-			return w.bushBeside(t, least) && !w.claimed(i, t%MapSize, t/MapSize)
+			return w.bushBeside(t, least) && !w.claimed(i, t%w.size, t/w.size)
 		}); ok {
 			w.walkTo(i, x, y, goal)
+			if goal == "" {
+				w.tooFar(i)
+			}
 			return ""
 		}
 	}
@@ -511,11 +527,11 @@ func (w *World) forage(i, least int, goal string) string {
 // bushBeside reports whether a bush with at least n berries is next to tile t.
 func (w *World) bushBeside(t, n int) bool {
 	for _, d := range dirs {
-		x, y := t%MapSize+d[0], t/MapSize+d[1]
-		if x < 0 || y < 0 || x >= MapSize || y >= MapSize {
+		x, y := t%w.size+d[0], t/w.size+d[1]
+		if x < 0 || y < 0 || x >= w.size || y >= w.size {
 			continue
 		}
-		if bi, ok := w.bushAt[y*MapSize+x]; ok && w.bushes[bi].Berries >= n {
+		if bi, ok := w.bushAt[y*w.size+x]; ok && w.bushes[bi].Berries >= n {
 			return true
 		}
 	}
@@ -531,7 +547,7 @@ func (w *World) do(i int, action, target string) bool {
 // do; villagers who wait for their choice pick berries.
 func (w *World) work(i int) (act, note string) {
 	v := &w.villagers[i]
-	here, room := v.Y*MapSize+v.X, w.Rule("carry_cap")-v.carryTotal()
+	here, room := v.Y*w.size+v.X, w.Rule("carry_cap")-v.carryTotal()
 	switch v.shift.Do {
 	case "farmer":
 		if w.do(i, "plant", "") { // before the haul, or the bare tile costs a second trip
@@ -590,7 +606,7 @@ func (w *World) cut(i int, wood bool, load int) string {
 	if have >= load || w.Rule("carry_cap")-v.carryTotal() < 2 {
 		return w.haul(i)
 	}
-	if beside(v.Y*MapSize+v.X) >= 0 && w.do(i, act, "") {
+	if beside(v.Y*w.size+v.X) >= 0 && w.do(i, act, "") {
 		return act
 	}
 	w.goWork(i, func(t int) bool { return beside(t) >= 0 })
@@ -625,7 +641,7 @@ func (w *World) buildWork(i, room int) (act, note string) {
 	ready := b.WoodNeed+b.StoneNeed == 0
 	if ready || b.WoodNeed > 0 && v.CarryWood > 0 || b.StoneNeed > 0 && v.CarryStone > 0 {
 		beside := func(t int) bool { return w.siteAdjacentTo(t) == sites[0] }
-		if beside(v.Y*MapSize + v.X) {
+		if beside(v.Y*w.size + v.X) {
 			if !ready && w.do(i, "deliver", "") {
 				return "deliver", ""
 			}
@@ -645,7 +661,7 @@ func (w *World) buildWork(i, room int) (act, note string) {
 		if v.Carry+v.CarryFish > 0 && room < 4 {
 			return w.haul(i), ""
 		}
-		if !w.nextToStorehouse(v.Y*MapSize + v.X) {
+		if !w.nextToStorehouse(v.Y*w.size + v.X) {
 			if x, y, ok := w.find(i, w.nextToStorehouse); ok {
 				w.walkTo(i, x, y, "")
 			}
@@ -674,7 +690,7 @@ func (w *World) haulWork(i, room int) (act, note string) {
 		needs := room > 0 && (b.WoodNeed > 0 && w.village.Wood > 0 || b.StoneNeed > 0 && w.village.Stone > 0)
 		switch {
 		case v.CarryWood > 0 || v.CarryStone > 0:
-			if beside(v.Y*MapSize + v.X) {
+			if beside(v.Y*w.size + v.X) {
 				if w.do(i, "deliver", "") {
 					return "deliver", ""
 				}
@@ -683,7 +699,7 @@ func (w *World) haulWork(i, room int) (act, note string) {
 				return "", ""
 			}
 		case needs:
-			if !w.nextToStorehouse(v.Y*MapSize + v.X) {
+			if !w.nextToStorehouse(v.Y*w.size + v.X) {
 				if x, y, ok := w.find(i, w.nextToStorehouse); ok {
 					w.walkTo(i, x, y, "")
 				}

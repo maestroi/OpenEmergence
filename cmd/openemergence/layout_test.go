@@ -37,7 +37,7 @@ func TestLayoutState(t *testing.T) {
 		t.Fatalf("only %d buildings after ten days", len(st.Buildings))
 	}
 	for i, b := range st.Buildings {
-		want := []int{(b.Y+2)*sim.MapSize + b.X, (b.Y+2)*sim.MapSize + b.X + 1}
+		want := []int{(b.Y+2)*sim.DefaultMapSize + b.X, (b.Y+2)*sim.DefaultMapSize + b.X + 1}
 		if b.Kind == "farm_plot" {
 			want = nil
 		}
@@ -62,7 +62,7 @@ func TestLayoutMetrics(t *testing.T) {
 	for _, layout := range []int{0, 1} {
 		w := layoutWorld(t, layout)
 		p := filepath.Join(t.TempDir(), "m.json")
-		if err := writeMetrics(p, w.DayStats(), gameDays(w.TickCount()), nil, nil, nil, 0, 0, false); err != nil {
+		if err := writeMetrics(p, w.Size(), w.DayStats(), gameDays(w.TickCount()), nil, nil, nil, 0, 0, false); err != nil {
 			t.Fatal(err)
 		}
 		b, err := os.ReadFile(p)
