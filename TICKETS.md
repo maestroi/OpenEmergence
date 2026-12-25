@@ -61,3 +61,19 @@ User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.
   Everything else stays as it is: exact replay (T4), `sweep` (outcome 1), outcomes 2, 3 and 4 on seeds 1-10, outcome 8, the docs and the 0.6.0 release. The README says plainly that the default rules were measured on seeds 1-10 for 30 game days, and not longer or on other maps.
   
   Outcomes 2, 3 and 4 are all read from the same `sweep --seeds 1-10 --ticks 4320` table. When the default rules already meet them, one run of that table proves all three and nothing needs building for them.
+
+- [ ] T6 · goal change · normal · 2026-12-25 12:29
+  Goal 7 gets lighter balance targets: build the features first. All numbers of the game are balanced together in a later goal, so tuning for exact targets now is lost time. Every important number of the quarry pit, the town, the workshop and the tools is a rule in the registry, so that it can be changed later without code.
+  
+  These outcomes change; everything else in GOAL.md stays:
+  - Outcome 1 becomes: `run --seed N --ticks 17280` ends as a stone village or a town for the seeds 512, 612, 621 and 650, and on seeds 1-3 stone still comes into the store between day 100 and day 150, after the loose rocks are gone. It no longer covers seeds 1-10 or day 200, and a day without new stone is fine.
+  - Outcome 2 becomes: at least 3 of the seeds 1-5 are a town within 200 days, on the default map of 64 only. No village is a town before it was a stone village.
+  - Outcome 3 (tools help) stays as it is.
+  - Outcome 4 (tools are worth making) is dropped, with its milestone and check. Whether tools pay for themselves belongs to the later balance goal.
+  - Outcome 6 becomes: on seeds 1-5 nobody dies of hunger by day 120 with `town` 1 in a village where nobody does with `town` 0. The comparison of the number of people is dropped.
+  
+  "Done means" follows: CI runs outcomes 3, 5, 7 and 9, and outcome 1 on two of the four seeds.
+  
+  Outcomes 1, 2 and 6 can be read from the same runs: play each village once and check all of them on its metrics.
+  
+  Two pull requests have been merged into main since this goal began: seasons and old age (the rule `years`, 1 in new worlds) and a fix for loading saves. Nothing has to be built for them in this goal.
