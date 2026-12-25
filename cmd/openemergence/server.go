@@ -817,11 +817,13 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	st.Village.Capacity = w.VillageCapacity()
 	st.Village.Population = pop
 	st.Village.Births = w.Births() // goal-4 M1d: the children born so far (GOAL "Families and births")
-	st.Village.Deaths = len(w.Deaths())
 	sleepingOutside := 0
 	for _, v := range w.Villagers() {
 		if !v.Dead && v.Home < 0 {
 			sleepingOutside++
+		}
+		if v.Dead { // not len(w.Deaths()): an older save lacks that list
+			st.Village.Deaths++
 		}
 	}
 	st.Village.SleepingOutside = sleepingOutside

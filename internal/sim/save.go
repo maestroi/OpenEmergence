@@ -204,6 +204,7 @@ type SaveDoc struct {
 	RockWork      map[int]int    `json:"rockWork,omitempty"`      // goal-4 M1b: quarry ticks banked per rock tile
 	Wear          map[int]int    `json:"wear,omitempty"`          // layout: tile -> steps, for the squares that have any
 	Tiles         []int          `json:"tiles"`
+	Deaths        []Death        `json:"deaths,omitempty"` // everybody who died so far
 	Bushes        []SaveBush     `json:"bushes"`
 	Field         []SaveField    `json:"field"`
 	Villagers     []SaveVillager `json:"villagers"`
@@ -262,6 +263,7 @@ func (w *World) Snapshot() SaveDoc {
 		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Why: b.Why})
 	}
 	doc.Wear = copyIntMap(w.wear)
+	doc.Deaths = w.Deaths()
 	// goal-4 M1b: the resource overlays and the work in flight ride the save
 	// (GOAL "Conventions": everything new rides the save document).
 	doc.Rocks = copyIntMap(w.rockAt)
@@ -438,6 +440,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		rockAt:        copyIntMap(doc.Rocks),
 		birthCooldown: copyIntMap(doc.BirthCooldown), // goal-4 M1d (a pre-M1d document reads no cooldown)
 		births:        doc.Births,
+		deaths:        slices.Clone(doc.Deaths),
 		wear:          copyIntMap(doc.Wear),
 	}
 	for _, b := range doc.Buildings {

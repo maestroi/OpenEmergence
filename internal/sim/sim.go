@@ -311,9 +311,9 @@ type Bush struct{ X, Y, Berries int }
 // and the cause ("starved" above hunger 90, "exhausted" below energy 10).
 // Deaths stay listed — /api/state carries them in deaths[].
 type Death struct {
-	Name  string
-	Tick  int
-	Cause string
+	Name  string `json:"name"`
+	Tick  int    `json:"tick"`
+	Cause string `json:"cause"`
 }
 
 // FieldTile is one of the 16 farm field tiles (GOAL.md L25): bare until a
