@@ -27,7 +27,7 @@ go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 # too, a stale golden pinning the old ask-driven defaults). The yardstick
 # measures the ask-driven world those forms live in, pinned as G4M6.sh does
 # (shifts 0, storehouse_cap 100, catch_fish 1); the assertion is unchanged.
-printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}' \
+printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}' \
 	> "$W/oe-g6m2-rules.json" || die "could not write the rules pin"
 "$BIN" run --seed 1 --ticks 1440 --rules "$W/oe-g6m2-rules.json" > "$W/oe-g6m2-run.log" 2>&1 || die "run failed"
 grep -qE '^focus: [A-Za-z]+: (hungry \([0-9]+\)|building the house)' "$W/oe-g6m2-run.log" \

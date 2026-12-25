@@ -164,7 +164,7 @@ trap cleanup EXIT
 # cadence this leg measures cannot occur; the stub/page legs stay on the
 # default world (pace mode and the selector are world-independent).
 cat >/tmp/opencode/g3-m6-oldworld.json <<'JSON'
-{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}
+{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}
 JSON
 
 tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" --day auto \
