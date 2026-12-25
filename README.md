@@ -67,8 +67,13 @@ The page also has:
   `autosave/` next to the start dir (`--autosave DIR` to choose it), keeping
   the newest 7; `serve --resume DIR` continues from the newest one, so a
   village left running survives a restart;
-- an event feed of the latest decisions ("Mira: gather berries (hungry)");
-  up to 25 news lines stay in it when newer decisions arrive.
+- an event feed of the latest decisions: the time, an icon for the action, the
+  name (click it to select that villager) and the reason, repeats as `×3`; up
+  to 25 news lines stay in it when newer decisions arrive. It stands still
+  while you read back, and on a desktop the bar on top sets its height (also
+  with the arrow keys);
+- houses with somebody asleep inside are dark and say how many (`Zzz 2`): a tap
+  lists them. Who sleeps outside stays on the map.
 
 Clicking a villager selects it: the panel then shows its name, its hunger,
 energy and health as bars, what it carries, its current action, **what comes
@@ -81,8 +86,8 @@ with the reason it gave, its **memories** (newest first) and its
 shows the same priority in short (`fisher`), and headless `run` prints
 `focus: <Name>: <full>` for every villager the feed named. While a villager waits
 for the model, the panel says `thinking…` and it keeps doing its current
-action; the event feed marks where each decision came from — `(model)`,
-`(stub)`, `(routine)` or `(fallback: timeout)`. A **model panel** shows the
+action; the tooltip of a chat line says where the decision came from — `model`,
+`stub`, `routine` or `fallback: timeout`. A **model panel** shows the
 model's state: requests open and waiting, the average reply time, and the
 last game day's shares (`model 82% · routine 12% · fallback 6%`); without a
 model it says `stub`.

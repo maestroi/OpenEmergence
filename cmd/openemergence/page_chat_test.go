@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"openemergence/internal/sim"
 )
 
 // The chat box shows everything, or only news such as births and deaths, and
@@ -44,4 +46,54 @@ func chatLines(t *testing.T, state, button string) []string {
 		t.Fatal(err)
 	}
 	return strings.Split(sum.Texts["feed"], "\n")
+}
+
+// A line has its time and its reason but not its source, a repeat on one day
+// counts up, and a line stands between two days.
+func TestChatLine(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "feed.json")
+	state := `{"tick":150,"day":1,"seed":1,"feed":["Mira: chop (wood) (routine)","Mira: chop (wood) (stub)","Mira: chop (wood) (model)","Mira plans: eat (a lot) now (model)"],
+		"feed_ticks":[1,2,145,146],"villagers":[],"village":{}}`
+	if err := os.WriteFile(file, []byte(state), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	want := "00:20Mira eat (a lot) now|00:10Mira wood|Day 2|00:20Mira wood ×2|Day 1" // newest first
+	if got := strings.Join(chatLines(t, file, "chatAll"), "|"); got != want {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// Who lies within two squares of the own door sleeps inside, and a tap on the
+// house lists them; the one further off doesn't.
+func TestTapHouseListsSleepers(t *testing.T) {
+	tiles := strings.TrimSuffix(strings.Repeat("0,", 32*32), ",")
+	file := filepath.Join(t.TempDir(), "night.json")
+	state := `{"tick":0,"seed":1,"time":"02:00","feed":[],"village":{},"tiles":[` + tiles + `],
+		"buildings":[{"kind":"house","name":"house","x":10,"y":10,"done":true,"doors":[394,395],"why":"Here."}],
+		"villagers":[{"id":0,"name":"Ana","x":11,"y":12,"action":"sleep","home":0},
+			{"id":1,"name":"Bob","x":10,"y":16,"action":"sleep","home":0},
+			{"id":2,"name":"Cas","x":10,"y":12,"action":"idle","home":0}]}`
+	if err := os.WriteFile(file, []byte(state), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("node", "../../tools/oe-mapshot", "../../web/app.js", file, "--tap", "88", "84").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sum struct{ Texts map[string]string }
+	if err := json.Unmarshal(out, &sum); err != nil {
+		t.Fatal(err)
+	}
+	if got := sum.Texts["why"]; got != "House. Here.Asleep inside:\nAna" {
+		t.Errorf("the tapped house says %q", got)
+	}
+}
+
+// The page needs the time of every feed line.
+func TestFeedTicks(t *testing.T) {
+	w := sim.NewWorld(1)
+	w.LogAdmin("rain", "one day")
+	if st := stateOf(w, nil); len(st.Feed) == 0 || len(st.Feed) != len(st.FeedTicks) {
+		t.Errorf("%d lines, %d times", len(st.Feed), len(st.FeedTicks))
+	}
 }

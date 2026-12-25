@@ -151,7 +151,7 @@ func TestM4aPanelFeedAndSelectHeadless(t *testing.T) {
 	if err := json.Unmarshal(out, &sum); err != nil {
 		t.Fatalf("bad oe-mapshot output %q: %v", out, err)
 	}
-	if f := sum.Texts["feed"]; !strings.Contains(f, "Mira: gather (hungry)") {
+	if f := sum.Texts["feed"]; !strings.Contains(f, "Mira hungry") {
 		t.Errorf("panel feed must show the latest decisions with reasons: got %q", f)
 	}
 	if s := sum.Texts["sel"]; !strings.Contains(s, "Mira") || !strings.Contains(s, "gather") || !strings.Contains(s, "carry 3") {

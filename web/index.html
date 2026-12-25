@@ -50,6 +50,9 @@ canvas:active { cursor:grabbing }
 #why { position:absolute; z-index:1; left:50%; bottom:10px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 20px);
   margin:0; padding:6px 10px; background:var(--pine); border:1px solid var(--edge); border-radius:6px; font-size:13px; pointer-events:none }
 #why:empty { display:none }
+#why .asleep { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+#why .asleep:not(:empty) { margin-top:6px }
+#why .who { height:28px; padding:0 10px; font-size:13px; pointer-events:auto }
 #panel { background:var(--pine); display:flex; flex-direction:column; min-height:0; overflow-wrap:anywhere }
 #tabs { padding:8px 12px 0; border-bottom:1px solid var(--edge) }
 #tabs button { background:none; border:none; border-radius:0; color:var(--muted); height:44px }
@@ -79,21 +82,32 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 #village-panel .icon-stone::before { background-position-x:-32px }
 #village-panel .icon-fish::before { background-position-x:-48px }
 #events { display:flex; flex-direction:column; min-width:0; min-height:0; padding:0; background:#122a2d }
-#chat-bar { flex:none; display:flex; align-items:center; gap:6px; padding:5px 12px; border-top:1px solid var(--edge) }
+#chatSize { flex:none; height:10px; display:grid; place-items:center; cursor:row-resize; touch-action:none }
+#chatSize::before { content:""; width:44px; height:4px; border-radius:2px; background:var(--edge) }
+#chatSize:hover::before { background:var(--gold) }
+#chatSize:focus-visible { outline-offset:-3px }
+#chat-bar { position:relative; flex:none; display:flex; align-items:center; gap:6px; padding:5px 12px; border-top:1px solid var(--edge) }
 #chat-bar button { height:26px; padding:0 12px; font-size:12px }
 #chat-bar [aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
+#chatNew { position:absolute; left:50%; bottom:calc(100% + 6px); transform:translateX(-50%); border-color:var(--gold); color:var(--gold); box-shadow:0 2px 8px #0008 }
 #model { margin-left:auto; text-align:right }
 #model::before { content:"Model · " }
 #deaths { display:none; color:#ffb696; white-space:pre-line }
 /* Newest line at the bottom: rows arrive newest first, and a reversed column
    keeps the scroll at the end by itself. */
 #feed { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column-reverse; padding:8px 14px; scrollbar-color:var(--edge) transparent; overflow-wrap:anywhere }
-#feed p { flex:none; margin:0; padding:1px 0; font-size:13px; line-height:1.5 }
-#feed strong { color:var(--gold); font-weight:650 }
+#feed p { flex:none; display:flex; gap:8px; margin:0; padding:1px 0; font-size:13px; line-height:1.5 }
+#feed strong,.who { color:var(--gold); font-weight:650 }
+#feed .who { display:inline; height:auto; min-height:0; padding:0; border:none; border-radius:3px; background:none; font-size:inherit }
+#feed .who:hover { text-decoration:underline }
+#feed time { flex:none; color:var(--muted); font-size:11px; line-height:1.8; font-variant-numeric:tabular-nums }
+#feed .icon { flex:none; width:16px; height:16px; margin-top:2px; image-rendering:pixelated }
+#feed .text { flex:1; min-width:0; white-space:pre-line }
+#feed .count { color:var(--muted); font-weight:650 }
+#feed .day { align-items:center; margin:4px 0; color:var(--muted); font-size:11px }
+#feed .day::before,#feed .day::after { content:""; flex:1; border-top:1px solid var(--edge) }
 #feed .news { color:#a0e9ce }
 #feed .moment { margin:6px 0; padding:8px 10px; border:1px solid var(--gold); border-radius:6px; font-size:16px; font-weight:650; color:var(--gold) }
-#feed .what { color:var(--muted) }
-#feed .mark { color:var(--muted); font-size:11px }
 .context,.action { color:var(--muted); font-size:12px; font-weight:400; display:block }
 .action { font-size:14px; margin-top:2px }
 #sel .title { font-size:20px }
@@ -154,7 +168,7 @@ body:not(.admin-open) #admin { display:none }
 .rule-meta { grid-column:1 / -1; color:var(--muted); font-size:11px }
 .rule-changed { color:var(--gold); font-weight:650 }
 @media (min-width:700px) {
-  #layout { display:grid; grid-template:minmax(0,1fr) clamp(130px,24vh,210px) / minmax(0,1fr) auto }
+  #layout { display:grid; grid-template:minmax(0,1fr) clamp(96px,var(--chat-h,clamp(130px,24vh,210px)),max(96px,100vh - 256px)) / minmax(0,1fr) auto }
   #mapwrap { grid-area:1/1 }
   #events { grid-area:2/1; border-top:2px solid var(--edge) }
   #village-shell { grid-area:1/2/3/3; min-height:0 }
@@ -182,6 +196,7 @@ body:not(.admin-open) #admin { display:none }
   nav > :is(button,details) { flex:none }
   #saved { min-width:0; max-width:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   #layout { flex-direction: column }
+  #chatSize { display:none }
   #village-shell { display:contents }
   #panel { flex:0 0 min(41dvh,360px); max-height:50%; border-top:2px solid var(--edge) }
   #panel[hidden] { display:flex !important; flex-basis:auto }
@@ -339,11 +354,13 @@ body:not(.admin-open) #admin { display:none }
   </div>
   <!-- The chat box: under the map on a desktop, the Feed tab on a phone. -->
   <section id="events" aria-label="Village chat">
+    <div id="chatSize" role="separator" tabindex="0" aria-orientation="horizontal" aria-controls="events" aria-label="Height of the chat" title="Drag to resize the chat"></div>
     <div id="deaths"></div><div id="feed"></div>
     <div id="chat-bar">
       <button id="chatAll" aria-pressed="true">All</button>
       <button id="chatPeople" aria-pressed="false">Villagers</button>
       <button id="chatNews" aria-pressed="false">News</button>
+      <button id="chatNew" hidden>New lines ↓</button>
       <div id="model">stub</div>
     </div>
   </section>
