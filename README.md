@@ -303,13 +303,12 @@ A new world starts with 20 villagers, one storehouse beside the field holding
   per-day population, births, deaths with cause, stock, buildings and job
   counts. Everything new rides the save, the metrics and the state hash.
 
-**What the village usually does**: an honest note — in this build the stock
-village usually shrinks over 30 game days rather than growing. The stock
-seed-1 stub run (`run --seed 1 --ticks 4320`) ends with 17 of 20 villagers
-alive and 1 house built, the deaths reported with their cause
-(`Tomas died: starved`). A village that grows to 25+ is the next goal; the
-supply-vs-demand numbers in Supply and load show why the stock map runs
-short.
+**What the village usually does**: a new world lives by the thriving
+defaults, and the village grows: the seed-1 stub run
+(`run --seed 1 --ticks 4320`) ends with 47 villagers alive (from 20) and no
+deaths. The goal-4 stock world — the old rules with 20 food in store — still
+runs short over 30 game days; the supply-vs-demand numbers in Supply and
+load show why the stock map runs short.
 
 ## A village that grows
 
@@ -341,6 +340,55 @@ release it was made with to replay exactly.
 
 Why it works this way, with the measurements:
 [docs/GOAL-6-SIMULATION-REVIEW.md](docs/GOAL-6-SIMULATION-REVIEW.md).
+
+## What comes first
+
+Every villager without a model looks after its own needs in this order. The
+first line that applies wins, and a lower one never holds up a higher one:
+
+1. **Stay alive**: when hungry, get food from whichever source it can reach
+   soonest — what it carries, the storehouse, a bush, a ripe field, fish. It
+   puts work down for this and leaves early enough to arrive. Very tired
+   villagers sleep, but a starving one wakes up, also at night, and goes to
+   eat.
+2. **Keep the village fed**: when the store holds less than 2 days of food,
+   more villagers gather, farm and fish.
+3. **Homes**: when the village is fed, gather materials and finish the site
+   that is already open before opening another.
+4. **Family and friends**: fed villagers with a home spend time with the
+   people they live with.
+5. **More**: extra storage, fishing huts and fields.
+
+A model decides for itself, survival included — this order is not forced on
+it; it is told the village's needs in the same words the panel uses.
+
+## Trying many settings at once
+
+`sweep` runs every combination of settings side by side, with the stub and no
+model:
+
+    ./openemergence sweep --rules rules.json --vary settings.json --seeds 1-20 --ticks 4320
+
+Each entry of the vary file is one setting: a name, rule overrides applied
+through the rules registry, and a target such as `{"alive": 20}`. Runs happen
+at the same time on half of the computer's cores (`--jobs N` changes that);
+the table prints one row per setting, best first — how many seeds met the
+target, how many starved, how many starved while food was in store, houses,
+births, final population and the seeds that failed — and `--out FILE` writes
+the full table as CSV. Every row is the same as a single `run` with that seed
+and those rules.
+
+With the chosen defaults (`rules/thriving.json`'s values, which a new world
+already lives by) over seeds 1-10 at 4320 ticks (30 game days):
+
+| setting | met target | starved | starved with food in store | houses | births | final pop | failed seeds |
+|---|---|---|---|---|---|---|---|
+| default | 10/10 | 0 | 0 | 128 | 247 | 447 | none |
+
+The default rules were measured on seeds 1-10 for 30 game days — not longer,
+and not on other maps. A setting that misses the target on some seeds lists
+them in the failed-seeds column, so a person comparing settings can see which
+maps fail without parsing the per-run lines.
 
 ## Supply and load
 
