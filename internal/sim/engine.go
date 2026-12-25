@@ -145,6 +145,17 @@ func (w *World) Tick() []Event {
 		if v.Health <= 0 {
 			v.Health = 0
 			v.Dead = true
+			// M9 (T5's retained death-report leg, GOAL L9): the death line
+			// names what the villager was doing, how far it was from food
+			// and how much food was in store — captured before Action
+			// becomes "grave" and before the carry goes back (the carry was
+			// the villager's, not the village's store).
+			wasAction := v.Action
+			if wasAction == "" {
+				wasAction = "idle"
+			}
+			storeFood := w.village.Food + w.village.Fish
+			tilesFromFood := w.nearestFoodTiles(v.X, v.Y)
 			v.Action = "grave"
 			v.path = nil
 			// goal-5 M5a (GOAL outcome 6, compare's column): a starvation
@@ -171,7 +182,12 @@ func (w *World) Tick() []Event {
 				cause = "starved"
 			}
 			w.deaths = append(w.deaths, Death{Name: v.Name, Tick: w.tick, Cause: cause})
-			de := Event{Tick: w.tick, Villager: v.Name, Action: "died", Reason: cause}
+			// The feed/report line carries the cause plus the doing, the
+			// tiles from food and the store (GOAL L9; the form the retired
+			// G6M8 yardstick pinned); deaths[] keeps the bare cause for the
+			// panel's `Name died: cause` list.
+			de := Event{Tick: w.tick, Villager: v.Name, Action: "died",
+				Reason: fmt.Sprintf("%s: was %s %d tiles from food, %d food in store", cause, wasAction, tilesFromFood, storeFood)}
 			w.pushFeed(de)
 			events = append(events, de)
 			// M4a: a death it saw — every living villager next to the dead

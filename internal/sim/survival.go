@@ -156,3 +156,43 @@ func (w *World) survivalErrand(i int) []Event {
 	}
 	return nil
 }
+
+// nearestFoodTiles is the tile distance from (x, y) to the nearest food the
+// village holds — a bush holding berries, a ripe field tile, or the
+// storehouse while the store has food (M9's death report, GOAL L9: "how far
+// it was from food"). With no food anywhere it falls back to the nearest
+// bush — the tile food grows at; with no bushes at all, 0.
+func (w *World) nearestFoodTiles(x, y int) int {
+	best, fallback := -1, -1
+	consider := func(bx, by int, food bool) {
+		d := abs(x-bx) + abs(y-by)
+		if fallback < 0 || d < fallback {
+			fallback = d
+		}
+		if food && (best < 0 || d < best) {
+			best = d
+		}
+	}
+	for _, b := range w.bushes {
+		consider(b.X, b.Y, b.Berries > 0)
+	}
+	for _, f := range w.field {
+		if f.Ripe() {
+			consider(f.X, f.Y, true)
+		}
+	}
+	if w.village.Food+w.village.Fish > 0 {
+		for _, b := range w.buildings {
+			if b.Kind == "storehouse" && b.Done {
+				consider(b.X, b.Y, true)
+			}
+		}
+	}
+	if best >= 0 {
+		return best
+	}
+	if fallback >= 0 {
+		return fallback
+	}
+	return 0
+}
