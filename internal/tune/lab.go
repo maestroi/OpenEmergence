@@ -38,6 +38,7 @@ type Lab struct {
 	mu    sync.Mutex
 	known map[string]Run
 	asked map[string]bool
+	idle  map[string]bool // rules that do nothing (Tune)
 }
 
 // NewLab is a lab for the real game.

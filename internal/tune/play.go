@@ -57,6 +57,7 @@ func Play(ctx context.Context, v Village, rules map[string]int, days int) (p *Pl
 			p.Stages[stage] = day
 		}
 	}
+	p.State = w.StateHash()
 	p.Days = w.DayStats()[:w.TickCount()/sim.DayTicks] // without the day just begun
 	return p, nil
 }

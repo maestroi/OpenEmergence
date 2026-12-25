@@ -165,7 +165,7 @@ func (ts *Targets) Furthest(villages []Village, runs []Run, n int) (lines []stri
 // lower and the higher number.
 func EffectsText(ts *Targets, es []Effect) string {
 	head := []string{"rule", "today", "tried"}
-	var nothing []string
+	var nothing, idle []string
 	rows := [][]string{nil}
 	for _, e := range es {
 		if len(e.Moves) == 0 {
@@ -180,6 +180,10 @@ func EffectsText(ts *Targets, es []Effect) string {
 				head = append(head, name)
 			}
 			rows[0] = head
+		}
+		if e.Idle {
+			idle = append(idle, e.Rule.Name)
+			continue
 		}
 		if e.Weight == 0 {
 			nothing = append(nothing, e.Rule.Name)
@@ -217,6 +221,9 @@ func EffectsText(ts *Targets, es []Effect) string {
 	}
 	if len(nothing) > 0 {
 		text += "\nNothing clear: " + strings.Join(nothing, ", ") + ".\n"
+	}
+	if len(idle) > 0 {
+		text += "\nThese do nothing at all, every village ended in the very same state: " + strings.Join(idle, ", ") + ".\n"
 	}
 	return text
 }

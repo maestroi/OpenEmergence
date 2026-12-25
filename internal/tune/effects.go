@@ -15,6 +15,7 @@ type Effect struct {
 	Rule   sim.Rule
 	Moves  []Move
 	Weight float64 // how much it moves, for the order
+	Idle   bool    // every village ended in the very same state: the rule did nothing
 }
 
 // Move is one other value of a rule. Clear and Typical go by the verdicts of
@@ -50,8 +51,14 @@ func (l *Lab) Effects(ctx context.Context, villages []Village, rules []sim.Rule,
 	}
 	today, k := l.Targets.Judge(villages, runs[0]), 1
 	for i := range es {
+		es[i].Idle = len(es[i].Moves) > 0
 		for j := range es[i].Moves {
 			m := &es[i].Moves[j]
+			for n, r := range runs[k] {
+				if r.State == 0 || r.State != runs[0][n].State {
+					es[i].Idle = false
+				}
+			}
 			m.Result = l.Targets.Judge(villages, runs[k])
 			k++
 			for q, v := range m.Result.Verdicts {

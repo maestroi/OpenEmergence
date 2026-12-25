@@ -61,16 +61,19 @@ type Target struct {
 const out = -1.0
 
 // Run is what one village did, as far as the targets ask: a value for each, or
-// out, and the part of the days on which anybody lived.
+// out, and the part of the days on which anybody lived. State is the hash of the
+// village at the end: the same one under other rules means that they did nothing.
 type Run struct {
 	Values []float64 `json:"v"`
 	Lived  float64   `json:"lived"`
+	State  uint64    `json:"state"`
 }
 
 // Played is one village after its last day. One that died out has fewer days.
 type Played struct {
 	Days   []sim.DayStat
 	Stages map[string]int // the day on which it reached each stage, from 1
+	State  uint64
 }
 
 const stageDay = "stage_day."
@@ -280,7 +283,7 @@ func (t *Target) value(p *Played, days int) (float64, bool) {
 
 // Read is all the targets want to know of a village.
 func (ts *Targets) Read(p *Played) Run {
-	r := Run{}
+	r := Run{State: p.State}
 	for i := range ts.Targets {
 		v, _ := ts.Targets[i].value(p, ts.Days)
 		r.Values = append(r.Values, v)

@@ -298,6 +298,29 @@ func TestFewSmallChangesWin(t *testing.T) {
 	}
 }
 
+// A rule that changes nothing in any village isn't played with, and is named.
+func TestARuleThatDoesNothingIsLeftOut(t *testing.T) {
+	l := toy(t, 4, 45)
+	play := l.Play
+	var mu sync.Mutex
+	other := map[int]bool{}
+	l.Play = func(ctx context.Context, v Village, r map[string]int) (Run, error) {
+		run, err := play(ctx, v, r)
+		mu.Lock()
+		other[r["luck"]] = true
+		mu.Unlock()
+		run.State = uint64(v.Seed*1_000_000_000) + uint64(r["growth"]*1_000_000+r["comfort"]*1000+r["charm"])
+		return run, err
+	}
+	r := tuned(t, l, plan(600))
+	if len(other) > 3 { // today's and the two that were tried
+		t.Errorf("went on with luck: %v", other)
+	}
+	if text := r.Text(); !strings.Contains(text, "do nothing at all") || !strings.Contains(text, "luck") {
+		t.Errorf("the report doesn't name it:\n%s", text)
+	}
+}
+
 func TestPruneTakesBackWhatAddsNothing(t *testing.T) {
 	l := toy(t, 4, 8)
 	s, err := l.search(context.Background(), plan(1000))
