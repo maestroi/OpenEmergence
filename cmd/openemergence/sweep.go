@@ -31,6 +31,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -246,6 +247,14 @@ func sweepTo(stdout, stderr io.Writer, args []string) int {
 
 	fmt.Fprintf(stderr, "sweep: settings=%d seeds=%d runs=%d jobs=%d\n",
 		len(settings), len(seeds), len(settings)*len(seeds), *jobs)
+
+	// The pool runs worlds concurrently: at Go's default GC target the
+	// collective heap churns GC and the parallel leg lands at 2.2x the serial
+	// wall — under GOAL outcome 1's 3x floor (tools/sweep-gogc.sh, quiet
+	// window: GOGC=100 → 2.24x, 400 → 3.4x, 800 → 3.5x, peaks 118/224 MB on
+	// the 200-run leg). GC timing never touches the seeded RNG, so every row
+	// stays the single run's row.
+	debug.SetGCPercent(800)
 
 	type job struct{ si, ki int }
 	jobsCh := make(chan job)
