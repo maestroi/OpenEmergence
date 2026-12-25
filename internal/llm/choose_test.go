@@ -127,7 +127,7 @@ func TestEveningPrompt(t *testing.T) {
 	v := evening()
 	v.Closest, v.ClosestAt = "Oskar", 34
 	fed := choicePrompt(v)
-	for _, want := range []string{"become a couple", "Closest to you is Oskar, 34 of the 50 it takes", "Nobody needs it tonight: there is food for 1.5 days", "Options: company, rest, work on."} {
+	for _, want := range []string{"become a couple", "Closest to you is Oskar, 34 of the 50 it takes", "Nobody needs it tonight: there is food for 1.5 days", "Actions: company, rest, work on."} {
 		if !strings.Contains(fed, want) {
 			t.Errorf("no %q in:\n%s", want, fed)
 		}
