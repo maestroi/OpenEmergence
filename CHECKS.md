@@ -390,7 +390,10 @@ CSV header is exactly
 (row aggregates: met_target = seeds meeting the setting's target — its own
 `"target"` or the default GOAL outcome 4 {alive 25, houses 3, births 1} —
 starved/starved_food/houses/births/final_pop summed over seeds, failed_seeds
-semicolon-joined and empty when none failed). **Calibration** (PLAN §Rulings
+semicolon-joined — it names every seed that missed the target or errored, and
+is empty only when every seed met (2026-12-25 fix: target-missing seeds used
+to stay out of the column, breaking GOAL outcome 1 "the seeds that failed").
+**Calibration** (PLAN §Rulings
 M1 runtime): G6M1's full 200-run leg runs `--jobs 8` and records its wall
 time (the half-core default is asserted from the startup line, not by
 timing); the >=3x leg measures the same 200-run shape at 144 ticks

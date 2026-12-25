@@ -10,8 +10,9 @@ package main
 // GOAL outcome 1), and the command prints one table row per setting, best
 // first: seeds meeting the setting's target (default GOAL outcome 4:
 // {alive 25, houses 3, births 1}), starved, starved-with-food-in-store,
-// houses, births, final population and the failed seeds — summed over that
-// setting's seeds.
+// houses, births, final population — summed over that setting's seeds — and
+// failed_seeds, the seeds that missed the target or errored (semicolon-
+// joined; GOAL outcome 1 "the seeds that failed").
 //
 // The output shape is the contract checks/G6M1.sh pins (CHECKS.md goal-6
 // section): stderr carries the startup line `sweep: settings=N seeds=M
@@ -313,6 +314,8 @@ func sweepTo(stdout, stderr io.Writer, args []string) int {
 			rows[si].finalPop += r.alive
 			if r.alive >= target.Alive && r.houses >= target.Houses && r.births >= target.Births {
 				rows[si].metTarget++
+			} else { // GOAL outcome 1: the seeds that failed are the ones that missed the target
+				rows[si].failedSeeds = append(rows[si].failedSeeds, strconv.FormatInt(seed, 10))
 			}
 		}
 	}

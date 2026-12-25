@@ -52,6 +52,7 @@ ok "the default job pool is half the cores (jobs=$HALF)"
 	--jobs 3 --out "$W/oe-g6m1-eq.csv" > "$W/oe-g6m1-eq.out" 2> "$W/oe-g6m1-eq.err" \
 	|| die "the equivalence sweep failed (rc $?)"
 met=0
+fsexp=""
 for S in 1 2 3; do
 	"$BIN" run --seed "$S" --ticks 4320 --metrics "$W/oe-g6m1-m$S.json" > "$W/oe-g6m1-r$S.log" 2>&1 \
 		|| die "run --seed $S failed"
@@ -67,12 +68,12 @@ EOF
 	[ "$sa" = "$ra" ] || die "seed $S: sweep alive=$sa, a single run ends $ra — rows are not the run's"
 	[ "$sh" = "$rh" ] || die "seed $S: sweep houses=$sh, a single run ends $rh"
 	[ "$sb" = "$rb" ] || die "seed $S: sweep births=$sb, a single run ends $rb"
-	if [ "$sa" -ge 17 ] && [ "$sh" -ge 0 ] && [ "$sb" -ge 0 ]; then met=$((met + 1)); fi
+	if [ "$sa" -ge 17 ] && [ "$sh" -ge 0 ] && [ "$sb" -ge 0 ]; then met=$((met + 1)); else fsexp="${fsexp:+$fsexp;}$S"; fi
 done
 mt=$(awk -F, 'NR==2{print $2}' "$W/oe-g6m1-eq.csv")
 fs=$(awk -F, 'NR==2{print $8}' "$W/oe-g6m1-eq.csv")
 [ "$mt" = "$met" ] || die "the row says $mt seeds met target, the three single runs meet $met"
-[ -z "$fs" ] || die "the row lists failed seeds '$fs' on a healthy machine"
+[ "$fs" = "$fsexp" ] || die "the row lists failed seeds '$fs', the per-seed lines miss [$fsexp]"
 ok "every sweep row equals the single runs with that seed and rules ($met met target)"
 
 # 3. Side by side is at least 3x as fast as --jobs 1 (same 200-run shape).
@@ -104,10 +105,22 @@ head -1 "$W/oe-g6m1-full.csv" | grep -qxF 'setting,met_target,starved,starved_fo
 	|| die "--out holds $(wc -l < "$W/oe-g6m1-full.csv") lines, want header + 10 settings"
 awk -F, 'NR>1{print $2}' "$W/oe-g6m1-full.csv" | sort -nr -c \
 	|| die "the table is not best first (met target descends)"
-bad=$(awk -F, 'NR>1 && $8!=""{print $1":"$8}' "$W/oe-g6m1-full.csv")
-[ -z "$bad" ] || die "the sweep reports failed seeds: $bad"
+for name in a b c d e f g h i j; do
+	fsexp=""; nmiss=0
+	for S in $(seq 1 20); do
+		line=$(grep "^$name seed $S: " "$W/oe-g6m1-full.err") || die "no per-seed line for setting $name seed $S"
+		sa=$(printf '%s' "$line" | sed 's/.*alive=\([0-9]*\) .*/\1/')
+		sh=$(printf '%s' "$line" | sed 's/.*houses=\([0-9]*\) births=.*/\1/')
+		sb=$(printf '%s' "$line" | sed 's/.*births=\([0-9]*\) births_by_day=.*/\1/')
+		if [ "$sa" -lt 25 ] || [ "$sh" -lt 3 ] || [ "$sb" -lt 1 ]; then fsexp="${fsexp:+$fsexp;}$S"; nmiss=$((nmiss + 1)); fi
+	done
+	mt=$(awk -F, -v n="$name" '$1==n{print $2}' "$W/oe-g6m1-full.csv")
+	fs=$(awk -F, -v n="$name" '$1==n{print $8}' "$W/oe-g6m1-full.csv")
+	[ "$mt" = "$((20 - nmiss))" ] || die "setting $name says $mt seeds met target, the per-seed lines miss $nmiss of 20"
+	[ "$fs" = "$fsexp" ] || die "setting $name lists failed seeds '$fs', the per-seed lines miss [$fsexp]"
+done
 [ "$(wc -l < "$W/oe-g6m1-full.out")" = "11" ] || die "stdout is not the table (10 rows + header)"
 grep -q 'births' "$W/oe-g6m1-full.out" || die "stdout lacks the births column"
-ok "one row per setting, best first, no failed seeds, CSV + table agree"
+ok "one row per setting, best first, failed_seeds names every seed that missed the target, CSV + table agree"
 
 printf 'G6M1.sh: PASS (all checks)\n' | tee -a "$R"
