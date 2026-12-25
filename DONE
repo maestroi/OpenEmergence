@@ -1,0 +1,30 @@
+# DONE — goal 7, "a village becomes a town" (evidence, 2026-12-25 lead review)
+
+Every GOAL.md success criterion is met by a green check, every ACCEPTANCE.md
+milestone (M1–M8) has its green yardstick, and the loop's record stands at
+173 checks passing. The four loop-recorded reds were re-measured on this tree
+this run and pass (their records predate the tree's re-pins — DIRECTION.md
+Rulings); the three never-run gate entries are resolved below. The v0.9.0 tag
+and GitHub release are a human act after a merge (counts as passing: the DONE
+gate re-runs with the tag set); the release is proven locally by
+`checks/G7release.sh` (recorded green).
+
+## Commands run this run (lead review, one each)
+
+- M8a check (never-run gate entry): `grep -q '^## 0.9.0' CHANGELOG.md && grep -qi 'a village that evolves' README.md` → rc 0.
+- M8b check (never-run gate entry): `go test ./cmd/openemergence -run '^TestM7VersionFlagPrintsCurrentManifest$' -count=1 -v` → `--- PASS: TestM7VersionFlagPrintsCurrentManifest (0.47s)`, rc 0.
+- Evidence script: `./verify.sh` → `verify: OK`, rc 0 (gofmt/vet/build/test all green).
+- M1 yardstick (recorded red 7h19m ago, stale): `sh checks/M1.sh` → `PASS: census: map drawn (atlas grass/tree/water-bank pixels at the night blend, not a colour count)` … `M1.sh: PASS (all checks)`, rc 0.
+- M3 yardstick (recorded red 7h18m ago, stale): `sh checks/M3.sh` → `PASS: Terrain rules (seeds 1-20) … PASS: serve --seed 1 draws the landscape` … `M3.sh: PASS (all checks)`, rc 0.
+- T1 load-test knobs (recorded red 4h57m ago, stale): the CHECKS.md check command (build + `run --seed 1 --ticks 1440 --villagers 25 --resource-scale 2 --rules <town 0 pin>` + `go test ./internal/sim -run TestLoadKnobs`) → `survivors: 34` (the re-pinned golden), rc 0.
+- `plan T1 Load-test knobs` gate entry: retired in CHECKS.md (superseded by T1 load-test knobs, which passes) — retirement holds; not run.
+- `plan fix: the served page draws the water` gate entry: the item is archived `- [x]` (PLAN-archive.md); its check `sh checks/M1.sh && sh checks/M3.sh` is the two runs above, both green.
+
+## Recorded green (not re-run; the DONE gate re-runs all)
+
+- GOAL outcome 1/2/6: `checks/G7town.sh` (seeds 512/612/621/650 end a town by day 79; stone flows day 100–150; seeds 1–5 no hunger death by day 120 with `town` 1 and none with `town` 0) — recorded green at M6 close.
+- GOAL outcome 3/4/5: `TestTownTools`, rules registry + admin panel (`TestTownPit`, `TestTownStage`, `TestTownToolmaker`, admin rules for pit_work/pit_at/tool_wood/tool_stone/tool_work/tool_uses/tool_speed/town) — recorded green.
+- GOAL outcome 7: `TestTownSaves` (old worlds load with `town` 0, same state hash, also with `--rules rules/thriving.json`) — recorded green.
+- GOAL outcome 8: `checks/G7page.sh` (pit, workshop, tools, stage, missing line, map names on desktop and phone) — recorded green; the M9 blind release play passed QA (commit db05992).
+- GOAL outcome 9: exact replay and the ≤10-asks-per-villager-day budget (`checks/M6.sh`, `TestVillageAskBudget`) — recorded green.
+- GOAL "Done means" CI: ci.yml carries the outcome gates and runs `sh checks/G7town.sh 512 650` after `./verify.sh` (`checks/G7release.sh`, recorded green; VERSION 0.9.0, CHANGELOG `## 0.9.0`, README chapter — M8a/M8b checks re-run green above).
