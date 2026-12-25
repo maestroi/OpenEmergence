@@ -48,7 +48,7 @@ ok "unit gates: sim Memory + Relation, cmd Memory (panel newest-first)"
 
 # The old ask-driven world the M4 contract was recorded on (T3a: the
 # rules-less default world lives by thriving.json and grows past 10).
-printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}' \
+printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}' \
 	> /tmp/opencode/oe-m4-g2-oldworld.json
 
 "$BIN" run --seed 1 --ticks 10000 --villagers 10 --rules /tmp/opencode/oe-m4-g2-oldworld.json \

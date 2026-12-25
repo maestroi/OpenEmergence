@@ -132,7 +132,7 @@ trap cleanup EXIT
 # ask-driven contract this leg measures. The no-/props leg stays on the
 # default world (its startup line is world-independent).
 cat >/tmp/opencode/g3-m3-oldworld.json <<'JSON'
-{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}
+{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}
 JSON
 
 tools/oe-probe "$BIN" serve --seed 1 --rules /tmp/opencode/g3-m3-oldworld.json --port "$PORT" --llm "http://127.0.0.1:$FAKE/v1" --model fake \

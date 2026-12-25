@@ -28,7 +28,7 @@ go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 # The old ask-driven world the M1 contract was recorded on (T3a: the
 # rules-less default world lives by thriving.json; the jobs engine counts
 # plan_step 0 and grows past the 10-villager stock).
-printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}' \
+printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}' \
 	> /tmp/opencode/oe-g3-m1-oldworld.json
 
 # GOAL outcome 1: <=80 asks per game day; outcome 2: classes counted, most

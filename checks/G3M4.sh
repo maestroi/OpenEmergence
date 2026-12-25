@@ -194,7 +194,7 @@ SH
 # No assertion changes; the phone leg stays on the default world (panel
 # readability is world-independent).
 cat >/tmp/opencode/g3-m4-oldworld.json <<'JSON'
-{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}
+{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}
 JSON
 
 python3 /tmp/opencode/g3-m4-fake.py 0.5 "$FAST" >/dev/null 2>&1 & F1=$!
