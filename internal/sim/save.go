@@ -504,14 +504,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	if w.bushCap < 1 {
 		w.bushCap = 1
 	}
-	// The field side comes back from the saved tiles (a scaled world saved
-	// more than the stock 16); a stock document keeps 4.
-	if n := len(doc.Field); n > 0 {
-		w.fieldSize = int(math.Round(math.Sqrt(float64(n))))
-	}
-	if w.fieldSize < 1 {
-		w.fieldSize = FieldSize
-	}
+	// As NewWorldSized does it. Not from the number of saved field tiles: farm
+	// plots add to those, and the village would keep clear of a bigger field.
+	w.fieldSize = max(1, int(math.Ceil(math.Sqrt(FieldSize*FieldSize*w.resScale))))
 	for _, b := range doc.Bushes {
 		i := b.Y*w.size + b.X
 		w.bushAt[i] = len(w.bushes)
