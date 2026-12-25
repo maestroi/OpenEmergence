@@ -183,18 +183,7 @@ func runTo(out io.Writer, args []string) int {
 	}
 	stepRun(w, *ticks, *rainAt, func(ev sim.Event) {
 		noteFeed(ev.Villager)
-		// M1a (GOAL "Day plan"): a plan ask prints `Mira plans: <goal>`;
-		// GOAL.md L10: the feed marks where each decision came from.
-		if ev.Action == "plans" {
-			fmt.Fprintf(out, "%s plans: %s%s\n", ev.Villager, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
-			return
-		}
-		if ev.Action == "birth" || ev.Action == "couple" {
-			// goal-4 M1d (GOAL "Families and births"): "Ana and Oskar have a child: Lio".
-			fmt.Fprintf(out, "%s%s\n", ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
-			return
-		}
-		fmt.Fprintf(out, "%s: %s (%s)%s\n", ev.Villager, ev.Action, ev.Reason, llm.SourceMark(ev.Source, ev.Reason))
+		fmt.Fprintln(out, eventLine(ev))
 	})
 	// The focus line in GOAL's words for every villager the feed named.
 	for _, name := range feedOrder {

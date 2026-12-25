@@ -43,6 +43,11 @@ type Building struct {
 	Work                int // work ticks banked on a site (GOAL: build adds 1 a tick)
 
 	Why string // layout.go: why it stands there, in one short line
+
+	// evolve.go
+	Level int    // the stage it was built up to: 1 is a stone house, 0 the first version
+	Task  string // what is being done to it besides building it new: "upgrade", "demolish", "move"
+	Moved int    // the tick a move brought it here, 0 for never
 }
 
 // Goal-4 M1c building numbers (GOAL "Buildings" table and rules).
@@ -63,6 +68,49 @@ var buildingSpecs = map[string]buildingSpec{
 	"storehouse":  {15, 6, 20, 2, 2},
 	"fishing_hut": {8, 0, 10, 2, 2},
 	"farm_plot":   {4, 0, 6, 4, 2},
+}
+
+// stage is a step in the life of a village (evolve.go): what it takes to get
+// there and what the village can build from then on. A later stage is a new entry
+// here, with the cost of its buildings in buildingSpecs.
+type stage struct {
+	name         string
+	people, food int // living people, and food in store in tenths of a day
+	wood, stone  int // in store
+	builds       []wish
+	upgrades     map[string]upgrade // by kind: what an older building becomes
+}
+
+// wish is a building a stage allows. The village wants as many as it says;
+// 0 leaves that to lacks(). It may clear buildings of the kinds in over away.
+type wish struct {
+	kind string
+	want int
+	over []string
+}
+
+// upgrade is what a building becomes, on the same squares, and what it takes.
+type upgrade struct {
+	name              string
+	wood, stone, work int
+	beds, sleep       int // more than the first version has: beds, energy a tick
+	couples           int // that live there, each with its children
+	hold              int // % more goods than the first version holds
+}
+
+// Every stage after the first also asks for a home for everybody.
+var stages = []stage{
+	{
+		name:   "wooden camp",
+		builds: []wish{{kind: "farm_plot"}, {kind: "storehouse"}, {kind: "house"}, {kind: "fishing_hut"}},
+	},
+	{
+		name: "stone village", people: 50, food: 30, wood: 60, stone: 40,
+		upgrades: map[string]upgrade{
+			"house":      {name: "stone house", wood: 6, stone: 5, work: 24, beds: 5, sleep: 2, couples: 2},
+			"storehouse": {name: "big storehouse", wood: 12, stone: 6, work: 30, hold: 50},
+		},
+	},
 }
 
 // BuildingSpec reports a kind's costs (wood, stone, work ticks); ok is false
@@ -229,10 +277,16 @@ func (w *World) addStorehouse(x, y int) {
 // open construction sites (GOAL "Buildings": at most SiteCap at once).
 func (w *World) openSites() []int {
 	var out []int
+	var tasks []int
 	for i, b := range w.buildings {
-		if !b.Done {
+		if b.Task != "" {
+			tasks = append(tasks, i)
+		} else if !b.Done {
 			out = append(out, i)
 		}
+	}
+	if len(tasks) > 0 && !w.short() { // work on what stands already waits for a new building, and for food
+		out = append(out, tasks...)
 	}
 	return out
 }
@@ -243,7 +297,7 @@ func (w *World) openSites() []int {
 func (w *World) siteAdjacentTo(i int) int {
 	x, y := i%w.size, i/w.size
 	for bi, b := range w.buildings {
-		if b.Done {
+		if b.Done && b.Task == "" {
 			continue
 		}
 		fw, fh, _ := BuildingSpan(b.Kind)
@@ -332,7 +386,16 @@ func (w *World) proposeReason(kind string, x, y int) string {
 	if !ok {
 		return "unknown building kind"
 	}
-	if len(w.openSites()) >= SiteCap {
+	if !w.allowed(kind) {
+		return "a " + stages[w.stage].name + " cannot build that yet"
+	}
+	open := 0
+	for _, b := range w.buildings {
+		if !b.Done && b.Task == "" {
+			open++
+		}
+	}
+	if open >= SiteCap {
 		return "two sites are already open"
 	}
 	if !w.clearFootprint(kind, x, y) {

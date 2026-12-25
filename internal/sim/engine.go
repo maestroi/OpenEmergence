@@ -126,7 +126,7 @@ func (w *World) Tick() []Event {
 				rec := w.Rule("outside_energy_per_tick")
 				if v.Home >= 0 && v.Home < len(w.buildings) {
 					if hb := w.buildings[v.Home]; hb.Kind == "house" && hb.Done {
-						rec = w.Rule("bed_energy_per_tick")
+						rec = w.Rule("bed_energy_per_tick") + hb.made().sleep
 					}
 				}
 				v.Energy += rec
@@ -878,7 +878,7 @@ func (w *World) pushFeed(ev Event) {
 }
 
 func isNews(e Event) bool {
-	return e.Action == "birth" || e.Action == "couple" || e.Action == "died" || strings.HasSuffix(e.Reason, " finished")
+	return e.Villager == villageVoice || e.Action == "birth" || e.Action == "couple" || e.Action == "died" || strings.HasSuffix(e.Reason, " finished")
 }
 
 // applyDecision carries one decided action out: the engine checks it
@@ -1277,7 +1277,7 @@ func (w *World) execute(i int, d Decision) bool {
 		spec := buildingSpecs[kind]
 		b := Building{Kind: kind, X: px, Y: py, WoodNeed: spec.wood, StoneNeed: spec.stone}
 		if w.layoutOn() {
-			_, b.Why = w.rate(kind)(px, py)
+			b.Why = w.rate(kind)(px, py).why
 		}
 		w.buildings = append(w.buildings, b)
 		w.clearTheWay() // nothing is in it without the rule
@@ -1330,9 +1330,13 @@ func (w *World) execute(i int, d Decision) bool {
 		v.Action = "build"
 		v.Sleeping = false
 		v.workKind, v.workTile = "build", si // M1e: the work continues tick by tick at the site
-		if b.Work >= buildingSpecs[b.Kind].work {
-			b.Done = true
+		if b.Work >= w.workFor(*b) {
 			v.workKind, v.workTile = "", -1
+			if b.Task != "" {
+				w.finishTask(si)
+				return true
+			}
+			b.Done = true
 			// applyDecision carries this decision's feed line as "<kind>
 			// finished" (one event, one counted action — GOAL "Buildings").
 			w.finishKind = b.Kind
@@ -1820,10 +1824,10 @@ func (w *World) villageCapacity() int {
 	n := 0
 	for _, b := range w.buildings {
 		if b.Kind == "storehouse" && b.Done {
-			n++
+			n += w.holds(b)
 		}
 	}
-	return n * w.Rule("storehouse_cap")
+	return n
 }
 
 func (w *World) villageFree() int {

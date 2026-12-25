@@ -25,6 +25,9 @@ func village(seed int64, how string) *sim.World {
 	if err := w.SetRule("layout", layout); err != nil {
 		panic(err)
 	}
+	if err := w.SetRule("evolve", 0); err != nil { // what the layout does by itself
+		panic(err)
+	}
 	if how == "random" {
 		w.RandomSpots(seed)
 	}

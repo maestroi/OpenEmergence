@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -397,6 +398,39 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 			http.Error(rw, fmt.Sprintf("unknown villager action %q (add, feed, wake)", body.Action), http.StatusBadRequest)
 		}
 	})
+	mux.HandleFunc("/api/admin/building", func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		w := box.get()
+		var body struct {
+			Action string `json:"action"`
+			X      int    `json:"x"`
+			Y      int    `json:"y"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(rw, "bad json: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		do, ok := map[string]func(int) error{"upgrade": w.AdminUpgrade, "demolish": w.AdminDemolish}[body.Action]
+		if !ok {
+			http.Error(rw, "action must be upgrade or demolish", http.StatusBadRequest)
+			return
+		}
+		// by its place on the map: the list may have changed since the page saw it
+		i := slices.IndexFunc(w.Buildings(), func(b sim.Building) bool { return b.X == body.X && b.Y == body.Y })
+		if err := do(i); err != nil {
+			http.Error(rw, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.LogAdmin(fmt.Sprintf("%s the %s", body.Action, w.Name(i)), "set from the panel")
+		writeJSON(rw, map[string]any{"ok": true})
+	})
 	mux.HandleFunc("/api/admin/rain", func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(rw, "POST only", http.StatusMethodNotAllowed)
@@ -758,6 +792,15 @@ type villageJSON struct {
 	SleepingOutside int        `json:"sleeping_outside"`
 	Sites           []siteJSON `json:"sites"`
 	Capacity        int        `json:"capacity"` // what the storehouses hold together
+	Stage           *stageJSON `json:"stage,omitempty"`
+}
+
+// stageJSON is the village's stage under the rule evolve, the next one and
+// what is still missing for it.
+type stageJSON struct {
+	Name    string   `json:"name"`
+	Next    string   `json:"next,omitempty"`
+	Missing []string `json:"missing,omitempty"`
 }
 
 // siteJSON is one open construction site (PLAN contract; M1c fills progress
@@ -768,6 +811,8 @@ type siteJSON struct {
 	Y        int    `json:"y"`
 	Progress int    `json:"progress"`
 	Need     string `json:"need"`
+	Name     string `json:"name"`
+	Task     string `json:"task,omitempty"` // evolve: upgrade, move or demolish
 }
 
 // buildingJSON is one village building (PLAN contract, goal-4 M1a).
@@ -779,6 +824,9 @@ type buildingJSON struct {
 	// layout: the squares at the door, and in one line why it stands there
 	Doors []int  `json:"doors,omitempty"`
 	Why   string `json:"why"`
+	Name  string `json:"name"`
+	Gives string `json:"gives"`          // what it is good for, in one short line
+	Task  string `json:"task,omitempty"` // evolve: what is being done to it
 }
 
 // paceOfCtrl reports ctrl's pace, defaulting to the fixed 72s day.
@@ -849,20 +897,18 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		}
 	}
 	st.Village.SleepingOutside = sleepingOutside
+	if name, next, missing := w.Stage(); name != "" {
+		st.Village.Stage = &stageJSON{Name: name, Next: next, Missing: missing}
+	}
 	st.Paths = w.Paths()
 	for i, b := range w.Buildings() {
-		st.Buildings = append(st.Buildings, buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i)})
-		if !b.Done { // goal-4 M1c: the open sites with their progress and need
-			_, _, work, _ := sim.BuildingSpec(b.Kind)
+		st.Buildings = append(st.Buildings, buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i), Name: w.Name(i), Gives: w.Gives(i), Task: b.Task})
+		if !b.Done || b.Task != "" { // goal-4 M1c: the open sites with their progress and need
 			need := ""
 			if b.WoodNeed > 0 || b.StoneNeed > 0 {
 				need = fmt.Sprintf("wood %d, stone %d", b.WoodNeed, b.StoneNeed)
 			}
-			progress := b.Work * 100 / work
-			if b.WoodNeed > 0 || b.StoneNeed > 0 {
-				progress = 0 // the work waits for the materials
-			}
-			st.Village.Sites = append(st.Village.Sites, siteJSON{Kind: b.Kind, X: b.X, Y: b.Y, Progress: progress, Need: need})
+			st.Village.Sites = append(st.Village.Sites, siteJSON{Kind: b.Kind, X: b.X, Y: b.Y, Progress: w.Progress(i), Need: need, Name: w.Name(i), Task: b.Task})
 		}
 	}
 	for _, d := range w.Deaths() { // M5 (GOAL outcome 6): deaths stay listed
@@ -916,27 +962,29 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		})
 	}
 	for _, e := range w.Feed() {
-		// GOAL.md L7/L10: the feed shows the latest decisions with their
-		// reasons and where each came from — "Mira: gather berries (hungry)
-		// (stub)" lines, the same shape the headless run prints. M1a (GOAL
-		// "Day plan"): a plan ask prints `Mira plans: <goal> (mark)`.
-		if e.Action == "plans" {
-			st.Feed = append(st.Feed, fmt.Sprintf("%s plans: %s%s", e.Villager, e.Reason, llm.SourceMark(e.Source, e.Reason)))
-			continue
-		}
-		if e.Action == "birth" || e.Action == "couple" {
-			// goal-4 M1d (GOAL "Families and births"): "Ana and Oskar have a child: Lio".
-			st.Feed = append(st.Feed, fmt.Sprintf("%s%s", e.Reason, llm.SourceMark(e.Source, e.Reason)))
-			continue
-		}
 		if e.Action == "died" {
 			// M5 (GOAL outcome 6): the feed says "Ana died: starved".
 			st.Feed = append(st.Feed, fmt.Sprintf("%s died: %s", e.Villager, e.Reason))
 			continue
 		}
-		st.Feed = append(st.Feed, fmt.Sprintf("%s: %s (%s)%s", e.Villager, e.Action, e.Reason, llm.SourceMark(e.Source, e.Reason)))
+		st.Feed = append(st.Feed, eventLine(e))
 	}
 	return st
+}
+
+// eventLine is a decision as the feed and the headless run print it, with its
+// reason and where it came from (GOAL.md L7/L10): "Mira: gather berries
+// (hungry) (stub)". A plan ask reads "Mira plans: <goal>", a birth "Ana and
+// Oskar have a child: Lio", and what the village does "A house is now a stone house."
+func eventLine(e sim.Event) string {
+	switch mark := llm.SourceMark(e.Source, e.Reason); e.Action {
+	case "plans":
+		return fmt.Sprintf("%s plans: %s%s", e.Villager, e.Reason, mark)
+	case "birth", "couple", "village":
+		return e.Reason + mark
+	default:
+		return fmt.Sprintf("%s: %s (%s)%s", e.Villager, e.Action, e.Reason, mark)
+	}
 }
 
 // stateOfPanel is stateOf with the Brain panel's block and numbers filled

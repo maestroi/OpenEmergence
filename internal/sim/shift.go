@@ -40,6 +40,7 @@ type ChoiceView struct {
 	Berries                int
 	Site                   string // the open building site, "" when none
 	SiteWood, SiteStone    int
+	Task                   string         // evolve: the site is a building that stands, and this is done to it: there is no hurry
 	Lacks                  string         // the building the village lacks most, "" when none or a site is open
 	Jobs                   map[string]int // what the other adults do now
 	Friends                []string       // warmest first
@@ -115,6 +116,9 @@ const (
 // the choices that are due, then one step for everybody.
 func (w *World) shiftTick(events []Event) []Event {
 	tod, evening := w.tick%DayTicks, w.Rule("evening_at")
+	if tod == planAt {
+		w.evolve()
+	}
 	for i := range w.villagers {
 		v, s := &w.villagers[i], &w.villagers[i].shift
 		if v.Dead || v.IsChild {
@@ -151,6 +155,7 @@ func (w *World) shiftTick(events []Event) []Event {
 			events = append(events, ev)
 		}
 	}
+	events, w.news = append(events, w.news...), nil
 	return events
 }
 
@@ -480,6 +485,17 @@ func (w *World) haul(i int) string {
 	if v.carryTotal() == 0 || free == 0 {
 		return ""
 	}
+	if v.Carry+v.CarryFish > 0 && w.foodRoom(free) <= 0 {
+		if !gathersFood(v.shift.Do) { // there is plenty, and full hands would keep it from its work
+			v.Carry, v.CarryFish = 0, 0
+		}
+		if v.CarryWood+v.CarryStone == 0 && v.carryTotal() == 0 {
+			v.Action = "deposit"
+			return "deposit"
+		} else if v.CarryWood+v.CarryStone == 0 {
+			return ""
+		}
+	}
 	if !w.nextToStorehouse(v.Y*w.size + v.X) {
 		if x, y, ok := w.find(i, w.nextToStorehouse); ok {
 			w.walkTo(i, x, y, "")
@@ -490,8 +506,8 @@ func (w *World) haul(i int) string {
 		n := max(0, min(*from, free, most))
 		*from, *to, free = *from-n, *to+n, free-n
 	}
-	put(&v.Carry, &w.village.Food, free)
-	put(&v.CarryFish, &w.village.Fish, free)
+	put(&v.Carry, &w.village.Food, w.foodRoom(free))
+	put(&v.CarryFish, &w.village.Fish, w.foodRoom(free))
 	share := w.villageCapacity() * w.Rule("material_share") / 100
 	put(&v.CarryWood, &w.village.Wood, share-w.village.Wood-w.village.Stone)
 	put(&v.CarryStone, &w.village.Stone, share-w.village.Wood-w.village.Stone)
@@ -617,17 +633,21 @@ func (w *World) cut(i int, wood bool, load int) string {
 // gathers for what the village lacks and proposes that.
 func (w *World) buildWork(i, room int) (act, note string) {
 	v := &w.villagers[i]
-	sites := w.openSites()
-	if len(sites) == 0 {
-		kind := w.lacks()
-		if kind == "" {
-			return "", ""
+	sites, kind := w.openSites(), ""
+	if len(sites) == 0 || w.buildings[sites[0]].Task != "" { // a new building comes before work on an old one
+		if kind = w.lacks(); w.clearing(kind) {
+			kind = ""
 		}
-		sp := buildingSpecs[kind]
-		if w.village.Wood >= sp.wood && w.village.Stone >= sp.stone {
-			if x, y := w.firstBuildTile(kind); x >= 0 && w.do(i, "propose", fmt.Sprintf("%s,%d,%d", kind, x, y)) {
-				return "propose", kind
-			}
+	}
+	sp := buildingSpecs[kind]
+	if kind != "" && w.village.Wood >= sp.wood && w.village.Stone >= sp.stone {
+		if x, y := w.firstBuildTile(kind); x >= 0 && w.do(i, "propose", fmt.Sprintf("%s,%d,%d", kind, x, y)) {
+			return "propose", kind
+		}
+		kind = ""
+	}
+	if len(sites) == 0 {
+		if kind == "" {
 			return "", ""
 		}
 		wood := v.CarryWood+w.village.Wood >= sp.wood || v.CarryWood >= 6
@@ -742,18 +762,25 @@ func (w *World) people() (all, adults, outside int) {
 	return all, adults, outside
 }
 
+// harvests is the food a day that so many field squares and all bushes give.
+func (w *World) harvests(fields int) int {
+	return fields*w.Rule("harvest_food")*DayTicks/CropRipeTicks + len(w.bushes)*DayTicks/w.BushRegrowEvery()
+}
+
 // lacks names the building the village needs most, "" when a site is open or
 // nothing is missing. It informs; a villager still has to propose it.
 func (w *World) lacks() string {
-	if len(w.openSites()) > 0 {
-		return ""
+	for _, b := range w.buildings {
+		if !b.Done && b.Task == "" {
+			return ""
+		}
 	}
 	all, _, outside := w.people()
 	need := all * DayTicks / w.Rule("eat_relief") // food a day
-	supply := len(w.field)*w.Rule("harvest_food")*DayTicks/CropRipeTicks + len(w.bushes)*DayTicks/w.BushRegrowEvery()
+	supply := w.harvests(len(w.field))
 	stores := 0
 	for _, b := range w.buildings {
-		if b.Kind == "storehouse" {
+		if b.Kind == "storehouse" && b.Task != "demolish" {
 			stores++
 		}
 	}
@@ -763,14 +790,14 @@ func (w *World) lacks() string {
 	case w.villageCapacity() < 3*need && stores < 1+all/12,
 		w.layoutOn() && stores < min(2, 1+all/12): // the second one shortens the ways the most
 		return "storehouse"
-	case outside > 0 || w.homesShort():
+	case (outside > 0 || w.homesShort()) && w.toUpgrade("house") < 0 && !w.upgrading("house"):
 		return "house"
 	case w.layoutOn() && stores < 1+all/12: // also with room left, for the ways
 		return "storehouse"
 	case supply*10 < need*16:
 		return "farm_plot"
 	}
-	return ""
+	return w.wished()
 }
 
 // foodReserve is the food in store, in tenths of a day for all n people.
@@ -815,6 +842,9 @@ func (w *World) choiceView(i int) ChoiceView {
 	if sites := w.openSites(); len(sites) > 0 {
 		b := w.buildings[sites[0]]
 		c.Site, c.SiteWood, c.SiteStone = b.Kind, b.WoodNeed, b.StoneNeed
+		if b.Task != "" && c.Lacks == "" { // no hurry
+			c.Site, c.Task = w.Name(sites[0])+" ("+b.Task+")", b.Task
+		}
 	}
 	friends := w.Friends(i)
 	slices.SortStableFunc(friends, func(a, b Relation) int { return b.Score - a.Score })

@@ -62,20 +62,41 @@ func (w *World) couplesIn(home int) int {
 	return n
 }
 
-// room is how many people a house holds: one per bed and one more, because a
+// room is how many people house h holds: one per bed and one more, because a
 // couple shares a bed.
-func (w *World) room() int { return w.Rule("house_beds") + 1 }
+func (w *World) room(h int) int { return w.Rule("house_beds") + 1 + w.buildings[h].made().beds }
 
-// house returns the emptiest finished house with fewer than below people that
+// couplesFit is how many couples house h is for.
+func (w *World) couplesFit(h int) int { return max(1, w.buildings[h].made().couples) }
+
+// house returns the emptiest finished house with that many places left that
 // fits, -1 when there is none.
-func (w *World) house(below int, fits func(home int) bool) int {
-	best := -1
+func (w *World) house(places int, fits func(home int) bool) int {
+	best, fewest := -1, 0
 	for h, b := range w.buildings {
-		if n := w.livesIn(h); b.Kind == "house" && b.Done && n < below && (fits == nil || fits(h)) {
-			best, below = h, n
+		if b.Kind != "house" || !b.Done {
+			continue
+		}
+		if n := w.livesIn(h); (best < 0 || n < fewest) && w.room(h)-n >= places && (fits == nil || fits(h)) {
+			best, fewest = h, n
 		}
 	}
 	return best
+}
+
+// ownHouse is a house for the family of couple i: one that stands empty, else
+// one that is made for more couples and has the room. -1 when there is none.
+func (w *World) ownHouse(i int) int {
+	if h := w.house(1, func(h int) bool { return w.livesIn(h) == 0 }); h >= 0 {
+		return h
+	}
+	family := 2
+	for k := range w.villagers {
+		if c := &w.villagers[k]; !c.Dead && c.IsChild && slices.Contains(c.shift.Parents[:], i+1) {
+			family++
+		}
+	}
+	return w.house(family, func(h int) bool { return w.couplesFit(h) > 1 && w.couplesIn(h) < w.couplesFit(h) })
 }
 
 // homesShort reports whether the village needs another house: a couple has
@@ -83,14 +104,14 @@ func (w *World) house(below int, fits func(home int) bool) int {
 func (w *World) homesShort() bool {
 	for i := range w.villagers {
 		v := &w.villagers[i]
-		if !v.Dead && v.shift.Partner > i+1 && (v.Home < 0 || w.couplesIn(v.Home) > 1 || w.livesIn(v.Home) >= w.room()) {
-			return w.house(1, nil) < 0
+		if !v.Dead && v.shift.Partner > i+1 && (v.Home < 0 || w.couplesIn(v.Home) > w.couplesFit(v.Home) || w.livesIn(v.Home) >= w.room(v.Home)) {
+			return w.ownHouse(i) < 0
 		}
 	}
 	free := 0
 	for h, b := range w.buildings {
 		if b.Kind == "house" && b.Done {
-			free += max(0, w.room()-w.livesIn(h))
+			free += max(0, w.room(h)-w.livesIn(h))
 		}
 	}
 	return free < 2
@@ -135,7 +156,7 @@ func (w *World) households() []Event {
 	for i, n := 0, len(w.villagers); i < n; i++ {
 		v := &w.villagers[i]
 		j := v.shift.Partner - 1
-		if v.Dead || j < i || v.Home < 0 || v.Home != w.villagers[j].Home || w.livesIn(v.Home) >= w.room() {
+		if v.Dead || j < i || v.Home < 0 || v.Home != w.villagers[j].Home || w.livesIn(v.Home) >= w.room(v.Home) {
 			continue
 		}
 		last := max(v.shift.LastKid, w.villagers[j].shift.LastKid)
@@ -166,11 +187,11 @@ func (w *World) assignHomes() {
 		if v.Home >= 0 && v.Home == m.Home {
 			continue
 		}
-		if h := w.house(w.room()-1, nil); h >= 0 {
+		if h := w.house(2, nil); h >= 0 {
 			v.Home, m.Home = h, h
-		} else if v.Home >= 0 && w.livesIn(v.Home) < w.room() {
+		} else if v.Home >= 0 && w.livesIn(v.Home) < w.room(v.Home) {
 			m.Home = v.Home
-		} else if m.Home >= 0 && w.livesIn(m.Home) < w.room() {
+		} else if m.Home >= 0 && w.livesIn(m.Home) < w.room(m.Home) {
 			v.Home = m.Home
 		}
 	}
@@ -180,8 +201,8 @@ func (w *World) assignHomes() {
 		if v.Dead || v.Home < 0 {
 			continue
 		}
-		if old := v.Home; v.shift.Partner > i+1 && w.couplesIn(old) > 1 { // the couple moves out with its children
-			h := w.house(1, nil)
+		if old := v.Home; v.shift.Partner > i+1 && w.couplesIn(old) > w.couplesFit(old) { // the couple moves out with its children
+			h := w.ownHouse(i)
 			if h < 0 {
 				continue
 			}
@@ -191,16 +212,16 @@ func (w *World) assignHomes() {
 					c.Home = h
 				}
 			}
-		} else if v.shift.Partner == 0 && !v.IsChild && w.couplesIn(old) > 0 && w.livesIn(old) >= w.room() { // a lodger makes room
-			if h := w.house(w.room()-1, noCouple); h >= 0 {
+		} else if v.shift.Partner == 0 && !v.IsChild && w.couplesIn(old) > 0 && w.livesIn(old) >= w.room(old) { // a lodger makes room
+			if h := w.house(2, noCouple); h >= 0 {
 				v.Home = h
 			}
 		}
 	}
 	for i := range w.villagers {
 		if v := &w.villagers[i]; !v.Dead && v.Home < 0 {
-			if v.Home = w.house(w.room(), noCouple); v.Home < 0 {
-				v.Home = w.house(w.room(), nil)
+			if v.Home = w.house(1, noCouple); v.Home < 0 {
+				v.Home = w.house(1, nil)
 			}
 		}
 	}

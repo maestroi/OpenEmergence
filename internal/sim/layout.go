@@ -78,9 +78,15 @@ func (w *World) Paths() (out []int) {
 // Reason says in one line why building i stands where it does.
 func (w *World) Reason(i int) string {
 	switch {
+	case w.move != nil && w.move.Old == i && w.buildings[i].Task == "":
+		return "Moves to a better spot when the new one stands."
+	case w.buildings[i].Task == "upgrade":
+		return "Built up to a " + stages[w.next(w.buildings[i])].upgrades[w.buildings[i].Kind].name + ", in use meanwhile."
+	case w.buildings[i].Task == "demolish":
+		return "Taken down, half the material comes back."
 	case w.buildings[i].Why != "":
 		return w.buildings[i].Why
-	case i == 0:
+	case i == 0 && w.buildings[0].Moved == 0:
 		return "Here from the start, beside the field."
 	}
 	return "The nearest free spot to a store."
@@ -269,7 +275,7 @@ func (w *World) cutsOff(kind string, x, y int) bool {
 // A farm plot is work itself and only looks at the store, a fishing hut at the
 // store and the shore. A store is judged by the way from work to the nearest
 // store once it stands. The line says the same in words.
-func (w *World) rate(kind string) func(x, y int) (score int, why string) {
+func (w *World) rate(kind string) func(x, y int) spot {
 	var doors []int
 	for _, b := range w.buildings {
 		if b.Kind == "storehouse" && b.Done {
@@ -329,11 +335,11 @@ func (w *World) rate(kind string) func(x, y int) (score int, why string) {
 	speed, worn := w.Rule("path_speed"), w.Rule("path_steps")
 	fw, fh, _ := BuildingSpan(kind)
 	steps := func(cost int) int { return (cost + speed/2) / speed }
-	return func(x, y int) (int, string) {
+	return func(x, y int) spot {
 		b := Building{Kind: kind, X: x, Y: y}
 		d := w.doorTile(b)
 		if store[d] < 0 {
-			return -1, ""
+			return spot{score: -1}
 		}
 		far, was := 0, 0
 		for k, ways := range work {
@@ -355,49 +361,61 @@ func (w *World) rate(kind string) func(x, y int) (score int, why string) {
 			}
 		}
 		near := int(store[d])
+		s := spot{near: steps(near), far: steps(far)}
 		switch kind {
 		case "storehouse":
-			if steps(far) == steps(was) {
-				return far + covered, fmt.Sprintf("Room for more goods, %d steps from work.", steps(far))
+			s.score, s.near = far+covered, 0
+			if s.why = fmt.Sprintf("Shorter way from work: %d steps, not %d.", s.far, steps(was)); s.far == steps(was) {
+				s.why = fmt.Sprintf("Room for more goods, %d steps from work.", s.far)
 			}
-			return far + covered, fmt.Sprintf("Shorter way from work: %d steps, not %d.", steps(far), steps(was))
 		case "farm_plot":
-			return near, fmt.Sprintf("Near a store (%d steps).", steps(near))
+			s.score, s.why = near, fmt.Sprintf("Near a store (%d steps).", s.near)
 		case "fishing_hut":
-			return far + near + covered, fmt.Sprintf("Near water (%d steps) and a store (%d).", steps(far), steps(near))
+			s.score, s.why = far+near+covered, fmt.Sprintf("Near water (%d steps) and a store (%d).", s.far, s.near)
+		default:
+			s.score, s.why = far+2*near+covered, fmt.Sprintf("Near a store (%d steps) and work (%d on average).", s.near, s.far)
 		}
-		return far + 2*near + covered, fmt.Sprintf("Near a store (%d steps) and work (%d on average).", steps(near), steps(far))
+		return s
 	}
+}
+
+// spot is a judged spot: the steps to a store and to work, and why in words.
+type spot struct {
+	score, near, far int
+	why              string
 }
 
 // bestSpot is the allowed spot with the lowest score, the first of equals;
 // -1,-1 when there is none. clearFootprint wants a free ring around the
 // building, so cutsOff has nothing to refuse here.
 func (w *World) bestSpot(kind string) (int, int) {
+	x, y, _ := w.bestOf(kind, w.rate(kind), nil)
+	return x, y
+}
+
+// bestOf is bestSpot among the spots that fit (nil: all), judged by rate.
+func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int) bool) (int, int, spot) {
 	fw, fh, _ := BuildingSpan(kind)
 	var spots [][2]int
 	for y := 0; y <= len(w.tiles)/w.size-fh; y++ {
 		for x := 0; x <= w.size-fw; x++ {
-			if w.buildDist(kind, x, y) <= BuildStorehouseRange && w.clearFootprint(kind, x, y) {
+			if (fits == nil || fits(x, y)) && w.buildDist(kind, x, y) <= BuildStorehouseRange && w.clearFootprint(kind, x, y) {
 				spots = append(spots, [2]int{x, y})
 			}
 		}
 	}
-	if len(spots) == 0 {
-		return -1, -1
-	}
-	rate, low, best := w.rate(kind), 0, [2]int{-1, -1}
+	low, best := spot{}, [2]int{-1, -1}
 	spots = slices.DeleteFunc(spots, func(s [2]int) bool {
-		score, _ := rate(s[0], s[1])
-		if score >= 0 && (best[0] < 0 || score < low) {
-			low, best = score, s
+		at := rate(s[0], s[1])
+		if at.score >= 0 && (best[0] < 0 || at.score < low.score) {
+			low, best = at, s
 		}
-		return score < 0
+		return at.score < 0
 	})
 	if w.anySpot != nil && len(spots) > 0 {
 		best = spots[w.anySpot(len(spots))]
 	}
-	return best[0], best[1]
+	return best[0], best[1], low
 }
 
 // visit walks villager i to building b, to its door under the rule, when it is
@@ -416,7 +434,7 @@ func (w *World) visit(i int, b Building, near int) bool {
 func (w *World) eveningStore(i int) Building {
 	v, best := &w.villagers[i], w.buildings[0]
 	for _, b := range w.buildings {
-		if w.layoutOn() && b.Kind == "storehouse" && b.Done && abs(v.X-b.X)+abs(v.Y-b.Y) < abs(v.X-best.X)+abs(v.Y-best.Y) {
+		if w.layoutOn() && b.Kind == "storehouse" && b.Done && (best.Kind != "storehouse" || !best.Done || abs(v.X-b.X)+abs(v.Y-b.Y) < abs(v.X-best.X)+abs(v.Y-best.Y)) {
 			best = b
 		}
 	}
@@ -435,26 +453,31 @@ func (w *World) hashLayout(h hash.Hash64) {
 	}
 }
 
-// layoutOff is the entry in the god log of a world that began without the rule.
-var layoutOff = SaveGod{Action: "set_rule", Rule: "layout"}
+// laterRules are 1 in a new world and 0 in one from before they existed.
+var laterRules = []string{"layout", "evolve"}
 
-// beforeLayout gives a document from before the rule `layout` that rule at 0,
-// now and in its history: a new world and a reset would give it the default.
-func beforeLayout(doc SaveDoc) SaveDoc {
-	if slices.ContainsFunc(doc.Rules, func(r SaveRule) bool { return r.Name == "layout" }) {
-		return doc
-	}
-	if doc.RulesFormat == 1 { // else preChangeRuleDefaults holds it
-		doc.Rules = append(slices.Clone(doc.Rules), SaveRule{Name: "layout"})
-	}
-	god := []SaveGod{layoutOff}
-	for _, g := range doc.God {
-		if god = append(god, g); g.Action == "reset_rules" {
-			off := layoutOff
-			off.Tick = g.Tick
-			god = append(god, off)
+// isOff reports the entry in the god log of a world that began without a rule.
+func isOff(g SaveGod) bool {
+	return slices.Contains(laterRules, g.Rule) && g == SaveGod{Action: "set_rule", Rule: g.Rule}
+}
+
+// beforeRules gives a document from before a later rule that rule at 0, now and
+// in its history: a new world and a reset would give it the default.
+func beforeRules(doc SaveDoc) SaveDoc {
+	for _, name := range laterRules {
+		if slices.ContainsFunc(doc.Rules, func(r SaveRule) bool { return r.Name == name }) {
+			continue
 		}
+		if doc.RulesFormat == 1 { // else preChangeRuleDefaults holds it
+			doc.Rules = append(slices.Clone(doc.Rules), SaveRule{Name: name})
+		}
+		god := []SaveGod{{Action: "set_rule", Rule: name}}
+		for _, g := range doc.God {
+			if god = append(god, g); g.Action == "reset_rules" {
+				god = append(god, SaveGod{Tick: g.Tick, Action: "set_rule", Rule: name})
+			}
+		}
+		doc.God = god
 	}
-	doc.God = god
 	return doc
 }
