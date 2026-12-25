@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -158,5 +159,32 @@ func TestLayoutPage(t *testing.T) {
 	}
 	if sum := run([2]string{"1280", "800"}); sum.Sprites["path"] > 0 || sum.Sprites["door"] == 0 {
 		t.Errorf("no paths in the village, but %d path and %d door sprites", sum.Sprites["path"], sum.Sprites["door"])
+	}
+}
+
+// The shipped rules file makes an old village thrive, but leaves its buildings
+// and ways as they were: only a new world gets the rule by itself.
+func TestLayoutOldSaveWithRulesFile(t *testing.T) {
+	w := layoutWorld(t, 0)
+	doc := w.Snapshot()
+	doc.God = nil // a save from before the rule does not know it
+	doc.Rules = slices.DeleteFunc(doc.Rules, func(r sim.SaveRule) bool { return r.Name == "layout" })
+	b, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, out := filepath.Join(t.TempDir(), "old.json"), filepath.Join(t.TempDir(), "new.json")
+	if err := os.WriteFile(in, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if text, code := captureRun(t, "--load", in, "--rules", thrivingRules, "--ticks", "300", "--save", out); code != 0 {
+		t.Fatalf("run exited %d: %s", code, text)
+	}
+	loaded, err := loadSaveFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Rule("layout") != 0 || len(loaded.Snapshot().Wear) > 0 {
+		t.Errorf("an old village loaded with %s has layout %d", thrivingRules, loaded.Rule("layout"))
 	}
 }

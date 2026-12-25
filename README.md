@@ -129,7 +129,8 @@ unit, default and allowed min/max (28 rules ship):
 A world started without a rules file lives by the default values in
 `rules/thriving.json` — the shipped source of the registry's defaults
 (`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3,
-`catch_fish` 2, `layout` 1).
+`catch_fish` 2). A new world also starts with `layout` 1, which is not in that
+file, so that an old village loaded with it keeps its buildings as they were.
 An unknown name or an out-of-range value is refused with a clear message
 naming the rule and its bound, and the process exits 2:
 

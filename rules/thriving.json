@@ -4,7 +4,6 @@
     {"name": "storehouse_cap", "value": 300},
     {"name": "eat_relief", "value": 50},
     {"name": "harvest_food", "value": 3},
-    {"name": "catch_fish", "value": 2},
-    {"name": "layout", "value": 1}
+    {"name": "catch_fish", "value": 2}
   ]
 }
