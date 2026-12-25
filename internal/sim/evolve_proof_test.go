@@ -25,7 +25,8 @@ import (
 //     evolve 0.
 //  5. rebuild 1 against 0, both with evolve 1: fewer squares walked per person
 //     per day between day 90 and day 120 on at least 8 of 10 seeds, no more
-//     deaths and no fewer people. If this fails, rebuild is 0 by default.
+//     deaths and no fewer people. If this fails, rebuild is 0 by default. It
+//     did, on seeds 21-30: 9 of 10 on maps of 128, but 5 of 10 on maps of 64.
 //  6. No building is moved twice within 30 days.
 //  7. After every tick: nobody is cut off, nobody who had a home has none, and
 //     the store holds no less than before but for what people ate and took.
@@ -256,6 +257,9 @@ func TestEvolveProof(t *testing.T) {
 // demolition of seed 1, each saved halfway.
 func TestEvolveSaveAndReplay(t *testing.T) {
 	w := sized(1, 64, 1)
+	if err := w.SetRule("rebuild", 1); err != nil {
+		t.Fatal(err)
+	}
 	docs := map[string]sim.SaveDoc{}
 	for i := 0; i < 80*sim.DayTicks && len(docs) < 3; i++ {
 		w.Tick()

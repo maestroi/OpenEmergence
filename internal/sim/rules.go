@@ -67,9 +67,10 @@ var defaultRuleTable = []Rule{
 	{Name: "path_fade", Unit: "steps a path loses a day", Default: 5, Min: 0, Max: 100},
 	// Evolve (evolve.go): 1 lets a village grow from a wooden camp to a stone
 	// village, upgrade its buildings and take them down. It needs `shifts` and
-	// `layout`. `rebuild` lets it move buildings to a better spot as well.
+	// `layout`. `rebuild` lets it move buildings to a better spot as well; that
+	// saves walking on big maps, but on a map of 64 not often enough to be on.
 	{Name: "evolve", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
-	{Name: "rebuild", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "rebuild", Unit: "0 off, 1 on", Default: 0, Min: 0, Max: 1},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

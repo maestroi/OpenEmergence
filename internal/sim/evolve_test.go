@@ -63,6 +63,9 @@ func TestEvolveRules(t *testing.T) {
 	if w.Rule("evolve") != 1 {
 		t.Error("a new world does not evolve")
 	}
+	if w.Rule("rebuild") != 0 { // its proof failed on 64 maps
+		t.Error("a new world moves buildings by itself")
+	}
 	for _, name := range []string{"evolve", "rebuild"} {
 		if err := w.SetRule(name, 2); err == nil || !strings.Contains(err.Error(), "outside") {
 			t.Errorf("%s = 2: %v, want it refused as out of range", name, err)

@@ -383,10 +383,11 @@ what is still missing. It never falls back. From then on it can:
 - **Demolish** a building: half the material comes back and the squares are free.
   Never the last storehouse, never one whose goods fit nowhere else or that
   somebody could not do without, never a home whose people have no other place.
-- **Move** a building, with the rule `rebuild` on 1: when a better spot saves three
-  times the work within 30 days, the new one is built first, the people go over,
-  and the old one is taken down. One at a time, and a moved building stays for at
-  least 30 days.
+- **Move** a building, with the rule `rebuild` on 1 (0 in a new world): when a
+  better spot saves three times the work within 30 days, the new one is built first,
+  the people go over, and the old one is taken down. One at a time, and a moved
+  building stays for at least 30 days. On a map of 128 this saves about 4 of the 80
+  squares a person walks a day, on a map of 64 too little to be on by itself.
 
 Nothing of this happens while there is food for less than 2 days. The admin panel
 upgrades or demolishes the building last tapped on the map, or says why not.
