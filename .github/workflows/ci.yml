@@ -176,6 +176,44 @@ jobs:
           go test ./cmd/openemergence -run TestG6SweepMatchesSingleRun$ -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
           go test ./cmd/openemergence -run TestG6NoStarvedWithFoodInStore$ -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
           go test ./cmd/openemergence -run TestG6VillageShortForm$ -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" (goal 7): CI runs outcomes 3, 5, 7 and 9, and
+      # outcome 1 on two seeds. The goal-7 gates below are wired now; the
+      # outcome 1/3/5 gates close with their yardsticks and gain their
+      # literal-name steps when those tests land (the goal-2 devops ruling:
+      # re-add the step when closing), so CI holds only steps that pass on
+      # this tree today.
+      # GOAL "Done means" + outcome 9: the outcomes of goals 4 to 6 still hold
+      # — the sweep gates (rows equal a single run, no starved-with-food-in-
+      # store, nobody starved and the village grows), exact replay (the sync
+      # day plan rides the save) and the ask budget (<=10 per villager per
+      # game day). Literal names, anchored with $; the count guard fails a
+      # rename or a miss too.
+      - name: Goal-7 outcome 9 gate (goals 4-6 outcomes, exact replay, ask budget)
+        run: |
+          go test ./cmd/openemergence -run 'TestG6SweepMatchesSingleRun$|TestG6NoStarvedWithFoodInStore$|TestG6VillageShortForm$|TestVillageAskBudget$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^4$'
+          go test ./internal/sim -run 'TestG6T4SyncPlanRidesSaveAndReplays$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^1$'
+      # GOAL "Done means" + outcome 7: old villages stay as they are — a world
+      # saved before this goal loads and goes on exactly as before. The five
+      # checked-in saves replay ok and a fresh run --save replays. The `town` 0
+      # state-hash leg ratchets in with M8 (checks/G7M8.sh pins it; the rules
+      # registry carries no `town` rule until then, so town 0 is the whole
+      # registry today and the replay is the unchanged-world baseline).
+      - name: Goal-7 outcome 7 gate (old saves unchanged, exact replay)
+        run: |
+          go build -o /tmp/oe-g7dev ./cmd/openemergence
+          /tmp/oe-g7dev run --seed 1 --ticks 1440 --save /tmp/oe-g7dev-save.json > /dev/null
+          /tmp/oe-g7dev replay /tmp/oe-g7dev-save.json | grep -q 'replay ok'
+          for f in saves/t1.json saves/t2.json saves/qa1.json saves/qa2.json world-save.json; do
+            /tmp/oe-g7dev replay "$f" | grep -q 'replay ok' || exit 1
+          done
+      # GOAL "Done means" also names outcome 1 on two seeds, outcome 3 (tools
+      # make work faster) and outcome 5 (first things first). No gate pins
+      # those on this tree yet: outcome 1's is the report's stage line plus the
+      # day 150-200 stone arrivals (M1/M1a/M2 — checks/G7M1.sh / checks/G7M2.sh;
+      # seeds 1-3 reach the stone village by day 120 today, the quarry-dependent
+      # 512/612/621/650 do not until M1b), outcome 3's is
+      # TestG7M4ToolsMakeWorkFaster (M4 — checks/G7M4.sh) and outcome 5's is
+      # TestG7M6FirstThingsFirst (M6 — checks/G7M6.sh).
       # GOAL "Done means" + outcome 5 (goal-5 M7a): the container runs
       # headless-proof — /healthz answers 200 ok and the Dockerfile carries a
       # non-root USER (no daemon here; the build leg is the Dockerfile's own
