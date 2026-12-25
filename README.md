@@ -597,8 +597,8 @@ prints for each target how many villages meet it, where that number would be wit
 the villages there are, the chance that the target is really met, and the villages that
 are furthest off. `--rules FILE` judges other rules than the game's own. `--effects`
 also moves every rule alone, to about half and to about double, and shows what that
-does to each target; differences that chance could make are left out. It takes some 70
-times as long.
+does to each target; differences that chance could make are left out, and rules that do
+nothing at all are named. It takes some 70 times as long.
 
 ### Finding better rules
 
@@ -611,7 +611,8 @@ times as long.
 - At the end today's rules and the result play 20 new villages, once. Every search gets
   other ones, so nobody tunes on them by trying again.
 - `tuned/report.md` says what changed and why, each target before and after, what got
-  worse, and which targets no number can meet: there the game misses a feature.
+  worse, and for each target that isn't met why: it is in conflict with others, no number
+  meets it and the game misses a feature, or the search was too short to say.
   `tuned/rules.json` is for `--rules`.
 - Ctrl+C or the time limit stops it, and the same command goes on from there, to the
   same result as without the stop. `--runs` decides how much it does; the first lines
