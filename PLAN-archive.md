@@ -22,3 +22,7 @@
 ## Ladder
 
 - [x] M7 The page shows the town. `/api/state` has the tools in store and whether a villager has a tool; the top bar shows tools beside stone once the village has a workshop or a tool. The pit and the workshop are drawn like the other buildings in `buildings()` in `web/app.js`, from the frames in `web/art/`, and are easy to tell from a house; a tap says what they are, what they give and why they stand there. A villager's panel says "has a tool". The text on the map uses the building's own name, so "stone house" and "big storehouse" too. The feed tells of the first pit, the town (it does already) and the first tool. `checks/G7page.sh` loads a saved town in a real browser at 1280x800 and 390x844, checks these texts and that there are no page errors, and saves a picture of each. (check: `sh checks/G7page.sh`)
+
+## Ladder
+
+- [x] [ux] Town play: a tester, blind to the author's notes, runs `serve`, watches a village at a high speed until it is a stone village and then a town, taps the quarry pit, the workshop and a villager with a tool, and says whether it is clear what they are for and what the village still needs. Desktop and phone size.
