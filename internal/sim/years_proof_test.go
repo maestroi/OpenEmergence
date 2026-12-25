@@ -103,8 +103,10 @@ func TestYearsOffIsTheOldGame(t *testing.T) {
 				}
 				t.Parallel()
 				w := sized(int64(i+1), size, 1)
-				if err := w.SetRule("years", 0); err != nil {
-					t.Fatal(err)
+				for name, old := range map[string]int{"years": 0, "material_share": 40} {
+					if err := w.SetRule(name, old); err != nil {
+						t.Fatal(err)
+					}
 				}
 				if ticks(w, month); w.StateHash() != want.day30[i] {
 					t.Fatalf("state %016x after 30 days, was %016x", w.StateHash(), want.day30[i])

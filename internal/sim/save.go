@@ -229,7 +229,7 @@ type SaveDoc struct {
 	Plans         []SavePlan     `json:"plans,omitempty"`
 	God           []SaveGod      `json:"god"`
 	Rules         []SaveRule     `json:"rules,omitempty"`       // goal-5 M2c: the changed rules (GOAL "Admin changes are part of the save"); T3b: with RulesFormat 1 every rule and its value
-	RulesFormat   int            `json:"rulesFormat,omitempty"` // T3b: 1 = the document carries the world's full rule set; 0 (absent) = a pre-change document, whose rules the load keeps (save.go)
+	RulesFormat   int            `json:"rulesFormat,omitempty"` // T3b: 1 = the document carries the world's full rule set; 2 = also from after material_share became 72; 0 (absent) = a pre-change document, whose rules the load keeps (save.go)
 	// T4: how the recorded run's brain answered — 1 = model-backed, 2 = a
 	// stub (non-model) world, 0 (absent) = a pre-T4 document, which keeps
 	// today's behaviour. The replay's model-first loop only consumes a
@@ -251,13 +251,13 @@ func (d SaveDoc) mapSize() int {
 // preChangeRuleDefaults are the registry values a world ran with before the
 // jobs-system default change (T3a made the rules-less world live by
 // rules/thriving.json): shifts 0, storehouse_cap 100, catch_fish 1. A
-// pre-change save (no RulesFormat 1) carries no record of them — the old
+// pre-change save (no RulesFormat) carries no record of them — the old
 // build recorded only the rules it had changed — so the load and the replay
 // put them back and the world goes on under the rules it was saved with.
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"material_share", oldShare}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -397,10 +397,10 @@ func (w *World) Snapshot() SaveDoc {
 	}
 	doc.God = append([]SaveGod(nil), w.godLog...)
 	// goal-5 M2c / T3b: the world's rules ride the save document — with
-	// RulesFormat 1 every rule and its value, so a world saved today goes on
+	// a RulesFormat every rule and its value, so a world saved today goes on
 	// under exactly the rules it was saved with whatever the registry's
 	// defaults become (GOAL "Settings used in a run are part of the save").
-	doc.RulesFormat = 1
+	doc.RulesFormat = 2
 	// T4: the document records how the live run's brain answered, so the
 	// replay knows whether its model-first loop may consume a recorded
 	// decision (a model-backed live run) or must leave it to the trigger
@@ -593,12 +593,12 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	// out-of-range value is an error, never a half-loaded world. A world whose
 	// document carries god actions or rule overrides is admin-touched (GOAL
 	// "Facts about the target").
-	// T3b: a document without RulesFormat 1 is a pre-change save — the old
+	// T3b: a document without RulesFormat is a pre-change save — the old
 	// build recorded only the rules it had changed, so a world saved with the
 	// pre-change defaults (shifts 0, storehouse_cap 100, catch_fish 1) carries
 	// no record of them. The load keeps those rules and the world goes on
 	// under them; a document's own recorded rules still apply on top.
-	if doc.RulesFormat != 1 {
+	if doc.RulesFormat == 0 {
 		if err := applyPreChangeDefaults(w); err != nil {
 			return nil, err
 		}
@@ -613,9 +613,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	// length; a pre-change document keeps the old mark (changed rules it
 	// recorded, or god actions).
 	w.adminTouched = slices.ContainsFunc(doc.God, func(g SaveGod) bool { return !isOff(g) })
-	if doc.RulesFormat == 1 {
+	if doc.RulesFormat != 0 {
 		for _, r := range w.Rules().List() {
-			if r.Changed && !slices.Contains(laterRules, r.Name) { // 0 in an old world; an admin's change is in the god log
+			if r.Changed && !slices.Contains(laterRules, r.Name) && r.Name != "material_share" { // another default in an old world; an admin's change is in the god log
 				w.adminTouched = true
 				break
 			}

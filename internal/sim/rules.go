@@ -54,7 +54,7 @@ var defaultRuleTable = []Rule{
 	// defaults — the values in rules/thriving.json (shifts 1 on).
 	{Name: "shifts", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "evening_at", Unit: "tick of the day", Default: 102, Min: 60, Max: 131},
-	{Name: "material_share", Unit: "% of the store for wood and stone", Default: 40, Min: 10, Max: 90},
+	{Name: "material_share", Unit: "% of the store for wood and stone", Default: 72, Min: 10, Max: 90},
 	{Name: "child_days", Unit: "game days", Default: 12, Min: 1, Max: 60},
 	{Name: "birth_gap_days", Unit: "game days per couple", Default: 10, Min: 1, Max: 60},
 	{Name: "birth_reserve", Unit: "food, tenths of a day", Default: 20, Min: 0, Max: 100},

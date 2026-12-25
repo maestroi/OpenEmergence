@@ -520,6 +520,7 @@ func TestNoChildrenWithoutFoodUntilSpring(t *testing.T) {
 // of that winter.
 func TestLacksForWinter(t *testing.T) {
 	w := settled(t, 12, 3)
+	w.SetRule("material_share", 40)
 	for i := range w.villagers {
 		w.villagers[i].Home = 1 + i%3
 	}

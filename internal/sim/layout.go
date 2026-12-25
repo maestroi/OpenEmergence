@@ -468,28 +468,50 @@ func (w *World) hashLayout(h *quickHash) {
 // laterRules are 1 in a new world and 0 in one from before they existed.
 var laterRules = []string{"layout", "evolve", "years", "town"}
 
-// isOff reports the entry in the god log of a world that began without a rule.
+// oldShare is what material_share was in a new world until it became 72. A
+// document says so with RulesFormat 1 or none.
+const oldShare = 40
+
+// isOff reports the entry in the god log of a world that began without a rule,
+// or with the default that a rule had then.
 func isOff(g SaveGod) bool {
-	return slices.Contains(laterRules, g.Rule) && g == SaveGod{Action: "set_rule", Rule: g.Rule}
+	return slices.Contains(laterRules, g.Rule) && g == SaveGod{Action: "set_rule", Rule: g.Rule} ||
+		g == SaveGod{Action: "set_rule", Rule: "material_share", Value: oldShare}
 }
 
-// beforeRules gives a document from before a later rule that rule at 0, now and
-// in its history: a new world and a reset would give it the default.
+// beforeRules gives a document from before a later rule that rule at 0, and one
+// from before material_share became 72 the 40 it had.
 func beforeRules(doc SaveDoc) SaveDoc {
-	for _, name := range laterRules {
-		if slices.ContainsFunc(doc.Rules, func(r SaveRule) bool { return r.Name == name }) {
-			continue
-		}
-		if doc.RulesFormat == 1 { // else preChangeRuleDefaults holds it
-			doc.Rules = append(slices.Clone(doc.Rules), SaveRule{Name: name})
-		}
-		god := []SaveGod{{Action: "set_rule", Rule: name}}
-		for _, g := range doc.God {
-			if god = append(god, g); g.Action == "reset_rules" {
-				god = append(god, SaveGod{Tick: g.Tick, Action: "set_rule", Rule: name})
-			}
-		}
-		doc.God = god
+	if doc.RulesFormat < 2 {
+		doc = beganWith(doc, "material_share", oldShare)
 	}
+	for _, name := range laterRules {
+		if !doc.hasRule(name) {
+			doc = beganWith(doc, name, 0)
+		}
+	}
+	if doc.RulesFormat == 1 {
+		doc.RulesFormat = 2 // it says everything now
+	}
+	return doc
+}
+
+func (d SaveDoc) hasRule(name string) bool {
+	return slices.ContainsFunc(d.Rules, func(r SaveRule) bool { return r.Name == name })
+}
+
+// beganWith gives a document a rule with the value it had, now and in its
+// history: a new world and a reset would give it the default.
+func beganWith(doc SaveDoc, name string, value int) SaveDoc {
+	if doc.RulesFormat != 0 && !doc.hasRule(name) { // else preChangeRuleDefaults holds it
+		doc.Rules = append(slices.Clone(doc.Rules), SaveRule{Name: name, Value: value})
+	}
+	god := []SaveGod{{Action: "set_rule", Rule: name, Value: value}}
+	for _, g := range doc.God {
+		if god = append(god, g); g.Action == "reset_rules" {
+			god = append(god, SaveGod{Tick: g.Tick, Action: "set_rule", Rule: name, Value: value})
+		}
+	}
+	doc.God = god
 	return doc
 }
