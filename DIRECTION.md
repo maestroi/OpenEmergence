@@ -1,19 +1,18 @@
-# DIRECTION — goal 8, "living nature"
+# DIRECTION — goal 9, "fire and the well"
 
-**Focus:** none — the goal is met and `DONE` stands again (recreated at 6b4eb6d after the 03:29 claim's two stale failures were fixed and re-run green); the next step is the DONE gate, which re-runs all checks (187 recorded pass).
-**Parked:** nothing to park — no unchecked items remain; the recorded play gaps (fit-zoom label collisions, phone status-bar clip, feed-ring scroll-away, `--help` wording) stay as NOTES because M9's blind play judged them non-blocking and no user-runnable failing check exists without inventing one.
-**Watch:** stale failure records caused one false DONE failure (03:29: the merge-base record pre-dated the PR #24 merge d251497, G3M6 was the documented near-threshold flake); both were re-run green, so treat a recorded failure as suspect until its commit is checked against the fix time.
+**Focus:** the items of PLAN.md, top to bottom, starting with M1 (a house burns down).
+**Parked:** writing and books, other disasters, forest fires, a fire brigade job, new questions to the model, exact balance.
+**Watch:** old hashes (never add a field to something printed with `%+v` into the hash, such as `SeasonStat`), and people or lists that keep a building by its index.
 
 **Rulings:**
 
-- **The plan stands.** Do not split items, do not add `[checks]` or `[devops]` items: every item brings its own quick test, M6 and M8 bring the scripts. Add an item only for a check that fails or a fault a tester saw.
-- **Numbers are first guesses.** Every number is a rule. A number is changed only when an outcome of GOAL.md fails with it. Exact balance is a later goal.
-- **`nature` 0 means nothing changes**: the same state hash as before this goal.
-- **Release, tag and merge are done by a person.** The release is proven locally.
-- **T1 record stale, no re-verify item (2026-12-26).** The loop's "T1 load-test knobs failing" record predates the tree_days 8→4 fix (2a7d62d); the verbatim CHECKS.md command was run once on HEAD and passes (rc=0, `survivors: 34` + TestLoadKnobs green). The retired `plan T1 ...` entry holds while T1 passes — it does. No fix or re-verify item; the DONE gate re-runs it.
-- **Speed flags third pass, no item (2026-12-26).** `grep -c "sh checks" checks/donegate.sh` = 0 (it runs `test -f`/`sh -n` only); G6M8's red is the recorded T5 retirement (CHECKS.md: retired with its milestones, script stays for history), not a live gate. Rulings stand; no speed item, no tool item (`oe-g3` is the T1 check's own build path, `gofmt` is verify.sh's job).
-- **T1 re-flagged a 4th time, record still stale (2026-12-26).** The failure record sits at ~00:08 UTC while the fix 2a7d62d landed 00:25:22 — the record predates the fix it describes; only notes/version-bump commits (M8) touched the tree since the green 01:15 run, and none touches sim code. Ruling stands; no re-run (it would repeat a ruled command), no item.
-- **Speed flags 4th pass, no item (2026-12-26).** Re-read: `G8release.sh` 28–32 is a pin list for `grep -q '0\.10\.0'`, `donegate.sh` runs `test -f`/`sh -n` only, `G7release.sh`/`G6M10.sh` list pin filenames — none executes another check; the loop's static match hits filenames inside pin lists. Ruling stands; no speed item.
-- **No tool item (2026-12-26).** The counted hand-runs (`python3`/`sleep`/`curl` in the play sessions) are the serve-probe job `tools/oe-probe` already does ("replaces the hand-rolled start-serve/sleep/curl/parse job"); a goal-6 ruling already covers them. Sessions use oe-probe; no new tool.
-- **T1 re-flagged a 5th time; re-run green, DONE created (2026-12-26).** The loop's failure record again predates the fix; ran the verbatim CHECKS.md command once on f6c3658 → rc=0. Every GOAL.md outcome and ACCEPTANCE M1–M8 is met by recorded-green checks, so DONE stands with the evidence and the DONE gate re-runs all 80. (The ux-deferral ruling is dropped: M9's play ran and filed no fix item — the deferral is spent.)
-- **DONE recreated after the 03:29 stale-failure claim (2026-12-26).** The two gate failures were a record pre-dating the PR #24 merge (fixed by the local merge d251497, regression item green: `gate: every acceptance check passes`) and the documented G3M6 near-threshold flake (re-run green: `model share best 45% (>= 45, ceiling 88.9)`). With 187 checks recorded pass, no unchecked/blocked items and every GOAL.md outcome met by recorded-green checks, DONE was recreated with the recorded evidence; no plan change.
+- **The plan stands.** Its items are to be built as written, and not reopened, split or reordered without a failing check.
+- **Off until M14.** `disasters` has default 0 while it is built and becomes 2 in M14, so the older tests stay green on the way. New state enters the hash only once a fire has ever started.
+- **One fire at a time**, which may hold several buildings. Its limits are those of the current level. A fire started by the button at level 0 has the limits of level 1; going from above 0 to 0, or `fire` or `evolve` to 0, puts any fire out.
+- **A burning building stays `Done`** and is only not `usable()`. A ruin is `Done` false with `Task` "ruin", and is cleared like a demolition that gives nothing back. New homes and stores come through the normal wish for them.
+- **"Half of the homes"** is counted from the start of each fire. What may not burn does not catch fire; the button then says why.
+- **Victims are adults only.** Whether a fire can kill is rolled when it starts, and somebody dies only when a building collapses.
+- **Knowledge** is `knows`, a list of names per villager with "well" as its only entry. A well needs a living person who knows to be begun, but not to be finished or used.
+- **Numbers are rules and first guesses.** They change only when an outcome fails; older outcomes that fail in M14 are met by tuning fire, never by weakening the old check.
+- **Only exact pins of an older world** (hashes, paired comparisons) may set `disasters` 0 in old tests and checks.
+- **Tag, release and merge are done by a person.** The release is proven locally by `checks/G9release.sh`.

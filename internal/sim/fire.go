@@ -1,0 +1,286 @@
+package sim
+
+// goal-9 M1 (GOAL "What a fire is"): a house burns down. `disasters` counts
+// all disasters together and `fire` switches this one kind; disastersOn() is
+// the gate. A fire is one at a time and may hold several buildings; it starts
+// by the admin's button (AdminFire, the POST /api/admin/fire handler) and
+// burns each alight building tick by tick — smoke up to 6, then flames — until
+// fire_burn ticks have gone (twice that for a building of level > 0, the stone
+// house and the big storehouse), then the building is a ruin. M5's fires come
+// by themselves, M4's water puts them out, M6 spreads them; this file is what
+// M1 owes: the rules, the start, the burn, the ruin, the record and the hash.
+
+import (
+	"errors"
+	"hash/fnv"
+	"slices"
+	"strings"
+)
+
+// Fire is the fire burning now, nil when there is none (PLAN goal-9 "State").
+type Fire struct {
+	Start   int      `json:"start"`            // the tick it began
+	Level   int      `json:"level"`            // the disasters level it began at
+	Homes   int      `json:"homes"`            // the finished houses standing when it began
+	Lost    []string `json:"lost,omitempty"`   // the kinds burned down so far, in order
+	Fought  int      `json:"fought,omitempty"` // water pourings on it (M4)
+	Cause   string   `json:"cause"`            // "a hearth", "the summer heat" or "an admin"
+	Kind    string   `json:"kind"`             // the first building it struck
+	X       int      `json:"x"`                // where that building stands
+	Y       int      `json:"y"`
+	Deadly  bool     `json:"deadly,omitempty"`  // M8: it can kill
+	Trapped string   `json:"trapped,omitempty"` // M8: who sleeps inside and cannot get out
+	Died    []string `json:"died,omitempty"`    // M8: the names it killed
+	Goods   int      `json:"goods,omitempty"`   // M6: the goods a storehouse took with it
+}
+
+// FireRecord is a fire that is over (PLAN goal-9 "State"; M9 reads them).
+type FireRecord struct {
+	Start    int      `json:"start"`
+	End      int      `json:"end"`
+	Building string   `json:"building"`
+	X        int      `json:"x"`
+	Y        int      `json:"y"`
+	Cause    string   `json:"cause"`
+	Lost     []string `json:"lost,omitempty"`
+	Goods    int      `json:"goods,omitempty"`
+	Died     []string `json:"died,omitempty"`
+	Fought   int      `json:"fought,omitempty"`
+}
+
+// disastersOn reports whether disasters may strike this village.
+func (w *World) disastersOn() bool {
+	return w.Rule("disasters") > 0 && w.Rule("fire") > 0 && w.evolveOn()
+}
+
+// burns reports whether a building of this shape can catch fire: finished,
+// and not a quarry pit, a farm plot or a well (GOAL "What burns").
+func burns(b Building) bool {
+	return b.Done && b.Kind != "quarry_pit" && b.Kind != "farm_plot" && b.Kind != "well"
+}
+
+// usable reports whether a building can be used: finished and not alight.
+func usable(b Building) bool {
+	return b.Done && b.Burn == 0
+}
+
+// fireReason says why building i cannot catch fire, "" when it can.
+func (w *World) fireReason(i int) string {
+	switch {
+	case !w.evolveOn():
+		return "evolve is off"
+	case w.Rule("fire") == 0:
+		return "fire is off"
+	case w.fire != nil:
+		return "a fire burns already"
+	case w.IsRaining():
+		return "it rains"
+	case i < 0 || i >= len(w.buildings):
+		return "no such building"
+	case !w.buildings[i].Done:
+		return "it is not finished"
+	case !burns(w.buildings[i]):
+		return "a " + strings.ReplaceAll(w.buildings[i].Kind, "_", " ") + " does not burn"
+	case w.move != nil && (w.move.Old == i || w.move.New == i):
+		return "it is being moved"
+	case w.buildings[i].Kind == "storehouse" && w.usableStores() <= 1:
+		return "it is the last usable storehouse"
+	case w.buildings[i].Kind == "house" && 2*(w.housesStanding()-1) < w.housesStanding():
+		return "fewer than half of the houses would be left"
+	}
+	return ""
+}
+
+// housesStanding is the number of finished houses (the fires' "homes").
+func (w *World) housesStanding() int {
+	n := 0
+	for _, b := range w.buildings {
+		if b.Kind == "house" && b.Done {
+			n++
+		}
+	}
+	return n
+}
+
+// usableStores is the number of storehouses that can be used.
+func (w *World) usableStores() int {
+	n := 0
+	for _, b := range w.buildings {
+		if b.Kind == "storehouse" && usable(b) {
+			n++
+		}
+	}
+	return n
+}
+
+// startFire puts building i alight: the fire is on, the building smokes from
+// its first tick, and an upgrade under way is dropped (dropUpgrades).
+func (w *World) startFire(i int, cause string) {
+	b := &w.buildings[i]
+	w.fire = &Fire{
+		Start: w.tick, Level: w.Rule("disasters"), Homes: w.housesStanding(),
+		Kind: b.Kind, X: b.X, Y: b.Y, Cause: cause,
+	}
+	b.Burn, b.Wet = 1, w.Rule("fire_buckets")
+	w.dropUpgrades()
+	w.say("Fire: smoke over the %s at (%d, %d), %s set it alight.", b.name(), b.X, b.Y, cause)
+}
+
+// ruin takes building i down to what is left of it: the fire has burned it
+// long enough. Its people sleep outside from this tick.
+func (w *World) ruin(i int) {
+	b := &w.buildings[i]
+	name := b.name()
+	b.Done, b.Task, b.Ruined = false, "ruin", w.tick
+	b.Hens, b.Eggs = 0, 0
+	b.WoodNeed, b.StoneNeed, b.Work = 0, 0, 0
+	b.Burn, b.Wet = 0, 0
+	for j := range w.villagers {
+		if w.villagers[j].Home == i {
+			w.villagers[j].Home = -1
+		}
+	}
+	w.fire.Lost = append(w.fire.Lost, b.Kind)
+	w.say("Fire: the %s at (%d, %d) has burned down.", name, b.X, b.Y)
+}
+
+// fireTick burns what is alight and ends the fire when nothing burns any
+// more. It runs every tick, also with shifts off; the rules put a fire out at
+// once, buildings whole, when fire is 0, evolve is off, or disasters went from
+// above 0 to 0 — a fire begun at level 0 burns on.
+func (w *World) fireTick() {
+	f := w.fire
+	if f == nil {
+		return
+	}
+	if w.Rule("fire") == 0 || !w.evolveOn() || w.Rule("disasters") == 0 && f.Level > 0 {
+		w.endFire()
+		return
+	}
+	for i := range w.buildings {
+		b := &w.buildings[i]
+		if b.Burn == 0 {
+			continue
+		}
+		b.Burn++
+		limit := w.Rule("fire_burn")
+		if b.Level > 0 { // the stone house and the big storehouse burn half as fast
+			limit *= 2
+		}
+		if b.Burn >= limit {
+			w.ruin(i)
+		}
+	}
+	for i := range w.buildings {
+		if w.buildings[i].Burn > 0 {
+			return // something still burns
+		}
+	}
+	w.endFire()
+}
+
+// endFire ends the fire: its record goes into the village's history, every
+// trace of it leaves the buildings, and the feed says it is out.
+func (w *World) endFire() {
+	f := w.fire
+	if f == nil {
+		return
+	}
+	w.fires = append(w.fires, FireRecord{
+		Start: f.Start, End: w.tick, Building: f.Kind, X: f.X, Y: f.Y,
+		Cause: f.Cause, Lost: slices.Clone(f.Lost), Goods: f.Goods,
+		Died: slices.Clone(f.Died), Fought: f.Fought,
+	})
+	for i := range w.buildings {
+		w.buildings[i].Burn, w.buildings[i].Wet = 0, 0
+	}
+	w.fire = nil
+	w.say("Fire: the fire at (%d, %d) is out.", f.X, f.Y)
+}
+
+// AdminFire starts a fire on building i — the admin's button (GOAL "How a
+// person uses it": the button works also when disasters is 0). With i < 0 the
+// world's own dice pick among the buildings that can catch fire. The god
+// action records the picked index, so a replay strikes the same building.
+func (w *World) AdminFire(i int) error {
+	if i < 0 {
+		var ok []int
+		for j := range w.buildings {
+			if w.fireReason(j) == "" {
+				ok = append(ok, j)
+			}
+		}
+		if len(ok) == 0 {
+			return errors.New("there is no building that can catch fire")
+		}
+		i = ok[w.dice(len(ok), "fire", w.tick)]
+	}
+	if why := w.fireReason(i); why != "" {
+		return errors.New(why)
+	}
+	w.startFire(i, "an admin")
+	w.RecordGod("fire", SaveGod{ID: i})
+	return nil
+}
+
+// dice is the world's own chance (PLAN goal-9 "Chance"): fnv-1a over the
+// seed, what and the numbers k, the splitmix64 finaliser, then mod n. Never
+// math/rand and never a walk over a map, so every world draws the same.
+func (w *World) dice(n int, what string, k ...int) int {
+	if n <= 0 {
+		return 0
+	}
+	h := fnv.New64a()
+	putInt(h, w.seed)
+	putStr(h, what)
+	for _, x := range k {
+		putInt(h, int64(x))
+	}
+	s := h.Sum64()
+	s = (s ^ (s >> 30)) * 0xbf58476d1ce4e5b9
+	s = (s ^ (s >> 27)) * 0x94d049bb133111eb
+	s ^= s >> 31
+	return int(s % uint64(n))
+}
+
+// hashFire adds what the fire knows to the state hash (GOAL
+// "Conventions"). It runs only once a fire has ever started, so a world where
+// nobody ever struck one keeps the hash from before this goal.
+func (w *World) hashFire(h *quickHash) {
+	if f := w.fire; f != nil {
+		putInt(h, 1)
+		putInt(h, int64(f.Start))
+		putInt(h, int64(f.Level))
+		putInt(h, int64(f.Homes))
+		putStr(h, strings.Join(f.Lost, ","))
+		putInt(h, int64(f.Fought))
+		putStr(h, f.Cause)
+		putStr(h, f.Kind)
+		putInt(h, int64(f.X))
+		putInt(h, int64(f.Y))
+		putByte(h, b2(f.Deadly))
+		putStr(h, f.Trapped)
+		putStr(h, strings.Join(f.Died, ","))
+		putInt(h, int64(f.Goods))
+	} else {
+		putInt(h, 0)
+	}
+	putInt(h, int64(len(w.fires)))
+	for _, r := range w.fires {
+		putInt(h, int64(r.Start))
+		putInt(h, int64(r.End))
+		putStr(h, r.Building)
+		putInt(h, int64(r.X))
+		putInt(h, int64(r.Y))
+		putStr(h, r.Cause)
+		putStr(h, strings.Join(r.Lost, ","))
+		putInt(h, int64(r.Goods))
+		putStr(h, strings.Join(r.Died, ","))
+		putInt(h, int64(r.Fought))
+	}
+	for i := range w.buildings {
+		putInt(h, int64(w.buildings[i].Burn))
+		putInt(h, int64(w.buildings[i].Wet))
+		putInt(h, int64(w.buildings[i].Ruined))
+	}
+}

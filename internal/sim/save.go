@@ -193,13 +193,16 @@ type SaveBuilding struct {
 	WoodNeed  int    `json:"woodNeed,omitempty"`
 	StoneNeed int    `json:"stoneNeed,omitempty"`
 	Work      int    `json:"work,omitempty"`
-	Dug       int    `json:"dug,omitempty"`   // town.go: quarry ticks banked at a finished pit
-	Hens      int    `json:"hens,omitempty"`  // henhouse.go: the hens that live there (goal-8 M4)
-	Eggs      int    `json:"eggs,omitempty"`  // henhouse.go: the eggs lying ready (goal-8 M4)
-	Why       string `json:"why,omitempty"`   // layout: why it stands there
-	Level     int    `json:"level,omitempty"` // evolve: the stage it was built up to
-	Task      string `json:"task,omitempty"`  // evolve: what is being done to it
-	Moved     int    `json:"moved,omitempty"` // evolve: the tick it came to stand here by a move
+	Dug       int    `json:"dug,omitempty"`    // town.go: quarry ticks banked at a finished pit
+	Hens      int    `json:"hens,omitempty"`   // henhouse.go: the hens that live there (goal-8 M4)
+	Eggs      int    `json:"eggs,omitempty"`   // henhouse.go: the eggs lying ready (goal-8 M4)
+	Burn      int    `json:"burn,omitempty"`   // fire.go: ticks alight (goal-9)
+	Wet       int    `json:"wet,omitempty"`    // fire.go: buckets of water the fire still needs (goal-9)
+	Ruined    int    `json:"ruined,omitempty"` // fire.go: the tick it burned down (goal-9)
+	Why       string `json:"why,omitempty"`    // layout: why it stands there
+	Level     int    `json:"level,omitempty"`  // evolve: the stage it was built up to
+	Task      string `json:"task,omitempty"`   // evolve: what is being done to it
+	Moved     int    `json:"moved,omitempty"`  // evolve: the tick it came to stand here by a move
 }
 
 // SaveDoc is the whole save file's shape. RNG records the seed the world's
@@ -231,6 +234,8 @@ type SaveDoc struct {
 	Stage         int            `json:"stage,omitempty"`         // evolve: the village's stage, 0 = the first
 	Move          *Move          `json:"move,omitempty"`          // evolve: the move under way
 	Upgraded      int            `json:"upgraded,omitempty"`      // evolve: the day of the last upgrade the village began by itself
+	Fire          *Fire          `json:"fire,omitempty"`          // goal-9 M1: the fire burning now, nil without one
+	Fires         []FireRecord   `json:"fires,omitempty"`         // goal-9 M1: the fires that are over, in order
 	Calendar      *calendar      `json:"calendar,omitempty"`      // years: where in the year the village is
 	Seasons       []SeasonStat   `json:"seasons,omitempty"`       // years: what happened in each season
 	Tiles         []int          `json:"tiles"`
@@ -272,7 +277,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -299,9 +304,18 @@ func (w *World) Snapshot() SaveDoc {
 		Tiles:         append([]int(nil), w.tiles...),
 	}
 	for _, b := range w.buildings {
-		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
+		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Burn: b.Burn, Wet: b.Wet, Ruined: b.Ruined, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
 	}
 	doc.Stage, doc.Upgraded = w.stage, w.upgraded
+	if w.fire != nil { // goal-9 M1: the fire and its records ride the save, slices copied
+		f := *w.fire
+		f.Lost, f.Died = slices.Clone(f.Lost), slices.Clone(f.Died)
+		doc.Fire = &f
+	}
+	for _, r := range w.fires {
+		r.Lost, r.Died = slices.Clone(r.Lost), slices.Clone(r.Died)
+		doc.Fires = append(doc.Fires, r)
+	}
 	if w.move != nil {
 		m := *w.move
 		doc.Move = &m
@@ -512,9 +526,18 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		wear:          copyIntMap(doc.Wear),
 	}
 	for _, b := range doc.Buildings {
-		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
+		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Burn: b.Burn, Wet: b.Wet, Ruined: b.Ruined, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
 	}
 	w.stage, w.upgraded = doc.Stage, doc.Upgraded
+	if doc.Fire != nil { // goal-9 M1: a pre-fire document reads no fire
+		f := *doc.Fire
+		f.Lost, f.Died = slices.Clone(f.Lost), slices.Clone(f.Died)
+		w.fire = &f
+	}
+	for _, r := range doc.Fires {
+		r.Lost, r.Died = slices.Clone(r.Lost), slices.Clone(r.Died)
+		w.fires = append(w.fires, r)
+	}
 	if doc.Calendar != nil {
 		w.calendar, w.seasons = *doc.Calendar, slices.Clone(doc.Seasons)
 	}

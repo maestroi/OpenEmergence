@@ -184,6 +184,8 @@ func applyGodAction(w *World, g SaveGod) {
 		w.AdminUpgrade(g.ID)
 	case "demolish":
 		w.AdminDemolish(g.ID)
+	case "fire": // goal-9 M1: the picked index, so the replay strikes the same building
+		w.AdminFire(g.ID)
 	case "set_rule":
 		w.Rules().Set(g.Rule, g.Value)
 	case "reset_rules":

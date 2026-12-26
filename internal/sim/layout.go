@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // The rule `layout`: it matters where a building stands. Buildings block
@@ -77,6 +78,9 @@ func (w *World) Paths() (out []int) {
 // Reason says in one line why building i stands where it does.
 func (w *World) Reason(i int) string {
 	switch {
+	case !w.buildings[i].Done && w.buildings[i].Task == "ruin": // goal-9 M1
+		return fmt.Sprintf("A %s stood here, it burned down on day %d.",
+			strings.ReplaceAll(w.buildings[i].Kind, "_", " "), w.buildings[i].Ruined/DayTicks)
 	case w.move != nil && w.move.Old == i && w.buildings[i].Task == "":
 		return "Moves to a better spot when the new one stands."
 	case w.buildings[i].Task == "upgrade":
@@ -466,7 +470,7 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters"}
 
 // isOff reports the entry in the god log of a world that began without a rule.
 func isOff(g SaveGod) bool {

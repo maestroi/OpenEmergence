@@ -510,6 +510,11 @@ type World struct {
 	upgraded int
 	news     []Event
 
+	// fire.go (goal-9): the fire burning now, nil without one, and the
+	// finished fires of this village's history.
+	fire  *Fire
+	fires []FireRecord
+
 	calendar calendar     // years.go
 	seasons  []SeasonStat // years.go: what happened in each season so far
 
@@ -936,7 +941,7 @@ func (w *World) daySnapshot(day int) DayStat {
 	for _, b := range w.buildings {
 		if b.Done {
 			buildings[b.Kind]++
-		} else {
+		} else if b.Task != "ruin" { // goal-9 M1: a ruin is no open site
 			buildings["open_sites"]++
 		}
 	}
@@ -1094,6 +1099,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.peopleOn() {
 		w.hashPeople(h)
+	}
+	if w.fire != nil || len(w.fires) > 0 {
+		w.hashFire(h) // goal-9 M1: the fire rides the hash only once one has started
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))
