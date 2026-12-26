@@ -85,6 +85,7 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 	}
 	p := NewWorldSized(doc.Seed, doc.VillagerCount, doc.ResourceScale, doc.mapSize())
 	p.docModelRun = doc.ModelRun // T4: the model-first loop's rec leg
+	p.oldAges = true             // until the log says "ages" (giveAges)
 	// T3b: a pre-change document (no RulesFormat 1) was saved under the
 	// pre-change defaults; the replayed world starts under them too, so it
 	// goes on under the rules the save was made with (M9: "loads and replays
@@ -188,6 +189,8 @@ func applyGodAction(w *World, g SaveGod) {
 		w.Rules().Set(g.Rule, g.Value)
 	case "reset_rules":
 		w.Rules().Reset()
+	case "ages":
+		w.oldAges = false
 	}
 }
 
