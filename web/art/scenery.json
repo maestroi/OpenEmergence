@@ -221,68 +221,74 @@
     32,
     32
   ],
-  "winter_farm_plot": [
+  "_farm_plot": [
     160,
     128,
     64,
     32
   ],
-  "autumn_farm_plot": [
+  "winter_farm_plot": [
     0,
     160,
     64,
     32
   ],
-  "winter_fence": [
+  "autumn_farm_plot": [
     64,
+    160,
+    64,
+    32
+  ],
+  "winter_fence": [
+    128,
     160,
     16,
     16
   ],
   "winter_tree0": [
-    80,
-    160,
-    32,
-    40
-  ],
-  "autumn_tree0": [
-    112,
-    160,
-    32,
-    40
-  ],
-  "winter_tree1": [
     144,
     160,
     32,
     40
   ],
-  "autumn_tree1": [
+  "autumn_tree0": [
     176,
     160,
     32,
     40
   ],
-  "winter_tree2": [
+  "winter_tree1": [
     208,
     160,
     32,
     40
   ],
-  "autumn_tree2": [
+  "autumn_tree1": [
     0,
     200,
     32,
     40
   ],
-  "winter_tree3": [
+  "winter_tree2": [
     32,
     200,
     32,
     40
   ],
-  "autumn_tree3": [
+  "autumn_tree2": [
     64,
+    200,
+    32,
+    40
+  ],
+  "winter_tree3": [
+    96,
+    200,
+    32,
+    40
+  ],
+  "autumn_tree3": [
+    128,
     200,
     32,
     40

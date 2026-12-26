@@ -84,6 +84,33 @@ def cottages(kind, base, season, ridges):
         frames[f'{season}_{kind}{i}'] = image
 
 
+def farm(plot):
+    pen = ImageDraw.Draw(plot)
+    for x in range(3, 60, 6):
+        pen.rectangle((x, 9, x+5, 28), '#79423c')
+        for y in range(9, 29):
+            left = x + (28-y)//10
+            pen.line((left, y, left+3, y), '#ad6444')
+            if (x+y) % 7:
+                pen.point((left, y), '#d88a51')
+            if (x*5+y) % 9 == 0:
+                pen.point((left+2, y), '#b6693f')
+    # Straw hat, button eyes, patched shirt and a single stake.
+    colours = dict(o='392b40', h='dc9150', s='ffda71', w='b6693f',
+                   r='c55439', t='317368', b='244850')
+    for y, row in enumerate([
+        '.....ooooo.....', '....oshhhho....', '....orrrrro....',
+        '..oossssssssoo..', '....ossssho....',
+        '....ososoho....', '....ohhhwwo....',
+        '.oooorrrrroooo.', 'oshtttttttttwso', '.oobbtthttbboo.',
+        '....ottttbo....', '....otbbtbo....', '.....oohoo.....',
+        '......owo......', '......owo......', '.....ooooo.....'
+    ]):
+        for x, c in enumerate(row):
+            if c != '.':
+                pen.point((x+25, y+1), '#'+colours[c])
+
+
 def seasons():
     atlas = json.loads((ART/'atlas.json').read_text())
     tiles = [(9, 22, 2), (7, 24, 5), (5, 13, 8), (18, 26, 8),
@@ -100,6 +127,9 @@ def seasons():
     for kind, ridges in roofs.items():
         f = atlas[kind]
         base = cut(f['sheet'], f['x'], f['y'], f['w'], f['h'])
+        if kind == 'farm_plot':
+            farm(base)
+            frames['_farm_plot'] = base
         house = kind in ('house', 'stone_house')
         if house:
             cottages(kind, base, '', ridges)
