@@ -235,6 +235,7 @@ type SaveDoc struct {
 	Calendar      *calendar      `json:"calendar,omitempty"`      // years: where in the year the village is
 	Seasons       []SeasonStat   `json:"seasons,omitempty"`       // years: what happened in each season
 	Yard          *Graveyard     `json:"yard,omitempty"`          // tidy: the graveyard
+	Lives         *Lives         `json:"lives,omitempty"`         // what happened to everybody (lives.go)
 	Tiles         []int          `json:"tiles"`
 	Deaths        []Death        `json:"deaths,omitempty"` // everybody who died so far
 	Bushes        []SaveBush     `json:"bushes"`
@@ -318,6 +319,7 @@ func (w *World) Snapshot() SaveDoc {
 	}
 	doc.Wear = copyIntMap(w.wear)
 	doc.Deaths = w.Deaths()
+	doc.Lives = w.lives.copy()
 	// goal-4 M1b: the resource overlays and the work in flight ride the save
 	// (GOAL "Conventions": everything new rides the save document).
 	doc.Rocks = copyIntMap(w.rockAt)
@@ -674,6 +676,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	w.classCounts = map[string]int{}
 	w.askCounts = map[string]int{}
 	w.initAskState() // M1b-2: the spacing clock and met-today pairs start fresh on a load
+	w.loadLives(doc.Lives)
 	return w, nil
 }
 
