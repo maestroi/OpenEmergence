@@ -196,6 +196,14 @@ func runTo(out io.Writer, args []string) int {
 				d := rows[len(rows)-2]
 				fmt.Fprintf(out, "day %d: %s. %d people, food for %d.%d days, born %d, died %d\n",
 					d.Day+1, d.Season, d.Population, d.FoodDays/10, d.FoodDays%10, d.Births, len(d.Deaths))
+				// goal-8 M6 (GOAL "How a person uses it"): one line a day
+				// with the stage and the nature counts — the `tools: N`
+				// line stays for the older checks. With years 0 the report
+				// tells of no days at all (TestYearsOffReport), so this
+				// line rides the calendar like the one above.
+				r := rows[len(rows)-2]
+				fmt.Fprintf(out, "day %d: stage %s, pits %d, workshops %d, henhouses %d, hens %d, trees %d, tools %d\n",
+					r.Day+1, r.Stage, r.Buildings["quarry_pit"], r.Buildings["workshop"], r.Henhouses, r.Hens, r.Trees, w.VillageStock().Tools)
 			}
 			fmt.Fprintf(out, "tools: %d\n", w.VillageStock().Tools) // goal-7 M3, PLAN M3
 		}

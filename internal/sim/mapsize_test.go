@@ -13,14 +13,14 @@ import (
 	"openemergence/internal/sim"
 )
 
-// sized is a new world of that size with the stub brain, before the rules town
-// and people ( the proof hashes are the ones from before it).
+// sized is a new world of that size with the stub brain, before the rules town,
+// nature and people (the proof hashes are the ones from before them).
 func sized(seed int64, size, layout int) *sim.World {
 	w := sim.NewWorldSized(seed, 20, 1, size)
 	if err := w.SetRule("layout", layout); err != nil {
 		panic(err)
 	}
-	for _, later := range []string{"town", "people"} {
+	for _, later := range []string{"town", "nature", "people"} {
 		if err := w.SetRule(later, 0); err != nil {
 			panic(err)
 		}

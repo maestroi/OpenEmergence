@@ -22,7 +22,8 @@ command -v jq >/dev/null 2>&1 || die "jq missing"
 BIN=/tmp/opencode/oe-g7town
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 W=/tmp/opencode
-printf '{"town": {"value": 0}}\n' > "$W/g7town-town0.json"
+printf '{"rules": [{"name": "town", "value": 0}, {"name": "nature", "value": 0}]}\n' > "$W/g7town-town0.json"
+printf '{"rules": [{"name": "nature", "value": 0}]}\n' > "$W/g7town-nature0.json"
 
 # play TAG SEED TICKS [RULESFILE] — one run with its metrics file.
 play() {
@@ -78,8 +79,8 @@ starve6() {
 if [ $# -ge 2 ]; then
 	# CI shape: play only the given seeds (outcome 1 on them; the ordering
 	# and starvation legs ride along per seed).
-	play a$1 "$1" 17280 & play b$1 "$1" 28800 & play c$1 "$1" 17280 "$W/g7town-town0.json" &
-	play a$2 "$2" 17280 & play b$2 "$2" 28800 & play c$2 "$2" 17280 "$W/g7town-town0.json" &
+	play a$1 "$1" 17280 "$W/g7town-nature0.json" & play b$1 "$1" 28800 "$W/g7town-nature0.json" & play c$1 "$1" 17280 "$W/g7town-town0.json" &
+	play a$2 "$2" 17280 "$W/g7town-nature0.json" & play b$2 "$2" 28800 "$W/g7town-nature0.json" & play c$2 "$2" 17280 "$W/g7town-town0.json" &
 	wait
 	for S in "$1" "$2"; do
 		M="$W/g7town-a$S.json"; need "$M"
@@ -95,9 +96,9 @@ if [ $# -ge 2 ]; then
 fi
 
 # full shape: the GOAL's seed sets, all side by side.
-for S in 512 612 621 650; do play a$S "$S" 17280 & done
+for S in 512 612 621 650; do play a$S "$S" 17280 "$W/g7town-nature0.json" & done
 for S in 1 2 3 4 5; do
-	play b$S "$S" 28800 &
+	play b$S "$S" 28800 "$W/g7town-nature0.json" &
 	play c$S "$S" 17280 "$W/g7town-town0.json" &
 done
 wait

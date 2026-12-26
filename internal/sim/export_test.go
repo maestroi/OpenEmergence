@@ -8,6 +8,97 @@ import (
 // MapSize is the map most tests play on.
 const MapSize = DefaultMapSize
 
+// What nature_saves_test.go (outside the package, because the stub brain
+// imports it) needs from the inside: the nature state a save must carry.
+
+// ProbeSaplings counts the saplings set.
+func (w *World) ProbeSaplings() int { return len(w.saplings) }
+
+// ProbePlanting reports planting work in flight on a stump without a sapling.
+func (w *World) ProbePlanting() bool {
+	for i := range w.treeWork {
+		if w.isStump(i) && !w.saplings[i] && w.treeWork[i] > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// ProbeRoots counts the field tiles holding roots.
+func (w *World) ProbeRoots() int {
+	n := 0
+	for i := range w.field {
+		if w.field[i].Roots {
+			n++
+		}
+	}
+	return n
+}
+
+// ProbeEggs sums the eggs lying in the finished henhouses.
+func (w *World) ProbeEggs() int {
+	n := 0
+	for i := range w.buildings {
+		if w.buildings[i].Kind == "henhouse" && w.buildings[i].Done {
+			n += w.buildings[i].Eggs
+		}
+	}
+	return n
+}
+
+// ProbeThin reports the forest below plant_below% standing.
+func (w *World) ProbeThin() bool { return w.forestThin() }
+
+// ProbeWinter reports the winter of the years rule.
+func (w *World) ProbeWinter() bool { return w.winter() }
+
+// ProbeChopTree puts the first living villager below tile i and chops until a
+// stump stands at i (its hands are emptied first); neighbouring trees may be
+// chopped first, so it chops on until i itself falls.
+func (w *World) ProbeChopTree(i int) bool {
+	vi := -1
+	for k := range w.villagers {
+		if !w.villagers[k].Dead {
+			vi = k
+			break
+		}
+	}
+	if vi < 0 {
+		return false
+	}
+	x, y := i%w.size, i/w.size
+	w.villagers[vi].X, w.villagers[vi].Y = x, y+1
+	w.villagers[vi].CarryWood = 0
+	w.villagers[vi].Carry = 0
+	w.villagers[vi].CarryFish = 0
+	w.villagers[vi].CarryStone = 0
+	for k := 0; k < 20*w.Rule("chop_work"); k++ {
+		if w.isStump(i) {
+			return true
+		}
+		w.villagers[vi].CarryWood = 0 // the wood of felled neighbours must not fill the hands
+		if !w.execute(vi, Decision{Action: "chop"}) {
+			return false
+		}
+	}
+	return w.isStump(i)
+}
+
+// ProbeStump reports whether tile i is a stump.
+func (w *World) ProbeStump(i int) bool { return w.isStump(i) }
+
+// ProbeStumpDue returns the tick the stump at i is due and whether it is one.
+func (w *World) ProbeStumpDue(i int) (int, bool) {
+	t, ok := w.stumpAt[i]
+	return t, ok
+}
+
+// ProbeTreeNear reports a standing tree within 2 squares of tile i.
+func (w *World) ProbeTreeNear(i int) bool { return w.treeNear(i) }
+
+// ProbeStands reports whether tile i is a standing tree.
+func (w *World) ProbeStands(i int) bool { return w.tiles[i] == Tree && !w.isStump(i) }
+
 // What the proof (layout_proof_test.go, outside the package because the stub
 // brain imports it) needs from the inside.
 

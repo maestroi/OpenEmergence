@@ -46,6 +46,7 @@ type Building struct {
 	WoodNeed, StoneNeed int // materials a site still needs (0 on a finished building)
 	Work                int // work ticks banked on a site (GOAL: build adds 1 a tick)
 	Dug                 int // town.go: quarry ticks banked at a finished pit; every pit_work gives 1 stone
+	Hens, Eggs          int // henhouse.go: the hens that live there and the eggs lying ready (goal-8 M4)
 
 	Why string // layout.go: why it stands there, in one short line
 
@@ -75,6 +76,7 @@ var buildingSpecs = map[string]buildingSpec{
 	"farm_plot":   {4, 0, 6, 4, 2},
 	"quarry_pit":  {12, 0, 16, 2, 2},  // goal-7: costs only wood (GOAL "Quarry pit")
 	"workshop":    {20, 10, 30, 2, 2}, // goal-7: the town's workshop (GOAL "Workshop")
+	"henhouse":    {14, 2, 18, 2, 2},  // goal-8: the hens live here (GOAL "Henhouse")
 }
 
 // stage is a step in the life of a village (evolve.go): what it takes to get
@@ -113,6 +115,7 @@ var stages = []stage{
 	},
 	{
 		name: "stone village", people: 50, food: 30, wood: 60, stone: 40,
+		builds: []wish{{kind: "henhouse", want: 2}}, // goal-8 M4: the hens belong to the village
 		upgrades: map[string]upgrade{
 			"house":      {name: "stone house", wood: 6, stone: 5, work: 24, beds: 5, sleep: 2, couples: 2},
 			"storehouse": {name: "big storehouse", wood: 12, stone: 6, work: 30, hold: 50},

@@ -345,6 +345,7 @@ type FieldTile struct {
 	X, Y    int
 	Planted bool
 	Growth  int
+	Roots   bool // goal-8 M3: the crop is roots (winter), not grain; bare is false
 }
 
 // Ripe reports whether the tile holds a ripe crop.
@@ -402,6 +403,11 @@ type DayStat struct {
 	Jobs map[string]int
 	// Walked counts the squares everybody walked that day; Layout is the rule.
 	Walked, Layout int
+	// goal-8 M6 (PLAN M6): the metrics have, per day, the standing trees
+	// (tile Tree, not a stump), the saplings planted, the roots harvested,
+	// the finished henhouses, the hens living in them and the eggs the
+	// foragers gathered that day.
+	Trees, Saplings, Roots, Henhouses, Hens, Eggs int
 	// years: the season, the food in store in tenths of a day, and how many
 	// were children, too old for children, and couples
 	Season                           Season
@@ -476,6 +482,7 @@ type World struct {
 	rockRng  *rand.Rand // the outcrops' own stream (the landscape rng never moves)
 	wdist    []int      // lazy BFS distance to the nearest water per tile (shore placement; never saved)
 	stumpAt  map[int]int
+	saplings map[int]bool // goal-8 M2: the tiles that are a sapling (a stump due in sapling_days)
 	treeWork map[int]int
 	rockWork map[int]int
 
@@ -486,7 +493,15 @@ type World struct {
 	// dayStoneIn is the stone brought into the store today (goal-7 M6: the
 	// metrics row carries it; endTick resets it with the day's counters).
 	dayStoneIn int
-	anySpot    func(n int) int
+	// goal-8 M6: the saplings planted, the roots harvested and the eggs
+	// gathered today — the metrics row carries them (endTick resets them
+	// with the day's other counters).
+	daySaplings, dayRoots, dayEggs int
+	// goal-8 M7: the hens slaughtered in a hungry time so far — the feed tells
+	// of the first one, and "first" is read from the world (the counter rides
+	// the save, so it is not told again after loading).
+	henSlain int
+	anySpot  func(n int) int
 
 	// evolve.go: the stage, the move under way, the day of the last upgrade the
 	// village began by itself and the news of this tick.
@@ -599,7 +614,7 @@ func NewWorldSized(seed int64, villagers int, resourceScale float64, size int) *
 		bushCap = 1
 	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, size: size, tiles: make([]int, size*size), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
+	w := &World{seed: seed, rng: rng, size: size, tiles: make([]int, size*size), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, saplings: map[int]bool{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
@@ -949,7 +964,21 @@ func (w *World) daySnapshot(day int) DayStat {
 		}
 		jobs[j]++
 	}
-	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn}
+	// goal-8 M6: the standing trees (tile Tree, not a stump — a stump and a
+	// sapling both sit in stumpAt), the henhouses and the hens in them.
+	trees, henhouses, hens := 0, 0, 0
+	for i, t := range w.tiles {
+		if t == Tree && !w.isStump(i) {
+			trees++
+		}
+	}
+	for _, b := range w.buildings {
+		if b.Kind == "henhouse" && b.Done {
+			henhouses++
+			hens += b.Hens
+		}
+	}
+	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs}
 	w.yearsRow(&row)
 	return row
 }
@@ -1059,6 +1088,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.townOn() {
 		w.hashTown(h) // goal-7 M5: the tools and the Dug ride the hash only with the rule on
+	}
+	if w.natureOn() {
+		w.hashNature(h) // goal-8 M2: the saplings ride the state hash only with the rule on
 	}
 	if w.peopleOn() {
 		w.hashPeople(h)

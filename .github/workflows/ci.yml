@@ -47,6 +47,14 @@ jobs:
       # from those files (checks/G7town.sh, goal-7 M6; run locally green).
       - name: Village becomes a town (outcome 1, seeds 512 650)
         run: sh checks/G7town.sh 512 650
+      # GOAL "Done means" (goal 8): outcomes 1 and 5 on seeds 1 and 512 —
+      # the forest lasts (40%+ of the trees standing on day 200, saplings
+      # planted) and nobody starves for it with `nature` 1 than with 0. The
+      # script plays both seeds side by side with --metrics and reads the
+      # outcomes from those files (checks/G8nature.sh, goal-8 M6; run locally
+      # green in ~5s).
+      - name: Living nature (goal-8 outcomes 1, 5, seeds 1 512)
+        run: sh checks/G8nature.sh 1 512
       # GOAL "Done means": the terrain check for seeds 1-20. The -v + PASS
       # guard fails on an empty test set (a bare `go test -run` exits 0 on
       # "no tests to run" — the recorded false green).

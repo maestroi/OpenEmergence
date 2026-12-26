@@ -2,7 +2,7 @@
 
 What you need: Go 1.22+ to build from source (or the
 `openemergence-linux-x86_64` asset from this repository's Releases page — the
-`v0.9.0` release appears once a human pushes the tag) and a browser (desktop
+`v0.10.0` release appears once a human pushes the tag) and a browser (desktop
 or phone). Run every command below from a fresh clone of this repository
 (`git clone <repo> && cd <repo>`). No model server is needed — every step
 below runs on the built-in stub.
@@ -23,11 +23,12 @@ line is step 6).
 
 1. Build and version (the README's install): `go build -o openemergence
    ./cmd/openemergence` prints nothing; `./openemergence --version` prints
-   `0.9.0` (fresh-clone proof).
+   `0.10.0` (fresh-clone proof).
 
 2. The rules file every command shares (GOAL "How a person uses it"):
-   `./openemergence rules > rules.json` writes the 24 game numbers with
-   name/unit/default/min/max (fresh-clone proof: 24 rules). An out-of-range
+   `./openemergence rules > rules.json` writes the 55 game numbers with
+   name/unit/default/min/max (re-counted 2026-12-26: `openemergence rules`
+   prints 55). An out-of-range
    value is refused naming the rule and its bound, exit 2: set `carry_cap`
    to 999 in the file and run `./openemergence run --seed 1 --ticks 5
    --rules rules.json` → `rule carry_cap: value 999 outside 1..50` (the

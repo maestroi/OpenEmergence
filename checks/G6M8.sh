@@ -17,8 +17,10 @@ die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
 BIN=/tmp/opencode/oe-g6m8
 W=/tmp/opencode
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
+printf '{"rules": [{"name": "nature", "value": 0}]}\n' > "$W/oe-g6m8-nature0.json"
 
 "$BIN" run --seed 1 --ticks 4320 --resource-scale 0.5 \
+	--rules "$W/oe-g6m8-nature0.json" \
 	--metrics "$W/oe-g6m8.json" > "$W/oe-g6m8-run.log" 2>&1 \
 	|| die "the scarce run failed (rc $?)"
 

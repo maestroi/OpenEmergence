@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// TestM8bManifestIs090 pins the M8b bump: the VERSION manifest says 0.9.0,
+// TestM8bManifestIs090 pins the M8b bump: the VERSION manifest says 0.10.0,
 // the built binary's `--version` prints it, and the recorded pins
-// (m7_version_test.go literal and the five check scripts) carry 0.9.0 too,
+// (m7_version_test.go literal and the five check scripts) carry 0.10.0 too,
 // so a stale pin cannot pass while the manifest moves on.
 func TestM8bManifestIs090(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -18,8 +18,8 @@ func TestM8bManifestIs090(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read VERSION: %v", err)
 	}
-	if got := strings.TrimSpace(string(manifest)); got != "0.9.0" {
-		t.Errorf("VERSION manifest says %q, want 0.9.0", got)
+	if got := strings.TrimSpace(string(manifest)); got != "0.10.0" {
+		t.Errorf("VERSION manifest says %q, want 0.10.0", got)
 	}
 
 	pins := []string{
@@ -34,8 +34,8 @@ func TestM8bManifestIs090(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read pin %s: %v", p, err)
 		}
-		if !strings.Contains(string(b), "0.9.0") {
-			t.Errorf("pin %s was not re-recorded to 0.9.0", p)
+		if !strings.Contains(string(b), "0.10.0") {
+			t.Errorf("pin %s was not re-recorded to 0.10.0", p)
 		}
 	}
 

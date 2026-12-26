@@ -33,7 +33,7 @@ const TURN = {
 };
 Object.defineProperty(art, 'dress', {value(season) {
   if (!TURN[season] || art.meadow[season]) return;
-  for (const name of ['meadow','grove','edges','details','shrubs','crops']) {
+  for (const name of ['meadow','grove','edges','details','shrubs','crops','roots']) {
     const sheet = art[name], {source} = sheet.frames[0];
     const canvas = document.createElement('canvas');
     canvas.width = source.width;

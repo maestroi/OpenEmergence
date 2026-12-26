@@ -108,11 +108,21 @@ type SaveField struct {
 	Y       int  `json:"y"`
 	Planted bool `json:"planted"`
 	Growth  int  `json:"growth"`
+	Roots   bool `json:"roots,omitempty"` // goal-8 M3: the crop is roots
 }
 
 // copyIntMap copies a tile-keyed resource map for the save document.
 func copyIntMap(m map[int]int) map[int]int {
 	out := map[int]int{}
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+// copyTileSet copies a tile set for the save document (goal-8 M2).
+func copyTileSet(m map[int]bool) map[int]bool {
+	out := map[int]bool{}
 	for k, v := range m {
 		out[k] = v
 	}
@@ -184,6 +194,8 @@ type SaveBuilding struct {
 	StoneNeed int    `json:"stoneNeed,omitempty"`
 	Work      int    `json:"work,omitempty"`
 	Dug       int    `json:"dug,omitempty"`   // town.go: quarry ticks banked at a finished pit
+	Hens      int    `json:"hens,omitempty"`  // henhouse.go: the hens that live there (goal-8 M4)
+	Eggs      int    `json:"eggs,omitempty"`  // henhouse.go: the eggs lying ready (goal-8 M4)
 	Why       string `json:"why,omitempty"`   // layout: why it stands there
 	Level     int    `json:"level,omitempty"` // evolve: the stage it was built up to
 	Task      string `json:"task,omitempty"`  // evolve: what is being done to it
@@ -210,6 +222,8 @@ type SaveDoc struct {
 	BirthCooldown map[int]int    `json:"birthCooldown,omitempty"` // goal-4 M1d: building index -> tick of its last birth
 	Rocks         map[int]int    `json:"rocks,omitempty"`         // goal-4 M1b: tile -> stone held (10 each, GOAL "Stone")
 	Stumps        map[int]int    `json:"stumps,omitempty"`        // goal-4 M1b: tile -> tick it regrows into a tree
+	Saplings      map[int]bool   `json:"saplings,omitempty"`      // goal-8 M2: the tiles that are a sapling (also in Stumps, due in sapling_days)
+	HenSlain      int            `json:"henSlain,omitempty"`      // goal-8 M7: the hens slaughtered in a hungry time so far (the feed tells of the first)
 	TreeWork      map[int]int    `json:"treeWork,omitempty"`      // goal-4 M1b: chop ticks banked per tree
 	RockWork      map[int]int    `json:"rockWork,omitempty"`      // goal-4 M1b: quarry ticks banked per rock tile
 	Wear          map[int]int    `json:"wear,omitempty"`          // layout: tile -> steps, for the squares that have any
@@ -258,7 +272,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"people", 0}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -285,7 +299,7 @@ func (w *World) Snapshot() SaveDoc {
 		Tiles:         append([]int(nil), w.tiles...),
 	}
 	for _, b := range w.buildings {
-		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
+		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
 	}
 	doc.Stage, doc.Upgraded = w.stage, w.upgraded
 	if w.move != nil {
@@ -302,6 +316,8 @@ func (w *World) Snapshot() SaveDoc {
 	// (GOAL "Conventions": everything new rides the save document).
 	doc.Rocks = copyIntMap(w.rockAt)
 	doc.Stumps = copyIntMap(w.stumpAt)
+	doc.Saplings = copyTileSet(w.saplings) // goal-8 M2: the saplings ride the save
+	doc.HenSlain = w.henSlain              // goal-8 M7: the slaughter counter rides the save
 	doc.TreeWork = copyIntMap(w.treeWork)
 	doc.RockWork = copyIntMap(w.rockWork)
 	if w.resScale > 0 {
@@ -311,7 +327,7 @@ func (w *World) Snapshot() SaveDoc {
 		doc.Bushes = append(doc.Bushes, SaveBush{X: b.X, Y: b.Y, Berries: b.Berries})
 	}
 	for _, f := range w.field {
-		doc.Field = append(doc.Field, SaveField{X: f.X, Y: f.Y, Planted: f.Planted, Growth: f.Growth})
+		doc.Field = append(doc.Field, SaveField{X: f.X, Y: f.Y, Planted: f.Planted, Growth: f.Growth, Roots: f.Roots})
 	}
 	for _, v := range w.villagers {
 		sv := SaveVillager{
@@ -485,6 +501,8 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		// goal-4 M1b: every map NewWorld holds, initialised (a nil map panics
 		// on the first chop/quarry of a resumed world — LESSONS).
 		stumpAt:       copyIntMap(doc.Stumps),
+		saplings:      copyTileSet(doc.Saplings), // goal-8 M2 (a pre-M2 document reads no saplings)
+		henSlain:      doc.HenSlain,              // goal-8 M7 (a pre-M7 document reads no counter)
 		treeWork:      copyIntMap(doc.TreeWork),
 		rockWork:      copyIntMap(doc.RockWork),
 		rockAt:        copyIntMap(doc.Rocks),
@@ -494,7 +512,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		wear:          copyIntMap(doc.Wear),
 	}
 	for _, b := range doc.Buildings {
-		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
+		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
 	}
 	w.stage, w.upgraded = doc.Stage, doc.Upgraded
 	if doc.Calendar != nil {
@@ -523,7 +541,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		w.bushes = append(w.bushes, Bush{X: b.X, Y: b.Y, Berries: b.Berries})
 	}
 	for _, f := range doc.Field {
-		w.field = append(w.field, FieldTile{X: f.X, Y: f.Y, Planted: f.Planted, Growth: f.Growth})
+		w.field = append(w.field, FieldTile{X: f.X, Y: f.Y, Planted: f.Planted, Growth: f.Growth, Roots: f.Roots})
 	}
 	for _, sv := range doc.Villagers {
 		job := sv.Job

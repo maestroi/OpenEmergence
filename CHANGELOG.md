@@ -4,6 +4,39 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.10.0
+
+The village lives from the land and has to look after it: the forest grows
+back and its woodcutters plant, farmers grow a second crop in winter, and a
+stone village keeps hens. The rule `nature` (1 in a new world, 0 switches all
+of it off) carries it; worlds saved before this version load with `nature` 0
+and go on with the same state hash.
+
+- **The forest lasts**: a felled tree leaves a stump that is a tree again
+  after `tree_days` (4) days — but only near standing trees, so a thin forest
+  stops spreading. When fewer than `plant_below` (70)% of the trees stand,
+  woodcutters plant a sapling on a stump they felled beside (`plant_work` 3
+  ticks of work, no materials, full hands fine); a sapling is a tree after
+  `sapling_days` (4) days and cannot be felled.
+- **Winter gives food**: in winter, and on the last autumn days when grain
+  planted now would not ripen, farmers plant roots instead of grain. Roots
+  grow through the winter (one step every second tick, rain or not) and a ripe
+  root tile gives `root_food` (2) food instead of the grain's 3.
+- **Chickens belong to the village**: the stone village builds henhouses
+  (14 wood, 2 stone, 18 work, 2x2), each starting with 2 hens. A day, a
+  henhouse's hens eat `hen_feed` (5) food per 10 hens a day from the store —
+  only when there is at least a day of food in store — then lay
+  `hen_eggs` (1) egg per hen, and every `hen_days` (3) days there is one hen
+  more, up to `hen_max` (8). With less than a day of food in store nobody is
+  fed, nothing is laid, and one hen a day is slaughtered for `hen_meat` (2)
+  food; new hens come when there is plenty again. Foragers fetch the eggs.
+- **It is visible**: `run` prints one line a day with the stage, quarry pits,
+  workshops, henhouses, hens, standing trees and tools, and `--metrics`
+  writes the same numbers; the page draws stump, sapling, tree, grain and
+  roots apart, a tap on a henhouse says how many hens live there and how many
+  eggs lie ready, and the feed tells the first sapling, the first winter
+  roots, the first henhouse and the first hen slaughtered in a hungry time.
+
 ## 0.9.0
 
 A village never runs out of stone for good: it can dig a quarry pit, become a
