@@ -130,9 +130,70 @@ func (w *World) startFire(i int, cause string) {
 		Start: w.tick, Level: w.Rule("disasters"), Homes: w.housesStanding(),
 		Kind: b.Kind, X: b.X, Y: b.Y, Cause: cause,
 	}
+	w.rollDeadly(i)
 	w.lightUp(i)
 	w.dropUpgrades()
 	w.say("Fire: smoke over the %s at (%d, %d), %s set it alight.", b.name(), b.X, b.Y, cause)
+}
+
+// fireDeathsPct is the share of the level's deaths a fire can be deadly
+// with (GOAL "People": a fire can kill, but rarely, and only somebody who
+// fights it or sleeps inside — at level 1 nobody dies).
+var fireDeathsPct = [4]int{0, 0, 25, 50}
+
+// rollDeadly rolls whether the fire can kill (goal-9 M8a): dice(10000,
+// "deadly", tick) below fire_deaths times the level's deaths percent makes
+// it Deadly, and then the dice picks one of the adults asleep inside —
+// asleep, Home the building, within 2 squares of its door — as Trapped. The
+// trapped one does not wake, does not help and is not moved out; it wakes
+// when the building is saved or the fire ends.
+func (w *World) rollDeadly(i int) {
+	f := w.fire
+	if w.dice(10000, "deadly", w.tick) >= w.Rule("fire_deaths")*fireDeathsPct[min(f.Level, 3)] {
+		return
+	}
+	f.Deadly = true
+	b := &w.buildings[i]
+	_, fh, _ := BuildingSpan(b.Kind)
+	dx, dy := b.X, b.Y+fh // the first square at the door
+	var cands []int
+	for j := range w.villagers {
+		v := &w.villagers[j]
+		if v.Dead || v.IsChild || !v.Sleeping || v.Home != i {
+			continue
+		}
+		if max(abs(v.X-dx), abs(v.Y-dy)) <= 2 {
+			cands = append(cands, j)
+		}
+	}
+	if len(cands) > 0 {
+		f.Trapped = w.villagers[cands[w.dice(len(cands), "trapped", w.tick)]].Name
+	}
+}
+
+// isTrapped reports whether villager i is the one the fire trapped.
+func (w *World) isTrapped(i int) bool {
+	return w.fire != nil && w.fire.Trapped == w.villagers[i].Name
+}
+
+// wakeTrapped wakes the villager the fire trapped when their building is
+// saved (goal-9 M8a): j >= 0 wakes them only when their home is that
+// building; j < 0 wakes them whenever their home still stands.
+func (w *World) wakeTrapped(j int) {
+	if w.fire == nil || w.fire.Trapped == "" {
+		return
+	}
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Name != w.fire.Trapped {
+			continue
+		}
+		if j >= 0 && v.Home != j || j < 0 && v.Home < 0 {
+			return
+		}
+		v.Sleeping = false
+		return
+	}
 }
 
 // lightUp puts building i alight and clears the way into it (goal-9 M3:
@@ -148,7 +209,7 @@ func (w *World) lightUp(i int) {
 		if v.Dead {
 			continue
 		}
-		if v.Sleeping && v.Home == i {
+		if v.Sleeping && v.Home == i && !w.isTrapped(j) {
 			v.Sleeping = false
 		}
 		if len(v.path) == 0 {
@@ -170,6 +231,7 @@ func (w *World) ruin(i int) {
 	b := &w.buildings[i]
 	if w.wouldDeadEnd(i) { // goal-9 M7: the fire in it goes out and it stays whole
 		b.Burn, b.Wet = 0, 0
+		w.wakeTrapped(i) // goal-9 M8a: the building is saved, the trapped one wakes
 		return
 	}
 	name := b.name()
@@ -401,6 +463,7 @@ func (w *World) endFireLine(rain string, byWater bool) {
 	for i := range w.buildings {
 		w.buildings[i].Burn, w.buildings[i].Wet = 0, 0
 	}
+	w.wakeTrapped(-1) // goal-9 M8a: the fire is over, whoever is trapped wakes
 	w.fire = nil
 	switch {
 	case rain != "":

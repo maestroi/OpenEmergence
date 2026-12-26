@@ -316,6 +316,9 @@ func TestFireKeepsOut(t *testing.T) {
 				if v.Dead {
 					continue
 				}
+				if w.fire != nil && v.Name == w.fire.Trapped {
+					continue // goal-9 M8a: the trapped one stays inside the flames
+				}
 				if on(v.X, v.Y) {
 					t.Fatalf("tick %d: %s stands in the burning %s at (%d, %d)", w.tick, v.Name, b.Kind, b.X, b.Y)
 				}
@@ -1296,5 +1299,187 @@ func TestFireNoDeadEnd(t *testing.T) {
 		if b.Task == "ruin" {
 			t.Error("the continued world never cleared the ruin it was saved with")
 		}
+	}
+}
+
+// TestFireTrapped — goal-9 M8a (GOAL "People": a fire can kill, but rarely,
+// and only somebody who fights it or sleeps inside). With the first value of
+// `fire_deaths`, fewer than one of five of 400 deadly rolls at level 2 comes
+// true. A deadly fire picks one of the adults asleep inside — asleep, Home
+// the building, within 2 squares of its door — as `Trapped`: it does not
+// wake, does not help and is not moved out, while the other sleepers are
+// woken. Saved while somebody is trapped the world goes on the same, and
+// the trapped one wakes when the water saves the building or the fire goes
+// out.
+func TestFireTrapped(t *testing.T) {
+	// --- the deadly roll is rare: with the first value, fewer than one of
+	// five of 400 deadly rolls at level 2 comes true ---
+	w0 := fireWorld(t, 20, 1)
+	roll := 0
+	for tick := 0; tick < 400; tick++ {
+		if w0.dice(10000, "deadly", tick) < w0.Rule("fire_deaths")*fireDeathsPct[2] {
+			roll++
+		}
+	}
+	if roll*5 >= 400 {
+		t.Errorf("the deadly roll came true %d of 400 times at level 2, want fewer than one of five", roll)
+	}
+
+	// deadlyTick finds the first tick whose deadly roll comes true at
+	// fire_deaths 100, and a world around it.
+	deadlyTick := func(t *testing.T) (int, *World) {
+		t.Helper()
+		w := townHamlet(t, 30, 1)
+		for i := range w.villagers {
+			if w.villagers[i].Job == "" {
+				w.villagers[i].Job = "none"
+			}
+		}
+		w.Rules().Set("disasters", 2)
+		w.Rules().Set("fire_deaths", 100)
+		for tick := 0; tick < 400; tick++ {
+			if w.dice(10000, "deadly", tick) < w.Rule("fire_deaths")*fireDeathsPct[2] {
+				return tick, w
+			}
+		}
+		t.Fatal("no deadly roll in 400 ticks at fire_deaths 100")
+		return 0, nil
+	}
+
+	// setup lights the hamlet's first house at (20, 24) (door row y 26) at
+	// tick `tick`. Around its door: v0 and v4 are adults of the house who
+	// may be trapped, v1 a child of the same house, v2 an adult whose home
+	// is another house, v3 awake in the same house. It returns the index of
+	// the trapped villager.
+	setup := func(t *testing.T, w *World, tick int) int {
+		t.Helper()
+		const house = 1
+		w.tick = tick
+		w.villagers[0].Sleeping, w.villagers[0].Home = true, house
+		w.villagers[0].X, w.villagers[0].Y = 20, 26
+		w.villagers[1].IsChild, w.villagers[1].Sleeping, w.villagers[1].Home = true, true, house
+		w.villagers[1].X, w.villagers[1].Y = 21, 26
+		w.villagers[2].Sleeping, w.villagers[2].Home = true, 2
+		w.villagers[2].X, w.villagers[2].Y = 20, 27
+		w.villagers[3].Home, w.villagers[3].X, w.villagers[3].Y = house, 20, 27
+		w.villagers[4].Sleeping, w.villagers[4].Home = true, house
+		w.villagers[4].X, w.villagers[4].Y = 19, 26
+		// The pick the fire's own dice makes: the adults asleep inside, in
+		// villager order, within 2 squares of the door's first square.
+		var cands []string
+		for i := range w.villagers {
+			v := &w.villagers[i]
+			if v.Dead || v.IsChild || !v.Sleeping || v.Home != house {
+				continue
+			}
+			if max(abs(v.X-20), abs(v.Y-26)) <= 2 {
+				cands = append(cands, v.Name)
+			}
+		}
+		if len(cands) != 2 {
+			t.Fatalf("the setup has %d adults asleep inside, want 2", len(cands))
+		}
+		want := cands[w.dice(len(cands), "trapped", tick)]
+		if err := w.AdminFire(house); err != nil {
+			t.Fatal(err)
+		}
+		if !w.fire.Deadly {
+			t.Fatalf("tick %d: the fire is not deadly, want the deadly roll to come true", tick)
+		}
+		if w.fire.Trapped != want {
+			t.Fatalf("the fire trapped %q, want %q", w.fire.Trapped, want)
+		}
+		ti := -1
+		for i := range w.villagers {
+			if w.villagers[i].Name == want {
+				ti = i
+			}
+		}
+		if w.villagers[ti].Sleeping == false {
+			t.Error("startFire woke the trapped one")
+		}
+		other := 4
+		if ti == 4 {
+			other = 0
+		}
+		if w.villagers[1].Sleeping {
+			t.Error("startFire did not wake the child asleep in the burning house")
+		}
+		if w.villagers[other].Sleeping {
+			t.Error("startFire did not wake the other adult asleep in the burning house")
+		}
+		if !w.villagers[2].Sleeping {
+			t.Error("startFire woke the sleeper whose home is another building")
+		}
+		return ti
+	}
+
+	// --- it does not help and is not moved out, and the world goes on the
+	// same when saved while somebody is trapped ---
+	run := func(t *testing.T, halfway bool) *World {
+		t.Helper()
+		tick, w := deadlyTick(t)
+		ti := setup(t, w, tick)
+		x0, y0 := w.villagers[ti].X, w.villagers[ti].Y
+		for n := 0; n < 6; n++ {
+			w.Tick()
+			if halfway && n == 2 {
+				h1 := w.StateHash()
+				doc := w.Snapshot()
+				w2, err := LoadSave(doc)
+				if err != nil {
+					t.Fatal(err)
+				}
+				w2.SetBrain(always("builder")) // the brain is not part of a save
+				if h2 := w2.StateHash(); h2 != h1 {
+					t.Fatalf("the loaded world differs at once: %x vs %x", h2, h1)
+				}
+				if w2.fire == nil || w2.fire.Trapped != w.fire.Trapped {
+					t.Fatalf("the loaded world lost the trapped one")
+				}
+				w = w2
+			}
+		}
+		if w.villagers[ti].fights {
+			t.Error("the trapped one helps")
+		}
+		if w.villagers[ti].X != x0 || w.villagers[ti].Y != y0 {
+			t.Errorf("the trapped one was moved out to (%d, %d)", w.villagers[ti].X, w.villagers[ti].Y)
+		}
+		if !w.villagers[ti].Sleeping {
+			t.Error("the trapped one woke while the house burns")
+		}
+		return w
+	}
+	a, b := run(t, false), run(t, true)
+	if a.StateHash() != b.StateHash() {
+		t.Errorf("the world saved and loaded halfway went another way: %x vs %x", a.StateHash(), b.StateHash())
+	}
+
+	// --- the trapped one wakes when the water saves the building ---
+	tick, w := deadlyTick(t)
+	ti := setup(t, w, tick)
+	w.buildings[1].Wet = 1 // one bucket left in the burning house
+	w.villagers[10].fights, w.villagers[10].bucket = true, true
+	w.villagers[10].X, w.villagers[10].Y = 19, 24 // a square beside the house
+	w.Tick()
+	if w.villagers[ti].Sleeping {
+		t.Error("the trapped one did not wake when the water saved the house")
+	}
+	if hb := w.buildings[1]; hb.Burn != 0 || !hb.Done {
+		t.Errorf("the house is not saved whole: %+v", hb)
+	}
+
+	// --- the fire out wakes the trapped one too (endFireLine's wake; a
+	// full Tick would let the night's own sleep routine take them back to
+	// bed in the same tick, so the wake is watched at the end itself) ---
+	tick, w = deadlyTick(t)
+	ti = setup(t, w, tick)
+	w.endFire(false)
+	if w.fire != nil {
+		t.Fatal("the fire went on")
+	}
+	if w.villagers[ti].Sleeping {
+		t.Error("the trapped one did not wake when the fire went out")
 	}
 }

@@ -57,6 +57,9 @@ func (w *World) callHelpers() {
 	}
 	for i := range w.villagers {
 		v := &w.villagers[i]
+		if w.isTrapped(i) { // goal-9 M8a: the one trapped inside does not help
+			continue
+		}
 		if v.fights {
 			if !w.fitHelper(i) {
 				v.fights, v.bucket = false, false
@@ -143,7 +146,8 @@ func (w *World) fightStep(i int) bool {
 		v.bucket, v.poured = false, v.poured+1
 		w.fire.Fought++
 		if b.Wet <= 0 {
-			b.Burn = 0 // out by water, and whole (a saved building stays Done)
+			b.Burn = 0        // out by water, and whole (a saved building stays Done)
+			w.wakeTrapped(bi) // goal-9 M8a: the building is saved, the trapped one wakes
 		}
 		v.Action = "carry_water"
 		return true

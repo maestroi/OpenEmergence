@@ -244,6 +244,9 @@ func (w *World) clearTheWay() {
 		if v.Dead {
 			continue
 		}
+		if w.isTrapped(i) { // goal-9 M8a: the one trapped inside is not moved out
+			continue
+		}
 		again := slices.ContainsFunc(v.path, func(s [2]int) bool { return !free(s[0], s[1]) })
 		if !free(v.X, v.Y) {
 			if x, y, ok := w.nearest(v.X, v.Y, free); ok {
