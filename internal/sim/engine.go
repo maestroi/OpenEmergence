@@ -33,9 +33,38 @@ func (w *World) Tick() []Event {
 	}
 	// Goal-4 M1b (GOAL "Wood"): a stump grows back into a tree after 2 game
 	// days (the tile was a tree all along — the stump only blocks chopping).
-	for i, regrow := range w.stumpAt {
-		if regrow <= w.tick {
-			delete(w.stumpAt, i)
+	// Goal-8 M1: with nature on, a due stump becomes a tree only where a
+	// standing tree is within 2 squares; a lonely one is due again a day
+	// later. The due stumps are collected first and every one is decided on
+	// the forest as it was before this tick, then the map changes — so Go's
+	// map order cannot matter. Without the rule the loop is what it was.
+	if w.natureOn() {
+		var due []int
+		grow := make(map[int]bool, len(w.stumpAt))
+		for i, regrow := range w.stumpAt {
+			if regrow <= w.tick {
+				due = append(due, i)
+				grow[i] = w.treeNear(i)
+			}
+		}
+		for _, i := range due {
+			if _, sap := w.saplings[i]; sap {
+				// goal-8 M2: a sapling is a tree in sapling_days, with or
+				// without trees near it.
+				delete(w.stumpAt, i)
+				delete(w.saplings, i)
+			} else if grow[i] {
+				delete(w.stumpAt, i)
+			} else {
+				w.stumpAt[i] = w.tick + DayTicks
+			}
+		}
+	} else {
+		for i, regrow := range w.stumpAt {
+			if regrow <= w.tick {
+				delete(w.stumpAt, i)
+				delete(w.saplings, i) // a sapling turned into a tree before the rule went off
+			}
 		}
 	}
 	// M6: decisions recorded during this tick (mixed into its state hash).
@@ -229,15 +258,24 @@ func (w *World) Tick() []Event {
 		}
 	}
 	// Crops grow one tick per tick, twice as fast while it rains (GOAL.md
-	// L9/L25: ripe in 288 dry ticks, 144 while it rains).
+	// L9/L25: ripe in 288 dry ticks, 144 while it rains). Goal-8 M3: a root
+	// tile grows like grain outside winter; in winter grain rests and roots
+	// grow 1 every second tick, rain or not, counted from w.tick.
 	for f := range w.field {
 		tile := &w.field[f]
-		if !tile.Planted || tile.Ripe() || winter {
+		if !tile.Planted || tile.Ripe() {
 			continue
 		}
-		tile.Growth++
-		if w.IsRaining() {
+		if winter {
+			if !tile.Roots || w.tick%2 != 0 {
+				continue
+			}
 			tile.Growth++
+		} else {
+			tile.Growth++
+			if w.IsRaining() {
+				tile.Growth++
+			}
 		}
 		if tile.Growth > CropRipeTicks {
 			tile.Growth = CropRipeTicks
@@ -578,6 +616,7 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		w.dayActions = make(map[string]int)
 		w.dayWalked = 0
 		w.dayStoneIn = 0
+		w.daySaplings, w.dayRoots, w.dayEggs = 0, 0, 0 // goal-8 M6: the nature counters start fresh
 		if w.layoutOn() {
 			w.fadePaths()
 		}
@@ -600,6 +639,7 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		} else {
 			events = append(events, w.dayTurnVillage()...) // goal-4 M1d: children grow, qualifying houses birth
 		}
+		w.henDay() // goal-8 M4: the henhouses eat, lay and multiply at the day's turn
 	}
 	// M6: the per-tick state hash goes into the save, so a replay can report
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
@@ -1113,6 +1153,8 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		w.field[fi].Planted = true
 		w.field[fi].Growth = 0
+		w.field[fi].Roots = w.rootsNow() // goal-8 M3: roots late in autumn and in winter
+		w.rootsPlanted(fi)               // goal-8 M7: the feed tells of the first winter roots
 		v.Action = "plant"
 		v.Sleeping = false
 		return true
@@ -1124,18 +1166,25 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		w.takeToolIfBesideStore(i)    // goal-7 M4: a toolless farmer beside a store takes one
 		add := w.Rule("harvest_food") // M3-pre: the registry's crop yield
+		if w.field[fi].Roots {
+			add = w.Rule("root_food") // goal-8 M3: a root tile gives root_food
+			w.dayRoots++              // goal-8 M6: the metrics row carries the day's root harvests
+		}
 		if v.carryTotal()+add > w.Rule("carry_cap") {
 			add = w.Rule("carry_cap") - v.carryTotal()
 		}
 		v.Carry += add
 		w.field[fi].Planted = false // the tile is bare again
 		w.field[fi].Growth = 0
-		w.wearTool(i, 1) // one harvest is one use (GOAL "Tools")
+		w.field[fi].Roots = false // a bare square holds no crop (goal-8 M3)
+		w.wearTool(i, 1)          // one harvest is one use (GOAL "Tools")
 		if v.Tool > 0 {
 			// farming has no longer work to speed up: a farmer with a tool
 			// plants the square again in the same tick as the harvest
 			w.field[fi].Planted = true
 			w.field[fi].Growth = 0
+			w.field[fi].Roots = w.rootsNow() // goal-8 M3: the right crop for the season
+			w.rootsPlanted(fi)               // goal-8 M7
 		}
 		v.Action = "harvest"
 		v.Sleeping = false
@@ -1156,9 +1205,42 @@ func (w *World) execute(i int, d Decision) bool {
 		if w.treeWork[ti] >= w.Rule("chop_work") {
 			delete(w.treeWork, ti)
 			v.CarryWood += w.Rule("chop_wood")
-			w.stumpAt[ti] = w.tick + w.Rule("stump_regrow_days")*DayTicks
+			regrow := w.Rule("stump_regrow_days")
+			if w.natureOn() {
+				regrow = w.Rule("tree_days") // goal-8 M1: the forest grows back slowly
+			}
+			w.stumpAt[ti] = w.tick + regrow*DayTicks
 			v.workKind, v.workTile = "", -1
 			w.wearTool(i, 1) // one finished tree is one use (GOAL "Tools")
+		}
+		return true
+	case "plant_tree":
+		// goal-8 M2: a woodcutter plants a sapling where a tree fell —
+		// plant_work ticks on the stump (its treeWork is free while it is a
+		// stump) give a sapling that stumpAt makes a tree in sapling_days.
+		// Planting needs nothing in hand and works with full hands.
+		if !w.natureOn() {
+			v.Action = "idle"
+			return false
+		}
+		ti := w.adjacentStumpToPlant(v.Y*w.size + v.X)
+		if ti < 0 {
+			v.Action = "idle"
+			return false
+		}
+		w.treeWork[ti] += w.effort(i)
+		v.Action = "plant_tree"
+		v.Sleeping = false
+		v.workKind, v.workTile = "plant_tree", ti
+		if w.treeWork[ti] >= w.Rule("plant_work") {
+			delete(w.treeWork, ti)
+			w.saplings[ti] = true
+			w.daySaplings++ // goal-8 M6: the metrics row carries the day's saplings
+			if len(w.saplings) == 1 {
+				w.say("The first sapling is planted.") // goal-8 M7: "first" is read from the world
+			}
+			w.stumpAt[ti] = w.tick + w.Rule("sapling_days")*DayTicks
+			v.workKind, v.workTile = "", -1
 		}
 		return true
 	case "quarry":
@@ -1394,6 +1476,18 @@ func (w *World) execute(i int, d Decision) bool {
 				return true
 			}
 			b.Done = true
+			if b.Kind == "henhouse" { // goal-8 M4: a finished henhouse starts with 2 hens
+				b.Hens = 2
+				houses := 0 // goal-8 M7: the feed tells of the first henhouse
+				for _, hb := range w.buildings {
+					if hb.Kind == "henhouse" {
+						houses++
+					}
+				}
+				if houses == 1 {
+					w.say("The first henhouse is finished.")
+				}
+			}
 			// applyDecision carries this decision's feed line as "<kind>
 			// finished" (one event, one counted action — GOAL "Buildings").
 			w.finishKind = b.Kind

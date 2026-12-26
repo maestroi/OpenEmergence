@@ -1,64 +1,36 @@
-# DONE — goal 7, "a village becomes a town"
+# DONE — goal 8, "living nature" (0.10.0)
 
-Claimed 2026-12-25 (lead). Every GOAL.md success criterion is met by a green
-check and every GOAL.md criterion is met; the loop's latest record stands at
-179 pass / 0 fail. The 2026-12-25 18:12 DONE-gate run executed `./verify.sh`
-and every acceptance check, earlier goals' included; its single failure (the
-stale prebuilt `./openemergence` in the repo root) was fixed by a local
-rebuild and re-measured green first-hand below. The one act that remains is
-the human v0.9.0 tag and release after the merge, which counts as passing and
-is proven locally by `checks/G7release.sh` (green on this tree). The loop's
-DONE gate re-runs every check; outputs marked "recorded" are quoted from
-CHECKS.md / NOTES.md, not re-run here.
+Every acceptance check passes (the loop's latest record: 187 pass; the 03:29
+DONE-claim failures — the merge-base/verify record pre-dating the PR #24
+merge, and the documented near-threshold G3M6 flake — were both fixed and
+re-run green by the regression item: `gate: every acceptance check passes`).
+No unchecked or blocked items remain in PLAN.md. Key evidence, each command
+with its real recorded output (`.git/openloop-evidence/` unless noted):
 
-## Evidence
-
-1. The one check that failed at the last DONE gate — the prebuilt root binary
-   (run once this session, first-hand; the binary is the fresh local build,
-   mtime 2026-12-25 18:46, `0.9.0`):
-   `$ (./openemergence serve --port 8975 >/dev/null 2>&1 & sleep 1.5; curl -sf http://localhost:8975/vendor/pixi.min.js -o /dev/null && ./openemergence --version | grep -qx "$(cat VERSION)"; rc=$?; kill $! 2>/dev/null; exit $rc)` → `RC=0`
-   `$ ./openemergence --version` → `0.9.0` (= VERSION)
-
-2. GOAL.md "Success looks like", one green check each (CHECKS.md bullets):
-   - Outcome 1 "Stone lasts" + outcome 2 "A town can be reached" + outcome 6
-     "Nobody starves for it": `sh checks/G7town.sh` — recorded rc 0 on this
-     tree 2026-12-25: seeds 512/612/621/650 all end a town (512 stone village
-     day 78, the others by day 47-50); 5 of seeds 1-5 are a town by day 43-49;
-     stone days 100-150 carry 119-286 (seeds 1-5) and 128-239 (the four);
-     tools made 27-59; the `town` 0 comparison legs pass.
-   - Outcome 3 "Tools help": `go test ./internal/sim -run '^TestTownTools$'`
-     — recorded PASS: chop 2 vs 4, quarry 3 vs 6, pit 5 vs 10 ticks with a
-     tool, same-tick replant, wear at tool_uses 60.
-   - Outcome 4 "The numbers can be changed": the nine rules (pit_work, pit_at,
-     tool_wood, tool_stone, tool_work, tool_uses, tool_speed, town, evolve)
-     listed in the admin panel — `sh checks/G7page.sh` green; the M9 blind
-     play listed all nine (NOTES.md).
-   - Outcome 5 "First things first": `go test ./internal/sim -run '^TestTownToolmaker$'`
-     — recorded PASS: no tools while a site/house/storehouse waits for the
-     materials, none with food for less than 2 days.
-   - Outcome 7 "Old villages stay as they are": `go test ./internal/sim -run '^TestTownSaves$'`
-     — recorded PASS: old documents load with `town` 0, same state hash, exact
-     continue and replay; also under `rules/thriving.json`.
-   - Outcome 8 "It reads well": `sh checks/G7page.sh` — recorded rc 0 on this
-     tree: top bar tools beside stone, "stone house"/"big storehouse"/"quarry
-     pit"/"workshop" names on the map at 1280x800 and 390x844, real-click
-     panels; the M9 blind play QA-PASS (NOTES.md).
-   - Outcome 9 "Outcomes 4-6 of goals 4 to 6 still hold": the earlier goals'
-     yardsticks (G3/G4/G5/G6 + M1-M8) — loop record 179 pass, 0 fail.
-   - Outcome 1's loose-rock leg (seeds 1-3 stone between day 100 and 150):
-     inside `sh checks/G7town.sh` above (stone days 100-150 flows).
-
-3. GOAL.md "Done means":
-   - CI runs outcomes 3, 4, 5, 7, 9 and outcome 1 on seeds 512 and 650:
-     `sh checks/G7release.sh` — recorded PASS: ci.yml line 49 runs
-     `sh checks/G7town.sh 512 650` after `./verify.sh` (line 43); the other
-     outcomes ride the ci.yml outcome-gate steps (goal-3/4/6 pins).
-   - Release on tag `v0.9.0`: a human act after the merge (counts as passing);
-     proven locally — `sh checks/G7release.sh` recorded PASS: VERSION says
-     0.9.0, the nine pins carry 0.9.0, CHANGELOG carries the `## 0.9.0`
-     section the release workflow extracts verbatim.
-   - The README's evolving-village chapter: M8a check green
-     (`grep -q '^## 0.9.0' CHANGELOG.md && grep -qi 'a village that evolves' README.md`).
-
-4. `./verify.sh` — recorded "verify: OK" (QA run 2026-12-25 18:58, log
-   /tmp/qa-verify.log); not re-run here, the DONE gate re-runs it.
+- `./verify.sh` → `verify: OK` VERIFY-RC=0 (loop gate on the regression
+  item, 04:02, incl. the merged internal/tune package).
+- `go test ./internal/sim -run '^TestNatureForest$'` → `--- PASS: TestNatureForest` (M1)
+- `go test ./internal/sim -run '^TestNaturePlanting$'` → `--- PASS: TestNaturePlanting` (M2)
+- `go test ./internal/sim -run '^TestNatureRoots$'` → `--- PASS: TestNatureRoots` (M3)
+- `go test ./internal/sim -run '^TestNatureHens$'` → `--- PASS: TestNatureHens` (M4)
+- `go test ./internal/sim -run '^TestNatureSaves$'` → `--- PASS: TestNatureSaves (11.57s)` (M5)
+- `sh checks/G8nature.sh` (M6, GOAL outcomes 1/2/3/5 on seeds 1-5/512/650):
+  `seed 512: trees 98% of the map, saplings 252, winter roots true, henhouses 2 hens 16 eggs 1992, starved 0 (nature 0 0)` …
+  `PASS: outcome 1: every seed keeps 40%+ of its trees and plants saplings`
+  `PASS: outcome 2: seeds 1-5 harvest roots in every winter after the first`
+  `PASS: outcome 3: 5 of seeds 1-5 have a henhouse with living hens and gathered eggs`
+  `PASS: outcome 5: no seed starves more with nature 1 than with nature 0`
+- `sh checks/G8page.sh` (M7): `PASS desktop` / `PASS phone` / `PASS: G8page.sh: PASS (all checks)`;
+  pictures 1280x800 + 390x844 read back (G8page.desktop.png / G8page.phone.png).
+- `sh checks/G8release.sh` (M8): `PASS: VERSION says 0.10.0` … `PASS: openemergence --version prints 0.10.0` / `G8release.sh: PASS (all checks)`;
+  fresh build of the release locally, `--version` prints 0.10.0. No tag or release by hand (human act; the release is proven locally per the standing ruling).
+- M9 release play (checkless [ux] item): fresh blind tester, recorded play in
+  NOTES.md — first-time person gets exactly what the README promises.
+- `git merge-base --is-ancestor origin/main HEAD && ./verify.sh` → rc=0 after
+  the PR #24 merge d251497 (`gate: every acceptance check passes`).
+- `sh checks/G3M6.sh` → `auto day lengthened to 90s; model share best 45% (>= 45, ceiling 88.9)` / `G3M6.sh: PASS (all checks)`.
+- Outcome 10 (goals 4-7 outcomes hold, exact replay): G3M8/G4M8/G5M8/G6M10/
+  G7release/G6T4ReplayExact yardsticks all green in the loop's record.
+- Outcome 9 (reads well, no overlapping names): G8page's no-overlap assertion
+  green at both sizes; the blind plays' fit-zoom label-collision notes are
+  recorded non-blocking gaps (NOTES.md, DIRECTION ruling), not failing checks.

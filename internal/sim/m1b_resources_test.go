@@ -43,6 +43,9 @@ func decide(w *World, action string) bool {
 func TestVillageResources(t *testing.T) {
 	// --- chop: 4 ticks → 2 wood, tree → stump, regrow after 2 game days ---
 	w := NewWorld(1)
+	if err := w.SetRule("nature", 0); err != nil { // the world before the nature rule (goal-8 M5)
+		t.Fatal(err)
+	}
 	// loneTree picks a tree whose standing tile has no other tree next to it,
 	// so the engine's first-adjacent-tree is the tree under test.
 	tree := -1

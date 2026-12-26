@@ -91,6 +91,29 @@ var defaultRuleTable = []Rule{
 	{Name: "tool_work", Unit: "ticks", Default: 12, Min: 1, Max: 100},
 	{Name: "tool_uses", Unit: "uses per tool", Default: 60, Min: 1, Max: 1000},
 	{Name: "tool_speed", Unit: "% faster", Default: 50, Min: 0, Max: 100},
+	// Nature (nature.go): 1 lets the forest live — a felled tree's stump grows
+	// back slowly (tree_days) and only near standing trees. The rules after it
+	// only count while it is 1. M5: 1 in a new world; a save from before the
+	// rule loads with 0 (laterRules, preChangeRuleDefaults).
+	{Name: "nature", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "tree_days", Unit: "game days", Default: 4, Min: 1, Max: 60},
+	// goal-8 M2: woodcutters plant where they felled — a sapling is a tree in
+	// sapling_days, plant_work ticks plant it, and below plant_below% of the
+	// tree squares standing they do.
+	{Name: "sapling_days", Unit: "game days", Default: 4, Min: 1, Max: 60},
+	{Name: "plant_work", Unit: "ticks", Default: 3, Min: 1, Max: 20},
+	{Name: "plant_below", Unit: "% standing", Default: 70, Min: 0, Max: 100},
+	// goal-8 M3: a square planted with rootsNow() holds roots, and a ripe
+	// root tile gives root_food instead of harvest_food.
+	{Name: "root_food", Unit: "food per ripe root tile", Default: 2, Min: 1, Max: 10},
+	// goal-8 M4: the henhouse — hens eat hen_feed food per 10 hens a day, lay
+	// hen_eggs eggs a day, gain a hen every hen_days up to hen_max, and a
+	// slaughtered one gives hen_meat food. The rules only count while nature is 1.
+	{Name: "hen_feed", Unit: "food per 10 hens a day", Default: 5, Min: 1, Max: 50},
+	{Name: "hen_eggs", Unit: "eggs per hen a day", Default: 1, Min: 0, Max: 10},
+	{Name: "hen_days", Unit: "game days per new hen", Default: 3, Min: 1, Max: 60},
+	{Name: "hen_max", Unit: "hens in one henhouse", Default: 8, Min: 0, Max: 40},
+	{Name: "hen_meat", Unit: "food per slaughtered hen", Default: 2, Min: 0, Max: 20},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

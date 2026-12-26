@@ -84,6 +84,8 @@ func (w *World) Gives(i int) string {
 		return fmt.Sprintf("Stone, every %d ticks.", w.Rule("pit_work"))
 	case "workshop":
 		return "Makes tools from wood and stone." // goal-7 M7: a tap says what it gives
+	case "henhouse":
+		return fmt.Sprintf("%d hens, %d eggs ready. Hens eat from the store.", b.Hens, b.Eggs) // goal-8 M7
 	}
 	return ""
 }
@@ -196,6 +198,9 @@ func (w *World) allowed(kind string) bool {
 	if kind == "quarry_pit" {
 		return w.townOn()
 	}
+	if kind == "henhouse" { // goal-8 M4: the henhouse is the nature rule's own
+		return w.natureOn()
+	}
 	return !w.evolveOn() || w.wish(kind) != nil
 }
 
@@ -224,6 +229,9 @@ func (w *World) wished() string {
 		for _, x := range s.builds {
 			if x.kind == "workshop" && !w.townOn() {
 				continue // GOAL "Workshop": allowed from the town stage on, and the town rule is what opens it
+			}
+			if x.kind == "henhouse" && !w.natureOn() {
+				continue // goal-8 M4: the henhouse belongs to the nature rule
 			}
 			if have[x.kind] < x.want {
 				return x.kind
@@ -505,15 +513,24 @@ func (w *World) finishTask(i int) {
 	case "move": // the new one stands: everybody and everything goes over, then the old one goes
 		b.Done, b.Task, b.Moved = true, "", w.tick
 		b.Why = "Moved here" + strings.TrimPrefix(b.Why, "Moving")
+		old := &w.buildings[w.move.Old]
+		b.Hens, b.Eggs = old.Hens, old.Eggs // goal-8 M4: a moved henhouse keeps its hens and eggs
+		old.Hens, old.Eggs = 0, 0           // the old one is taken down, not slaughtered
+		old.Done, old.Task, old.Work = false, "demolish", 0
 		for j := range w.villagers {
 			if v := &w.villagers[j]; v.Home == w.move.Old {
 				v.Home = i
 			}
 		}
-		old := &w.buildings[w.move.Old]
-		old.Done, old.Task, old.Work = false, "demolish", 0
 		w.say("A %s has moved%s", b.name(), strings.TrimPrefix(b.Why, "Moved here"))
 	case "demolish":
+		if b.Kind == "henhouse" { // goal-8 M4: taken down, the hens are slaughtered first
+			for ; b.Hens > 0; b.Hens-- {
+				if room := w.villageFree(); room > 0 {
+					w.village.Food += min(w.Rule("hen_meat"), room)
+				}
+			}
+		}
 		c, free := b.cost(), w.villageFree()
 		wood := min(c.wood/2, free)
 		stone := min(c.stone/2, free-wood)

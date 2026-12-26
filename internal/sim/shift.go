@@ -541,6 +541,18 @@ func (w *World) haul(i int) string {
 // berries, else to a poorer one.
 func (w *World) forage(i, least int, goal string) string {
 	v := &w.villagers[i]
+	if bi, ok := w.eggHenhouse(); ok && v.carryTotal() < w.Rule("carry_cap") { // goal-8 M4: the eggs before the berries
+		b := &w.buildings[bi]
+		if b.atDoor(v.X, v.Y) {
+			b.Eggs--
+			w.dayEggs++ // goal-8 M6: the metrics row carries the day's gathered eggs
+			v.Carry++
+			v.Action = "gather"
+			return "gather"
+		}
+		w.visit(i, *b, 0)
+		return ""
+	}
 	if bi := w.adjacentBush(i); bi >= 0 && v.carryTotal() < w.Rule("carry_cap") {
 		w.bushes[bi].Berries--
 		v.Carry++
@@ -574,7 +586,13 @@ func (w *World) work(i int) (act, note string) {
 		if w.do(i, "plant", "") { // before the haul, or the bare tile costs a second trip
 			return "plant", ""
 		}
-		if room < w.Rule("harvest_food") {
+		roomWant := w.Rule("harvest_food")
+		if _, _, ok := w.nearestFieldTileMatching(v.X, v.Y, func(f FieldTile) bool {
+			return f.Ripe() && f.Roots
+		}); ok {
+			roomWant = w.Rule("root_food") // goal-8 M3: the ripe tile is roots
+		}
+		if room < roomWant {
 			return w.haul(i), ""
 		}
 		if w.do(i, "harvest", "") {
@@ -625,6 +643,21 @@ func (w *World) cut(i int, wood bool, load int) string {
 	act, have, beside := "quarry", v.CarryStone, w.adjacentRock
 	if wood {
 		act, have, beside = "chop", v.CarryWood, w.adjacentTree
+		if w.natureOn() && w.forestThin() {
+			// goal-8 M2: the forest is thin — plant a sapling where a tree
+			// fell, before the load check: planting needs nothing in hand.
+			if w.adjacentStumpToPlant(v.Y*w.size+v.X) >= 0 {
+				if w.do(i, "plant_tree", "") {
+					return "plant_tree"
+				}
+			} else if _, _, ok := w.find(i, func(t int) bool { return beside(t) >= 0 }); !ok {
+				// no tree to reach: walk to the nearest stump without a
+				// sapling and plant there.
+				if x, y, ok := w.find(i, func(t int) bool { return w.adjacentStumpToPlant(t) >= 0 }); ok && w.walkTo(i, x, y, "") && !w.tooFar(i) {
+					return ""
+				}
+			}
+		}
 	}
 	if have >= load || w.Rule("carry_cap")-v.carryTotal() < 2 {
 		return w.haul(i)
@@ -863,6 +896,11 @@ func (w *World) choiceView(i int) ChoiceView {
 	}
 	for _, b := range w.bushes {
 		c.Berries += b.Berries
+	}
+	for _, b := range w.buildings { // goal-8 M4: the eggs lying ready count with the berries
+		if b.Kind == "henhouse" && b.Done {
+			c.Berries += b.Eggs
+		}
 	}
 	if sites := w.openSites(); len(sites) > 0 {
 		b := w.buildings[sites[0]]

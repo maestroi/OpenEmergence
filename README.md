@@ -129,7 +129,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (44 rules ship):
+unit, default and allowed min/max (55 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -442,7 +442,7 @@ never runs out of stone for good:
   tools while there is less than 2 days of food in store.
 
 All of it is rules — `town`, `pit_work`, `pit_at`, `tool_wood`, `tool_stone`,
-`tool_work`, `tool_uses`, `tool_speed` — in the admin panel with the other 36.
+`tool_work`, `tool_uses`, `tool_speed` — in the admin panel with the other 47.
 The top bar shows the tools in store beside stone once the village has a
 workshop or a tool; a villager's panel says `has a tool`; the feed tells of the
 first pit, the town and the first tool; `run` prints the
@@ -451,6 +451,50 @@ per day.
 
 A world saved without the rule goes on with `evolve` 0 (and `town` 0), exactly
 as before, also with `rules/thriving.json` — the same state hash — and replays.
+
+## Forest, crops and chickens
+
+With the rule `nature` on 1 (a new world has it; `evolve` 0 ignores it), the
+village lives from the land and has to give back what it takes:
+
+- **The forest**: a felled tree gives 2 wood and leaves a stump. The stump is
+  a tree again after `tree_days` (4) days — but only near a standing tree
+  (within 2 squares), so a thin forest stops spreading. When fewer than
+  `plant_below` (70)% of the trees on the map still stand, the woodcutters
+  plant: a felled stump beside them gets a sapling after `plant_work` (3)
+  ticks of work — no materials, and full hands are fine. A sapling is a tree
+  after `sapling_days` (4) days, with or without trees near, and cannot be
+  felled. If no tree stands within reach, a woodcutter walks to the nearest
+  plantable stump.
+- **Winter roots**: in winter, and on the last autumn days when grain planted
+  now would not ripen before winter, farmers plant roots instead of grain.
+  Roots grow through the whole winter — one step every second tick, rain or
+  not — while grain rests. A ripe root tile gives `root_food` (2) food, where
+  grain gives 3.
+- **Chickens**: the stone village wants henhouses (14 wood, 2 stone, 18 work,
+  2x2 with a door), each starting with 2 hens. Once a day, a finished
+  henhouse's hens eat `hen_feed` (5) food per 10 hens a day from the store —
+  but only while there is at least a day of food in store — then lay
+  `hen_eggs` (1) egg per hen (at most 40 lie ready), and every `hen_days`
+  (3) days there is one hen more, up to `hen_max` (8). With less than a day
+  of food in store nobody is fed and nothing is laid, and one hen a day is
+  slaughtered for `hen_meat` (2) food into the store; when there is plenty
+  again, new hens come. A forager fetches the eggs like berries.
+
+All of it is rules — `nature`, `tree_days`, `sapling_days`, `plant_work`,
+`plant_below`, `root_food`, `hen_feed`, `hen_eggs`, `hen_days`, `hen_max`,
+`hen_meat` — in the admin panel with the other 44. `run` prints one line a
+day with the stage, quarry pits, workshops, henhouses, hens, standing trees
+and tools, and `--metrics` writes the same numbers per day; the page draws
+stump, sapling and tree, and grain and roots, apart, a tap on a henhouse says
+how many hens live there and how many eggs lie ready, and the feed tells the
+first sapling, the first winter roots, the first henhouse and the first hen
+slaughtered in a hungry time.
+
+A world saved before this version loads with `nature` 0 and goes on with the
+same state hash, also with `rules/thriving.json`; switched on in such a world
+it works from the next day, and switched off again the world goes on, saves
+and loads.
 
 ## A village through the years
 
@@ -649,7 +693,7 @@ any pace; `--day auto` runs the stub at `--day-min`.
 
 The release workflow also publishes this image as
 `ghcr.io/<owner>/<repository>:<version>` (`<version>` is the root `VERSION`
-manifest's content at the tag, e.g. `0.9.0`), so you can pull it instead of
+manifest's content at the tag, e.g. `0.10.0`), so you can pull it instead of
 building: `docker pull ghcr.io/<owner>/<repository>:<version>`.
 
 ## Running it in a swarm
@@ -671,7 +715,7 @@ you change are needed:
 
     export OE_HOST=village.example.com        # the Traefik Host rule
     export OE_NETWORK=oe-proxy                # the external proxy network
-    export OE_IMAGE_TAG=0.9.0                 # the image version to run
+    export OE_IMAGE_TAG=0.10.0                 # the image version to run
     export OE_LLM_URL=http://llm.example.com:8080/v1   # optional model
     export OE_LLM_MODEL=my-model                       # optional model
 

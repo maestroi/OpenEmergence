@@ -25,7 +25,8 @@ PID=/tmp/opencode/g7page-serve.pid
 LOG=/tmp/opencode/g7page-serve.log
 S="http://localhost:$PORT"
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-"$BIN" run --seed 512 --ticks 12960 --llm stub --save "$SAVE" >/dev/null 2>&1 \
+printf '{"rules": [{"name": "nature", "value": 0}]}\n' > /tmp/opencode/g7page-nature0.json
+"$BIN" run --seed 512 --ticks 12960 --llm stub --rules /tmp/opencode/g7page-nature0.json --save "$SAVE" >/dev/null 2>&1 \
 	|| die "the saved town could not be played (seed 512, day 90)"
 ( "$BIN" serve --load "$SAVE" --port "$PORT" >"$LOG" 2>&1 & echo $! > "$PID" )
 # Every exit path releases the port, or a failed run squats it.
