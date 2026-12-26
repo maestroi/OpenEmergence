@@ -418,6 +418,7 @@ function personBlock(v) {
 }
 
 function renderSel(s) {
+  window.lifePanel?.(s); // person.js: the life story
   const v = (s.villagers || []).find(x => x.id === selected);
   if (!v) {
     selEl.textContent = '';

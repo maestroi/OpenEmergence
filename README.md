@@ -105,6 +105,35 @@ same **what comes first** line and the villager list its short form (yardstick
 tapping empty ground clears the selection. The map is drawn with PixiJS
 (`web/vendor/pixi.min.js`, MIT).
 
+### Your person
+
+Select a villager and press **My person**. The choice stays in this browser; there are
+no accounts. From then on the name stands on the map, and a tap on it takes you there.
+
+- **Life story**: everybody's panel tells their life, the newest last, with the day and
+  the season: born to whom, learned a job and got good at it, became a couple,
+  children, a new home, lost somebody, died and of what. The family stands under it, and
+  a tap on a name goes there.
+- **While you were away**: when you come back, a card says what mattered most since
+  your last visit, six lines at most: first about your person, then the family, then
+  the village (`The village lost its last skilled fisher, Mira.`). Close it, and it stays
+  away until there is something new.
+- **After a death** the card says how and when, and offers the living children or other
+  relatives to follow next. The story stays readable, also when the grave is gone.
+- **A village that was started again** has other people, also with the same seed. The
+  page says so and offers to pick somebody new.
+
+The server writes the stories down for everybody, also while nobody watches, and keeps
+them in the save, so they survive a restart like the village does: from the last
+autosave. They come only from what happened, never from a language model, and the village
+plays exactly as it would without them. A save from before there were stories starts
+with `Nothing is known from before day 41.` The last 4000 dead keep their story, those of
+some 10,000 days.
+
+`GET /api/life?person=ID` (or `?villager=ID` with an id from `/api/state`) is the story
+of one person; with `&since=TICK` also what happened after that tick. `checks/person-page.sh`
+tries all of it in a real browser.
+
 ## Listening to villagers
 
 In the evening people who are near each other talk. A small sign above two of them

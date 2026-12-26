@@ -646,6 +646,7 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		w.henDay() // goal-8 M4: the henhouses eat, lay and multiply at the day's turn
 	}
 	w.peopleTick()
+	w.keepLives()
 	// M6: the per-tick state hash goes into the save, so a replay can report
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
 	// the decisions recorded this tick (PLAN M6 item: the hash covers the

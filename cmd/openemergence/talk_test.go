@@ -92,6 +92,8 @@ func hear(t *testing.T, h http.Handler, a, b any) (int, []llm.TalkLine) {
 // as one that nobody listens to.
 func TestTalksLeaveTheWorldAlone(t *testing.T) {
 	alone, watched := stubWorld(5), stubWorld(5)
+	alone.NameVillage("same") // else the server gives the watched one a random name
+	watched.NameVillage("same")
 	var asked atomic.Int64
 	h := http.NewServeMux()
 	registerTalk(h, newWorldBox(watched), nil, newBrainPanel(llm.NewStub(5), talkModel(t, &asked, nil), newAskTracker()))
