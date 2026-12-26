@@ -4,11 +4,17 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## Unreleased
+## 0.11.0
 
-No two people are alike, so no two villages are. The rule `people` (1 in a new
-world, 0 switches it off) carries it; worlds saved before it load with `people`
-0 and go on with the same state hash.
+Fires come to the village, people carry water to fight them, and out of that
+trouble somebody gets the first invention, the well. The rule `disasters`
+(0 off, 1 calm, 2 normal, 3 harsh; 2 in a new world) carries it, and the rule
+`fire` switches this one kind off; worlds saved before this version load with
+`disasters` 0 and go on with the same state hash.
+
+- **No two people are alike**, so no two villages are. The rule `people` (1 in
+  a new world, 0 switches it off) carries it; worlds saved before it load with
+  `people` 0 and go on with the same state hash.
 
 - **Stats, levels and a favourite job**: strength, dexterity, intelligence and
   charisma, partly from the parents; work gives experience in five levels, and
@@ -19,6 +25,31 @@ world, 0 switches it off) carries it; worlds saved before it load with `people`
   takes no more wood plants trees until no stump is left, then takes other work.
 - **It is visible**: the villager panel shows stats, levels and favourite job, the
   Villagers list begins with what the people of the village are like.
+- **A fire**: first smoke over a building and a line in the feed that says where
+  and why — the summer heat, or a hearth in a house where people live. Then
+  flames. Adults nearby stop their work, or wake up, and carry water from the
+  nearest shore; rain puts a fire out. If they are too late the building is a
+  ruin, its people sleep outside until they have another home, a storehouse
+  takes its share of the goods with it, and the fire may reach the next
+  building. A fire can kill, but rarely, and only somebody who fights it or
+  sleeps inside.
+- **The idea**: after a fire the feed may say "Mira fought the fire and thought
+  of a well". From then on the village can build wells. Knowledge lives in
+  people: whoever builds a well beside somebody who knows learns it, a child
+  learns from a parent, and when the last one who knows dies the feed says so —
+  a later fire can bring the idea back.
+- **The well**: costs 4 wood, 10 stone and 24 work. Tapping a well says what it
+  is for: water to put out fires, and fields within 5 steps grow a quarter
+  faster outside winter. The village wants one for every 20 people.
+- **Start a fire**: the admin panel has a button beside the one for rain, also
+  when `disasters` is 0.
+- **The report**: `run` prints a line for every fire — the day, the building,
+  the cause, how long it burned, what was lost and who died — and `--metrics`
+  writes the same numbers (`fires`, `wells`, `knowers`, `ruins`).
+- **The new rules**: `disasters` (the four levels), `fire`, `fire_chance`,
+  `fire_burn`, `fire_buckets`, `fire_near`, `fire_safe_days`, `fire_spread`,
+  `fire_deaths`, `idea_chance`, `well_people` and `well_growth`, each one a
+  number in the admin panel.
 
 ## 0.10.0
 
