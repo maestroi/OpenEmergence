@@ -207,7 +207,6 @@ function renderVillage(s) {
   if (v.capacity) stock.push(item('stored', goods.reduce((n, k) => n + v[k], 0) + '/' + v.capacity));
   if (v.food_days != null) people.push(element('span', 'food for ' + v.food_days.toFixed(1) + ' days', ''));
   const rows = [row(stock), row(people)];
-  if (v.character) rows.push(row([element('span', v.character, 'character')]));
   if (v.decline) rows.push(row([element('span', v.decline, 'warn decline')]));
   if (v.stage) {
     const {name, next, missing} = v.stage;
@@ -248,7 +247,7 @@ let lastList;
 function renderVillagerList(s) {
   const key = JSON.stringify([(s.villagers || []).map(v =>
     [v.id, v.name, v.job, v.action, v.hunger, v.energy, v.health, !!v.is_child, !!v.old,
-      v.last?.at(-1)?.tick, v.focus?.short])]);
+      v.last?.at(-1)?.tick, v.focus?.short]), s.village?.character]);
   if (key === lastList) return;
   lastList = key;
   const rows = (s.villagers || []).map(v => {
@@ -276,6 +275,7 @@ function renderVillagerList(s) {
     row.addEventListener('click', () => select(v.id));
     return row;
   });
+  if (s.village?.character) rows.unshift(element('div', s.village.character, 'character')); // the rule people
   listEl.replaceChildren(...rows);
 }
 
