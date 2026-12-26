@@ -1,0 +1,5 @@
+# Plan archive (finished increments moved out of PLAN.md)
+
+## Ladder
+
+- [x] M1 The forest grows back slowly, and only near trees. With `natureOn()` a felled tree's stump gets `tree_days` instead of `stump_regrow_days` in `chop`. In the loop over `stumpAt` at the start of `Tick()` a stump that is due becomes a tree only if a standing tree (tile `Tree`, not a stump) is within 2 squares of it; if not, it is due again a day later. First collect which stumps are due and decide all of them on the forest as it was before this tick, then change it, so that Go's map order cannot matter. Without the rule the loop is what it was. Test: a stump beside a tree is a tree after `tree_days`; a lonely stump still is a stump after 30 days; two lonely stumps side by side that are due in the same tick both stay stumps; with `nature` 0 a stump is back after `stump_regrow_days`; the same world played 5 times has the same hash. (check: `go test ./internal/sim -run '^TestNatureForest$' -count=1 -v 2>&1 | grep -q '^--- PASS: TestNatureForest'`)
