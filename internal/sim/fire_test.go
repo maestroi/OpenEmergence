@@ -648,3 +648,215 @@ func TestFireFought(t *testing.T) {
 		t.Errorf("a world saved mid-fight does not replay: tick %d %v", r.DifferTick, r.Err)
 	}
 }
+
+// clearFire puts out the fire without a record, the way the roll test does
+// after every hit: the buildings go whole and the world waits for the next day.
+func clearFire(w *World) {
+	for i := range w.buildings {
+		w.buildings[i].Burn, w.buildings[i].Wet = 0, 0
+	}
+	w.fire = nil
+}
+
+// rollFireDays calls the world's own fire roll for n days without playing the
+// village: every day at the hour the dice picks for it, fireDay runs, and a
+// fire it finds is cleared at once. It returns the fires per year of 40 days,
+// the fires per season (spring, summer, autumn, winter), the fires whose cause
+// does not fit its season (or whose hearth fire struck no house), the fires in
+// the first fire_safe_days days and the first day a fire came (-1 when none).
+func rollFireDays(t *testing.T, w *World, level, n int) (float64, [4]int, int, int, int) {
+	t.Helper()
+	w.Rules().Set("disasters", level)
+	w.Rules().Set("years", 1)
+	w.calendar = calendar{Year: 1}
+	var season [4]int
+	badCause, early, firstDay := 0, 0, -1
+	names := []string{"spring", "summer", "autumn", "winter"}
+	for day := 0; day < n; day++ {
+		w.tick = day*DayTicks + w.dice(144, "hour", day)
+		w.calendar.Start = day / 40 * 40 // the year the game's own calendar keeps
+		w.fireDay()
+		if w.fire == nil {
+			continue
+		}
+		if firstDay < 0 {
+			firstDay = day
+		}
+		s := w.Season()
+		for k, name := range names {
+			if s.Name == name {
+				season[k]++
+			}
+		}
+		want := "a hearth"
+		if s.Name == "summer" {
+			want = "the summer heat"
+		}
+		if w.fire.Cause != want || want == "a hearth" && w.fire.Kind != "house" {
+			badCause++
+		}
+		if day < w.Rule("fire_safe_days") {
+			early++
+		}
+		clearFire(w)
+	}
+	total := season[0] + season[1] + season[2] + season[3]
+	return float64(total) * 40 / float64(n), season, badCause, early, firstDay
+}
+
+func TestFireComes(t *testing.T) {
+	const days = 40000
+	// The fires per year of 40 days, at the levels the GOAL fixes (outcome 1);
+	// summer and winter the likely seasons; every cause in its season; nothing
+	// in the first fire_safe_days days.
+	for level, band := range map[int][2]float64{1: {0.2, 0.5}, 2: {0.7, 1.3}, 3: {2, 4}} {
+		w := fireWorld(t, 20, 0)
+		py, season, badCause, early, firstDay := rollFireDays(t, w, level, days)
+		if py < band[0] || py > band[1] {
+			t.Errorf("level %d: %.3f fires a year, want %.1f-%.1f", level, py, band[0], band[1])
+		}
+		if badCause != 0 {
+			t.Errorf("level %d: %d fires whose cause does not fit its season", level, badCause)
+		}
+		if early != 0 || firstDay < w.Rule("fire_safe_days") {
+			t.Errorf("level %d: %d fires in the first %d days, the first on day %d", level, early, w.Rule("fire_safe_days"), firstDay)
+		}
+		if level == 2 && !(season[1] > season[0] && season[3] > season[2]) {
+			t.Errorf("the seasons are not the likely ones: spring %d, summer %d, autumn %d, winter %d",
+				season[0], season[1], season[2], season[3])
+		}
+	}
+	// At level 0 nothing comes.
+	w := fireWorld(t, 20, 0)
+	if py, _, badCause, _, firstDay := rollFireDays(t, w, 0, days); py != 0 || badCause != 0 || firstDay >= 0 {
+		t.Errorf("level 0: %.3f fires a year, %d miscaused, first on day %d", py, badCause, firstDay)
+	}
+
+	// With the chance turned up every roll passes: 100 days bring fires, and
+	// none comes while it rains, with `fire` 0 or with `evolve` 0.
+	w = fireWorld(t, 20, 0)
+	w.Rules().Set("fire_chance", 1000)
+	w.Rules().Set("years", 1)
+	w.calendar = calendar{Year: 1}
+	day := func(d int) {
+		w.tick = d*DayTicks + w.dice(144, "hour", d)
+		w.calendar.Start = d / 40 * 40
+	}
+	fires := 0
+	for d := 20; d < 120; d++ {
+		day(d)
+		w.fireDay()
+		if w.fire != nil {
+			fires++
+			clearFire(w)
+		}
+	}
+	if fires == 0 {
+		t.Fatal("the upped chance brought no fire, so the legs below show nothing")
+	}
+	for d := 200; d < 300; d++ {
+		day(d)
+		w.rainUntil = w.tick + DayTicks
+		w.fireDay()
+		if w.fire != nil {
+			t.Fatalf("a fire came in the rain on day %d", d)
+		}
+	}
+	for _, off := range []struct{ rule string }{{"fire"}, {"evolve"}} {
+		w.Rules().Set(off.rule, 0)
+		for d := 300; d < 400; d++ {
+			day(d)
+			w.fireDay()
+			if w.fire != nil {
+				t.Fatalf("a fire came with %s 0 on day %d", off.rule, d)
+			}
+		}
+		w.Rules().Set(off.rule, 1)
+	}
+
+	// Changing disasters counts from the next roll: a day whose roll is over
+	// level 1's chance strikes nothing at 1, and the same day strikes once
+	// disasters is 2 (fire_chance stays at its default 40: the chances are
+	// 1400 and 4000).
+	w = fireWorld(t, 20, 0)
+	w.Rules().Set("years", 1)
+	w.calendar = calendar{Year: 1}
+	high := -1
+	for d := 20; d < 4000 && high < 0; d++ {
+		// A day of full chance (summer or winter) whose roll sits between the
+		// two levels' chances.
+		s := d % 40
+		if r := w.dice(100000, "fire", d); r >= 1400 && r < 4000 && (s >= 10 && s < 20 || s >= 30) {
+			high = d
+		}
+	}
+	if high < 0 {
+		t.Fatal("no day between the two chances, so the leg shows nothing")
+	}
+	w.Rules().Set("disasters", 1)
+	day(high)
+	w.fireDay()
+	if w.fire != nil {
+		t.Error("a fire came at level 1 above its chance")
+	}
+	w.Rules().Set("disasters", 2)
+	day(high)
+	w.fireDay()
+	if w.fire == nil {
+		t.Error("the same day struck nothing at level 2: disasters does not count from the next roll")
+	}
+
+	// An empty village and one with a single house do not panic: the single
+	// house is refused (fewer than half of the houses), the empty list
+	// strikes nothing.
+	for _, one := range []bool{false, true} {
+		w := fireWorld(t, 20, 0)
+		w.Rules().Set("fire_chance", 1000)
+		w.Rules().Set("years", 1)
+		w.calendar = calendar{Year: 1}
+		shape := "empty"
+		if one {
+			shape = "single-house"
+			w.villagers = w.villagers[:1]
+			w.villagers[0].Home = 0
+			w.buildings = []Building{{Kind: "house", X: 20, Y: 24, Done: true, Work: 12}}
+		} else {
+			w.villagers, w.buildings = nil, nil
+		}
+		for d := 20; d < 120; d++ {
+			w.tick = d*DayTicks + w.dice(144, "hour", d)
+			w.fireDay()
+			if w.fire != nil {
+				t.Fatalf("the %s village struck a fire on day %d", shape, d)
+			}
+		}
+	}
+
+	// A world saved on the day of a fire has the same fire after loading.
+	w = fireWorld(t, 20, 0)
+	w.Rules().Set("years", 1)
+	w.calendar = calendar{Year: 1}
+	found := false
+	for d := 0; d < 200 && !found; d++ {
+		w.tick = d*DayTicks + w.dice(144, "hour", d)
+		w.fireDay()
+		found = w.fire != nil
+	}
+	if !found {
+		t.Fatal("no fire in 200 days, so the save leg shows nothing")
+	}
+	saved := *w.fire
+	loaded, err := LoadSave(w.Snapshot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded.SetBrain(always("builder"))
+	if loaded.fire == nil || loaded.fire.Cause != saved.Cause || loaded.fire.Kind != saved.Kind ||
+		loaded.fire.X != saved.X || loaded.fire.Y != saved.Y || loaded.fire.Start != saved.Start ||
+		loaded.fire.Level != saved.Level {
+		t.Errorf("the loaded fire is %+v, the saved one %+v", loaded.fire, saved)
+	}
+	if loaded.StateHash() != w.StateHash() {
+		t.Error("the world saved on the day of its fire is not the same after loading")
+	}
+}

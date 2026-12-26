@@ -244,6 +244,68 @@ func (w *World) endFire(byWater bool) {
 	}
 }
 
+// fireLevelPct is the share of a fire's chance by the disasters level (PLAN
+// goal-9 "By level").
+var fireLevelPct = [4]int{0, 35, 100, 300}
+
+// fireDay is called every tick of Tick and starts at most one fire a day, at
+// the hour the world's own dice picks for that day (goal-9 M5: fires come by
+// themselves). Nothing strikes while disasters is off, before fire_safe_days
+// days, while it rains or while a fire burns. The chance is
+// fire_chance * levelPct of 100000 a day, a quarter of it in spring and
+// autumn and five eighths of it without the years rule; the summer heat
+// strikes any building that can catch fire, every other season a hearth
+// strikes only houses in which somebody lives. The building is picked by the
+// dice from the list in list order; an empty list leaves the day without a
+// fire. The rules are read at the roll, so a change of disasters counts from
+// the next roll.
+func (w *World) fireDay() {
+	day := w.tick / DayTicks
+	if w.tick%DayTicks != w.dice(144, "hour", day) {
+		return
+	}
+	if !w.disastersOn() || day < w.Rule("fire_safe_days") || w.IsRaining() || w.fire != nil {
+		return
+	}
+	chance := w.Rule("fire_chance") * fireLevelPct[min(w.Rule("disasters"), 3)]
+	cause := "a hearth"
+	switch w.Season().Name {
+	case "summer":
+		cause = "the summer heat"
+	case "spring", "autumn":
+		chance /= 4
+	case "":
+		chance = chance * 5 / 8 // years 0: always five eighths
+	}
+	if w.dice(100000, "fire", day) >= chance {
+		return
+	}
+	var ok []int
+	for i := range w.buildings {
+		if w.fireReason(i) != "" {
+			continue
+		}
+		if cause == "a hearth" && (w.buildings[i].Kind != "house" || !w.someoneLives(i)) {
+			continue
+		}
+		ok = append(ok, i)
+	}
+	if len(ok) == 0 {
+		return // an empty list means no fire that day
+	}
+	w.startFire(ok[w.dice(len(ok), "fire", w.tick)], cause)
+}
+
+// someoneLives reports whether a living villager calls building i home.
+func (w *World) someoneLives(i int) bool {
+	for j := range w.villagers {
+		if !w.villagers[j].Dead && w.villagers[j].Home == i {
+			return true
+		}
+	}
+	return false
+}
+
 // AdminFire starts a fire on building i — the admin's button (GOAL "How a
 // person uses it": the button works also when disasters is 0). With i < 0 the
 // world's own dice pick among the buildings that can catch fire. The god

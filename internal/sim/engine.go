@@ -33,6 +33,7 @@ func (w *World) Tick() []Event {
 	}
 	w.fireTick()    // goal-9 M1: the fire burns and goes out, also with shifts off
 	w.callHelpers() // goal-9 M4: the adults near a fire answer its call, every tick of it
+	w.fireDay()     // goal-9 M5: fires come by themselves, once a day at the hour the dice picks
 	// Goal-4 M1b (GOAL "Wood"): a stump grows back into a tree after 2 game
 	// days (the tile was a tree all along — the stump only blocks chopping).
 	// Goal-8 M1: with nature on, a due stump becomes a tree only where a
