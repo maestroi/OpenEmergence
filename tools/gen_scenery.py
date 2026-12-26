@@ -24,6 +24,71 @@ def windows():
     frames['windows'] = pane
 
 
+def cut(file, x, y, w, h):
+    with Image.open(ART/file) as image:
+        return image.convert('RGBA').crop((x, y, x+w, y+h))
+
+
+def recolour(image, palette):
+    for y in range(image.height):
+        for x in range(image.width):
+            r, g, b, a = image.getpixel((x, y))
+            colour = palette.get(bytes((r, g, b)).hex())
+            if colour:
+                image.putpixel((x, y), (*bytes.fromhex(colour), a))
+
+
+def snow(image, ridges):
+    # Broken blue undersides with occasional deeper pockets of snow.
+    pen = ImageDraw.Draw(image)
+    for left, right, y in ridges:
+        pen.line((left, y, right, y), '#fbffff')
+        if right-left > 2:
+            pen.line((left+1, y+1, right-1, y+1), '#c4d9ed')
+            for x in range(left+2, right-1, 6):
+                pen.point((x, y+2), '#9db4c8')
+
+
+def seasons():
+    atlas = json.loads((ART/'atlas.json').read_text())
+    tiles = [(9, 22, 2), (7, 24, 5), (5, 13, 8), (18, 26, 8),
+             (3, 10, 11), (21, 28, 11), (1, 7, 14), (24, 30, 14)]
+    roofs = {
+        'house': tiles, 'stone_house': tiles, 'storehouse': tiles,
+        'big_storehouse': tiles, 'fishing_hut': tiles,
+        'workshop': [(14, 23, 4), (11, 26, 7)],
+        'henhouse': [(10, 12, 5), (8, 14, 8)],
+        'quarry_pit': [(5, 26, 2)],
+        'farm_plot': [(3, 17, 6), (21, 41, 6), (45, 59, 6)] +
+                     [(x, x+2, 1) for x in (3, 19, 43, 59)]
+    }
+    for kind, ridges in roofs.items():
+        f = atlas[kind]
+        base = cut(f['sheet'], f['x'], f['y'], f['w'], f['h'])
+        for season, shade in [('winter', 'a4bbcf'), ('autumn', '886138')]:
+            image = base.copy()
+            recolour(image, {'436646': shade, '386947': shade})
+            if season == 'winter':
+                snow(image, ridges)
+            frames[season+'_'+kind] = image
+
+    fence = cut('details.png', 48, 0, 16, 16)
+    snow(fence, [(1, 3, 1), (12, 14, 0), (5, 10, 4), (5, 10, 10)])
+    frames['winter_fence'] = fence
+    foliage = '244850 266054 318056 549d4b 86bc49 bed85b'.split()
+    spruce = '244351 205857 247362 38965b 64af50 9ccd58'.split()
+    for i in range(4):
+        for season, colours in [
+            ('winter', '385368 65819a 98b7cf c4d9ed e5f4ff fbffff'),
+            ('autumn', ['672e40 98383a bc4932 e46936 fa9345 ffce68',
+                        '673942 985037 b77431 e69a32 ffc552 ffe69b'][i%2])
+        ]:
+            tree = cut('grove.png', 32*i, 0, 32, 40)
+            recolour(tree, dict(zip(spruce if i%2 else foliage, colours.split())))
+            recolour(tree, {'386947': 'a4bbcf' if season == 'winter' else '886138'})
+            frames[f'{season}_tree{i}'] = tree
+
+
 def save():
     sheet = Image.new('RGBA', (256, 256))
     atlas = {}
@@ -42,4 +107,5 @@ def save():
 
 
 windows()
+seasons()
 save()

@@ -696,6 +696,8 @@ let look = ''; // the season whose colours the map has
 function place(layer, sheet, index, x, y, label) {
   const sprite = new PIXI.Sprite((sheet[look] || sheet.frames)[index]);
   sprite.label = label;
+  if (label === 'tree') scenery.dress(sprite, look, 'tree' + index);
+  if (label === 'fence') scenery.dress(sprite, look, label);
   sprite.anchor.set(sheet.anchor[0] / sheet.size[0], sheet.anchor[1] / sheet.size[1]);
   sprite.x = x;
   sprite.y = y;
@@ -956,7 +958,7 @@ function scaffold(sprite, w, h) {
 function buildings(s) {
   if (!buildL) return;
   const sites = s.village?.sites || [];
-  const key = JSON.stringify([s.buildings, sites]);
+  const key = JSON.stringify([look, s.buildings, sites]);
   if (key === buildingsKey) return;
   buildingsKey = key;
   buildL.removeChildren().forEach(o => o.destroy());
@@ -966,7 +968,7 @@ function buildings(s) {
   for (const b of s.buildings || []) {
     if (!b.done) continue;
     const drawn = b.name && b.name !== BUILDING_NAMES[b.kind] ? b.name.replaceAll(' ', '_') : b.kind; // stone_house
-    const sprite = art.sprite(drawn);
+    const sprite = scenery.dress(art.sprite(drawn), look, drawn);
     sprite.label = drawn;
     const {width: w, height: h} = sprite.texture.frame;
     sprite.anchor.set(.5, 1); // bottom-centre of the footprint

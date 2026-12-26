@@ -12,6 +12,12 @@ const scenery = (() => {
     }
   }
 
+  function dress(sprite, season, key) {
+    const texture = textures.get(season + '_' + key);
+    if (texture) sprite.texture = texture;
+    return sprite;
+  }
+
   function lights(s, houses, dark) {
     const home = new Set();
     if (dark) for (const v of s.villagers) {
@@ -74,5 +80,5 @@ const scenery = (() => {
     shown.pivot.y = 5;
   }
 
-  return {load, lights, clearNames, name, showName};
+  return {load, dress, lights, clearNames, name, showName};
 })();
