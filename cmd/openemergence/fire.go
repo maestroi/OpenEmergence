@@ -8,12 +8,41 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 
 	"openemergence/internal/sim"
 )
+
+// fireLine is one fire's line in the run's report (goal-9 M9, GOAL "How a
+// person uses it": the day, the building, the cause, how long it burned,
+// what was lost and who died) — the day it ended, in the report's own
+// counting. A fire still burning at the end of the run says `still burning`
+// in place of what was lost.
+func fireLine(r sim.FireRecord, still bool) string {
+	lost := "lost nothing"
+	if still {
+		lost = "still burning"
+	} else if len(r.Lost) > 0 || r.Goods > 0 {
+		var parts []string
+		if len(r.Lost) > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", len(r.Lost), strings.Join(r.Lost, ", ")))
+		}
+		if r.Goods > 0 {
+			parts = append(parts, fmt.Sprintf("%d goods", r.Goods))
+		}
+		lost = "lost " + strings.Join(parts, " and ")
+	}
+	died := "nobody died"
+	if len(r.Died) > 0 {
+		died = "died " + strings.Join(r.Died, ", ")
+	}
+	return fmt.Sprintf("fire: day %d, %s at (%d, %d), %s, burned %d ticks, %s, %s",
+		(r.End-1)/sim.DayTicks+1, r.Building, r.X, r.Y, r.Cause, r.End-r.Start, lost, died)
+}
 
 func registerFire(mux *http.ServeMux, box *worldBox, mu *sync.Mutex) {
 	mux.HandleFunc("/api/admin/fire", func(rw http.ResponseWriter, r *http.Request) {

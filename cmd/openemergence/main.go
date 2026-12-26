@@ -186,11 +186,19 @@ func runTo(out io.Writer, args []string) int {
 		}
 	}
 	for done, n := 0, 0; done < *ticks; done += n { // day by day, for the line at its end
+		prev := w.CurrentTick()
 		n = min(*ticks-done, sim.DayTicks-w.CurrentTick()%sim.DayTicks)
 		stepRun(w, n, *rainAt-done, func(ev sim.Event) {
 			noteFeed(ev.Villager)
 			fmt.Fprintln(out, eventLine(ev))
 		})
+		// goal-9 M9 (GOAL "How a person uses it"): a line for every fire that
+		// ended in the day just run, in the day it ended.
+		for _, r := range w.Fires() {
+			if r.End > prev && r.End <= w.CurrentTick() {
+				fmt.Fprintln(out, fireLine(r, false))
+			}
+		}
 		if rows := w.DayStats(); w.CurrentTick()%sim.DayTicks == 0 {
 			if w.Season().Name != "" {
 				d := rows[len(rows)-2]
@@ -207,6 +215,15 @@ func runTo(out io.Writer, args []string) int {
 			}
 			fmt.Fprintf(out, "tools: %d\n", w.VillageStock().Tools) // goal-7 M3, PLAN M3
 		}
+	}
+	// goal-9 M9: a fire still burning when the run ends prints last, with
+	// `still burning` in place of what was lost — it has no record, so it is
+	// not in the metrics.
+	if f, ok := w.BurningFire(); ok {
+		fmt.Fprintln(out, fireLine(sim.FireRecord{
+			Start: f.Start, End: w.TickCount(), Building: f.Kind, X: f.X, Y: f.Y,
+			Cause: f.Cause, Lost: f.Lost, Goods: f.Goods, Died: f.Died, Fought: f.Fought,
+		}, true))
 	}
 	// The focus line in GOAL's words for every villager the feed named.
 	for _, name := range feedOrder {

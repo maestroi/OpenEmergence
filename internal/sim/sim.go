@@ -412,6 +412,14 @@ type DayStat struct {
 	// the finished henhouses, the hens living in them and the eggs the
 	// foragers gathered that day.
 	Trees, Saplings, Roots, Henhouses, Hens, Eggs int
+	// goal-9 M9 (PLAN M9): the fires that ended in the game day, and the
+	// wells standing and the people who know how to build one (0 until M11
+	// and M12 fill them). These three ride the metrics report only — never
+	// the state hash, which covers the world, not the report (the DayStat
+	// rule: a field here changes no old hash).
+	Fires   []FireRecord
+	Wells   int
+	Knowers int
 	// years: the season, the food in store in tenths of a day, and how many
 	// were children, too old for children, and couples
 	Season                           Season
@@ -884,6 +892,20 @@ func (w *World) DayStats() []DayStat {
 	return out
 }
 
+// Fires returns a copy of the village's fire records, in the order they
+// ended (goal-9 M9: the report reads them; the copy keeps the world's list
+// private).
+func (w *World) Fires() []FireRecord { return slices.Clone(w.fires) }
+
+// BurningFire returns a copy of the fire burning now, and whether there is
+// one (goal-9 M9: the run prints the fire still burning at the end).
+func (w *World) BurningFire() (Fire, bool) {
+	if w.fire == nil {
+		return Fire{}, false
+	}
+	return *w.fire, true
+}
+
 // SourceCounts reports how many recorded decisions came from each source
 // (M5, GOAL outcome 5: "the metrics count model, stub and fallback
 // decisions"). The three keys are always present.
@@ -990,7 +1012,15 @@ func (w *World) daySnapshot(day int) DayStat {
 			hens += b.Hens
 		}
 	}
-	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs}
+	// goal-9 M9: the fires that ended in the day (the same window as the
+	// deaths), and the wells and knowers — 0 until M11 and M12 fill them.
+	var fires []FireRecord
+	for _, r := range w.fires {
+		if r.End > lo && r.End <= hi {
+			fires = append(fires, r)
+		}
+	}
+	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs, Fires: fires}
 	w.yearsRow(&row)
 	return row
 }

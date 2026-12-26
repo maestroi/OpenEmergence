@@ -57,7 +57,7 @@ type Relation struct{ Name string; Score, Reverse int } // M4b: one side of a pa
 func (w *World) Relation(i, j int) int   // M4b: i's one-sided score of j, −100..100 from 0
 func (w *World) Friends(i int) []Relation // M4b: villagers i scores ≥30 (with Reverse)
 func (w *World) Rivals(i int) []Relation  // M4b: villagers i scores ≤−30 (with Reverse)
-type DayStat struct{ Day, Population, Food int; Actions map[string]int; Stage string; StoneIn int; Trees, Saplings, Roots, Henhouses, Hens, Eggs int } // metrics row per game day (Stage/StoneIn: goal-7 M6; the six nature fields: goal-8 M6, only counted with `nature` 1)
+type DayStat struct{ Day, Population, Food int; Actions map[string]int; Stage string; StoneIn int; Trees, Saplings, Roots, Henhouses, Hens, Eggs int; Fires []FireRecord; Wells, Knowers int } // metrics row per game day (Stage/StoneIn: goal-7 M6; the six nature fields: goal-8 M6, only counted with `nature` 1; Fires/Wells/Knowers: goal-9 M9, the fires that ended that day and the well counts — 0 until M11/M12 — kept out of the hash, dayJSON `fires`/`wells`/`knowers` omitempty, `run` prints each fire via fireLine in cmd/openemergence/fire.go)
 type Brain interface{ Decide(v VillagerView) (Decision, error) } // sim calls only at events
 type AsyncBrain interface { Brain; Arrivals() []Arrival; Waiting(name string) bool } // M5: background asks — Decide returns pending (empty Decision), landed replies queue for the next tick to apply at the tick they arrive (GOAL "Model requests")
 type Arrival struct { Name string; Decision Decision } // one landed reply
