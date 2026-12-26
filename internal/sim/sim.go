@@ -323,6 +323,8 @@ type Villager struct {
 
 	Knows []string // goal-9 M10 (well.go): what this villager knows — "well" once thought of a fire
 
+	WellBuilt int // goal-9 M12 (well.go): the last tick this villager did a tick of build on a well site
+
 	stride int // layout.go: the part of a step that is left over on a path
 
 	since int       // years.go: the tick it became single, of a dead one the tick it died
@@ -1028,7 +1030,13 @@ func (w *World) daySnapshot(day int) DayStat {
 			wells++
 		}
 	}
-	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs, Fires: fires, Wells: wells}
+	knowers := 0 // goal-9 M12: the living who know how to build a well
+	for i := range w.villagers {
+		if w.knowsWell(i) {
+			knowers++
+		}
+	}
+	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs, Fires: fires, Wells: wells, Knowers: knowers}
 	w.yearsRow(&row)
 	return row
 }

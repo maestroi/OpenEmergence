@@ -7,6 +7,7 @@ package sim
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -393,5 +394,292 @@ func TestWellBuilt(t *testing.T) {
 		if w.StateHash() != loaded.StateHash() {
 			t.Error("the saved world does not go on the same")
 		}
+	}
+}
+
+// TestWellKnowledge is goal-9 M12: knowledge lives in people. A builder who
+// works on a well site beside an adult who knows, and who built there in the
+// same or the last 6 ticks, learns; a child with a living parent who knows
+// learns at midnight; when the last who knows dies the feed says it once and
+// no new well is begun, though standing ones keep working and a later fire
+// brings the idea back. This test is what M12 owes.
+func TestWellKnowledge(t *testing.T) {
+	// wellSite puts a well site with its materials delivered.
+	wellSite := func(w *World, x, y int) int {
+		w.buildings = append(w.buildings, Building{Kind: "well", X: x, Y: y})
+		return len(w.buildings) - 1
+	}
+	wellsOf := func(w *World) int {
+		n := 0
+		for _, b := range w.buildings {
+			if b.Kind == "well" && b.Done {
+				n++
+			}
+		}
+		return n
+	}
+	// wantOf counts the wells that stand or are begun.
+	haveOf := func(w *World) int {
+		n := 0
+		for _, b := range w.buildings {
+			if b.Kind == "well" && b.Task != "ruin" {
+				n++
+			}
+		}
+		return n
+	}
+
+	// Two builders, one knowing: both know when the well stands, and a third
+	// who built alone does not.
+	{
+		w := hamlet(t, 20, 0)
+		w.Rules().Set("fire_chance", 0)
+		w.tick = 1          // so a WellBuilt of 0 can mean "never built"
+		wellSite(w, 40, 40) // the 2x2 site covers (40,40)..(41,41)
+		w.villagers[0].X, w.villagers[0].Y = 39, 40
+		w.villagers[1].X, w.villagers[1].Y = 42, 41
+		w.villagers[2].X, w.villagers[2].Y = 59, 60
+		w.learn(0)
+		for n := 0; n < 40; n++ {
+			w.execute(0, Decision{Action: "build", Source: "stub"})
+			w.execute(1, Decision{Action: "build", Source: "stub"})
+		}
+		if wellsOf(w) != 1 {
+			t.Fatalf("the well does not stand: %d", wellsOf(w))
+		}
+		if !w.knowsWell(0) || !w.knowsWell(1) {
+			t.Errorf("the two builders do not both know: %v", knowers(w))
+		}
+		line := fmt.Sprintf("%s learned how to build a well from %s.", w.villagers[1].Name, w.villagers[0].Name)
+		if !said(w, line) {
+			t.Errorf("the feed does not say %q", line)
+		}
+		// The third, who built alone far away, does not.
+		wellSite(w, 60, 60)
+		for n := 0; n < 40; n++ {
+			w.execute(2, Decision{Action: "build", Source: "stub"})
+		}
+		if w.knowsWell(2) {
+			t.Error("the builder who worked alone learned how to build a well")
+		}
+	}
+
+	// A child learns from a living parent who knows, not from a stranger and
+	// not from a dead parent.
+	{
+		w := hamlet(t, 20, 0)
+		w.learn(0) // the parent who knows
+		for _, c := range []int{1, 2, 3} {
+			w.villagers[c].IsChild = true
+			w.villagers[c].bornTick = w.tick
+		}
+		w.villagers[1].shift.Parents = [2]int{1, 0} // parent 0 knows
+		w.villagers[2].shift.Parents = [2]int{3, 0} // parent 3 does not; 0 is a stranger
+		w.villagers[3].shift.Parents = [2]int{5, 0} // parent 4 knew and died
+		w.learn(4)
+		w.villagers[4].Dead = true
+		for n := 0; n < DayTicks+5; n++ {
+			w.Tick()
+		}
+		if !w.knowsWell(1) {
+			t.Error("the child did not learn from its parent who knows")
+		}
+		if w.knowsWell(2) {
+			t.Error("the child learned from a stranger")
+		}
+		if w.knowsWell(3) {
+			t.Error("the child learned from a dead parent")
+		}
+	}
+
+	// A village of 40 that wants two wells, with one who knows and one well
+	// standing.
+	prepared := func(t *testing.T) *World {
+		t.Helper()
+		w := townHamlet(t, 40, 1)
+		w.Rules().Set("disasters", 2)
+		w.Rules().Set("fire_chance", 0)
+		w.Rules().Set("well_people", 10) // 39-40 people want three wells
+		for x := 18; x < 30; x++ {
+			w.field = append(w.field, FieldTile{X: x, Y: 50}, FieldTile{X: x, Y: 51})
+		}
+		for s := 0; s < 4; s++ {
+			w.buildings = append(w.buildings, Building{Kind: "storehouse", X: 40 + 4*s, Y: 30, Done: true, Work: 20})
+		}
+		w.learn(0)
+		for n := 0; n < 8000 && wellsOf(w) < 1; n++ {
+			w.Tick()
+		}
+		if wellsOf(w) != 1 {
+			t.Fatalf("the prepared village never built its well: %d", wellsOf(w))
+		}
+		// The village wants two; keep only the one that stands, so the check
+		// below sees one well and one wanted.
+		kept := -1
+		rest := w.buildings[:0]
+		for i, b := range w.buildings {
+			if b.Kind == "well" && b.Done && kept < 0 {
+				kept = i
+				rest = append(rest, b)
+				continue
+			}
+			if b.Kind == "well" {
+				continue // the second site, begun or not, goes away
+			}
+			rest = append(rest, b)
+		}
+		w.buildings = rest
+		// The builders at the site learned from the knower while it built
+		// (goal-9 M12); for this leg only villager 0 may know.
+		for i := range w.villagers {
+			if i != 0 {
+				w.villagers[i].Knows = nil
+				w.villagers[i].WellBuilt = 0
+			}
+		}
+		if len(knowers(w)) != 1 {
+			t.Fatalf("the prepared village has %v who know, want exactly [0]", knowers(w))
+		}
+		return w
+	}
+	// kill starves the villager to death: Health 0 alone would be healed
+	// before the death block reads it, hunger above 90 makes health fall.
+	kill := func(w *World, i int) {
+		w.villagers[i].Health = 1
+		w.villagers[i].Hunger = 200
+	}
+	countLines := func(w *World, text string) int {
+		n := 0
+		for _, e := range w.feed {
+			if strings.Contains(e.Reason, text) {
+				n++
+			}
+		}
+		return n
+	}
+
+	// Kill the last who knows: the line comes once, 60 days bring no new well
+	// though one is wanted, water can still be drawn at the old one and the
+	// field beside it still grows faster; then a fought fire with idea_chance
+	// 1000 brings the idea back and a well is begun. The same with `people` 0.
+	// Saved right before the death goes on the same; replay is OK.
+	killLeg := func(t *testing.T, people int) {
+		t.Helper()
+		w := prepared(t)
+		if people == 0 {
+			w.Rules().Set("people", 0)
+		}
+		if got := w.daySnapshot(w.tick / DayTicks).Knowers; got != 1 {
+			t.Errorf("the metrics row holds %d knowers, want 1", got)
+		}
+		if have := haveOf(w); have != 1 || w.Survivors()/w.Rule("well_people") <= 1 {
+			t.Fatalf("the village has %d wells and %d people, want one well and more than one wanted", have, w.Survivors())
+		}
+		kill(w, 0)
+		w.Tick()
+		line := fmt.Sprintf("%s was the last who knew how to build a well.", w.villagers[0].Name)
+		if n := countLines(w, line); n != 1 {
+			t.Errorf("the last-knower line came %d times, want 1", n)
+		}
+		if got := w.daySnapshot(w.tick / DayTicks).Knowers; got != 0 {
+			t.Errorf("the metrics row holds %d knowers after the death, want 0", got)
+		}
+		// 60 days bring no new well though one is wanted: 40 people want two,
+		// one stands, and nobody living knows.
+		for n := 0; n < 60*DayTicks; n++ {
+			w.Tick()
+		}
+		if haveOf(w) != 1 {
+			t.Errorf("60 days after the last knower died %d wells stand or are begun, want 1", haveOf(w))
+		}
+		if w.allowed("well") {
+			t.Error("a well may still be begun though nobody lives who knows")
+		}
+		// Water can still be drawn at the old one: a fire is fought with the
+		// well's water alone (the hamlet's meadow holds no shore).
+		if err := w.AdminFire(-1); err != nil {
+			t.Fatalf("AdminFire: %v", err)
+		}
+		drawn := false
+		for n := 0; n < 400 && w.fire != nil && !drawn; n++ {
+			w.Tick()
+			for i := range w.villagers {
+				if w.villagers[i].bucket || w.villagers[i].poured > 0 {
+					drawn = true
+				}
+			}
+		}
+		clearFire(w)
+		if !drawn {
+			t.Error("no water was drawn at the old well after the last knower died")
+		}
+		// The field beside it still grows faster.
+		var wx, wy = -1, -1
+		for _, b := range w.buildings {
+			if b.Kind == "well" && b.Done {
+				wx, wy = b.X, b.Y
+			}
+		}
+		w.field = append(w.field,
+			FieldTile{X: wx + 1, Y: wy + 3, Planted: true},
+			FieldTile{X: 70, Y: 70, Planted: true})
+		near, far := len(w.field)-2, len(w.field)-1
+		for n := 0; n < 200; n++ {
+			w.Tick()
+		}
+		if w.field[near].Growth <= w.field[far].Growth {
+			t.Errorf("the field beside the well grew %d, the other %d", w.field[near].Growth, w.field[far].Growth)
+		}
+		// A fought fire with idea_chance 1000 brings the idea back and a well
+		// is begun.
+		w.Rules().Set("idea_chance", 1000)
+		fightEnd(t, w, 5)
+		if !w.knowsWell(5) {
+			t.Fatalf("with people %d the idea did not come back: %v", people, knowers(w))
+		}
+		begun := false
+		for n := 0; n < 8000 && !begun; n++ {
+			w.Tick()
+			for _, b := range w.buildings {
+				if b.Kind == "well" && !b.Done {
+					begun = true
+				}
+			}
+		}
+		if !begun {
+			t.Error("no new well is begun though the idea came back")
+		}
+	}
+	killLeg(t, 20)
+	killLeg(t, 0) // the same with `people` 0
+
+	// Saved right before the death goes on the same.
+	{
+		w := prepared(t)
+		doc := w.Snapshot()
+		loaded, err := LoadSave(doc)
+		if err != nil {
+			t.Fatalf("LoadSave: %v", err)
+		}
+		loaded.SetBrain(always("builder")) // the brain is not part of the save
+		kill(w, 0)
+		kill(loaded, 0)
+		for n := 0; n < 100; n++ {
+			w.Tick()
+			loaded.Tick()
+			if w.StateHash() != loaded.StateHash() {
+				t.Fatalf("tick %d: the world saved right before the death went another way", n)
+			}
+		}
+	}
+
+	// Replay is OK, windowed as an autosave is.
+	w := prepared(t)
+	w.TrimLogs(w.CurrentTick())
+	for n := 0; n < 10; n++ {
+		w.Tick()
+	}
+	if r := ReplaySave(w.Snapshot()); !r.OK {
+		t.Errorf("a world with a knower does not replay: tick %d %v", r.DifferTick, r.Err)
 	}
 }

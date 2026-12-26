@@ -218,3 +218,76 @@ func (w *World) rateWell() func(x, y int) spot {
 		return spot{score: total, why: "Close to buildings that are far from the shore."}
 	}
 }
+
+// goal-9 M12 (GOAL "Knowledge"): knowledge lives in people. A builder who
+// works on a well site learns from an adult who knows who is beside the site
+// and built there in the same or the last 6 ticks; a child with a living
+// parent who knows learns at midnight; when the last who knows dies the feed
+// says it once, and from then on no new well is begun.
+
+// wellBuildTick is called from the build case of execute on every tick of
+// work on a well site, before the well can be finished: the builder's last
+// build tick is kept, and a builder who does not know yet learns from an
+// adult who knows who is within 1 square of the site and built there in the
+// same or the last 6 ticks.
+func (w *World) wellBuildTick(i, si int) {
+	v := &w.villagers[i]
+	v.WellBuilt = w.tick
+	if w.knowsWell(i) {
+		return
+	}
+	b := &w.buildings[si]
+	fw, fh, _ := BuildingSpan(b.Kind)
+	for j := range w.villagers {
+		o := &w.villagers[j]
+		if j == i || o.Dead || o.IsChild || !w.knowsWell(j) || o.WellBuilt <= 0 {
+			continue
+		}
+		if o.WellBuilt < w.tick-6 || o.WellBuilt > w.tick {
+			continue
+		}
+		dx, dy := 0, 0
+		if o.X < b.X {
+			dx = b.X - o.X
+		} else if o.X >= b.X+fw {
+			dx = o.X - (b.X + fw - 1)
+		}
+		if o.Y < b.Y {
+			dy = b.Y - o.Y
+		} else if o.Y >= b.Y+fh {
+			dy = o.Y - (b.Y + fh - 1)
+		}
+		if dx+dy <= 1 {
+			w.learn(i)
+			w.say("%s learned how to build a well from %s.", v.Name, o.Name)
+			return
+		}
+	}
+}
+
+// childKnowledge is the midnight turn of goal-9 M12: a child with a living
+// parent who knows learns it, without a line.
+func (w *World) childKnowledge() {
+	for j := range w.villagers {
+		c := &w.villagers[j]
+		if c.Dead || !c.IsChild || w.knowsWell(j) {
+			continue
+		}
+		for _, p := range c.shift.Parents {
+			if p > 0 && !w.villagers[p-1].Dead && w.knowsWell(p-1) {
+				w.learn(j)
+				break
+			}
+		}
+	}
+}
+
+// lastWellKnower is called beside w.lost(i) in the death block, whatever the
+// cause and whatever the `people` rule: when the dead one knew and nobody
+// living knows any more, the feed says it once.
+func (w *World) lastWellKnower(i int) {
+	if !slices.Contains(w.villagers[i].Knows, "well") || w.anyKnowsWell() {
+		return
+	}
+	w.say("%s was the last who knew how to build a well.", w.villagers[i].Name)
+}

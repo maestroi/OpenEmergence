@@ -244,6 +244,7 @@ func (w *World) Tick() []Event {
 			w.pushFeed(de)
 			events = append(events, de)
 			w.lost(i)
+			w.lastWellKnower(i) // goal-9 M12: the last who knew how to build a well
 			// M4a: a death it saw — every living villager next to the dead
 			// one remembers it.
 			for j := range w.villagers {
@@ -654,7 +655,8 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		} else {
 			events = append(events, w.dayTurnVillage()...) // goal-4 M1d: children grow, qualifying houses birth
 		}
-		w.henDay() // goal-8 M4: the henhouses eat, lay and multiply at the day's turn
+		w.henDay()         // goal-8 M4: the henhouses eat, lay and multiply at the day's turn
+		w.childKnowledge() // goal-9 M12: a child with a living parent who knows learns at midnight
 	}
 	w.peopleTick()
 	// M6: the per-tick state hash goes into the save, so a replay can report
@@ -1482,6 +1484,9 @@ func (w *World) execute(i int, d Decision) bool {
 		before := b.Work
 		b.Work += w.effort(i)
 		w.wearTool(i, b.Work/4-before/4) // every 4 work of building is one use (GOAL "Tools")
+		if b.Kind == "well" {            // goal-9 M12: knowledge lives in people
+			w.wellBuildTick(i, si)
+		}
 		v.Action = "build"
 		v.Sleeping = false
 		v.workKind, v.workTile = "build", si // M1e: the work continues tick by tick at the site

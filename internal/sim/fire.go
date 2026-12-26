@@ -687,5 +687,6 @@ func (w *World) hashFire(h *quickHash) {
 		putByte(h, b2(w.villagers[i].bucket))
 		putInt(h, int64(w.villagers[i].poured))
 		putStr(h, strings.Join(w.villagers[i].Knows, ",")) // goal-9 M10: the knowledge rides too
+		putInt(h, int64(w.villagers[i].WellBuilt))         // goal-9 M12: the last build tick rides too
 	}
 }

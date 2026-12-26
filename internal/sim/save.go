@@ -159,15 +159,16 @@ type SaveVillager struct {
 	// villager helps, bucket while it carries drawn water, poured the buckets
 	// it has poured (M10 reads poured before the reset) — omitempty, so a
 	// world without a fire keeps its document as it was.
-	Fights   bool     `json:"fights,omitempty"`
-	Bucket   bool     `json:"bucket,omitempty"`
-	Poured   int      `json:"poured,omitempty"`
-	Knows    []string `json:"knows,omitempty"`  // goal-9 M10 (well.go): what the villager knows — "well"
-	Stride   int      `json:"stride,omitempty"` // layout: the part of a step that is left over
-	Action   string   `json:"action"`
-	Dead     bool     `json:"dead"`
-	Sleeping bool     `json:"sleeping"`
-	Path     [][2]int `json:"path"`
+	Fights    bool     `json:"fights,omitempty"`
+	Bucket    bool     `json:"bucket,omitempty"`
+	Poured    int      `json:"poured,omitempty"`
+	Knows     []string `json:"knows,omitempty"`     // goal-9 M10 (well.go): what the villager knows — "well"
+	WellBuilt int      `json:"wellBuilt,omitempty"` // goal-9 M12 (well.go): the last build tick on a well site
+	Stride    int      `json:"stride,omitempty"`    // layout: the part of a step that is left over
+	Action    string   `json:"action"`
+	Dead      bool     `json:"dead"`
+	Sleeping  bool     `json:"sleeping"`
+	Path      [][2]int `json:"path"`
 	// GatherIntent is M5's walk-fulfilled model gather: the save holds the
 	// whole world state, so a resumed walker keeps finishing its gather.
 	GatherIntent bool `json:"gatherIntent,omitempty"`
@@ -360,9 +361,10 @@ func (w *World) Snapshot() SaveDoc {
 			WorkKind: v.workKind, WorkTile: v.workTile,
 			Tool:   v.Tool,
 			Fights: v.fights, Bucket: v.bucket, Poured: v.poured,
-			Knows:  slices.Clone(v.Knows),
-			Stride: v.stride,
-			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
+			Knows:     slices.Clone(v.Knows),
+			WellBuilt: v.WellBuilt,
+			Stride:    v.stride,
+			Action:    v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
 			IsChild:      v.IsChild,
 			BornTick:     v.bornTick,
@@ -589,9 +591,10 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			workKind: sv.WorkKind, workTile: sv.WorkTile,
 			Tool:   sv.Tool,
 			fights: sv.Fights, bucket: sv.Bucket, poured: sv.Poured,
-			Knows:  append([]string(nil), sv.Knows...),
-			stride: sv.Stride,
-			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
+			Knows:     append([]string(nil), sv.Knows...),
+			WellBuilt: sv.WellBuilt,
+			stride:    sv.Stride,
+			Action:    sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,
