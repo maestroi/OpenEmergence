@@ -644,15 +644,16 @@ func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
 // chat performs one chat-completions request and returns the reply's
 // content. Every request carries max_tokens (GOAL "How a person uses it":
 // 300 for a decision, 600 for a day plan) so a thinking model cannot run
-// away; response_format is json_object (GOAL.md L46).
-func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool) (string, error) {
+// away; response_format is json_object (GOAL.md L46). With options the reply is
+// {"do": one of them, "why": …}.
+func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool, options ...string) (string, error) {
 	reqBody := map[string]any{
 		"model": c.Model,
 		"messages": []map[string]string{
 			{"role": "system", "content": system},
 			{"role": "user", "content": user},
 		},
-		"response_format": responseFormat(),
+		"response_format": responseFormat(options...),
 		"max_tokens":      maxTokens,
 	}
 	// M3b (GOAL "Model server"): thinking off by default — a thinking
@@ -924,9 +925,23 @@ func userPrompt(v sim.VillagerView) string {
 // measured 2026-12-19 against an OpenAI-compatible server running Qwen 35B:
 // it ignored goal 1's json_schema form and replied in prose, but it followed
 // json_object — the reply's fields and the allowed actions are described in
-// the system message instead of a schema).
-func responseFormat() map[string]any {
-	return map[string]any{"type": "json_object"}
+// the system message instead of a schema). With options it also carries the
+// schema of a choice: llama-server then lets the model write nothing but one of
+// them, where Qwen 3.5 9B wrote "haul" for "hauler". The type stays json_object,
+// so a server that does not know the field can do what it did before.
+func responseFormat(options ...string) map[string]any {
+	f := map[string]any{"type": "json_object"}
+	if len(options) > 0 {
+		f["schema"] = map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"do":  map[string]any{"type": "string", "enum": options},
+				"why": map[string]any{"type": "string"},
+			},
+			"required": []string{"do", "why"},
+		}
+	}
+	return f
 }
 
 // SourceMark renders a decision's source as the feed's trailing mark
