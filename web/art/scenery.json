@@ -5,165 +5,285 @@
     32,
     32
   ],
-  "winter_house": [
+  "_house0": [
     32,
     0,
     32,
     32
   ],
-  "autumn_house": [
+  "_house1": [
     64,
     0,
     32,
     32
   ],
-  "winter_stone_house": [
+  "_house2": [
     96,
     0,
     32,
     32
   ],
-  "autumn_stone_house": [
+  "_house3": [
     128,
     0,
+    32,
+    32
+  ],
+  "winter_house0": [
+    160,
+    0,
+    32,
+    32
+  ],
+  "winter_house1": [
+    192,
+    0,
+    32,
+    32
+  ],
+  "winter_house2": [
+    224,
+    0,
+    32,
+    32
+  ],
+  "winter_house3": [
+    0,
+    32,
+    32,
+    32
+  ],
+  "autumn_house0": [
+    32,
+    32,
+    32,
+    32
+  ],
+  "autumn_house1": [
+    64,
+    32,
+    32,
+    32
+  ],
+  "autumn_house2": [
+    96,
+    32,
+    32,
+    32
+  ],
+  "autumn_house3": [
+    128,
+    32,
+    32,
+    32
+  ],
+  "_stone_house0": [
+    160,
+    32,
+    32,
+    32
+  ],
+  "_stone_house1": [
+    192,
+    32,
+    32,
+    32
+  ],
+  "_stone_house2": [
+    224,
+    32,
+    32,
+    32
+  ],
+  "_stone_house3": [
+    0,
+    64,
+    32,
+    32
+  ],
+  "winter_stone_house0": [
+    32,
+    64,
+    32,
+    32
+  ],
+  "winter_stone_house1": [
+    64,
+    64,
+    32,
+    32
+  ],
+  "winter_stone_house2": [
+    96,
+    64,
+    32,
+    32
+  ],
+  "winter_stone_house3": [
+    128,
+    64,
+    32,
+    32
+  ],
+  "autumn_stone_house0": [
+    160,
+    64,
+    32,
+    32
+  ],
+  "autumn_stone_house1": [
+    192,
+    64,
+    32,
+    32
+  ],
+  "autumn_stone_house2": [
+    224,
+    64,
+    32,
+    32
+  ],
+  "autumn_stone_house3": [
+    0,
+    96,
     32,
     32
   ],
   "winter_storehouse": [
-    160,
-    0,
+    32,
+    96,
     32,
     32
   ],
   "autumn_storehouse": [
-    192,
-    0,
+    64,
+    96,
     32,
     32
   ],
   "winter_big_storehouse": [
-    224,
-    0,
+    96,
+    96,
     32,
     32
   ],
   "autumn_big_storehouse": [
-    0,
-    32,
+    128,
+    96,
     32,
     32
   ],
   "winter_fishing_hut": [
-    32,
-    32,
+    160,
+    96,
     32,
     32
   ],
   "autumn_fishing_hut": [
-    64,
-    32,
+    192,
+    96,
     32,
     32
   ],
   "winter_workshop": [
+    224,
     96,
-    32,
     32,
     32
   ],
   "autumn_workshop": [
+    0,
     128,
-    32,
     32,
     32
   ],
   "winter_henhouse": [
-    160,
     32,
+    128,
     32,
     32
   ],
   "autumn_henhouse": [
-    192,
-    32,
+    64,
+    128,
     32,
     32
   ],
   "winter_quarry_pit": [
-    224,
-    32,
+    96,
+    128,
     32,
     32
   ],
   "autumn_quarry_pit": [
-    0,
-    64,
+    128,
+    128,
     32,
     32
   ],
   "winter_farm_plot": [
-    32,
-    64,
+    160,
+    128,
     64,
     32
   ],
   "autumn_farm_plot": [
-    96,
-    64,
+    0,
+    160,
     64,
     32
   ],
   "winter_fence": [
-    160,
     64,
+    160,
     16,
     16
   ],
   "winter_tree0": [
-    176,
-    64,
+    80,
+    160,
     32,
     40
   ],
   "autumn_tree0": [
-    208,
-    64,
+    112,
+    160,
     32,
     40
   ],
   "winter_tree1": [
-    0,
-    104,
+    144,
+    160,
     32,
     40
   ],
   "autumn_tree1": [
-    32,
-    104,
+    176,
+    160,
     32,
     40
   ],
   "winter_tree2": [
-    64,
-    104,
+    208,
+    160,
     32,
     40
   ],
   "autumn_tree2": [
-    96,
-    104,
+    0,
+    200,
     32,
     40
   ],
   "winter_tree3": [
-    128,
-    104,
+    32,
+    200,
     32,
     40
   ],
   "autumn_tree3": [
-    160,
-    104,
+    64,
+    200,
     32,
     40
   ]

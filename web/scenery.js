@@ -12,7 +12,11 @@ const scenery = (() => {
     }
   }
 
-  function dress(sprite, season, key) {
+  function dress(sprite, season, key, b) {
+    if (key === 'house' || key === 'stone_house') {
+      key += variation(b.y * 128 + b.x) % 4;
+      if (season !== 'winter' && season !== 'autumn') season = '';
+    }
     const texture = textures.get(season + '_' + key);
     if (texture) sprite.texture = texture;
     return sprite;

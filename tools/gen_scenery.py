@@ -49,6 +49,41 @@ def snow(image, ridges):
                 pen.point((x, y+2), '#9db4c8')
 
 
+def cottages(kind, base, season, ridges):
+    roofs = ['843747 c55439 fa8c45', '48597a 6d87a3 9db4c8',
+             '244850 317368 66ad85', '672e40 98383a e46936']
+    stone = int(kind == 'stone_house')
+    for i in range(4):
+        image = base.copy()
+        roof = image.crop((0, 0, 32, 18))
+        recolour(roof, dict(zip(roofs[stone].split(), roofs[(stone+i) % 4].split())))
+        image.paste(roof, (0, 0))
+        pen = ImageDraw.Draw(image)
+        ink = '#392b40'
+        if i == 1:  # split logs
+            for x, y in [(2, 26), (6, 26), (4, 23)]:
+                pen.rectangle((x, y, x+4, y+4), ink)
+                pen.rectangle((x+1, y+1, x+3, y+3), '#dc9150')
+                pen.point((x+2, y+2), '#804035')
+        if i == 2:  # coopered barrel
+            pen.rectangle((23, 22, 30, 30), ink)
+            pen.rectangle((24, 23, 29, 29), '#b6693f')
+            pen.line((25, 23, 25, 29), '#dc9150')
+            for y in (24, 28):
+                pen.line((24, y, 29, y), '#48597a')
+        if i == 3:
+            pen.rectangle((4, 26, 11, 29), ink)
+            pen.line((5, 27, 10, 27), '#dc9150')
+            if season != 'winter':
+                for x, y in [(5, 25), (8, 24), (10, 25)]:
+                    pen.line((x, y, x, 26), '#318056')
+                    pen.line((x-1, y, x+1, y), '#e64252')
+                    pen.point((x, y-1), '#ffda71')
+        if season == 'winter':
+            snow(image, ridges + [[], [(4, 7, 23)], [(24, 29, 22)], [(4, 11, 25)]][i])
+        frames[f'{season}_{kind}{i}'] = image
+
+
 def seasons():
     atlas = json.loads((ART/'atlas.json').read_text())
     tiles = [(9, 22, 2), (7, 24, 5), (5, 13, 8), (18, 26, 8),
@@ -65,9 +100,15 @@ def seasons():
     for kind, ridges in roofs.items():
         f = atlas[kind]
         base = cut(f['sheet'], f['x'], f['y'], f['w'], f['h'])
+        house = kind in ('house', 'stone_house')
+        if house:
+            cottages(kind, base, '', ridges)
         for season, shade in [('winter', 'a4bbcf'), ('autumn', '886138')]:
             image = base.copy()
             recolour(image, {'436646': shade, '386947': shade})
+            if house:
+                cottages(kind, image, season, ridges)
+                continue
             if season == 'winter':
                 snow(image, ridges)
             frames[season+'_'+kind] = image

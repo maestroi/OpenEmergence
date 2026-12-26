@@ -968,7 +968,7 @@ function buildings(s) {
   for (const b of s.buildings || []) {
     if (!b.done) continue;
     const drawn = b.name && b.name !== BUILDING_NAMES[b.kind] ? b.name.replaceAll(' ', '_') : b.kind; // stone_house
-    const sprite = scenery.dress(art.sprite(drawn), look, drawn);
+    const sprite = scenery.dress(art.sprite(drawn), look, drawn, b);
     sprite.label = drawn;
     const {width: w, height: h} = sprite.texture.frame;
     sprite.anchor.set(.5, 1); // bottom-centre of the footprint
