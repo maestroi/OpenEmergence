@@ -25,6 +25,9 @@ func TestNatureT1LoadWorld(t *testing.T) {
 	if err := w.SetRule("people", 0); err != nil { // the number is from before the rule people
 		t.Fatal(err)
 	}
+	if err := w.SetRule("tidy", 0); err != nil { // and from before the rule tidy
+		t.Fatal(err)
+	}
 	w.SetBrain(llm.NewStub(1)) // run --llm stub's brain
 	for k := 0; k < 1440; k++ {
 		w.Tick()

@@ -154,12 +154,13 @@ type SaveVillager struct {
 	WorkTile int    `json:"workTile,omitempty"`
 	// goal-7 M4 (GOAL "Tools"): the uses left on the carried tool, 0 for none
 	// — omitempty, so a town-0 world's document is the one from before this goal.
-	Tool     int      `json:"tool,omitempty"`
-	Stride   int      `json:"stride,omitempty"` // layout: the part of a step that is left over
-	Action   string   `json:"action"`
-	Dead     bool     `json:"dead"`
-	Sleeping bool     `json:"sleeping"`
-	Path     [][2]int `json:"path"`
+	Tool      int      `json:"tool,omitempty"`
+	Stride    int      `json:"stride,omitempty"`    // layout: the part of a step that is left over
+	FieldWalk bool     `json:"fieldWalk,omitempty"` // tidy: this walk starts or ends on a field
+	Action    string   `json:"action"`
+	Dead      bool     `json:"dead"`
+	Sleeping  bool     `json:"sleeping"`
+	Path      [][2]int `json:"path"`
 	// GatherIntent is M5's walk-fulfilled model gather: the save holds the
 	// whole world state, so a resumed walker keeps finishing its gather.
 	GatherIntent bool `json:"gatherIntent,omitempty"`
@@ -233,6 +234,7 @@ type SaveDoc struct {
 	Upgraded      int            `json:"upgraded,omitempty"`      // evolve: the day of the last upgrade the village began by itself
 	Calendar      *calendar      `json:"calendar,omitempty"`      // years: where in the year the village is
 	Seasons       []SeasonStat   `json:"seasons,omitempty"`       // years: what happened in each season
+	Yard          *Graveyard     `json:"yard,omitempty"`          // tidy: the graveyard
 	Tiles         []int          `json:"tiles"`
 	Deaths        []Death        `json:"deaths,omitempty"` // everybody who died so far
 	Bushes        []SaveBush     `json:"bushes"`
@@ -272,7 +274,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"tidy", 0}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -310,6 +312,10 @@ func (w *World) Snapshot() SaveDoc {
 		c := w.calendar
 		doc.Calendar, doc.Seasons = &c, w.Seasons()
 	}
+	if w.yard.W > 0 {
+		y := w.yard
+		doc.Yard = &y
+	}
 	doc.Wear = copyIntMap(w.wear)
 	doc.Deaths = w.Deaths()
 	// goal-4 M1b: the resource overlays and the work in flight ride the save
@@ -336,9 +342,10 @@ func (w *World) Snapshot() SaveDoc {
 			CarryWood: v.CarryWood, CarryStone: v.CarryStone, CarryFish: v.CarryFish,
 			FishWork: v.fishWork,
 			WorkKind: v.workKind, WorkTile: v.workTile,
-			Tool:   v.Tool,
-			Stride: v.stride,
-			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
+			Tool:      v.Tool,
+			Stride:    v.stride,
+			FieldWalk: v.fieldWalk,
+			Action:    v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
 			IsChild:      v.IsChild,
 			BornTick:     v.bornTick,
@@ -522,6 +529,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		m := *doc.Move
 		w.move = &m
 	}
+	if doc.Yard != nil {
+		w.yard = *doc.Yard
+	}
 	if err := w.checkEvolve(); err != nil {
 		return nil, err
 	}
@@ -554,9 +564,10 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			CarryWood: sv.CarryWood, CarryStone: sv.CarryStone, CarryFish: sv.CarryFish,
 			fishWork: sv.FishWork,
 			workKind: sv.WorkKind, workTile: sv.WorkTile,
-			Tool:   sv.Tool,
-			stride: sv.Stride,
-			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
+			Tool:      sv.Tool,
+			stride:    sv.Stride,
+			fieldWalk: sv.FieldWalk,
+			Action:    sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,

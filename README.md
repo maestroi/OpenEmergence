@@ -134,7 +134,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (61 rules ship):
+unit, default and allowed min/max (63 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -143,7 +143,7 @@ unit, default and allowed min/max (61 rules ship):
 A world started without a rules file lives by the default values in
 `rules/thriving.json` — the shipped source of the registry's defaults
 (`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3,
-`catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town` and `people` 1, which are
+`catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town`, `people` and `tidy` 1, which are
 not in that file, so that an old village loaded with it goes on as it was.
 `starting_stock` is the food a new village begins with; later it changes nothing.
 An unknown name or an out-of-range value is refused with a clear message
@@ -577,6 +577,25 @@ begins with what the people of the village are like, and what that does to its s
 
 A world saved without the rule goes on with `people` 0, exactly as before. Switched
 on there, everybody gets stats at once and starts to learn from then on.
+
+## A tidy village
+
+With the rule `tidy` on 1, as in a new world, the village keeps its dead in one
+place and its new fields in one block.
+
+- **Graveyard**: at the first death the village picks a reachable spot just
+  outside it, about 4–8 squares from the nearest building, off paths, doors
+  and fields, with room to grow. Graves go there in rows and the page draws
+  a fence. Nothing else is built on it. When the yard is full, the oldest grave
+  is reused or the yard grows. With `years` off, graves do not pile up without
+  end. If there is no room, the grave stays where the person died.
+- **Fields**: a new farm plot gets its eight squares as one neat block and
+  prefers a place beside another plot. If no full block fits, another spot is
+  chosen. Old fields stay where they are.
+- **Walking**: a planted square costs more to walk (`crop_cost`, default 250),
+  so people go around unless they work there. Planted squares stay walkable.
+
+A world saved without the rule goes on with `tidy` 0, exactly as before.
 
 ## The size of the map
 

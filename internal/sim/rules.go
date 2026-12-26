@@ -122,6 +122,11 @@ var defaultRuleTable = []Rule{
 	{Name: "level_work", Unit: "ticks of work for level 1, 4 times that for level 2, 9 for level 3", Default: 150, Min: 10, Max: 2000},
 	{Name: "teach_work", Unit: "ticks of work a child learns a day per level of its teacher", Default: 8, Min: 0, Max: 100},
 	{Name: "quiet_places", Unit: "places kept empty per point of charisma below 6", Default: 7, Min: 0, Max: 20},
+	// Tidy (tidy.go): 1 keeps graves in a yard, new fields in one block, and
+	// planted squares slower to walk. 1 in a new world; a save from before
+	// the rule loads with 0 (laterRules, preChangeRuleDefaults).
+	{Name: "tidy", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "crop_cost", Unit: "walk cost of a planted square", Default: 250, Min: 150, Max: 400},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

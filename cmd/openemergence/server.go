@@ -772,6 +772,8 @@ type stateJSON struct {
 	LastAnswer string  `json:"last_answer"`
 	// layout: the squares worn to a path
 	Paths []int `json:"paths,omitempty"`
+	// tidy: the graveyard, once the first death has found room for it
+	Graveyard *sim.Graveyard `json:"graveyard,omitempty"`
 	// years
 	Season *seasonJSON `json:"season,omitempty"`
 	// when each line of the feed happened
@@ -943,6 +945,9 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	}
 	st.Paths = w.Paths()
 	st.Saplings = w.Saplings() // goal-8 M7: the page draws the saplings where they stand
+	if g, ok := w.Graveyard(); ok {
+		st.Graveyard = &g
+	}
 	for i, b := range w.Buildings() {
 		st.Buildings = append(st.Buildings, buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i), Name: w.Name(i), Gives: w.Gives(i), Task: b.Task, Hens: b.Hens, Eggs: b.Eggs})
 		if !b.Done || b.Task != "" { // goal-4 M1c: the open sites with their progress and need
