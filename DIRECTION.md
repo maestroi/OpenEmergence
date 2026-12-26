@@ -1,8 +1,8 @@
 # DIRECTION — goal 8, "living nature"
 
-**Focus:** none — the goal is met and `DONE` stands; the next step is the DONE gate (all 80 checks, ~27m), whose only open record (T1) was re-run green on f6c3658 (`rc=0`, `survivors: 34` + TestLoadKnobs PASS).
+**Focus:** none — the goal is met and `DONE` stands again (recreated at 6b4eb6d after the 03:29 claim's two stale failures were fixed and re-run green); the next step is the DONE gate, which re-runs all checks (187 recorded pass).
 **Parked:** nothing to park — no unchecked items remain; the recorded play gaps (fit-zoom label collisions, phone status-bar clip, feed-ring scroll-away, `--help` wording) stay as NOTES because M9's blind play judged them non-blocking and no user-runnable failing check exists without inventing one.
-**Watch:** the loop re-flagged the same stale T1 record a 5th time (00:08 record predates the tree_days fix and every green run since); the DONE gate's re-run is what settles it for good.
+**Watch:** stale failure records caused one false DONE failure (03:29: the merge-base record pre-dated the PR #24 merge d251497, G3M6 was the documented near-threshold flake); both were re-run green, so treat a recorded failure as suspect until its commit is checked against the fix time.
 
 **Rulings:**
 
@@ -16,3 +16,4 @@
 - **Speed flags 4th pass, no item (2026-12-26).** Re-read: `G8release.sh` 28–32 is a pin list for `grep -q '0\.10\.0'`, `donegate.sh` runs `test -f`/`sh -n` only, `G7release.sh`/`G6M10.sh` list pin filenames — none executes another check; the loop's static match hits filenames inside pin lists. Ruling stands; no speed item.
 - **No tool item (2026-12-26).** The counted hand-runs (`python3`/`sleep`/`curl` in the play sessions) are the serve-probe job `tools/oe-probe` already does ("replaces the hand-rolled start-serve/sleep/curl/parse job"); a goal-6 ruling already covers them. Sessions use oe-probe; no new tool.
 - **T1 re-flagged a 5th time; re-run green, DONE created (2026-12-26).** The loop's failure record again predates the fix; ran the verbatim CHECKS.md command once on f6c3658 → rc=0. Every GOAL.md outcome and ACCEPTANCE M1–M8 is met by recorded-green checks, so DONE stands with the evidence and the DONE gate re-runs all 80. (The ux-deferral ruling is dropped: M9's play ran and filed no fix item — the deferral is spent.)
+- **DONE recreated after the 03:29 stale-failure claim (2026-12-26).** The two gate failures were a record pre-dating the PR #24 merge (fixed by the local merge d251497, regression item green: `gate: every acceptance check passes`) and the documented G3M6 near-threshold flake (re-run green: `model share best 45% (>= 45, ceiling 88.9)`). With 187 checks recorded pass, no unchecked/blocked items and every GOAL.md outcome met by recorded-green checks, DONE was recreated with the recorded evidence; no plan change.

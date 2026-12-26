@@ -1,0 +1,36 @@
+# DONE — goal 8, "living nature" (0.10.0)
+
+Every acceptance check passes (the loop's latest record: 187 pass; the 03:29
+DONE-claim failures — the merge-base/verify record pre-dating the PR #24
+merge, and the documented near-threshold G3M6 flake — were both fixed and
+re-run green by the regression item: `gate: every acceptance check passes`).
+No unchecked or blocked items remain in PLAN.md. Key evidence, each command
+with its real recorded output (`.git/openloop-evidence/` unless noted):
+
+- `./verify.sh` → `verify: OK` VERIFY-RC=0 (loop gate on the regression
+  item, 04:02, incl. the merged internal/tune package).
+- `go test ./internal/sim -run '^TestNatureForest$'` → `--- PASS: TestNatureForest` (M1)
+- `go test ./internal/sim -run '^TestNaturePlanting$'` → `--- PASS: TestNaturePlanting` (M2)
+- `go test ./internal/sim -run '^TestNatureRoots$'` → `--- PASS: TestNatureRoots` (M3)
+- `go test ./internal/sim -run '^TestNatureHens$'` → `--- PASS: TestNatureHens` (M4)
+- `go test ./internal/sim -run '^TestNatureSaves$'` → `--- PASS: TestNatureSaves (11.57s)` (M5)
+- `sh checks/G8nature.sh` (M6, GOAL outcomes 1/2/3/5 on seeds 1-5/512/650):
+  `seed 512: trees 98% of the map, saplings 252, winter roots true, henhouses 2 hens 16 eggs 1992, starved 0 (nature 0 0)` …
+  `PASS: outcome 1: every seed keeps 40%+ of its trees and plants saplings`
+  `PASS: outcome 2: seeds 1-5 harvest roots in every winter after the first`
+  `PASS: outcome 3: 5 of seeds 1-5 have a henhouse with living hens and gathered eggs`
+  `PASS: outcome 5: no seed starves more with nature 1 than with nature 0`
+- `sh checks/G8page.sh` (M7): `PASS desktop` / `PASS phone` / `PASS: G8page.sh: PASS (all checks)`;
+  pictures 1280x800 + 390x844 read back (G8page.desktop.png / G8page.phone.png).
+- `sh checks/G8release.sh` (M8): `PASS: VERSION says 0.10.0` … `PASS: openemergence --version prints 0.10.0` / `G8release.sh: PASS (all checks)`;
+  fresh build of the release locally, `--version` prints 0.10.0. No tag or release by hand (human act; the release is proven locally per the standing ruling).
+- M9 release play (checkless [ux] item): fresh blind tester, recorded play in
+  NOTES.md — first-time person gets exactly what the README promises.
+- `git merge-base --is-ancestor origin/main HEAD && ./verify.sh` → rc=0 after
+  the PR #24 merge d251497 (`gate: every acceptance check passes`).
+- `sh checks/G3M6.sh` → `auto day lengthened to 90s; model share best 45% (>= 45, ceiling 88.9)` / `G3M6.sh: PASS (all checks)`.
+- Outcome 10 (goals 4-7 outcomes hold, exact replay): G3M8/G4M8/G5M8/G6M10/
+  G7release/G6T4ReplayExact yardsticks all green in the loop's record.
+- Outcome 9 (reads well, no overlapping names): G8page's no-overlap assertion
+  green at both sizes; the blind plays' fit-zoom label-collision notes are
+  recorded non-blocking gaps (NOTES.md, DIRECTION ruling), not failing checks.
