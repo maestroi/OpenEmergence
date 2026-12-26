@@ -6,6 +6,19 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+The village keeps its dead in one yard, new fields in one block, and walks
+around planted squares. The rule `tidy` (1 in a new world, 0 switches it off)
+carries it; worlds saved before it load with `tidy` 0 and go on with the same
+state hash.
+
+- **Graveyard**: the first death picks a reachable spot at the village edge.
+  Graves go there in rows, the page draws a fence, and nothing else is built
+  on it.
+- **Fields**: a new farm plot gets its eight squares as one neat block and
+  prefers a place beside another plot. Old fields stay where they are.
+- **Walking**: a planted square costs more (`crop_cost`). People go around
+  unless they work there, and planted squares stay walkable.
+
 No two people are alike, so no two villages are. The rule `people` (1 in a new
 world, 0 switches it off) carries it; worlds saved before it load with `people`
 0 and go on with the same state hash.

@@ -317,7 +317,8 @@ type Villager struct {
 	shift        ShiftState       // shift.go: the chosen job and family, used while the rule `shifts` is 1
 	Tool         int              // goal-7 M4 (GOAL "Tools"): uses left on the carried tool, 0 for none — saved, and one use per finished tree, stone or harvest and per 4 work of building
 
-	stride int // layout.go: the part of a step that is left over on a path
+	stride    int  // layout.go: the part of a step that is left over on a path
+	fieldWalk bool // tidy: this walk starts or ends on a field, so planted squares keep their usual cost
 
 	since int       // years.go: the tick it became single, of a dead one the tick it died
 	from  [2]string // years.go: the names of its parents, which stay when their graves are gone
@@ -519,7 +520,11 @@ type World struct {
 	land   []int32 // lands() of landOf
 	landOf []int
 	landAt int
-	queues [2][]int32
+	queues [3][]int32
+
+	yard      Graveyard // tidy.go: the graveyard, empty until the first death
+	sown      []bool
+	fieldDest bool // tidy: this search starts or ends on a field, so planted squares keep their usual cost
 }
 
 // names is the GOAL.md L31 fixed name list — it covers the stock world's 20
@@ -1094,6 +1099,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.peopleOn() {
 		w.hashPeople(h)
+	}
+	if w.tidyOn() {
+		w.hashTidy(h)
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

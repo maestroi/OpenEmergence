@@ -395,12 +395,13 @@ func (w *World) seekMeal(i int, stored bool) (act string, found bool) {
 // walkTo sets villager i on its way; goal is "meal" or "".
 func (w *World) walkTo(i, x, y int, goal string) bool {
 	v := &w.villagers[i]
-	p := w.pathTo(v.X, v.Y, x, y)
+	p := w.pathFor(i, x, y)
 	if len(p) == 0 {
 		return false
 	}
 	v.path, v.Action, v.Sleeping = p, "move_to", false
 	v.shift.Goal, v.shift.TX, v.shift.TY = goal, x, y
+	w.markFieldWalk(i, x, y)
 	return true
 }
 

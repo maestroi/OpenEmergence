@@ -96,9 +96,13 @@ func (w *World) isPath(t int) bool { return w.wear[t] >= w.Rule("path_steps") }
 // search looks for the quickest ways from the squares in from, until it comes
 // to a square that fits (nil: over the whole map). It returns that square or
 // -1, the time to every square it saw (path_speed for a square of grass, 100
-// for one of path, -1 for a square it did not see) and the square before it. All
-// walking under the rule is planned here.
+// for one of path, crop_cost for a planted square under tidy, -1 for a square
+// it did not see) and the square before it. All walking under the rule is
+// planned here.
 func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev []int32) {
+	if w.cropSearch() {
+		return w.searchCrop(from, fits)
+	}
 	n, walls := len(w.tiles), w.blocked()
 	buf := w.spare
 	w.spare = nil // whoever is done with the result gives it back
@@ -118,8 +122,8 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 	// A step costs one of two numbers, so two plain queues stay in order by
 	// themselves: the squares reached over a path and those over grass.
 	paths, rest := w.queues[0][:0], w.queues[1][:0]
-	w.queues = [2][]int32{} // fits may search too
-	defer func(p, r *[]int32) { w.queues = [2][]int32{*p, *r} }(&paths, &rest)
+	w.queues = [3][]int32{} // fits may search too
+	defer func(p, r *[]int32) { w.queues[0], w.queues[1] = *p, *r }(&paths, &rest)
 	nextP, nextR := 0, 0
 	for _, t := range from {
 		cost[t] = 0
@@ -166,7 +170,12 @@ func (w *World) nearest(x0, y0 int, fits func(x, y int) bool) (int, int, bool) {
 }
 
 func (w *World) nearestSquare(from int, fits func(t int) bool) (int, int, bool) {
+	was := w.fieldDest
+	if !was && w.tidyOn() && w.fieldAt(from%w.size, from/w.size) >= 0 {
+		w.fieldDest = true
+	}
 	end, cost, _ := w.search([]int{from}, fits)
+	w.fieldDest = was
 	w.spare = cost[:cap(cost)]
 	if end < 0 {
 		return -1, -1, false
@@ -177,7 +186,10 @@ func (w *World) nearestSquare(from int, fits func(t int) bool) (int, int, bool) 
 // route is pathTo under the rule: the quickest way, not the shortest.
 func (w *World) route(x0, y0, x1, y1 int) (steps [][2]int) {
 	from, to := y0*w.size+x0, y1*w.size+x1
+	was := w.fieldDest
+	w.fieldDest = was || w.fieldAt(x0, y0) >= 0 || w.fieldAt(x1, y1) >= 0
 	end, cost, prev := w.search([]int{from}, func(t int) bool { return t == to })
+	w.fieldDest = was
 	w.spare = cost[:cap(cost)]
 	for t := end; t >= 0 && t != from; t = int(prev[t]) {
 		steps = append(steps, [2]int{t % w.size, t / w.size})
@@ -199,10 +211,29 @@ func (w *World) walk(i int) {
 		w.wear = map[int]int{}
 	}
 	speed, worn := w.Rule("path_speed"), w.Rule("path_steps")
+	if w.cropSearch() && !v.fieldWalk && len(v.path) > 0 {
+		crosses := false
+		for _, s := range v.path {
+			if w.planted(s[1]*w.size + s[0]) {
+				crosses = true
+				break
+			}
+		}
+		if crosses {
+			x, y := v.path[len(v.path)-1][0], v.path[len(v.path)-1][1]
+			if p := w.pathFor(i, x, y); len(p) > 0 && p[0] != v.path[0] {
+				v.path = p
+				w.markFieldWalk(i, x, y)
+			}
+		}
+	}
 	for v.stride += speed; len(v.path) > 0; v.path = v.path[1:] {
 		t, cost := v.path[0][1]*w.size+v.path[0][0], speed
 		if w.wear[t] >= worn {
 			cost = 100
+		}
+		if w.tidyOn() && w.planted(t) && !v.fieldWalk && w.Rule("crop_cost") != w.Rule("path_speed") {
+			cost = w.Rule("crop_cost")
 		}
 		if v.stride < cost {
 			return
@@ -247,8 +278,11 @@ func (w *World) clearTheWay() {
 		if !free(x, y) {
 			x, y, _ = w.nearest(x, y, free)
 		}
-		if v.path = w.pathTo(v.X, v.Y, x, y); len(v.path) == 0 {
+		if v.path = w.pathFor(i, x, y); len(v.path) == 0 {
 			v.shift.Goal = ""
+			v.fieldWalk = false
+		} else {
+			w.markFieldWalk(i, x, y)
 		}
 	}
 }
@@ -382,6 +416,10 @@ func (w *World) rate(kind string) func(x, y int) spot {
 			}
 		case "farm_plot", "quarry_pit":
 			s.score, s.why = near, fmt.Sprintf("Near a store (%d steps).", s.near)
+			if kind == "farm_plot" && w.tidyOn() && w.besideField(x, y) {
+				s.score--
+				s.why = fmt.Sprintf("Beside a field, near a store (%d steps).", s.near)
+			}
 		case "fishing_hut":
 			s.score, s.why = far+near+covered, fmt.Sprintf("Near water (%d steps) and a store (%d).", s.far, s.near)
 		default:
@@ -412,6 +450,11 @@ func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int
 	for y := 0; y <= len(w.tiles)/w.size-fh; y++ {
 		for x := 0; x <= w.size-fw; x++ {
 			if (fits == nil || fits(x, y)) && w.buildDist(kind, x, y) <= BuildStorehouseRange && w.clearFootprint(kind, x, y) {
+				if w.tidyOn() && kind == "farm_plot" {
+					if _, _, _, _, ok := w.plotBlock(x, y); !ok {
+						continue
+					}
+				}
 				spots = append(spots, [2]int{x, y})
 			}
 		}
@@ -419,7 +462,7 @@ func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int
 	low, best := spot{}, [2]int{-1, -1}
 	spots = slices.DeleteFunc(spots, func(s [2]int) bool {
 		at := rate(s[0], s[1])
-		if at.score >= 0 && (best[0] < 0 || at.score < low.score) {
+		if at.score >= 0 && (best[0] < 0 || at.score < low.score || at.score == low.score && w.tidyOn() && kind == "farm_plot" && w.besideField(s[0], s[1]) && !w.besideField(best[0], best[1])) {
 			low, best = at, s
 		}
 		return at.score < 0
@@ -466,7 +509,7 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "tidy"}
 
 // isOff reports the entry in the god log of a world that began without a rule.
 func isOff(g SaveGod) bool {

@@ -20,6 +20,9 @@ func TestG8M7PageState(t *testing.T) {
 	if err := w.SetRule("people", 0); err != nil { // the village from before the rule people
 		t.Fatal(err)
 	}
+	if err := w.SetRule("tidy", 0); err != nil { // and from before the rule tidy
+		t.Fatal(err)
+	}
 	brain, err := newBrain("stub", "", 512)
 	if err != nil {
 		t.Fatal(err)

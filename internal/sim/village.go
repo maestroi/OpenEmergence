@@ -362,6 +362,9 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 					return false
 				}
 			}
+			if w.tidyOn() && w.inGraveyard(tx, ty) {
+				return false
+			}
 		}
 	}
 	return true
@@ -442,6 +445,9 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 	}
 	if w.layoutOn() {
 		return w.bestSpot(kind)
+	}
+	if w.tidyOn() && kind == "farm_plot" {
+		return w.neatPlotSpot()
 	}
 	bestX, bestY, bestDist := -1, -1, BuildStorehouseRange+1
 	for y := 0; y <= w.size-fh; y++ {
@@ -692,6 +698,9 @@ var childSyllables = []string{"a", "e", "i", "o", "u", "ka", "ke", "li", "lo", "
 // (GOAL "Buildings" table: a farm plot gives 8 more field tiles), row-major
 // around the plot, grass tiles only.
 func (w *World) addPlotTiles(bi int) {
+	if w.tidyOn() && w.addNeatPlot(bi) {
+		return
+	}
 	b := w.buildings[bi]
 	added := 0
 	for y := b.Y - 1; y <= b.Y+2 && added < PlotFieldTiles; y++ {

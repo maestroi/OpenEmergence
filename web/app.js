@@ -843,6 +843,18 @@ function terrain(s) {
     if (!crops.has(i-N) && (!crops.has(i-1) || !crops.has(i+1)))
       place(mapG,details,details.fence,px(i),foot(i)-TILE,'fence');
   }
+  const yard = s.graveyard;
+  if (yard) {
+    for (let y = yard.y; y < yard.y + yard.h; y++) {
+      for (let x = yard.x; x < yard.x + yard.w; x++) {
+        const i = y * N + x;
+        if (y === yard.y)
+          place(mapG,details,details.fence,px(i),foot(i)-TILE,'fence');
+        if (x === yard.x || x === yard.x + yard.w - 1 || y === yard.y + yard.h - 1)
+          place(mapG,details,details.posts,px(i),foot(i),'posts');
+      }
+    }
+  }
   for (const [i,frame] of bridges) {
     place(mapG,meadow,frame,px(i),foot(i),'bridge');
     place(mapG,details,details.posts,px(i),foot(i),'posts');
@@ -1024,7 +1036,7 @@ function drawMap(s) {
   }
   buildings(s);
   paths(s);
-  const key = JSON.stringify([look,s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),hasDoors(s)]);
+  const key = JSON.stringify([look,s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),hasDoors(s),s.graveyard]);
   if (key !== landscape) {
     landscape = key;
     harvest = null;
