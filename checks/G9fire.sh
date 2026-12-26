@@ -6,7 +6,14 @@
 # /tmp/opencode/g9fire/<sha256 of the binary>/L<level>-S<seed>-D<days>.json
 # (written to a temporary name, then mv), so modes share runs and a changed
 # binary never reads old ones; what is missing is played with
-# `xargs -P "$(nproc)"`. A failed run fails the check. Mode `fair` requires
+# `xargs -P "$(nproc)"`. A failed run fails the check. Mode `well` (goal-9
+# M16) reads only the level 2 runs and requires with jq: a well standing in
+# the last day row of at least 15 of the 20 villages; no day row before the
+# day of the village's first fire record with `wells` or `knowers` above 0;
+# no ruin older than 40 days at the end (the last row's `oldest_ruin`, from
+# the M16 `ruins`/`oldest_ruin` day fields); and it prints per seed the day
+# of the first fire, of the first who knew and of the first well. Mode `fair`
+# requires
 # with jq: fires per year (all records / 20 seeds x 10 years) 0.2-0.5, 0.7-1.3
 # and 2-4 at levels 1, 2, 3 and none at 0; no record with a day before 20;
 # `population` on day 200 of 20 or more in at least 18 villages at level 2 and
@@ -35,19 +42,21 @@ fi
 
 MODE=${1:-}
 case "$MODE" in
-	fair) ;;
-	*) echo "usage: sh checks/G9fire.sh fair" >&2; exit 1 ;;
+	fair|well) ;;
+	*) echo "usage: sh checks/G9fire.sh fair|well" >&2; exit 1 ;;
 esac
 if [ $# -gt 1 ]; then
-	echo "FAIL: the fair mode takes no seed arguments" >&2
+	echo "FAIL: the $MODE mode takes no seed arguments" >&2
 	exit 1
 fi
 
 GITDIR=$(git rev-parse --git-dir) || exit 1
 EV="$GITDIR/openloop-evidence"; mkdir -p "$EV" /tmp/opencode/g9fire
-R="$EV/G9fire.fair.txt"; : > "$R"
+R="$EV/G9fire.$MODE.txt"; : > "$R"
 ok()  { printf 'PASS: %s\n' "$1" | tee -a "$R"; }
 die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
+# the levels this mode reads: well mode needs only the level 2 runs
+if [ "$MODE" = well ]; then LEVELS="2"; else LEVELS="0 1 2 3"; fi
 
 BIN=/tmp/opencode/g9fire/openemergence
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
@@ -63,7 +72,7 @@ done
 
 # play what is missing, 8 jobs at a time
 todo=""
-for L in 0 1 2 3; do
+for L in $LEVELS; do
 	for S in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 		[ -s "$CACHE/L$L-S$S-D400.json" ] || todo="$todo $L $S"
 	done
@@ -76,7 +85,7 @@ fi
 
 # the readers (jq over a level's 20 metrics files)
 need_all() {
-	for L in 0 1 2 3; do
+	for L in $LEVELS; do
 		for S in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 			[ -s "$CACHE/L$L-S$S-D400.json" ] || die "missing metrics file $CACHE/L$L-S$S-D400.json"
 		done
@@ -93,6 +102,35 @@ band() { # LEVEL TOTAL MIN MAX — fires a year = TOTAL / (20 seeds x 10 years)
 }
 
 need_all
+
+# mode well (goal-9 M16, GOAL "The well"): the level 2 runs must stand wells.
+# One line per seed: the day of the first fire, of the first who knew and of
+# the first well, and the last day row's wells, oldest ruin and ruins. Then:
+# no day row before the first fire record carries wells or knowers, no ruin
+# stands older than 40 days at the end, and 15 of 20 villages have a well.
+if [ "$MODE" = well ]; then
+	nwell=0
+	for S in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+		f="$CACHE/L2-S$S-D400.json"
+		set -- $(jq -r '
+			([.days[].day] | max) as $last
+			| ([.days[] | select(.day == $last)][0]) as $row
+			| ([.days[].fires[]?.day] | min) as $ff
+			| ([.days[] | select((.knowers // 0) > 0) | .day] | min) as $fk
+			| ([.days[] | select((.wells // 0) > 0) | .day] | min) as $fw
+			| ([.days[] | select((($ff == null) or (.day < $ff))
+				and (((.wells // 0) > 0) or ((.knowers // 0) > 0)))] | length) as $early
+			| "\($ff // -1) \($fk // -1) \($fw // -1) \($row.wells // 0) \($row.oldest_ruin // 0) \($row.ruins // 0) \($early)"' "$f")
+		printf 'L2 seed %s: first fire day %s, first who knew day %s, first well day %s; last day: wells %s, oldest ruin %s days, ruins standing %s\n' \
+			"$S" "$1" "$2" "$3" "$4" "$5" "$6" | tee -a "$R"
+		[ "$7" -eq 0 ] || die "seed $S: $7 day rows before the first fire carry wells or knowers"
+		[ "$5" -le 40 ] || die "seed $S: a ruin stands $5 days old at the end, cap 40"
+		[ "$4" -ge 1 ] && nwell=$((nwell + 1))
+	done
+	[ "$nwell" -ge 15 ] || die "only $nwell of 20 villages stand a well on the last day, want 15 — the days above say which step is missing: no first-who-knew day means idea_chance is too low; a who-knew day with no well means wantsWell in lacks() or its 10 stone; a begun well never finished means the site is starved by others in openSites"
+	ok "outcome 4: $nwell of 20 villages stand a well at level 2 on day 400, none before the first fire, no ruin over 40 days"
+	exit 0
+fi
 
 # one line per village: its fires, day-200 population, deaths and biggest loss
 for L in 0 1 2 3; do
