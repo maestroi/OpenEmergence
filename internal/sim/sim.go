@@ -525,6 +525,8 @@ type World struct {
 
 	yard      Graveyard // tidy.go: the graveyard, empty until the first death
 	sown      []bool
+	fieldOcc  []bool // tidy: which squares are a field, rebuilt when the field list changes
+	fieldOccN int
 	fieldDest bool // tidy: this search starts or ends on a field, so planted squares keep their usual cost
 }
 

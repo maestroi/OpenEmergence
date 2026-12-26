@@ -2,15 +2,16 @@ package sim
 
 import "fmt"
 
-// The rule `tidy`: graves go to a yard at the village edge, a new farm plot
+// The rule `tidy`: graves go to a yard just outside the village, a new farm plot
 // gets its eight squares as one block, and walking over a planted square
 // costs more. Old fields stay where they are. With the rule off nothing
 // changes.
 
 const (
-	yardW, yardH = 4, 3 // graves in the first yard, in rows
-	yardMaxW     = 8
-	yardMaxH     = 6
+	yardW, yardH      = 4, 3 // graves in the first yard, in rows
+	yardMaxW          = 8
+	yardMaxH          = 6
+	yardNear, yardFar = 4, 8 // squares from the nearest building
 )
 
 // Graveyard is the fenced yard, empty until the first death that finds room.
@@ -85,27 +86,88 @@ func (w *World) pickGraveyard() bool {
 	if len(w.buildings) == 0 {
 		return false
 	}
-	cx, cy := w.buildings[0].X, w.buildings[0].Y
 	from := w.doorTile(w.buildings[0])
 	_, reach, _ := w.search([]int{from}, nil)
-	best, bestFar := Graveyard{}, -1
+	best, bestScore := Graveyard{}, 1<<30
 	for y := 0; y <= w.size-yardH; y++ {
 		for x := 0; x <= w.size-yardW; x++ {
 			if !w.yardFits(x, y, yardW, yardH, reach) {
 				continue
 			}
-			far := abs(x+yardW/2-cx) + abs(y+yardH/2-cy)
-			if far > bestFar {
-				bestFar, best = far, Graveyard{X: x, Y: y, W: yardW, H: yardH}
+			g := Graveyard{X: x, Y: y, W: yardW, H: yardH}
+			d := w.yardBuildingDist(g)
+			grow := w.yardCanGrow(g, reach)
+			score := yardFar - d
+			if d < yardNear || d > yardFar {
+				score += 10000
+				if d < yardNear {
+					score += yardNear - d
+				} else {
+					score += d - yardFar
+				}
+			}
+			if !grow {
+				score += 1000
+			}
+			if score < bestScore {
+				bestScore, best = score, g
 			}
 		}
 	}
 	w.spare = reach[:cap(reach)]
-	if bestFar < 0 {
+	if bestScore == 1<<30 {
 		return false
 	}
 	w.yard = best
 	return true
+}
+
+// yardBuildingDist is the Manhattan distance from the yard to the nearest
+// building footprint.
+func (w *World) yardBuildingDist(g Graveyard) int {
+	best := 1 << 30
+	for dy := 0; dy < g.H; dy++ {
+		for dx := 0; dx < g.W; dx++ {
+			tx, ty := g.X+dx, g.Y+dy
+			for i := range w.buildings {
+				b := &w.buildings[i]
+				bw, bh, _ := BuildingSpan(b.Kind)
+				cx, cy := tx, ty
+				if cx < b.X {
+					cx = b.X
+				} else if cx >= b.X+bw {
+					cx = b.X + bw - 1
+				}
+				if cy < b.Y {
+					cy = b.Y
+				} else if cy >= b.Y+bh {
+					cy = b.Y + bh - 1
+				}
+				if d := abs(tx-cx) + abs(ty-cy); d < best {
+					best = d
+				}
+			}
+		}
+	}
+	return best
+}
+
+func (w *World) yardCanGrow(g Graveyard, reach []int32) bool {
+	try := []Graveyard{
+		{g.X, g.Y, g.W + 1, g.H},
+		{g.X, g.Y, g.W, g.H + 1},
+		{g.X - 1, g.Y, g.W + 1, g.H},
+		{g.X, g.Y - 1, g.W, g.H + 1},
+	}
+	for _, n := range try {
+		if n.W > yardMaxW || n.H > yardMaxH || n.X < 0 || n.Y < 0 || n.X+n.W > w.size || n.Y+n.H > w.size {
+			continue
+		}
+		if w.yardFits(n.X, n.Y, n.W, n.H, reach) {
+			return true
+		}
+	}
+	return false
 }
 
 func (w *World) yardFits(x, y, fw, fh int, reach []int32) bool {
@@ -228,6 +290,22 @@ func (w *World) plotBlock(x, y int) (bx, by, bw, bh int, ok bool) {
 	return bx, by, bw, bh, ok
 }
 
+// hasPlotBlock reports whether a neat block of eight fits beside (x,y).
+func (w *World) hasPlotBlock(x, y int) bool {
+	fw, fh, _ := BuildingSpan("farm_plot")
+	for dy := -2; dy <= fh; dy++ {
+		for dx := -4; dx <= fw; dx++ {
+			if w.blockFits(x+dx, y+dy, 4, 2) && w.blockBeside(x, y, fw, fh, x+dx, y+dy, 4, 2) {
+				return true
+			}
+			if w.blockFits(x+dx, y+dy, 2, 4) && w.blockBeside(x, y, fw, fh, x+dx, y+dy, 2, 4) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (w *World) blockBeside(x, y, fw, fh, bx, by, bw, bh int) bool {
 	for dy := 0; dy < bh; dy++ {
 		for dx := 0; dx < bw; dx++ {
@@ -256,17 +334,19 @@ func (w *World) blockFits(x, y, fw, fh int) bool {
 				return false
 			}
 			t := ty*w.size + tx
-			if w.tiles[t] != Grass || w.isField(t) || w.fieldAt(tx, ty) >= 0 || w.isBush(t) || w.inGraveyard(tx, ty) {
+			if w.tiles[t] != Grass || w.isField(t) || w.plotFieldAt(tx, ty) || w.isBush(t) || w.inGraveyard(tx, ty) {
 				return false
 			}
 			if _, rock := w.rockAt[t]; rock || w.isStump(t) {
 				return false
 			}
-			for _, b := range w.buildings {
-				if b.covers(tx, ty) {
-					return false
-				}
-			}
+		}
+	}
+	for i := range w.buildings {
+		b := &w.buildings[i]
+		bw, bh, _ := BuildingSpan(b.Kind)
+		if b.X < x+fw && b.X+bw > x && b.Y < y+fh && b.Y+bh > y {
+			return false
 		}
 	}
 	return true
@@ -277,7 +357,7 @@ func (w *World) blockTouchesField(x, y, fw, fh int) int {
 	for dy := 0; dy < fh; dy++ {
 		for dx := 0; dx < fw; dx++ {
 			for _, d := range dirs {
-				if w.fieldAt(x+dx+d[0], y+dy+d[1]) >= 0 {
+				if w.plotFieldAt(x+dx+d[0], y+dy+d[1]) {
 					n++
 				}
 			}
@@ -287,10 +367,6 @@ func (w *World) blockTouchesField(x, y, fw, fh int) int {
 }
 
 func (w *World) besideField(x, y int) bool {
-	_, _, _, _, ok := w.plotBlock(x, y)
-	if !ok {
-		return false
-	}
 	for _, b := range w.buildings {
 		if b.Kind == "farm_plot" && abs(b.X-x)+abs(b.Y-y) <= 8 {
 			return true
@@ -316,6 +392,30 @@ func (w *World) addNeatPlot(bi int) bool {
 func (w *World) planted(t int) bool {
 	fi := w.fieldAt(t%w.size, t/w.size)
 	return fi >= 0 && w.field[fi].Planted
+}
+
+func (w *World) plotFieldAt(x, y int) bool {
+	if x < 0 || y < 0 || x >= w.size || y >= w.size {
+		return false
+	}
+	n := len(w.tiles)
+	if len(w.fieldOcc) != n || w.fieldOccN != len(w.field) {
+		if cap(w.fieldOcc) < n {
+			w.fieldOcc = make([]bool, n)
+		} else {
+			w.fieldOcc = w.fieldOcc[:n]
+			for i := range w.fieldOcc {
+				w.fieldOcc[i] = false
+			}
+		}
+		for _, f := range w.field {
+			if f.X >= 0 && f.Y >= 0 && f.X < w.size && f.Y < w.size {
+				w.fieldOcc[f.Y*w.size+f.X] = true
+			}
+		}
+		w.fieldOccN = len(w.field)
+	}
+	return w.fieldOcc[y*w.size+x]
 }
 
 // markFieldWalk records whether villager i's current walk starts or ends on a
@@ -366,14 +466,14 @@ func (w *World) neatPlotSpot() (int, int) {
 	bestX, bestY, bestDist, beside := -1, -1, BuildStorehouseRange+1, false
 	for y := 0; y <= w.size-fh; y++ {
 		for x := 0; x <= w.size-fw; x++ {
-			if _, _, _, _, ok := w.plotBlock(x, y); !ok || !w.clearFootprint("farm_plot", x, y) {
-				continue
-			}
 			d := w.buildDist("farm_plot", x, y)
-			near := w.besideField(x, y)
-			if d > BuildStorehouseRange {
+			if d > BuildStorehouseRange || !w.clearFootprint("farm_plot", x, y) {
 				continue
 			}
+			if !w.hasPlotBlock(x, y) {
+				continue
+			}
+			near := w.besideField(x, y)
 			if bestX < 0 || d < bestDist || d == bestDist && near && !beside {
 				bestX, bestY, bestDist, beside = x, y, d, near
 			}

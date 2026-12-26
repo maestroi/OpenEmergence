@@ -102,6 +102,27 @@ func TestTidyGraveyardRows(t *testing.T) {
 	}
 }
 
+func TestTidyGraveyardNearVillage(t *testing.T) {
+	for _, size := range []int{64, 128} {
+		for seed := int64(1); seed <= 8; seed++ {
+			w := NewWorldSized(seed, 20, 1, size)
+			if err := w.SetRule("tidy", 1); err != nil {
+				t.Fatal(err)
+			}
+			kill(w, 0)
+			yard, ok := w.Graveyard()
+			if !ok {
+				t.Errorf("map %d seed %d: no graveyard", size, seed)
+				continue
+			}
+			d := w.yardBuildingDist(yard)
+			if d < yardNear || d > yardFar {
+				t.Errorf("map %d seed %d: yard %+v is %d squares from the nearest building, want %d..%d", size, seed, yard, d, yardNear, yardFar)
+			}
+		}
+	}
+}
+
 func TestTidyYearsOffGravesStayBounded(t *testing.T) {
 	w := tidyMeadow(t)
 	w.SetRule("years", 0)

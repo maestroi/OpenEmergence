@@ -583,8 +583,9 @@ on there, everybody gets stats at once and starts to learn from then on.
 With the rule `tidy` on 1, as in a new world, the village keeps its dead in one
 place and its new fields in one block.
 
-- **Graveyard**: at the first death the village picks a reachable spot at its
-  edge, off paths, doors and fields. Graves go there in rows and the page draws
+- **Graveyard**: at the first death the village picks a reachable spot just
+  outside it, about 4–8 squares from the nearest building, off paths, doors
+  and fields, with room to grow. Graves go there in rows and the page draws
   a fence. Nothing else is built on it. When the yard is full, the oldest grave
   is reused or the yard grows. With `years` off, graves do not pile up without
   end. If there is no room, the grave stays where the person died.

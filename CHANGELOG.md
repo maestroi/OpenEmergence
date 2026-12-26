@@ -11,7 +11,7 @@ around planted squares. The rule `tidy` (1 in a new world, 0 switches it off)
 carries it; worlds saved before it load with `tidy` 0 and go on with the same
 state hash.
 
-- **Graveyard**: the first death picks a reachable spot at the village edge.
+- **Graveyard**: the first death picks a reachable spot just outside the village, about 4–8 squares from the nearest building, with room to grow.
   Graves go there in rows, the page draws a fence, and nothing else is built
   on it.
 - **Fields**: a new farm plot gets its eight squares as one neat block and

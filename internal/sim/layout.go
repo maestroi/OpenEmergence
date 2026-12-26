@@ -453,7 +453,7 @@ func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int
 		for x := 0; x <= w.size-fw; x++ {
 			if (fits == nil || fits(x, y)) && w.buildDist(kind, x, y) <= BuildStorehouseRange && w.clearFootprint(kind, x, y) {
 				if w.tidyOn() && kind == "farm_plot" {
-					if _, _, _, _, ok := w.plotBlock(x, y); !ok {
+					if !w.hasPlotBlock(x, y) {
 						continue
 					}
 				}
