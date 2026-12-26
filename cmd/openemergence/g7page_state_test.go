@@ -19,6 +19,9 @@ func TestG7PageState(t *testing.T) {
 	if err := w.SetRule("nature", 0); err != nil { // the page pins the world before the nature rule (goal-8 M5)
 		t.Fatal(err)
 	}
+	if err := w.SetRule("disasters", 0); err != nil { // and before fires (M14)
+		t.Fatal(err)
+	}
 	brain, err := newBrain("stub", "", 512) // the run command's own wiring
 	if err != nil {
 		t.Fatal(err)

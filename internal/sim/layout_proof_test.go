@@ -30,6 +30,7 @@ func village(seed int64, how string) *sim.World {
 	}
 	w.SetRule("years", 0)
 	w.SetRule("people", 0)
+	w.SetRule("disasters", 0) // the pinned worlds predate fires (M14)
 	if how == "random" {
 		w.RandomSpots(seed)
 	}
