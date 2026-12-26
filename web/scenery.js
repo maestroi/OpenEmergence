@@ -1,5 +1,37 @@
 // Page-only decorations. Keep names in the overlay above the night wash.
 const scenery = (() => {
+  const textures = new Map();
+  async function load() {
+    const [{source}, atlas] = await Promise.all([
+      PIXI.Assets.load('/art/scenery.png'),
+      fetch('/art/scenery.json').then(r => r.json())
+    ]);
+    source.scaleMode = 'nearest';
+    for (const [key, box] of Object.entries(atlas)) {
+      textures.set(key, new PIXI.Texture({source, frame: new PIXI.Rectangle(...box)}));
+    }
+  }
+
+  function lights(s, houses, dark) {
+    const home = new Set();
+    if (dark) for (const v of s.villagers) {
+      const b = v.home != null && s.buildings?.[v.home];
+      if (b && v.x >= b.x && v.x < b.x+2 && v.y >= b.y && v.y < b.y+2 ||
+          b?.doors?.includes(at(v))) home.add(spot(b));
+    }
+    for (const [key, house] of houses) {
+      const lit = dark && (house.count > 0 || home.has(key));
+      if (lit && !house.light) {
+        const lamp = new PIXI.Sprite(textures.get('windows'));
+        lamp.anchor.set(.5, 1);
+        lamp.position.copyFrom(house.sprite.position);
+        overlay.addChildAt(lamp, 0);
+        house.light = lamp;
+      }
+      if (house.light) house.light.visible = lit;
+    }
+  }
+
   const names = new Map();
   let hover, shown;
 
@@ -42,5 +74,5 @@ const scenery = (() => {
     shown.pivot.y = 5;
   }
 
-  return {clearNames, name, showName};
+  return {load, lights, clearNames, name, showName};
 })();

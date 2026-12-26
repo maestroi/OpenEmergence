@@ -960,7 +960,7 @@ function buildings(s) {
   if (key === buildingsKey) return;
   buildingsKey = key;
   buildL.removeChildren().forEach(o => o.destroy());
-  for (const {zzz} of houses.values()) zzz?.destroy();
+  for (const {zzz, light} of houses.values()) { zzz?.destroy(); light?.destroy(); }
   houses.clear();
   scenery.clearNames();
   for (const b of s.buildings || []) {
@@ -1162,6 +1162,7 @@ function speaking(v, tick) {
 // Keep world coordinates intact. Only the drawn bodies and their hit areas move.
 function arrangeVillagers(s) {
   darkHouses(s);
+  scenery.lights(s, houses, night.alpha > 0);
   if (asleep?.node.isConnected) listAsleep(s);
   const tiles = new Map();
   for (const v of s.villagers) {
@@ -1429,7 +1430,7 @@ app.init({
   resolution: window.devicePixelRatio || 1,
   background: '#10282b', antialias: false,
 })
-  .then(loadArt)
+  .then(() => Promise.all([loadArt(), scenery.load()]))
   .then(() => art.ready) // goal-4 M3b: the atlas (web/art.js) must be up before buildings draw
   .then(() => {
     mapG = new PIXI.Container();
