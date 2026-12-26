@@ -605,6 +605,67 @@ and not on other maps. A setting that misses the target on some seeds lists
 them in the failed-seeds column, so a person comparing settings can see which
 maps fail without parsing the per-run lines.
 
+## Balancing the game
+
+The computer can look for good numbers by itself. First write down what a good
+game is; `targets/good-game.json` is a start:
+
+    {"name": "winter is felt", "measure": "food_days", "at": "last day of winter",
+     "min": 1, "max": 6, "villages": 0.8, "weight": 2}
+
+This asks that 80% of the villages have food for 1 to 6 days left on the last day of
+winter, on average over all winters they play. `days` and `maps` at the top say how
+long a village plays and on which maps; a target has to be met on every map.
+
+- **What to measure**: `people`, `food_days`, `jobs` (how many jobs at least one in
+  twenty of those at work have), `children`, `old`, `couples`, `walked` (squares a
+  person a day), `births`, `deaths`, `starved`, `stage_day.stone village` (the day it
+  gets there), and everything the game counts by name: `jobs.fisher`,
+  `buildings.house`, `stock.stone`, `actions.eat`. A new job or building is there by
+  itself.
+- **When**: `"day": 400`, `"from": 100, "to": 400`, `"at": "first day of spring"`, or
+  nothing for the whole run. Of several days it is the average; births, deaths and
+  starved add up. A village that died out before that is out of range.
+- **How many**: `villages` is the share that has to be within `min` and `max` (0.8).
+  With `"spread": true` the target is about how far apart the middle 80% of the
+  villages are: villages that differ from each other.
+- **`rules`** narrows where `tune` may go: `"winter_days": [8, 14]`; the same number
+  twice holds a rule. Switches (0 off, 1 on) stay as they are unless they are named
+  here.
+
+### How good are the rules?
+
+    ./openemergence balance --targets targets/good-game.json --seeds 1-20
+
+prints for each target how many villages meet it, where that number would be with all
+the villages there are, the chance that the target is really met, and the villages that
+are furthest off. `--rules FILE` judges other rules than the game's own. `--effects`
+also moves every rule alone, to about half and to about double, and shows what that
+does to each target; differences that chance could make are left out, and rules that do
+nothing at all are named. It takes some 70 times as long.
+
+### Finding better rules
+
+    ./openemergence tune --targets targets/good-game.json --seeds 1-20 --runs 1500 --time 1h --out tuned
+
+- It changes several numbers together, drops hopeless settings after a few villages on
+  the smallest map and plays the good ones on all of them. A change costs some score, so
+  few small changes win from many big ones. Of the best settings it takes the one that
+  still does well when its numbers are moved by 20%.
+- At the end today's rules and the result play 20 new villages, once. Every search gets
+  other ones, so nobody tunes on them by trying again.
+- `tuned/report.md` says what changed and why, each target before and after, what got
+  worse, and for each target that isn't met why: it is in conflict with others, no number
+  meets it and the game misses a feature, or the search was too short to say.
+  `tuned/rules.json` is for `--rules`.
+- Ctrl+C or the time limit stops it, and the same command goes on from there, to the
+  same result as without the stop. `--runs` decides how much it does; the first lines
+  show how fast it goes.
+- It uses half of the computer's cores (`--jobs N` for another number).
+
+The proof runs are in `internal/tune/proof_test.go`
+(`TUNE_PROOF=1 go test ./internal/tune -run TestProof -v -timeout 3h`).
+
 ## Supply and load
 
 `run` and `serve` take `--villagers N` (default 20 — the goal-4 stock world:

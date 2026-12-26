@@ -32,13 +32,12 @@ import (
 	"io"
 	"os"
 	"runtime"
-	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 
 	"openemergence/internal/sim"
+	"openemergence/internal/tune"
 )
 
 // sweepTarget is one setting's "meets target" bar: its own target from the
@@ -79,7 +78,6 @@ type sweepRowMetrics struct {
 
 // sweepRunResult is one (setting, seed) run's numbers.
 type sweepRunResult struct {
-	setting     int
 	seed        int64
 	alive       int
 	starved     int
@@ -254,53 +252,19 @@ func sweepTo(stdout, stderr io.Writer, args []string) int {
 	fmt.Fprintf(stderr, "sweep: settings=%d seeds=%d runs=%d jobs=%d\n",
 		len(settings), len(seeds), len(settings)*len(seeds), *jobs)
 
-	// The pool runs worlds concurrently: at Go's default GC target the
-	// collective heap churns GC and the parallel leg lands at 2.2x the serial
-	// wall — under GOAL outcome 1's 3x floor (tools/sweep-gogc.sh, quiet
-	// window: GOGC=100 → 2.24x, 400 → 3.4x, 800 → 3.5x, peaks 118/224 MB on
-	// the 200-run leg). GC timing never touches the seeded RNG, so every row
-	// stays the single run's row.
-	debug.SetGCPercent(800)
-
-	type job struct{ si, ki int }
-	jobsCh := make(chan job)
-	results := make(chan sweepRunResult, len(settings)*len(seeds))
-	var wg sync.WaitGroup
-	for j := 0; j < *jobs; j++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for jb := range jobsCh {
-				setting := settings[jb.si]
-				r, err := playSweepRun(seeds[jb.ki], *mapSize, setting, *rulesPath, *llmSpec, *modelName, *safetyNet == "on", *ticks)
-				r.setting = jb.si
-				r.err = err
-				results <- r
-			}
-		}()
-	}
-	go func() {
-		for si := range settings {
-			for ki := range seeds {
-				jobsCh <- job{si, ki}
-			}
-		}
-		close(jobsCh)
-	}()
-	wg.Wait()
-	close(results)
-
-	byRun := make(map[[2]int]sweepRunResult, len(settings)*len(seeds))
-	for r := range results {
-		byRun[[2]int{r.setting, int(r.seed)}] = r
-	}
+	runs := make([]sweepRunResult, len(settings)*len(seeds)) // setting by setting
+	tune.SideBySide(*jobs, len(runs), func(i int) {
+		r, err := playSweepRun(seeds[i%len(seeds)], *mapSize, settings[i/len(seeds)], *rulesPath, *llmSpec, *modelName, *safetyNet == "on", *ticks)
+		r.err = err
+		runs[i] = r
+	})
 
 	// Per-seed lines in (setting, seed) order, then the aggregated rows.
 	rows := make([]sweepRowMetrics, len(settings))
 	for si, s := range settings {
 		target := s.target()
-		for _, seed := range seeds {
-			r := byRun[[2]int{si, int(seed)}]
+		for ki, seed := range seeds {
+			r := runs[si*len(seeds)+ki]
 			if r.err != nil {
 				fmt.Fprintf(stderr, "%s seed %d: run=fail (%v)\n", s.Name, seed, r.err)
 				rows[si].failedSeeds = append(rows[si].failedSeeds, strconv.FormatInt(seed, 10))
