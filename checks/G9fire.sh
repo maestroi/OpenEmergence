@@ -10,7 +10,7 @@
 # with jq: fires per year (all records / 20 seeds x 10 years) 0.2-0.5, 0.7-1.3
 # and 2-4 at levels 1, 2, 3 and none at 0; no record with a day before 20;
 # `population` on day 200 of 20 or more in at least 18 villages at level 2 and
-# 14 or more at level 3; no fire death at level 1, at most one per record and
+# in at least 14 at level 3; no fire death at level 1, at most one per record and
 # in fewer than a fifth of the records at level 2; at most 1, 2, 5 buildings
 # lost per record at levels 1, 2, 3. One line per village and one per level.
 # A wrong mode or no jq exits 1. Headless, stub only; artifacts under
@@ -134,7 +134,7 @@ pop_at_least() { # LEVEL THRESHOLD VILLAGES
 	[ "$n" -ge "$3" ] || die "level $1: $n villages reach $2 people on day 200, want $3 (GOAL outcome 2)"
 }
 use_files 2; pop_at_least 2 20 18
-use_files 3; pop_at_least 3 14 14
+use_files 3; pop_at_least 3 20 14
 
 # deaths and losses: none at 1, at most one and under a fifth of records at 2,
 # at most 1, 2, 5 lost per record at 1, 2, 3
@@ -166,6 +166,6 @@ for L in 0 1 2 3; do
 done
 
 ok "outcome 1: fires come at the level's rate, never before day 20, none at 0"
-ok "outcome 2: 18 villages reach 20 people at level 2, 14 reach 14 at level 3"
+ok "outcome 2: 18 villages reach 20 people at level 2, 14 reach 20 at level 3"
 ok "deaths and losses stay inside the caps at every level"
 exit 0
