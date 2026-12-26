@@ -386,6 +386,7 @@ func (w *World) farewell(i int, cause string) string {
 			s.Old++
 		case "starved":
 			s.Starved++
+		case "fire": // goal-9 M8b: a fire death counts in no column
 		default:
 			s.Exhausted++
 		}
@@ -552,6 +553,14 @@ func (w *World) Decline() string {
 	for _, d := range w.deaths {
 		last = max(last, d.Tick)
 	}
+	// goal-9 M8b: a fire death counts in no SeasonStat column, so the fires
+	// that ended since the best season are counted from their records.
+	fire := 0
+	for _, r := range w.fires {
+		if r.End >= w.seasons[best].Day*DayTicks {
+			fire += len(r.Died)
+		}
+	}
 	line := fmt.Sprintf("The village shrank to %d people. ", people)
 	if people == 0 {
 		line = fmt.Sprintf("The village died out on day %d. ", last/DayTicks+1)
@@ -559,6 +568,9 @@ func (w *World) Decline() string {
 	line += fmt.Sprintf("In the %s of year %d it had %d people; since then %d died of old age, %d of hunger", top.Name, top.Year, top.People, sum.Old, sum.Starved)
 	if sum.Exhausted > 0 {
 		line += fmt.Sprintf(", %d of exhaustion", sum.Exhausted)
+	}
+	if fire > 0 {
+		line += fmt.Sprintf(", %d of fire", fire)
 	}
 	if sum.Born == 1 {
 		line += " and 1 child was born."

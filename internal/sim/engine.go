@@ -27,6 +27,7 @@ import (
 // MaxAsksPerTick asks per villager per tick bounds instant-action chains.
 func (w *World) Tick() []Event {
 	w.tick++
+	w.burned = nil // goal-9 M8b: last tick's burns are spent, never saved
 	w.yearsTick()
 	if w.layoutOn() {
 		w.clearTheWay()
@@ -176,7 +177,8 @@ func (w *World) Tick() []Event {
 			v.Health++
 		}
 		old := v.Health > 0 && w.dueToDie(i)
-		if v.Health <= 0 || old {
+		burnedText, isBurned := w.burned[i] // goal-9 M8b: the collapse killed them
+		if v.Health <= 0 || old || isBurned {
 			v.Health = 0
 			v.Dead = true
 			// M9 (T5's retained death-report leg, GOAL L9): the death line
@@ -219,6 +221,9 @@ func (w *World) Tick() []Event {
 			} else if v.Hunger > HealthHungerAt {
 				cause = "starved"
 			}
+			if isBurned {
+				cause = "fire"
+			}
 			w.deaths = append(w.deaths, Death{Name: v.Name, Tick: w.tick, Cause: cause, Age: max(0, w.Age(i))})
 			// The feed/report line carries the cause plus the doing, the
 			// tiles from food and the store (GOAL L9; the form the retired
@@ -226,6 +231,9 @@ func (w *World) Tick() []Event {
 			// panel's `Name died: cause` list.
 			de := Event{Tick: w.tick, Villager: v.Name, Action: "died",
 				Reason: fmt.Sprintf("%s: was %s %d tiles from food, %d food in store", cause, wasAction, tilesFromFood, storeFood)}
+			if isBurned {
+				de.Reason = burnedText // goal-9 M8b: killed by the fire in the building
+			}
 			if w.yearsOn() {
 				if last := w.farewell(i, cause); old {
 					de.Reason = cause + ", " + last

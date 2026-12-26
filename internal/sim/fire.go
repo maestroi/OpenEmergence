@@ -279,6 +279,65 @@ func (w *World) ruin(i int) {
 	}
 	w.fire.Lost = append(w.fire.Lost, b.Kind)
 	w.say("Fire: the %s at (%d, %d) has burned down%s.", name, b.X, b.Y, over)
+	w.fireDeaths(i) // goal-9 M8b: the collapse can kill
+}
+
+// fireMaxDead is the most a fire can kill at each disasters level (goal-9
+// M8b), read live at the roll so lowering the level mid-fire saves everybody.
+var fireMaxDead = [4]int{0, 0, 1, 2}
+
+// fireDeaths kills at the building i that has just collapsed (goal-9 M8b):
+// the one trapped dies if it was inside the flames (its footprint or the
+// door row), else the dice picks one helper within a square of it; nobody
+// there means nobody dies, and never more than fireMaxDead for the current
+// level. Each victim goes into the transient w.burned, which this tick's
+// death block reads and treats like health 0.
+func (w *World) fireDeaths(i int) {
+	f := w.fire
+	if f == nil || !f.Deadly || len(f.Died) >= fireMaxDead[min(w.Rule("disasters"), 3)] {
+		return
+	}
+	b := &w.buildings[i]
+	fw, fh, _ := BuildingSpan(b.Kind)
+	inFlames := func(j int) bool {
+		v := &w.villagers[j]
+		if _, burned := w.burned[j]; burned {
+			return false
+		}
+		return (v.X >= b.X && v.X < b.X+fw && v.Y >= b.Y && v.Y < b.Y+fh) || v.Y == b.Y+fh
+	}
+	if f.Trapped != "" {
+		for j := range w.villagers {
+			if !w.villagers[j].Dead && w.villagers[j].Name == f.Trapped && inFlames(j) {
+				w.burnOne(j, b)
+				return
+			}
+		}
+	}
+	var cands []int
+	for j := range w.villagers {
+		v := &w.villagers[j]
+		if v.Dead || !v.fights || w.fireDistance(j, i) > 1 {
+			continue
+		}
+		if _, burned := w.burned[j]; burned {
+			continue
+		}
+		cands = append(cands, j)
+	}
+	if len(cands) > 0 {
+		w.burnOne(cands[w.dice(len(cands), "fire death", w.tick, i)], b)
+	}
+}
+
+// burnOne marks villager j as killed by the fire in building b: the death
+// block of this tick reads w.burned, and the name goes to the fire's Died.
+func (w *World) burnOne(j int, b *Building) {
+	if w.burned == nil {
+		w.burned = map[int]string{}
+	}
+	w.burned[j] = "killed by the fire in the " + b.name()
+	w.fire.Died = append(w.fire.Died, w.villagers[j].Name)
 }
 
 // wouldDeadEnd reports whether burning building i down would leave the village

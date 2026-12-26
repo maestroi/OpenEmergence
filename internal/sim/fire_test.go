@@ -6,6 +6,7 @@ package sim
 // by themselves, M4's water puts them out — this test is what M1 owes.
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -1481,5 +1482,202 @@ func TestFireTrapped(t *testing.T) {
 	}
 	if w.villagers[ti].Sleeping {
 		t.Error("the trapped one did not wake when the fire went out")
+	}
+}
+
+// TestFireDeaths — goal-9 M8b (GOAL "People": a fire can kill, but only
+// somebody who fights it or sleeps inside, and never more than the level's
+// most): with fire_deaths 100, over 40 fires, nobody dies at level 1 or by
+// the button at 0, at most one per fire at 2 and two at 3; every victim was
+// a helper or slept inside, is an adult, and has its line with name,
+// building and cause; lowering the level mid-fire saves everybody; replay
+// is OK.
+func TestFireDeaths(t *testing.T) {
+	// oneFire lights house 1 (the hamlet's first house at (20, 24), door row
+	// y 26) at the given disasters level and plays until the fire is out.
+	// helperKill sleeps the trapped one outside the flames (18, 24) and sets
+	// a helper beside the house (19, 24) with a bucket, so the collapse can
+	// only kill the helper; otherwise the trapped one sleeps on the door row
+	// and dies there. v1's buckets never save the house (Wet 1000).
+	oneFire := func(t *testing.T, level int, helperKill bool) (FireRecord, *World) {
+		t.Helper()
+		w := townHamlet(t, 30, 1)
+		for i := range w.villagers {
+			if w.villagers[i].Job == "" {
+				w.villagers[i].Job = "none"
+			}
+		}
+		w.Rules().Set("disasters", level)
+		w.Rules().Set("fire_deaths", 100)
+		w.Rules().Set("fire_burn", 10)
+		w.Rules().Set("fire_near", 1)
+		w.Rules().Set("fire_spread", 0)
+		const house = 1
+		w.villagers[0].Sleeping, w.villagers[0].Home = true, house
+		if helperKill {
+			w.villagers[0].X, w.villagers[0].Y = 18, 24 // asleep, outside the flames
+			w.villagers[1].fights, w.villagers[1].bucket = true, true
+			w.villagers[1].X, w.villagers[1].Y = 19, 24 // beside the house
+			w.tiles[24*MapSize+19] = Water              // the helper draws here: it stays
+		} else {
+			w.villagers[0].X, w.villagers[0].Y = 20, 26 // asleep on the door row
+		}
+		if err := w.AdminFire(house); err != nil {
+			t.Fatal(err)
+		}
+		if level >= 2 && w.fire.Trapped != w.villagers[0].Name {
+			t.Fatalf("the fire trapped %q, want %q", w.fire.Trapped, w.villagers[0].Name)
+		}
+		w.buildings[house].Wet = 1000
+		for n := 0; w.fire != nil; n++ {
+			w.Tick()
+			if n > 100 {
+				t.Fatal("the fire never ended")
+			}
+		}
+		if len(w.fires) != 1 {
+			t.Fatalf("the world holds %+v records", w.fires)
+		}
+		return w.fires[0], w
+	}
+
+	// victim checks one death: the name in the record, its line in the feed
+	// (name, building and cause), and the deaths list's cause. The caller
+	// pins the name to the helper or the one who slept inside.
+	victim := func(t *testing.T, w *World, r FireRecord) {
+		t.Helper()
+		if len(r.Died) != 1 {
+			t.Fatalf("the fire's record is %+v, want one death", r)
+		}
+		name := r.Died[0]
+		j := -1
+		for i := range w.villagers {
+			if w.villagers[i].Name == name {
+				j = i
+			}
+		}
+		if j < 0 || w.villagers[j].IsChild {
+			t.Fatalf("the victim %q is no adult villager", name)
+		}
+		if !w.villagers[j].Dead {
+			t.Errorf("the victim %s is not dead", name)
+		}
+		line := "killed by the fire in the ruin" // name() after the collapse state is set
+		if !slices.ContainsFunc(w.feed, func(e Event) bool {
+			return e.Action == "died" && e.Villager == name && e.Reason == line
+		}) {
+			t.Errorf("the feed holds no %q line for %s", line, name)
+		}
+		cause := false
+		for _, d := range w.deaths {
+			if d.Name == name {
+				cause = d.Cause == "fire"
+			}
+		}
+		if !cause {
+			t.Errorf("the deaths list holds no fire cause for %s", name)
+		}
+	}
+
+	dead := 0
+	// the button at level 0 and level 1: nobody dies (8 fires each)
+	for n := 0; n < 16; n++ {
+		level := 0
+		if n >= 8 {
+			level = 1
+		}
+		r, w := oneFire(t, level, false)
+		if len(r.Died) != 0 {
+			t.Errorf("level %d: the fire killed %v, want nobody", level, r.Died)
+		}
+		for _, d := range w.deaths {
+			if d.Cause == "fire" {
+				t.Errorf("level %d: %s died of the fire", level, d.Name)
+			}
+		}
+	}
+	// level 2: at most one per fire, and the one that slept inside dies
+	for n := 0; n < 12; n++ {
+		r, w := oneFire(t, 2, false)
+		if len(r.Died) != 1 {
+			t.Fatalf("level 2: the fire killed %v, want the one inside and no more", r.Died)
+		}
+		dead++
+		if r.Died[0] != w.villagers[0].Name {
+			t.Errorf("level 2: the fire killed %q, want the one inside", r.Died[0])
+		}
+		victim(t, w, r)
+	}
+	if dead == 0 {
+		t.Error("no fire at level 2 killed anybody, want the trapped ones to die")
+	}
+	// level 3: at most two per fire, and the helper beside the house dies
+	// (the trapped one is outside the flames and lives)
+	for n := 0; n < 12; n++ {
+		r, w := oneFire(t, 3, true)
+		if len(r.Died) > 2 {
+			t.Errorf("level 3: the fire killed %v, want at most two", r.Died)
+		}
+		if len(r.Died) != 1 {
+			t.Fatalf("level 3: the fire killed %v, want the helper beside it", r.Died)
+		}
+		dead++
+		if r.Died[0] != w.villagers[1].Name {
+			t.Errorf("level 3: the fire killed %q, want the helper beside it", r.Died[0])
+		}
+		if w.villagers[0].Dead {
+			t.Error("level 3: the one outside the flames died")
+		}
+		victim(t, w, r)
+	}
+	if dead < 2 {
+		t.Fatalf("only %d fires killed anybody, want some", dead)
+	}
+
+	// lowering the level mid-fire saves everybody: the cap is read live
+	w := townHamlet(t, 30, 1)
+	for i := range w.villagers {
+		if w.villagers[i].Job == "" {
+			w.villagers[i].Job = "none"
+		}
+	}
+	w.Rules().Set("disasters", 3)
+	w.Rules().Set("fire_deaths", 100)
+	w.Rules().Set("fire_burn", 10)
+	w.Rules().Set("fire_near", 1)
+	w.Rules().Set("fire_spread", 0)
+	const house = 1
+	w.villagers[0].Sleeping, w.villagers[0].Home = true, house
+	w.villagers[0].X, w.villagers[0].Y = 18, 24
+	w.villagers[1].fights, w.villagers[1].bucket = true, true
+	w.villagers[1].X, w.villagers[1].Y = 19, 24
+	w.tiles[24*MapSize+19] = Water // the helper draws here: it stays
+	if err := w.AdminFire(house); err != nil {
+		t.Fatal(err)
+	}
+	w.buildings[house].Wet = 1000
+	for n := 0; n < 3; n++ {
+		w.Tick()
+	}
+	w.Rules().Set("disasters", 1)
+	for n := 0; w.fire != nil; n++ {
+		w.Tick()
+		if n > 100 {
+			t.Fatal("the fire never ended")
+		}
+	}
+	if len(w.fires[0].Died) != 0 {
+		t.Errorf("the fire lowered mid-way killed %v, want nobody", w.fires[0].Died)
+	}
+	if w.villagers[1].Dead {
+		t.Error("the helper died although the level was lowered")
+	}
+
+	// replay is OK on a world with the dead (the autosave's windowed shape)
+	_, w = oneFire(t, 3, true)
+	w.TrimLogs(w.CurrentTick())
+	ticks(w, 5)
+	if r := ReplaySave(w.Snapshot()); !r.OK {
+		t.Errorf("a world with the fire dead does not replay: tick %d %v", r.DifferTick, r.Err)
 	}
 }

@@ -515,9 +515,12 @@ type World struct {
 	news     []Event
 
 	// fire.go (goal-9): the fire burning now, nil without one, and the
-	// finished fires of this village's history.
-	fire  *Fire
-	fires []FireRecord
+	// finished fires of this village's history. burned (M8b) is transient:
+	// the villager indexes and death texts a collapse wrote this tick, read
+	// by the death block in Tick and never saved.
+	fire   *Fire
+	fires  []FireRecord
+	burned map[int]string
 
 	calendar calendar     // years.go
 	seasons  []SeasonStat // years.go: what happened in each season so far
