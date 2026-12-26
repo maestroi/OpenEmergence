@@ -6,6 +6,14 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+Pick **My person** and come back to see how they are.
+
+- **Life stories**: everybody's panel tells their life, from birth to death, with
+  the day and the season. The server keeps them in the save; the state hash,
+  replays and older saves stay as they are.
+- **While you were away**: a card with at most six lines, about your person, the
+  family and the village. After a death it offers the relatives to follow next.
+
 The village keeps its dead in one yard, new fields in one block, and walks
 around planted squares. The rule `tidy` (1 in a new world, 0 switches it off)
 carries it; worlds saved before it load with `tidy` 0 and go on with the same

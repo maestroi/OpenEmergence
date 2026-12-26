@@ -1,0 +1,154 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"openemergence/internal/llm"
+	"openemergence/internal/sim"
+)
+
+func askLife(t *testing.T, box *worldBox, query string) (out lifeJSON) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	newHandlerBox(box, nil, &paceCtrl{speed: 1}, "", t.TempDir(), nil, 1, nil, nil).ServeHTTP(rec, httptest.NewRequest("GET", "/api/life?"+query, nil))
+	if rec.Code != 200 {
+		t.Fatalf("%s: %d %s", query, rec.Code, rec.Body)
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestLifePage(t *testing.T) {
+	t.Parallel()
+	w := sim.NewWorld(1)
+	w.SetBrain(llm.NewStub(1))
+	for range 125 * sim.DayTicks {
+		w.Tick()
+	}
+	box := newWorldBox(w)
+	path := filepath.Join(t.TempDir(), "save.json")
+	if err := writeSaveFile(path, w); err != nil {
+		t.Fatal(err)
+	}
+	back, err := loadSaveFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again := newWorldBox(back)
+	dead, longAgo, cards := 0, 0, 0
+	for i, p := range w.Lives().People {
+		q := "person=" + str(p.ID) + "&since=" + str(100*sim.DayTicks)
+		if i%9 != 0 {
+			q = "person=" + str(p.ID)
+		}
+		s := askLife(t, box, q)
+		if i%9 == 0 && !reflect.DeepEqual(s, askLife(t, again, q)) {
+			t.Errorf("%s: another story after a restart", p.Name)
+		}
+		if s.Person.Name != p.Name || len(s.Story) != len(p.Events)+1 {
+			t.Fatalf("%+v for %+v", s, p)
+		}
+		for _, l := range s.Story {
+			if l.When == "" || !strings.HasSuffix(l.Text, ".") || strings.Contains(l.Text, "  ") {
+				t.Errorf("%s: %+v", p.Name, l)
+			}
+		}
+		if !s.Person.Alive {
+			if dead++; s.Person.Villager == nil {
+				longAgo++
+			}
+			if !strings.HasPrefix(s.Person.End, "died of ") || s.Person.EndWhen == "" {
+				t.Errorf("%s: %+v", p.Name, s.Person)
+			}
+		}
+		if len(s.Away) > awayMost {
+			t.Errorf("%d lines on the card", len(s.Away))
+		}
+		order := "person family village"
+		for k, l := range s.Away {
+			cards++
+			if l.Tick <= 100*sim.DayTicks || k > 0 && strings.Index(order, l.About) < strings.Index(order, s.Away[k-1].About) {
+				t.Errorf("%s: %+v", p.Name, s.Away)
+			}
+		}
+		if len(askLife(t, box, "person="+str(p.ID)+"&since="+str(w.CurrentTick())).Away) != 0 {
+			t.Errorf("%s: a card with nothing new", p.Name)
+		}
+	}
+	if dead == 0 || longAgo == 0 || cards == 0 {
+		t.Errorf("%d dead, %d without a grave, %d lines on cards", dead, longAgo, cards)
+	}
+	if s := askLife(t, box, "person=99999&since=0"); s.Person != nil || s.Village == "" {
+		t.Errorf("somebody unknown: %+v", s)
+	}
+	if id := askLife(t, box, "").Village; id == askLife(t, newWorldBox(sim.NewWorld(1)), "").Village {
+		t.Error("a village that starts again with the same seed has the name of the old one")
+	}
+	for _, bad := range []string{"person=x", "person=-1", "villager=a", "person=1&since=z"} {
+		rec := httptest.NewRecorder()
+		newHandler(w).ServeHTTP(rec, httptest.NewRequest("GET", "/api/life?"+bad, nil))
+		if rec.Code != 400 {
+			t.Errorf("%s: %d", bad, rec.Code)
+		}
+	}
+}
+
+func str(n int) string { b, _ := json.Marshal(n); return string(b) }
+
+// A save from before the book says so, and what happens from then on is told.
+func TestLifeFromBefore(t *testing.T) {
+	t.Parallel()
+	w := sim.NewWorld(5)
+	w.SetBrain(llm.NewStub(5))
+	for range 40 * sim.DayTicks {
+		w.Tick()
+	}
+	doc := w.Snapshot()
+	doc.Lives = nil
+	old, err := sim.LoadSave(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.SetBrain(llm.NewStub(5))
+	box := newWorldBox(old)
+	s := askLife(t, box, "villager=2")
+	if len(s.Story) != 1 || !strings.HasPrefix(s.Story[0].Text, "Nothing is known from before day 41") {
+		t.Errorf("made up: %+v", s.Story)
+	}
+	for range 10 * sim.DayTicks {
+		old.Tick()
+	}
+	if len(askLife(t, box, "person=1&since="+str(doc.Tick)).Away) == 0 {
+		t.Error("nothing to tell after ten days")
+	}
+}
+
+func TestAwayPicksWhatMatters(t *testing.T) {
+	w := sim.NewWorld(3)
+	l := w.Lives()
+	l.People[0].Events = []sim.LifeEvent{
+		{Tick: 1, Kind: sim.LifeSkill, What: "fisher", N: 1}, {Tick: 2, Kind: sim.LifeHome, What: "house"},
+		{Tick: 3, Kind: sim.LifeCouple, Who: 2}, {Tick: 4, Kind: sim.LifeSkill, What: "farmer", N: 2},
+		{Tick: 5, Kind: sim.LifeSkill, What: "fisher", N: 5}, {Tick: 6, Kind: sim.LifeHome, What: "stone house"},
+		{Tick: 7, Kind: sim.LifeLost, Who: 2, What: "partner"},
+	}
+	l.People[1].Events = []sim.LifeEvent{{Tick: 3, Kind: sim.LifeCouple, Who: 1}, {Tick: 4, Kind: sim.LifeSkill, What: "fisher", N: 2}, {Tick: 7, Kind: sim.LifeDied, What: "starved", N: 30}}
+	l.News = []sim.LifeEvent{{Tick: 7, Kind: sim.VillageLost, Who: 2, What: "fisher"}}
+	got := teller{w, l}.away(&l.People[0], 0)
+	var ticks []int
+	for _, a := range got {
+		ticks = append(ticks, a.Tick)
+	}
+	// four of the person without the least of it, the partner's skill, and the village's
+	// worst: its hunger. The death is told once.
+	if len(got) != 6 || !reflect.DeepEqual(ticks[:4], []int{3, 4, 5, 7}) || got[4].About != "family" || !strings.Contains(got[4].Text, "(partner)") || got[5].About != "village" || !strings.Contains(got[5].Text, "hunger") {
+		t.Errorf("%+v", got)
+	}
+}

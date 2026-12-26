@@ -448,6 +448,7 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		writeJSON(rw, map[string]any{"rain": true})
 	})
 	registerWorldSaves(mux, box, mu, savesDir, scale, rebrain)
+	registerLives(mux, box, mu)
 	// goal-5 M5b (GOAL.md L10 "Brain"): the admin switches the whole village
 	// between stub and model while the village runs, or gives one selected
 	// villager the other brain; the switch rides the feed like every admin

@@ -466,6 +466,8 @@ type World struct {
 	births         int            // goal-4 M1d: children born so far (GOAL "Families and births")
 	birthDay       int            // goal-4 M1d: children born in the current game day (the metrics row)
 	birthCooldown  map[int]int    // goal-4 M1d: building index -> tick of its last birth (once every 3 game days per house)
+	lives          Lives          // lives.go: what happened to everybody; not in the state hash
+	watch          lifeWatch      // lives.go
 	proposeRefusal string         // goal-4 M1c: why the last propose was refused (feed)
 	// goal-4 M1c: the kind of building that finished on the action just
 	// applied, so applyDecision can carry the decision's own feed line as
@@ -688,6 +690,7 @@ func NewWorldSized(seed int64, villagers int, resourceScale float64, size int) *
 	}
 	w.initRelations() // M4b: every pair starts at 0
 	w.initAskState()  // M1b-2: the spacing clock and the met-today pairs start fresh
+	w.beginLives()
 	return w
 }
 
