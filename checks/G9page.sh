@@ -515,8 +515,9 @@ setTimeout(async () => {
         await click(pt[0], pt[1]);
         await sleep(250);
         const sel = await evalv(`document.getElementById("sel").textContent`);
-        console.log(size + ": tapV " + v.name + " t" + t + " at " + pt.map(Math.round) + " sel:" + sel.slice(0, 24));
-        if (sel.includes(v.name)) return true;
+        const id = await evalv(`selected`).catch(() => null); // the selected villager's id: a neighbour's panel can name the tapped one ("Family · Ftupu (partner"), so a name substring is no proof
+        console.log(size + ": tapV " + v.name + " t" + t + " at " + pt.map(Math.round) + " selId:" + id + " sel:" + sel.slice(0, 24));
+        if (id === v.id && sel.startsWith(v.name)) return true; // his own panel starts with his name; a neighbour's does not
       }
       return false;
     };
