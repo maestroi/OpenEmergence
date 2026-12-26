@@ -860,3 +860,226 @@ func TestFireComes(t *testing.T) {
 		t.Error("the world saved on the day of its fire is not the same after loading")
 	}
 }
+
+// spreadRow adds a row of six houses one square apart (pitch 3) at y 10 and
+// one house two squares away from the row's east end; it returns the middle
+// row house's index.
+func spreadRow(w *World) int {
+	base := len(w.buildings)
+	for k := 0; k < 6; k++ {
+		w.buildings = append(w.buildings, Building{Kind: "house", X: 10 + 3*k, Y: 10, Done: true, Work: 12})
+	}
+	w.buildings = append(w.buildings, Building{Kind: "house", X: 29, Y: 10, Done: true, Work: 12})
+	return base + 2 // the middle of the row, at (16, 10)
+}
+
+// burnOut plays until the fire is over, at most cap ticks.
+func burnOut(t *testing.T, w *World, cap int) {
+	t.Helper()
+	for n := 0; w.fire != nil && n < cap; n++ {
+		w.Tick()
+	}
+	if w.fire != nil {
+		t.Fatal("the fire never went out")
+	}
+}
+
+func TestFireSpreads(t *testing.T) {
+	// The level caps the losses: a row one square apart, unfought, loses
+	// exactly 1, 2 and 5 at levels 1, 2 and 3, and the house two squares
+	// away never burns.
+	for _, tc := range []struct{ level, want int }{{1, 1}, {2, 2}, {3, 5}} {
+		w := fireWorld(t, 20, 0)
+		w.Rules().Set("disasters", tc.level)
+		w.Rules().Set("fire_spread", 100)
+		w.Rules().Set("fire_near", 1) // unfought: nobody is within a square
+		mid := spreadRow(w)
+		if err := w.AdminFire(mid); err != nil {
+			t.Fatal(err)
+		}
+		burnOut(t, w, 400)
+		lost := 0
+		for _, b := range w.buildings {
+			if b.Task == "ruin" && b.Y == 10 {
+				lost++
+			}
+		}
+		if lost != tc.want {
+			t.Errorf("level %d: %d lost, want %d", tc.level, lost, tc.want)
+		}
+		for _, b := range w.buildings {
+			if b.X == 29 && b.Y == 10 && (b.Burn > 0 || !b.Done) {
+				t.Errorf("level %d: the house two squares away burned", tc.level)
+			}
+		}
+	}
+
+	// Lowering the level mid-fire: what burns goes on, no new one catches.
+	w := fireWorld(t, 20, 0)
+	w.Rules().Set("disasters", 3)
+	w.Rules().Set("fire_spread", 100)
+	w.Rules().Set("fire_near", 1)
+	if err := w.AdminFire(spreadRow(w)); err != nil {
+		t.Fatal(err)
+	}
+	for n := 0; n < 22; n++ { // the first spread ran at Burn 12, the next at 22
+		w.Tick()
+	}
+	burning := 0
+	for _, b := range w.buildings {
+		if b.Burn > 0 {
+			burning++
+		}
+	}
+	if burning != 5 {
+		t.Fatalf("%d buildings alight after the spread, want 5", burning)
+	}
+	w.Rules().Set("disasters", 1)
+	for n := 0; n < 30; n++ {
+		w.Tick()
+	}
+	burning = 0
+	for _, b := range w.buildings {
+		if b.Burn > 0 {
+			burning++
+		}
+	}
+	if burning > 5 {
+		t.Errorf("a lower level let new buildings catch: %d alight", burning)
+	}
+
+	// A quarry pit, a farm plot and an unfinished site never catch.
+	w = fireWorld(t, 20, 0)
+	w.SetBrain(always("none")) // nobody builds the site while it waits
+	w.Rules().Set("disasters", 3)
+	w.Rules().Set("fire_spread", 100)
+	w.Rules().Set("fire_near", 1)
+	home := len(w.buildings)
+	w.buildings = append(w.buildings,
+		Building{Kind: "house", X: 10, Y: 10, Done: true, Work: 12},
+		Building{Kind: "quarry_pit", X: 13, Y: 10, Done: true},
+		Building{Kind: "farm_plot", X: 10, Y: 13, Done: true},
+		Building{Kind: "house", X: 13, Y: 13})
+	if err := w.AdminFire(home); err != nil {
+		t.Fatal(err)
+	}
+	burnOut(t, w, 400)
+	for _, i := range []int{home + 1, home + 2, home + 3} {
+		if b := w.buildings[i]; b.Burn > 0 || b.Task == "ruin" {
+			t.Errorf("the %s at index %d caught: Burn %d", b.Kind, i, b.Burn)
+		}
+	}
+
+	// Rain puts the whole fire out at once, buildings whole.
+	w = fireWorld(t, 20, 0)
+	w.Rules().Set("disasters", 3)
+	w.Rules().Set("fire_spread", 100)
+	w.Rules().Set("fire_near", 1)
+	if err := w.AdminFire(spreadRow(w)); err != nil {
+		t.Fatal(err)
+	}
+	for n := 0; n < 12; n++ {
+		w.Tick()
+	}
+	w.Rain()
+	w.Tick()
+	if w.fire != nil {
+		t.Fatal("the rain did not put the fire out")
+	}
+	for _, b := range w.buildings {
+		if b.Burn > 0 || b.Wet > 0 {
+			t.Error("a building still burns after the rain")
+		}
+		if b.Task == "ruin" {
+			t.Error("the rain ruined a building")
+		}
+	}
+	if len(w.fires) != 1 || len(w.fires[0].Lost) != 0 {
+		t.Errorf("the rain's fire record is %+v", w.fires[0])
+	}
+	if !said(w, "Fire: the rain has put out the fire at (16, 10).") {
+		t.Error("the feed does not tell of the rain putting the fire out")
+	}
+
+	// A burnt storehouse takes its share of the stock, rounded down.
+	w = fireWorld(t, 20, 0)
+	w.Rules().Set("disasters", 3)
+	w.Rules().Set("fire_spread", 0)
+	w.Rules().Set("fire_near", 1)
+	second := len(w.buildings)
+	w.buildings = append(w.buildings, Building{Kind: "storehouse", X: 44, Y: 30, Done: true, Work: 20})
+	w.village = Village{Food: 200, Wood: 100, Stone: 100, Fish: 50, Tools: 10}
+	if err := w.AdminFire(second); err != nil {
+		t.Fatal(err)
+	}
+	burnOut(t, w, 400)
+	// The village holds three storehouses (the meadow's, the hamlet's and
+	// this one), so the share is a third of each, rounded down.
+	if w.village.Food != 134 || w.village.Wood != 67 || w.village.Stone != 67 ||
+		w.village.Fish != 34 || w.village.Tools != 7 {
+		t.Errorf("the stock is %+v after the share, want two thirds of each left", w.village)
+	}
+	if len(w.fires) != 1 || w.fires[0].Goods != 151 {
+		t.Errorf("the fire took %+v goods, want 151", w.fires[0])
+	}
+	if !said(w, "Fire: the storehouse at (44, 30) has burned down with 66 food, 33 wood, 33 stone, 16 fish and 3 tools.") {
+		t.Error("the feed does not tell of the goods share")
+	}
+
+	// An empty stock stays empty and never goes negative.
+	w = fireWorld(t, 20, 0)
+	w.Rules().Set("disasters", 3)
+	w.Rules().Set("fire_spread", 0)
+	w.Rules().Set("fire_near", 1)
+	second = len(w.buildings)
+	w.buildings = append(w.buildings, Building{Kind: "storehouse", X: 44, Y: 30, Done: true, Work: 20})
+	w.village = Village{}
+	if err := w.AdminFire(second); err != nil {
+		t.Fatal(err)
+	}
+	burnOut(t, w, 400)
+	if w.village.Food < 0 || w.village.Wood < 0 || w.village.Stone < 0 || w.village.Fish < 0 || w.village.Tools < 0 {
+		t.Errorf("the empty stock went negative: %+v", w.village)
+	}
+	if len(w.fires) != 1 || w.fires[0].Goods != 0 {
+		t.Errorf("the empty storehouse took %+v", w.fires[0])
+	}
+	if !said(w, "Fire: the storehouse at (44, 30) has burned down.") {
+		t.Error("the feed does not tell of the empty storehouse")
+	}
+
+	// Saved and loaded mid-spread: the same world goes on.
+	never := func() *World {
+		w := fireWorld(t, 20, 0)
+		w.Rules().Set("disasters", 3)
+		w.Rules().Set("fire_spread", 100)
+		w.Rules().Set("fire_near", 1)
+		if err := w.AdminFire(spreadRow(w)); err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	a := never()
+	for n := 0; n < 20; n++ {
+		a.Tick()
+	}
+	h1 := a.StateHash()
+	w2, err := LoadSave(a.Snapshot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w2.SetBrain(always("builder")) // the brain is not part of a save
+	if h2 := w2.StateHash(); h2 != h1 {
+		t.Fatalf("the loaded world differs at once: %x vs %x", h2, h1)
+	}
+	for n := 0; (a.fire != nil || w2.fire != nil) && n < 400; n++ {
+		a.Tick()
+		w2.Tick()
+	}
+	if a.fire != nil || w2.fire != nil {
+		t.Fatal("the mid-spread fire never went out")
+	}
+	if a.StateHash() != w2.StateHash() {
+		t.Errorf("the world saved and loaded mid-spread went another way: %x vs %x", a.StateHash(), w2.StateHash())
+	}
+}

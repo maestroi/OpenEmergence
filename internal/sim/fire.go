@@ -12,6 +12,7 @@ package sim
 
 import (
 	"errors"
+	"fmt"
 	"hash/fnv"
 	"slices"
 	"strings"
@@ -129,6 +130,17 @@ func (w *World) startFire(i int, cause string) {
 		Start: w.tick, Level: w.Rule("disasters"), Homes: w.housesStanding(),
 		Kind: b.Kind, X: b.X, Y: b.Y, Cause: cause,
 	}
+	w.lightUp(i)
+	w.dropUpgrades()
+	w.say("Fire: smoke over the %s at (%d, %d), %s set it alight.", b.name(), b.X, b.Y, cause)
+}
+
+// lightUp puts building i alight and clears the way into it (goal-9 M3:
+// nobody enters flames): it wakes everybody asleep whose home it is, and
+// clears the walk of everybody whose path ends inside the building or on its
+// door. M6's spread runs the same for a building that catches.
+func (w *World) lightUp(i int) {
+	b := &w.buildings[i]
 	b.Burn, b.Wet = 1, w.Rule("fire_buckets")
 	fw, fh, _ := BuildingSpan(b.Kind)
 	for j := range w.villagers {
@@ -149,15 +161,47 @@ func (w *World) startFire(i int, cause string) {
 			v.path, v.shift.Goal, v.workKind = nil, "", ""
 		}
 	}
-	w.dropUpgrades()
-	w.say("Fire: smoke over the %s at (%d, %d), %s set it alight.", b.name(), b.X, b.Y, cause)
 }
 
 // ruin takes building i down to what is left of it: the fire has burned it
-// long enough. Its people sleep outside from this tick.
+// long enough. Its people sleep outside from this tick. A storehouse takes
+// with it its share of the village stock (goal-9 M6).
 func (w *World) ruin(i int) {
 	b := &w.buildings[i]
 	name := b.name()
+	over := ""
+	if b.Kind == "storehouse" {
+		// Its share of the stock, reckoned before it is gone: the room it
+		// had against the village's whole room, of each kind, rounded down.
+		share, room := w.holds(*b), w.villageCapacity()
+		take := func(n int) int {
+			if room <= 0 || n <= 0 {
+				return 0
+			}
+			return min(n*share/room, n)
+		}
+		food, wood, stone, fish, tools := take(w.village.Food), take(w.village.Wood),
+			take(w.village.Stone), take(w.village.Fish), take(w.village.Tools)
+		w.village.Food, w.village.Wood, w.village.Stone = w.village.Food-food, w.village.Wood-wood, w.village.Stone-stone
+		w.village.Fish, w.village.Tools = w.village.Fish-fish, w.village.Tools-tools
+		w.fire.Goods += food + wood + stone + fish + tools
+		var parts []string
+		for _, p := range []struct {
+			n    int
+			what string
+		}{{food, "food"}, {wood, "wood"}, {stone, "stone"}, {fish, "fish"}, {tools, "tools"}} {
+			if p.n > 0 {
+				parts = append(parts, fmt.Sprintf("%d %s", p.n, p.what))
+			}
+		}
+		switch len(parts) {
+		case 0:
+		case 1:
+			over = " with " + parts[0]
+		default:
+			over = " with " + strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
+		}
+	}
 	b.Done, b.Task, b.Ruined = false, "ruin", w.tick
 	b.Hens, b.Eggs = 0, 0
 	b.WoodNeed, b.StoneNeed, b.Work = 0, 0, 0
@@ -168,7 +212,7 @@ func (w *World) ruin(i int) {
 		}
 	}
 	w.fire.Lost = append(w.fire.Lost, b.Kind)
-	w.say("Fire: the %s at (%d, %d) has burned down.", name, b.X, b.Y)
+	w.say("Fire: the %s at (%d, %d) has burned down%s.", name, b.X, b.Y, over)
 }
 
 // fireTick burns what is alight and ends the fire when nothing burns any
@@ -182,6 +226,10 @@ func (w *World) fireTick() {
 	}
 	if w.Rule("fire") == 0 || !w.evolveOn() || w.Rule("disasters") == 0 && f.Level > 0 {
 		w.endFire(false)
+		return
+	}
+	if w.IsRaining() { // rain puts the whole fire out at once, buildings whole
+		w.endFireLine(fmt.Sprintf("Fire: the rain has put out the fire at (%d, %d).", f.X, f.Y), false)
 		return
 	}
 	for i := range w.buildings {
@@ -198,6 +246,7 @@ func (w *World) fireTick() {
 			w.ruin(i)
 		}
 	}
+	w.spreadFire()
 	for i := range w.buildings {
 		if w.buildings[i].Burn > 0 {
 			return // something still burns
@@ -208,11 +257,108 @@ func (w *World) fireTick() {
 	w.endFire(f.Fought > 0 && len(f.Lost) == 0)
 }
 
+// spreadFire runs on the ticks a building has been alight a multiple of 12
+// (goal-9 M6): every building with at most one free square between the two
+// footprints (diagonal counts) catches with fire_spread percent, by the dice
+// over the tick and both positions. It must pass fireReason without its "a
+// fire burns already" part, with homes counted against w.fire.Homes, and
+// w.fire.Lost plus the buildings now burning must stay below the most for the
+// current level — so level 1 and a fire begun by the button at level 0 never
+// spread, and a level lowered mid-fire lets what burns go on without a new
+// catch.
+func (w *World) spreadFire() {
+	f := w.fire
+	maxLost := fireMaxLost[min(w.Rule("disasters"), 3)]
+	burning := 0
+	for i := range w.buildings {
+		if w.buildings[i].Burn > 0 {
+			burning++
+		}
+	}
+	for i := range w.buildings {
+		bi := &w.buildings[i]
+		if bi.Burn == 0 || bi.Burn%12 != 0 {
+			continue
+		}
+		for j := range w.buildings {
+			if len(f.Lost)+burning >= maxLost {
+				break // the most for the level is reached
+			}
+			if j == i || w.buildings[j].Burn > 0 || w.spreadReason(j) != "" {
+				continue
+			}
+			bj := &w.buildings[j]
+			if !nearFootprints(*bi, *bj) {
+				continue
+			}
+			if w.dice(100, "spread", w.tick, bi.X, bi.Y, bj.X, bj.Y) >= w.Rule("fire_spread") {
+				continue
+			}
+			w.lightUp(j)
+			burning++
+			w.say("Fire: it has reached the %s at (%d, %d).", bj.name(), bj.X, bj.Y)
+		}
+	}
+}
+
+// spreadReason says why building i cannot catch from a fire that burns, ""
+// when it can: fireReason without its "a fire burns already" part, with the
+// homes counted against the fire's own Homes.
+func (w *World) spreadReason(i int) string {
+	f := w.fire
+	switch {
+	case !w.evolveOn():
+		return "evolve is off"
+	case w.Rule("fire") == 0:
+		return "fire is off"
+	case w.IsRaining():
+		return "it rains"
+	case i < 0 || i >= len(w.buildings):
+		return "no such building"
+	case !w.buildings[i].Done:
+		return "it is not finished"
+	case !burns(w.buildings[i]):
+		return "a " + strings.ReplaceAll(w.buildings[i].Kind, "_", " ") + " does not burn"
+	case w.move != nil && (w.move.Old == i || w.move.New == i):
+		return "it is being moved"
+	case w.buildings[i].Kind == "storehouse" && w.usableStores() <= 1:
+		return "it is the last usable storehouse"
+	case w.buildings[i].Kind == "house":
+		standing := f.Homes
+		for _, kind := range f.Lost {
+			if kind == "house" {
+				standing--
+			}
+		}
+		if 2*(standing-1) < standing {
+			return "fewer than half of the houses would be left"
+		}
+	}
+	return ""
+}
+
+// nearFootprints reports whether at most one free square lies between the
+// two footprints, diagonal counts.
+func nearFootprints(a, b Building) bool {
+	aw, ah, _ := BuildingSpan(a.Kind)
+	bw, bh, _ := BuildingSpan(b.Kind)
+	gx := max(a.X-(b.X+bw), b.X-(a.X+aw), 0)
+	gy := max(a.Y-(b.Y+bh), b.Y-(a.Y+ah), 0)
+	return max(gx, gy) <= 1
+}
+
+// fireMaxLost is the most buildings a fire may lose by the disasters level
+// (PLAN goal-9 "By level").
+var fireMaxLost = [4]int{1, 1, 2, 5}
+
 // endFire ends the fire: its record goes into the village's history, every
 // trace of it leaves the buildings, the helpers are freed (M10 reads `poured`
 // just before this reset) and the feed says it is out — and, when water put
 // it out, how many people carried it.
-func (w *World) endFire(byWater bool) {
+func (w *World) endFire(byWater bool) { w.endFireLine("", byWater) }
+
+// endFireLine ends the fire with rain's line instead of the out line.
+func (w *World) endFireLine(rain string, byWater bool) {
 	f := w.fire
 	if f == nil {
 		return
@@ -237,9 +383,12 @@ func (w *World) endFire(byWater bool) {
 		w.buildings[i].Burn, w.buildings[i].Wet = 0, 0
 	}
 	w.fire = nil
-	if byWater && carried > 0 {
+	switch {
+	case rain != "":
+		w.say(rain)
+	case byWater && carried > 0:
 		w.say("Fire: the fire at (%d, %d) is out, %d people carried water.", f.X, f.Y, carried)
-	} else {
+	default:
 		w.say("Fire: the fire at (%d, %d) is out.", f.X, f.Y)
 	}
 }
