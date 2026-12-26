@@ -1,11 +1,11 @@
 # DIRECTION — goal 9, "fire and the well"
 
-**Focus:** the items of PLAN.md, top to bottom, starting with M8 (fire can kill — `Deadly`/`Trapped` at start, a collapse kills the trapped or a helper within 1 square within the level cap, the transient `w.burned` map into the `Tick` death block, no new `SeasonStat` field); proof `go test ./internal/sim -run '^TestFireDeaths$' -count=1 -v | grep -q '^--- PASS: TestFireDeaths'`.
+**Focus:** the items of PLAN.md, top to bottom, starting with M9 (fires in the report — `Fires()`, `DayStat.Fires/Wells/Knowers` kept out of the hash, `dayJSON` `fires`/`wells`/`knowers`, the `run` line via `fireLine`, TestFireReport); proof `go test ./cmd/openemergence -run '^TestFireReport$' -count=1 -v | grep -q '^--- PASS: TestFireReport'`.
 **Parked:** writing and books, other disasters, forest fires, a fire brigade job, new questions to the model, exact balance; `disasters` stays default 0 until M14.
-**Watch:** old hashes — never add a field to something printed with `%+v` into the hash, such as `SeasonStat` (M8 touches this directly) — and people or lists that keep a building by its index.
+**Watch:** old hashes — never add a field to something printed with `%+v` into the hash (the `SeasonStat` rule; M9's and M16's `DayStat` fields must stay out of the hash) — and people or lists that keep a building by its index.
 **Watch:** wiki/State of M5.md and State of M6.md are the goal-4 (births) and goal-5 (AI net) milestones, NOT goal 9's M5/M6 (closed and archived) — their items owe no rewrite from goal 9's pages.
 **Watch:** the loop's static "these checks re-run other checks" analysis is a false positive here (re-verified 2026-12-26: `donegate.sh` runs only `sh -n`; G7release/G8release/G6M10 only grep the others as version pins); no speed item is owed.
-**Watch:** hand-run serve/decode jobs belong to `tools/oe-probe`, `oe-mapshot`, `oe-metrics`, `naturesweep` and `checks/G9page.sh` — the python3/ok counts since the last review are one-off validations (YAML pins, metrics reads) the existing tools cover; sessions drive those, not hand-rolled polls; no tool item.
+**Watch:** hand-run serve/decode jobs belong to `tools/oe-probe`, `oe-mapshot`, `oe-metrics`, `naturesweep` and `checks/G9page.sh`; the `the` count since the last review (3 calls) is trivial — sessions drive the existing tools, no tool item.
 
 **Rulings:**
 
@@ -19,4 +19,4 @@
 - **Numbers are rules and first guesses.** They change only when an outcome fails; older outcomes that fail in M14 are met by tuning fire, never by weakening the old check.
 - **Only exact pins of an older world** (hashes, paired comparisons) may set `disasters` 0 in old tests and checks.
 - **Tag, release and merge are done by a person.** The release is proven locally by `checks/G9release.sh`.
-- **Review 2026-12-26 (after M6+M7):** M6 and M7 closed green and archived; 195 recorded checks pass, none failing; the one never-run entry is the stale pre-archive M1 label (PLAN-archive.md line 5, `[x]`; its check `TestFireBurnsDown` is recorded green in CHECKS.md) — not re-run; `./verify.sh` run once → `verify: OK` RC=0; PLAN.md changed nothing (no wiring gap, no failing check, fix items barred by the standing unchecked `[ux]` item, speed analysis re-confirmed a false positive, no tool item — the hand-run python3/ok counts are one-off validations and the existing tools cover the repeat jobs); Focus moves to M8.
+- **Review 2026-12-26 (after M8b):** M8a and M8b closed green and archived; 197 recorded checks pass, none failing; the one never-run entry is the stale pre-archive M1 label (its check `TestFireBurnsDown` is recorded green in CHECKS.md) — not re-run; `./verify.sh` run once → `verify: OK` RC=0; PLAN.md changed nothing (no wiring gap, no failing check, fix items barred by the standing unchecked `[ux]` item, speed/re-run analysis re-confirmed false, `the` count trivial — no tool item); Focus moves to M9.
