@@ -29,6 +29,16 @@ people]], [[Fire on the page]], [[Fire in the report]].
   a villager's feet can miss his hit box (the body sits above), and a click on
   an overlapping neighbour selects the neighbour — the check taps the body and
   picks a villager alone on his tile.
+- **verified (our build)**: a tap can select a neighbour even on the body tap
+  (gate fail: tapping Ftupu selected Dkemu, whose panel names Ftupu in
+  `Family · Ftupu (partner`), so `tapV`'s old `sel.includes(v.name)` passed the
+  wrong person and the Knows assertion then failed nondeterministically. `tapV`
+  now requires the page's `selected` id (a top-level `let` in app.js, readable
+  through CDP `Runtime.evaluate`) to equal the tapped villager's id AND `#sel`
+  to start with the tapped name — only his own panel does — retrying the
+  jittered taps (commit 9e3e7a6). Two fresh `sh checks/G9page.sh well` runs
+  pass, rejecting neighbour and empty mis-selections en route (run 1:
+  Ltete→Fuso `selId:63`, Bkena→Ltete `selId:2`; run 2: `selId:null`).
 - **verified (our build)**: the five sprite crops (well, ruin, smoke, flames,
   house_site) are told apart at both sizes — measured pair differences
   0.46-0.85 of pixels, and looked at: grey stone ring with blue water and red
