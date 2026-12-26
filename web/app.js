@@ -452,6 +452,8 @@ function renderSel(s) {
   // goal-4 M7 (PLAN contract): the selected panel shows the chosen job, the
   // home — `sleeps outside` while home is null — and the family names.
   identity.appendChild(element('span', 'Job · ' + (v.job || 'none'), 'action'));
+  // goal-9 M13 (GOAL "Knowledge"): the selected panel says what the villager knows.
+  if (v.knows?.length) identity.appendChild(element('span', 'Knows · how to build a well', 'action'));
   if (v.tool) identity.appendChild(element('span', 'has a tool', 'action')); // goal-7 M7
   const home = v.home == null ? 'sleeps outside'
     : 'home · ' + ((s.buildings || [])[v.home]?.kind || ('#' + v.home));
