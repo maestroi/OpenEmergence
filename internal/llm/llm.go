@@ -450,9 +450,11 @@ type HTTPClient struct {
 	mu       sync.Mutex
 	cond     *sync.Cond
 	used     int
-	highWait int   // decision asks waiting for a slot (they go before plans)
-	noSlot   int64 // HTTP 503 replies: no free slot, not a failed model
-	failed   int64 // goal-5 M5a: answers that failed (GOAL outcome 3's compare column) — not 503s
+	highWait int                        // decision asks waiting for a slot (they go before plans)
+	waiting  int                        // decisions and plans waiting for a slot
+	talks    map[context.Context]func() // talk.go: what stops each conversation that has a slot
+	noSlot   int64                      // HTTP 503 replies: no free slot, not a failed model
+	failed   int64                      // goal-5 M5a: answers that failed (GOAL outcome 3's compare column) — not 503s
 	// goal-5 M5b (GOAL.md L10 "Brain"): the last prompt the client sent and
 	// the last reply content it read — what the selected villager was told
 	// and answered, for the panel.
@@ -573,10 +575,15 @@ func (c *HTTPClient) acquire(priority bool) func() {
 	if priority {
 		c.highWait++
 	}
+	c.waiting++
+	if c.used >= c.Parallel {
+		c.stopTalk() // talk.go: a conversation gives its slot to a decision or a plan
+	}
 	waited := time.Now()
 	for c.used >= c.Parallel || (!priority && c.highWait > 0) {
 		c.cond.Wait()
 	}
+	c.waiting--
 	// M6b (GOAL.md L40): the tuner reads the longest slot wait per window.
 	if w := time.Since(waited); w > c.winMaxWait {
 		c.winMaxWait = w
@@ -677,19 +684,6 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool, opt
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		strings.TrimRight(c.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	// GOAL.md L28: the model key comes from OPENEMERGENCE_LLM_KEY and rides
-	// every request as Authorization: Bearer <key>; unset means no header.
-	// The key is only ever put in this header — never in an error string,
-	// the world state, the feed or the page.
-	if key := os.Getenv("OPENEMERGENCE_LLM_KEY"); key != "" {
-		req.Header.Set("Authorization", "Bearer "+key)
-	}
 	// M5 (GOAL outcome 5): never more than Parallel requests open at once —
 	// callers that need a decision while the gate is full wait here (their
 	// villager keeps its current action meanwhile). M2a: a decision ask is
@@ -734,12 +728,8 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool, opt
 		}
 	}()
 	defer release()
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusServiceUnavailable {
+	content, err := c.send(ctx, body)
+	if errors.Is(err, ErrNoFreeSlot) {
 		// M3b (GOAL "Model server"): a 503 is the server saying its
 		// slots are taken — counted as "no free slot" for auto speed,
 		// not as a failed model.
@@ -747,6 +737,38 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool, opt
 		c.mu.Lock()
 		c.winNoSlot++
 		c.mu.Unlock()
+	}
+	if err != nil {
+		return "", err
+	}
+	// goal-5 M5b (GOAL.md L10): keep what the model answered.
+	c.mu.Lock()
+	c.lastAnswer = content
+	c.mu.Unlock()
+	return content, nil
+}
+
+// send posts one chat-completions request and returns the reply's content.
+func (c *HTTPClient) send(ctx context.Context, body []byte) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		strings.TrimRight(c.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	// GOAL.md L28: the model key comes from OPENEMERGENCE_LLM_KEY and rides
+	// every request as Authorization: Bearer <key>; unset means no header.
+	// The key is only ever put in this header — never in an error string,
+	// the world state, the feed or the page.
+	if key := os.Getenv("OPENEMERGENCE_LLM_KEY"); key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusServiceUnavailable {
 		return "", fmt.Errorf("%w (HTTP 503)", ErrNoFreeSlot)
 	}
 	if resp.StatusCode != http.StatusOK {
@@ -765,10 +787,6 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool, opt
 	if len(env.Choices) == 0 {
 		return "", fmt.Errorf("no choices in reply")
 	}
-	// goal-5 M5b (GOAL.md L10): keep what the model answered.
-	c.mu.Lock()
-	c.lastAnswer = env.Choices[0].Message.Content
-	c.mu.Unlock()
 	return env.Choices[0].Message.Content, nil
 }
 

@@ -1,0 +1,20 @@
+/* Conversations (talk.js). The button is as large as a fingertip, the sign in it is small. */
+#mapwrap .talk-sign { position:absolute; left:0; top:0; z-index:1; width:40px; min-height:0; height:32px; padding:0; border:none; background:none }
+.talk-sign span { padding:0 8px 5px; font:bold 17px/13px sans-serif; border-radius:9px; background:#fff6ce; color:#162431; box-shadow:0 1px 4px #0009 }
+.talk-sign:hover span, .talk-sign[aria-pressed=true] span { background:var(--gold) }
+#talk { position:absolute; z-index:2; left:50%; bottom:10px; transform:translateX(-50%); width:min(420px,calc(100% - 16px)); max-height:min(280px,60%);
+  display:flex; flex-direction:column; padding:0; overflow:hidden; background:var(--pine); border:1px solid var(--edge); border-radius:10px; box-shadow:0 5px 16px #0008 }
+#talk .head { flex:none; display:flex; align-items:center; justify-content:space-between; padding:2px 2px 2px 14px; border-bottom:1px solid var(--edge); color:var(--muted); font-size:13px }
+#talk .head button { width:44px; border:none; background:none; font-size:20px; font-weight:400 }
+#talk .lines { overflow:auto; padding:8px 14px 10px; scrollbar-color:var(--edge) transparent; overflow-wrap:anywhere }
+#talk p { margin:0; padding:3px 0; animation:said .3s }
+#talk p strong { margin-right:4px; color:var(--gold) }
+#talk .two strong { color:#a0e9ce }
+#talk .note { color:var(--muted) }
+#mapwrap:has(#talk:not([hidden])) #why { bottom:auto; top:10px }
+@keyframes said { from { opacity:0; translate:0 6px } }
+@media (prefers-reduced-motion:reduce) { #talk p { animation:none } }
+@media (max-width:699px) {
+  #mapwrap .talk-sign { width:44px; height:44px }
+  #talk { max-height:46% } /* who is followed stands in the middle of the map */
+}

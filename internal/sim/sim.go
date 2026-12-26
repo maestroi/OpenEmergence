@@ -525,6 +525,8 @@ type World struct {
 	landAt int
 	queues [3][]int32
 
+	talks []Talk // talk.go: for whoever watches, no part of the world
+
 	yard      Graveyard // tidy.go: the graveyard, empty until the first death
 	sown      []bool
 	fieldOcc  []bool // tidy: which squares are a field, rebuilt when the field list changes
