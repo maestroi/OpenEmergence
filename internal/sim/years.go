@@ -126,11 +126,15 @@ func (w *World) yearsTick() {
 }
 
 // giveAges gives an age to whoever has none: founders and newcomers are young
-// adults. In a village that stood before its people began to age, those who are
-// too old for children by now get a new one too, and the ages are spread over a
-// whole life. Such a village is full, and if nobody died soon, nobody would have
-// a child before all were too old for it.
+// adults. In a village that stood before its people began to age, everybody
+// grown gets a new one, and the ages are spread over a whole life. Such a village
+// filled up in a few weeks and had no births since: by their birthdays most would
+// grow too old for children together, and die together. Up to 0.10.0 only those who
+// were too old already got a new age; a save from then has no "ages" in its log.
 func (w *World) giveAges(standing bool) {
+	if standing && !w.oldAges {
+		w.godLog = append(w.godLog, SaveGod{Tick: w.tick - 1, Action: "ages"})
+	}
 	var who, ages []int
 	life, child := w.Rule("life_days"), w.Rule("child_days")
 	span := life // in thirds of a day
@@ -138,7 +142,7 @@ func (w *World) giveAges(standing bool) {
 		span = 3 * max(1, life*5/6-child)
 	}
 	for i := range w.villagers {
-		if v := &w.villagers[i]; !v.Dead && !v.IsChild && (v.bornTick == 0 || standing && !w.parentAge(i)) {
+		if v := &w.villagers[i]; !v.Dead && !v.IsChild && (v.bornTick == 0 || standing && !(w.oldAges && w.parentAge(i))) {
 			who, ages = append(who, i), append(ages, child+span*w.lot(v.Name, "age")/3000)
 		}
 	}

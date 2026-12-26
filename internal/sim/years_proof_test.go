@@ -512,3 +512,24 @@ func TestYearsWhyItEnds(t *testing.T) {
 		t.Logf("%s: %d of %d died out or lost half; the numbers were right for %d; reasons %v", how.rules, ended, to-from+1, right, lines)
 	}
 }
+
+// Switched on in a village of 100 days, `years` does not take most of its
+// people: they die one after the other and children come after them. It was 60
+// people down to 16, 18 and 22.
+func TestYearsSwitchedOnLate(t *testing.T) {
+	for seed := int64(1); seed <= 3; seed++ {
+		t.Run(fmt.Sprint("seed", seed), func(t *testing.T) {
+			t.Parallel()
+			w := sized(seed, 64, 1)
+			w.SetRule("years", 0)
+			ticks(w, 100*sim.DayTicks)
+			w.SetRule("years", 1)
+			start := w.Survivors()
+			for day := 101; day <= 200; day++ {
+				if ticks(w, sim.DayTicks); w.Survivors() < 40 {
+					t.Fatalf("%d of %d people are left on day %d", w.Survivors(), start, day)
+				}
+			}
+		})
+	}
+}
