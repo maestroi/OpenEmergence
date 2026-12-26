@@ -7,6 +7,7 @@ package main
 // 79) and reads the same stateJSON the serve handler sends.
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -49,6 +50,15 @@ func TestG7PageState(t *testing.T) {
 	}
 	t.Logf("pit at tick %d, town seen, first tool at tick %d", pitTick, toolTick)
 
+	inHand := func() bool {
+		return slices.ContainsFunc(w.Villagers(), func(v sim.Villager) bool { return v.Tool > 0 })
+	}
+	for range 10 * sim.DayTicks { // a tool lies in store until a worker who uses one comes by
+		if inHand() && w.VillageStock().Tools > 0 {
+			break
+		}
+		w.Tick()
+	}
 	st := stateOf(w, nil)
 	if st.Village.Tools <= 0 {
 		t.Fatalf("the state carries %d tools in store, want some", st.Village.Tools)

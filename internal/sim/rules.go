@@ -91,6 +91,14 @@ var defaultRuleTable = []Rule{
 	{Name: "tool_work", Unit: "ticks", Default: 12, Min: 1, Max: 100},
 	{Name: "tool_uses", Unit: "uses per tool", Default: 60, Min: 1, Max: 1000},
 	{Name: "tool_speed", Unit: "% faster", Default: 50, Min: 0, Max: 100},
+	// People (people.go): 1 gives everybody stats, experience and a favourite
+	// job. It needs `shifts`. The rules after it only count while it is 1.
+	{Name: "people", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "stat_speed", Unit: "% faster per point of the stat a job needs", Default: 2, Min: 0, Max: 10},
+	{Name: "level_speed", Unit: "% faster per level in a job", Default: 8, Min: 0, Max: 20},
+	{Name: "level_work", Unit: "ticks of work for level 1, 4 times that for level 2, 9 for level 3", Default: 150, Min: 10, Max: 2000},
+	{Name: "teach_work", Unit: "ticks of work a child learns a day per level of its teacher", Default: 8, Min: 0, Max: 100},
+	{Name: "quiet_places", Unit: "places kept empty per point of charisma below 6", Default: 7, Min: 0, Max: 20},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

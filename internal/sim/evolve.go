@@ -174,7 +174,8 @@ func (w *World) Stage() (name, next string, missing []string) {
 		}
 	}
 	food := w.foodReserve(people)
-	need(people >= s.people, "%d people (%d now)", s.people, people)
+	crowd := s.people - max(0, w.quiet())/2 // people.go: a village that stays small doesn't wait for people who never come
+	need(people >= crowd, "%d people (%d now)", crowd, people)
 	need(outside == 0, "a home for everybody (%d without)", outside)
 	need(food >= s.food, "food for %d days (%d.%d now)", s.food/10, food/10, food%10)
 	need(w.village.Wood >= s.wood, "%d wood (%d now)", s.wood, w.village.Wood)

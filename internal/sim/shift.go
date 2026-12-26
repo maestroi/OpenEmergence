@@ -68,6 +68,13 @@ type ChoiceView struct {
 	// age in days (-1 when nobody ages).
 	Season                  string
 	Winter, WinterDays, Age int
+	// people.go: what it is like in a few words, its jobs from the one it likes
+	// best to the one it likes least, and its levels; empty without the rule.
+	Nature string
+	Tastes []string
+	Skills map[string]int
+	// WoodRoom and StoneRoom are what the store still takes.
+	WoodRoom, StoneRoom int
 }
 
 // Chooser is a Brain that answers choices. ErrChoicePending says that the
@@ -337,7 +344,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 		v.Action = "idle"
 		return "", ""
 	}
-	act, note = w.work(i)
+	act, note = w.workAs(i)
 	if act == "" && len(v.path) == 0 && s.Do != "" && !s.Need {
 		// The work ran out: ask for something else and pick berries meanwhile.
 		s.Failed = s.Do
@@ -485,7 +492,7 @@ func (w *World) chat(i int) string {
 		return ""
 	}
 	v.shift.LastTalk = w.tick
-	d := w.pairWarmth(v.Name, w.villagers[bj].Name)
+	d := w.charm(i, bj, w.pairWarmth(v.Name, w.villagers[bj].Name))
 	w.adjustRelation(i, bj, d)
 	w.adjustRelation(bj, i, d)
 	v.Action = "talk"
@@ -528,9 +535,9 @@ func (w *World) haul(i int) string {
 	put(&v.Carry, &w.village.Food, w.foodRoom(free))
 	put(&v.CarryFish, &w.village.Fish, w.foodRoom(free))
 	share := w.villageCapacity() * w.Rule("material_share") / 100
-	put(&v.CarryWood, &w.village.Wood, share-w.village.Wood-w.village.Stone)
+	put(&v.CarryWood, &w.village.Wood, min(share-w.village.Wood-w.village.Stone, w.keepRoom(share, w.village.Wood)))
 	before := w.village.Stone
-	put(&v.CarryStone, &w.village.Stone, share-w.village.Wood-w.village.Stone)
+	put(&v.CarryStone, &w.village.Stone, min(share-w.village.Wood-w.village.Stone, w.keepRoom(share, w.village.Stone)))
 	w.dayStoneIn += w.village.Stone - before // goal-7 M6: the metrics row carries the stone brought in
 	v.CarryWood, v.CarryStone = 0, 0
 	v.Action = "deposit"
@@ -839,6 +846,7 @@ func (w *World) choiceView(i int) ChoiceView {
 	c.Reserve = w.foodReserve(c.Pop)
 	c.Carry = v.Carry
 	c.Age = w.Age(i)
+	w.tellPerson(i, &c)
 	if s := w.Season(); s.Name == "winter" {
 		c.Season, c.WinterDays = s.Name, s.Of-s.Day+1
 	} else if s.Name != "" {

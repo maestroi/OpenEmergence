@@ -88,6 +88,9 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	if v.ToolsWanted { // goal-7 M3, GOAL "The new job": one toolmaker while tools are short
 		put("toolmaker", 1)
 	}
+	if job := favourite(v, want, build, good); job != "" {
+		return sim.Choice{Do: job, Why: "loves the work, and there is food enough", Source: "stub"}, nil
+	}
 	put("forager", left/2)
 	put("fisher", left)
 	best, most := "", 0
@@ -102,7 +105,7 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 		if want[job] > 0 {
 			score = 10 * (want[job] - v.Jobs[job])
 		}
-		score += int(nameHash(v.Name+job) % 8)
+		score += int(nameHash(v.Name+job)%8) + bent(v, job)
 		if best == "" || score > most {
 			best, most = job, score
 		}
@@ -161,6 +164,7 @@ func choicePrompt(v sim.ChoiceView) string {
 	if v.Season != "" && v.Age >= 0 {
 		fmt.Fprintf(&b, " You are %d days old.", v.Age)
 	}
+	b.WriteString(selfLine(v))
 	if v.Last != "" {
 		fmt.Fprintf(&b, " Last you worked as %s.", v.Last)
 	}
@@ -305,9 +309,18 @@ func jobLines(b *strings.Builder, v sim.ChoiceView) {
 	if v.ToolsWanted { // goal-7 M3, PLAN M3: one more line for the job and nothing else
 		jobs = append(jobs, struct{ job, note string }{"toolmaker", "makes tools in the workshop from wood and stone"})
 	}
+	var full, idle []string
 	for _, j := range jobs {
 		n, at := hands[j.job], v.Jobs[j.job]
 		food := j.job == "farmer" || j.job == "forager" || j.job == "fisher"
+		if len(v.Tastes) > 0 && at >= n && j.job != "fisher" && (food || !short) { // people: off the list, but still allowed
+			if n > 0 {
+				full = append(full, j.job)
+			} else {
+				idle = append(idle, j.job)
+			}
+			continue
+		}
 		var say string
 		switch {
 		case !food && short:
@@ -324,6 +337,12 @@ func jobLines(b *strings.Builder, v sim.ChoiceView) {
 			say = fmt.Sprintf("work for %d, %d at it, hands missing", n, at)
 		}
 		fmt.Fprintf(b, "- %s: %s. %s\n", j.job, say, j.note)
+	}
+	if len(full) > 0 {
+		fmt.Fprintf(b, "Already full, but nobody stops you: %s.\n", strings.Join(full, ", "))
+	}
+	if len(idle) > 0 {
+		fmt.Fprintf(b, "Not needed now, but nobody stops you: %s.\n", strings.Join(idle, ", "))
 	}
 }
 

@@ -300,7 +300,8 @@ func (w *World) asks(i int) int {
 func (w *World) birthGap(people int) int {
 	gap := w.Rule("birth_gap_days") * DayTicks
 	if crowd := w.Rule("crowd_places"); w.yearsOn() && people < PopulationCap {
-		gap = max(gap, gap*crowd/(PopulationCap-people))
+		quiet := w.quiet() // people.go: 0 without the rule
+		gap = max(gap, gap*max(1, crowd-quiet)/max(1, PopulationCap-quiet-people))
 	}
 	return gap
 }

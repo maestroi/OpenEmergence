@@ -166,9 +166,10 @@ type SaveVillager struct {
 	IsChild    bool           `json:"isChild,omitempty"`  // goal-4 M1d: a child (GOAL "Families and births")
 	BornTick   int            `json:"bornTick,omitempty"` // goal-4 M1d: the tick the child was born
 	Recent     []SaveDecision `json:"recent"`
-	Shift      *ShiftState    `json:"shift,omitempty"` // the chosen job and family (shift.go)
-	Since      int            `json:"since,omitempty"` // years: the tick it became single, or died
-	From       []string       `json:"from,omitempty"`  // years: the names of its parents
+	Shift      *ShiftState    `json:"shift,omitempty"`  // the chosen job and family (shift.go)
+	Since      int            `json:"since,omitempty"`  // years: the tick it became single, or died
+	From       []string       `json:"from,omitempty"`   // years: the names of its parents
+	Person     *Person        `json:"person,omitempty"` // people: stats, experience and favourite job
 }
 
 // SaveBuilding is one village building in the save document (GOAL
@@ -257,7 +258,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"people", 0}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -332,6 +333,10 @@ func (w *World) Snapshot() SaveDoc {
 		if v.shift != (ShiftState{}) {
 			shift := v.shift
 			sv.Shift = &shift
+		}
+		if v.person != (Person{}) { // also while the rule is off: it may come back on
+			person := v.person
+			sv.Person = &person
 		}
 		if doc.Calendar != nil {
 			sv.Since = v.since
@@ -548,6 +553,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		}
 		if sv.Shift != nil {
 			v.shift = *sv.Shift
+		}
+		if sv.Person != nil {
+			v.person = *sv.Person
 		}
 		if sv.PlanGoal != "" || len(sv.PlanSteps) > 0 {
 			v.plan = &Plan{Goal: sv.PlanGoal, Steps: sv.PlanSteps, Source: sv.PlanSource}
