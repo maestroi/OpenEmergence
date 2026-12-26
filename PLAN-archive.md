@@ -13,3 +13,7 @@
 ## Ladder
 
 - [x] M5 New worlds have it, old worlds don't. The default of `nature` becomes 1. Tests or checks that pin an older world get `nature` 0 in their rules. `rules/thriving.json` stays as it is. Test: a save made without the rule loads with 0 and goes on with the hash it had, also with `rules/thriving.json`; a village saved while somebody plants a tree, roots grow in winter and eggs lie ready goes on exactly like one that was never saved, from 5 different ticks, and replays; switched on in an old world of 100 days it works, and switched off again after 20 days the world goes on, saves and loads. (check: `go test ./internal/sim -run '^TestNatureSaves$' -count=1 -v 2>&1 | grep -q '^--- PASS: TestNatureSaves'`)
+
+## Ladder
+
+- [x] M6 Real villages live with it. The metrics get per day: standing trees, saplings planted, roots harvested, henhouses, hens, eggs gathered. `run` prints one line a day with the stage, quarry pits, workshops, henhouses, hens, standing trees and tools; the line `tools: N` stays for the older checks. `checks/G8nature.sh` builds the binary, plays seeds 1-5, 512 and 650 for 28800 ticks with `nature` 1 and with 0, all side by side, each once, and reads outcomes 1, 2, 3 and 5 of GOAL.md from the metrics, one line for each village. With seeds as arguments it plays only those and checks 1 and 5 (for CI). If an outcome fails, first look at one village's metrics for the reason, then change one rule's value; the order to try is `tree_days`, `plant_below`, `hen_feed`, `hen_eggs`. (check: `sh checks/G8nature.sh`)
