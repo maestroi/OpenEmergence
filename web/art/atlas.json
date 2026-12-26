@@ -53,5 +53,8 @@
   "quarry_pit": {"sheet": "towns.png", "x": 0, "y": 0, "w": 32, "h": 32},
   "workshop": {"sheet": "towns.png", "x": 32, "y": 0, "w": 32, "h": 32},
   "quarry_pit_site": {"sheet": "towns.png", "x": 0, "y": 32, "w": 32, "h": 32},
-  "workshop_site": {"sheet": "towns.png", "x": 32, "y": 32, "w": 32, "h": 32}
+  "workshop_site": {"sheet": "towns.png", "x": 32, "y": 32, "w": 32, "h": 32},
+  "sapling": {"sheet": "nature.png", "x": 0, "y": 0, "w": 16, "h": 16},
+  "henhouse": {"sheet": "nature.png", "x": 0, "y": 16, "w": 32, "h": 32},
+  "henhouse_site": {"sheet": "nature.png", "x": 32, "y": 16, "w": 32, "h": 32}
 }

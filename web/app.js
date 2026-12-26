@@ -660,18 +660,29 @@ function terrain(s) {
   const {roads,bridges} = trails(s);
   if (hasDoors(s)) roads.clear(); // the rule `layout`: only real paths, see paths()
   const bushes = new Set(s.bushes?.map(at));
+  const saplings = new Set(s.saplings || []); // goal-8 M7: the sapling stands where the tree will
   s.tiles.forEach((t,i) => {
     // Stable visual variation, independent of the world's RNG.
     const n = variation(i);
     const g = meadow.grass;
     place(mapG,meadow,g[n%100 < 6 ? 9+n%2 : n%9],px(i),foot(i),['grass','forest','river'][t]);
     if (t===1) {
-      const tree = place(villagersL,grove,grove.trees[n%grove.trees.length],px(i)+n%5-2,foot(i),'tree');
-      // Keep the berry patch visible through the front row of canopies.
       const x = i%N, y = Math.floor(i/N);
-      const nearBush = row => [-1,0,1].some(dx => bushes.has(cell(x+dx,row)));
-      if (nearBush(y-1)) tree.scale.set(.58,.47);
-      else if (nearBush(y-2)) tree.scale.set(.86,.78);
+      if (saplings.has(i)) {
+        const sp = art.sprite('sapling');
+        sp.label = 'sapling';
+        sp.anchor.set(.5, 1);
+        sp.x = px(i) + n%5-2;
+        sp.y = foot(i);
+        sp.zIndex = foot(i);
+        villagersL.addChild(sp);
+      } else {
+        const tree = place(villagersL,grove,grove.trees[n%grove.trees.length],px(i)+n%5-2,foot(i),'tree');
+        // Keep the berry patch visible through the front row of canopies.
+        const nearBush = row => [-1,0,1].some(dx => bushes.has(cell(x+dx,row)));
+        if (nearBush(y-1)) tree.scale.set(.58,.47);
+        else if (nearBush(y-2)) tree.scale.set(.86,.78);
+      }
     }
   });
   // Shift the transition grid by half a cell. All four neighbouring
@@ -751,6 +762,7 @@ const BUILDING_NAMES = {
   house: 'house', storehouse: 'storehouse',
   fishing_hut: 'fishing hut', farm_plot: 'farm plot',
   quarry_pit: 'quarry pit', workshop: 'workshop', // goal-7 M7
+  henhouse: 'henhouse', // goal-8 M7
 };
 const nameOf = b => b.name || BUILDING_NAMES[b.kind] || b.kind;
 // Poles and planks in front of a building that is worked on while in use.
@@ -830,12 +842,12 @@ function drawMap(s) {
   }
   buildings(s);
   paths(s);
-  const key = JSON.stringify([look,s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at),hasDoors(s)]);
+  const key = JSON.stringify([look,s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),hasDoors(s)]);
   if (key !== landscape) {
     landscape = key;
     harvest = null;
     mapG.removeChildren().forEach(o => o.destroy());
-    villagersL.children.slice().filter(o => o.label==='tree').forEach(o => o.destroy());
+    villagersL.children.slice().filter(o => o.label==='tree' || o.label==='sapling').forEach(o => o.destroy());
     terrain(s);
   }
   const status = JSON.stringify([s.field,s.bushes,s.rain]);
@@ -844,8 +856,12 @@ function drawMap(s) {
   villagersL.children.slice().filter(o => o.label==='berries' || o.label==='bush').forEach(o => o.destroy());
   fieldL.removeChildren().forEach(o => o.destroy());
   for (const f of s.field || []) {
-    const kind = f.ripe ? 'ripe' : f.growing ? 'growing' : f.planted ? 'planted' : 'bare';
-    const patch = place(fieldL,art.crops,art.crops[kind],px(at(f)),foot(at(f)),kind);
+    // goal-8 M7: a winter field with roots is drawn as roots, never as resting grain.
+    const kind = f.roots ? (f.ripe ? 'roots_ripe' : f.growing ? 'roots_growing' : 'roots_planted')
+                         : (f.ripe ? 'ripe' : f.growing ? 'growing' : f.planted ? 'planted' : 'bare');
+    const sheet = f.roots ? art.roots : art.crops;
+    const frame = sheet[f.roots ? (f.ripe ? 'ripe' : f.growing ? 'growing' : 'planted') : kind];
+    const patch = place(fieldL,sheet,frame,px(at(f)),foot(at(f)),kind);
     patch.tint = s.rain ? 0xb9ccef : 0xffe6bc;
   }
   for (const b of s.bushes || []) {

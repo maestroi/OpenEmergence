@@ -4,6 +4,7 @@ const art = {
   gravestones: { file:"gravestones.png", size:[16,16], anchor:[8,16], columns:3, rounded:0, cross:1, flowers:2 },
   shrubs: { file:"shrubs.png", size:[20,16], anchor:[10,16], columns:2, bush:0, berries:1 },
   crops: { file:"crops.png", size:[16,16], anchor:[8,16], columns:4, bare:0, planted:1, growing:2, ripe:3 },
+  roots: { file:"roots.png", size:[16,16], anchor:[8,16], columns:3, planted:0, growing:1, ripe:2 }, // goal-8 M7: the winter crop
   actions: { file:"actions.png", size:[16,16], anchor:[8,16], columns:9,
     gather:0, plant:1, sleep:2, talk:3, eat:4, move_to:5, give:6, harvest:7, idle:8 },
   details: { file: "details.png", size: [16,16], anchor: [8,16], columns: 6,
