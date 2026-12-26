@@ -853,6 +853,11 @@ type buildingJSON struct {
 	// goal-8 M7 (PLAN M7): the hens and the eggs lying ready of a henhouse
 	Hens int `json:"hens,omitempty"`
 	Eggs int `json:"eggs,omitempty"`
+	// goal-9 M2 (PLAN M2): the fire over a building and whether it burned
+	// down. Burning is "smoke" or "flames" — never the tick count, or the
+	// page redraws all the time.
+	Burning string `json:"burning,omitempty"`
+	Ruin    bool   `json:"ruin,omitempty"`
 }
 
 // paceOfCtrl reports ctrl's pace, defaulting to the fixed 72s day.
@@ -945,7 +950,16 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	st.Paths = w.Paths()
 	st.Saplings = w.Saplings() // goal-8 M7: the page draws the saplings where they stand
 	for i, b := range w.Buildings() {
-		st.Buildings = append(st.Buildings, buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i), Name: w.Name(i), Gives: w.Gives(i), Task: b.Task, Hens: b.Hens, Eggs: b.Eggs})
+		bj := buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i), Name: w.Name(i), Gives: w.Gives(i), Task: b.Task, Hens: b.Hens, Eggs: b.Eggs}
+		if b.Burn > 0 { // goal-9 M2: smoke up to FireSmokeTicks, then flames — never the count
+			if b.Burn <= sim.FireSmokeTicks {
+				bj.Burning = "smoke"
+			} else {
+				bj.Burning = "flames"
+			}
+		}
+		bj.Ruin = b.Ruined > 0
+		st.Buildings = append(st.Buildings, bj)
 		if (!b.Done || b.Task != "") && b.Task != "ruin" { // goal-4 M1c: the open sites with their progress and need; goal-9 M1: a ruin is no site
 			need := ""
 			if b.WoodNeed > 0 || b.StoneNeed > 0 {

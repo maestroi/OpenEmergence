@@ -17,6 +17,11 @@ import (
 	"strings"
 )
 
+// FireSmokeTicks is how long a building smokes before it shows flames: Burn
+// runs 1..FireSmokeTicks as smoke and above it as flames (village.go's Burn
+// comment; the page's `burning` reads the same line, PLAN goal-9 M2).
+const FireSmokeTicks = 6
+
 // Fire is the fire burning now, nil when there is none (PLAN goal-9 "State").
 type Fire struct {
 	Start   int      `json:"start"`            // the tick it began
