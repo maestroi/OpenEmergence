@@ -1,29 +1,35 @@
 # Wells on the page
 
-Goal-9 M13 (wells on the page, `checks/G9page.sh well`). Status: **not built —
-the item's premise is false on seed 1**; see below. Related: [[The village
-builds wells]], [[Somebody thinks of it]], [[Fire on the page]], [[Fire in the
-report]].
+Goal-9 M13 (wells on the page, `checks/G9page.sh well`). Status: **built**
+(commit cc23252): `renderSel` shows `Knows · how to build a well` under the
+job for a villager with `knows`, and the check's mode `well` passes. Related:
+[[The village builds wells]], [[Somebody thinks of it]], [[Knowledge lives in
+people]], [[Fire on the page]], [[Fire in the report]].
 
-- **verified (our build)**: the item's save recipe never yields a save with a
-  finished well *and* a knower on seed 1. With the item's rules file
-  (`disasters` 3, `fire_chance` 300, `idea_chance` 200, `ruin_days` 40),
-  `run --seed 1 --llm stub --save` gives: day 100 — 13 knowers, **0 wells**
-  (buildings: 2 houses, 1 storehouse, 8 farm plots, 1 ruin; 17 fires already);
-  day 200 — **0 survivors, 0 wells, 0 knowers**; day 300 — **0 survivors, 0
-  wells, 0 knowers**. Extinction is absorbing and a finished well is never
-  removed (`demolishReason` refuses a well, a well never burns), so no other
-  day count can hold both either. Commands and outputs recorded in NOTES.md
-  2026-12-26.
-- **theory**: `fire_chance` 300 at level 3 is ~7.5x the default 40 the GOAL
-  outcome-1 bands are calibrated on (chance `fire_chance * levelPct / 100000`
-  per day = 0.9 at 300x300, measured 17 fires in 100 days); the village is
-  worn down by hunger, not burned outright, and never banks the 10 stone for a
-  well. M15/M16 own the balance at the default rates; GOAL outcome 4 asks for
-  wells at `disasters` 2 with the default `fire_chance`, which M11's QA already
-  showed works (60 wells on seed 1 at `fire_chance` 60, `well_people` 1).
-- **verified (our build)**: the page pieces M13 needs mostly exist already:
-  `buildingJSON` carries `gives`/`why`, `tapBuilding` prints
-  `Name. gives why` (so a well tap already reads `Well. …`), `BUILDING_NAMES`
-  has `well`, the atlas has `well`/`well_site` frames; only the `renderSel`
-  line `Knows · how to build a well` (gated on `v.knows`) is missing.
+- **verified (our build)**: the save recipe is GOAL outcome 4's calibration —
+  seed 1, a rules file setting only `disasters` 2, 200 days has 3 finished
+  wells and 33 knowers (`run --save`, read back with python). The old recipe
+  (`disasters` 3 + `fire_chance` 300) stays ruled out: it goes extinct on seed
+  1 with no well at 100/200/300 days (NOTES 2026-12-26).
+- **verified (our build)**: at `disasters` 2 with the defaults a started fire
+  is usually fought out (measured: "the fire … is out, 11-17 people carried
+  water"); a ruin and a burning building coexist only when the fire spreads
+  (one building burns down while another is alight). The check therefore keeps
+  starting fires until one view holds `well`, `ruin` and `smoke`/`flames`
+  together, by day (hour 6-22) and at night (hour 22-6); ruins stand several
+  days (`ruin_days` 3 + clearing), so later fires give the frame.
+- **verified (our build)**: a mature village never opens a building site of its
+  own — `lacks()` is "" at day 200 and four adults stood outside for 100 days
+  with `sites` empty (a scratch sim probe; homeless adults are reabsorbed). The
+  `house_site` crop therefore comes from the same seed and rules at 14 days,
+  where one house site stands; the check serves that world paused for the
+  picture.
+- **verified (our build)**: villagers in bed (hour 22-6) are not drawn
+  (`arrangeVillagers` hides them), so the knower tap needs the day; a click on
+  a villager's feet can miss his hit box (the body sits above), and a click on
+  an overlapping neighbour selects the neighbour — the check taps the body and
+  picks a villager alone on his tile.
+- **verified (our build)**: the five sprite crops (well, ruin, smoke, flames,
+  house_site) are told apart at both sizes — measured pair differences
+  0.46-0.85 of pixels, and looked at: grey stone ring with blue water and red
+  roof, dark broken walls, grey puffs, orange flames, wooden scaffold.
