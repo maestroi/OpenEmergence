@@ -112,9 +112,45 @@ for (const [id, kind] of chatKinds) {
   });
 }
 
-let lastFeed;
+// The icon of what somebody does or works as: column and row in village.png, or
+// the name of a frame in actions.png.
+const CHAT_ICONS = {
+  chop: [4,6], woodcutter: [4,6], quarry: [5,6], quarrier: [5,6], fish: [6,6], fisher: [6,6],
+  farmer: [7,6], build: [0,7], builder: [0,7], propose: [0,7], toolmaker: [0,7],
+  hauler: [1,7], deposit: [1,7], take: [1,7], deliver: [1,7], forager: 'gather', company: 'talk', rest: 'sleep',
+};
+function chatIcon(action) {
+  const node = element('span', '', 'icon');
+  if (!action) return node; // keeps the lines straight
+  const icon = CHAT_ICONS[action] || action;
+  const [x, y] = Array.isArray(icon) ? icon : [art.actions[icon] ?? art.actions.idle, 0];
+  node.style.background = 'url(/art/' + (Array.isArray(icon) ? 'village.png' : art.actions.file) + ') ' + -x*16 + 'px ' + -y*16 + 'px';
+  node.title = action === 'move_to' ? 'walking' : action;
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', node.title);
+  return node;
+}
+// A name that selects its villager.
+function nameButton(name) {
+  const node = element('button', name, 'who');
+  node.onclick = () => {
+    const v = state?.villagers.find(v => v.name === name);
+    if (v) select(v.id);
+  };
+  return node;
+}
+
+// The chat stands still while somebody reads back, holds the pointer down in it
+// or walks its names with the keyboard; a button then says there is more.
+let lastFeed, feedTick = 0, feedSeed, feedHeld = false;
+feedEl.addEventListener('pointerdown', () => { feedHeld = true; });
+for (const event of ['pointerup','pointercancel']) window.addEventListener(event, () => { feedHeld = false; });
+byId('chatNew').addEventListener('click', () => {
+  lastFeed = null;
+  if (state) renderFeed(state);
+});
 function renderFeed(s) {
-  const lines = s.feed || [];
+  const lines = s.feed || [], ticks = s.feed_ticks || [];
   // Feed strings omit dialogue. Match recent talk decisions newest first,
   // and display words only when the speaker remembers saying them.
   const talks = new Map();
@@ -124,27 +160,66 @@ function renderFeed(s) {
       const key = v.name + ': talk (' + d.reason + ')';
       const memory = v.memories?.find(m => m.tick === d.tick && m.text.startsWith('told '));
       if (!talks.has(key)) talks.set(key, []);
-      talks.get(key).push(memory ? v.name + ' ' + memory.text : null);
+      talks.get(key).push(memory ? memory.text : null);
     }
   }
-  const key = JSON.stringify([lines, ...talks]);
+  const key = JSON.stringify([lines, ticks, ...talks]);
   if (key === lastFeed) return;
+  const asked = lastFeed === null || s.seed !== feedSeed || s.tick < feedTick; // a button, or another world
+  const reading = feedEl.scrollTop < -8 || feedHeld || feedEl.querySelector?.(':focus-visible');
+  byId('chatNew').hidden = asked || !reading;
+  if (!asked && reading) return;
+  if (asked) feedEl.scrollTop = 0;
   lastFeed = key;
-  const rows = lines.slice().reverse().map(line => {
-    const message = line.replace(/ \((?:stub|model|routine|plan)\)$/, '');
-    const talk = /: talk\b/i.test(line) && talks.get(message)?.pop();
-    const row = element('p', '', NEWS.test(line) ? 'news' : 'people');
-    const [, who, what, why] = row.className === 'news' ? [] : /^([^:]+): (.*?)(?: \((.*)\))?$/.exec(message) || [];
-    if (talk) row.appendChild(element('strong', talk, ''));
-    else if (who) {
-      row.appendChild(element('strong', who, ''));
-      row.appendChild(element('span', ': ' + what.replace(/^move_to\b/, 'walking'), 'what'));
-      if (why) row.appendChild(element('span', ' (' + why + ')', ''));
-    } else row.appendChild(element('span', message, ''));
-    if (!talk) row.appendChild(element('span', line.slice(message.length), 'mark'));
-    if (/^The .* is now a .*!$/.test(line)) row.className += ' moment'; // a new stage
-    return row;
-  }).filter(row => row.className.startsWith(chatKind));
+  feedTick = s.tick;
+  feedSeed = s.seed;
+
+  // Newest first. The same line again on one day only counts up.
+  const names = new Set((s.villagers || []).map(v => v.name));
+  const groups = new Map();
+  for (let i = lines.length-1; i >= 0; i--) {
+    const [, message, source] = /^(.*?)(?: \((stub|model|routine|plan|fallback(?:: timeout)?)\))?$/s.exec(lines[i]);
+    const talk = /: talk\b/i.test(message) && talks.get(message)?.pop();
+    const kind = NEWS.test(lines[i]) ? 'news' : 'people';
+    if (!kind.startsWith(chatKind)) continue;
+    let who, action, text = message;
+    const plan = /^([^:]+) plans: (.*)$/s.exec(message);
+    const did = /^([^:]+): (.*?)(?: \((.*)\))?$/s.exec(message);
+    if (plan) [, who, text] = plan, action = 'plans';
+    else if (did && (kind === 'people' || names.has(did[1]))) {
+      [, who, action] = did;
+      text = talk || did[3] || action.replace(/^move_to\b/, 'walking');
+    }
+    const day = ticks[i] == null ? null : Math.floor(ticks[i]/144);
+    const same = JSON.stringify([day, who, action, text]);
+    const line = groups.get(same) || {tick: ticks[i], day, kind, who, action, text, count: 0, sources: new Set()};
+    line.count++;
+    if (source) line.sources.add(source);
+    groups.set(same, line);
+  }
+  const rows = [];
+  let day = null;
+  const dayLine = () => { if (day !== null) rows.push(element('p', 'Day ' + (day+1), 'day')); };
+  for (const g of groups.values()) {
+    if (g.day !== day) dayLine();
+    day = g.day;
+    // a new stage is a moment
+    const row = element('p', '', g.kind + (/^The .* is now a .*!$/.test(g.text) ? ' moment' : ''));
+    if (g.sources.size) row.title = 'source: ' + [...g.sources].join(', ');
+    if (day !== null) row.appendChild(element('time', gameTime(g.tick, day), ''));
+    row.appendChild(chatIcon(g.action));
+    const body = element('span', '', 'text');
+    if (g.who) {
+      body.appendChild(names.has(g.who) ? nameButton(g.who) : element('strong', g.who, ''));
+      body.appendChild(element('span', ' ' + g.text, ''));
+    } else for (const word of g.text.split(/([\p{L}\d]+)/u)) {
+      body.appendChild(names.has(word) ? nameButton(word) : element('span', word, ''));
+    }
+    if (g.count > 1) body.appendChild(element('span', ' ×' + g.count, 'count'));
+    row.appendChild(body);
+    rows.push(row);
+  }
+  dayLine();
   feedEl.replaceChildren(...rows);
 }
 
@@ -500,6 +575,46 @@ window.addEventListener('resize', () => {
   if (currentTab === 'events' && desktop()) inspector(!panel.hidden, 'list');
   else layoutMap();
 });
+// The bar on top of the chat box sets its height on a desktop. The style sheet
+// keeps the height within its limits (#layout), these are only read aloud.
+const chatSize = byId('chatSize'), chatBox = byId('events');
+function sizeChat(px) {
+  if (px) document.documentElement.style?.setProperty('--chat-h', px + 'px');
+  chatSize.setAttribute('aria-valuemin', 96);
+  chatSize.setAttribute('aria-valuemax', Math.max(96, window.innerHeight-256));
+  chatSize.setAttribute('aria-valuenow', chatBox.offsetHeight);
+}
+function dragChat(px) {
+  sizeChat(Math.max(1, px));
+  layoutMap();
+}
+function keepChat() {
+  try { localStorage.setItem('oe-chat-height', chatBox.offsetHeight); } catch { /* private window */ }
+}
+let stored = 0;
+try { stored = Number(localStorage.getItem('oe-chat-height')) || 0; } catch { /* private window */ }
+sizeChat(stored);
+window.addEventListener('resize', () => sizeChat());
+let chatDrag = null; // from the pointer to the bottom of the box
+chatSize.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  chatSize.setPointerCapture(e.pointerId);
+  chatDrag = e.clientY + chatBox.offsetHeight;
+});
+chatSize.addEventListener('pointermove', e => { if (chatDrag !== null) dragChat(chatDrag - e.clientY); });
+chatSize.addEventListener('lostpointercapture', () => {
+  chatDrag = null;
+  keepChat();
+});
+chatSize.addEventListener('keydown', e => {
+  const now = chatBox.offsetHeight;
+  const px = {ArrowUp: now+16, ArrowDown: now-16, PageUp: now+80, PageDown: now-80, Home: 1, End: window.innerHeight}[e.key];
+  if (!px) return;
+  e.preventDefault();
+  dragChat(px);
+  keepChat();
+});
+
 let drag, following = false;
 function follow(enabled) {
   following = enabled;
@@ -739,6 +854,49 @@ function paths(s) {
   for (const i of doors) place(pathL,art.details,art.details.gravel,px(i),foot(i),'door');
 }
 
+// The house v sleeps in, if it lies in its own bed: the game sends people home to
+// within two squares of the door. Who sleeps anywhere else stays on the map.
+function bedOf(v, s) {
+  const b = v.action === 'sleep' && v.home != null && s.buildings?.[v.home];
+  if (!b || !b.done || b.kind !== 'house') return null;
+  const door = b.doors?.length ? Math.floor(b.doors[0]/N) : b.y;
+  return Math.abs(v.x-b.x) + Math.abs(v.y-door) <= 2 ? b : null;
+}
+const spot = b => b.x + ',' + b.y;
+const houses = new Map(); // spot -> its sprite, and its Zzz once somebody slept there
+// A house with sleepers is dark and says how many; gold when the selected one is inside.
+function darkHouses(s) {
+  const inside = new Map();
+  for (const v of s.villagers) {
+    const b = bedOf(v, s);
+    if (b) inside.set(spot(b), [...inside.get(spot(b)) || [], v.id]);
+  }
+  for (const [key, house] of houses) {
+    const ids = inside.get(key) || [];
+    house.sprite.tint = ids.length ? 0x66709c : 0xffffff;
+    house.count = ids.length;
+    if (!ids.length && !house.zzz) continue;
+    if (!house.zzz) {
+      house.zzz = new PIXI.Text({text: '', style: {fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 13, lineHeight: 14,
+        align: 'center', fill: '#ffffff', stroke: {color: '#162431', width: 3}}});
+      house.zzz.anchor.set(.5, .5);
+      house.zzz.x = house.sprite.x;
+      house.zzz.y = house.sprite.y - TILE;
+      overlay.addChild(house.zzz);
+    }
+    house.zzz.visible = ids.length > 0;
+    house.zzz.tint = ids.includes(selected) ? 0xffe468 : 0xd6e6ff;
+  }
+}
+// The sleepers of the tapped house, under its line and up to date while that stands.
+let asleep = null;
+function listAsleep(s) {
+  const names = s.villagers.filter(v => { const b = bedOf(v, s); return b && spot(b) === asleep.spot; }).map(v => v.name);
+  if (asleep.names === names.join()) return;
+  asleep.names = names.join();
+  asleep.node.replaceChildren(...names.length ? [element('span', 'Asleep inside:', ''), ...names.map(nameButton)] : []);
+}
+
 // A tap on a building says what it is, what it gives and why it stands there; a
 // tap elsewhere clears the line. The admin's buttons act on the tapped one.
 let building = null;
@@ -752,6 +910,9 @@ function tapBuilding(sprite, b) {
     const name = nameOf(b);
     building = {x: b.x, y: b.y, name};
     byId('why').textContent = name[0].toUpperCase() + name.slice(1) + '. ' + (b.gives ? b.gives + ' ' : '') + b.why;
+    asleep = {spot: spot(b), node: element('span', '', 'asleep')};
+    listAsleep(state);
+    byId('why').appendChild(asleep.node);
   });
 }
 
@@ -780,6 +941,8 @@ function buildings(s) {
   if (key === buildingsKey) return;
   buildingsKey = key;
   buildL.removeChildren().forEach(o => o.destroy());
+  for (const {zzz} of houses.values()) zzz?.destroy();
+  houses.clear();
   const names = [];
   for (const b of s.buildings || []) {
     if (!b.done) continue;
@@ -792,6 +955,7 @@ function buildings(s) {
     sprite.y = (b.y + h / TILE) * TILE;
     buildL.addChild(sprite);
     tapBuilding(sprite, b);
+    if (b.kind === 'house') houses.set(spot(b), {sprite});
     if (b.task) scaffold(sprite, w, h);
     const name = new PIXI.Text({text: nameOf(b), // goal-7 M7: the building's own name — "stone house", "big storehouse"
       style: {fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 12, fill: '#fff6ce', stroke: {color: '#302339', width: 3}}});
@@ -879,6 +1043,7 @@ function drawMap(s) {
 function personNear(p) {
   let id = null, reach = 22;
   if (mapScale < 1) for (const [key,{c}] of views) {
+    if (!c.visible) continue; // asleep inside, or behind the first of a group
     const d = Math.hypot(app.stage.x+c.x*mapScale-p.x, app.stage.y+(c.y-TILE/2)*mapScale-p.y);
     if (d < reach) [id,reach] = [key,d];
   }
@@ -992,8 +1157,17 @@ function speaking(v, tick) {
 
 // Keep world coordinates intact. Only the drawn bodies and their hit areas move.
 function arrangeVillagers(s) {
+  darkHouses(s);
+  if (asleep?.node.isConnected) listAsleep(s);
   const tiles = new Map();
   for (const v of s.villagers) {
+    const view = views.get(v.id);
+    if (view && bedOf(v, s)) {
+      view.c.visible = view.c.hovered = false;
+      view.group = null;
+      view.offsetX = view.offsetY = 0;
+      continue;
+    }
     const i = at(v);
     if (!tiles.has(i)) tiles.set(i, []);
     tiles.get(i).push(v);
@@ -1019,11 +1193,17 @@ function arrangeVillagers(s) {
 function badges(s, now) {
   const occupied = [];
   const visible = [];
+  for (const {zzz,count} of houses.values()) {
+    if (!count) continue;
+    const text = (mapScale < .75 ? '' : 'Zzz\n') + count; // a small house has room for the number only
+    if (zzz.text !== text) zzz.text = text;
+    zzz.scale.set(1/mapScale, 1/mapScale);
+  }
   for (const v of s.villagers) {
     const view = views.get(v.id);
     if (!view) continue;
     const {badge,marker,c} = view;
-    marker.visible = selected===v.id;
+    marker.visible = selected===v.id && c.visible;
     marker.x = c.x;
     marker.y = c.y;
     badge.visible = false;

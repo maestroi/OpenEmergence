@@ -772,6 +772,8 @@ type stateJSON struct {
 	Paths []int `json:"paths,omitempty"`
 	// years
 	Season *seasonJSON `json:"season,omitempty"`
+	// when each line of the feed happened
+	FeedTicks []int `json:"feed_ticks"`
 }
 
 // brainJSON is the Brain panel's state (goal-5 M5b, GOAL.md L10): mode is the
@@ -1010,7 +1012,9 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Old:       age >= 0 && w.Old(i),
 		})
 	}
+	st.FeedTicks = []int{}
 	for _, e := range w.Feed() {
+		st.FeedTicks = append(st.FeedTicks, e.Tick)
 		if e.Action == "died" {
 			// M5 (GOAL outcome 6): the feed says "Ana died: starved".
 			st.Feed = append(st.Feed, fmt.Sprintf("%s died: %s", e.Villager, e.Reason))
