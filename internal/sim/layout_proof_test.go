@@ -29,6 +29,7 @@ func village(seed int64, how string) *sim.World {
 		panic(err)
 	}
 	w.SetRule("years", 0)
+	w.SetRule("people", 0)
 	if how == "random" {
 		w.RandomSpots(seed)
 	}

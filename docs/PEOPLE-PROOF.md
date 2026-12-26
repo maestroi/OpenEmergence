@@ -19,3 +19,40 @@ and 128, the built-in brain, the game's own rules with `people` 1 against
 | 7 | The work differs too, not only the number of people | how far apart villages are in the people per job (`targets/people.json`), added up over the 8 jobs, is at least 1.5 times that with the rule off |
 
 The targets "stone village in time" and "winter is felt" are reported as well.
+
+## Result
+
+Seeds 3001-3024, 400 days, played with the final numbers of the rule. The points
+above are as they were committed.
+
+| | Point | Map 64, on / off | Map 128, on / off | |
+|---|---|---|---|---|
+| 1 | Off is the old game | 24 of 24 the same | 24 of 24 the same | met |
+| 2 | Villages differ, people apart | 14.5 / 1.6 | 14.0 / 1.0 | met |
+| 3 | At least 4 kinds of work, villages of 24 | 22 / 0 | 22 / 0 | met |
+| 4 | Live on, villages of 24 | 24 / 24 | 24 / 23 | met |
+| 5 | Thrive, villages of 24 | 24 / 24 | 24 / 23 | met |
+| 6 | People starved, all villages together | 32 / 36 | 17 / 27 | met |
+| 7 | How far the work differs, over 8 jobs | 20.8 / 5.9 (3.5 times) | 19.6 / 26.2 (0.7 times) | **missed on map 128** |
+| | Stone village in time, villages of 24 | 20 / 21 | **17 / 22, its target is missed** | |
+| | Winter is felt, villages of 24 | 0 / 0 | 0 / 1 | missed, as before |
+| | Score of good-game.json, both maps | 0.85 / 0.74 | | |
+
+What went wrong or stays weak:
+
+- **Point 7 on map 128.** With the rule off the villages there already differ a lot in
+  two jobs: 11.4 apart in quarriers and 8.3 in fishers. Nine villages keep 7 to 13
+  people after stone from day 100 to 400, fourteen keep 1 to 3 (one died out), nearly
+  all with the same 50 to 52 people. That looks like the distance to the rock, not the
+  people; the distance was not measured.
+  With the rule on that gap is smaller (5.5 and 6.9). Woodcutters and foragers differ
+  more than before, farmers less.
+- **Stone village in time, map 128.** 17 of 24, and the target needs 80%. The three
+  villages listed as furthest off were too early, on day 33 to 36, where the target
+  begins at day 40.
+- **Hunger.** Four villages of 48 have a famine at the end of a winter, as many as with
+  the rule off; seed 3010 on map 64 is in both. All four villages live on. Four famines is too
+  few to call one side better.
+- **Work for nothing.** Part of the 4 kinds of work is wood and stone cut when the
+  store has no room, by people who like that work. It is lost. How much was not measured.
+- Builders, haulers and toolmakers hardly differ: a grown village has little of that work.
