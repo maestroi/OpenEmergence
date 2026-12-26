@@ -135,6 +135,7 @@ var defaultRuleTable = []Rule{
 	{Name: "fire_chance", Unit: "shares of the level's chance per 1000 days", Default: 40, Min: 0, Max: 1000},
 	{Name: "fire_safe_days", Unit: "days a village is safe from its own fires", Default: 20, Min: 0, Max: 400},
 	{Name: "fire_spread", Unit: "% a near building catches from a burning one", Default: 40, Min: 0, Max: 100},
+	{Name: "ruin_days", Unit: "days a ruin stands before it is offered to be cleared", Default: 3, Min: 0, Max: 40},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

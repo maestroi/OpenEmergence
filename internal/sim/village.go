@@ -307,7 +307,29 @@ func (w *World) openSites() []int {
 	if len(tasks) > 0 && !w.short() { // work on what stands already waits for a new building, and for food
 		out = append(out, tasks...)
 	}
+	if r := w.offeredRuin(); r >= 0 { // goal-9 M7: the oldest ruin, last and one at a time
+		out = append(out, r)
+	}
 	return out
+}
+
+// offeredRuin is the index of the oldest ruin the village may clear now, -1
+// when none: from ruin_days days after Ruined, while evolveOn() and not
+// short() (goal-9 M7). With evolve 0 the ruins just stay.
+func (w *World) offeredRuin() int {
+	if !w.evolveOn() || w.short() {
+		return -1
+	}
+	best, bestAt := -1, 0
+	for i, b := range w.buildings {
+		if b.Task != "ruin" || w.tick < b.Ruined+w.Rule("ruin_days")*DayTicks {
+			continue
+		}
+		if best < 0 || b.Ruined < bestAt || b.Ruined == bestAt && i < best {
+			best, bestAt = i, b.Ruined
+		}
+	}
+	return best
 }
 
 // siteAdjacentTo reports the index of the open site the villager on tile i
@@ -315,11 +337,12 @@ func (w *World) openSites() []int {
 // from there).
 func (w *World) siteAdjacentTo(i int) int {
 	x, y := i%w.size, i/w.size
+	offered := w.offeredRuin() // goal-9 M7: only the offered ruin is a site
 	for bi, b := range w.buildings {
 		if b.Done && b.Task == "" {
 			continue
 		}
-		if b.Task == "ruin" { // goal-9 M1: nobody builds beside a ruin
+		if b.Task == "ruin" && bi != offered { // goal-9 M1: nobody builds beside a ruin
 			continue
 		}
 		fw, fh, _ := BuildingSpan(b.Kind)
@@ -444,8 +467,15 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 	if !ok {
 		return -1, -1
 	}
-	// what proposeReason asks of the village is the same for every tile
-	if sp := buildingSpecs[kind]; len(w.openSites()) >= SiteCap || w.village.Wood < sp.wood || w.village.Stone < sp.stone {
+	// what proposeReason asks of the village is the same for every tile; a
+	// ruin is outside the SiteCap count (goal-9 M7: it stops no new site)
+	open := 0
+	for _, b := range w.buildings {
+		if !b.Done && b.Task == "" {
+			open++
+		}
+	}
+	if sp := buildingSpecs[kind]; open >= SiteCap || w.village.Wood < sp.wood || w.village.Stone < sp.stone {
 		return -1, -1
 	}
 	if w.layoutOn() {

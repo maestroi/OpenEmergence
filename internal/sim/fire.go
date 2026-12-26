@@ -168,6 +168,10 @@ func (w *World) lightUp(i int) {
 // with it its share of the village stock (goal-9 M6).
 func (w *World) ruin(i int) {
 	b := &w.buildings[i]
+	if w.wouldDeadEnd(i) { // goal-9 M7: the fire in it goes out and it stays whole
+		b.Burn, b.Wet = 0, 0
+		return
+	}
 	name := b.name()
 	over := ""
 	if b.Kind == "storehouse" {
@@ -213,6 +217,21 @@ func (w *World) ruin(i int) {
 	}
 	w.fire.Lost = append(w.fire.Lost, b.Kind)
 	w.say("Fire: the %s at (%d, %d) has burned down%s.", name, b.X, b.Y, over)
+}
+
+// wouldDeadEnd reports whether burning building i down would leave the village
+// without a store or with too few homes (goal-9 M7, GOAL outcome 7): another
+// usable storehouse, and at least half of the fire's homes, would have to be
+// left — when not, the fire in the building goes out and it stays whole.
+func (w *World) wouldDeadEnd(i int) bool {
+	b := &w.buildings[i]
+	if b.Kind == "storehouse" && w.usableStores() < 1 {
+		return true // i is alight, so usableStores counts the others
+	}
+	if b.Kind == "house" && 2*(w.housesStanding()-1) < w.fire.Homes {
+		return true // housesStanding still counts i, Done until now
+	}
+	return false
 }
 
 // fireTick burns what is alight and ends the fire when nothing burns any

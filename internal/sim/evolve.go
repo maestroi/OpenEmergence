@@ -110,6 +110,8 @@ func (w *World) workFor(b Building) int {
 		return stages[w.next(b)].upgrades[b.Kind].work
 	case "demolish":
 		return max(1, b.cost().work/2)
+	case "ruin": // goal-9 M7: clearing a ruin takes no material and little work
+		return 6
 	}
 	return b.cost().work
 }
@@ -555,6 +557,9 @@ func (w *World) finishTask(i int) {
 		if w.move != nil && w.move.Old == i {
 			w.move = nil
 		}
+		w.removeBuilding(i)
+	case "ruin": // goal-9 M7: cleared like a demolition that gives nothing back
+		w.say("The ruin at (%d, %d) is cleared.", b.X, b.Y)
 		w.removeBuilding(i)
 	}
 }

@@ -1083,3 +1083,218 @@ func TestFireSpreads(t *testing.T) {
 		t.Errorf("the world saved and loaded mid-spread went another way: %x vs %x", a.StateHash(), w2.StateHash())
 	}
 }
+
+// TestFireNoDeadEnd — goal-9 M7 (GOAL outcome 7 "No dead end"): a fire never
+// takes the last storehouse and never leaves fewer than half of the homes;
+// ruins are cleared (workFor 6, finishTask says the line and removes the
+// building for nothing) from ruin_days on, outside the SiteCap count, and
+// with evolve 0 they just stay.
+func TestFireNoDeadEnd(t *testing.T) {
+	// --- eight fires on a town of 30, level 3, spread 100, nobody helping ---
+	w := townHamlet(t, 30, 1)
+	w.Rules().Set("disasters", 3)
+	w.Rules().Set("fire_spread", 100)
+	w.Rules().Set("fire_near", 1) // nobody is within a square, so nobody helps
+	for n := 0; n < 8; n++ {
+		// the meadow has no trees: the stock the fires may take stays stocked
+		w.village.Food, w.village.Wood, w.village.Stone = 5000, 500, 500
+		// let the village get ready when nothing can catch fire yet
+		until(t, w, 10, "nothing can catch fire for fire %d", func() bool {
+			for i := range w.buildings {
+				if w.fireReason(i) == "" {
+					return true
+				}
+			}
+			return false
+		})
+		homes0 := w.housesStanding()
+		if err := w.AdminFire(-1); err != nil {
+			t.Fatalf("fire %d was refused: %v", n, err)
+		}
+		for k := 0; w.fire != nil && k < 4000; k++ {
+			w.Tick()
+			if w.usableStores() < 1 {
+				t.Fatalf("fire %d: no usable storehouse at tick %d", n, w.tick)
+			}
+		}
+		if w.fire != nil {
+			t.Fatalf("fire %d never went out", n)
+		}
+		if left := w.housesStanding(); 2*left < homes0 {
+			t.Fatalf("fire %d left %d of its %d homes", n, left, homes0)
+		}
+	}
+
+	// --- the dead end itself: three houses in a row one square apart, all
+	// catching fire — only the first may burn down, the rest stay whole ---
+	w6 := meadow(t)
+	w6.Rules().Set("disasters", 3)
+	w6.Rules().Set("fire_spread", 100)
+	w6.Rules().Set("fire_near", 1) // nobody is within a square, so nobody helps
+	base := len(w6.buildings)
+	for k := 0; k < 3; k++ {
+		w6.buildings = append(w6.buildings, Building{Kind: "house", X: 10 + 3*k, Y: 10, Done: true, Work: 12})
+	}
+	if err := w6.AdminFire(base); err != nil {
+		t.Fatal(err)
+	}
+	burnOut(t, w6, 600)
+	ruined, whole := 0, 0
+	for k := 0; k < 3; k++ {
+		b := w6.buildings[base+k]
+		if b.Task == "ruin" {
+			ruined++
+		} else if b.Done && b.Burn == 0 {
+			whole++
+		}
+	}
+	if ruined != 1 || whole != 2 {
+		t.Errorf("the row of three lost %d and kept %d whole, want 1 and 2", ruined, whole)
+	}
+
+	// --- 60 days after the last fire: no ruin, nobody outside, people live,
+	// and the indexes stay right (NewGuard through until) ---
+	until(t, w, 60, "no ruin is left and nobody sleeps outside 60 days after the last fire", func() bool {
+		outside := 0
+		for i := range w.villagers {
+			v := &w.villagers[i]
+			if !v.Dead && (v.workTile < -1 || v.workTile >= len(w.buildings)) {
+				t.Errorf("workTile %d of %s is out of range", v.workTile, v.Name)
+			}
+			if !v.Dead && v.Home < 0 {
+				outside++
+			}
+		}
+		for h := range w.birthCooldown {
+			if h < 0 || h >= len(w.buildings) {
+				t.Errorf("birthCooldown key %d is out of range", h)
+			}
+		}
+		if outside > 0 {
+			return false
+		}
+		for _, b := range w.buildings {
+			if b.Task == "ruin" {
+				return false
+			}
+		}
+		return true
+	})
+	if w.Survivors() < 20 {
+		t.Errorf("only %d of the 30 live after the fires", w.Survivors())
+	}
+
+	// --- the mechanics: the offer, the adjacency, workFor, the clearing ---
+	w3 := hamlet(t, 20, 0)
+	w3.Rules().Set("fire_near", 1)
+	w3.buildings = append(w3.buildings,
+		Building{Kind: "house", X: 10, Y: 10, Done: false, Task: "ruin", Ruined: w3.tick - 5*DayTicks},
+		Building{Kind: "house", X: 14, Y: 10, Done: false, Task: "ruin", Ruined: w3.tick - DayTicks})
+	ruin1, ruin2 := len(w3.buildings)-2, len(w3.buildings)-1
+	if got := w3.workFor(w3.buildings[ruin1]); got != 6 {
+		t.Errorf("workFor of a ruin is %d, want 6", got)
+	}
+	sites := w3.openSites()
+	if len(sites) != 1 || sites[0] != ruin1 || sites[0] == ruin2 {
+		t.Errorf("openSites offers %v, want the oldest ruin %d as its last (only) entry", sites, ruin1)
+	}
+	if got := w3.siteAdjacentTo(10*w3.size + 9); got != ruin1 {
+		t.Errorf("siteAdjacentTo beside the ruin gives %d, want %d", got, ruin1)
+	}
+	// outside the SiteCap count: one open site and the ruin leave room for a new one
+	w3.buildings = append(w3.buildings, Building{Kind: "house", X: 18, Y: 14, Done: false})
+	x, y := w3.firstBuildTile("house")
+	if x < 0 {
+		t.Fatal("the ruin stopped a new site from being proposed")
+	}
+	if why := w3.proposeReason("house", x, y); why != "" {
+		t.Errorf("the new site was refused: %s", why)
+	}
+	wood0, stone0 := w3.village.Wood, w3.village.Stone
+	w3.finishTask(ruin1)
+	if !said(w3, "The ruin at (10, 10) is cleared.") {
+		t.Error("the feed does not tell of the clearing")
+	}
+	if w3.village.Wood != wood0 || w3.village.Stone != stone0 {
+		t.Errorf("the clearing gave back %d wood and %d stone", w3.village.Wood-wood0, w3.village.Stone-stone0)
+	}
+	if n := len(w3.buildings); n != 8 {
+		t.Errorf("the ruin was not taken out: %d buildings left, want 8", n)
+	}
+	if w3.buildings[ruin1].Task != "ruin" || w3.buildings[ruin1].X != 14 {
+		t.Errorf("the younger ruin did not take its place: %+v", w3.buildings[ruin1])
+	}
+
+	// --- with evolve 0 the ruin just stays ---
+	w4 := hamlet(t, 20, 0)
+	w4.buildings[1].Done, w4.buildings[1].Task, w4.buildings[1].Ruined = false, "ruin", w4.tick-5*DayTicks
+	w4.Rules().Set("evolve", 0)
+	ticks(w4, 10)
+	if w4.buildings[1].Task != "ruin" {
+		t.Error("with evolve 0 the ruin was cleared")
+	}
+	for _, si := range w4.openSites() {
+		if si == 1 {
+			t.Error("with evolve 0 openSites offers the ruin")
+		}
+	}
+
+	// --- a village with one house and one store cannot burn at all ---
+	w5 := hamlet(t, 5, 0)
+	w5.Rules().Set("disasters", 3)
+	house, store := -1, storeIndex(w5)
+	for i, b := range w5.buildings {
+		if b.Kind == "house" {
+			house = i
+		}
+	}
+	w5.buildings = []Building{w5.buildings[house], w5.buildings[store]}
+	for i := range w5.villagers {
+		w5.villagers[i].Home = 0
+	}
+	for i := range w5.buildings {
+		if why := w5.fireReason(i); why == "" {
+			t.Errorf("the %s at %d can catch fire", w5.buildings[i].Kind, i)
+		}
+	}
+	if err := w5.AdminFire(-1); err == nil {
+		t.Error("the one-house village burned with one house and one store")
+	}
+
+	// --- saved halfway through a clearing goes on the same ---
+	never, saved := townHamlet(t, 30, 1), townHamlet(t, 30, 1)
+	for _, tw := range []*World{never, saved} {
+		tw.Rules().Set("fire_near", 1)
+		tw.village.Food = 5000 // not short(): the ruin is offered to be cleared
+		ticks(tw, 5*DayTicks)
+		tw.buildings[1].Done, tw.buildings[1].Task = false, "ruin"
+		tw.buildings[1].Ruined = tw.tick - 5*DayTicks // a ruin of five days ago
+		tw.buildings[1].Work = 3                      // halfway through the clearing: workFor is 6
+		for i := range tw.villagers {
+			if tw.villagers[i].Home == 1 {
+				tw.villagers[i].Home = -1
+			}
+		}
+	}
+	h1 := never.StateHash()
+	loaded, err := LoadSave(saved.Snapshot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded.SetBrain(always("builder"))
+	if h2 := loaded.StateHash(); h2 != h1 {
+		t.Fatalf("the world saved halfway through a clearing is not the saved one: %x vs %x", h2, h1)
+	}
+	for n := 0; n < 10*DayTicks; n++ {
+		never.Tick()
+		loaded.Tick()
+		if never.StateHash() != loaded.StateHash() {
+			t.Fatalf("the world saved halfway went another way at tick %d", never.CurrentTick())
+		}
+	}
+	for _, b := range never.buildings {
+		if b.Task == "ruin" {
+			t.Error("the continued world never cleared the ruin it was saved with")
+		}
+	}
+}
