@@ -89,6 +89,8 @@ func (w *World) Gives(i int) string {
 		return "Makes tools from wood and stone." // goal-7 M7: a tap says what it gives
 	case "henhouse":
 		return fmt.Sprintf("%d hens, %d eggs ready. Hens eat from the store.", b.Hens, b.Eggs) // goal-8 M7
+	case "well":
+		return fmt.Sprintf("Water to put out fires; fields within %d steps grow %d%% faster outside winter.", WellRange, w.Rule("well_growth")) // goal-9 M11
 	}
 	return ""
 }
@@ -206,6 +208,9 @@ func (w *World) allowed(kind string) bool {
 	}
 	if kind == "henhouse" { // goal-8 M4: the henhouse is the nature rule's own
 		return w.natureOn()
+	}
+	if kind == "well" { // goal-9 M11: the well needs no stage, only a living knower
+		return w.anyKnowsWell()
 	}
 	return !w.evolveOn() || w.wish(kind) != nil
 }
@@ -405,6 +410,8 @@ func (w *World) demolishReason(i int) string {
 	}
 	b := w.buildings[i]
 	switch b.Kind {
+	case "well":
+		return "a well stands for the village" // goal-9 M11: never taken down by itself
 	case "house":
 		if !w.rehome(i, false) {
 			return "the people who live there have no other place"

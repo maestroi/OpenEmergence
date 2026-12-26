@@ -78,3 +78,143 @@ func (w *World) ideas() {
 	w.learn(best)
 	w.say("%s fought the fire and thought of a well.", w.villagers[best].Name)
 }
+
+// goal-9 M11 (GOAL "The well"): the village builds wells. A village that
+// knows how wants one for every `well_people` people, close to buildings that
+// are far from the shore; its water puts out fires and helps the fields near
+// it outside winter.
+
+// WellRange is how many squares a field square counts as beside a well
+// (Manhattan, to the footprint — GOAL "The well").
+const WellRange = 5
+
+// anyKnowsWell reports whether somebody living knows how to build a well.
+func (w *World) anyKnowsWell() bool {
+	for i := range w.villagers {
+		if w.knowsWell(i) {
+			return true
+		}
+	}
+	return false
+}
+
+// wantsWell reports whether the village wants a well now: the rule on,
+// somebody living knows, and the wells that stand or are begun are fewer than
+// max(1, people / well_people).
+func (w *World) wantsWell() bool {
+	if !w.evolveOn() || !w.anyKnowsWell() {
+		return false
+	}
+	people := 0
+	for i := range w.villagers {
+		if !w.villagers[i].Dead {
+			people++
+		}
+	}
+	want := max(1, people/w.Rule("well_people"))
+	have := 0
+	for _, b := range w.buildings {
+		if b.Kind == "well" && b.Task != "ruin" {
+			have++
+		}
+	}
+	return have < want
+}
+
+// wellNear reports whether (x, y) lies within d squares (Manhattan, to the
+// footprint) of a finished well.
+func (w *World) wellNear(x, y, d int) bool {
+	for _, b := range w.buildings {
+		if b.Kind != "well" || !b.Done {
+			continue
+		}
+		fw, fh, _ := BuildingSpan(b.Kind)
+		for oy := b.Y; oy < b.Y+fh; oy++ {
+			for ox := b.X; ox < b.X+fw; ox++ {
+				if abs(x-ox)+abs(y-oy) <= d {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// nextToWell reports whether villager i stands on a walkable square beside a
+// finished well — the water a helper draws from when the shore is far (the
+// well's own water, GOAL "The well").
+func (w *World) nextToWell(i int) bool {
+	x, y := i%w.size, i/w.size
+	if w.tiles[i] == Water {
+		return false
+	}
+	for _, d := range dirs {
+		nx, ny := x+d[0], y+d[1]
+		if nx < 0 || ny < 0 || nx >= w.size || ny >= w.size {
+			continue
+		}
+		for _, b := range w.buildings {
+			if b.Kind != "well" || !b.Done {
+				continue
+			}
+			fw, fh, _ := BuildingSpan(b.Kind)
+			if nx >= b.X && nx < b.X+fw && ny >= b.Y && ny < b.Y+fh {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// rateWell judges spots for a well (GOAL "The well": close to buildings that
+// are far from the shore): the best spot has the least sum, over all buildings
+// that burn, of the smaller of its distance to water or a well now and its
+// distance to the spot.
+func (w *World) rateWell() func(x, y int) spot {
+	wd := w.waterDistMap()
+	fw, fh, _ := BuildingSpan("well")
+	const unreachable = 1 << 20
+	return func(x, y int) spot {
+		total := 0
+		for _, b := range w.buildings {
+			if !burns(b) {
+				continue // a quarry pit, a farm plot or a well asks nothing
+			}
+			bf, bh, _ := BuildingSpan(b.Kind)
+			best := unreachable
+			for by := b.Y; by < b.Y+bh; by++ {
+				for bx := b.X; bx < b.X+bf; bx++ {
+					d := wd[by*w.size+bx]
+					if d < 0 {
+						d = unreachable
+					}
+					for _, o := range w.buildings { // a well now
+						if o.Kind != "well" || !o.Done {
+							continue
+						}
+						of, oh, _ := BuildingSpan(o.Kind)
+						for oy := o.Y; oy < o.Y+oh; oy++ {
+							for ox := o.X; ox < o.X+of; ox++ {
+								if dd := abs(bx-ox) + abs(by-oy); dd < d {
+									d = dd
+								}
+							}
+						}
+					}
+					for sy := y; sy < y+fh; sy++ { // the spot itself
+						for sx := x; sx < x+fw; sx++ {
+							if ds := abs(bx-sx) + abs(by-sy); ds < d {
+								d = ds
+							}
+						}
+					}
+					if d < best {
+						best = d
+					}
+				}
+			}
+			total += best
+		}
+		return spot{score: total, why: "Close to buildings that are far from the shore."}
+	}
+}

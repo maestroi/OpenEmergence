@@ -869,6 +869,9 @@ func (w *World) lacks() string {
 	case supply*10 < crops*16:
 		return "farm_plot"
 	}
+	if w.wantsWell() { // goal-9 M11: food, stores and homes go first
+		return "well"
+	}
 	return w.wished()
 }
 

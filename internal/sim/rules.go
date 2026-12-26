@@ -138,6 +138,8 @@ var defaultRuleTable = []Rule{
 	{Name: "ruin_days", Unit: "days a ruin stands before it is offered to be cleared", Default: 3, Min: 0, Max: 40},
 	{Name: "fire_deaths", Unit: "% of the level's deaths a fire is deadly with", Default: 12, Min: 0, Max: 100},
 	{Name: "idea_chance", Unit: "shares of 1000 per point of intelligence a carrier thinks of the well", Default: 10, Min: 0, Max: 1000},
+	{Name: "well_people", Unit: "people per well the village wants", Default: 20, Min: 1, Max: 200},
+	{Name: "well_growth", Unit: "% extra growth a field square near a well gets outside winter", Default: 25, Min: 0, Max: 100},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

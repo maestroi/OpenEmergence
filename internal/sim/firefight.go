@@ -123,11 +123,11 @@ func (w *World) fightStep(i int) bool {
 		return true
 	}
 	if !v.bucket {
-		if w.nextToWater(v.Y*w.size + v.X) {
-			v.bucket, v.Action = true, "carry_water" // drawn at the shore, one tick
+		if w.nextToWater(v.Y*w.size+v.X) || w.nextToWell(v.Y*w.size+v.X) {
+			v.bucket, v.Action = true, "carry_water" // drawn at the shore or the well, one tick
 			return true
 		}
-		x, y, ok := w.find(i, w.nextToWater)
+		x, y, ok := w.find(i, func(t int) bool { return w.nextToWater(t) || w.nextToWell(t) })
 		if !ok || !w.walkTo(i, x, y, "") {
 			v.fights, v.bucket = false, false // no reachable water: it lives on
 			return false

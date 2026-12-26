@@ -288,6 +288,9 @@ func (w *World) Tick() []Event {
 			if w.IsRaining() {
 				tile.Growth++
 			}
+			if w.wellNear(tile.X, tile.Y, WellRange) && w.tick*w.Rule("well_growth")/100 > (w.tick-1)*w.Rule("well_growth")/100 {
+				tile.Growth++ // goal-9 M11: the well's water, outside winter
+			}
 		}
 		if tile.Growth > CropRipeTicks {
 			tile.Growth = CropRipeTicks

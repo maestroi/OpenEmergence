@@ -951,6 +951,7 @@ const BUILDING_NAMES = {
   fishing_hut: 'fishing hut', farm_plot: 'farm plot',
   quarry_pit: 'quarry pit', workshop: 'workshop', // goal-7 M7
   henhouse: 'henhouse', // goal-8 M7
+  well: 'well', // goal-9 M11
 };
 const nameOf = b => b.name || BUILDING_NAMES[b.kind] || b.kind;
 // Poles and planks in front of a building that is worked on while in use.

@@ -80,6 +80,7 @@ var buildingSpecs = map[string]buildingSpec{
 	"quarry_pit":  {12, 0, 16, 2, 2},  // goal-7: costs only wood (GOAL "Quarry pit")
 	"workshop":    {20, 10, 30, 2, 2}, // goal-7: the town's workshop (GOAL "Workshop")
 	"henhouse":    {14, 2, 18, 2, 2},  // goal-8: the hens live here (GOAL "Henhouse")
+	"well":        {4, 10, 24, 2, 2},  // goal-9 M11: the village's water (GOAL "The well")
 }
 
 // stage is a step in the life of a village (evolve.go): what it takes to get
@@ -430,6 +431,9 @@ func (w *World) proposeReason(kind string, x, y int) string {
 	_, _, _, ok := BuildingSpec(kind)
 	if !ok {
 		return "unknown building kind"
+	}
+	if kind == "well" && !w.allowed(kind) { // goal-9 M11: the well's own refusal
+		return "nobody knows how to build a well"
 	}
 	if !w.allowed(kind) {
 		return "a " + stages[w.stage].name + " cannot build that yet"

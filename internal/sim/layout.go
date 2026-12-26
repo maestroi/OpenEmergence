@@ -301,6 +301,9 @@ func (w *World) cutsOff(kind string, x, y int) bool {
 // store and the shore. A store is judged by the way from work to the nearest
 // store once it stands. The line says the same in words.
 func (w *World) rate(kind string) func(x, y int) spot {
+	if kind == "well" { // goal-9 M11: the well is judged by the water it saves
+		return w.rateWell()
+	}
 	var doors []int
 	for _, b := range w.buildings {
 		if b.Kind == "storehouse" && b.Done {
