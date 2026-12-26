@@ -120,10 +120,19 @@ class PixiObj {
   constructor() {
     this.x = 0; this.y = 0; this.eventMode = null; this.parent = null;
     this._handlers = {}; this._shapes = [];
+    this.pivot = { x: 0, y: 0 };
+    const obj = this;
+    this.position = {
+      get x() { return obj.x; }, get y() { return obj.y; },
+      set: (x, y) => { this.x = x; this.y = y; },
+      copyFrom: p => this.position.set(p.x, p.y),
+    };
     this.scale = { x: 1, y: 1, set(a, b) { this.x = a; this.y = b; } };
     this.anchor = { x: 0, y: 0, set(a, b) { this.x = a; this.y = b; } };
     this.hitArea = null; // app.js gives villager sprites a one-tile Rectangle (GOAL L8)
   }
+  get height() { return this.texture?.frame?.height || 0; }
+  on(type, cb) { this.addEventListener(type, cb); }
   addEventListener(type, cb) {
     (this._handlers[type] || (this._handlers[type] = [])).push(cb);
     if (type === 'pointertap') pixi.pointertaps++;
@@ -156,6 +165,11 @@ class PixiText extends PixiObj {
 class PixiContainer extends PixiObj {
   constructor() { super(); this.children = []; pixi.containers++; }
   removeChildren() { return this.children.splice(0); }
+  addChildAt(c, i) {
+    this.addChild(c);
+    this.children.splice(i, 0, this.children.pop());
+    return c;
+  }
   addChild(c) { c.parent = this; this.children.push(c); pixi.stageChildren++; if (c instanceof PixiText) pixi.textsInContainers++; return c; }
 }
 class PixiApplication {
@@ -200,6 +214,7 @@ function hitAt(x, y) {
     const kids = obj.children || [];
     for (let i = kids.length - 1; i >= 0; i--) {
       const ch = kids[i];
+      if (ch.eventMode === 'none' || ch.visible === false) continue;
       const cx = wx + (ch.x || 0), cy = wy + (ch.y || 0);
       if (ch.eventMode) {
         let hit = false;
@@ -242,15 +257,16 @@ const sandbox = {
     documentElement: { clientWidth: pageW }, // layout-viewport width (--page-width)
   },
   requestAnimationFrame: cb => { rafQ.push(cb); },
+  matchMedia: () => ({ matches: false }),
   performance: { now: () => now },
   fetch: (url, opt) => {
     if (url === '/api/state') {
       return Promise.resolve({ json: () => Promise.resolve(state) });
     }
-    if (url === '/art/atlas.json') { // goal-4 M3b: web/art.js loads the atlas manifest
+    if (url === '/art/atlas.json' || url === '/art/scenery.json') { // goal-4 M3b: web/art.js loads the atlas manifest
       return Promise.resolve({ ok: true,
         json: () => Promise.resolve(JSON.parse(fs.readFileSync(
-          path.join(path.dirname(appPath), 'art', 'atlas.json'), 'utf8'))) });
+          path.join(path.dirname(appPath), url), 'utf8'))) });
     }
     const method = (opt && opt.method) || 'GET';
     if (method === 'POST') {
@@ -268,6 +284,7 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(path.dirname(appPath), 'art/manifest.js'),'utf8'),sandbox);
 vm.runInContext(fs.readFileSync(path.join(path.dirname(appPath), 'art.js'),'utf8'),sandbox); // goal-4 M3b: the atlas loader the real page loads (index.html)
+vm.runInContext(fs.readFileSync(path.join(path.dirname(appPath), 'scenery.js'),'utf8'),sandbox);
 vm.runInContext(fs.readFileSync(appPath, 'utf8'), sandbox, { filename: appPath });
 
 (async () => {

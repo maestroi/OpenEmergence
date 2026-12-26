@@ -922,6 +922,7 @@ function tapBuilding(sprite, b) {
   const {width: w, height: h} = sprite.texture.frame;
   sprite.eventMode = 'static';
   sprite.cursor = 'pointer';
+  scenery.name(sprite, b);
   sprite.hitArea = new PIXI.Rectangle(-w/2-6, -h-14, w+12, h+20); // with its name: 44 px for a finger
   sprite.addEventListener('pointertap', () => {
     if (drag?.moved) return;
@@ -961,7 +962,7 @@ function buildings(s) {
   buildL.removeChildren().forEach(o => o.destroy());
   for (const {zzz} of houses.values()) zzz?.destroy();
   houses.clear();
-  const names = [];
+  scenery.clearNames();
   for (const b of s.buildings || []) {
     if (!b.done) continue;
     const drawn = b.name && b.name !== BUILDING_NAMES[b.kind] ? b.name.replaceAll(' ', '_') : b.kind; // stone_house
@@ -975,21 +976,6 @@ function buildings(s) {
     tapBuilding(sprite, b);
     if (b.kind === 'house') houses.set(spot(b), {sprite});
     if (b.task) scaffold(sprite, w, h);
-    const name = new PIXI.Text({text: nameOf(b), // goal-7 M7: the building's own name — "stone house", "big storehouse"
-      style: {fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 12, fill: '#fff6ce', stroke: {color: '#302339', width: 3}}});
-    name.anchor.set(.5, 1);
-    name.x = sprite.x;
-    name.y = sprite.y - h - 2;
-    name.kind = b.kind;
-    names.push(name);
-  }
-  // A name that would run over another one is left out, the kinds there are
-  // many of first; a tap still says it.
-  const many = n => names.filter(o => o.kind === n.kind).length;
-  const shown = [];
-  for (const n of names.map(n => [many(n), n]).sort((a, b) => a[0] - b[0]).map(x => x[1])) {
-    if (shown.some(o => Math.abs(o.x - n.x) < (o.width + n.width) / 2 && Math.abs(o.y - n.y) < (o.height + n.height) / 2)) n.destroy();
-    else shown.push(buildL.addChild(n));
   }
   for (const site of sites) {
     const sprite = art.sprite(site.kind + '_site');
@@ -1373,6 +1359,7 @@ function frame(now) {
       }
     });
     badges(state, now);
+    scenery.showName(building);
     const waves = art.details.waves;
     ripples.forEach((sprite,i) => {
       sprite.texture = art.details.frames[waves[Math.floor(now/580+i)%waves.length]];
