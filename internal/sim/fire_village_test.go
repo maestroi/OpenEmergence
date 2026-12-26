@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sync"
 	"testing"
 
+	"openemergence/internal/llm"
 	"openemergence/internal/sim"
 )
 
@@ -318,4 +320,74 @@ func slicesContains(s []string, name string) bool {
 		}
 	}
 	return false
+}
+
+// countStub is the counting fake brain (as TestYearsQuestions in
+// cmd/openemergence/years_test.go, which counts the prompts of a fake server):
+// it counts every ask per villager and hands it on to the built-in stub, the
+// brain the `run` checks play with — a one-job fake keeps no houses standing,
+// and then nothing burns. The stub answers through Decide, Choose and Plan
+// (the engine asks whichever the world's flow needs), so all three count.
+type countStub struct {
+	*llm.Stub
+	mu    sync.Mutex
+	today map[string]int
+}
+
+// Decide counts the ask, then answers as the stub does.
+func (c *countStub) Decide(v sim.VillagerView) (sim.Decision, error) {
+	c.mu.Lock()
+	c.today[v.Name]++
+	c.mu.Unlock()
+	return c.Stub.Decide(v)
+}
+
+// Choose counts the ask, then answers as the stub does.
+func (c *countStub) Choose(v sim.ChoiceView) (sim.Choice, error) {
+	c.mu.Lock()
+	c.today[v.Name]++
+	c.mu.Unlock()
+	return c.Stub.Choose(v)
+}
+
+// Plan counts the ask, then answers as the stub does.
+func (c *countStub) Plan(v sim.VillagerView) (sim.Plan, error) {
+	c.mu.Lock()
+	c.today[v.Name]++
+	c.mu.Unlock()
+	return c.Stub.Plan(v)
+}
+
+// TestFireQuestions is GOAL outcome 10 with the fires on: 60 days at level 3
+// with a counting fake brain — no villager is asked more than 10 times a day,
+// the asks really happen and fires really strike (the test is not about a
+// quiet village), and the save replays exactly.
+func TestFireQuestions(t *testing.T) {
+	b := &countStub{Stub: llm.NewStub(1), today: map[string]int{}}
+	w := peopled(t, 1, 64, map[string]int{"disasters": 3})
+	w.SetBrain(b)
+	asked, most := 0, 0
+	for range 60 {
+		ticks(w, sim.DayTicks)
+		b.mu.Lock()
+		for _, n := range b.today {
+			asked += n
+			most = max(most, n)
+		}
+		b.today = map[string]int{}
+		b.mu.Unlock()
+	}
+	if len(w.Fires()) == 0 {
+		t.Error("no fire struck in 60 days at level 3, so the test shows nothing about fires")
+	}
+	if asked < 100 {
+		t.Errorf("only %d questions in 60 days, the counting never ran", asked)
+	}
+	if most > 10 {
+		t.Errorf("%d questions for one villager on one day, want 10 at most (GOAL outcome 10)", most)
+	}
+	t.Logf("%d questions, %d at most for one villager on one day, %d fires in 60 days", asked, most, len(w.Fires()))
+	if r := sim.ReplaySave(roundTrip(t, w.Snapshot())); !r.OK {
+		t.Errorf("the replay differs at tick %d (%v)", r.DifferTick, r.Err)
+	}
 }

@@ -22,19 +22,25 @@
 # lost per record at levels 1, 2, 3. One line per village and one per level.
 # A wrong mode or no jq exits 1. Headless, stub only; artifacts under
 # /tmp/opencode; report to $(git rev-parse --git-dir)/openloop-evidence/G9fire.fair.txt.
+# Mode `ci` (goal-9 M17) takes seeds as arguments and plays them for 200 days
+# at the levels 0, 2 and 3, requiring the GOAL short form: no fire at 0, none
+# before day 20, at least one fire at 2 and at 3 in every seed, 20 or more
+# people on day 200 in every seed at level 2, and the caps for losses and
+# deaths (at most 2 lost and 1 died per record at 2, at most 5 lost and 2 died
+# at 3).
 set -u
 cd "$(dirname "$0")/.." || exit 1
 
 command -v jq >/dev/null 2>&1 || { echo "FAIL: jq missing" >&2; exit 1; }
 
-# the hidden one-village job (OE_G9FIRE_JOB=one LEVEL SEED), before the mode
-# switch so the worker recursion needs no mode word
+# the hidden one-village job (OE_G9FIRE_JOB=one LEVEL SEED DAYS), before the
+# mode switch so the worker recursion needs no mode word
 if [ "${OE_G9FIRE_JOB:-}" = one ]; then
 	BIN=/tmp/opencode/g9fire/openemergence
 	sha=$(sha256sum "$BIN" | cut -d" " -f1) || exit 1
 	cache=/tmp/opencode/g9fire/$sha
-	L=$1; S=$2; out="$cache/L$L-S$S-D400.json"
-	"$BIN" run --seed "$S" --ticks 57600 --llm stub \
+	L=$1; S=$2; D=${3:-400}; out="$cache/L$L-S$S-D$D.json"
+	"$BIN" run --seed "$S" --ticks "$((D * 144))" --llm stub \
 		--rules "$cache/rules/L$L.json" --metrics "$out.tmp" >/dev/null 2>&1 || exit 1
 	mv "$out.tmp" "$out" || exit 1
 	exit 0
@@ -42,21 +48,35 @@ fi
 
 MODE=${1:-}
 case "$MODE" in
-	fair|well) ;;
-	*) echo "usage: sh checks/G9fire.sh fair|well" >&2; exit 1 ;;
+fair|well)
+	if [ $# -gt 1 ]; then
+		echo "FAIL: the $MODE mode takes no seed arguments" >&2
+		exit 1
+	fi
+	SEEDS="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"
+	DAYS=400
+	;;
+ci)
+	shift
+	[ $# -ge 1 ] || { echo "usage: sh checks/G9fire.sh ci SEED [SEED...]" >&2; exit 1; }
+	for s in "$@"; do
+		case $s in ''|*[!0-9]*) echo "FAIL: seed '$s' is not a number" >&2; exit 1 ;; esac
+		[ "$s" -ge 1 ] && [ "$s" -le 20 ] || { echo "FAIL: seed $s is outside 1-20" >&2; exit 1; }
+	done
+	SEEDS="$*"
+	DAYS=200
+	;;
+*) echo "usage: sh checks/G9fire.sh fair|well|ci [SEED...]" >&2; exit 1 ;;
 esac
-if [ $# -gt 1 ]; then
-	echo "FAIL: the $MODE mode takes no seed arguments" >&2
-	exit 1
-fi
 
 GITDIR=$(git rev-parse --git-dir) || exit 1
 EV="$GITDIR/openloop-evidence"; mkdir -p "$EV" /tmp/opencode/g9fire
 R="$EV/G9fire.$MODE.txt"; : > "$R"
 ok()  { printf 'PASS: %s\n' "$1" | tee -a "$R"; }
 die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
-# the levels this mode reads: well mode needs only the level 2 runs
-if [ "$MODE" = well ]; then LEVELS="2"; else LEVELS="0 1 2 3"; fi
+# the levels this mode reads: well needs only the level 2 runs, ci the short
+# form's 0, 2 and 3
+if [ "$MODE" = well ]; then LEVELS="2"; elif [ "$MODE" = ci ]; then LEVELS="0 2 3"; else LEVELS="0 1 2 3"; fi
 
 BIN=/tmp/opencode/g9fire/openemergence
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
@@ -73,27 +93,27 @@ done
 # play what is missing, 8 jobs at a time
 todo=""
 for L in $LEVELS; do
-	for S in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-		[ -s "$CACHE/L$L-S$S-D400.json" ] || todo="$todo $L $S"
+	for S in $SEEDS; do
+		[ -s "$CACHE/L$L-S$S-D$DAYS.json" ] || todo="$todo $L $S"
 	done
 done
 if [ -n "$todo" ]; then
 	printf '%s\n' $todo | xargs -P "$(nproc)" -n 2 \
-		sh -c 'OE_G9FIRE_JOB=one exec sh checks/G9fire.sh "$0" "$1"' \
+		sh -c 'OE_G9FIRE_JOB=one exec sh checks/G9fire.sh "$0" "$1" '"$DAYS" \
 		|| die "a village run failed (see $CACHE)"
 fi
 
-# the readers (jq over a level's 20 metrics files)
+# the readers (jq over a level's metrics files)
 need_all() {
 	for L in $LEVELS; do
-		for S in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-			[ -s "$CACHE/L$L-S$S-D400.json" ] || die "missing metrics file $CACHE/L$L-S$S-D400.json"
+		for S in $SEEDS; do
+			[ -s "$CACHE/L$L-S$S-D$DAYS.json" ] || die "missing metrics file $CACHE/L$L-S$S-D$DAYS.json"
 		done
 	done
 }
 files() {
-	for S in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-		printf '%s ' "$CACHE/L$1-S$S-D400.json"
+	for S in $SEEDS; do
+		printf '%s ' "$CACHE/L$1-S$S-D$DAYS.json"
 	done
 }
 band() { # LEVEL TOTAL MIN MAX — fires a year = TOTAL / (20 seeds x 10 years)
@@ -103,6 +123,45 @@ band() { # LEVEL TOTAL MIN MAX — fires a year = TOTAL / (20 seeds x 10 years)
 
 need_all
 
+# mode ci (goal-9 M17, GOAL outcomes 1 and 2 short form): the given seeds for
+# 200 days at levels 0, 2 and 3. No fire at 0, none before day 20, at least one
+# fire at 2 and at 3 in every seed, 20 or more people on day 200 in every seed
+# at level 2, and the caps for losses and deaths: at most 2 lost and 1 died per
+# record at level 2, at most 5 lost and 2 died at level 3.
+if [ "$MODE" = ci ]; then
+	for L in $LEVELS; do
+		for S in $SEEDS; do
+			f="$CACHE/L$L-S$S-D$DAYS.json"
+			set -- $(jq -r '
+				([.days[].fires[]?]) as $ff
+				| ([.days[] | select(.day==200) | .population][0] // -1) as $p
+				| ([$ff[] | (.died // []) | length] | max // 0) as $dm
+				| ([$ff[] | (.lost // []) | length] | max // 0) as $lm
+				| ([$ff[] | select(.day < 20)] | length) as $early
+				| "\($ff | length) \($p) \($dm) \($lm) \($early)"' "$f")
+			printf 'L%s seed %s: fires %s, pop day 200 %s, most died %s, most lost %s, early %s\n' \
+				"$L" "$S" "$1" "$2" "$3" "$4" "$5" | tee -a "$R"
+			[ "$5" -eq 0 ] || die "level $L seed $S: $5 fire records began before day 20 (GOAL outcome 1)"
+			case $L in
+			0) [ "$1" -eq 0 ] || die "level 0: seed $S had $1 fires, want none (GOAL outcome 1)" ;;
+			2)
+				[ "$1" -ge 1 ] || die "level 2 seed $S: no fire in $DAYS days (GOAL outcome 1)"
+				[ "$2" -ge 20 ] || die "level 2 seed $S: $2 people on day 200, want 20 (GOAL outcome 2)"
+				[ "$3" -le 1 ] || die "level 2 seed $S: a fire killed $3 people, cap 1 (GOAL 'What a fire is')"
+				[ "$4" -le 2 ] || die "level 2 seed $S: a fire lost $4 buildings, cap 2 (GOAL 'What a fire is')"
+				;;
+			3)
+				[ "$1" -ge 1 ] || die "level 3 seed $S: no fire in $DAYS days (GOAL outcome 1)"
+				[ "$3" -le 2 ] || die "level 3 seed $S: a fire killed $3 people, cap 2 (GOAL 'What a fire is')"
+				[ "$4" -le 5 ] || die "level 3 seed $S: a fire lost $4 buildings, cap 5 (GOAL 'What a fire is')"
+				;;
+			esac
+		done
+	done
+	ok "outcomes 1 and 2 on seeds $SEEDS: no fire at 0, none before day 20, a fire at 2 and 3 in every seed, 20 people at 2, losses and deaths inside the caps"
+	exit 0
+fi
+
 # mode well (goal-9 M16, GOAL "The well"): the level 2 runs must stand wells.
 # One line per seed: the day of the first fire, of the first who knew and of
 # the first well, and the last day row's wells, oldest ruin and ruins. Then:
@@ -110,8 +169,8 @@ need_all
 # stands older than 40 days at the end, and 15 of 20 villages have a well.
 if [ "$MODE" = well ]; then
 	nwell=0
-	for S in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-		f="$CACHE/L2-S$S-D400.json"
+	for S in $SEEDS; do
+		f="$CACHE/L2-S$S-D$DAYS.json"
 		set -- $(jq -r '
 			([.days[].day] | max) as $last
 			| ([.days[] | select(.day == $last)][0]) as $row
@@ -133,9 +192,9 @@ if [ "$MODE" = well ]; then
 fi
 
 # one line per village: its fires, day-200 population, deaths and biggest loss
-for L in 0 1 2 3; do
-	for S in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-		f="$CACHE/L$L-S$S-D400.json"
+for L in $LEVELS; do
+	for S in $SEEDS; do
+		f="$CACHE/L$L-S$S-D$DAYS.json"
 		set -- $(jq -r '
 			([.days[].fires[]?]) as $ff
 			| ([.days[] | select(.day==200) | .population][0] // -1) as $p
