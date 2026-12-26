@@ -77,6 +77,12 @@
   knob shapes (sim.Economy env overrides) on the 4320-tick runs: the four
   GOAL outcome-1 legs + the day-20 house floor, many combos in parallel on
   half the cores (NOTES 2026-12-22, M1 re-filed session).
+- `tools/naturesweep/naturesweep.py BIN SEEDS TICKS VILLAGERS SCALE [--fix name=v,...]
+  [--axis name=v,v ...] [--nature N] [--town N]` — plays goal-8 nature worlds
+  through the built binary (stub brain) and prints `combo | seed | survivors |
+  state`, combos in parallel on half the cores. For choosing a free rule value
+  by a target (M6's order: tree_days, plant_below, hen_feed, hen_eggs) and
+  confirming the winner on seeds the sweep did not use (goal-8 M5 session).
 - `tools/oe-mapshot <app.js> <state.json> [--click <id>] [--clickat <id> <x> <y>] [--tap <x> <y>] [--select <id> <value>] [--reply <url> <json>]` — runs a page
   script headlessly (node `vm` + recording DOM shim, fixed `/api/state`, 3 pumped rAF frames) and
   prints a JSON draw-op summary `{rects, arcs, fillTexts, drawImages, clears, pixi, canvas,

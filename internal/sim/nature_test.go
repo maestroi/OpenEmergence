@@ -45,8 +45,8 @@ func TestNatureForest(t *testing.T) {
 		if err := w.Rules().Set("nature", nature); err != nil {
 			t.Fatalf("nature %d: %v", nature, err)
 		}
-		if w.Rule("tree_days") != 8 {
-			t.Fatalf("tree_days default %d, want 8 (PLAN's first guess)", w.Rule("tree_days"))
+		if w.Rule("tree_days") != 4 {
+			t.Fatalf("tree_days default %d, want 4 (the first guess M5 swept to the T1 load world's 34; GOAL: numbers are free)", w.Rule("tree_days"))
 		}
 		ti := 3*w.size + 3
 		w.tiles[ti] = Tree
