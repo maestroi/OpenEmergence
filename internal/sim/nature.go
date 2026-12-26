@@ -1,5 +1,7 @@
 package sim
 
+import "slices"
+
 // nature.go — goal-8 "living nature": the forest that has to be looked after.
 // natureOn() is the one switch everything new asks first (PLAN goal 8); with
 // nature 0 the world is exactly the world from before this goal.
@@ -105,5 +107,35 @@ func (w *World) hashNature(h *quickHash) {
 	for i := range w.buildings { // goal-8 M4: the hens and the eggs lying ready
 		putInt(h, int64(w.buildings[i].Hens))
 		putInt(h, int64(w.buildings[i].Eggs))
+	}
+	putInt(h, int64(w.henSlain)) // goal-8 M7: the slaughter counter
+}
+
+// Saplings returns the tiles that are a sapling, sorted (goal-8 M7: the page
+// draws them where they stand).
+func (w *World) Saplings() []int {
+	out := make([]int, 0, len(w.saplings))
+	for i := range w.saplings {
+		out = append(out, i)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// rootsPlanted is called after a square takes its crop (goal-8 M7): the feed
+// tells of the first winter roots — "first" is read from the world (no other
+// square holds roots), so it is not told again after loading.
+func (w *World) rootsPlanted(fi int) {
+	if !w.field[fi].Roots {
+		return
+	}
+	n := 0
+	for f := range w.field {
+		if w.field[f].Roots {
+			n++
+		}
+	}
+	if n == 1 {
+		w.say("The first winter roots go into the field.")
 	}
 }

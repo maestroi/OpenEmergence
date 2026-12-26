@@ -738,6 +738,7 @@ type fieldJSON struct {
 	X       int  `json:"x"`
 	Y       int  `json:"y"`
 	Ripe    bool `json:"ripe"`
+	Roots   bool `json:"roots,omitempty"` // goal-8 M7: the crop is winter roots (PLAN M7)
 }
 
 type stateJSON struct {
@@ -752,6 +753,7 @@ type stateJSON struct {
 	Tiles     []int          `json:"tiles,omitempty"` // left out for whoever asks with ?map= and has them
 	Bushes    []bushJSON     `json:"bushes"`
 	Field     []fieldJSON    `json:"field"`
+	Saplings  []int          `json:"saplings,omitempty"` // goal-8 M7: the tiles that are a sapling (PLAN M7)
 	Villagers []villagerJSON `json:"villagers"`
 	Village   villageJSON    `json:"village"`   // goal-4 M1a: the village block the panel reads (GOAL "How a person uses it")
 	Buildings []buildingJSON `json:"buildings"` // goal-4 M1a: the village's buildings (GOAL "Buildings")
@@ -841,6 +843,9 @@ type buildingJSON struct {
 	Name  string `json:"name"`
 	Gives string `json:"gives"`          // what it is good for, in one short line
 	Task  string `json:"task,omitempty"` // evolve: what is being done to it
+	// goal-8 M7 (PLAN M7): the hens and the eggs lying ready of a henhouse
+	Hens int `json:"hens,omitempty"`
+	Eggs int `json:"eggs,omitempty"`
 }
 
 // paceOfCtrl reports ctrl's pace, defaulting to the fixed 72s day.
@@ -930,8 +935,9 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		st.Village.Stage = &stageJSON{Name: name, Next: next, Missing: missing}
 	}
 	st.Paths = w.Paths()
+	st.Saplings = w.Saplings() // goal-8 M7: the page draws the saplings where they stand
 	for i, b := range w.Buildings() {
-		st.Buildings = append(st.Buildings, buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i), Name: w.Name(i), Gives: w.Gives(i), Task: b.Task})
+		st.Buildings = append(st.Buildings, buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i), Name: w.Name(i), Gives: w.Gives(i), Task: b.Task, Hens: b.Hens, Eggs: b.Eggs})
 		if !b.Done || b.Task != "" { // goal-4 M1c: the open sites with their progress and need
 			need := ""
 			if b.WoodNeed > 0 || b.StoneNeed > 0 {
@@ -951,7 +957,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		st.Bushes = append(st.Bushes, bushJSON{X: b.X, Y: b.Y, Berries: b.Berries})
 	}
 	for _, f := range w.Field() { // the 16 farm field tiles (GOAL.md L25)
-		st.Field = append(st.Field, fieldJSON{X: f.X, Y: f.Y, Planted: f.Planted, Growing: f.Planted && f.Growth >= sim.CropRipeTicks/3 && !f.Ripe(), Ripe: f.Ripe()})
+		st.Field = append(st.Field, fieldJSON{X: f.X, Y: f.Y, Planted: f.Planted, Growing: f.Planted && f.Growth >= sim.CropRipeTicks/3 && !f.Ripe(), Ripe: f.Ripe(), Roots: f.Roots})
 	}
 	shares := w.ModelShares()
 	st.Model = modelJSON{

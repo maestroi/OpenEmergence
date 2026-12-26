@@ -1154,6 +1154,7 @@ func (w *World) execute(i int, d Decision) bool {
 		w.field[fi].Planted = true
 		w.field[fi].Growth = 0
 		w.field[fi].Roots = w.rootsNow() // goal-8 M3: roots late in autumn and in winter
+		w.rootsPlanted(fi)               // goal-8 M7: the feed tells of the first winter roots
 		v.Action = "plant"
 		v.Sleeping = false
 		return true
@@ -1183,6 +1184,7 @@ func (w *World) execute(i int, d Decision) bool {
 			w.field[fi].Planted = true
 			w.field[fi].Growth = 0
 			w.field[fi].Roots = w.rootsNow() // goal-8 M3: the right crop for the season
+			w.rootsPlanted(fi)               // goal-8 M7
 		}
 		v.Action = "harvest"
 		v.Sleeping = false
@@ -1234,6 +1236,9 @@ func (w *World) execute(i int, d Decision) bool {
 			delete(w.treeWork, ti)
 			w.saplings[ti] = true
 			w.daySaplings++ // goal-8 M6: the metrics row carries the day's saplings
+			if len(w.saplings) == 1 {
+				w.say("The first sapling is planted.") // goal-8 M7: "first" is read from the world
+			}
 			w.stumpAt[ti] = w.tick + w.Rule("sapling_days")*DayTicks
 			v.workKind, v.workTile = "", -1
 		}
@@ -1473,6 +1478,15 @@ func (w *World) execute(i int, d Decision) bool {
 			b.Done = true
 			if b.Kind == "henhouse" { // goal-8 M4: a finished henhouse starts with 2 hens
 				b.Hens = 2
+				houses := 0 // goal-8 M7: the feed tells of the first henhouse
+				for _, hb := range w.buildings {
+					if hb.Kind == "henhouse" {
+						houses++
+					}
+				}
+				if houses == 1 {
+					w.say("The first henhouse is finished.")
+				}
 			}
 			// applyDecision carries this decision's feed line as "<kind>
 			// finished" (one event, one counted action — GOAL "Buildings").

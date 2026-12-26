@@ -495,7 +495,11 @@ type World struct {
 	// gathered today — the metrics row carries them (endTick resets them
 	// with the day's other counters).
 	daySaplings, dayRoots, dayEggs int
-	anySpot                        func(n int) int
+	// goal-8 M7: the hens slaughtered in a hungry time so far — the feed tells
+	// of the first one, and "first" is read from the world (the counter rides
+	// the save, so it is not told again after loading).
+	henSlain int
+	anySpot  func(n int) int
 
 	// evolve.go: the stage, the move under way, the day of the last upgrade the
 	// village began by itself and the news of this tick.

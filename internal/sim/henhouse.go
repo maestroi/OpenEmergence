@@ -44,6 +44,10 @@ func (w *World) henDay() {
 		// too little in store: nobody is fed, nothing is laid, and one hen is
 		// slaughtered for hen_meat food into the store as far as there is room
 		b.Hens--
+		w.henSlain++ // goal-8 M7: the feed tells of the first, read from the world
+		if w.henSlain == 1 {
+			w.say("The first hen is slaughtered in the hungry time.")
+		}
 		if room := w.villageFree(); room > 0 {
 			w.village.Food += min(w.Rule("hen_meat"), room)
 		}

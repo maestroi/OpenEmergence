@@ -222,6 +222,7 @@ type SaveDoc struct {
 	Rocks         map[int]int    `json:"rocks,omitempty"`         // goal-4 M1b: tile -> stone held (10 each, GOAL "Stone")
 	Stumps        map[int]int    `json:"stumps,omitempty"`        // goal-4 M1b: tile -> tick it regrows into a tree
 	Saplings      map[int]bool   `json:"saplings,omitempty"`      // goal-8 M2: the tiles that are a sapling (also in Stumps, due in sapling_days)
+	HenSlain      int            `json:"henSlain,omitempty"`      // goal-8 M7: the hens slaughtered in a hungry time so far (the feed tells of the first)
 	TreeWork      map[int]int    `json:"treeWork,omitempty"`      // goal-4 M1b: chop ticks banked per tree
 	RockWork      map[int]int    `json:"rockWork,omitempty"`      // goal-4 M1b: quarry ticks banked per rock tile
 	Wear          map[int]int    `json:"wear,omitempty"`          // layout: tile -> steps, for the squares that have any
@@ -315,6 +316,7 @@ func (w *World) Snapshot() SaveDoc {
 	doc.Rocks = copyIntMap(w.rockAt)
 	doc.Stumps = copyIntMap(w.stumpAt)
 	doc.Saplings = copyTileSet(w.saplings) // goal-8 M2: the saplings ride the save
+	doc.HenSlain = w.henSlain              // goal-8 M7: the slaughter counter rides the save
 	doc.TreeWork = copyIntMap(w.treeWork)
 	doc.RockWork = copyIntMap(w.rockWork)
 	if w.resScale > 0 {
@@ -495,6 +497,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		// on the first chop/quarry of a resumed world — LESSONS).
 		stumpAt:       copyIntMap(doc.Stumps),
 		saplings:      copyTileSet(doc.Saplings), // goal-8 M2 (a pre-M2 document reads no saplings)
+		henSlain:      doc.HenSlain,              // goal-8 M7 (a pre-M7 document reads no counter)
 		treeWork:      copyIntMap(doc.TreeWork),
 		rockWork:      copyIntMap(doc.RockWork),
 		rockAt:        copyIntMap(doc.Rocks),
