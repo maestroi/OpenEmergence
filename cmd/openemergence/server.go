@@ -448,6 +448,7 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		writeJSON(rw, map[string]any{"rain": true})
 	})
 	registerWorldSaves(mux, box, mu, savesDir, scale, rebrain)
+	registerTalk(mux, box, mu, panel) // talk.go
 	// goal-5 M5b (GOAL.md L10 "Brain"): the admin switches the whole village
 	// between stub and model while the village runs, or gives one selected
 	// villager the other brain; the switch rides the feed like every admin
@@ -778,6 +779,8 @@ type stateJSON struct {
 	Season *seasonJSON `json:"season,omitempty"`
 	// when each line of the feed happened
 	FeedTicks []int `json:"feed_ticks"`
+	// who talks with whom now (talk.go)
+	Talks []talkJSON `json:"talks,omitempty"`
 }
 
 // brainJSON is the Brain panel's state (goal-5 M5b, GOAL.md L10): mode is the
@@ -944,6 +947,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		st.Village.Stage = &stageJSON{Name: name, Next: next, Missing: missing}
 	}
 	st.Paths = w.Paths()
+	st.Talks = talksOf(w)
 	st.Saplings = w.Saplings() // goal-8 M7: the page draws the saplings where they stand
 	if g, ok := w.Graveyard(); ok {
 		st.Graveyard = &g

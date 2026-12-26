@@ -72,6 +72,8 @@ The page also has:
   to 25 news lines stay in it when newer decisions arrive. It stands still
   while you read back, and on a desktop the bar on top sets its height (also
   with the arrow keys);
+- two villagers who talk in the evening have a small sign (`…`) above them: tap it,
+  or follow one of them, and you hear what they say ("Listening to villagers");
 - houses with somebody asleep inside are dark and say how many (`Zzz 2`): a tap
   lists them. Who sleeps outside stays on the map.
 
@@ -102,6 +104,31 @@ same **what comes first** line and the villager list its short form (yardstick
 `checks/G6M2.sh`: "the phone layout shows the same focus line and short");
 tapping empty ground clears the selection. The map is drawn with PixiJS
 (`web/vendor/pixi.min.js`, MIT).
+
+## Listening to villagers
+
+In the evening people who are near each other talk. A small sign above two of them
+shows it; tapping it, or following one of them, opens their conversation: 3 to 6
+short lines, one after the other, with their names.
+
+The game has decided who talks and how it goes (whether they like each other
+better afterwards). The words come after that and change nothing: a village
+that is watched lives exactly like one that is not. They are made from what is
+so: the two and their characters, jobs, family, memories and feelings for each
+other, the season, the food in store, a recent birth or death.
+
+- With a model (`--llm`), it writes the conversation when the first page asks
+  for it, and everybody who opens it gets the same one. Decisions always go first:
+  a conversation waits for a free slot and gives it back when a villager has to
+  decide. At most 2 are written at once and 10 a minute.
+- With the stub, over that limit, or when the model fails or needs more than 15
+  seconds, built-in lines filled in with the same facts take their place.
+- What the model writes is checked for words about things the village doesn't have
+  or that nobody told it, and asked for again. That check is a list of words, so now
+  and then a villager still exaggerates.
+
+`GET /api/talk?a=ID&b=ID` gives the lines of two villagers who are talking now
+(`talks` in `/api/state` names them); for any other two it has none.
 
 ## The admin panel
 

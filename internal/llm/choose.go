@@ -18,6 +18,12 @@ import (
 // ChoiceMaxTokens is enough for {"do": …, "why": …}.
 const ChoiceMaxTokens = 80
 
+// Why the built-in brain takes a job.
+const (
+	lovesWork    = "loves the work, and there is food enough"
+	villageNeeds = "the village needs it"
+)
+
 // Food reserves in tenths of a day.
 const (
 	reserveEmpty = 3 // work on tonight
@@ -89,7 +95,7 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 		put("toolmaker", 1)
 	}
 	if job := favourite(v, want, build, good); job != "" {
-		return sim.Choice{Do: job, Why: "loves the work, and there is food enough", Source: "stub"}, nil
+		return sim.Choice{Do: job, Why: lovesWork, Source: "stub"}, nil
 	}
 	put("forager", left/2)
 	put("fisher", left)
@@ -110,7 +116,7 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 			best, most = job, score
 		}
 	}
-	return sim.Choice{Do: best, Why: "the village needs it", Source: "stub"}, nil
+	return sim.Choice{Do: best, Why: villageNeeds, Source: "stub"}, nil
 }
 
 const choiceSystem = `You are one villager in a small village. You choose what to do with your day; your body eats, sleeps and carries by itself.

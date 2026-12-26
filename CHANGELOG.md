@@ -6,6 +6,15 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+Whoever watches can listen to the villagers. Watching changes nothing in the
+village: no rule, and the same saves and state hashes.
+
+- **Conversations**: two who talk in the evening have a small sign above them.
+  Tapping it, or following one of them, opens 3 to 6 short lines about what is so
+  in their lives: work, family, food, season, a birth, a death.
+- **Who writes them**: the model, when a page asks, once for all watchers, after
+  every decision and at most 10 a minute; otherwise built-in lines.
+
 The village keeps its dead in one yard, new fields in one block, and walks
 around planted squares. The rule `tidy` (1 in a new world, 0 switches it off)
 carries it; worlds saved before it load with `tidy` 0 and go on with the same
