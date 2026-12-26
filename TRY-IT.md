@@ -26,9 +26,9 @@ line is step 6).
    `0.10.0` (fresh-clone proof).
 
 2. The rules file every command shares (GOAL "How a person uses it"):
-   `./openemergence rules > rules.json` writes the 55 game numbers with
+   `./openemergence rules > rules.json` writes the 66 game numbers with
    name/unit/default/min/max (re-counted 2026-12-26: `openemergence rules`
-   prints 55). An out-of-range
+   prints 66). An out-of-range
    value is refused naming the rule and its bound, exit 2: set `carry_cap`
    to 999 in the file and run `./openemergence run --seed 1 --ticks 5
    --rules rules.json` → `rule carry_cap: value 999 outside 1..50` (the

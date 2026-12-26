@@ -269,6 +269,9 @@ func (w *World) applyChoice(i int, c Choice) []Event {
 // then the job or the evening. It reports what was done and, for the few
 // things worth a line in the feed, a note.
 func (w *World) shiftStep(i int) (act, note string) {
+	if w.fightStep(i) { // goal-9 M4: the fire comes before every other tick
+		return "carry_water", ""
+	}
 	v, s := &w.villagers[i], &w.villagers[i].shift
 	tod, night, relief := w.tick%DayTicks, w.IsNight(), w.Rule("eat_relief")
 	atStore := w.nextToStorehouse(v.Y*w.size + v.X)

@@ -79,3 +79,4 @@
 - [[Fire burns down]] — goal-9 M1, fire.go, disasters/fire/fire_burn/fire_buckets rules, ruin, FireRecord, hashFire, TestFireBurnsDown, TestFireOffIsTheOldGame, hamlet indices, save window shape
 - [[Fire on the page]] — goal-9 M2, burning/ruin in buildingJSON (FireSmokeTicks 6), fireL container after night, smoke/flames sprites over the roof swapped every 180 ms, ruin drawn with name + tap, On fire. tap, NEWS fire lines, fire.png/atlas frames, admin-fire button, checks/G9page.sh fire
 - [[Fire keeps out]] — goal-9 M3, usable() in place of Done, blocked() door of burning and ruin, startFire wake and path clearing, TestFireKeepsOut, Job normalisation on load, brain not saved
+- [[Fire fought with water]] — goal-9 M4, fire_near rule, callHelpers/fightStep, fights/bucket/poured on Villager (save + hashFire), Wet 0 stops the burn whole, endFire water line, carry_water action + focus + page, TestFireFought, windowed replay for prepared worlds

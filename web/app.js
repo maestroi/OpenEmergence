@@ -370,6 +370,7 @@ function gameTime(tick, day) {
 }
 
 function describe(action, target, s, v) {
+  if (action === 'carry_water') return 'carrying water'; // goal-9 M4: the fire fight
   if (action !== 'move_to') return action + (target ? ' '+target : '');
   if (!target) return 'walking';
   const point = /^(?:bush )?(\d+),\s*(\d+)$/.exec(target);

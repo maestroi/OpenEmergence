@@ -181,7 +181,7 @@ func (w *World) fireTick() {
 		return
 	}
 	if w.Rule("fire") == 0 || !w.evolveOn() || w.Rule("disasters") == 0 && f.Level > 0 {
-		w.endFire()
+		w.endFire(false)
 		return
 	}
 	for i := range w.buildings {
@@ -203,12 +203,16 @@ func (w *World) fireTick() {
 			return // something still burns
 		}
 	}
-	w.endFire()
+	// Out by water when water was poured and nothing burned down: a building
+	// stops burning whole at Wet 0 and only a ruin adds to Lost.
+	w.endFire(f.Fought > 0 && len(f.Lost) == 0)
 }
 
 // endFire ends the fire: its record goes into the village's history, every
-// trace of it leaves the buildings, and the feed says it is out.
-func (w *World) endFire() {
+// trace of it leaves the buildings, the helpers are freed (M10 reads `poured`
+// just before this reset) and the feed says it is out — and, when water put
+// it out, how many people carried it.
+func (w *World) endFire(byWater bool) {
 	f := w.fire
 	if f == nil {
 		return
@@ -218,11 +222,26 @@ func (w *World) endFire() {
 		Cause: f.Cause, Lost: slices.Clone(f.Lost), Goods: f.Goods,
 		Died: slices.Clone(f.Died), Fought: f.Fought,
 	})
+	carried := 0
+	if byWater {
+		for i := range w.villagers {
+			if w.villagers[i].poured > 0 {
+				carried++
+			}
+		}
+	}
+	for i := range w.villagers {
+		w.villagers[i].fights, w.villagers[i].bucket, w.villagers[i].poured = false, false, 0
+	}
 	for i := range w.buildings {
 		w.buildings[i].Burn, w.buildings[i].Wet = 0, 0
 	}
 	w.fire = nil
-	w.say("Fire: the fire at (%d, %d) is out.", f.X, f.Y)
+	if byWater && carried > 0 {
+		w.say("Fire: the fire at (%d, %d) is out, %d people carried water.", f.X, f.Y, carried)
+	} else {
+		w.say("Fire: the fire at (%d, %d) is out.", f.X, f.Y)
+	}
 }
 
 // AdminFire starts a fire on building i — the admin's button (GOAL "How a
@@ -309,5 +328,10 @@ func (w *World) hashFire(h *quickHash) {
 		putInt(h, int64(w.buildings[i].Burn))
 		putInt(h, int64(w.buildings[i].Wet))
 		putInt(h, int64(w.buildings[i].Ruined))
+	}
+	for i := range w.villagers { // goal-9 M4: the fight rides the hash with the fire
+		putByte(h, b2(w.villagers[i].fights))
+		putByte(h, b2(w.villagers[i].bucket))
+		putInt(h, int64(w.villagers[i].poured))
 	}
 }

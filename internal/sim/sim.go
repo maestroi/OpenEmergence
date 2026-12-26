@@ -317,6 +317,10 @@ type Villager struct {
 	shift        ShiftState       // shift.go: the chosen job and family, used while the rule `shifts` is 1
 	Tool         int              // goal-7 M4 (GOAL "Tools"): uses left on the carried tool, 0 for none — saved, and one use per finished tree, stone or harvest and per 4 work of building
 
+	fights bool // goal-9 M4 (firefight.go): this villager is fighting the fire while it stands
+	bucket bool // goal-9 M4: carrying a bucket of water drawn at the shore
+	poured int  // goal-9 M4: buckets poured on the fire — M10 reads it before the reset
+
 	stride int // layout.go: the part of a step that is left over on a path
 
 	since int       // years.go: the tick it became single, of a dead one the tick it died

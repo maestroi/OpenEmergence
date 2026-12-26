@@ -131,6 +131,7 @@ var defaultRuleTable = []Rule{
 	{Name: "fire", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "fire_burn", Unit: "ticks until a building burns down", Default: 72, Min: 10, Max: 1000},
 	{Name: "fire_buckets", Unit: "buckets of water a fire needs", Default: 12, Min: 1, Max: 200},
+	{Name: "fire_near", Unit: "squares a helper answers from a burning building", Default: 20, Min: 1, Max: 64},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

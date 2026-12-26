@@ -6,6 +6,7 @@ package sim
 // by themselves, M4's water puts them out — this test is what M1 owes.
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -431,5 +432,219 @@ func TestFireKeepsOut(t *testing.T) {
 	a, b := run(t, false), run(t, true)
 	if a.StateHash() != b.StateHash() {
 		t.Errorf("the world saved and loaded halfway went another way: %x vs %x", a.StateHash(), b.StateHash())
+	}
+}
+
+// fightWater lays a strip of water 8 steps west of the hamlet's first house
+// at (20, 24): the shore the helpers draw from (goal-9 M4).
+func fightWater(w *World) {
+	for x := 10; x <= 12; x++ {
+		for y := 22; y <= 26; y++ {
+			w.tiles[y*MapSize+x] = Water
+		}
+	}
+}
+
+// carriedWater reads the number of water carriers out of the feed line
+// `Fire: the fire at (x, y) is out, N people carried water.`.
+func carriedWater(reason string) (int, bool) {
+	const head, tail = "Fire: the fire at (20, 24) is out, ", " people carried water."
+	if !strings.HasPrefix(reason, head) || !strings.HasSuffix(reason, tail) {
+		return 0, false
+	}
+	n, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(reason, head), tail))
+	return n, err == nil
+}
+
+// TestFireFought — goal-9 M4 (GOAL "Who helps"): adults within `fire_near`
+// squares of a burning building, not starving, carry water from the nearest
+// shore and pour until the fire is out by water — by day and by night. With
+// nobody near, everybody starving, only children or no water on the map it
+// burns down; saved and loaded with a bucket in hand it goes on the same;
+// disasters 0 mid-fire frees everybody; a world saved in the fight replays.
+func TestFireFought(t *testing.T) {
+	// saved: the fire is out by water, the house whole, the line tells.
+	saved := func(t *testing.T, night bool) *World {
+		t.Helper()
+		w := fireWorld(t, 10, 0)
+		w.Rules().Set("fire_buckets", 3)
+		w.Rules().Set("fire_burn", 300)
+		fightWater(w)
+		if night {
+			w.tick = 135 // 22:00: the helpers are woken to fight
+		}
+		if err := w.AdminFire(1); err != nil {
+			t.Fatal(err)
+		}
+		sawBucket, sawPour := false, false
+		for n := 0; w.fire != nil; n++ {
+			w.Tick()
+			for i := range w.villagers {
+				if w.villagers[i].bucket {
+					sawBucket = true
+				}
+				if w.villagers[i].poured > 0 {
+					sawPour = true
+				}
+			}
+			if n > 200 {
+				t.Fatal("the fire never went out by water")
+			}
+		}
+		if !sawBucket || !sawPour {
+			t.Errorf("the helpers never carried a bucket (bucket %v, poured %v)", sawBucket, sawPour)
+		}
+		b := w.buildings[1]
+		if !b.Done || b.Burn != 0 || b.Wet != 0 {
+			t.Errorf("the house was not left whole: %+v", b)
+		}
+		if len(w.fires) != 1 || w.fires[0].Fought != 3 || len(w.fires[0].Lost) != 0 {
+			t.Errorf("the record is %+v", w.fires[0])
+		}
+		for i := range w.villagers {
+			if w.villagers[i].fights || w.villagers[i].bucket || w.villagers[i].poured != 0 {
+				t.Errorf("%s still fights a fire that is out", w.villagers[i].Name)
+			}
+		}
+		carried := 0
+		for _, e := range w.feed {
+			if n, ok := carriedWater(e.Reason); ok && n > carried {
+				carried = n
+			}
+		}
+		if carried < 1 {
+			t.Errorf("the feed does not tell of the water: %d", carried)
+		}
+		return w
+	}
+	day, night := saved(t, false), saved(t, true)
+	if day.fire != nil || night.fire != nil {
+		t.Error("the fire went on")
+	}
+
+	// burnsDown: the fire is not fought and burns the house down.
+	burnsDown := func(t *testing.T, what string, water bool, prepare func(w *World)) {
+		t.Helper()
+		w := fireWorld(t, 10, 0)
+		if water {
+			fightWater(w)
+		}
+		if prepare != nil {
+			prepare(w)
+		}
+		if err := w.AdminFire(1); err != nil {
+			t.Fatal(err)
+		}
+		for n := 0; w.fire != nil; n++ {
+			w.Tick()
+			for i := range w.villagers {
+				if w.villagers[i].fights {
+					t.Fatalf("%s: %s still fights", what, w.villagers[i].Name)
+				}
+			}
+			if n > 2*w.Rule("fire_burn") {
+				t.Fatalf("%s: the fire never ended", what)
+			}
+		}
+		if b := w.buildings[1]; b.Done || b.Task != "ruin" {
+			t.Errorf("%s: the house is %+v, want a ruin", what, b)
+		}
+		if len(w.fires) != 1 || len(w.fires[0].Lost) != 1 || w.fires[0].Fought != 0 {
+			t.Errorf("%s: the record is %+v", what, w.fires[0])
+		}
+		if !said(w, "Fire: the house at (20, 24) has burned down.") || !said(w, "Fire: the fire at (20, 24) is out.") {
+			t.Errorf("%s: the feed does not tell of the loss", what)
+		}
+	}
+	burnsDown(t, "nobody near", true, func(w *World) { w.Rules().Set("fire_near", 2) })
+	burnsDown(t, "all starving", true, func(w *World) {
+		w.village.Food, w.village.Fish = 0, 0 // no bite to recover from
+		w.bushes, w.bushAt = nil, map[int]int{}
+		for i := range w.villagers {
+			w.villagers[i].Hunger = 90
+		}
+	})
+	burnsDown(t, "only children", true, func(w *World) {
+		for i := range w.villagers {
+			w.villagers[i].IsChild = true
+		}
+	})
+	burnsDown(t, "no water on the map", false, nil)
+
+	// Saved and loaded with a bucket in hand: the same hash, and the same way on.
+	w := fireWorld(t, 10, 0)
+	w.Rules().Set("fire_buckets", 3)
+	w.Rules().Set("fire_burn", 300)
+	fightWater(w)
+	if err := w.AdminFire(1); err != nil {
+		t.Fatal(err)
+	}
+	ticks(w, 25) // on the way to the water, or drawing
+	loaded, err := LoadSave(w.Snapshot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded.SetBrain(always("builder"))
+	if w.StateHash() != loaded.StateHash() {
+		t.Fatalf("the loaded world is not the saved one: %x vs %x", loaded.StateHash(), w.StateHash())
+	}
+	for j := 0; j < 30; j++ {
+		w.Tick()
+		loaded.Tick()
+		if w.StateHash() != loaded.StateHash() {
+			t.Fatalf("tick %d: the world saved mid-fight went another way", w.CurrentTick())
+		}
+	}
+
+	// disasters 0 mid-fight: the fire goes out and everybody works again.
+	w = fireWorld(t, 10, 0)
+	w.Rules().Set("fire_buckets", 3)
+	fightWater(w)
+	if err := w.AdminFire(1); err != nil {
+		t.Fatal(err)
+	}
+	for w.tick%DayTicks != 30 {
+		w.Tick()
+	}
+	sawBucket := false
+	for i := range w.villagers {
+		if w.villagers[i].bucket {
+			sawBucket = true
+		}
+	}
+	if !sawBucket {
+		t.Fatal("no helper had a bucket by tick 30, so the leg proves nothing")
+	}
+	w.Rules().Set("disasters", 0)
+	w.Tick()
+	if w.fire != nil {
+		t.Fatal("the fire went on with disasters 0")
+	}
+	for i := range w.villagers {
+		if w.villagers[i].fights || w.villagers[i].bucket {
+			t.Errorf("%s was not freed by disasters 0", w.villagers[i].Name)
+		}
+	}
+	ticks(w, 10)
+	for i := range w.villagers {
+		if w.villagers[i].Action == "carry_water" {
+			t.Errorf("%s still carries water after the fire is out", w.villagers[i].Name)
+		}
+	}
+
+	// A world saved in the fight replays (the autosave's windowed shape: the
+	// prepared hamlet is not rebuilt from its seed).
+	w = fireWorld(t, 10, 0)
+	w.Rules().Set("fire_buckets", 3)
+	w.Rules().Set("fire_burn", 300)
+	fightWater(w)
+	if err := w.AdminFire(1); err != nil {
+		t.Fatal(err)
+	}
+	ticks(w, 25)
+	w.TrimLogs(w.CurrentTick()) // the window opens here, mid-fight
+	ticks(w, 5)
+	if r := ReplaySave(w.Snapshot()); !r.OK {
+		t.Errorf("a world saved mid-fight does not replay: tick %d %v", r.DifferTick, r.Err)
 	}
 }

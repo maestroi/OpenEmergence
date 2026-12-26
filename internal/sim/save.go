@@ -154,7 +154,14 @@ type SaveVillager struct {
 	WorkTile int    `json:"workTile,omitempty"`
 	// goal-7 M4 (GOAL "Tools"): the uses left on the carried tool, 0 for none
 	// — omitempty, so a town-0 world's document is the one from before this goal.
-	Tool     int      `json:"tool,omitempty"`
+	Tool int `json:"tool,omitempty"`
+	// goal-9 M4 (firefight.go): the fight of the fire — fights while the
+	// villager helps, bucket while it carries drawn water, poured the buckets
+	// it has poured (M10 reads poured before the reset) — omitempty, so a
+	// world without a fire keeps its document as it was.
+	Fights   bool     `json:"fights,omitempty"`
+	Bucket   bool     `json:"bucket,omitempty"`
+	Poured   int      `json:"poured,omitempty"`
 	Stride   int      `json:"stride,omitempty"` // layout: the part of a step that is left over
 	Action   string   `json:"action"`
 	Dead     bool     `json:"dead"`
@@ -351,6 +358,7 @@ func (w *World) Snapshot() SaveDoc {
 			FishWork: v.fishWork,
 			WorkKind: v.workKind, WorkTile: v.workTile,
 			Tool:   v.Tool,
+			Fights: v.fights, Bucket: v.bucket, Poured: v.poured,
 			Stride: v.stride,
 			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
@@ -578,6 +586,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			fishWork: sv.FishWork,
 			workKind: sv.WorkKind, workTile: sv.WorkTile,
 			Tool:   sv.Tool,
+			fights: sv.Fights, bucket: sv.Bucket, poured: sv.Poured,
 			stride: sv.Stride,
 			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,
