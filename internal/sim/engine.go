@@ -31,6 +31,7 @@ func (w *World) Tick() []Event {
 	if w.layoutOn() {
 		w.clearTheWay()
 	}
+	w.fireTick() // goal-9 M1: the fire burns and goes out, also with shifts off
 	// Goal-4 M1b (GOAL "Wood"): a stump grows back into a tree after 2 game
 	// days (the tile was a tree all along — the stump only blocks chopping).
 	// Goal-8 M1: with nature on, a due stump becomes a tree only where a

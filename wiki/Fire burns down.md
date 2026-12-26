@@ -1,0 +1,20 @@
+# Fire burns down
+
+goal-9 M1 (2026-12-26), the first increment of "fire and the well". What it established:
+
+## The rules and the gate
+- **verified** (GOAL.md "The rules", DIRECTION "Off until M14", PLAN M1): rules `disasters` 0-3 default 0 (2 only from M14), `fire` 0-1 default 1, `fire_burn` 72 (10-1000), `fire_buckets` 12 (1-200), added at the end of `defaultRuleTable`; `disasters` 0 also in `preChangeRuleDefaults` (save.go) and `laterRules` (layout.go), so pre-rule documents load with 0. `disastersOn()` = `disasters` > 0 && `fire` > 0 && `evolveOn()` (evolve.go: `evolve` && `layout` && `shifts`).
+- **our build:** the registry lists 59 game numbers now (was 55). The goal-5 registry test (`cmd/openemergence/g5_m2a_rules_test.go`) demanded defaults strictly inside their range or 0/1 switch ends; `disasters` 0 in 0..3 is a new legitimate shape (off at the end), so the test now accepts any default inside [Min,Max] inclusive — it still fails on an out-of-range default.
+
+## State, save and hash
+- **verified** (GOAL "Conventions", DIRECTION "New state enters the hash only once a fire has ever started"): `World.fire *Fire` + `World.fires []FireRecord` (PLAN's State paragraph); `Building.Burn/Wet/Ruined`; all saved `omitempty` (`fire`, `fires`, `buildings[].burn/wet/ruined`) with slices and the pointer copied in `Snapshot`/`LoadSave`; `hashFire` runs at the end of `StateHash` only when `w.fire != nil || len(w.fires) > 0`. PLAN lists `Fire.Lost` as int while `FireRecord.Lost` is []string — one field cannot feed the record, so `Fire.Lost` is the []string of ruined kinds (len is the count M6 needs); said here, not in PLAN.
+- **our build:** `TestFireOffIsTheOldGame` (seeds 1-3, 60 days, `peopled`) stayed green through the whole increment — the pinned hashes `4d0f00b421e6d2c7` / `3948a4b39374a97a` / `e833aae57290c444` are the untouched tree's, recorded before any fire code.
+
+## Semantics the item pins
+- **verified** (DIRECTION rulings): a burning building stays `Done` and is only not `usable()`; a ruin is `Done` false with `Task` "ruin", named "ruin" in `name()`, `Reason(i)` says `A <kind> stood here, it burned down on day N.`; `busyReason` says `it is a ruin` / `it is on fire`; ruins are out of `openSites`, `siteAdjacentTo`, the store count in `lacks`/`wished`, `open_sites` in `daySnapshot` and the sites in `stateOf` (cmd). "Half of the homes" is counted from the fire's start (M7 re-checks against `w.fire.Homes`); M1's `fireReason` counts the finished houses standing.
+- **our build:** `fireTick()` runs in `Tick` right after `clearTheWay`, also with shifts off; the fire goes out at once, buildings whole, when `fire` is 0, `evolveOn()` is false, or `disasters` is 0 while the fire's `Level` > 0 (a level-0 button fire burns on). `AdminFire(i)` with i < 0 picks by `dice` (fnv-1a over seed/what/k + splitmix64 finaliser, PLAN "Chance") among the buildings with `fireReason` "" and records the god action "fire" with the picked index (`applyGodAction` replays it). POST `/api/admin/fire` (`cmd/openemergence/fire.go`) takes `{x,y}` (empty = any building), 400s with the reason; the login gate wraps the whole handler (main.go:442), so it needs the login like the rain — live check on a fresh seed-1 world: `{}` → "there is no building that can catch fire" (its only storehouse is the last usable one), `{"x":0,"y":0}` → "no such building".
+
+## Test traps found (our build)
+- `hamlet`'s indices: meadow's storehouse is index 0, the houses are 1..n/5, and hamlet appends a second storehouse last — the first test run struck the storehouse at (30,30) instead of the house at (20,24). With 2 storehouses neither is "the last usable storehouse"; that refusal needs a meadow world.
+- The save window shape: `TrimLogs(tick)` at a *past* tick double-windows (it slices `w.hashes` and sets the base) and the document then carries no hashes — "windowed save carries no hashes". The autosave shape (m6_window_tamper_test.go) trims at the current tick and plays on before `Snapshot`.
+- A lockstep save/compare loop whose inner loop also advances the "never saved" world drifts the save marks — use one world pair per moment.

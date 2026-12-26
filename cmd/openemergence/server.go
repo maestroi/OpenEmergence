@@ -447,6 +447,7 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		w.LogAdmin("rain for one game day", "started from the panel")
 		writeJSON(rw, map[string]any{"rain": true})
 	})
+	registerFire(mux, box, mu) // goal-9 M1: the fire button's handler
 	registerWorldSaves(mux, box, mu, savesDir, scale, rebrain)
 	// goal-5 M5b (GOAL.md L10 "Brain"): the admin switches the whole village
 	// between stub and model while the village runs, or gives one selected
@@ -945,7 +946,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	st.Saplings = w.Saplings() // goal-8 M7: the page draws the saplings where they stand
 	for i, b := range w.Buildings() {
 		st.Buildings = append(st.Buildings, buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i), Name: w.Name(i), Gives: w.Gives(i), Task: b.Task, Hens: b.Hens, Eggs: b.Eggs})
-		if !b.Done || b.Task != "" { // goal-4 M1c: the open sites with their progress and need
+		if (!b.Done || b.Task != "") && b.Task != "ruin" { // goal-4 M1c: the open sites with their progress and need; goal-9 M1: a ruin is no site
 			need := ""
 			if b.WoodNeed > 0 || b.StoneNeed > 0 {
 				need = fmt.Sprintf("wood %d, stone %d", b.WoodNeed, b.StoneNeed)

@@ -122,6 +122,15 @@ var defaultRuleTable = []Rule{
 	{Name: "level_work", Unit: "ticks of work for level 1, 4 times that for level 2, 9 for level 3", Default: 150, Min: 10, Max: 2000},
 	{Name: "teach_work", Unit: "ticks of work a child learns a day per level of its teacher", Default: 8, Min: 0, Max: 100},
 	{Name: "quiet_places", Unit: "places kept empty per point of charisma below 6", Default: 7, Min: 0, Max: 20},
+	// Disasters (fire.go): `disasters` counts all disasters together — 0 off,
+	// 1 calm, 2 normal, 3 harsh — and `fire` switches this one kind. The rules
+	// after it only count while disastersOn(). M14 gives a new world `disasters`
+	// 2; until then it is 0, and a save from before the rule loads with 0
+	// (laterRules, preChangeRuleDefaults).
+	{Name: "disasters", Unit: "0 off, 1 calm, 2 normal, 3 harsh", Default: 0, Min: 0, Max: 3},
+	{Name: "fire", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "fire_burn", Unit: "ticks until a building burns down", Default: 72, Min: 10, Max: 1000},
+	{Name: "fire_buckets", Unit: "buckets of water a fire needs", Default: 12, Min: 1, Max: 200},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

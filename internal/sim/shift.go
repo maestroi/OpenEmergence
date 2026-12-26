@@ -845,7 +845,7 @@ func (w *World) lacks() string {
 	supply, crops := w.harvests(len(w.field)), w.yearRound(need)
 	stores := 0
 	for _, b := range w.buildings {
-		if b.Kind == "storehouse" && b.Task != "demolish" {
+		if b.Kind == "storehouse" && b.Task != "demolish" && b.Task != "ruin" { // goal-9 M1: a ruin stores nothing
 			stores++
 		}
 	}

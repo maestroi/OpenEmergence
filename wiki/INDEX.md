@@ -76,3 +76,4 @@
 - [[Nature saves]] — goal-8 M5, nature Default 1 in new worlds, laterRules/preChangeRuleDefaults nature 0 for old documents, TestNatureSaves, G7town/G7page nature-0 legs, G7town town-0 rules file was a no-op
 - [[Nature metrics]] — goal-8 M6, metrics trees/saplings/roots/henhouses/hens/eggs per day, run day line (stage, pits, workshops, henhouses, hens, trees, tools), checks/G8nature.sh outcomes 1/2/3/5, CI `G8nature.sh 1 512`
 - [[Nature on the page]] — goal-8 M7, saplings/roots/henhouse on the map, the tap text, the four feed first-lines, checks/G8page.sh
+- [[Fire burns down]] — goal-9 M1, fire.go, disasters/fire/fire_burn/fire_buckets rules, ruin, FireRecord, hashFire, TestFireBurnsDown, TestFireOffIsTheOldGame, hamlet indices, save window shape

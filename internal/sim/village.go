@@ -47,6 +47,9 @@ type Building struct {
 	Work                int // work ticks banked on a site (GOAL: build adds 1 a tick)
 	Dug                 int // town.go: quarry ticks banked at a finished pit; every pit_work gives 1 stone
 	Hens, Eggs          int // henhouse.go: the hens that live there and the eggs lying ready (goal-8 M4)
+	Burn                int // fire.go: ticks alight — 0 not burning, up to 6 smoke, then flames; fire_burn ruins it
+	Wet                 int // fire.go: buckets of water the fire still needs (fire_buckets at the start)
+	Ruined              int // fire.go: the tick it burned down, 0 for never
 
 	Why string // layout.go: why it stands there, in one short line
 
@@ -293,7 +296,9 @@ func (w *World) openSites() []int {
 	var out []int
 	var tasks []int
 	for i, b := range w.buildings {
-		if b.Task != "" {
+		if b.Task == "ruin" { // goal-9 M1: a ruin is no site; M7 offers it to be cleared
+			continue
+		} else if b.Task != "" {
 			tasks = append(tasks, i)
 		} else if !b.Done {
 			out = append(out, i)
@@ -312,6 +317,9 @@ func (w *World) siteAdjacentTo(i int) int {
 	x, y := i%w.size, i/w.size
 	for bi, b := range w.buildings {
 		if b.Done && b.Task == "" {
+			continue
+		}
+		if b.Task == "ruin" { // goal-9 M1: nobody builds beside a ruin
 			continue
 		}
 		fw, fh, _ := BuildingSpan(b.Kind)
