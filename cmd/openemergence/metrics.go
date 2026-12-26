@@ -67,6 +67,10 @@ type dayJSON struct {
 	Fires   []fireJSON `json:"fires,omitempty"`
 	Wells   int        `json:"wells,omitempty"`
 	Knowers int        `json:"knowers,omitempty"`
+	// goal-9 M16 (PLAN M16): the ruins standing at the day's end and the age
+	// in days of the oldest one, omitempty like the wells and knowers.
+	Ruins      int `json:"ruins,omitempty"`
+	OldestRuin int `json:"oldest_ruin,omitempty"`
 	// With the rule years: the season of that day, the days of food in store,
 	// and how many are children, too old for children, and couples.
 	*yearsRow
@@ -169,6 +173,7 @@ func writeMetrics(path string, mapSize int, stats []sim.DayStat, days int, terra
 			})
 		}
 		dj.Wells, dj.Knowers = s.Wells, s.Knowers
+		dj.Ruins, dj.OldestRuin = s.Ruins, s.OldestRuin // goal-9 M16
 		dj.Deaths = []struct {
 			Name  string `json:"name"`
 			Cause string `json:"cause"`

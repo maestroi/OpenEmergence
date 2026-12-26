@@ -424,6 +424,11 @@ type DayStat struct {
 	Fires   []FireRecord
 	Wells   int
 	Knowers int
+	// goal-9 M16 (PLAN M16): the ruins standing at the day's end and the age
+	// in days of the oldest one, so a yardstick can require that no village
+	// ends with a ruin left over too long. Report-only, like the three above.
+	Ruins      int
+	OldestRuin int
 	// years: the season, the food in store in tenths of a day, and how many
 	// were children, too old for children, and couples
 	Season                           Season
@@ -1036,7 +1041,18 @@ func (w *World) daySnapshot(day int) DayStat {
 			knowers++
 		}
 	}
-	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs, Fires: fires, Wells: wells, Knowers: knowers}
+	// goal-9 M16: the ruins standing (Task "ruin", not yet cleared) and the
+	// age in days of the oldest one.
+	ruins, oldest := 0, 0
+	for _, b := range w.buildings {
+		if b.Task == "ruin" && !b.Done {
+			ruins++
+			if age := (w.tick - b.Ruined) / DayTicks; age > oldest {
+				oldest = age
+			}
+		}
+	}
+	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs, Fires: fires, Wells: wells, Knowers: knowers, Ruins: ruins, OldestRuin: oldest}
 	w.yearsRow(&row)
 	return row
 }
