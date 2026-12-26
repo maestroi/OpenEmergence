@@ -415,7 +415,7 @@ func (w *World) demolishReason(i int) string {
 	case "storehouse":
 		var doors []int
 		for j, o := range w.buildings {
-			if j != i && o.Kind == "storehouse" && o.Done {
+			if j != i && o.Kind == "storehouse" && usable(o) {
 				doors = append(doors, w.doorTile(o))
 			}
 		}

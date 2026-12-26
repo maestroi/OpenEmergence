@@ -119,7 +119,10 @@ func (w *World) usableStores() int {
 }
 
 // startFire puts building i alight: the fire is on, the building smokes from
-// its first tick, and an upgrade under way is dropped (dropUpgrades).
+// its first tick, and an upgrade under way is dropped (dropUpgrades). It wakes
+// everybody asleep whose home it is, and clears the walk of everybody whose
+// path ends inside the building or on its door (goal-9 M3: nobody enters
+// flames — clearTheWay moves out who stands there).
 func (w *World) startFire(i int, cause string) {
 	b := &w.buildings[i]
 	w.fire = &Fire{
@@ -127,6 +130,25 @@ func (w *World) startFire(i int, cause string) {
 		Kind: b.Kind, X: b.X, Y: b.Y, Cause: cause,
 	}
 	b.Burn, b.Wet = 1, w.Rule("fire_buckets")
+	fw, fh, _ := BuildingSpan(b.Kind)
+	for j := range w.villagers {
+		v := &w.villagers[j]
+		if v.Dead {
+			continue
+		}
+		if v.Sleeping && v.Home == i {
+			v.Sleeping = false
+		}
+		if len(v.path) == 0 {
+			continue
+		}
+		p := v.path[len(v.path)-1]
+		inside := p[0] >= b.X && p[0] < b.X+fw && p[1] >= b.Y && p[1] < b.Y+fh
+		door := w.layoutOn() && p[1] == b.Y+fh && p[0] >= b.X && p[0] < b.X+fw
+		if inside || door {
+			v.path, v.shift.Goal, v.workKind = nil, "", ""
+		}
+	}
 	w.dropUpgrades()
 	w.say("Fire: smoke over the %s at (%d, %d), %s set it alight.", b.name(), b.X, b.Y, cause)
 }

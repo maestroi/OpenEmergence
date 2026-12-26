@@ -33,7 +33,8 @@ func (w *World) doorTile(b Building) int {
 }
 
 // blocked marks the squares nobody can walk on because of a building: all but
-// the farm plots, from the moment the site opens.
+// the farm plots, from the moment the site opens, and the door squares of a
+// burning building and of a ruin (goal-9 M3: no path leads through the flames).
 func (w *World) blocked() []bool {
 	out := make([]bool, len(w.tiles))
 	if !w.layoutOn() {
@@ -47,6 +48,11 @@ func (w *World) blocked() []bool {
 		for y := b.Y; y < b.Y+fh; y++ {
 			for x := b.X; x < b.X+fw; x++ {
 				out[y*w.size+x] = true
+			}
+		}
+		if b.Burn > 0 || b.Task == "ruin" {
+			for x := 0; x < fw; x++ {
+				out[w.doorTile(b)+x] = true
 			}
 		}
 	}
@@ -450,7 +456,7 @@ func (w *World) visit(i int, b Building, near int) bool {
 func (w *World) eveningStore(i int) Building {
 	v, best := &w.villagers[i], w.buildings[0]
 	for _, b := range w.buildings {
-		if w.layoutOn() && b.Kind == "storehouse" && b.Done && (best.Kind != "storehouse" || !best.Done || abs(v.X-b.X)+abs(v.Y-b.Y) < abs(v.X-best.X)+abs(v.Y-best.Y)) {
+		if w.layoutOn() && b.Kind == "storehouse" && usable(b) && (best.Kind != "storehouse" || !usable(best) || abs(v.X-b.X)+abs(v.Y-b.Y) < abs(v.X-best.X)+abs(v.Y-best.Y)) {
 			best = b
 		}
 	}

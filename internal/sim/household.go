@@ -74,7 +74,7 @@ func (w *World) couplesFit(h int) int { return max(1, w.buildings[h].made().coup
 func (w *World) house(places int, fits func(home int) bool) int {
 	best, fewest := -1, 0
 	for h, b := range w.buildings {
-		if b.Kind != "house" || !b.Done {
+		if b.Kind != "house" || !usable(b) {
 			continue
 		}
 		if n := w.livesIn(h); (best < 0 || n < fewest) && w.room(h)-n >= places && (fits == nil || fits(h)) {

@@ -1973,7 +1973,7 @@ func (w *World) nextToWater(i int) bool {
 func (w *World) nearFishingHut(i int) bool {
 	x, y := i%w.size, i/w.size
 	for _, b := range w.buildings {
-		if b.Kind != "fishing_hut" || !b.Done {
+		if b.Kind != "fishing_hut" || !usable(b) {
 			continue
 		}
 		dx, dy := x-b.X, y-b.Y
@@ -1996,7 +1996,7 @@ func (w *World) nearFishingHut(i int) bool {
 func (w *World) nextToStorehouse(i int) bool {
 	x, y, layout := i%w.size, i/w.size, w.layoutOn()
 	for _, b := range w.buildings {
-		if b.Kind != "storehouse" || !b.Done {
+		if b.Kind != "storehouse" || !usable(b) {
 			continue
 		}
 		if layout {

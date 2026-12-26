@@ -404,10 +404,12 @@ func (w *World) walkTo(i, x, y int, goal string) bool {
 	return true
 }
 
-// goHome walks villager i home when it has one more than near tiles away.
+// goHome walks villager i home when it has one more than near tiles away. A
+// home that burns is no home from this tick: the villager stays where it is
+// and sleeps outside (goal-9 M3).
 func (w *World) goHome(i, near int) bool {
 	v := &w.villagers[i]
-	if v.Home < 0 {
+	if v.Home < 0 || !usable(w.buildings[v.Home]) {
 		return false
 	}
 	return w.visit(i, w.buildings[v.Home], near)
@@ -463,7 +465,7 @@ func (w *World) company(i int) string {
 		if w.goHome(i, 3) {
 			return ""
 		}
-	} else if b := w.eveningStore(i); b.Kind == "storehouse" && b.Done && w.visit(i, b, 3) {
+	} else if b := w.eveningStore(i); b.Kind == "storehouse" && usable(b) && w.visit(i, b, 3) {
 		return ""
 	}
 	if w.tick-s.LastTalk < companyEvery {

@@ -92,7 +92,7 @@ func (w *World) pitDoor(x, y int) int {
 // is none (GOAL "Workshop").
 func (w *World) workshop() (bi int, ok bool) {
 	for i, b := range w.buildings {
-		if b.Kind == "workshop" && b.Done {
+		if b.Kind == "workshop" && usable(b) {
 			return i, true
 		}
 	}
@@ -104,7 +104,7 @@ func (w *World) workshop() (bi int, ok bool) {
 // the workshop).
 func (w *World) workshopDoor(x, y int) int {
 	for i, b := range w.buildings {
-		if b.Kind == "workshop" && b.Done && b.atDoor(x, y) {
+		if b.Kind == "workshop" && usable(b) && b.atDoor(x, y) {
 			return i
 		}
 	}

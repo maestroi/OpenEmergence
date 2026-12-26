@@ -271,3 +271,165 @@ func TestFireBurnsDown(t *testing.T) {
 		t.Errorf("the record is %+v", w.fires)
 	}
 }
+
+// TestFireKeepsOut — goal-9 M3 (GOAL "No dead end": nobody walks into flames
+// to reach work, food or bed). A house burns at night, then a storehouse a
+// villager walks to with food in hand, then a workshop and a henhouse, one
+// after the other: from the second tick of each fire on, nobody living stands
+// in the footprint or the door of a burning building and no path crosses
+// either; food is still eaten from the other store; disasters 0 mid-fire puts
+// the first fire out and its people go home again; and the same world saved
+// and loaded halfway goes on the same.
+func TestFireKeepsOut(t *testing.T) {
+	one := func(t *testing.T) *World {
+		t.Helper()
+		w := townHamlet(t, 30, 1)
+		// The appended villagers carry the job every world names from the
+		// start, so a save and a load agree (LoadSave reads "" as "none").
+		for i := range w.villagers {
+			if w.villagers[i].Job == "" {
+				w.villagers[i].Job = "none"
+			}
+		}
+		w.Rules().Set("disasters", 2)
+		w.buildings = append(w.buildings,
+			Building{Kind: "workshop", X: 14, Y: 24, Done: true, Work: 30},
+			Building{Kind: "henhouse", X: 14, Y: 28, Done: true, Work: 18, Hens: 2})
+		return w
+	}
+	// keepOut checks one tick: nobody living stands in the footprint or the
+	// door of a burning building, and no path crosses either.
+	keepOut := func(t *testing.T, w *World) {
+		t.Helper()
+		for _, b := range w.buildings {
+			if b.Burn == 0 {
+				continue
+			}
+			fw, fh, _ := BuildingSpan(b.Kind)
+			on := func(x, y int) bool {
+				return x >= b.X && x < b.X+fw &&
+					((y >= b.Y && y < b.Y+fh) || (w.layoutOn() && y == b.Y+fh))
+			}
+			for i := range w.villagers {
+				v := &w.villagers[i]
+				if v.Dead {
+					continue
+				}
+				if on(v.X, v.Y) {
+					t.Fatalf("tick %d: %s stands in the burning %s at (%d, %d)", w.tick, v.Name, b.Kind, b.X, b.Y)
+				}
+				for _, s := range v.path {
+					if on(s[0], s[1]) {
+						t.Fatalf("tick %d: %s's path crosses the burning %s at (%d, %d)", w.tick, v.Name, b.Kind, b.X, b.Y)
+					}
+				}
+			}
+		}
+	}
+	// burnOne lights building i and ticks until the fire is out, checking
+	// keepOut from the second tick on.
+	burnOne := func(t *testing.T, w *World, i int) *World {
+		t.Helper()
+		if err := w.AdminFire(i); err != nil {
+			t.Fatal(err)
+		}
+		for n := 0; w.fire != nil; n++ {
+			w.Tick()
+			if n > 0 {
+				keepOut(t, w)
+			}
+			if n > 4*w.Rule("fire_burn") {
+				t.Fatalf("the fire on the %s at (%d, %d) never went out", w.Name(i), w.buildings[i].X, w.buildings[i].Y)
+			}
+		}
+		return w
+	}
+	run := func(t *testing.T, halfway bool) *World {
+		t.Helper()
+		w := one(t)
+		const house, store, workshop, henhouse, walker = 1, 5, 8, 9, 25
+		w.tick = 135 // night (22:00-06:00): the evening walk home is on
+		// The house that burns: a villager sleeps in it and another walks to
+		// the storehouse at (36, 30) with food in hand.
+		w.villagers[0].Sleeping = true
+		w.villagers[walker].Carry = 5
+		w.villagers[walker].workKind = "build"
+		if !w.walkTo(walker, 36, 32, "meal") {
+			t.Fatal("the walk to the storehouse did not begin")
+		}
+		if err := w.AdminFire(house); err != nil {
+			t.Fatal(err)
+		}
+		if w.villagers[0].Sleeping {
+			t.Error("startFire did not wake the sleeper whose home burns")
+		}
+		ticks(w, 5)
+		keepOut(t, w)
+		// Mid-fire the rule goes to 0: the fire goes out, the house stands
+		// whole and its people go home again.
+		w.Rules().Set("disasters", 0)
+		w.Tick()
+		if w.fire != nil {
+			t.Fatal("the fire went on with disasters 0")
+		}
+		if b := w.buildings[house]; !b.Done || b.Burn != 0 {
+			t.Fatalf("the house is not whole after the fire is out: %+v", b)
+		}
+		for i := 0; i <= 4; i++ {
+			if d := abs(w.villagers[i].X-w.buildings[house].X) + abs(w.villagers[i].Y-w.buildings[house].Y); d > 2 && !w.goHome(i, 2) {
+				t.Errorf("%s does not go home again after the fire is out", w.villagers[i].Name)
+			}
+		}
+		// The storehouse burns: the walk to it is cleared at once, the food
+		// is still eaten from the other store at (30, 30), and the world
+		// saved and loaded halfway goes on the same.
+		w.villagers[walker].X, w.villagers[walker].Y, w.villagers[walker].path = 30, 32, nil
+		w.villagers[walker].Carry = 5
+		w.villagers[walker].workKind = "build"
+		if !w.walkTo(walker, 36, 32, "meal") {
+			t.Fatal("the walk to the storehouse did not begin")
+		}
+		w.villagers[0].X, w.villagers[0].Y, w.villagers[0].Hunger = 30, 32, 100
+		food0, sawEat := w.village.Food, false
+		if err := w.AdminFire(store); err != nil {
+			t.Fatal(err)
+		}
+		if len(w.villagers[walker].path) != 0 || w.villagers[walker].shift.Goal != "" || w.villagers[walker].workKind != "" {
+			t.Error("startFire did not clear the walk to the burning storehouse")
+		}
+		for n := 0; w.fire != nil; n++ {
+			w.Tick()
+			if n > 0 {
+				keepOut(t, w)
+			}
+			if w.village.Food < food0 {
+				sawEat = true
+			}
+			if halfway && n == 10 {
+				h1 := w.StateHash()
+				doc := w.Snapshot()
+				w2, err := LoadSave(doc)
+				if err != nil {
+					t.Fatal(err)
+				}
+				w2.SetBrain(always("builder")) // the brain is not part of a save: hamlet's own
+				if h2 := w2.StateHash(); h2 != h1 {
+					t.Fatalf("the loaded world differs at once: %x vs %x", h2, h1)
+				}
+				w = w2
+			}
+			if n > 4*w.Rule("fire_burn") {
+				t.Fatal("the storehouse fire never went out")
+			}
+		}
+		if !sawEat {
+			t.Error("food is not eaten from the other store while the storehouse burns")
+		}
+		w = burnOne(t, w, workshop)
+		return burnOne(t, w, henhouse)
+	}
+	a, b := run(t, false), run(t, true)
+	if a.StateHash() != b.StateHash() {
+		t.Errorf("the world saved and loaded halfway went another way: %x vs %x", a.StateHash(), b.StateHash())
+	}
+}

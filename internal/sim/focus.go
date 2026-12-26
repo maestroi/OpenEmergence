@@ -176,7 +176,7 @@ func (w *World) walkErrand(x, y int) string {
 		}
 	}
 	for _, b := range w.buildings {
-		if !b.Done || b.Kind != "storehouse" {
+		if !usable(b) || b.Kind != "storehouse" {
 			continue
 		}
 		fw, fh, _ := BuildingSpan(b.Kind)
