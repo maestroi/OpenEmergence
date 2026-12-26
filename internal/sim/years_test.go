@@ -620,11 +620,12 @@ func TestGrownUpNews(t *testing.T) {
 	}
 }
 
-// In a village that stood long before its people began to age, the ages without
-// a birthday are spread over a whole life, or a full village has no births until
-// everybody is too old for them. Parents stay older than their children.
+// In a village that stood long before its people began to age, the ages are
+// spread over a whole life, or a full village has no births until everybody is
+// too old for them, and then all die in the same weeks. Parents stay older than
+// their children.
 func TestAgesInAStandingVillage(t *testing.T) {
-	for _, day := range []int{60, 300} { // the children have birthdays; by day 300 they are too old as well
+	for _, day := range []int{60, 80, 100, 300} { // it was full by day 60, so by their birthdays 40 of 60 have nearly the same age
 		w := NewWorldSized(1, 60, 1, 64)
 		w.SetRule("years", 0)
 		w.tick = day * DayTicks
@@ -642,9 +643,6 @@ func TestAgesInAStandingVillage(t *testing.T) {
 			if decades[age/20]++; age < 12 || age > 130 {
 				t.Errorf("day %d: villager %d is %d days old", day, i, age)
 			}
-			if day == 60 && i >= 20 && age != 60-(i-18) {
-				t.Errorf("villager %d was born on day %d and is %d days old on day 60", i, i-18, age)
-			}
 			for _, p := range w.villagers[i].shift.Parents {
 				if p > 0 && w.Age(p-1) < age+12 {
 					t.Errorf("day %d: a parent is %d days old, the child %d", day, w.Age(p-1), age)
@@ -652,12 +650,45 @@ func TestAgesInAStandingVillage(t *testing.T) {
 			}
 		}
 		for k, n := range decades {
-			if day == 300 && n > 25 { // on day 60 the birthdays decide
+			if n > 25 {
 				t.Errorf("day %d: %d of 60 are from %d to %d days old", day, n, 20*k, 20*k+19)
 			}
 		}
 		if n := decades[4] + decades[5]; n < 5 {
 			t.Errorf("day %d: only %d are 80 or older, so nobody dies soon", day, n)
+		}
+	}
+}
+
+// A village in which years is switched on replays exactly, whether everybody
+// grown got an age then or, in a save from before that, only the oldest did.
+func TestAgesReplay(t *testing.T) {
+	brain := chooseFunc(func(v ChoiceView) Choice { return Choice{Do: v.Options[(v.Tick+len(v.Name))%len(v.Options)]} })
+	for old, want := range map[bool]uint64{true: 0x6c7ef385bfdee00b, false: 0xc5bdcf2e087ba2f2} {
+		w := NewWorld(3)
+		for name, value := range map[string]int{"years": 0, "town": 0, "nature": 0, "people": 0, "child_days": 2, "birth_gap_days": 2} {
+			w.SetRule(name, value)
+		}
+		w.SetBrain(brain)
+		ticks(w, 25*DayTicks)
+		born := 0
+		for _, v := range w.villagers {
+			if v.bornTick > 0 && !v.IsChild && !v.Dead {
+				born++
+			}
+		}
+		if born < 3 {
+			t.Fatalf("only %d were born here and are grown up", born)
+		}
+		w.oldAges = old
+		w.AdminSetRule("years", 1)
+		ticks(w, 2*DayTicks)
+		if got := w.StateHash(); got != want {
+			t.Errorf("old %v: state %#x, want %#x", old, got, want)
+		}
+		w = reload(t, w)
+		if r := ReplaySave(w.Snapshot()); !r.OK {
+			t.Errorf("old %v: no exact replay: tick %d %v", old, r.DifferTick, r.Err)
 		}
 	}
 }

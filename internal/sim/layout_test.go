@@ -402,3 +402,25 @@ func TestLayoutStoresAndHomes(t *testing.T) {
 	w.villagers = w.villagers[:20]
 	want("", "with two stores and homes for 20 people")
 }
+
+// A village without room for a building finds that out before it plans the ways
+// to every field and bush, or each builder does that on every tick.
+func TestNoRoomIsFoundOutFirst(t *testing.T) {
+	w := NewWorld(1)
+	w.village.Wood, w.village.Stone = 100, 100
+	if x, _ := w.firstBuildTile("storehouse"); x < 0 {
+		t.Fatal("a new village has no room")
+	}
+	for i, tile := range w.tiles { // a stump on every free square
+		if tile == Grass && !w.isBush(i) && !w.isField(i) {
+			w.stumpAt[i] = 1 << 30
+		}
+	}
+	if n := testing.AllocsPerRun(3, func() {
+		if x, _ := w.firstBuildTile("storehouse"); x >= 0 {
+			t.Fatal("there is room among the stumps")
+		}
+	}); n > 5 {
+		t.Errorf("no room, and yet %.0f pieces of memory for searches", n)
+	}
+}

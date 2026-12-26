@@ -145,6 +145,7 @@ A world started without a rules file lives by the default values in
 (`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3,
 `catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town` and `people` 1, which are
 not in that file, so that an old village loaded with it goes on as it was.
+`starting_stock` is the food a new village begins with; later it changes nothing.
 An unknown name or an out-of-range value is refused with a clear message
 naming the rule and its bound, and the process exits 2:
 
@@ -288,7 +289,8 @@ A new world starts with 20 villagers, one storehouse beside the field holding
   rock tile (6 ticks → 1 stone; a tile holds 10, then becomes grass), and
   fish from `fish`ing a grass tile next to water (6 ticks → 1 fish, 4 within
   5 tiles of a fishing hut). Eating a fish lowers hunger by 30, like a berry
-  or a crop.
+  or a crop. A village where people choose jobs (`shifts` 1) never builds a
+  hut, so `fish_work_hut` only counts where one stands already.
 - **Jobs**: each villager names its job in its day plan — woodcutter,
   quarrier, fisher, farmer, builder, hauler or none — and it can change from
   one day to the next. The stub chooses by need; a model server gets the
@@ -534,8 +536,9 @@ A model is told its age, the season, the days until winter and the days of food 
 store, in the same words as the page, and decides by itself.
 
 A world saved without the rule goes on with `years` 0, exactly as before, also with
-`rules/thriving.json`. Switched on there, everybody whose birthday is not known, or
-who would be too old by now, gets an age from the seed, spread over a whole life.
+`rules/thriving.json`. Switched on there, everybody grown gets an age from the seed,
+spread over a whole life: who was there first is the oldest, and children keep their
+birthdays. A full village of 60 shrinks to some 35 to 50 people and then holds.
 
 ## No two people alike
 
@@ -615,7 +618,7 @@ first line that applies wins, and a lower one never holds up a higher one:
    that is already open before opening another.
 4. **Family and friends**: fed villagers with a home spend time with the
    people they live with.
-5. **More**: extra storage, fishing huts and fields.
+5. **More**: extra storage and fields.
 
 A model decides for itself, survival included — this order is not forced on
 it; it is told the village's needs in the same words the panel uses.

@@ -4,7 +4,7 @@ package main
 // side. A vary file is a JSON array of settings, each
 // {"name": …, "rules": {…overrides}, "target": {"alive":N,"houses":H,
 // "births":B}}; the rule overrides go through the goal-5 rules registry
-// (World.Rules().Set) before the first tick, exactly like --rules. Every
+// (World.SetRule) before the first tick, exactly like --rules. Every
 // (setting, seed) pair steps a fresh world through sim + the chosen brain
 // (--llm stub by default) on a job pool (--jobs N; default half the cores,
 // GOAL outcome 1), and the command prints one table row per setting, best
@@ -105,7 +105,7 @@ func playSweepRun(seed int64, mapSize int, setting sweepSetting, rulesPath, llmS
 		}
 	}
 	for name, value := range setting.Rules { // goal-5 rules registry, as --rules does
-		if err := w.Rules().Set(name, value); err != nil {
+		if err := w.SetRule(name, value); err != nil {
 			return r, err
 		}
 	}

@@ -206,3 +206,30 @@ func TestLayoutOffIsTheOldGame(t *testing.T) {
 		})
 	}
 }
+
+// Villages that want more fields and houses than there is room for play as they
+// did before the search for a spot became quick (0c041f1).
+func TestVillagesWithoutRoomPlayTheSame(t *testing.T) {
+	for _, c := range []struct {
+		size  int
+		seed  int64
+		off   string
+		days  int
+		state uint64
+	}{
+		{64, 6, "town", 80, 0x24e1033a4fbe2960}, {64, 6, "layout", 60, 0x6bdbcfe806b54356}, {128, 3, "town", 60, 0x36a7af625ed26b20},
+	} {
+		t.Run(fmt.Sprintf("%d-seed%d-%s", c.size, c.seed, c.off), func(t *testing.T) {
+			t.Parallel()
+			w := sized(c.seed, c.size, 1)
+			for name, value := range map[string]int{"years": 0, "eat_relief": 20, "berry_regrow_ticks": 144, c.off: 0} {
+				if err := w.SetRule(name, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if ticks(w, c.days*sim.DayTicks); w.StateHash() != c.state {
+				t.Errorf("state %#x, was %#x", w.StateHash(), c.state)
+			}
+		})
+	}
+}

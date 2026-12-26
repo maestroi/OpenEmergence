@@ -401,11 +401,13 @@ type spot struct {
 // -1,-1 when there is none. clearFootprint wants a free ring around the
 // building, so cutsOff has nothing to refuse here.
 func (w *World) bestSpot(kind string) (int, int) {
-	x, y, _ := w.bestOf(kind, w.rate(kind), nil)
+	x, y, _ := w.bestOf(kind, nil, nil)
 	return x, y
 }
 
-// bestOf is bestSpot among the spots that fit (nil: all), judged by rate.
+// bestOf is bestSpot among the spots that fit (nil: all), judged by rate (nil:
+// w.rate, which searches the map some 100 times for a store: only when there is
+// a spot to judge, because without one every builder asks again on every tick).
 func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int) bool) (int, int, spot) {
 	fw, fh, _ := BuildingSpan(kind)
 	var spots [][2]int
@@ -415,6 +417,12 @@ func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int
 				spots = append(spots, [2]int{x, y})
 			}
 		}
+	}
+	if len(spots) == 0 {
+		return -1, -1, spot{}
+	}
+	if rate == nil {
+		rate = w.rate(kind)
 	}
 	low, best := spot{}, [2]int{-1, -1}
 	spots = slices.DeleteFunc(spots, func(s [2]int) bool {

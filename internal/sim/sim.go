@@ -512,6 +512,7 @@ type World struct {
 
 	calendar calendar     // years.go
 	seasons  []SeasonStat // years.go: what happened in each season so far
+	oldAges  bool         // years.go: a replay of a save from before giveAges gave everybody grown an age
 
 	// speed.go: room to work in, no part of the world.
 	goals  marks
