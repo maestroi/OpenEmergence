@@ -102,3 +102,4 @@
   LESSONS.md demands for render claims ("greps can't see rendering"). Used by
   `TestM3BAppJSDrawsMapHeadless`, `TestM3PanelHeadless`, `TestM4aPanelFeedAndSelectHeadless` and
   `TestM1a2MapDrawnThroughPixi`, the M2 shim tests `TestM2PhoneCanvasIsWholeMap`/`TestM2TapWithinOneTileSelects`.
+- `tools/gen_nature_art.py` (goal-8 M7): writes `web/art/roots.png` (the planted/growing/ripe root field frames) and `web/art/nature.png` (sapling, henhouse, henhouse_site) from the palette the existing sheets count; run from the repo root, then regenerate after any edit.
