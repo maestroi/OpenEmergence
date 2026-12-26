@@ -545,6 +545,7 @@ func (w *World) forage(i, least int, goal string) string {
 		b := &w.buildings[bi]
 		if b.atDoor(v.X, v.Y) {
 			b.Eggs--
+			w.dayEggs++ // goal-8 M6: the metrics row carries the day's gathered eggs
 			v.Carry++
 			v.Action = "gather"
 			return "gather"

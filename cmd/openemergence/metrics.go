@@ -48,6 +48,15 @@ type dayJSON struct {
 	// Jobs counts the living villagers per job at the day's end (GOAL
 	// outcome 1: every job name, so a row never omits one).
 	Jobs map[string]int `json:"jobs"`
+	// goal-8 M6 (PLAN M6): the metrics have, per day, the standing trees,
+	// the saplings planted, the roots harvested, the henhouses, the hens and
+	// the eggs gathered.
+	Trees     int `json:"trees"`
+	Saplings  int `json:"saplings"`
+	Roots     int `json:"roots"`
+	Henhouses int `json:"henhouses"`
+	Hens      int `json:"hens"`
+	Eggs      int `json:"eggs"`
 	// Walked is every square walked that day; Layout is the rule `layout`.
 	Walked int `json:"walked"`
 	Layout int `json:"layout"`
@@ -127,6 +136,8 @@ func writeMetrics(path string, mapSize int, stats []sim.DayStat, days int, terra
 		dj.Stage = s.Stage
 		dj.StoneIn = s.StoneIn
 		dj.Jobs = s.Jobs
+		dj.Trees, dj.Saplings, dj.Roots = s.Trees, s.Saplings, s.Roots
+		dj.Henhouses, dj.Hens, dj.Eggs = s.Henhouses, s.Hens, s.Eggs
 		dj.Deaths = []struct {
 			Name  string `json:"name"`
 			Cause string `json:"cause"`

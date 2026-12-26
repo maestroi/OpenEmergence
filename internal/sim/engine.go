@@ -616,6 +616,7 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		w.dayActions = make(map[string]int)
 		w.dayWalked = 0
 		w.dayStoneIn = 0
+		w.daySaplings, w.dayRoots, w.dayEggs = 0, 0, 0 // goal-8 M6: the nature counters start fresh
 		if w.layoutOn() {
 			w.fadePaths()
 		}
@@ -1166,6 +1167,7 @@ func (w *World) execute(i int, d Decision) bool {
 		add := w.Rule("harvest_food") // M3-pre: the registry's crop yield
 		if w.field[fi].Roots {
 			add = w.Rule("root_food") // goal-8 M3: a root tile gives root_food
+			w.dayRoots++              // goal-8 M6: the metrics row carries the day's root harvests
 		}
 		if v.carryTotal()+add > w.Rule("carry_cap") {
 			add = w.Rule("carry_cap") - v.carryTotal()
@@ -1231,6 +1233,7 @@ func (w *World) execute(i int, d Decision) bool {
 		if w.treeWork[ti] >= w.Rule("plant_work") {
 			delete(w.treeWork, ti)
 			w.saplings[ti] = true
+			w.daySaplings++ // goal-8 M6: the metrics row carries the day's saplings
 			w.stumpAt[ti] = w.tick + w.Rule("sapling_days")*DayTicks
 			v.workKind, v.workTile = "", -1
 		}
