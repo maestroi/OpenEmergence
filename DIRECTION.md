@@ -1,8 +1,9 @@
 # DIRECTION — goal 9, "fire and the well"
 
-**Focus:** the items of PLAN.md, top to bottom, starting with M1 (a house burns down).
+**Focus:** the items of PLAN.md, top to bottom, starting with M2 (fire on the map: the `fire.png`/atlas frames, `burning`/`ruin` in `buildingJSON`, the `fireL` container, the `admin-fire` button); proof `sh checks/G9page.sh fire`.
 **Parked:** writing and books, other disasters, forest fires, a fire brigade job, new questions to the model, exact balance.
 **Watch:** old hashes (never add a field to something printed with `%+v` into the hash, such as `SeasonStat`), and people or lists that keep a building by its index.
+**Watch:** the loop's static "these checks re-run other checks" analysis is a false positive on this repo — read 2026-12-26: `donegate.sh` runs no yardstick (only `sh -n`), `G7release`/`G8release`/`G6M10` only grep the others as version pins and assert ci.yml text; no speed item is owed, and fix items are barred while the two unchecked `[ux]` items stand anyway.
 
 **Rulings:**
 
