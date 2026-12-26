@@ -100,7 +100,7 @@ function element(tag, text, className) {
 
 // The chat box under the map: births, deaths, couples and buildings are news,
 // every other line is a villager's.
-const NEWS = /^admin:| died:|have a child|^(?:Spring of year \d+|Summer|Autumn|Winter) begins|is grown up|was \d+ days old|are a couple|proposes|finished|^(?:A|The) [a-z ]+(?: is now a | has moved| moves:| is taken down)|\brain\b|fallback:/i;
+const NEWS = /^admin:|^Fire:|fought the fire|how to build a well| died:|have a child|^(?:Spring of year \d+|Summer|Autumn|Winter) begins|is grown up|was \d+ days old|are a couple|proposes|finished|^(?:A|The) [a-z ]+(?: is now a | has moved| moves:| is taken down)|\brain\b|fallback:/i;
 let chatKind = '';
 const chatKinds = [['chatAll',''],['chatPeople','people'],['chatNews','news']];
 for (const [id, kind] of chatKinds) {
@@ -521,7 +521,7 @@ document.getElementById('save').addEventListener('click', () => {
 const RAIN_COLOR = '#85c1e9', RAIN_DROPS = 3/128; // a square
 const views = new Map();
 let overlay;
-let state, mapG, groundG, villagersL, rainG, night, fieldL, buildL, pathL;
+let state, mapG, groundG, villagersL, rainG, night, fireL, fieldL, buildL, pathL;
 let landscape, harvest, buildingsKey, pathsKey;
 const ripples = [];
 // The viewport is in CSS pixels. The camera focus stays in world pixels
@@ -882,6 +882,13 @@ function bedOf(v, s) {
 }
 const spot = b => b.x + ',' + b.y;
 const houses = new Map(); // spot -> its sprite, and its Zzz once somebody slept there
+// goal-9 M2: the fire over each burning building, its texture swapped every
+// 180 ms in frame(); rebuilt by buildings(s), so it empties with the state.
+let fireSprites = [];
+const fireTex = label => ({
+  smoke: ['smoke_0', 'smoke_1'].map(n => art.sprite(n).texture),
+  flames: ['flame_0', 'flame_1', 'flame_2'].map(n => art.sprite(n).texture),
+}[label]);
 // A house with sleepers is dark and says how many; gold when the selected one is inside.
 function darkHouses(s) {
   const inside = new Map();
@@ -927,7 +934,8 @@ function tapBuilding(sprite, b) {
     if (drag?.moved) return;
     const name = nameOf(b);
     building = {x: b.x, y: b.y, name};
-    byId('why').textContent = name[0].toUpperCase() + name.slice(1) + '. ' + (b.gives ? b.gives + ' ' : '') + b.why;
+    // goal-9 M2: a tap on a burning building begins with "On fire."
+    byId('why').textContent = (b.burning ? 'On fire. ' : '') + name[0].toUpperCase() + name.slice(1) + '. ' + (b.gives ? b.gives + ' ' : '') + b.why;
     asleep = {spot: spot(b), node: element('span', '', 'asleep')};
     listAsleep(state);
     byId('why').appendChild(asleep.node);
@@ -959,11 +967,13 @@ function buildings(s) {
   if (key === buildingsKey) return;
   buildingsKey = key;
   buildL.removeChildren().forEach(o => o.destroy());
+  fireL.removeChildren().forEach(o => o.destroy()); // goal-9 M2: nothing burns, nothing glows
+  fireSprites = [];
   for (const {zzz} of houses.values()) zzz?.destroy();
   houses.clear();
   const names = [];
   for (const b of s.buildings || []) {
-    if (!b.done) continue;
+    if (!b.done && !b.ruin) continue; // goal-9 M2: a ruin stands drawn in its place
     const drawn = b.name && b.name !== BUILDING_NAMES[b.kind] ? b.name.replaceAll(' ', '_') : b.kind; // stone_house
     const sprite = art.sprite(drawn);
     sprite.label = drawn;
@@ -973,8 +983,17 @@ function buildings(s) {
     sprite.y = (b.y + h / TILE) * TILE;
     buildL.addChild(sprite);
     tapBuilding(sprite, b);
-    if (b.kind === 'house') houses.set(spot(b), {sprite});
-    if (b.task) scaffold(sprite, w, h);
+    if (b.burning) { // goal-9 M2: smoke or flames over the roof
+      const fs = art.sprite(b.burning === 'flames' ? 'flame_0' : 'smoke_0');
+      fs.label = b.burning;
+      fs.anchor.set(.5, 1);
+      fs.x = sprite.x;
+      fs.y = sprite.y - h;
+      fireL.addChild(fs);
+      fireSprites.push(fs);
+    }
+    if (b.kind === 'house' && !b.ruin) houses.set(spot(b), {sprite});
+    if (b.task && !b.ruin) scaffold(sprite, w, h); // a ruin is no building site
     const name = new PIXI.Text({text: nameOf(b), // goal-7 M7: the building's own name — "stone house", "big storehouse"
       style: {fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 12, fill: '#fff6ce', stroke: {color: '#302339', width: 3}}});
     name.anchor.set(.5, 1);
@@ -1373,6 +1392,13 @@ function frame(now) {
       }
     });
     badges(state, now);
+    if (fireSprites.length) { // goal-9 M2: the fire swaps its texture every 180 ms
+      const k = Math.floor(now / 180);
+      for (const f of fireSprites) {
+        const tex = fireTex(f.label);
+        f.texture = tex[k % tex.length];
+      }
+    }
     const waves = art.details.waves;
     ripples.forEach((sprite,i) => {
       sprite.texture = art.details.frames[waves[Math.floor(now/580+i)%waves.length]];
@@ -1465,6 +1491,11 @@ app.init({
     app.stage.addChild(villagersL);
     app.stage.addChild(rainG);
     app.stage.addChild(night);
+    // goal-9 M2 (PLAN M2): the fire glows over the night tint and under the
+    // overlay, and never takes a tap — the building under it does.
+    fireL = new PIXI.Container();
+    fireL.eventMode = 'none';
+    app.stage.addChild(fireL);
     overlay = new PIXI.Container();
     overlay.eventMode = 'none';
     app.stage.addChild(overlay);

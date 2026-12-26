@@ -47,6 +47,9 @@ func registerFire(mux *http.ServeMux, box *worldBox, mu *sync.Mutex) {
 			http.Error(rw, err.Error(), http.StatusBadRequest)
 			return
 		}
+		if i < 0 { // the world's dice picked the building; name that one (M2 fix: i was -1 and Name panicked)
+			i = slices.IndexFunc(w.Buildings(), func(b sim.Building) bool { return b.Burn > 0 })
+		}
 		w.LogAdmin("a fire at the "+w.Name(i), "started from the panel")
 		writeJSON(rw, map[string]any{"ok": true})
 	})

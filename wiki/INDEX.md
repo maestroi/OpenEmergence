@@ -77,3 +77,4 @@
 - [[Nature metrics]] — goal-8 M6, metrics trees/saplings/roots/henhouses/hens/eggs per day, run day line (stage, pits, workshops, henhouses, hens, trees, tools), checks/G8nature.sh outcomes 1/2/3/5, CI `G8nature.sh 1 512`
 - [[Nature on the page]] — goal-8 M7, saplings/roots/henhouse on the map, the tap text, the four feed first-lines, checks/G8page.sh
 - [[Fire burns down]] — goal-9 M1, fire.go, disasters/fire/fire_burn/fire_buckets rules, ruin, FireRecord, hashFire, TestFireBurnsDown, TestFireOffIsTheOldGame, hamlet indices, save window shape
+- [[Fire on the page]] — goal-9 M2, burning/ruin in buildingJSON (FireSmokeTicks 6), fireL container after night, smoke/flames sprites over the roof swapped every 180 ms, ruin drawn with name + tap, On fire. tap, NEWS fire lines, fire.png/atlas frames, admin-fire button, checks/G9page.sh fire

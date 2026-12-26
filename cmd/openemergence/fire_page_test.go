@@ -13,7 +13,10 @@ import (
 	"openemergence/internal/sim"
 )
 
-func TestFirePageState(t *testing.T) {
+// fireWorld is the check's own world: seed 1, 30 days (ending at midnight),
+// `fire_burn` 30 and `fire_buckets` 200 so later items cannot save the house.
+func fireWorld(t *testing.T) *sim.World {
+	t.Helper()
 	w := sim.NewWorld(1)
 	if err := w.SetRule("fire_burn", 30); err != nil {
 		t.Fatal(err)
@@ -27,9 +30,14 @@ func TestFirePageState(t *testing.T) {
 	}
 	w.SetBrain(brain)
 	w.SetSafetyNet(true)
-	for w.TickCount() < 30*sim.DayTicks { // ends at midnight, like the check's save
+	for w.TickCount() < 30*sim.DayTicks {
 		w.Tick()
 	}
+	return w
+}
+
+func TestFirePageState(t *testing.T) {
+	w := fireWorld(t)
 	house := -1
 	for i, b := range w.Buildings() {
 		if b.Kind == "house" && b.Done {
