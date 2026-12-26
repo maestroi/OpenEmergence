@@ -1,0 +1,171 @@
+#!/bin/sh
+# checks/G9fire.sh — goal-9 M15 yardstick: fires often but fair (GOAL outcomes
+# 1 and 2). Builds the binary, plays seeds 1-20 for 400 days at the
+# `disasters` levels 0-3 with the stub and a rules file that sets only
+# `disasters`, keeping each metrics file under
+# /tmp/opencode/g9fire/<sha256 of the binary>/L<level>-S<seed>-D<days>.json
+# (written to a temporary name, then mv), so modes share runs and a changed
+# binary never reads old ones; what is missing is played with
+# `xargs -P "$(nproc)"`. A failed run fails the check. Mode `fair` requires
+# with jq: fires per year (all records / 20 seeds x 10 years) 0.2-0.5, 0.7-1.3
+# and 2-4 at levels 1, 2, 3 and none at 0; no record with a day before 20;
+# `population` on day 200 of 20 or more in at least 18 villages at level 2 and
+# 14 or more at level 3; no fire death at level 1, at most one per record and
+# in fewer than a fifth of the records at level 2; at most 1, 2, 5 buildings
+# lost per record at levels 1, 2, 3. One line per village and one per level.
+# A wrong mode or no jq exits 1. Headless, stub only; artifacts under
+# /tmp/opencode; report to $(git rev-parse --git-dir)/openloop-evidence/G9fire.fair.txt.
+set -u
+cd "$(dirname "$0")/.." || exit 1
+
+command -v jq >/dev/null 2>&1 || { echo "FAIL: jq missing" >&2; exit 1; }
+
+# the hidden one-village job (OE_G9FIRE_JOB=one LEVEL SEED), before the mode
+# switch so the worker recursion needs no mode word
+if [ "${OE_G9FIRE_JOB:-}" = one ]; then
+	BIN=/tmp/opencode/g9fire/openemergence
+	sha=$(sha256sum "$BIN" | cut -d" " -f1) || exit 1
+	cache=/tmp/opencode/g9fire/$sha
+	L=$1; S=$2; out="$cache/L$L-S$S-D400.json"
+	"$BIN" run --seed "$S" --ticks 57600 --llm stub \
+		--rules "$cache/rules/L$L.json" --metrics "$out.tmp" >/dev/null 2>&1 || exit 1
+	mv "$out.tmp" "$out" || exit 1
+	exit 0
+fi
+
+MODE=${1:-}
+case "$MODE" in
+	fair) ;;
+	*) echo "usage: sh checks/G9fire.sh fair" >&2; exit 1 ;;
+esac
+if [ $# -gt 1 ]; then
+	echo "FAIL: the fair mode takes no seed arguments" >&2
+	exit 1
+fi
+
+GITDIR=$(git rev-parse --git-dir) || exit 1
+EV="$GITDIR/openloop-evidence"; mkdir -p "$EV" /tmp/opencode/g9fire
+R="$EV/G9fire.fair.txt"; : > "$R"
+ok()  { printf 'PASS: %s\n' "$1" | tee -a "$R"; }
+die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
+
+BIN=/tmp/opencode/g9fire/openemergence
+go build -o "$BIN" ./cmd/openemergence || die "go build failed"
+SHA=$(sha256sum "$BIN" | cut -d" " -f1) || die "sha256sum failed"
+CACHE=/tmp/opencode/g9fire/$SHA
+mkdir -p "$CACHE/rules"
+printf 'binary sha256 %s, cache %s\n' "$SHA" "$CACHE" >> "$R"
+
+# the rules files: only `disasters`, one per level
+for L in 0 1 2 3; do
+	printf '{"rules": [{"name": "disasters", "value": %d}]}\n' "$L" > "$CACHE/rules/L$L.json"
+done
+
+# play what is missing, 8 jobs at a time
+todo=""
+for L in 0 1 2 3; do
+	for S in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+		[ -s "$CACHE/L$L-S$S-D400.json" ] || todo="$todo $L $S"
+	done
+done
+if [ -n "$todo" ]; then
+	printf '%s\n' $todo | xargs -P "$(nproc)" -n 2 \
+		sh -c 'OE_G9FIRE_JOB=one exec sh checks/G9fire.sh "$0" "$1"' \
+		|| die "a village run failed (see $CACHE)"
+fi
+
+# the readers (jq over a level's 20 metrics files)
+need_all() {
+	for L in 0 1 2 3; do
+		for S in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+			[ -s "$CACHE/L$L-S$S-D400.json" ] || die "missing metrics file $CACHE/L$L-S$S-D400.json"
+		done
+	done
+}
+files() {
+	for S in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+		printf '%s ' "$CACHE/L$1-S$S-D400.json"
+	done
+}
+band() { # LEVEL TOTAL MIN MAX — fires a year = TOTAL / (20 seeds x 10 years)
+	jq -e -n --argjson t "$2" --argjson lo "$3" --argjson hi "$4" \
+		'($t / 200) >= $lo and ($t / 200) <= $hi' >/dev/null
+}
+
+need_all
+
+# one line per village: its fires, day-200 population, deaths and biggest loss
+for L in 0 1 2 3; do
+	for S in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+		f="$CACHE/L$L-S$S-D400.json"
+		set -- $(jq -r '
+			([.days[].fires[]?]) as $ff
+			| ([.days[] | select(.day==200) | .population][0] // -1) as $p
+			| ([$ff[] | (.died // []) | length] | add // 0) as $dd
+			| ([$ff[] | (.lost // []) | length] | max // 0) as $ll
+			| "\($ff | length) \($p) \($dd) \($ll)"' "$f")
+		printf 'L%s seed %s: fires %s, pop day 200 %s, died %s, most lost %s\n' \
+			"$L" "$S" "$1" "$2" "$3" "$4" | tee -a "$R"
+	done
+done
+
+# outcome 1: as often as the level says, and never before day 20
+FL=""
+use_files() { FL=$(files "$1"); }
+for L in 0 1 2 3; do
+	use_files "$L"
+	early=$(jq -s '[.[].days[].fires[]? | select(.day < 20)] | length' $FL)
+	[ "$early" -eq 0 ] || die "level $L: $early fire records began before day 20 (GOAL outcome 1)"
+	n=$(jq -s '[.[].days[].fires[]?] | length' $FL)
+	case $L in
+	0)
+		[ "$n" -eq 0 ] || die "level 0: $n fires, want none (GOAL outcome 1)"
+		;;
+	1) band 1 "$n" 0.2 0.5 || die "level 1: $n fires, outside 0.2-0.5 a year (GOAL outcome 1)" ;;
+	2) band 2 "$n" 0.7 1.3 || die "level 2: $n fires, outside 0.7-1.3 a year (GOAL outcome 1)" ;;
+	3) band 3 "$n" 2 4 || die "level 3: $n fires, outside 2-4 a year (GOAL outcome 1)" ;;
+	esac
+done
+
+# outcome 2: hard but fair — day-200 population at levels 2 and 3
+pop_at_least() { # LEVEL THRESHOLD VILLAGES
+	n=$(jq -s --argjson th "$2" \
+		'[.[] | .days[] | select(.day==200) | .population | select(. >= $th)] | length' $FL)
+	[ "$n" -ge "$3" ] || die "level $1: $n villages reach $2 people on day 200, want $3 (GOAL outcome 2)"
+}
+use_files 2; pop_at_least 2 20 18
+use_files 3; pop_at_least 3 14 14
+
+# deaths and losses: none at 1, at most one and under a fifth of records at 2,
+# at most 1, 2, 5 lost per record at 1, 2, 3
+loss_cap() { # LEVEL CAP
+	m=$(jq -s '[.[].days[].fires[]? | (.lost // []) | length] | max // 0' $FL)
+	[ "$m" -le "$2" ] || die "level $1: a fire lost $m buildings, cap $2 (GOAL 'What a fire is')"
+}
+use_files 1
+d=$(jq -s '[.[].days[].fires[]? | (.died // []) | length] | add // 0' $FL)
+[ "$d" -eq 0 ] || die "level 1: $d fire deaths, want none (GOAL 'What a fire is')"
+loss_cap 1 1
+use_files 2
+set -- $(jq -s -r '[.[].days[].fires[]? | (.died // []) | length] | [max, (map(select(. > 0)) | length), length] | join(" ")' $FL)
+[ "$1" -le 1 ] || die "level 2: a fire killed $1 people, cap 1 (GOAL 'What a fire is')"
+[ $(( $2 * 5 )) -lt "$3" ] || die "level 2: $2 of $3 records carry a death, want fewer than one fifth"
+loss_cap 2 2
+use_files 3
+loss_cap 3 5
+
+# one line per level
+for L in 0 1 2 3; do
+	use_files "$L"
+	n=$(jq -s '[.[].days[].fires[]?] | length' $FL)
+	case $L in
+	1) w="0.2-0.5" ;; 2) w="0.7-1.3" ;; 3) w="2-4" ;; *) w="0" ;;
+	esac
+	printf 'level %s: %d fires, %.3f a year (want %s)\n' "$L" "$n" \
+		"$(awk -v t="$n" 'BEGIN { printf "%.3f", t / 200 }')" "$w" | tee -a "$R"
+done
+
+ok "outcome 1: fires come at the level's rate, never before day 20, none at 0"
+ok "outcome 2: 18 villages reach 20 people at level 2, 14 reach 14 at level 3"
+ok "deaths and losses stay inside the caps at every level"
+exit 0
