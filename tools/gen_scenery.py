@@ -160,8 +160,34 @@ def seasons():
             frames[f'{season}_tree{i}'] = tree
 
 
+def motion():
+    for key, rows, colour in [
+        ('wisp', ['..##', '.#..', '.#..', '..#.', '..#.', '.#..'], '#adc4d6'),
+        ('leaf', ['.##', '###', '.#.'], '#bc4932'),
+        ('gold', ['##.', '###', '.#.'], '#ffce68'),
+        ('up', ['##.....##', '..#...#..', '...###...'], '#392b40'),
+        ('down', ['...###...', '..#...#..', '.#.....#.'], '#392b40')
+    ]:
+        image = Image.new('RGBA', (len(rows[0]), len(rows)))
+        pen = ImageDraw.Draw(image)
+        for y, row in enumerate(rows):
+            for x, pixel in enumerate(row):
+                if pixel == '#':
+                    pen.point((x, y), colour)
+        frames[key] = image
+    for i in range(4):
+        image = Image.new('RGBA', (16, 16))
+        pen = ImageDraw.Draw(image)
+        pen.line((7-i, 6-i//2, 9+i, 6-i//2), '#b7f4ed')
+        pen.line((6-i, 9+i//2, 8+i, 9+i//2), '#76e0e0')
+        if i:
+            pen.point((5-i, 7), '#b7f4ed')
+            pen.point((11+i, 8), '#b7f4ed')
+        frames[f'ring{i}'] = image
+
+
 def save():
-    sheet = Image.new('RGBA', (256, 256))
+    sheet = Image.new('RGBA', (256, 320))
     atlas = {}
     x = y = row = 0
     for name, image in frames.items():
@@ -179,4 +205,5 @@ def save():
 
 windows()
 seasons()
+motion()
 save()

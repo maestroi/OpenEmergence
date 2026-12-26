@@ -1019,6 +1019,7 @@ function drawMap(s) {
     mapG.removeChildren().forEach(o => o.destroy());
     villagersL.children.slice().filter(o => o.label==='tree' || o.label==='sapling').forEach(o => o.destroy());
     terrain(s);
+    scenery.foliage(villagersL);
   }
   const status = JSON.stringify([s.field,s.bushes,s.rain]);
   if (harvest === status) return;
@@ -1363,11 +1364,7 @@ function frame(now) {
     });
     badges(state, now);
     scenery.showName(building);
-    const waves = art.details.waves;
-    ripples.forEach((sprite,i) => {
-      sprite.texture = art.details.frames[waves[Math.floor(now/580+i)%waves.length]];
-      sprite.alpha = .65 + .3*Math.sin(now/600+i);
-    });
+    scenery.animate(now, look, houses, ripples);
     layoutNames();
     rainG.clear();
     if (state.rain) { // GOAL.md: rain drawn while the state reports rain
