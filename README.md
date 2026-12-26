@@ -564,8 +564,9 @@ It needs the rule `shifts`.
   short everybody gets food.
 - **Full jobs**: a model sees the jobs that miss hands as a list, and the others in one
   line: `Already full, but nobody stops you`. In a grown village that is much of the
-  work there is: a born woodcutter goes on cutting wood when the store has no room
-  for it, and that wood is lost. The people who do so are not needed for food.
+  work there is. A born woodcutter whose store takes no more wood fells nothing: it
+  plants trees until no stump is left, and then takes other work. A born quarrier
+  does go on, and that stone is lost. The people who do so are not needed for food.
   Wood and stone each get at most two thirds of the room for both.
 
 Select a villager to see its stats, levels and favourite job. The Villagers list

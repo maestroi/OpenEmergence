@@ -229,6 +229,10 @@ func (w *World) practise(i int, act string) int {
 		if job = "woodcutter"; v.workKind == "" {
 			points = w.Rule("chop_work")
 		}
+	case "plant_tree":
+		if job = "woodcutter"; v.workKind == "" {
+			points = w.Rule("plant_work")
+		}
 	case "quarry":
 		if job = "quarrier"; v.workKind == "" {
 			points = w.Rule("quarry_work")
@@ -278,6 +282,20 @@ func (w *World) keepRoom(share, held int) int {
 		return share
 	}
 	return share*2/3 - held
+}
+
+// materialRoom is how much wood or stone the store still takes when it holds so
+// much of it.
+func (w *World) materialRoom(held int) int {
+	share := w.villageCapacity() * w.Rule("material_share") / 100
+	return min(w.villageFree(), share-w.village.Wood-w.village.Stone, w.keepRoom(share, held))
+}
+
+// plantsInstead reports whether a woodcutter leaves the trees alone: under the
+// rules people and nature nobody fells for a store that takes no more wood, but
+// plants until no stump is left, and then looks for other work.
+func (w *World) plantsInstead(i int) bool {
+	return w.peopleOn() && w.natureOn() && w.villagers[i].shift.Do == "woodcutter" && w.materialRoom(w.village.Wood) <= 0
 }
 
 // charm is what the charisma of two people adds to a talk that they enjoy.
@@ -343,9 +361,10 @@ func (w *World) Character() string {
 func (w *World) tellPerson(i int, c *ChoiceView) {
 	if _, ok := w.Person(i); ok {
 		c.Nature, c.Tastes, c.Skills = w.Nature(i), w.tastes(i), w.Skills(i)
-		share := w.villageCapacity() * w.Rule("material_share") / 100
-		left := share - w.village.Wood - w.village.Stone
-		c.WoodRoom, c.StoneRoom = min(left, w.keepRoom(share, w.village.Wood)), min(left, w.keepRoom(share, w.village.Stone))
+		c.WoodRoom, c.StoneRoom, c.Stumps = w.materialRoom(w.village.Wood), w.materialRoom(w.village.Stone), -1
+		if w.natureOn() {
+			c.Stumps = w.stumpsToPlant()
+		}
 	}
 }
 

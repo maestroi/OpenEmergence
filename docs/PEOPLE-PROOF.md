@@ -56,3 +56,26 @@ What went wrong or stays weak:
 - **Work for nothing.** Part of the 4 kinds of work is wood and stone cut when the
   store has no room, by people who like that work. It is lost. How much was not measured.
 - Builders, haulers and toolmakers hardly differ: a grown village has little of that work.
+
+## Again with nature (0.10.0), 26 December 2026
+
+Main came in with the rule `nature`, and one thing changed: a woodcutter whose store
+takes no more wood fells nothing, but plants until no stump is left and then takes other
+work. Before that change people felled for a full store, and 2 of 20 villages (seeds
+1-20, map 64, 200 days) kept less than 30% of their trees. The same seeds 3001-3024, so this is
+a second look and no fresh proof. Off is the same rules with `people` 0.
+
+| | Point | Map 64, on / off | Map 128, on / off | |
+|---|---|---|---|---|
+| 2 | Villages differ, people apart | 14.7 / 1.1 | 15.5 / 1.4 | met |
+| 3 | At least 4 kinds of work, villages of 24 | 21 / 0 | **1 / 0** | **missed on map 128**, 3.5 in the middle village against 3.0 |
+| 4 | Live on, villages of 24 | 24 / 24 | 24 / 23 | met |
+| 5 | Thrive, villages of 24 | 24 / 24 | 23 / 23 | met |
+| | Stone village in time, villages of 24 | **17 / 23** | 20 / 22 | missed on map 64 |
+| | Winter is felt, villages of 24 | 1 / 0 | 1 / 0 | missed, as before |
+| | Score of good-game.json, both maps | 0.82 / 0.74 | | |
+
+- **The forest**: seeds 1-20 end with 72% of their trees or more, and nobody starves.
+- **Kinds of work on map 128**: it was 22 of 24 with the felling for nothing. A grown
+  village there needs few woodcutters. Real demand has to come from the balance round.
+- Points 6 and 7 were not measured again on these seeds.

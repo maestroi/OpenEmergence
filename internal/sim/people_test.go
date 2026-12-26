@@ -209,7 +209,7 @@ func alike(t *testing.T, w *sim.World) {
 // A newborn has stats and a wish from its first tick but knows nothing; when it
 // has grown up it has learned something from others, never more than level 2.
 func TestPeopleChildren(t *testing.T) {
-	w := peopled(t, 4, 64, nil)
+	w := peopled(t, 4, 64, map[string]int{"nature": 0})
 	seen, learned := map[string]bool{}, 0
 	was := map[string]bool{}
 	for range 45 * sim.DayTicks {
@@ -326,5 +326,44 @@ func TestPeopleFromTheSeed(t *testing.T) {
 	}
 	if a, b := of(7), of(8); slices.Equal(a, b) {
 		t.Error("two seeds give the same people")
+	}
+}
+
+// With a full store a woodcutter fells nothing and replants the stumps, which is
+// woodcutter's work; with every stump planted it leaves the job. With room in the
+// store, and without the rule nature, it fells.
+func TestPeopleFullStorePlants(t *testing.T) {
+	run := func(wood, nature int) (chopped, bare, learned int, do string) {
+		w := peopled(t, 1, 64, map[string]int{"nature": nature, "years": 0})
+		ticks(w, 1)
+		doc := roundTrip(t, w.Snapshot())
+		doc.Bushes, doc.Hashes, doc.States = nil, nil, nil
+		doc.Village.Food, doc.Village.Wood, doc.Village.Stone = 0, wood, 0
+		doc.Stumps, doc.Saplings = map[int]int{}, nil
+		doc.Tick = 50 // the morning
+		for i := range doc.Villagers {
+			v := &doc.Villagers[i]
+			if v.Dead = i > 0; !v.Dead {
+				v.Hunger, v.Energy, v.Carry, v.CarryWood = 0, 100, 0, 0
+				v.Shift = &sim.ShiftState{Do: "woodcutter"}
+				for tile, n := (v.Y-1)*64+v.X, 0; n < 2; tile, n = tile+2, n+1 {
+					doc.Tiles[tile], doc.Stumps[tile] = sim.Tree, 100000
+				}
+			}
+		}
+		w = load(t, doc)
+		w.SetBrain(nil)
+		ticks(w, 40)
+		after := w.Snapshot()
+		return len(after.Stumps) - 2, 2 - len(after.Saplings), after.Villagers[0].Person.Work[3], after.Villagers[0].Shift.Failed
+	}
+	if chopped, bare, learned, failed := run(10000, 1); chopped != 0 || bare != 0 || learned == 0 || failed != "woodcutter" {
+		t.Errorf("full store: %d trees felled, %d stumps bare, %d learned, out of work as %q", chopped, bare, learned, failed)
+	}
+	if chopped, _, _, _ := run(0, 1); chopped == 0 {
+		t.Error("nobody fells for an empty store")
+	}
+	if chopped, bare, _, _ := run(10000, 0); chopped == 0 || bare != 2 {
+		t.Errorf("without nature: %d trees felled, %d stumps bare", chopped, bare)
 	}
 }

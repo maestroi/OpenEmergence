@@ -36,8 +36,9 @@ func favourite(v sim.ChoiceView, want map[string]int, build bool, good int) stri
 
 const likesWell = 4 // so many jobs at the top of its list a villager likes well
 
-// hasWork reports whether there is anything to do in a job. Whoever likes it well
-// also cuts wood or stone that the store has no room for: nobody stops them.
+// hasWork reports whether there is anything to do in a job. With a full store,
+// whoever likes it well still cuts stone, and plants trees while there are stumps;
+// where trees come back by themselves (no rule nature) it goes on felling.
 func hasWork(v sim.ChoiceView, job string, build, likes bool) bool {
 	switch job {
 	case "farmer":
@@ -45,7 +46,7 @@ func hasWork(v sim.ChoiceView, job string, build, likes bool) bool {
 	case "forager":
 		return v.Berries > 0
 	case "woodcutter":
-		return v.WoodRoom > 0 || likes
+		return v.WoodRoom > 0 || likes && v.Stumps != 0
 	case "quarrier":
 		return v.StoneRoom > 0 || likes
 	case "builder":

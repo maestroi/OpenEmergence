@@ -28,7 +28,8 @@ S="http://localhost:$PORT"
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 # A new world runs with nature 1 (goal-8 M5): seed 512, 70 days — winter of
 # year 2, the henhouses (day ~47) and the winter roots stand.
-"$BIN" run --seed 512 --ticks 10080 --llm stub --save "$SAVE" >/dev/null 2>&1 \
+printf '{"rules": [{"name": "people", "value": 0}]}\n' > /tmp/opencode/g8page-people0.json # the village from before the rule people
+"$BIN" run --seed 512 --ticks 10080 --llm stub --rules /tmp/opencode/g8page-people0.json --save "$SAVE" >/dev/null 2>&1 \
 	|| die "the saved winter village could not be played (seed 512, day 70)"
 ( "$BIN" serve --load "$SAVE" --port "$PORT" >"$LOG" 2>&1 & echo $! > "$PID" )
 # Every exit path releases the port, or a failed run squats it.

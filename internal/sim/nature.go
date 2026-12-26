@@ -70,6 +70,17 @@ func (w *World) adjacentStumpToPlant(i int) int {
 	return -1
 }
 
+// stumpsToPlant counts the stumps without a sapling.
+func (w *World) stumpsToPlant() int {
+	n := 0
+	for i := range w.stumpAt {
+		if !w.saplings[i] {
+			n++
+		}
+	}
+	return n
+}
+
 // rootsNow reports whether a square planted now holds roots instead of grain
 // (goal-8 M3): with natureOn() in winter, and in autumn when a crop planted
 // now would not ripen before winter in dry weather (fewer than CropRipeTicks

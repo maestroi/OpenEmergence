@@ -75,6 +75,8 @@ type ChoiceView struct {
 	Skills map[string]int
 	// WoodRoom and StoneRoom are what the store still takes.
 	WoodRoom, StoneRoom int
+	// Stumps is how many stumps wait for a sapling; -1 when nobody plants.
+	Stumps int
 }
 
 // Chooser is a Brain that answers choices. ErrChoicePending says that the
@@ -650,6 +652,13 @@ func (w *World) cut(i int, wood bool, load int) string {
 	act, have, beside := "quarry", v.CarryStone, w.adjacentRock
 	if wood {
 		act, have, beside = "chop", v.CarryWood, w.adjacentTree
+		if w.plantsInstead(i) { // people.go
+			if w.do(i, "plant_tree", "") {
+				return "plant_tree"
+			}
+			w.goWork(i, func(t int) bool { return w.adjacentStumpToPlant(t) >= 0 })
+			return ""
+		}
 		if w.natureOn() && w.forestThin() {
 			// goal-8 M2: the forest is thin — plant a sapling where a tree
 			// fell, before the load check: planting needs nothing in hand.
