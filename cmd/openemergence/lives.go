@@ -203,9 +203,10 @@ func (t teller) says(p *sim.Life, e sim.LifeEvent) string {
 	case sim.LifeLost:
 		return ways("lost their "+e.What+" ", "had to say goodbye to their "+e.What+" ") + t.name(e.Who)
 	case sim.LifeDied:
-		how, known := map[string]string{"old age": "died of old age", "starved": "died of hunger", "exhausted": "died of exhaustion"}[e.What]
+		how, known := map[string]string{"old age": "died of old age", "starved": "died of hunger", "exhausted": "died of exhaustion", "fire": "died in a fire",
+			"unknown": "died before this was written down"}[e.What]
 		if !known {
-			how = "died before this was written down"
+			how = "died: " + e.What // a cause that came later
 		}
 		if e.N >= 0 {
 			how += fmt.Sprintf(", %d days old", e.N)

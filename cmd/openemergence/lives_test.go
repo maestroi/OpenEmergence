@@ -152,3 +152,17 @@ func TestAwayPicksWhatMatters(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// Every cause of death has its own words, also one this file does not know yet.
+func TestDeathInWords(t *testing.T) {
+	for cause, want := range map[string]string{
+		"old age": "died of old age, 9 days old",
+		"fire":    "died in a fire, 9 days old",
+		"plague":  "died: plague, 9 days old",
+		"unknown": "died before this was written down, 9 days old",
+	} {
+		if got := (teller{}).says(&sim.Life{ID: 1}, sim.LifeEvent{Kind: sim.LifeDied, N: 9, What: cause}); got != want {
+			t.Errorf("%s: %q, want %q", cause, got, want)
+		}
+	}
+}
