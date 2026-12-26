@@ -81,3 +81,4 @@
 - [[Fire keeps out]] — goal-9 M3, usable() in place of Done, blocked() door of burning and ruin, startFire wake and path clearing, TestFireKeepsOut, Job normalisation on load, brain not saved
 - [[Fire fought with water]] — goal-9 M4, fire_near rule, callHelpers/fightStep, fights/bucket/poured on Villager (save + hashFire), Wet 0 stops the burn whole, endFire water line, carry_water action + focus + page, TestFireFought, windowed replay for prepared worlds
 - [[Fire comes by themselves]] — goal-9 M5, fireDay() once a day at dice(144,"hour",day), fire_chance 40 / fire_safe_days 20 rules, levelPct {0,35,100,300}, quarter in spring/autumn and five eighths with years 0, summer heat vs hearth targets, TestFireComes, calendar.Start wrap in prepared-world season tests
+- [[Fire spreads]] — goal-9 M6, fire.go spreadFire/spreadReason/nearFootprints/lightUp, fireMaxLost {1,1,2,5}, fire_spread 40 (0-100), rain endFireLine, storehouse goods share in ruin
