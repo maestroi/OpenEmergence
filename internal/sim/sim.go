@@ -321,6 +321,8 @@ type Villager struct {
 	bucket bool // goal-9 M4: carrying a bucket of water drawn at the shore
 	poured int  // goal-9 M4: buckets poured on the fire — M10 reads it before the reset
 
+	Knows []string // goal-9 M10 (well.go): what this villager knows — "well" once thought of a fire
+
 	stride int // layout.go: the part of a step that is left over on a path
 
 	since int       // years.go: the tick it became single, of a dead one the tick it died

@@ -162,6 +162,7 @@ type SaveVillager struct {
 	Fights   bool     `json:"fights,omitempty"`
 	Bucket   bool     `json:"bucket,omitempty"`
 	Poured   int      `json:"poured,omitempty"`
+	Knows    []string `json:"knows,omitempty"`  // goal-9 M10 (well.go): what the villager knows — "well"
 	Stride   int      `json:"stride,omitempty"` // layout: the part of a step that is left over
 	Action   string   `json:"action"`
 	Dead     bool     `json:"dead"`
@@ -359,6 +360,7 @@ func (w *World) Snapshot() SaveDoc {
 			WorkKind: v.workKind, WorkTile: v.workTile,
 			Tool:   v.Tool,
 			Fights: v.fights, Bucket: v.bucket, Poured: v.poured,
+			Knows:  slices.Clone(v.Knows),
 			Stride: v.stride,
 			Action: v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
@@ -587,6 +589,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			workKind: sv.WorkKind, workTile: sv.WorkTile,
 			Tool:   sv.Tool,
 			fights: sv.Fights, bucket: sv.Bucket, poured: sv.Poured,
+			Knows:  append([]string(nil), sv.Knows...),
 			stride: sv.Stride,
 			Action: sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,

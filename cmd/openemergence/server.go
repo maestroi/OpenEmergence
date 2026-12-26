@@ -659,6 +659,9 @@ type villagerJSON struct {
 	// goal-7 M7 (GOAL "How a person uses it"): whether this villager has a
 	// tool in hand — the panel says "has a tool".
 	Tool bool `json:"tool"`
+	// goal-9 M10 (GOAL "Knowledge"): what this villager knows — "well" once
+	// thought of it in a fire; omitted when the list is empty.
+	Knows []string `json:"knows,omitempty"`
 	// years: the age in days, and whether it is too old for children
 	Age *int `json:"age,omitempty"`
 	Old bool `json:"old,omitempty"`
@@ -1026,6 +1029,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Job:       v.Job,
 			IsChild:   v.IsChild,  // goal-4 M1d: children are born (GOAL "Families and births")
 			Tool:      v.Tool > 0, // goal-7 M7: the panel says "has a tool"
+			Knows:     v.Knows,    // goal-9 M10: the panel says what the villager knows
 			Home:      homeOf(v.Home),
 			Family:    w.Family(i),
 			Age:       known(age),

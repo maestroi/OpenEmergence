@@ -508,6 +508,7 @@ func (w *World) endFireLine(rain string, byWater bool) {
 		Cause: f.Cause, Lost: slices.Clone(f.Lost), Goods: f.Goods,
 		Died: slices.Clone(f.Died), Fought: f.Fought,
 	})
+	w.ideas() // goal-9 M10: the idea comes out of the fire, before the reset
 	carried := 0
 	if byWater {
 		for i := range w.villagers {
@@ -685,5 +686,6 @@ func (w *World) hashFire(h *quickHash) {
 		putByte(h, b2(w.villagers[i].fights))
 		putByte(h, b2(w.villagers[i].bucket))
 		putInt(h, int64(w.villagers[i].poured))
+		putStr(h, strings.Join(w.villagers[i].Knows, ",")) // goal-9 M10: the knowledge rides too
 	}
 }
