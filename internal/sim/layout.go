@@ -466,7 +466,7 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people"}
 
 // isOff reports the entry in the god log of a world that began without a rule.
 func isOff(g SaveGod) bool {

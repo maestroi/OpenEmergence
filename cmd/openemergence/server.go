@@ -661,6 +661,8 @@ type villagerJSON struct {
 	// years: the age in days, and whether it is too old for children
 	Age *int `json:"age,omitempty"`
 	Old bool `json:"old,omitempty"`
+	// people: stats, levels and favourite job
+	Person *personJSON `json:"person,omitempty"`
 }
 
 // planStepJSON is one step of a villager's day plan (M2a, GOAL "Day plan
@@ -811,6 +813,8 @@ type villageJSON struct {
 	// of its people did so
 	FoodDays *float64 `json:"food_days,omitempty"`
 	Decline  string   `json:"decline,omitempty"`
+	// people: what the people here are like, and what that means for the village
+	Character string `json:"character,omitempty"`
 }
 
 // stageJSON is the village's stage under the rule evolve, the next one and
@@ -933,6 +937,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		st.Village.Deaths = len(w.Deaths()) // the villagers list forgets the dead after a while
 	}
 	st.Village.SleepingOutside = sleepingOutside
+	st.Village.Character = w.Character()
 	if name, next, missing := w.Stage(); name != "" {
 		st.Village.Stage = &stageJSON{Name: name, Next: next, Missing: missing}
 	}
@@ -1010,6 +1015,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Family:    w.Family(i),
 			Age:       known(age),
 			Old:       age >= 0 && w.Old(i),
+			Person:    personOf(w, i),
 		})
 	}
 	st.FeedTicks = []int{}

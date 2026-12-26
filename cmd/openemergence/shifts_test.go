@@ -70,6 +70,9 @@ func TestChoicesMatter(t *testing.T) {
 			if err := w.SetRule("nature", 0); err != nil { // and before the nature rule (goal-8 M5)
 				t.Fatal(err)
 			}
+			if err := w.SetRule("people", years); err != nil { // the old world of years 0 is from before people too
+				t.Fatal(err)
+			}
 			if w.SetBrain(llm.NewStub(seed)); random {
 				w.SetBrain(randomBrain{llm.NewStub(seed), rand.New(rand.NewSource(seed))})
 			}

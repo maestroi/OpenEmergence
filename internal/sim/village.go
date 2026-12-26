@@ -166,7 +166,7 @@ func parsePropose(s string) (string, int, int, bool) {
 // JobNames is GOAL "Jobs"' job names in the metrics order ("none" included —
 // naming none is the villager's choice). The metrics day rows carry one count
 // per name, so a row never omits a job.
-var JobNames = []string{"woodcutter", "quarrier", "fisher", "farmer", "builder", "hauler", "toolmaker", "none"}
+var JobNames = []string{"woodcutter", "quarrier", "fisher", "farmer", "forager", "builder", "hauler", "toolmaker", "none"}
 
 // validJob reports whether name is one of GOAL "Jobs"' job names ("none"
 // included — naming none is the villager's choice).

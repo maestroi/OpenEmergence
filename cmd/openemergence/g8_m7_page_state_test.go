@@ -16,7 +16,10 @@ import (
 )
 
 func TestG8M7PageState(t *testing.T) {
-	w := sim.NewWorld(512) // a new world runs with nature 1 (goal-8 M5)
+	w := sim.NewWorld(512)                         // a new world runs with nature 1 (goal-8 M5)
+	if err := w.SetRule("people", 0); err != nil { // the village from before the rule people
+		t.Fatal(err)
+	}
 	brain, err := newBrain("stub", "", 512)
 	if err != nil {
 		t.Fatal(err)

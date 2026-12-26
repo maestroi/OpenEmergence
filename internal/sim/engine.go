@@ -232,6 +232,7 @@ func (w *World) Tick() []Event {
 			}
 			w.pushFeed(de)
 			events = append(events, de)
+			w.lost(i)
 			// M4a: a death it saw — every living villager next to the dead
 			// one remembers it.
 			for j := range w.villagers {
@@ -641,6 +642,7 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		}
 		w.henDay() // goal-8 M4: the henhouses eat, lay and multiply at the day's turn
 	}
+	w.peopleTick()
 	// M6: the per-tick state hash goes into the save, so a replay can report
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
 	// the decisions recorded this tick (PLAN M6 item: the hash covers the

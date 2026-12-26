@@ -321,6 +321,8 @@ type Villager struct {
 
 	since int       // years.go: the tick it became single, of a dead one the tick it died
 	from  [2]string // years.go: the names of its parents, which stay when their graves are gone
+
+	person Person // people.go: stats, experience and favourite job
 }
 
 // Bush is one berry bush on the map (GOAL.md L25).
@@ -1089,6 +1091,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.natureOn() {
 		w.hashNature(h) // goal-8 M2: the saplings ride the state hash only with the rule on
+	}
+	if w.peopleOn() {
+		w.hashPeople(h)
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

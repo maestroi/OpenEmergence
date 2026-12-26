@@ -322,7 +322,7 @@ let lastList;
 function renderVillagerList(s) {
   const key = JSON.stringify([(s.villagers || []).map(v =>
     [v.id, v.name, v.job, v.action, v.hunger, v.energy, v.health, !!v.is_child, !!v.old,
-      v.last?.at(-1)?.tick, v.focus?.short])]);
+      v.last?.at(-1)?.tick, v.focus?.short]), s.village?.character]);
   if (key === lastList) return;
   lastList = key;
   const rows = (s.villagers || []).map(v => {
@@ -350,6 +350,7 @@ function renderVillagerList(s) {
     row.addEventListener('click', () => select(v.id));
     return row;
   });
+  if (s.village?.character) rows.unshift(element('div', s.village.character, 'character')); // the rule people
   listEl.replaceChildren(...rows);
 }
 
@@ -398,6 +399,22 @@ function groupedHistory(items, day, format) {
   }
   return [...groups.values()].map(({tick,text,date,count}) =>
     gameTime(tick,day)+' '+text+(count>1 ? ' ×'+count+(date===day?' today':'') : ''));
+}
+
+// The rule people: the favourite job, the four stats and the levels.
+function personBlock(v) {
+  const box = element('div', '', 'person');
+  const stats = element('div', '', 'stats');
+  for (const s of v.person.stats) {
+    const cell = element('span', s.name + ' ', 'stat');
+    cell.appendChild(element('b', String(s.value), ''));
+    stats.appendChild(cell);
+  }
+  const levels = v.person.levels.map(l => l.job + ' ' + l.level).join(', ');
+  box.appendChild(element('div', (v.is_child ? 'Wants to be · ' : 'Likes best · ') + v.person.likes, 'likes'));
+  box.appendChild(stats);
+  box.appendChild(element('div', 'Levels · ' + (levels ? levels + ' (of 5)' : 'none yet'), 'levels'));
+  return box;
 }
 
 function renderSel(s) {
@@ -453,6 +470,7 @@ function renderSel(s) {
     row.appendChild(element('span', needBar(value), 'bar' + danger));
     nodes.push(row);
   }
+  if (v.person) nodes.push(personBlock(v));
   const heading = text => nodes.push(element('div', text, 'heading'));
   const entry = text => nodes.push(element('div', text, 'entry'));
   if (v.plan?.goal) {

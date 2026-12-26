@@ -4,6 +4,22 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## Unreleased
+
+No two people are alike, so no two villages are. The rule `people` (1 in a new
+world, 0 switches it off) carries it; worlds saved before it load with `people`
+0 and go on with the same state hash.
+
+- **Stats, levels and a favourite job**: strength, dexterity, intelligence and
+  charisma, partly from the parents; work gives experience in five levels, and
+  children learn from others. With food enough people do what they like.
+- **Villages differ in size**: a shy village stays smaller, a sociable one grows
+  bigger.
+- **A full store saves the forest**: with `nature` on, a woodcutter whose store
+  takes no more wood plants trees until no stump is left, then takes other work.
+- **It is visible**: the villager panel shows stats, levels and favourite job, the
+  Villagers list begins with what the people of the village are like.
+
 ## 0.10.0
 
 The village lives from the land and has to look after it: the forest grows

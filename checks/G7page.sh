@@ -138,7 +138,7 @@ setTimeout(async () => {
         await click(tab[0], tab[1]);
         await sleep(400);
       }
-      const row = await evalv(`(() => { const el = document.getElementById("vrow-${id}"); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+      const row = await evalv(`(() => { const el = document.getElementById("vrow-${id}"); if (!el) return null; el.scrollIntoView({ block: "center" }); const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
       if (!row) return fail(name + ": no row for villager " + id + " in the list");
       await click(row[0], row[1]);
       await sleep(400);

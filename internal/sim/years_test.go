@@ -312,6 +312,7 @@ func TestLessChoosy(t *testing.T) {
 // Couples wait longer when the village fills up, and the old have no children.
 func TestCrowdedBirths(t *testing.T) {
 	w := settled(t, 2, 1)
+	w.SetRule("people", 0) // with it on, the character of a village moves this gap
 	if a, b, c := w.birthGap(20), w.birthGap(30), w.birthGap(50); a != 10*DayTicks || b != a || c != 3*a {
 		t.Errorf("gaps %d, %d, %d", a, b, c)
 	}

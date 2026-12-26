@@ -134,7 +134,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (55 rules ship):
+unit, default and allowed min/max (61 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -143,7 +143,7 @@ unit, default and allowed min/max (55 rules ship):
 A world started without a rules file lives by the default values in
 `rules/thriving.json` — the shipped source of the registry's defaults
 (`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3,
-`catch_fish` 2). A new world also starts with `layout` 1 and `years` 1, which are
+`catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town` and `people` 1, which are
 not in that file, so that an old village loaded with it goes on as it was.
 An unknown name or an out-of-range value is refused with a clear message
 naming the rule and its bound, and the process exits 2:
@@ -447,7 +447,7 @@ never runs out of stone for good:
   tools while there is less than 2 days of food in store.
 
 All of it is rules — `town`, `pit_work`, `pit_at`, `tool_wood`, `tool_stone`,
-`tool_work`, `tool_uses`, `tool_speed` — in the admin panel with the other 47.
+`tool_work`, `tool_uses`, `tool_speed` — in the admin panel with the other 53.
 The top bar shows the tools in store beside stone once the village has a
 workshop or a tool; a villager's panel says `has a tool`; the feed tells of the
 first pit, the town and the first tool; `run` prints the
@@ -488,7 +488,7 @@ village lives from the land and has to give back what it takes:
 
 All of it is rules — `nature`, `tree_days`, `sapling_days`, `plant_work`,
 `plant_below`, `root_food`, `hen_feed`, `hen_eggs`, `hen_days`, `hen_max`,
-`hen_meat` — in the admin panel with the other 44. `run` prints one line a
+`hen_meat` — in the admin panel with the other 50. `run` prints one line a
 day with the stage, quarry pits, workshops, henhouses, hens, standing trees
 and tools, and `--metrics` writes the same numbers per day; the page draws
 stump, sapling and tree, and grain and roots, apart, a tap on a henhouse says
@@ -521,7 +521,7 @@ days: spring, summer, autumn and winter, 10 days each. The top bar says
   is empty. A grave stays for 10 days.
 - **What keeps it going**: with fewer than 30 places left under the limit of 60
   people (`crowd_places`) couples wait longer for the next child, so a village settles
-  at about 50 people of all ages and doesn't fill up and then grow old all at once.
+  at about 50 people of all ages (40 to 55 with the rule `people`) and doesn't fill up and then grow old all at once.
   Who stays alone for more than 5 days (`choosy_days`) asks less of a partner, and
   those who can have children find each other.
 
@@ -536,6 +536,44 @@ store, in the same words as the page, and decides by itself.
 A world saved without the rule goes on with `years` 0, exactly as before, also with
 `rules/thriving.json`. Switched on there, everybody whose birthday is not known, or
 who would be too old by now, gets an age from the seed, spread over a whole life.
+
+## No two people alike
+
+With the rule `people` on 1, as in a new world, people differ, and so do villages.
+It needs the rule `shifts`.
+
+- **Stats**: everybody has strength, dexterity, intelligence and charisma, from 1 to
+  10, drawn from the world's seed. The founders of a village come from one stock, so
+  one village is strong and another one clever. Children are about the average of
+  their parents, up to 2 more or less.
+- **What a stat does**: work goes 2% faster per point (`stat_speed`): strength for
+  woodcutters and quarriers, dexterity for foragers, fishers and toolmakers,
+  intelligence for farmers and builders, charisma for haulers. A clever child learns
+  more from others. Charisma makes friends sooner, and it decides how big a village
+  gets: shy people feel crowded early and wait longer for the next child, sociable
+  ones wait less long (`quiet_places`). So one village settles at 40 people and
+  another one at 55.
+- **Levels**: finished work gives experience in that job. There are five levels; the
+  first takes 150 ticks of work (`level_work`), the second 4 times that, the third 9
+  times. Each makes the work 8% faster (`level_speed`). A level stays when somebody
+  takes another job, and it dies with its owner. A child learns the best job of a
+  parent, or else of the best worker of the village, up to level 2 (`teach_work`).
+  When the last one who knows a job well dies, the feed says so.
+- **A favourite job**: what somebody has the stat for, is good at, and saw at home.
+  It is a wish and no lock: people follow it while there is food enough. When food is
+  short everybody gets food.
+- **Full jobs**: a model sees the jobs that miss hands as a list, and the others in one
+  line: `Already full, but nobody stops you`. In a grown village that is much of the
+  work there is. A born woodcutter whose store takes no more wood fells nothing: it
+  plants trees until no stump is left, and then takes other work. A born quarrier
+  does go on, and that stone is lost. The people who do so are not needed for food.
+  Wood and stone each get at most two thirds of the room for both.
+
+Select a villager to see its stats, levels and favourite job. The Villagers list
+begins with what the people of the village are like, and what that does to its size.
+
+A world saved without the rule goes on with `people` 0, exactly as before. Switched
+on there, everybody gets stats at once and starts to learn from then on.
 
 ## The size of the map
 
