@@ -248,6 +248,11 @@ func TestFamiliesBookWithoutFamilies(t *testing.T) {
 	if n := len(lw.Families()); n == 0 {
 		t.Fatal("no families after loading a book without families")
 	}
+	for _, f := range lw.Families() {
+		if f.DiedOut && (f.LastTick <= 0 || f.LastTick >= 40*sim.DayTicks || f.LastName == "") {
+			t.Errorf("died-out family %s was not given the day its last one died: %+v", f.Name, f)
+		}
+	}
 	for i := range lw.Villagers() {
 		v := lw.Villagers()[i]
 		if v.Dead {

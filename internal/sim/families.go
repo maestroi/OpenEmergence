@@ -38,7 +38,7 @@ var familyNames = []string{
 	"Perrin", "Quinlan", "Roden", "Sven", "Talon", "Ulric", "Varen", "Wick",
 	"Yandel", "Zerik", "Ashlin", "Bryn", "Cadel", "Dellen", "Emmet", "Falk",
 	"Gwenn", "Haren", "Idris", "Jeral", "Keld", "Laver", "Mullen", "Neryn",
-	"Ordel", "Pavy", "Quillan", "Reyner", "Soren", "Talen", "Ulden", "Vellin",
+	"Ordel", "Pavy", "Quillan", "Reyner", "Soren", "Talen", "Uldar", "Vellin",
 }
 
 // FamilyRecord is one name that was ever used in the village.
@@ -353,17 +353,21 @@ func (w *World) markDiedOut() {
 		if f.DiedOut > 0 || counts[f.ID] > 0 {
 			continue
 		}
-		last, name := w.tick, ""
+		// The last death among the members, whenever it was: a book
+		// loaded from a save begins after those deaths, not at them.
+		last, name := -1, ""
 		for _, id := range f.Members {
 			if p := w.lives.Find(id); p != nil {
 				if e, dead := p.Death(); dead && e.Tick >= last {
 					last, name = e.Tick, p.Name
-				} else if name == "" && p.Name != "" {
+				} else if last < 0 && name == "" && p.Name != "" {
 					name = p.Name
 				}
 			}
 		}
-		f.DiedOut, f.LastName = last, name
+		if last >= 0 {
+			f.DiedOut, f.LastName = last, name
+		}
 	}
 }
 
