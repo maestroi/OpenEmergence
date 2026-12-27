@@ -3,10 +3,10 @@
 
 The list is checks/ci-list.json, which OpenLoop writes from CHECKS.md and the finished plans, with the seconds each
 check took. For each check that passes, one line `OPENLOOP-CHECK ok <sha256 of its command>` goes to the log: OpenLoop
-skips exactly those on its own machine and runs the rest there."""
+skips exactly those on its own machine and runs the rest there. A check with a `here` runs only there, for that reason."""
 import hashlib, json, os, signal, subprocess, sys, tempfile, time
 
-LIMIT = 900  # seconds for one check; OpenLoop's own machine is faster and allows 600
+LIMIT = 1800  # seconds for one check; two of them run verify.sh and much more, each on a machine of its own
 
 
 def parts(checks, n):
@@ -39,7 +39,7 @@ def run(cmd):
 def main():
     k, n = int(sys.argv[1]), int(sys.argv[2])
     with open("checks/ci-list.json") as f:
-        mine = parts(json.load(f), n)[k - 1]
+        mine = parts([c for c in json.load(f) if not c.get("here")], n)[k - 1]
     tag = "v" + open("VERSION").read().strip()
     tagged = subprocess.run(["git", "rev-parse", "-q", "--verify", "refs/tags/" + tag], stdout=subprocess.DEVNULL).returncode == 0
     failed = []
@@ -57,7 +57,7 @@ def main():
         else:
             failed.append((c, out))
     for c, out in failed:
-        print("\n==> FAIL %s\n    %s\n%s" % (c["name"], c["cmd"], out[-3000:]))
+        print("\n==> FAIL %s\n    %s\n%s" % (c["name"], c["cmd"], out[-3000:].replace("OPENLOOP-CHECK", "(OPENLOOP-CHECK)")))  # only this script says so
     print("\npart %d of %d: %d checks, %d failed" % (k, n, len(mine), len(failed)))
     for c, _ in failed:
         print("FAIL " + c["name"])
