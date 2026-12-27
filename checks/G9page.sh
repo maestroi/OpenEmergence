@@ -470,23 +470,57 @@ setTimeout(async () => {
     await sleep(600);
     // The taps: the well says what it is for; the knower's panel says what he
     // knows and the one who does not know has no such line.
-    const wpts = await evalv(`(() => {
+    // The paused moment can cover the well's face — a firefighter standing on
+    // it, a neighbour's hit area over it, sprites mid-rebuild (seen 2026-12-27:
+    // the phone taps read the farm plot's line, and empty ground between
+    // clicks) — so tap points are chosen where no other interactive object
+    // stands, nearest the well's face first, and a failed round moves the
+    // world a moment (the cover moves) and tries again.
+    const wpts = () => evalv(`(() => {
       let sp = null; const walk = o => { if (o.label === "well") sp = sp || o; (o.children || []).forEach(walk); };
       walk(app.stage); if (!sp) return null;
       const r = app.canvas.getBoundingClientRect();
-      // A dense grid over the well's face: on the phone scale an adjacent
-      // farm plot can cover the old five points, so sample more of the well's
-      // own hit area until one reads "Well." (the loop breaks on it).
-      const offs = [[0,-8],[0,-16],[-8,-12],[8,-12],[0,-24],[-8,-20],[8,-20],[0,-4],[-4,-12],[4,-12],[-4,-20],[4,-20],[-12,-16],[12,-16],[0,-30]];
-      return offs.map(([x, y]) => { const g = sp.toGlobal({ x, y }); return [r.left + g.x, r.top + g.y]; });
+      const rects = [];
+      const walk2 = o => {
+        if (o !== sp && o.eventMode === "static" && o.hitArea) {
+          const ha = o.hitArea;
+          const cs = [[ha.x, ha.y], [ha.x + ha.width, ha.y], [ha.x, ha.y + ha.height], [ha.x + ha.width, ha.y + ha.height]]
+            .map(([x, y]) => o.toGlobal({ x, y }));
+          rects.push([Math.min(...cs.map(c => c.x)) + r.left, Math.min(...cs.map(c => c.y)) + r.top,
+                      Math.max(...cs.map(c => c.x)) + r.left, Math.max(...cs.map(c => c.y)) + r.top]);
+        }
+        (o.children || []).forEach(walk2);
+      };
+      walk2(app.stage);
+      const vils = [];
+      try { for (const [, v] of views) if (v.c.visible) { const g = v.c.toGlobal({ x: 0, y: 0 }); vils.push([g.x + r.left, g.y + r.top]); } } catch {}
+      const ha = sp.hitArea;
+      const pts = [];
+      for (let x = ha.x + 3; x <= ha.x + ha.width - 3; x += 3)
+        for (let y = ha.y + 3; y <= ha.y + ha.height - 3; y += 3) {
+          const g = sp.toGlobal({ x, y }); const px = r.left + g.x, py = r.top + g.y;
+          if (rects.some(([a, b, c, d]) => px >= a && px <= c && py >= b && py <= d)) continue;
+          if (vils.some(([vx, vy]) => Math.abs(vx - px) < 6 && Math.abs(vy - py) < 6)) continue;
+          pts.push([px, py, Math.hypot(x, y + 16)]);
+        }
+      pts.sort((a, b) => a[2] - b[2]);
+      return pts.slice(0, 40).map(p => [p[0], p[1]]);
     })()`);
-    if (!wpts) return fail(size + ": no well sprite on the map");
     let said = "";
-    for (const pt of wpts) {
-      await click(pt[0], pt[1]);
-      await sleep(250);
-      said = await evalv(`document.getElementById("why").textContent`);
-      if (/^Well\./.test(said)) break;
+    for (let round = 0; round < 4 && !/^Well\./.test(said); round++) {
+      const pts = await wpts();
+      if (!pts) return fail(size + ": no well sprite on the map");
+      if (!pts.length) { // fully covered: move the world a moment so the cover moves
+        await post("/api/play"); await sleep(1500); await post("/api/pause"); await sleep(600);
+        continue;
+      }
+      for (const pt of pts) {
+        await click(pt[0], pt[1]);
+        await sleep(250);
+        said = await evalv(`document.getElementById("why").textContent`);
+        if (/^Well\./.test(said)) break;
+      }
+      if (!/^Well\./.test(said)) { await post("/api/play"); await sleep(1500); await post("/api/pause"); await sleep(600); }
     }
     if (!/^Well\..*Water to put out fires/.test(said)) return fail(size + ": the tap on the well says: " + said);
     // The well toast (#why, bottom-centre, z-index above the canvas) still
