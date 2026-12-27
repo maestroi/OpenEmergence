@@ -325,7 +325,8 @@ type Villager struct {
 
 	WellBuilt int // goal-9 M12 (well.go): the last tick this villager did a tick of build on a well site
 
-	stride int // layout.go: the part of a step that is left over on a path
+	stride    int  // layout.go: the part of a step that is left over on a path
+	fieldWalk bool // tidy: this walk starts or ends on a field, so planted squares keep their usual cost
 
 	since int       // years.go: the tick it became single, of a dead one the tick it died
 	from  [2]string // years.go: the names of its parents, which stay when their graves are gone
@@ -486,6 +487,8 @@ type World struct {
 	births         int            // goal-4 M1d: children born so far (GOAL "Families and births")
 	birthDay       int            // goal-4 M1d: children born in the current game day (the metrics row)
 	birthCooldown  map[int]int    // goal-4 M1d: building index -> tick of its last birth (once every 3 game days per house)
+	lives          Lives          // lives.go: what happened to everybody; not in the state hash
+	watch          lifeWatch      // lives.go
 	proposeRefusal string         // goal-4 M1c: why the last propose was refused (feed)
 	// goal-4 M1c: the kind of building that finished on the action just
 	// applied, so applyDecision can carry the decision's own feed line as
@@ -541,6 +544,7 @@ type World struct {
 
 	calendar calendar     // years.go
 	seasons  []SeasonStat // years.go: what happened in each season so far
+	oldAges  bool         // years.go: a replay of a save from before giveAges gave everybody grown an age
 
 	// speed.go: room to work in, no part of the world.
 	goals  marks
@@ -548,7 +552,15 @@ type World struct {
 	land   []int32 // lands() of landOf
 	landOf []int
 	landAt int
-	queues [2][]int32
+	queues [3][]int32
+
+	talks []Talk // talk.go: for whoever watches, no part of the world
+
+	yard      Graveyard // tidy.go: the graveyard, empty until the first death
+	sown      []bool
+	fieldOcc  []bool // tidy: which squares are a field, rebuilt when the field list changes
+	fieldOccN int
+	fieldDest bool // tidy: this search starts or ends on a field, so planted squares keep their usual cost
 }
 
 // names is the GOAL.md L31 fixed name list — it covers the stock world's 20
@@ -709,6 +721,7 @@ func NewWorldSized(seed int64, villagers int, resourceScale float64, size int) *
 	}
 	w.initRelations() // M4b: every pair starts at 0
 	w.initAskState()  // M1b-2: the spacing clock and the met-today pairs start fresh
+	w.beginLives()
 	return w
 }
 
@@ -1171,6 +1184,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.fire != nil || len(w.fires) > 0 {
 		w.hashFire(h) // goal-9 M1: the fire rides the hash only once one has started
+	}
+	if w.tidyOn() {
+		w.hashTidy(h)
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

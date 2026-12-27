@@ -72,6 +72,8 @@ The page also has:
   to 25 news lines stay in it when newer decisions arrive. It stands still
   while you read back, and on a desktop the bar on top sets its height (also
   with the arrow keys);
+- two villagers who talk in the evening have a small sign (`…`) above them: tap it,
+  or follow one of them, and you hear what they say ("Listening to villagers");
 - houses with somebody asleep inside are dark and say how many (`Zzz 2`): a tap
   lists them. Who sleeps outside stays on the map.
 
@@ -102,6 +104,60 @@ same **what comes first** line and the villager list its short form (yardstick
 `checks/G6M2.sh`: "the phone layout shows the same focus line and short");
 tapping empty ground clears the selection. The map is drawn with PixiJS
 (`web/vendor/pixi.min.js`, MIT).
+
+### Your person
+
+Select a villager and press **My person**. The choice stays in this browser; there are
+no accounts. From then on the name stands on the map, and a tap on it takes you there.
+
+- **Life story**: everybody's panel tells their life, the newest last, with the day and
+  the season: born to whom, learned a job and got good at it, became a couple,
+  children, a new home, lost somebody, died and of what. The family stands under it, and
+  a tap on a name goes there.
+- **While you were away**: when you come back, a card says what mattered most since
+  your last visit, six lines at most: first about your person, then the family, then
+  the village (`The village lost its last skilled fisher, Mira.`). Close it, and it stays
+  away until there is something new.
+- **After a death** the card says how and when, and offers the living children or other
+  relatives to follow next. The story stays readable, also when the grave is gone.
+- **A village that was started again** has other people, also with the same seed. The
+  page says so and offers to pick somebody new.
+
+The server writes the stories down for everybody, also while nobody watches, and keeps
+them in the save, so they survive a restart like the village does: from the last
+autosave. They come only from what happened, never from a language model, and the village
+plays exactly as it would without them. A save from before there were stories starts
+with `Nothing is known from before day 41.` The last 4000 dead keep their story, those of
+some 10,000 days.
+
+`GET /api/life?person=ID` (or `?villager=ID` with an id from `/api/state`) is the story
+of one person; with `&since=TICK` also what happened after that tick. `checks/person-page.sh`
+tries all of it in a real browser.
+
+## Listening to villagers
+
+In the evening people who are near each other talk. A small sign above two of them
+shows it; tapping it, or following one of them, opens their conversation: 3 to 6
+short lines, one after the other, with their names.
+
+The game has decided who talks and how it goes (whether they like each other
+better afterwards). The words come after that and change nothing: a village
+that is watched lives exactly like one that is not. They are made from what is
+so: the two and their characters, jobs, family, memories and feelings for each
+other, the season, the food in store, a recent birth or death.
+
+- With a model (`--llm`), it writes the conversation when the first page asks
+  for it, and everybody who opens it gets the same one. Decisions always go first:
+  a conversation waits for a free slot and gives it back when a villager has to
+  decide. At most 2 are written at once and 10 a minute.
+- With the stub, over that limit, or when the model fails or needs more than 15
+  seconds, built-in lines filled in with the same facts take their place.
+- What the model writes is checked for words about things the village doesn't have
+  or that nobody told it, and asked for again. That check is a list of words, so now
+  and then a villager still exaggerates.
+
+`GET /api/talk?a=ID&b=ID` gives the lines of two villagers who are talking now
+(`talks` in `/api/state` names them); for any other two it has none.
 
 ## The admin panel
 
@@ -135,7 +191,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (74 rules ship):
+unit, default and allowed min/max (76 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -144,8 +200,9 @@ unit, default and allowed min/max (74 rules ship):
 A world started without a rules file lives by the default values in
 `rules/thriving.json` — the shipped source of the registry's defaults
 (`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3,
-`catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town` and `people` 1, which are
+`catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town`, `people` and `tidy` 1, which are
 not in that file, so that an old village loaded with it goes on as it was.
+`starting_stock` is the food a new village begins with; later it changes nothing.
 An unknown name or an out-of-range value is refused with a clear message
 naming the rule and its bound, and the process exits 2:
 
@@ -292,7 +349,8 @@ A new world starts with 20 villagers, one storehouse beside the field holding
   rock tile (6 ticks → 1 stone; a tile holds 10, then becomes grass), and
   fish from `fish`ing a grass tile next to water (6 ticks → 1 fish, 4 within
   5 tiles of a fishing hut). Eating a fish lowers hunger by 30, like a berry
-  or a crop.
+  or a crop. A village where people choose jobs (`shifts` 1) never builds a
+  hut, so `fish_work_hut` only counts where one stands already.
 - **Jobs**: each villager names its job in its day plan — woodcutter,
   quarrier, fisher, farmer, builder, hauler or none — and it can change from
   one day to the next. The stub chooses by need; a model server gets the
@@ -539,8 +597,9 @@ A model is told its age, the season, the days until winter and the days of food 
 store, in the same words as the page, and decides by itself.
 
 A world saved without the rule goes on with `years` 0, exactly as before, also with
-`rules/thriving.json`. Switched on there, everybody whose birthday is not known, or
-who would be too old by now, gets an age from the seed, spread over a whole life.
+`rules/thriving.json`. Switched on there, everybody grown gets an age from the seed,
+spread over a whole life: who was there first is the oldest, and children keep their
+birthdays. A full village of 60 shrinks to some 35 to 50 people and then holds.
 
 ## No two people alike
 
@@ -708,6 +767,25 @@ Every one is a number in the admin panel, changed while the village runs:
 | `well_people` | 20 | people per well the village wants |
 | `well_growth` | 25 | % extra growth a field square near a well gets outside winter |
 
+## A tidy village
+
+With the rule `tidy` on 1, as in a new world, the village keeps its dead in one
+place and its new fields in one block.
+
+- **Graveyard**: at the first death the village picks a reachable spot just
+  outside it, about 4–8 squares from the nearest building, off paths, doors
+  and fields, with room to grow. Graves go there in rows and the page draws
+  a fence. Nothing else is built on it. When the yard is full, the oldest grave
+  is reused or the yard grows. With `years` off, graves do not pile up without
+  end. If there is no room, the grave stays where the person died.
+- **Fields**: a new farm plot gets its eight squares as one neat block and
+  prefers a place beside another plot. If no full block fits, another spot is
+  chosen. Old fields stay where they are.
+- **Walking**: a planted square costs more to walk (`crop_cost`, default 250),
+  so people go around unless they work there. Planted squares stay walkable.
+
+A world saved without the rule goes on with `tidy` 0, exactly as before.
+
 ## The size of the map
 
 A world is 64×64 squares unless you ask for more:
@@ -748,7 +826,7 @@ first line that applies wins, and a lower one never holds up a higher one:
    that is already open before opening another.
 4. **Family and friends**: fed villagers with a home spend time with the
    people they live with.
-5. **More**: extra storage, fishing huts and fields.
+5. **More**: extra storage and fields.
 
 A model decides for itself, survival included — this order is not forced on
 it; it is told the village's needs in the same words the panel uses.

@@ -165,6 +165,7 @@ type SaveVillager struct {
 	Knows     []string `json:"knows,omitempty"`     // goal-9 M10 (well.go): what the villager knows — "well"
 	WellBuilt int      `json:"wellBuilt,omitempty"` // goal-9 M12 (well.go): the last build tick on a well site
 	Stride    int      `json:"stride,omitempty"`    // layout: the part of a step that is left over
+	FieldWalk bool     `json:"fieldWalk,omitempty"` // tidy: this walk starts or ends on a field
 	Action    string   `json:"action"`
 	Dead      bool     `json:"dead"`
 	Sleeping  bool     `json:"sleeping"`
@@ -247,6 +248,8 @@ type SaveDoc struct {
 	Fires         []FireRecord   `json:"fires,omitempty"`         // goal-9 M1: the fires that are over, in order
 	Calendar      *calendar      `json:"calendar,omitempty"`      // years: where in the year the village is
 	Seasons       []SeasonStat   `json:"seasons,omitempty"`       // years: what happened in each season
+	Yard          *Graveyard     `json:"yard,omitempty"`          // tidy: the graveyard
+	Lives         *Lives         `json:"lives,omitempty"`         // what happened to everybody (lives.go)
 	Tiles         []int          `json:"tiles"`
 	Deaths        []Death        `json:"deaths,omitempty"` // everybody who died so far
 	Bushes        []SaveBush     `json:"bushes"`
@@ -286,7 +289,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -333,8 +336,13 @@ func (w *World) Snapshot() SaveDoc {
 		c := w.calendar
 		doc.Calendar, doc.Seasons = &c, w.Seasons()
 	}
+	if w.yard.W > 0 {
+		y := w.yard
+		doc.Yard = &y
+	}
 	doc.Wear = copyIntMap(w.wear)
 	doc.Deaths = w.Deaths()
+	doc.Lives = w.lives.copy()
 	// goal-4 M1b: the resource overlays and the work in flight ride the save
 	// (GOAL "Conventions": everything new rides the save document).
 	doc.Rocks = copyIntMap(w.rockAt)
@@ -364,6 +372,7 @@ func (w *World) Snapshot() SaveDoc {
 			Knows:     slices.Clone(v.Knows),
 			WellBuilt: v.WellBuilt,
 			Stride:    v.stride,
+			FieldWalk: v.fieldWalk,
 			Action:    v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
 			IsChild:      v.IsChild,
@@ -557,6 +566,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		m := *doc.Move
 		w.move = &m
 	}
+	if doc.Yard != nil {
+		w.yard = *doc.Yard
+	}
 	if err := w.checkEvolve(); err != nil {
 		return nil, err
 	}
@@ -594,6 +606,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			Knows:     append([]string(nil), sv.Knows...),
 			WellBuilt: sv.WellBuilt,
 			stride:    sv.Stride,
+			fieldWalk: sv.FieldWalk,
 			Action:    sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
@@ -701,6 +714,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	w.classCounts = map[string]int{}
 	w.askCounts = map[string]int{}
 	w.initAskState() // M1b-2: the spacing clock and met-today pairs start fresh on a load
+	w.loadLives(doc.Lives)
 	return w, nil
 }
 

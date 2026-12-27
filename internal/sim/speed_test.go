@@ -64,6 +64,7 @@ func TestQuickHashIsFNV(t *testing.T) {
 func TestMarkedSquaresFindTheSame(t *testing.T) {
 	for seed := int64(1); seed <= 3; seed++ {
 		w := NewWorld(seed)
+		w.SetRule("tidy", 0) // nearest() and nearestField agree on the old costs
 		r := rand.New(rand.NewSource(seed))
 		for i := range w.bushes {
 			w.bushes[i].Berries = r.Intn(6)

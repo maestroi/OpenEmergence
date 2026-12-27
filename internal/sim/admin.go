@@ -31,11 +31,25 @@ func (w *World) AdminTouched() bool { return w.adminTouched }
 // AdminSetRule changes one game number and records it, so a panel rule edit
 // counts from the next tick and rides the save and the replay.
 func (w *World) AdminSetRule(name string, value int) error {
+	stock := w.Rule("starting_stock")
 	if err := w.Rules().Set(name, value); err != nil {
 		return err
 	}
 	w.RecordGod("set_rule", SaveGod{Rule: name, Value: value})
+	w.restock(stock)
 	return nil
+}
+
+// restock gives a village that has not begun the food that starting_stock says
+// now: it was made, store and all, before anybody could set a rule. The log has
+// it as added food, so a save from before this replays with the store it had.
+func (w *World) restock(before int) {
+	n := max(w.Rule("starting_stock")-before, -w.village.Food)
+	if w.tick > 0 || n == 0 {
+		return
+	}
+	w.village.Food += n
+	w.godLog = append(w.godLog, SaveGod{Action: "add_stock", Kind: "food", Amount: n})
 }
 
 // SetRule changes one game number the way a --rules file does: recorded, so a
@@ -45,17 +59,21 @@ func (w *World) SetRule(name string, value int) error {
 	if v, ok := w.Rules().Get(name); ok && v == value {
 		return nil
 	}
+	stock := w.Rule("starting_stock")
 	if err := w.Rules().Set(name, value); err != nil {
 		return err
 	}
 	w.godLog = append(w.godLog, SaveGod{Tick: w.tick, Action: "set_rule", Rule: name, Value: value})
+	w.restock(stock)
 	return nil
 }
 
 // AdminResetRules puts every rule back to its default and records the reset.
 func (w *World) AdminResetRules() {
+	stock := w.Rule("starting_stock")
 	w.Rules().Reset()
 	w.RecordGod("reset_rules", SaveGod{})
+	w.restock(stock)
 }
 
 // AdminAddStock adds amount items of one storehouse kind to the village

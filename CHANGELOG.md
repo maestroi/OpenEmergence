@@ -51,6 +51,36 @@ trouble somebody gets the first invention, the well. The rule `disasters`
   `fire_deaths`, `idea_chance`, `well_people` and `well_growth`, each one a
   number in the admin panel.
 
+Whoever watches can listen to the villagers. Watching changes nothing in the
+village: no rule, and the same saves and state hashes.
+
+- **Conversations**: two who talk in the evening have a small sign above them.
+  Tapping it, or following one of them, opens 3 to 6 short lines about what is so
+  in their lives: work, family, food, season, a birth, a death.
+- **Who writes them**: the model, when a page asks, once for all watchers, after
+  every decision and at most 10 a minute; otherwise built-in lines.
+
+Pick **My person** and come back to see how they are.
+
+- **Life stories**: everybody's panel tells their life, from birth to death, with
+  the day and the season. The server keeps them in the save; the state hash,
+  replays and older saves stay as they are.
+- **While you were away**: a card with at most six lines, about your person, the
+  family and the village. After a death it offers the relatives to follow next.
+
+The village keeps its dead in one yard, new fields in one block, and walks
+around planted squares. The rule `tidy` (1 in a new world, 0 switches it off)
+carries it; worlds saved before it load with `tidy` 0 and go on with the same
+state hash.
+
+- **Graveyard**: the first death picks a reachable spot just outside the village, about 4–8 squares from the nearest building, with room to grow.
+  Graves go there in rows, the page draws a fence, and nothing else is built
+  on it.
+- **Fields**: a new farm plot gets its eight squares as one neat block and
+  prefers a place beside another plot. Old fields stay where they are.
+- **Walking**: a planted square costs more (`crop_cost`). People go around
+  unless they work there, and planted squares stay walkable.
+
 ## 0.10.0
 
 The village lives from the land and has to look after it: the forest grows

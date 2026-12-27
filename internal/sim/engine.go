@@ -194,6 +194,8 @@ func (w *World) Tick() []Event {
 			tilesFromFood := w.nearestFoodTiles(v.X, v.Y)
 			v.Action = "grave"
 			v.path = nil
+			dieX, dieY := v.X, v.Y
+			w.bury(i)
 			// goal-5 M5a (GOAL outcome 6, compare's column): a starvation
 			// death while the storehouse still held food is counted — before
 			// the dead villager's carry goes back, so the carry is not the
@@ -251,7 +253,7 @@ func (w *World) Tick() []Event {
 				if j == i || w.villagers[j].Dead {
 					continue
 				}
-				if abs(w.villagers[j].X-v.X)+abs(w.villagers[j].Y-v.Y) == 1 {
+				if abs(w.villagers[j].X-dieX)+abs(w.villagers[j].Y-dieY) == 1 {
 					w.remember(j, Memory{Tick: w.tick, Kind: MemDeath, Text: "saw " + v.Name + " die", Other: v.Name, BushX: -1, BushY: -1})
 				}
 			}
@@ -435,8 +437,9 @@ func (w *World) Tick() []Event {
 					if v.X == tx && v.Y == ty {
 						continue // already home
 					}
-					if p := w.pathTo(v.X, v.Y, tx, ty); len(p) > 0 {
+					if p := w.pathFor(i, tx, ty); len(p) > 0 {
 						v.path = p
+						w.markFieldWalk(i, tx, ty)
 						v.Action = "move_to"
 						v.Sleeping = false
 					}
@@ -659,6 +662,7 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		w.childKnowledge() // goal-9 M12: a child with a living parent who knows learns at midnight
 	}
 	w.peopleTick()
+	w.keepLives()
 	// M6: the per-tick state hash goes into the save, so a replay can report
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
 	// the decisions recorded this tick (PLAN M6 item: the hash covers the
@@ -1064,8 +1068,9 @@ func (w *World) execute(i int, d Decision) bool {
 	}
 	if byModel(d) {
 		if x, y, ok := w.errandTile(i, d); ok {
-			if path := w.pathTo(v.X, v.Y, x, y); len(path) > 0 {
+			if path := w.pathFor(i, x, y); len(path) > 0 {
 				v.path = path
+				w.markFieldWalk(i, x, y)
 				v.gatherIntent = d.Action == "gather"
 				v.Action = "move_to"
 				v.Sleeping = false
@@ -1563,12 +1568,13 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "idle"
 			return false
 		}
-		path := w.pathTo(v.X, v.Y, x, y)
+		path := w.pathFor(i, x, y)
 		if len(path) == 0 {
 			v.Action = "idle" // already there or unreachable: refuse
 			return false
 		}
 		v.path = path
+		w.markFieldWalk(i, x, y)
 		v.Action = "move_to"
 		v.Sleeping = false
 		v.workKind, v.workTile = "", -1 // M1e: work ends when the villager walks off it

@@ -21,7 +21,7 @@ func TestFireOffIsTheOldGame(t *testing.T) {
 	for i, want := range [3]uint64{0x4d0f00b421e6d2c7, 0x3948a4b39374a97a, 0xe833aae57290c444} {
 		t.Run(fmt.Sprintf("seed%d", i+1), func(t *testing.T) {
 			t.Parallel()
-			w := peopled(t, int64(i+1), 64, map[string]int{"disasters": 0}) // the old game: no disasters
+			w := peopled(t, int64(i+1), 64, map[string]int{"disasters": 0, "tidy": 0}) // the old game: no disasters, no tidy
 			if ticks(w, 60*sim.DayTicks); w.StateHash() != want {
 				t.Errorf("state %016x, was %016x", w.StateHash(), want)
 			}

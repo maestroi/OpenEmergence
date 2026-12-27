@@ -25,6 +25,9 @@ func sized(seed int64, size, layout int) *sim.World {
 			panic(err)
 		}
 	}
+	if err := w.SetRule("tidy", 0); err != nil { // the proof hashes are the ones from before it
+		panic(err)
+	}
 	w.SetBrain(llm.NewStub(seed))
 	return w
 }

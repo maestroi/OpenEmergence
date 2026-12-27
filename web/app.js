@@ -419,6 +419,7 @@ function personBlock(v) {
 }
 
 function renderSel(s) {
+  window.lifePanel?.(s); // person.js: the life story
   const v = (s.villagers || []).find(x => x.id === selected);
   if (!v) {
     selEl.textContent = '';
@@ -699,6 +700,8 @@ let look = ''; // the season whose colours the map has
 function place(layer, sheet, index, x, y, label) {
   const sprite = new PIXI.Sprite((sheet[look] || sheet.frames)[index]);
   sprite.label = label;
+  if (label === 'tree') scenery.dress(sprite, look, 'tree' + index);
+  if (label === 'fence') scenery.dress(sprite, look, label);
   sprite.anchor.set(sheet.anchor[0] / sheet.size[0], sheet.anchor[1] / sheet.size[1]);
   sprite.x = x;
   sprite.y = y;
@@ -846,6 +849,18 @@ function terrain(s) {
     if (!crops.has(i-N) && (!crops.has(i-1) || !crops.has(i+1)))
       place(mapG,details,details.fence,px(i),foot(i)-TILE,'fence');
   }
+  const yard = s.graveyard;
+  if (yard) {
+    for (let y = yard.y; y < yard.y + yard.h; y++) {
+      for (let x = yard.x; x < yard.x + yard.w; x++) {
+        const i = y * N + x;
+        if (y === yard.y)
+          place(mapG,details,details.fence,px(i),foot(i)-TILE,'fence');
+        if (x === yard.x || x === yard.x + yard.w - 1 || y === yard.y + yard.h - 1)
+          place(mapG,details,details.posts,px(i),foot(i),'posts');
+      }
+    }
+  }
   for (const [i,frame] of bridges) {
     place(mapG,meadow,frame,px(i),foot(i),'bridge');
     place(mapG,details,details.posts,px(i),foot(i),'posts');
@@ -932,6 +947,7 @@ function tapBuilding(sprite, b) {
   const {width: w, height: h} = sprite.texture.frame;
   sprite.eventMode = 'static';
   sprite.cursor = 'pointer';
+  scenery.name(sprite, b);
   sprite.hitArea = new PIXI.Rectangle(-w/2-6, -h-14, w+12, h+20); // with its name: 44 px for a finger
   sprite.addEventListener('pointertap', () => {
     if (drag?.moved) return;
@@ -967,19 +983,19 @@ function scaffold(sprite, w, h) {
 function buildings(s) {
   if (!buildL) return;
   const sites = s.village?.sites || [];
-  const key = JSON.stringify([s.buildings, sites]);
+  const key = JSON.stringify([look, s.buildings, sites]);
   if (key === buildingsKey) return;
   buildingsKey = key;
   buildL.removeChildren().forEach(o => o.destroy());
   fireL.removeChildren().forEach(o => o.destroy()); // goal-9 M2: nothing burns, nothing glows
   fireSprites = [];
-  for (const {zzz} of houses.values()) zzz?.destroy();
+  for (const {zzz, light} of houses.values()) { zzz?.destroy(); light?.destroy(); }
   houses.clear();
-  const names = [];
+  scenery.clearNames();
   for (const b of s.buildings || []) {
     if (!b.done && !b.ruin) continue; // goal-9 M2: a ruin stands drawn in its place
     const drawn = b.name && b.name !== BUILDING_NAMES[b.kind] ? b.name.replaceAll(' ', '_') : b.kind; // stone_house
-    const sprite = art.sprite(drawn);
+    const sprite = scenery.dress(art.sprite(drawn), look, drawn, b);
     sprite.label = drawn;
     const {width: w, height: h} = sprite.texture.frame;
     sprite.anchor.set(.5, 1); // bottom-centre of the footprint
@@ -998,21 +1014,6 @@ function buildings(s) {
     }
     if (b.kind === 'house' && !b.ruin) houses.set(spot(b), {sprite});
     if (b.task && !b.ruin) scaffold(sprite, w, h); // a ruin is no building site
-    const name = new PIXI.Text({text: nameOf(b), // goal-7 M7: the building's own name — "stone house", "big storehouse"
-      style: {fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 12, fill: '#fff6ce', stroke: {color: '#302339', width: 3}}});
-    name.anchor.set(.5, 1);
-    name.x = sprite.x;
-    name.y = sprite.y - h - 2;
-    name.kind = b.kind;
-    names.push(name);
-  }
-  // A name that would run over another one is left out, the kinds there are
-  // many of first; a tap still says it.
-  const many = n => names.filter(o => o.kind === n.kind).length;
-  const shown = [];
-  for (const n of names.map(n => [many(n), n]).sort((a, b) => a[0] - b[0]).map(x => x[1])) {
-    if (shown.some(o => Math.abs(o.x - n.x) < (o.width + n.width) / 2 && Math.abs(o.y - n.y) < (o.height + n.height) / 2)) n.destroy();
-    else shown.push(buildL.addChild(n));
   }
   for (const site of sites) {
     const sprite = art.sprite(site.kind + '_site');
@@ -1047,13 +1048,14 @@ function drawMap(s) {
   }
   buildings(s);
   paths(s);
-  const key = JSON.stringify([look,s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),hasDoors(s)]);
+  const key = JSON.stringify([look,s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),hasDoors(s),s.graveyard]);
   if (key !== landscape) {
     landscape = key;
     harvest = null;
     mapG.removeChildren().forEach(o => o.destroy());
     villagersL.children.slice().filter(o => o.label==='tree' || o.label==='sapling').forEach(o => o.destroy());
     terrain(s);
+    scenery.foliage(villagersL);
   }
   const status = JSON.stringify([s.field,s.bushes,s.rain]);
   if (harvest === status) return;
@@ -1199,6 +1201,7 @@ function speaking(v, tick) {
 // Keep world coordinates intact. Only the drawn bodies and their hit areas move.
 function arrangeVillagers(s) {
   darkHouses(s);
+  scenery.lights(s, houses, night.alpha > 0);
   if (asleep?.node.isConnected) listAsleep(s);
   const tiles = new Map();
   for (const v of s.villagers) {
@@ -1403,11 +1406,8 @@ function frame(now) {
         f.texture = tex[k % tex.length];
       }
     }
-    const waves = art.details.waves;
-    ripples.forEach((sprite,i) => {
-      sprite.texture = art.details.frames[waves[Math.floor(now/580+i)%waves.length]];
-      sprite.alpha = .65 + .3*Math.sin(now/600+i);
-    });
+    scenery.showName(building);
+    scenery.animate(now, look, houses, ripples);
     layoutNames();
     rainG.clear();
     if (state.rain) { // GOAL.md: rain drawn while the state reports rain
@@ -1472,7 +1472,7 @@ app.init({
   resolution: window.devicePixelRatio || 1,
   background: '#10282b', antialias: false,
 })
-  .then(loadArt)
+  .then(() => Promise.all([loadArt(), scenery.load()]))
   .then(() => art.ready) // goal-4 M3b: the atlas (web/art.js) must be up before buildings draw
   .then(() => {
     mapG = new PIXI.Container();

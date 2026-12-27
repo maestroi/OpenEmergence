@@ -388,12 +388,16 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 					return false
 				}
 			}
-			for _, b := range w.buildings {
-				bw, bh, _ := BuildingSpan(b.Kind)
-				if tx >= b.X && tx < b.X+bw && ty >= b.Y && ty < b.Y+bh {
-					return false
-				}
+			if w.tidyOn() && w.inGraveyard(tx, ty) {
+				return false
 			}
+		}
+	}
+	for i := range w.buildings { // no copies: asked for every square of the map
+		b := &w.buildings[i]
+		bw, bh, _ := BuildingSpan(b.Kind)
+		if b.X <= x+fw && b.X+bw >= x && b.Y <= y+fh && b.Y+bh >= y {
+			return false
 		}
 	}
 	return true
@@ -408,17 +412,9 @@ func (w *World) buildDist(kind string, x, y int) int {
 		return 1 << 30
 	}
 	best := 1 << 30
-	for _, b := range w.buildings {
-		if b.Kind != "storehouse" || !b.Done {
-			continue
-		}
-		for dy := 0; dy < fh; dy++ {
-			for dx := 0; dx < fw; dx++ {
-				d := abs(x+dx-b.X) + abs(y+dy-b.Y)
-				if d < best {
-					best = d
-				}
-			}
+	for i := range w.buildings {
+		if b := &w.buildings[i]; b.Kind == "storehouse" && b.Done {
+			best = min(best, max(0, b.X-x-fw+1, x-b.X)+max(0, b.Y-y-fh+1, y-b.Y))
 		}
 	}
 	return best
@@ -484,6 +480,9 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 	}
 	if w.layoutOn() {
 		return w.bestSpot(kind)
+	}
+	if w.tidyOn() && kind == "farm_plot" {
+		return w.neatPlotSpot()
 	}
 	bestX, bestY, bestDist := -1, -1, BuildStorehouseRange+1
 	for y := 0; y <= w.size-fh; y++ {
@@ -734,6 +733,9 @@ var childSyllables = []string{"a", "e", "i", "o", "u", "ka", "ke", "li", "lo", "
 // (GOAL "Buildings" table: a farm plot gives 8 more field tiles), row-major
 // around the plot, grass tiles only.
 func (w *World) addPlotTiles(bi int) {
+	if w.tidyOn() && w.addNeatPlot(bi) {
+		return
+	}
 	b := w.buildings[bi]
 	added := 0
 	for y := b.Y - 1; y <= b.Y+2 && added < PlotFieldTiles; y++ {

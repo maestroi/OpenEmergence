@@ -398,12 +398,13 @@ func (w *World) seekMeal(i int, stored bool) (act string, found bool) {
 // walkTo sets villager i on its way; goal is "meal" or "".
 func (w *World) walkTo(i, x, y int, goal string) bool {
 	v := &w.villagers[i]
-	p := w.pathTo(v.X, v.Y, x, y)
+	p := w.pathFor(i, x, y)
 	if len(p) == 0 {
 		return false
 	}
 	v.path, v.Action, v.Sleeping = p, "move_to", false
 	v.shift.Goal, v.shift.TX, v.shift.TY = goal, x, y
+	w.markFieldWalk(i, x, y)
 	return true
 }
 
@@ -484,7 +485,7 @@ func (w *World) chat(i int) string {
 	best, bj := 0, -1
 	for j := range w.villagers {
 		o := &w.villagers[j]
-		if j == i || o.Dead || o.IsChild || o.Sleeping || abs(o.X-v.X) > 3 || abs(o.Y-v.Y) > 3 {
+		if j == i || o.Dead || o.IsChild || o.Sleeping || !w.nearEnough(i, j) {
 			continue
 		}
 		score := w.Relation(i, j)
@@ -502,6 +503,7 @@ func (w *World) chat(i int) string {
 	d := w.charm(i, bj, w.pairWarmth(v.Name, w.villagers[bj].Name))
 	w.adjustRelation(i, bj, d)
 	w.adjustRelation(bj, i, d)
+	w.noteChat(i, bj, d) // talk.go: for whoever watches
 	v.Action = "talk"
 	return "talk"
 }

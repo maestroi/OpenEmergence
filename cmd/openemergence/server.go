@@ -449,6 +449,8 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 	})
 	registerFire(mux, box, mu) // goal-9 M1: the fire button's handler
 	registerWorldSaves(mux, box, mu, savesDir, scale, rebrain)
+	registerTalk(mux, box, mu, panel) // talk.go
+	registerLives(mux, box, mu)
 	// goal-5 M5b (GOAL.md L10 "Brain"): the admin switches the whole village
 	// between stub and model while the village runs, or gives one selected
 	// villager the other brain; the switch rides the feed like every admin
@@ -776,10 +778,14 @@ type stateJSON struct {
 	LastAnswer string  `json:"last_answer"`
 	// layout: the squares worn to a path
 	Paths []int `json:"paths,omitempty"`
+	// tidy: the graveyard, once the first death has found room for it
+	Graveyard *sim.Graveyard `json:"graveyard,omitempty"`
 	// years
 	Season *seasonJSON `json:"season,omitempty"`
 	// when each line of the feed happened
 	FeedTicks []int `json:"feed_ticks"`
+	// who talks with whom now (talk.go)
+	Talks []talkJSON `json:"talks,omitempty"`
 }
 
 // brainJSON is the Brain panel's state (goal-5 M5b, GOAL.md L10): mode is the
@@ -951,7 +957,11 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		st.Village.Stage = &stageJSON{Name: name, Next: next, Missing: missing}
 	}
 	st.Paths = w.Paths()
+	st.Talks = talksOf(w)
 	st.Saplings = w.Saplings() // goal-8 M7: the page draws the saplings where they stand
+	if g, ok := w.Graveyard(); ok {
+		st.Graveyard = &g
+	}
 	for i, b := range w.Buildings() {
 		bj := buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i), Name: w.Name(i), Gives: w.Gives(i), Task: b.Task, Hens: b.Hens, Eggs: b.Eggs}
 		if b.Burn > 0 { // goal-9 M2: smoke up to FireSmokeTicks, then flames — never the count
