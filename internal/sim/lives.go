@@ -98,12 +98,13 @@ func (l *Life) Death() (LifeEvent, bool) {
 
 // Lives is the book of the village.
 type Lives struct {
-	Village string      `json:"village,omitempty"` // tells this village from every other, also one of the same seed
-	From    int         `json:"from,omitempty"`    // the tick the book begins; 0: with the village
-	Next    int         `json:"next"`              // the number of the next person
-	Places  []int       `json:"places"`            // who has each place in the list of villagers
-	People  []Life      `json:"people"`            // by number
-	News    []LifeEvent `json:"news,omitempty"`    // what happened to the village
+	Village string       `json:"village,omitempty"` // tells this village from every other, also one of the same seed
+	From    int          `json:"from,omitempty"`    // the tick the book begins; 0: with the village
+	Next    int          `json:"next"`              // the number of the next person
+	Places  []int        `json:"places"`            // who has each place in the list of villagers
+	People  []Life       `json:"people"`            // by number
+	News    []LifeEvent  `json:"news,omitempty"`    // what happened to the village
+	Found   []FoundEntry `json:"found,omitempty"`   // the discoveries, earliest first (discoveries.go)
 }
 
 // was is what keepLives knew about a place in the list a tick ago.
@@ -147,7 +148,7 @@ func (w *World) NameVillage(id string) {
 // they only grow, and whoever adds to the copy gets a list of its own.
 func (l *Lives) copy() *Lives {
 	c := *l
-	c.Places, c.News, c.People = slices.Clone(l.Places), slices.Clone(l.News), slices.Clone(l.People)
+	c.Places, c.News, c.People, c.Found = slices.Clone(l.Places), slices.Clone(l.News), slices.Clone(l.People), slices.Clone(l.Found)
 	for i := range c.People {
 		c.People[i].Events = slices.Clip(c.People[i].Events)
 	}
@@ -162,6 +163,7 @@ func (w *World) loadLives(l *Lives) {
 	} else {
 		w.lives = *l.copy()
 		w.watchLives()
+		w.seedFound() // a book from before discoveries were kept: from its news
 	}
 	// The same save is the same village every time it is loaded.
 	w.NameVillage(fmt.Sprintf("%016x", w.StateHash()))
@@ -203,6 +205,7 @@ func (w *World) beginLives() {
 		}
 	}
 	w.watchLives()
+	w.seedFound() // what already stands was found before the book began
 }
 
 // watchLives reads off the world how everybody is now. A place whose owner is not
@@ -457,7 +460,11 @@ func (w *World) learned(i int, before [8]int, add func(int, LifeEvent)) {
 func (w *World) keepNews() {
 	l := &w.lives
 	if w.stage > w.watch.stage {
-		l.News = append(l.News, LifeEvent{Tick: w.tick, Kind: VillageStage, What: stages[w.stage].name})
+		e := LifeEvent{Tick: w.tick, Kind: VillageStage, What: stages[w.stage].name}
+		l.News = append(l.News, e)
+		if key, ok := discoveryKeyForNews(e); ok {
+			w.recordFound(key, e.Tick)
+		}
 	}
 	w.watch.stage = w.stage
 	n := 0
@@ -471,7 +478,11 @@ func (w *World) keepNews() {
 		for _, b := range w.buildings { // in their order, a map has none
 			if b.Done && !w.watch.kinds[b.Kind] {
 				w.watch.kinds[b.Kind] = true
-				l.News = append(l.News, LifeEvent{Tick: w.tick, Kind: VillageHas, What: b.name()})
+				e := LifeEvent{Tick: w.tick, Kind: VillageHas, What: b.name()}
+				l.News = append(l.News, e)
+				if key, ok := discoveryKeyForNews(e); ok {
+					w.recordFound(key, e.Tick)
+				}
 			}
 		}
 		w.watch.done, w.watch.kinds = done, kinds
