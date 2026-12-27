@@ -1,6 +1,7 @@
 package sim_test
 
 import (
+	"strings"
 	"testing"
 
 	"openemergence/internal/llm"
@@ -62,6 +63,26 @@ func TestDiscoveriesSeed1Day100(t *testing.T) {
 	}
 	if d := discoveryByKey(t, w, "fishing_hut"); d.Found || d.Hint == "" {
 		t.Errorf("fishing hut: %+v", d)
+	}
+}
+
+// TestDiscoveryHintsNameNothing: a hint for what is not found yet names
+// no discovery at all, found or not.
+func TestDiscoveryHintsNameNothing(t *testing.T) {
+	w := sim.NewWorld(1)
+	var names []string
+	for _, d := range w.Discoveries() {
+		names = append(names, d.Name)
+		if d.Found {
+			t.Fatalf("a fresh village has found %s", d.Name)
+		}
+	}
+	for _, d := range w.Discoveries() {
+		for _, name := range names {
+			if strings.Contains(strings.ToLower(d.Hint), strings.ToLower(name)) {
+				t.Errorf("the hint for %s names %s: %q", d.Key, name, d.Hint)
+			}
+		}
 	}
 }
 

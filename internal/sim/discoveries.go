@@ -42,8 +42,8 @@ var discoveryCatalog = []struct {
 	{"well", "Well", "After a fire, somebody might have an idea.", ""},
 	{"stone_village", "Stone village", "The village is growing: more people, homes and full stores.", "Stone houses, big storehouses and henhouses."},
 	{"henhouse", "Henhouse", "A grown village keeps animals.", "Hens lay eggs for the village."},
-	{"town", "Town", "A stone village that keeps growing its stores.", "A workshop, and tools for the village."},
-	{"workshop", "Workshop", "A town makes tools.", "Makes tools from wood and stone."},
+	{"town", "Town", "A village that keeps growing its stores.", "A workshop, and tools for the village."},
+	{"workshop", "Workshop", "A grown village makes tools.", "Makes tools from wood and stone."},
 }
 
 // Discoveries lists the nine discoveries, the found ones with their day.
