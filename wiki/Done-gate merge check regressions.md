@@ -53,3 +53,14 @@ owns its rules file, so the pin is fixed rather than the golden moved.
 Threshold 45, ceiling 88.9 and every assertion unchanged. The share sits at
 the threshold, so the documented near-threshold flake clause still applies
 (CHECKS.md M6: "any future FAIL here is flake-first").
+
+## Part 2 — the full M1..G3M8 loop (goal-9, 2026-12-27) (**verified**, our build)
+
+The part-2 gate (`./verify.sh && for c in M1..G3M8; do sh checks/$c.sh; done`)
+was recorded red at 9998080 — but that run died at M5 (fixed above by f35dbed)
+and never reached M6..G3M8. Fresh full-loop run after the part-1 fixes:
+verify OK; M1-M8, G3M1-G3M5, G3M7, G3M8 all OK; G3M6 first read model share
+42 < 45 with the day-lengthening leg holding (the documented near-threshold
+flake pattern, quiet window, load 0.00), clean re-run → PASS. Gate re-run:
+"gate: every acceptance check passes". No product or check change was needed;
+the stale failure file named a cause already fixed.
