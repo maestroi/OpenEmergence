@@ -206,9 +206,15 @@ body:not(.admin-open) #admin { display:none }
      rest; nav fills its track and right-aligns its content (the buttons stay
      fixed) so only #saved can shrink — one ellipsized line instead of the
      wrapping tall column that escaped the header (2026-12-24 phone garble). */
-  nav { grid-row:1; grid-column:2; gap:6px; width:100%; min-width:0; justify-content:flex-end }
-  #discoveriesBtn, #adminToggle, #inspect { font-size:12px; padding:0 6px }
-  #discoveriesCount { font-size:12px }
+  header { padding:0 4px }
+  nav { grid-row:1; grid-column:2; gap:2px; width:100%; min-width:0; justify-content:flex-end }
+  /* The word "Discoveries" stays visible beside the count (it was set to
+     font-size: 0). The nav and clock shrink a little instead, so #saved
+     still has room for an ellipsized confirmation. */
+  #discoveriesBtn, #adminToggle, #inspect { font-size:11px; padding:0 3px }
+  #discoveriesCount { font-size:11px }
+  #time { gap:4px }
+  #clock { font-size:13px }
   nav > :is(button,details) { flex:none }
   #saved { position:static; z-index:auto; flex:1 1 0; min-width:0; max-width:none; padding:0;
     background:none; border:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:auto }
@@ -232,9 +238,8 @@ body:not(.admin-open) #admin { display:none }
   #pause { width:88px }
   #camera { margin-left:2px; padding-left:8px }
   #zoomIn,#zoomOut,#close,summary,#inspect { width:44px }
-  #clock { font-size:14px }
   #season { font-size:11px; line-height:1.2 }
-  #sun { width:26px }
+  #sun { width:20px }
   #speed { width:62px }
   #fit { width:42px }
 }
