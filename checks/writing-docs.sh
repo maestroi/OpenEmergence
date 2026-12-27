@@ -49,14 +49,12 @@ done
 kill "$(cat "$PID")" 2>/dev/null; trap - EXIT
 ok "all six writing rules stand in the chapter with the defaults a fresh serve answers"
 
-[ "$(grep -n '^## ' CHANGELOG.md | head -1 | sed 's/:.*//')" != "" ] \
-	|| die "CHANGELOG.md has no section"
-grep -q '^## Unreleased$' CHANGELOG.md || die "CHANGELOG.md has no '## Unreleased' section"
-awk 'f && /^## / { exit } /^## Unreleased/ { f = 1 } f' CHANGELOG.md \
-	> /tmp/opencode/writing-docs-unreleased.md
+# Before a release that is "## Unreleased", after it the section of 0.13.0 or later: never 0.12.0, released before writing.
+awk '/^## 0\.12\.0$/ { old = 1; exit } /^## / { f = 1 } f; END { exit !old }' CHANGELOG.md \
+	> /tmp/opencode/writing-docs-unreleased.md || die "CHANGELOG.md has no '## 0.12.0' section"
 grep -qi 'writing' /tmp/opencode/writing-docs-unreleased.md \
 	&& grep -qi 'archive' /tmp/opencode/writing-docs-unreleased.md \
-	|| die "CHANGELOG '## Unreleased' has no entry for writing/archives"
-ok "CHANGELOG Unreleased carries a writing/archives entry"
+	|| die "no section above '## 0.12.0' has an entry for writing/archives"
+ok "a CHANGELOG section above 0.12.0 carries the writing/archives entry"
 
 printf 'writing-docs.sh: PASS (all checks)\n' | tee -a "$R"
