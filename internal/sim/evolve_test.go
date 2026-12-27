@@ -2,6 +2,7 @@ package sim
 
 import (
 	"encoding/json"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -324,7 +325,7 @@ func TestEvolveRemovalShiftsIndexes(t *testing.T) {
 			if v.Home != -1 {
 				t.Errorf("%s lives in %d, but the house is gone", v.Name, v.Home)
 			}
-		} else if w.buildings[w.villagers[i].Home] != was {
+		} else if !reflect.DeepEqual(w.buildings[w.villagers[i].Home], was) {
 			t.Errorf("%s moved from %+v to %+v", v.Name, was, w.buildings[v.Home])
 		}
 	}

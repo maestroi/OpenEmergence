@@ -300,7 +300,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 		return "eat", ""
 	}
-	if hungry && s.Goal != "meal" {
+	if hungry && s.Goal != "meal" && s.Goal != "archive" && !w.atArchiveNow(i) {
 		if act, found := w.seekMeal(i, stock > 0); found {
 			return act, ""
 		}
@@ -348,6 +348,12 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 		v.Action = "idle"
 		return "", ""
+	}
+	if act, note = w.archiveBuildWork(i); act != "" || len(v.path) > 0 {
+		return act, note
+	}
+	if act, note = w.archiveWork(i); act != "" || len(v.path) > 0 {
+		return act, note
 	}
 	act, note = w.workAs(i)
 	if act == "" && len(v.path) == 0 && s.Do != "" && !s.Need {
@@ -711,7 +717,7 @@ func (w *World) buildWork(i, room int) (act, note string) {
 			kind = ""
 		}
 	}
-	sp := buildingSpecs[kind]
+	sp := w.specFor(kind)
 	if kind != "" && w.village.Wood >= sp.wood && w.village.Stone >= sp.stone {
 		if x, y := w.firstBuildTile(kind); x >= 0 && w.do(i, "propose", fmt.Sprintf("%s,%d,%d", kind, x, y)) {
 			return "propose", kind
@@ -873,6 +879,9 @@ func (w *World) lacks() string {
 	}
 	if w.wantsWell() { // goal-9 M11: food, stores and homes go first
 		return "well"
+	}
+	if w.wantsArchive() { // writing: after food, stores, homes and wells
+		return "archive"
 	}
 	return w.wished()
 }

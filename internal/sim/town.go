@@ -139,7 +139,7 @@ func (w *World) toolsWanted() bool {
 	}
 	wood, stone := w.unclaimed()
 	if kind := w.lacks(); kind != "" {
-		sp := buildingSpecs[kind]
+		sp := w.specFor(kind)
 		wood, stone = wood-sp.wood, stone-sp.stone
 	}
 	return wood >= w.Rule("tool_wood") && stone >= w.Rule("tool_stone")

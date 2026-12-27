@@ -46,23 +46,37 @@ const (
 	VillageStage = "stage" // What: the new stage
 	VillageHas   = "has"   // What: the first building of a kind
 	VillageLost  = "lost"  // Who: the last one who knew the job What
+
+	LifeIdea    = "idea"    // thought of writing things down
+	LifeWrote   = "wrote"   // What: the subject of the book
+	LifeLearned = "learned" // What: the subject, Who: the book's author
 )
 
 // LifeEvent is one thing that happened. It is a short string in the save.
 type LifeEvent struct {
 	Tick int
 	Kind string
-	Who  int // the other person
+	Who  int // the other person, a life-book ID
 	N    int
 	What string
+	By   string // LifeLearned only: the book's author by name, kept when the author is gone from the book
 }
 
 func (e LifeEvent) MarshalText() ([]byte, error) {
-	return []byte(strings.TrimSpace(fmt.Sprintf("%d %s %d %d %s", e.Tick, e.Kind, e.Who, e.N, e.What))), nil
+	s := strings.TrimSpace(fmt.Sprintf("%d %s %d %d %s", e.Tick, e.Kind, e.Who, e.N, e.What))
+	if e.By != "" {
+		s += " | " + e.By
+	}
+	return []byte(s), nil
 }
 
 func (e *LifeEvent) UnmarshalText(b []byte) error {
-	p := strings.SplitN(string(b)+" ", " ", 5)
+	s := string(b)
+	if i := strings.LastIndex(s, " | "); i >= 0 { // the author name, when there is one
+		e.By = strings.TrimSpace(s[i+3:])
+		s = s[:i]
+	}
+	p := strings.SplitN(s+" ", " ", 5)
 	if len(p) == 5 {
 		var err [3]error
 		e.Tick, err[0] = strconv.Atoi(p[0])

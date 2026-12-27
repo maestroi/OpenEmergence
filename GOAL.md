@@ -1,76 +1,80 @@
 # Goal
-OpenEmergence gets a **Discoveries** page: whoever watches a village sees what it has found so far, on which day, and
-that there is more to come.
+OpenEmergence villages discover **writing**: after they have lost something they knew, somebody thinks of writing things
+down, the village builds an archive, fills it with books, and can learn back what nobody living knows any more.
 
 ## How a person uses it
-- Open the village as always (`openemergence serve`). A button **Discoveries** opens the list, and a count beside or in
-  it says how far the village is, for example `4 of 9`. Closing it brings back what was there before.
-- **Found**: the name, the day and season it happened, and one line on what it gives the village.
-- **Not found yet**: `???` with one small hint. The hint says what kind of trouble or growth leads there, and never
-  names the thing itself.
-- While the page is open and the village finds something, the entry changes by itself. Something found since your last
-  look is marked as new, until you have seen it. That is remembered in this browser; there are no accounts.
-- Everybody who watches can open it, also on a server that is watch-only or asks for an admin password.
+- Watch a village as always (`openemergence serve`). Some time after it has a workshop, the last one who knows a job well,
+  or the last one who can build a well, dies. The feed already says so. Now it goes on: "Mira thought of writing things down."
+- The village builds an **archive**. You see it on the map, with its own look, like the other buildings.
+- People who know something go there and write it down. The feed says who wrote what: "Tom wrote a book about fishing."
+- Tapping the archive opens its **books**: for each one what it is about, who wrote it and on which day, and whether
+  anybody living still knows it. A subject only the books still know stands out.
+- When nobody living knows something that is in a book, somebody goes and reads it. The feed says "Ada learned how to
+  build a well from Tom's book." The village can do it again.
+- The archive can burn like other buildings, and its books with it. What living people know can be written again.
+- Selecting a villager shows that it can write, beside what else it knows, and its life story tells of the idea, the
+  books it wrote and what it learned from one.
 
-## The nine discoveries
-| Discovery | What brings it |
-|---|---|
-| House | people need a bed |
-| Farm plot | food from the wild isn't enough |
-| Fishing hut | somebody proposes one; villages without a model never build it |
-| Quarry pit | the loose rocks run out |
-| Well | people fought a fire and one of them had an idea |
-| Stone village | 50 people, a home for everybody, and enough food, wood and stone in store |
-| Henhouse | the village is a stone village |
-| Town | a stone village that keeps growing its stores |
-| Workshop | the village is a town |
-
-The storehouse is there from the first day, so it isn't a discovery.
+## What it is
+- **What a book can be about**: each of the eight jobs, and how to build a well. One book for each subject at a time.
+- **The idea**: it comes for certain, with the first loss after the workshop stands, to the cleverest adult alive (with
+  the rule `people` 0 to any one adult, chosen from the seed). The loss is one of the two the feed names today.
+- **Who can write**: whoever had the idea, whoever has worked on the archive beside somebody who can, whoever has read
+  or written in it, and a child of a living parent who can, the way the well is passed on. If the last one who can write
+  dies before an archive stands, or after it burned, the idea comes again with the next loss.
+- **The archive**: one in a village, 20 wood, 6 stone, 30 work, 2x2 squares. Begun only when the village is a town and
+  somebody living can write.
+- **Writing** takes 72 ticks of work at the archive and 1 wood, by somebody who knows the subject well: a job from the
+  level at which the feed calls somebody skilled, or the well. They do it in their working time, one person at a time, and
+  never while the village is short of food or fighting a fire.
+- **Reading** also takes 72 ticks there, one person for a subject at a time, only for a subject that nobody living knows well.
+  It gives the well, or the job up to the level at which somebody counts as skilled, and never more: a master is still
+  made by work.
 
 ## Success looks like
-1. **It is true**: with `--seed 1 --llm stub` and default rules the page shows on day 100 these eight as found: house
-   day 3, farm plot 8, stone village 38, town, henhouse and quarry pit 39, workshop 40, well 75. The fishing hut is `???`.
-2. **It gives nothing away**: the names of things not found yet are not in what the page shows or in what the server
-   sends for this list.
-3. **Found stays found**: with its day, after save and load, after a restart from the autosave, when the building has
-   burnt down or was taken away, and in a village of many hundreds of days.
-4. **Only what can happen**: with the rule `town` 0 there is no quarry pit, workshop or town in the list, with `nature` 0
-   no henhouse, and with `evolve` 0 also no stages and no well. The count follows. What was found before a rule was
-   switched off stays in the list.
-5. **Old villages work**: a save from before life stories existed opens without an error. What already stood there counts
-   as found, and says `before day N` where the day isn't known.
-6. **Another village starts empty**: after "New world" or loading another save the list, the count and the "new" marks
-   belong to that village.
-7. **It reads well** at 1280x800 and 390x844: nothing is cut off, runs over something else or scrolls sideways, buttons
-   are at least 44 pixels high on the phone, and the page can be opened and closed with the keyboard.
-8. **It only looks**: a village plays exactly the same with this page open, closed or never opened; the state hash and
-   replay are the ones from before.
+All with the built-in brain (`--llm stub`), default rules, map 64, seeds 1 to 12, 400 days.
+1. **It happens by itself**: at least 11 of the 12 villages stand with an archive on some day, and at least 10 have
+   four books or more in it at the end. No archive is begun before the first loss after the workshop.
+2. **It brings things back**: over the 12 villages at least 6 lost subjects are learned again from a book, and each time
+   somebody living knows it well within 10 days after the loss, when the book was there and the archive stood.
+3. **It costs little**: together the 12 villages have at least 95% of the survivors they have with `writing` 0, and no
+   village dies out.
+4. **Fire takes it**: when the archive burns down its books are gone, the feed says so, and a village where somebody can
+   still write builds a new one and writes again.
+5. **The page shows it**, at 1280x800 and 390x844: the archive on the map, its books when you tap it, and what a villager
+   can. Nothing is cut off or covers something else; it works with the keyboard, and on a watch-only server.
+6. **Old villages stay the same**: with `writing` 0 a village plays exactly as before. `openemergence run -seed 1 -ticks
+   14400` with that rule off ends in the state `541ee5b53c112974`. A save from before this rule loads with it off, and
+   switching it on in the admin panel makes it work from then on.
+7. **Save, load and replay are exact**, also in the middle of writing or reading and with a burning archive.
 
 ## Facts about the target
-The game's own code, measured on 0.11.0 (400 days, stub, default rules).
-- The book of life stories (`internal/sim/lives.go`) already writes down the first building of a kind (`VillageHas`)
-  and every new stage (`VillageStage`), each with its tick. It is in the save and not in the state hash.
-- That list keeps only its latest 500 entries, and other news is in it too.
-- An entry can appear a second time for the same kind; the earliest one is the discovery.
-- The name in an entry is the one on the page: an upgraded house is written as `stone house`.
-- A game day is 144 ticks, and the page counts from day 1.
-- Days differ much per village. The well came on day 75, 115, 113, 90, 53 and 31 for the seeds 1, 2, 3, 5, 512 and 650;
-  the stone village on day 38, 44, 52, 42, 130 and 44.
-- None of these six villages built a fishing hut.
+The game's own code, measured on `main` (0.11.0), 12 villages of 400 days with the settings above:
+- All 12 are a town between day 40 and 54, and have a workshop by day 56.
+- All 12 lose something after that. The last one skilled in a job dies 1 to 5 times in 11 of them (mostly woodcutter and
+  forager), the last one who can build a well in 4 (seeds 5, 6, 7 and 10).
+- 41 to 59 people live at the end, 639 together, and nobody dies out.
+- `internal/sim/well.go` holds how knowledge works today: who has the idea, how it passes on, how it is lost.
+  `internal/sim/people.go` has the levels, the teaching of children and the line about the last skilled one.
+- A rule that is on in new worlds and off in old saves exists already (`tidy`, `fire`); so do buildings that burn, are
+  drawn and can be tapped (the workshop and the henhouse), and life stories (`internal/sim/lives.go`).
+- A game day is 144 ticks. A village of 400 days takes about 15 seconds on one core.
 
 ## Conventions
+- One new rule `writing`, 1 in new worlds; the other numbers above are rules too, with ranges, in the README's table.
 - The page looks and speaks like the rest of the game: the same colours, pixel art and plain words.
-- `My person` (`web/person.js`, `cmd/openemergence/lives.go`) is a feature of the same kind, with its own files on both
-  sides and a browser check, `checks/person-page.sh`.
+- If the game has a Discoveries page, writing is on it, with a hint that doesn't name it.
+- Rules stay in `internal/sim`; no new questions for the model, and it isn't told about books.
 
 ## Done means
-- Tests for outcomes 1 to 6 and 8, and `checks/discoveries-page.sh` for outcomes 1, 2, 6 and 7 in a real browser.
-- A short chapter in the README and a line under "Unreleased" in the CHANGELOG.
+- Tests for outcomes 1 to 4, 6 and 7, and `checks/archive-page.sh` for outcome 5 in a real browser. The test over 12
+  villages runs them side by side and takes no more than two minutes.
+- A chapter in the README and a line under "Unreleased" in the CHANGELOG.
 - `./verify.sh` passes. One branch, ready for a pull request to `main`. No release.
 
 ## Non-goals
-Writing, books and schools; new inventions; a tree of technologies; who made the discovery; changes to how a village
-plays; new questions for the model; accounts.
+Schools; copies of books; trading knowledge; what is written inside a book; new inventions; stories or diaries; changes to fire
+or to the well beyond what is written here.
 
 ## Constraints
 - Go 1.22 or newer with the standard library only; plain JavaScript and the PixiJS that is already there. No new
