@@ -4,7 +4,7 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## Unreleased
+## 0.12.0
 
 - **Discoveries**: a button in the header opens what the village has
   found so far, with a count beside it (`8 of 9` on a day-100 seed-1
