@@ -982,10 +982,10 @@ function whyReset() {
 }
 function keepWhyClear(sprite) {
   const why = byId('why');
-  if (!why.textContent) return;
+  if (!why.textContent || !app?.canvas || typeof sprite.getBounds !== 'function') return;
   const wrap = byId('mapwrap');
   const wr = wrap.getBoundingClientRect();
-  const cr = document.querySelector('canvas').getBoundingClientRect();
+  const cr = app.canvas.getBoundingClientRect();
   const b = sprite.getBounds();
   const sLeft = cr.left + b.x, sRight = sLeft + b.width;
   const sTop = b.y + cr.top - wr.top, sBottom = sTop + b.height;
