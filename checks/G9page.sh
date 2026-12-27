@@ -474,7 +474,11 @@ setTimeout(async () => {
       let sp = null; const walk = o => { if (o.label === "well") sp = sp || o; (o.children || []).forEach(walk); };
       walk(app.stage); if (!sp) return null;
       const r = app.canvas.getBoundingClientRect();
-      return [[0, -8], [0, -16], [-8, -12], [8, -12], [0, -24]].map(([x, y]) => { const g = sp.toGlobal({ x, y }); return [r.left + g.x, r.top + g.y]; });
+      // A dense grid over the well's face: on the phone scale an adjacent
+      // farm plot can cover the old five points, so sample more of the well's
+      // own hit area until one reads "Well." (the loop breaks on it).
+      const offs = [[0,-8],[0,-16],[-8,-12],[8,-12],[0,-24],[-8,-20],[8,-20],[0,-4],[-4,-12],[4,-12],[-4,-20],[4,-20],[-12,-16],[12,-16],[0,-30]];
+      return offs.map(([x, y]) => { const g = sp.toGlobal({ x, y }); return [r.left + g.x, r.top + g.y]; });
     })()`);
     if (!wpts) return fail(size + ": no well sprite on the map");
     let said = "";
@@ -502,23 +506,25 @@ setTimeout(async () => {
       await post("/api/pause");
     }
     await sleep(600);
-    const pick = async pred => {
+    const pickAll = async pred => {
       const st = await state();
       // A villager alone on his tile cannot be covered by a neighbour's hit box.
       const count = {};
       for (const v of st.villagers || []) if (v.x != null) count[v.x + "," + v.y] = (count[v.x + "," + v.y] || 0) + 1;
       const cands = (st.villagers || []).filter(pred)
         .sort((a, b) => (count[a.x + "," + a.y] || 9) - (count[b.x + "," + b.y] || 9));
+      const out = [];
       for (const v of cands) {
         let vis = false;
         try { vis = await evalv(`(() => { const vw = views.get(${v.id}); return !!vw && vw.c.visible; })()`); } catch {}
-        if (vis) return v;
+        // visible is not enough: a villager drawn under a building's hit area
+        // cannot be tapped (the tap selects the building, `selected` stays null),
+        // so gather a few candidates and tap the first that selects.
+        if (vis) out.push(v);
+        if (out.length >= 6) break;
       }
-      return null;
+      return out;
     };
-    const knower = await pick(v => (v.knows || []).length && !v.is_child && v.action !== "grave");
-    const plain = await pick(v => !(v.knows || []).length && !v.is_child && v.action !== "grave");
-    if (!knower || !plain) return fail(size + ": no visible knower and villager who does not know");
     const tapV = async v => {
       for (let t = 0; t < 12; t++) {
         let pt = null;
@@ -539,10 +545,17 @@ setTimeout(async () => {
       }
       return false;
     };
-    if (!await tapV(knower)) return fail(size + ": could not select the knower " + knower.name);
+    const knowerCands = await pickAll(v => (v.knows || []).length && !v.is_child && v.action !== "grave");
+    const plainCands = await pickAll(v => !(v.knows || []).length && !v.is_child && v.action !== "grave");
+    if (!knowerCands.length || !plainCands.length) return fail(size + ": no visible knower and villager who does not know");
+    let knower = null;
+    for (const v of knowerCands) { if (await tapV(v)) { knower = v; break; } }
+    if (!knower) return fail(size + ": could not select a knower among " + knowerCands.length + " visible candidates");
     let sel = await evalv(`document.getElementById("sel").textContent`);
     if (!sel.includes("Knows · how to build a well")) return fail(size + ": the knower's panel has no Knows line: " + sel.slice(0, 160));
-    if (!await tapV(plain)) return fail(size + ": could not select " + plain.name);
+    let plain = null;
+    for (const v of plainCands) { if (await tapV(v)) { plain = v; break; } }
+    if (!plain) return fail(size + ": could not select a villager who does not know among " + plainCands.length + " candidates");
     sel = await evalv(`document.getElementById("sel").textContent`);
     if (sel.includes("Knows · how to build a well")) return fail(size + ": " + plain.name + " does not know, yet the panel says so");
     const over = await evalv(`(() => {
