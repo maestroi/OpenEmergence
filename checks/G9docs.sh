@@ -5,8 +5,8 @@
 # listed in this script — with the default that a freshly built
 # `openemergence serve` on port 8938 answers for it at /api/admin/rules;
 # the chapter names the four metrics keys (`fires`, `wells`, `knowers`,
-# `ruins`) and the `Start a fire` button; CHANGELOG.md carries no
-# `## Unreleased` above the manifest's version section. Headless; artifacts
+# `ruins`) and the `Start a fire` button; CHANGELOG.md carries the
+# manifest's version section. Headless; artifacts
 # under /tmp/opencode; report to
 # $(git rev-parse --git-dir)/openloop-evidence/G9docs.txt.
 set -u
@@ -75,12 +75,14 @@ done
 kill "$(cat "$PID")" 2>/dev/null
 ok "all 13 rule names stand in the chapter with the defaults a fresh serve on port $PORT answers"
 
-# CHANGELOG: no `## Unreleased` above the manifest's version section.
+# CHANGELOG: the manifest's version section is present. A `## Unreleased`
+# above it is now required, not forbidden: the Discoveries goal's "Done
+# means" asks for a line under "Unreleased", and checks/discoveries-
+# changelog.sh pins that. The release workflow extracts by heading, so an
+# Unreleased section above does not leak into the release notes.
 V=$(cat VERSION)
 grep -q "^## $V\$" CHANGELOG.md \
 	|| die "CHANGELOG.md has no '## $V' section (the manifest's version)"
-sed -n "1,/^## $V\$/p" CHANGELOG.md | grep -q '^## Unreleased' \
-	&& die "CHANGELOG.md has a '## Unreleased' above '## $V'"
-ok "CHANGELOG.md has no '## Unreleased' above '## $V'"
+ok "CHANGELOG.md carries the '## $V' section (the manifest's version)"
 
 printf 'G9docs.sh: PASS (all checks)\n' | tee -a "$R"

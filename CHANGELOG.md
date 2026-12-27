@@ -4,13 +4,7 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## 0.11.0
-
-Fires come to the village, people carry water to fight them, and out of that
-trouble somebody gets the first invention, the well. The rule `disasters`
-(0 off, 1 calm, 2 normal, 3 harsh; 2 in a new world) carries it, and the rule
-`fire` switches this one kind off; worlds saved before this version load with
-`disasters` 0 and go on with the same state hash.
+## Unreleased
 
 - **Discoveries**: a button in the header opens what the village has
   found so far, with a count beside it (`8 of 9` on a day-100 seed-1
@@ -23,6 +17,15 @@ trouble somebody gets the first invention, the well. The rule `disasters`
   listed. The findings ride the life-story book in the save, so they
   stay found after a restart and when a building has burned down;
   `GET /api/discoveries` serves the same list to anybody watching.
+
+## 0.11.0
+
+Fires come to the village, people carry water to fight them, and out of that
+trouble somebody gets the first invention, the well. The rule `disasters`
+(0 off, 1 calm, 2 normal, 3 harsh; 2 in a new world) carries it, and the rule
+`fire` switches this one kind off; worlds saved before this version load with
+`disasters` 0 and go on with the same state hash.
+
 - Conversations on a slower model server: the choice how to spend the evening waits
   up to 8 seconds for a conversation somebody listens to, so the model gets to write
   it. All other decisions still go first.
