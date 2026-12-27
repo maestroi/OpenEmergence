@@ -132,6 +132,9 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 .context,.action { color:var(--muted); font-size:12px; font-weight:400; display:block }
 .action { font-size:14px; margin-top:2px }
 #sel .title { font-size:20px }
+#sel .family-name { display:inline; height:auto; min-height:0; padding:0; border:none; border-radius:3px;
+  background:none; font:inherit; color:var(--gold); font-weight:650; cursor:pointer }
+#sel .family-name:hover { text-decoration:underline }
 #feed:empty::before { content:"Waiting for village news…"; color:var(--muted) }
 .bar.amber { color:#ffbf55 }
 .bar.red { color:#ff736b }
@@ -218,7 +221,7 @@ body:not(.admin-open) #admin { display:none }
   /* The word "Discoveries" stays visible beside the count (it was set to
      font-size: 0). The nav and clock shrink a little instead, so #saved
      still has room for an ellipsized confirmation. */
-  #discoveriesBtn, #adminToggle, #inspect { font-size:11px; padding:0 3px }
+  #discoveriesBtn, #familiesBtn, #adminToggle, #inspect { font-size:11px; padding:0 3px }
   #discoveriesCount { font-size:11px }
   #time { gap:4px }
   #clock { font-size:13px }
@@ -257,6 +260,7 @@ body:not(.admin-open) #admin { display:none }
 </style>
 <link rel="stylesheet" href="/person.css">
 <link rel="stylesheet" href="/discoveries.css">
+<link rel="stylesheet" href="/families.css">
 </head>
 <body>
 <header>
@@ -293,6 +297,7 @@ body:not(.admin-open) #admin { display:none }
     <span id="saved" role="status" aria-live="polite"></span>
     <button id="adminToggle" aria-label="Admin panel" aria-expanded="false" aria-controls="admin" title="Admin panel">Admin</button>
     <button id="discoveriesBtn" aria-label="Discoveries" aria-expanded="false" aria-controls="discoveries" title="What the village has found">Discoveries <span id="discoveriesCount" aria-live="polite"></span></button>
+    <button id="familiesBtn" aria-label="Families" aria-expanded="false" aria-controls="families" title="The families of the village">Families</button>
     <details id="more"><summary aria-label="More actions" title="More actions">•••</summary>
       <div id="menu"><button id="rain" {{OE_LOCK}}title="Make it rain for one game day">Rain</button>
         <button id="save" {{OE_LOCK}}title="Write the world to world-save.json">Save</button>
@@ -307,6 +312,10 @@ body:not(.admin-open) #admin { display:none }
     <section id="discoveries" hidden aria-label="Discoveries">
       <header><h2>Discoveries</h2><span id="discoveriesHeadingCount"></span><button id="discoveriesClose" class="shut" aria-label="Close discoveries">×</button></header>
       <ol id="discoveriesList"></ol>
+    </section>
+    <section id="families" hidden aria-label="Families">
+      <header><h2>Families</h2><span id="familiesHeadingCount"></span><button id="familiesClose" class="shut" aria-label="Close families">×</button></header>
+      <ol id="familiesList"></ol>
     </section>
   </div>
   <div id="village-shell"><!-- the one column on the right: inspector or admin -->
@@ -415,6 +424,7 @@ body:not(.admin-open) #admin { display:none }
 <script src="/talk.js"></script>
 <script src="/person.js"></script>
 <script src="/discoveries.js"></script>
+<script src="/families.js"></script>
 <script>
 // goal-5 M1 walking skeleton + M2b World actions + M2c new world and saves:
 // the admin panel reads the live village from the same /api/state the map

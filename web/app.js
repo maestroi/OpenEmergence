@@ -448,6 +448,15 @@ function renderSel(s) {
   const title = element('div', '', 'title');
   title.appendChild(portrait);
   const identity = element('div', v.name, '');
+  // Families, part 1: the full name, with the family name as a button
+  // that opens the families list on this family.
+  if (v.family_name) {
+    identity.appendChild(document.createTextNode(' '));
+    const famBtn = element('button', v.family_name, 'family-name');
+    famBtn.title = 'Show the ' + v.family_name + ' family';
+    famBtn.onclick = () => window.openFamilies?.(v.family_id);
+    identity.appendChild(famBtn);
+  }
   const latest = v.last?.at(-1);
   const action = describe(v.action || 'idle', v.action==='move_to' && latest?.action===v.action ? latest.target : '', s, v);
   identity.appendChild(element('span', 'Now · ' + action + (v.thinking ? ' · thinking…' : ''), 'action'));

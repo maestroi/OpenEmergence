@@ -452,6 +452,7 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 	registerTalk(mux, box, mu, panel) // talk.go
 	registerLives(mux, box, mu)
 	registerDiscoveries(mux, box, mu)
+	registerFamilies(mux, box, mu)
 	// goal-5 M5b (GOAL.md L10 "Brain"): the admin switches the whole village
 	// between stub and model while the village runs, or gives one selected
 	// villager the other brain; the switch rides the feed like every admin
@@ -659,6 +660,10 @@ type villagerJSON struct {
 	IsChild   bool           `json:"is_child"`  // goal-4 M1a: false until births land (M1d/M5)
 	Home      *int           `json:"home"`      // goal-4 M1a: null until houses land (M1c) — a building index or null
 	Family    []string       `json:"family"`    // living relatives: "Ana (partner)" (sim/household.go)
+	// families (part 1): the name the villager carries, and its number —
+	// the panel shows "Kaya Ashford" with Ashford as a button.
+	FamilyName string `json:"family_name,omitempty"`
+	FamilyID   int    `json:"family_id,omitempty"`
 	// goal-7 M7 (GOAL "How a person uses it"): whether this villager has a
 	// tool in hand — the panel says "has a tool".
 	Tool bool `json:"tool"`
@@ -1044,8 +1049,10 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 				plan.Steps = append(plan.Steps, planStepJSON{Action: s.Action, Target: s.Target, Why: s.Why})
 			}
 		}
+		familyName, familyID := w.FamilyOf(i)
 		st.Villagers = append(st.Villagers, villagerJSON{
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
+			FamilyName: familyName, FamilyID: familyID,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 			Carry: v.Carry, Action: v.Action, Last: last,
 			Thinking:  tracker != nil && tracker.waiting(v.Name),
