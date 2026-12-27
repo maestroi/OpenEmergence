@@ -18,6 +18,8 @@ jobs:
   part:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      GOFLAGS: -timeout=20m # as in ci.yml
     strategy:
       fail-fast: false
       matrix:

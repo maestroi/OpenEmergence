@@ -3,7 +3,7 @@
 # GOAL outcome 8). The repo's own suites pass (./verify.sh — refused
 # proposals, visible choices, <=10 questions per villager per day, autosave,
 # exact replay, settings in save/metrics/state hash) and the goal-5 save
-# saves/qa1.json still loads and replays. Green while the old outcomes hold;
+# checks/fixtures/g5-qa1.json still loads and replays. Green while the old outcomes hold;
 # red again the moment a goal-6 change breaks one. Headless, stub only;
 # artifacts under /tmp/opencode; report to
 # $(git rev-parse --git-dir)/openloop-evidence/G6M9.txt.
@@ -22,8 +22,8 @@ W=/tmp/opencode
 ok "verify.sh green (goal-4/5 outcome suites: refusals, choices, ask budget, autosave, exact replay, settings in save/metrics/hash)"
 
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-"$BIN" replay saves/qa1.json 2>&1 | grep -q 'replay ok' \
-	|| die "the goal-5 save saves/qa1.json does not load and replay (ACCEPTANCE M9)"
-ok "the goal-5 save saves/qa1.json loads and replays"
+"$BIN" replay checks/fixtures/g5-qa1.json 2>&1 | grep -q 'replay ok' \
+	|| die "the goal-5 save checks/fixtures/g5-qa1.json does not load and replay (ACCEPTANCE M9)"
+ok "the goal-5 save checks/fixtures/g5-qa1.json loads and replays"
 
 printf 'G6M9.sh: PASS (all checks)\n' | tee -a "$R"
