@@ -262,7 +262,8 @@ else
 # (200, then 300, then 400 days; only if none has both a finished well and a
 # knower does `idea_chance` rise to 200). The mature village never opens a
 # building site of its own, so the house_site crop comes from the same seed and
-# rules at 14 days, where one house site stands. Per size: the 200-day world is
+# rules at the newest day (14, searched downward) that still stands a house
+# site. Per size: the 200-day world is
 # served afresh (paused), fires are really started until one view holds a ruin
 # and a burning building together by day and at night (well, ruin and smoke or
 # flames all drawn by label), the well and a knower are really tapped and both
@@ -307,12 +308,24 @@ for idea in "" 200; do
 done
 [ -n "$found" ] || die "no seed-1 save (disasters 2, idea_chance up to 200) has both a finished well and a knower at 200/300/400 days"
 ok "the save recipe found a finished well and a knower ($found)"
-"$BIN" run --seed 1 --ticks 2016 --llm stub --rules "$RULES" --save "$SITE" >/dev/null 2>&1 || die "the 14-day village could not be played"
-python3 -c '
+# The T3 merge's jobs engine builds faster: at 14 days every site is done
+# (measured 2026-12-27), so the site day is searched downward from 14 and the
+# first day that still stands a house site is served (deterministic: same
+# seed, same rules, same build).
+has_site() {
+	python3 -c '
 import json, sys
 d = json.load(open(sys.argv[1]))
 sys.exit(0 if [b for b in d["buildings"] if not b.get("done") and not b.get("task") and b.get("kind") == "house"] else 1)
-' "$SITE" || die "the 14-day village has no house site to crop"
+' "$1"
+}
+SITE_DAYS=""
+for days in 14 12 10 8 6 4 2; do
+	"$BIN" run --seed 1 --ticks "$((days * 144))" --llm stub --rules "$RULES" --save "$SITE" >/dev/null 2>&1 || die "the ${days}-day village could not be played"
+	if has_site "$SITE"; then SITE_DAYS="$days"; break; fi
+done
+[ -n "$SITE_DAYS" ] || die "no seed-1 village (disasters 2) stands a house site at 14/12/10/8/6/4/2 days"
+ok "the site world is the ${SITE_DAYS}-day village with a house site to crop"
 NODE=$(command -v node) || die "node not available; the real-click drive needs it"
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
@@ -472,6 +485,11 @@ setTimeout(async () => {
       if (/^Well\./.test(said)) break;
     }
     if (!/^Well\..*Water to put out fires/.test(said)) return fail(size + ": the tap on the well says: " + said);
+    // The well toast (#why, bottom-centre, z-index above the canvas) still
+    // covers the map when the villager taps land — on the phone the knower's
+    // sprite sits under it, so every tap hits the toast and selects nothing.
+    // Its text is already asserted above; hide it for the rest of the drive.
+    await evalv('document.getElementById("why").style.display = "none"');
     // People in bed are not drawn, so the taps need the day: play to it, then
     // pick a knower and a plain villager whose sprite is actually visible.
     if (!(h => h >= 7 && h < 21)(hourOf(await state()))) {
