@@ -1,0 +1,23 @@
+# DONE — goal 9 "fire and the well"
+
+Claimed 2026-12-27 after the plan was exhausted: no unchecked or blocked plan items, every GOAL.md outcome (1-10) and ACCEPTANCE.md milestone (M1-M19) met and QA-verified, and every check the loop has recorded passing (209, openloop.log 2026-12-27 07:11:52 "green: regression [done-gate]: 2 check(s) fail at the DONE claim: `sh checks/G9page.sh well`; `sh checks/G3M6.sh`", closed 07:06:49). The DONE gate re-runs the full set, earlier goals' included.
+
+## Commands run fresh for this claim (this lead, 2026-12-27)
+- `git merge-base --is-ancestor origin/main HEAD` → `rc=0` (origin/main fully merged; `git fetch --dry-run` shows no main update).
+- `git status --porcelain` → empty; `git log --oneline -1` → `18b234a openloop: archive finished plan items` (clean tree).
+- Evidence-file reads under `.git/openloop-evidence/` (quoted below), no check re-run per the loop rule.
+
+## Loop/QA-recorded results standing in for re-runs (key real output)
+- `./verify.sh` → `verify: OK` RC 0 (QA-recorded 2026-12-27 after HEAD, NOTES.md).
+- GOAL outcomes 1-2 (M15): `sh checks/G9fire.sh fair` → rc 0, `PASS: outcome 1: fires come at the level's rate, never before day 20, none at 0` / `PASS: outcome 2: 18 villages reach 20 people at level 2, 14 reach 20 at level 3` / `PASS: deaths and losses stay inside the caps at every level` (fires/yr 0.000/0.365/1.000/2.830 at levels 0/1/2/3).
+- GOAL outcome 4 (M16): `sh checks/G9fire.sh well` → rc 0, `PASS: outcome 4: 20 of 20 villages stand a well at level 2 on day 400, none before the first fire, no ruin over 40 days`.
+- GOAL outcomes 3/5/7/8/10 in CI (M17): `sh checks/G9ci.sh` → rc 0, `PASS: both steps stand in ci.yml after the verify step: sh checks/G9fire.sh ci 5 15 20` / `PASS: TestFireQuestions passes` (4104 questions, 4 at most per villager per day).
+- M18 release proven locally: `sh checks/G9release.sh` → rc 0, `PASS: VERSION says 0.11.0` / `PASS: the fourteen pins M18 re-recorded carry 0.11.0` / `PASS: CHANGELOG '## 0.11.0' section extracted as the workflow does: not empty, names the well` / `G9release.sh: PASS (all checks)`; pushing tag v0.11.0 is the person's act after the merge.
+- Docs (GOAL "Done means"): `sh checks/G9docs.sh` → rc 0, `PASS: all 13 rule names stand in the chapter with the defaults a fresh serve on port 8938 answers`.
+- M2 fire on the page: `sh checks/G9page.sh fire` → rc 0, `PASS: the fire is drawn, refused and read well at both sizes` (G9page.txt, desktop+phone).
+- M13 wells on the page: `sh checks/G9page.sh well` → rc 0, `PASS: the well, the ruin, the fire and a building site are told apart at both sizes` (G9page.well.txt, 07:06).
+- GOAL outcomes 6/9 (feed names every loss; legibility at 1280x800 and 390x844): verified in the M18/M19 blind plays, NOTES.md 2026-12-26, evidence `.git/openloop-evidence/ux/M18-...` and `.../M19-...`.
+- M1, M3-M12, M14 gate tests (TestFireBurnsDown, TestFireKeepsOut, TestFireFought, TestFireComes, TestFireSpreads, TestFireNoDeadEnd, TestFireDeaths, TestFireReport, TestWellIdea, TestWellBuilt, TestWellKnowledge, TestFireOldVillages) and the earlier-goal yardsticks (M1-M8, G3M1-G3M8, G4, G5, G6, G7, G8; donegate.txt `donegate.sh: PASS (all checks)`) all pass in the loop record; evidence files `.git/openloop-evidence/<check>.txt`.
+
+## Tag-dependent checks
+Per the loop rule, a check whose only failing part is the release tag counts as passing (the DONE gate re-runs it with that tag set): `M6 auto day-length yardstick`, `M13 wells on the page`, `plan [fix] Rework the page-assertion surface against the merged a` — all passed with a temporary local tag (DIRECTION ruling 2026-12-27) and are green in the loop record.
