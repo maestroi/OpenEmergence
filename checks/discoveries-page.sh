@@ -73,11 +73,11 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   // Live: open the list on a paused village, then let it play. The first
   // house finishes 33 ticks on, and the entry changes by itself.
   need(await click(`document.getElementById('discoveriesBtn')`, 'the Discoveries button') >= 30, 'the Discoveries button is too small');
-  await until(`document.getElementById('discoveriesCount').textContent === '0 of 9'`, '0 of 9 before the house');
+  await until(`document.getElementById('discoveriesCount').textContent === '0 of 10'`, '0 of 10 before the house');
   await run(`fetch('/api/speed', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({speed:16})}).then(r=>r.json())`);
   await run(`fetch('/api/play', {method:'POST'}).then(r=>r.json())`);
   await until(`document.getElementById('discoveriesList').textContent.includes('House')`, 'the house arriving');
-  await until(`document.getElementById('discoveriesCount').textContent === '1 of 9'`, '1 of 9 after the house');
+  await until(`document.getElementById('discoveriesCount').textContent === '1 of 10'`, '1 of 10 after the house');
   need(await run(`document.querySelectorAll('#discoveriesList .new').length === 1`), 'the arrival is not marked new');
   await picture('live');
   await run(`fetch('/api/pause', {method:'POST'})`);
@@ -136,13 +136,13 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   for (const [size, width, height, mobile] of [['desktop', 1280, 800, false], ['phone', 390, 844, true]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
     await blank(); await run('localStorage.clear()'); await open();
-    await until(`document.getElementById('discoveriesCount').textContent === '8 of 9'`, '8 of 9 on arrival');
+    await until(`document.getElementById('discoveriesCount').textContent === '8 of 10'`, '8 of 10 on arrival');
     need(await click(`document.getElementById('discoveriesBtn')`, 'the Discoveries button') >= (mobile ? 44 : 30), 'the Discoveries button is too small');
     await until(`!document.getElementById('discoveries').hidden`, 'the list');
     const list = await text('#discoveriesList');
     for (const want of ['House', 'Day 3', 'Farm plot', 'Day 8', 'Stone village', 'Day 38', 'Town', 'Day 39', 'Henhouse', 'Quarry pit', 'Workshop', 'Day 40', 'Well', 'Day 75', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
-    need(!/fishing hut/i.test(list), size + ': the list names the unfound one: ' + list);
-    need((await run(`document.querySelectorAll('#discoveriesList li.unfound').length`)) === 1, size + ': more than one ???');
+    need(!/fishing hut|archive/i.test(list), size + ': the list names an unfound one: ' + list);
+    need((await run(`document.querySelectorAll('#discoveriesList li.unfound').length`)) === 2, size + ': not two ???');
     need(await run(`document.querySelectorAll('#discoveriesList .new').length === 0`), size + ': a first look marks things new');
     const inside = await run(`(() => { const r = document.getElementById('discoveries').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`);
     need(inside, size + ': the list is cut off');
@@ -174,9 +174,9 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   }
   // A new world starts empty, in the count, the list and the new marks.
   await run(`fetch('/api/admin/world', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ seed: 1, villagers: 20 }) })`);
-  await until(`document.getElementById('discoveriesCount').textContent === '0 of 9'`, '0 of 9 in the new world');
+  await until(`document.getElementById('discoveriesCount').textContent === '0 of 10'`, '0 of 10 in the new world');
   await click(`document.getElementById('discoveriesBtn')`, 'the Discoveries button in the new world');
-  await until(`document.querySelectorAll('#discoveriesList li.unfound').length === 9`, 'nine ??? in the new world');
+  await until(`document.querySelectorAll('#discoveriesList li.unfound').length === 10`, 'ten ??? in the new world');
   need(await run(`document.querySelectorAll('#discoveriesList .new').length === 0`), 'new marks from the old village');
   await picture('new-world');
   need(!errors.length, 'page errors: ' + errors.join(' | '));

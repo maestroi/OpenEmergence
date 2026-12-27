@@ -665,6 +665,8 @@ type villagerJSON struct {
 	// goal-9 M10 (GOAL "Knowledge"): what this villager knows — "well" once
 	// thought of it in a fire; omitted when the list is empty.
 	Knows []string `json:"knows,omitempty"`
+	// writing: can write books in the archive.
+	CanWrite bool `json:"can_write,omitempty"`
 	// years: the age in days, and whether it is too old for children
 	Age *int `json:"age,omitempty"`
 	Old bool `json:"old,omitempty"`
@@ -848,6 +850,15 @@ type siteJSON struct {
 	Task     string `json:"task,omitempty"` // evolve: upgrade, move or demolish
 }
 
+// bookJSON is one book of an archive (writing): what it is about, who
+// wrote it, on which day, and whether anybody living still knows it well.
+type bookJSON struct {
+	Subject string `json:"subject"`
+	Author  string `json:"author"`
+	Day     int    `json:"day"`
+	Known   bool   `json:"known"`
+}
+
 // buildingJSON is one village building (PLAN contract, goal-4 M1a).
 type buildingJSON struct {
 	Kind string `json:"kind"`
@@ -863,6 +874,8 @@ type buildingJSON struct {
 	// goal-8 M7 (PLAN M7): the hens and the eggs lying ready of a henhouse
 	Hens int `json:"hens,omitempty"`
 	Eggs int `json:"eggs,omitempty"`
+	// writing: the books kept in an archive, in the order written
+	Books []bookJSON `json:"books,omitempty"`
 	// goal-9 M2 (PLAN M2): the fire over a building and whether it burned
 	// down. Burning is "smoke" or "flames" — never the tick count, or the
 	// page redraws all the time.
@@ -965,6 +978,9 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	}
 	for i, b := range w.Buildings() {
 		bj := buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i), Name: w.Name(i), Gives: w.Gives(i), Task: b.Task, Hens: b.Hens, Eggs: b.Eggs}
+		for _, bk := range b.Books {
+			bj.Books = append(bj.Books, bookJSON{Subject: bk.Subject, Author: bk.Author, Day: bk.Day, Known: w.SubjectKnown(bk.Subject)})
+		}
 		if b.Burn > 0 { // goal-9 M2: smoke up to FireSmokeTicks, then flames — never the count
 			if b.Burn <= sim.FireSmokeTicks {
 				bj.Burning = "smoke"
@@ -1041,6 +1057,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			IsChild:   v.IsChild,  // goal-4 M1d: children are born (GOAL "Families and births")
 			Tool:      v.Tool > 0, // goal-7 M7: the panel says "has a tool"
 			Knows:     v.Knows,    // goal-9 M10: the panel says what the villager knows
+			CanWrite:  v.CanWrite, // writing: the panel says it can write
 			Home:      homeOf(v.Home),
 			Family:    w.Family(i),
 			Age:       known(age),

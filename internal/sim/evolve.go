@@ -91,6 +91,11 @@ func (w *World) Gives(i int) string {
 		return fmt.Sprintf("%d hens, %d eggs ready. Hens eat from the store.", b.Hens, b.Eggs) // goal-8 M7
 	case "well":
 		return fmt.Sprintf("Water to put out fires; fields within %d steps grow %d%% faster outside winter.", WellRange, w.Rule("well_growth")) // goal-9 M11
+	case "archive":
+		if len(b.Books) == 1 { // writing
+			return "1 book kept here."
+		}
+		return fmt.Sprintf("%d books kept here.", len(b.Books))
 	}
 	return ""
 }
@@ -211,6 +216,9 @@ func (w *World) allowed(kind string) bool {
 	}
 	if kind == "well" { // goal-9 M11: the well needs no stage, only a living knower
 		return w.anyKnowsWell()
+	}
+	if kind == "archive" { // writing: a town and somebody living who can write
+		return w.writingOn() && w.stage >= 2 && w.anyCanWrite()
 	}
 	return !w.evolveOn() || w.wish(kind) != nil
 }
@@ -412,6 +420,8 @@ func (w *World) demolishReason(i int) string {
 	switch b.Kind {
 	case "well":
 		return "a well stands for the village" // goal-9 M11: never taken down by itself
+	case "archive":
+		return "an archive stands for the village" // writing: its books are the village's memory
 	case "house":
 		if !w.rehome(i, false) {
 			return "the people who live there have no other place"
@@ -535,6 +545,7 @@ func (w *World) finishTask(i int) {
 		old := &w.buildings[w.move.Old]
 		b.Hens, b.Eggs = old.Hens, old.Eggs // goal-8 M4: a moved henhouse keeps its hens and eggs
 		old.Hens, old.Eggs = 0, 0           // the old one is taken down, not slaughtered
+		b.Books, old.Books = old.Books, nil // writing: a moved archive keeps its books
 		old.Done, old.Task, old.Work = false, "demolish", 0
 		for j := range w.villagers {
 			if v := &w.villagers[j]; v.Home == w.move.Old {
@@ -607,7 +618,7 @@ func (w *World) removeBuilding(i int) {
 // movable reports whether building i may move now.
 func (w *World) movable(i int) bool {
 	b := w.buildings[i]
-	return w.busyReason(i) == "" && b.Kind != "farm_plot" && (b.Moved == 0 || w.tick-b.Moved >= stayDays*DayTicks)
+	return w.busyReason(i) == "" && b.Kind != "farm_plot" && b.Kind != "archive" && (b.Moved == 0 || w.tick-b.Moved >= stayDays*DayTicks)
 }
 
 // moveCost is what moving building b takes, in ticks of somebody's work.

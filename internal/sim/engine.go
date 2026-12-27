@@ -247,6 +247,7 @@ func (w *World) Tick() []Event {
 			events = append(events, de)
 			w.lost(i)
 			w.lastWellKnower(i) // goal-9 M12: the last who knew how to build a well
+			w.writingIdea(i)    // writing: the first loss after the workshop
 			// M4a: a death it saw — every living villager next to the dead
 			// one remembers it.
 			for j := range w.villagers {
@@ -660,6 +661,7 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		}
 		w.henDay()         // goal-8 M4: the henhouses eat, lay and multiply at the day's turn
 		w.childKnowledge() // goal-9 M12: a child with a living parent who knows learns at midnight
+		w.childWriting()   // writing: a child with a living parent who can write can write
 	}
 	w.peopleTick()
 	w.keepLives()
@@ -1066,6 +1068,9 @@ func (w *World) execute(i int, d Decision) bool {
 	if d.Action != "fish" {
 		v.fishWork = 0 // banked fish ticks belong to the current fishing spot
 	}
+	if d.Action != "write" && d.Action != "read" && (v.workKind == "write" || v.workKind == "read") {
+		v.workKind, v.workTile = "", -1 // the book in hand is put down; the ticks banked stay
+	}
 	if byModel(d) {
 		if x, y, ok := w.errandTile(i, d); ok {
 			if path := w.pathFor(i, x, y); len(path) > 0 {
@@ -1433,7 +1438,7 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "idle"
 			return false
 		}
-		spec := buildingSpecs[kind]
+		spec := w.specFor(kind)
 		b := Building{Kind: kind, X: px, Y: py, WoodNeed: spec.wood, StoneNeed: spec.stone}
 		if w.layoutOn() {
 			b.Why = w.rate(kind)(px, py).why
@@ -1467,6 +1472,9 @@ func (w *World) execute(i int, d Decision) bool {
 		b.StoneNeed -= ms
 		v.CarryWood -= mw
 		v.CarryStone -= ms
+		if b.Kind == "archive" { // writing: delivering to the archive is working on it
+			w.archiveBuildTick(i, si)
+		}
 		v.Action = "deliver"
 		v.Sleeping = false
 		return true
@@ -1492,6 +1500,9 @@ func (w *World) execute(i int, d Decision) bool {
 		if b.Kind == "well" {            // goal-9 M12: knowledge lives in people
 			w.wellBuildTick(i, si)
 		}
+		if b.Kind == "archive" { // writing: can-write passes on the site, like the well
+			w.archiveBuildTick(i, si)
+		}
 		v.Action = "build"
 		v.Sleeping = false
 		v.workKind, v.workTile = "build", si // M1e: the work continues tick by tick at the site
@@ -1502,6 +1513,13 @@ func (w *World) execute(i int, d Decision) bool {
 				return true
 			}
 			b.Done = true
+			if b.Kind == "archive" && b.WriterBuilt { // writing: everyone who built on the site learns, even those who built before the writer arrived
+				for j := range w.villagers {
+					if !w.villagers[j].Dead && w.villagers[j].ArchiveBuilt > 0 {
+						w.villagers[j].CanWrite = true
+					}
+				}
+			}
 			if b.Kind == "henhouse" { // goal-8 M4: a finished henhouse starts with 2 hens
 				b.Hens = 2
 				houses := 0 // goal-8 M7: the feed tells of the first henhouse
@@ -1560,6 +1578,102 @@ func (w *World) execute(i int, d Decision) bool {
 				w.say("The first tool is made.")
 			}
 			v.workKind, v.workTile = "", -1
+		}
+		return true
+	case "write", "read":
+		// writing: a book takes writing_work ticks at the archive's door,
+		// one person at a time on a subject, never while the village is
+		// short of food or fighting a fire. Writing takes writing_wood and
+		// somebody who knows the subject well; reading only a subject
+		// nobody living knows well, and gives it back up to skilled.
+		if !w.writingOn() || w.short() || w.fire != nil || !slices.Contains(bookSubjects, d.Target) {
+			v.Action = "idle"
+			return false
+		}
+		bi, ok := w.archive()
+		if !ok || !w.buildings[bi].atArchiveDoor(v.X, v.Y) {
+			v.Action = "idle"
+			return false
+		}
+		b := &w.buildings[bi]
+		var bk *Book
+		if d.Action == "write" {
+			if !v.CanWrite || !w.knowsSubjectWell(i, d.Target) ||
+				slices.ContainsFunc(b.Books, func(bk Book) bool { return bk.Subject == d.Target }) {
+				v.Action = "idle"
+				return false
+			}
+			for j := range w.villagers {
+				if j != i && w.busyWith(j, bi) == d.Target {
+					v.Action = "idle"
+					return false
+				}
+			}
+			if v.bookWork == 0 {
+				if v.bookSubject != d.Target {
+					v.bookWork = 0
+				}
+				if w.village.Wood < w.Rule("writing_wood") {
+					v.Action = "idle"
+					return false
+				}
+				w.village.Wood -= w.Rule("writing_wood")
+			}
+		} else {
+			for k := range b.Books {
+				if b.Books[k].Subject == d.Target {
+					bk = &b.Books[k]
+					break
+				}
+			}
+			if bk == nil || w.subjectKnown(d.Target) {
+				v.Action = "idle"
+				return false
+			}
+			for j := range w.villagers {
+				if j != i && w.busyWith(j, bi) == d.Target {
+					v.Action = "idle"
+					return false
+				}
+			}
+		}
+		if v.bookWork > 0 && v.bookSubject != d.Target {
+			v.bookWork = 0 // a different book starts from nothing
+		}
+		v.bookSubject = d.Target
+		v.bookWork++
+		v.Action = d.Action
+		v.Sleeping = false
+		v.shift.Goal = "archive" // the hunger branch leaves a book in hand alone
+		v.workKind, v.workTile = d.Action, bi
+		if v.bookWork >= w.Rule("writing_work") {
+			v.bookWork, v.bookSubject, v.workKind, v.workTile = 0, "", "", -1
+			if d.Action == "write" {
+				b.Books = append(b.Books, Book{Subject: d.Target, Author: v.Name, Day: w.tick/DayTicks + 1})
+				w.say("%s wrote a book about %s.", v.Name, subjectLabel(d.Target))
+				w.lifeNote(i, LifeWrote, 0, d.Target, "")
+			} else {
+				author := w.villagerByName(bk.Author)
+				v.CanWrite = true
+				if d.Target == "well" {
+					w.learn(i)
+				} else if k := slices.Index(ShiftJobs, d.Target); k >= 0 {
+					v.person.Work[k] = w.Rule("level_work") * skilled * skilled
+				}
+				what := "how to build a well"
+				if d.Target != "well" {
+					what = "the work of a " + d.Target
+				}
+				w.say("%s learned %s from %s's book.", v.Name, what, bk.Author)
+				// Who is a life-book ID, not the author's place in the
+				// villagers list (which shifts as graves are cleared);
+				// bk.Author keeps the name when the author is gone.
+				who := 0
+				if author >= 0 && author < len(w.lives.Places) {
+					who = w.lives.Places[author]
+				}
+				w.lifeNote(i, LifeLearned, who, d.Target, bk.Author)
+			}
 		}
 		return true
 	case "move_to":

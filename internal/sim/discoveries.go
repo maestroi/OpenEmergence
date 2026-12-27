@@ -16,7 +16,7 @@ type FoundEntry struct {
 	Tick int    `json:"tick"` // -1: it stood there when the book began
 }
 
-// Discovery is one of the nine things a village can find.
+// Discovery is one of the ten things a village can find.
 type Discovery struct {
 	Key         string
 	Name        string
@@ -30,7 +30,7 @@ type Discovery struct {
 	Description string // found only: one line on what it gives the village
 }
 
-// discoveryCatalog is the nine discoveries, in the order the page lists
+// discoveryCatalog is the ten discoveries, in the order the page lists
 // them. The storehouse stands from the first day, so it is not one.
 var discoveryCatalog = []struct {
 	key, name, hint, description string
@@ -44,9 +44,10 @@ var discoveryCatalog = []struct {
 	{"henhouse", "Henhouse", "A grown village keeps animals.", "Hens lay eggs for the village."},
 	{"town", "Town", "A village that keeps growing its stores.", "A workshop, and tools for the village."},
 	{"workshop", "Workshop", "A grown village makes tools.", "Makes tools from wood and stone."},
+	{"archive", "Archive", "After a loss, somebody might keep what the village knows.", "Books keep what nobody living knows any more."},
 }
 
-// Discoveries lists the nine discoveries, the found ones with their day.
+// Discoveries lists the ten discoveries, the found ones with their day.
 // A found one stays in the list whatever the rules are now; only what
 // could not happen is left out of Possible.
 func (w *World) Discoveries() []Discovery {
@@ -98,6 +99,8 @@ func (w *World) discoveryPossible(key string) bool {
 		return w.natureOn()
 	case "well":
 		return w.disastersOn()
+	case "archive":
+		return w.writingOn() && w.townOn()
 	}
 	return false
 }
@@ -128,6 +131,8 @@ func discoveryKeyForNews(e LifeEvent) (string, bool) {
 			return "henhouse", true
 		case "well":
 			return "well", true
+		case "archive":
+			return "archive", true
 		}
 	}
 	return "", false

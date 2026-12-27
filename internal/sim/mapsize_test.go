@@ -75,6 +75,7 @@ func TestMapSize64IsTheOldGame(t *testing.T) {
 				w := sized(int64(i+1), 64, layout)
 				w.Rules().Set("evolve", 0)
 				w.Rules().Set("years", 0)
+				w.Rules().Set("writing", 0) // the proof hashes are the ones from before writing
 				if ticks(w, month); w.StateHash() != want {
 					t.Errorf("state %016x after 30 days, was %016x", w.StateHash(), want)
 				}

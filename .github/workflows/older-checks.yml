@@ -1,0 +1,66 @@
+name: Older checks
+
+# Every acceptance check of every goal, split over ten machines (checks/ci-part.py). They ran one after another on
+# OpenLoop's own machine, some 45 minutes at the end of each goal; many start a server on a fixed port, so they cannot
+# share a machine, but here each part has its own.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: # a newer push makes the older one's result worthless
+  group: older-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GOFLAGS: -timeout=20m # as in ci.yml
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      # The checks name the folders of the machine they were written on, so this one gets the same.
+      - name: Home folder
+        run: |
+          sudo mkdir -p /home/openloop
+          sudo chown "$(id -u):$(id -g)" /home/openloop
+          echo HOME=/home/openloop >> "$GITHUB_ENV"
+          mkdir -p /home/openloop/.local/bin /home/openloop/.local/opt /tmp/opencode/uitest
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }} # the commit itself; ci.yml tests the merge with main
+          fetch-depth: 0 # some checks read the history or a release tag
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.0' # as on OpenLoop's own machine; ci.yml keeps to go.mod's
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Browser
+        id: browser
+        uses: actions/cache@v4
+        with:
+          path: /home/openloop/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-1.66.1
+      - name: Browser tools
+        run: |
+          npm install --prefix /tmp/opencode/uitest --no-audit --no-fund playwright-core@1.66.1
+          npx --prefix /tmp/opencode/uitest playwright-core install --with-deps chromium
+          shell=$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64)
+          ln -s "$shell" "$HOME/.local/opt/chrome-headless-shell-linux64"
+          printf '#!/bin/sh\nexec "$HOME/.local/opt/chrome-headless-shell-linux64/chrome-headless-shell" --no-sandbox "$@"\n' > "$HOME/.local/bin/chrome-headless-shell"
+          chmod +x "$HOME/.local/bin/chrome-headless-shell"
+          "$HOME/.local/bin/chrome-headless-shell" --version
+          sudo apt-get install -y -q tmux jq python3-yaml python3-pil >/dev/null
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build
+        run: go build -o openemergence ./cmd/openemergence
+      - name: Part ${{ matrix.part }} of 10
+        run: python3 -I checks/ci-part.py ${{ matrix.part }} 10
