@@ -451,7 +451,7 @@ function renderSel(s) {
   // Families, part 1: the full name, with the family name as a button
   // that opens the families list on this family.
   if (v.family_name) {
-    identity.appendChild(document.createTextNode(' '));
+    identity.appendChild(element('span', ' ', '')); // a space, as a node the shim can hold
     const famBtn = element('button', v.family_name, 'family-name');
     famBtn.title = 'Show the ' + v.family_name + ' family';
     famBtn.onclick = () => window.openFamilies?.(v.family_id);
