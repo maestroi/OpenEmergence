@@ -202,6 +202,23 @@ func (t teller) says(p *sim.Life, e sim.LifeEvent) string {
 		return ways("moved into a ", "got a new home: a ") + e.What
 	case sim.LifeLost:
 		return ways("lost their "+e.What+" ", "had to say goodbye to their "+e.What+" ") + t.name(e.Who)
+	case sim.LifeIdea:
+		return ways("thought of writing things down", "had the idea of writing things down")
+	case sim.LifeWrote:
+		about := e.What
+		switch e.What {
+		case "well":
+			about = "building a well"
+		case "fisher":
+			about = "fishing"
+		}
+		return ways("wrote a book about ", "put into a book: ") + about
+	case sim.LifeLearned:
+		what := "how to build a well"
+		if e.What != "well" {
+			what = "the work of a " + e.What
+		}
+		return "learned " + what + " from " + t.name(e.Who) + "'s book"
 	case sim.LifeDied:
 		how, known := map[string]string{"old age": "died of old age", "starved": "died of hunger", "exhausted": "died of exhaustion", "fire": "died in a fire",
 			"unknown": "died before this was written down"}[e.What]

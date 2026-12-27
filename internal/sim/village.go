@@ -43,13 +43,14 @@ type Building struct {
 	Kind                string
 	X, Y                int
 	Done                bool
-	WoodNeed, StoneNeed int // materials a site still needs (0 on a finished building)
-	Work                int // work ticks banked on a site (GOAL: build adds 1 a tick)
-	Dug                 int // town.go: quarry ticks banked at a finished pit; every pit_work gives 1 stone
-	Hens, Eggs          int // henhouse.go: the hens that live there and the eggs lying ready (goal-8 M4)
-	Burn                int // fire.go: ticks alight — 0 not burning, up to 6 smoke, then flames; fire_burn ruins it
-	Wet                 int // fire.go: buckets of water the fire still needs (fire_buckets at the start)
-	Ruined              int // fire.go: the tick it burned down, 0 for never
+	WoodNeed, StoneNeed int    // materials a site still needs (0 on a finished building)
+	Work                int    // work ticks banked on a site (GOAL: build adds 1 a tick)
+	Dug                 int    // town.go: quarry ticks banked at a finished pit; every pit_work gives 1 stone
+	Hens, Eggs          int    // henhouse.go: the hens that live there and the eggs lying ready (goal-8 M4)
+	Books               []Book // writing.go: the books kept in an archive, one per subject
+	Burn                int    // fire.go: ticks alight — 0 not burning, up to 6 smoke, then flames; fire_burn ruins it
+	Wet                 int    // fire.go: buckets of water the fire still needs (fire_buckets at the start)
+	Ruined              int    // fire.go: the tick it burned down, 0 for never
 
 	Why string // layout.go: why it stands there, in one short line
 
@@ -81,6 +82,16 @@ var buildingSpecs = map[string]buildingSpec{
 	"workshop":    {20, 10, 30, 2, 2}, // goal-7: the town's workshop (GOAL "Workshop")
 	"henhouse":    {14, 2, 18, 2, 2},  // goal-8: the hens live here (GOAL "Henhouse")
 	"well":        {4, 10, 24, 2, 2},  // goal-9 M11: the village's water (GOAL "The well")
+	"archive":     {20, 6, 30, 2, 2},  // writing: the archive (GOAL "The archive"); the rules archive_* override the cost of new sites
+}
+
+// specFor is the cost of a new site of kind: the archive's from its rules,
+// every other kind's from buildingSpecs.
+func (w *World) specFor(kind string) buildingSpec {
+	if kind == "archive" {
+		return buildingSpec{w.Rule("archive_wood"), w.Rule("archive_stone"), w.Rule("archive_work"), 2, 2}
+	}
+	return buildingSpecs[kind]
 }
 
 // stage is a step in the life of a village (evolve.go): what it takes to get
@@ -431,6 +442,12 @@ func (w *World) proposeReason(kind string, x, y int) string {
 	if kind == "well" && !w.allowed(kind) { // goal-9 M11: the well's own refusal
 		return "nobody knows how to build a well"
 	}
+	if kind == "archive" && !w.allowed(kind) { // writing: the archive's own refusal
+		if !w.writingOn() || w.stage < 2 {
+			return "a " + stages[w.stage].name + " cannot build that yet"
+		}
+		return "nobody living can write"
+	}
 	if !w.allowed(kind) {
 		return "a " + stages[w.stage].name + " cannot build that yet"
 	}
@@ -452,7 +469,7 @@ func (w *World) proposeReason(kind string, x, y int) string {
 	if w.layoutOn() && w.cutsOff(kind, x, y) {
 		return "it would block a door or cut somebody off"
 	}
-	spec := buildingSpecs[kind]
+	spec := w.specFor(kind)
 	if w.village.Wood < spec.wood || w.village.Stone < spec.stone {
 		return "the village lacks the materials"
 	}
@@ -475,7 +492,7 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 			open++
 		}
 	}
-	if sp := buildingSpecs[kind]; open >= SiteCap || w.village.Wood < sp.wood || w.village.Stone < sp.stone {
+	if sp := w.specFor(kind); open >= SiteCap || w.village.Wood < sp.wood || w.village.Stone < sp.stone {
 		return -1, -1
 	}
 	if w.layoutOn() {

@@ -116,7 +116,11 @@ func evolveRun(seed int64, size, evolve, rebuild int) (r evolved) {
 		}
 	}
 	guard := sim.NewGuard(w)
-	walked, days, open := 0, 0, map[sim.Building]int{}
+	walked, days := 0, 0
+	open := map[struct {
+		kind, task  string
+		x, y, level int
+	}]int{}
 	for day := 1; day <= 120; day++ {
 		if day == 91 {
 			walked = w.SquaresWalked()
@@ -151,7 +155,10 @@ func evolveRun(seed int64, size, evolve, rebuild int) (r evolved) {
 		}
 		for _, b := range w.Buildings() {
 			if b.Task != "" {
-				open[sim.Building{Kind: b.Kind, X: b.X, Y: b.Y, Level: b.Level, Task: b.Task}]++
+				open[struct {
+					kind, task  string
+					x, y, level int
+				}{b.Kind, b.Task, b.X, b.Y, b.Level}]++
 			}
 		}
 	}

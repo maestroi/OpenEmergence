@@ -46,6 +46,10 @@ const (
 	VillageStage = "stage" // What: the new stage
 	VillageHas   = "has"   // What: the first building of a kind
 	VillageLost  = "lost"  // Who: the last one who knew the job What
+
+	LifeIdea    = "idea"    // thought of writing things down
+	LifeWrote   = "wrote"   // What: the subject of the book
+	LifeLearned = "learned" // What: the subject, Who: the book's author
 )
 
 // LifeEvent is one thing that happened. It is a short string in the save.
