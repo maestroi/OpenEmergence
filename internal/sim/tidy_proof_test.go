@@ -32,6 +32,7 @@ func TestTidyOffIsTheOldGame(t *testing.T) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
 			w := tidyWorld(seed, 0)
+			w.SetRule("writing", 0) // the proof hashes are the ones from before writing
 			for i := 0; i < 30*sim.DayTicks; i++ {
 				w.Tick()
 			}

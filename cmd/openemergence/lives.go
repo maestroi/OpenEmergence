@@ -180,6 +180,32 @@ func (t teller) parents(p *sim.Life) string {
 	return strings.Join(names, " and ")
 }
 
+// bookAbout is how a book's subject reads, the same wording as the
+// feed and the archive page: the work itself, never a job title.
+func bookAbout(subject string) string {
+	switch subject {
+	case "farmer":
+		return "farming"
+	case "forager":
+		return "foraging"
+	case "fisher":
+		return "fishing"
+	case "woodcutter":
+		return "woodcutting"
+	case "quarrier":
+		return "quarrying"
+	case "builder":
+		return "building"
+	case "hauler":
+		return "hauling"
+	case "toolmaker":
+		return "toolmaking"
+	case "well":
+		return "building a well"
+	}
+	return subject
+}
+
 // says is what happened to p in words that go after its name.
 func (t teller) says(p *sim.Life, e sim.LifeEvent) string {
 	ways := func(w ...string) string { return pick(p.ID, e.Tick, w...) }
@@ -202,6 +228,20 @@ func (t teller) says(p *sim.Life, e sim.LifeEvent) string {
 		return ways("moved into a ", "got a new home: a ") + e.What
 	case sim.LifeLost:
 		return ways("lost their "+e.What+" ", "had to say goodbye to their "+e.What+" ") + t.name(e.Who)
+	case sim.LifeIdea:
+		return ways("thought of writing things down", "had the idea of writing things down")
+	case sim.LifeWrote:
+		return ways("wrote a book about ", "put into a book: ") + bookAbout(e.What)
+	case sim.LifeLearned:
+		what := "how to build a well"
+		if e.What != "well" {
+			what = "the work of a " + e.What
+		}
+		author := e.By
+		if author == "" { // a story written before the author's name was kept
+			author = t.name(e.Who)
+		}
+		return "learned " + what + " from " + author + "'s book"
 	case sim.LifeDied:
 		how, known := map[string]string{"old age": "died of old age", "starved": "died of hunger", "exhausted": "died of exhaustion", "fire": "died in a fire",
 			"unknown": "died before this was written down"}[e.What]

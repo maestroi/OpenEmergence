@@ -58,6 +58,8 @@ canvas:active { cursor:grabbing }
 #why { position:absolute; z-index:1; left:50%; bottom:10px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 20px);
   margin:0; padding:6px 10px; background:var(--pine); border:1px solid var(--edge); border-radius:6px; font-size:13px; pointer-events:none }
 #why:empty { display:none }
+#why .books { display:block; margin-top:6px }
+#why .only-book { color:var(--gold); font-weight:bold }
 #why .asleep { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
 #why .asleep:not(:empty) { margin-top:6px }
 #why .who { height:28px; padding:0 10px; font-size:13px; pointer-events:auto }
@@ -234,6 +236,10 @@ body:not(.admin-open) #admin { display:none }
   #village-shell:has(#panel:not([hidden]) #eventsTab[aria-selected=true]) + #events { display:flex; flex:0 0 calc(min(41dvh,360px) - 55px) }
   #deaths { display:block; padding:8px 14px 0 }
   #tabs { padding-inline:6px; gap:2px }
+  /* A tall tap line (the archive's books) must fit above a tapped
+     building without covering it: tighter type on a phone. */
+  #why { font-size:12px; line-height:1.3; padding:5px 8px }
+  #why .books { margin-top:3px }
   #village-panel { gap:4px 10px; padding:4px 8px; font-size:12px }
   #village-panel > div { gap:4px 10px }
   #village-panel [class*=icon-] .key { font-size:0 } /* the icon says it; still read aloud */

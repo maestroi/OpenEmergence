@@ -42,7 +42,7 @@ func TestDiscoveriesSeed1Day100(t *testing.T) {
 			possible++
 		}
 		if !d.Found {
-			if d.Key != "fishing_hut" {
+			if d.Key != "fishing_hut" && d.Key != "archive" {
 				t.Errorf("%s not found, want day %d", d.Key, want[d.Key])
 			}
 			if d.Hint == "" {
@@ -58,8 +58,11 @@ func TestDiscoveriesSeed1Day100(t *testing.T) {
 			t.Errorf("%s found with no line on what it gives", d.Key)
 		}
 	}
-	if found != 8 || possible != 9 {
-		t.Errorf("found %d of possible %d, want 8 of 9", found, possible)
+	if found != 8 || possible != 10 {
+		t.Errorf("found %d of possible %d, want 8 of 10", found, possible)
+	}
+	if d := discoveryByKey(t, w, "archive"); d.Found || d.Hint == "" {
+		t.Errorf("archive: found by day 100 or no hint, want unfound with a hint: %+v", d)
 	}
 	if d := discoveryByKey(t, w, "fishing_hut"); d.Found || d.Hint == "" {
 		t.Errorf("fishing hut: %+v", d)

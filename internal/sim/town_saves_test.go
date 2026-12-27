@@ -227,7 +227,7 @@ func TestTownSaves(t *testing.T) {
 	for _, r := range []struct {
 		name string
 		val  int
-	}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"tidy", 0}} {
+	}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"tidy", 0}, {"writing", 0}} {
 		if err := w4.SetRule(r.name, r.val); err != nil {
 			t.Fatal(err)
 		}

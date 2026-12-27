@@ -799,6 +799,57 @@ Every one is a number in the admin panel, changed while the village runs:
 | `well_people` | 20 | people per well the village wants |
 | `well_growth` | 25 | % extra growth a field square near a well gets outside winter |
 
+## Writing and the archive
+
+With the rule `writing` on 1, as in a new world, a village that has lost
+something it knew writes it down. Once a workshop stands, the first time
+the last person skilled in a job dies, or the last person who can build a
+well dies, the cleverest adult alive thinks of writing things down — the
+feed says "Mira thought of writing things down." — and can write. The
+village then builds an **archive**: one in a village, 2×2 squares, begun
+only when the village is a town and somebody living can write.
+
+People who know something go there and write it down, one book for each
+subject at a time: each of the eight jobs and how to build a well. Writing
+a book takes `writing_work` (72) ticks at the archive and `writing_wood`
+(1) wood, by somebody who knows the subject well, in their working time
+and never while the village is short of food or fighting a fire. The feed
+says who wrote what: "Tom wrote a book about fishing." Tapping the
+archive on the page lists its books — what each is about, who wrote it
+and on which day, and whether anybody living still knows it (still
+known); a subject only the books still know stands out as "only the books know it".
+
+When nobody living knows a subject that is in a book, somebody goes and
+reads it, for the same `writing_work` ticks. Reading gives back the
+well, or a job up to the level at which somebody counts as skilled —
+never more, so a master is still made by work. The feed says "Ada
+learned how to build a well from Tom's book." Who can write spreads like
+the well: whoever had the idea, whoever has worked on the archive
+beside somebody who can, whoever has read or written in it, and a child
+of a living parent who can. If the last person who can write dies before
+an archive stands, or after it has burned, the idea comes again with the
+next loss. The archive burns like other buildings, and its books with
+it; what living people know can be written again. Selecting a villager
+shows `can write` beside what else it knows, and its life story tells of
+the idea, the books it wrote and what it learned from one. The archive
+is also one of the discoveries: the **Discoveries** list shows "Archive"
+with the hint that after a loss somebody might keep what the village
+knows, and "Books keep what nobody living knows any more." once it
+stands. A save from before the rule loads with `writing` 0 and goes on
+as before; switching `writing` on in the admin panel makes it work from
+then on.
+
+### The rules
+
+| rule | default | what it is |
+|---|---|---|
+| `writing` | 1 | writing and the archive on and off |
+| `archive_wood` | 20 | wood for an archive |
+| `archive_stone` | 6 | stone for an archive |
+| `archive_work` | 30 | ticks to build an archive |
+| `writing_work` | 72 | ticks to write or read a book |
+| `writing_wood` | 1 | wood for a book |
+
 ## A tidy village
 
 With the rule `tidy` on 1, as in a new world, the village keeps its dead in one

@@ -159,17 +159,21 @@ type SaveVillager struct {
 	// villager helps, bucket while it carries drawn water, poured the buckets
 	// it has poured (M10 reads poured before the reset) — omitempty, so a
 	// world without a fire keeps its document as it was.
-	Fights    bool     `json:"fights,omitempty"`
-	Bucket    bool     `json:"bucket,omitempty"`
-	Poured    int      `json:"poured,omitempty"`
-	Knows     []string `json:"knows,omitempty"`     // goal-9 M10 (well.go): what the villager knows — "well"
-	WellBuilt int      `json:"wellBuilt,omitempty"` // goal-9 M12 (well.go): the last build tick on a well site
-	Stride    int      `json:"stride,omitempty"`    // layout: the part of a step that is left over
-	FieldWalk bool     `json:"fieldWalk,omitempty"` // tidy: this walk starts or ends on a field
-	Action    string   `json:"action"`
-	Dead      bool     `json:"dead"`
-	Sleeping  bool     `json:"sleeping"`
-	Path      [][2]int `json:"path"`
+	Fights       bool     `json:"fights,omitempty"`
+	Bucket       bool     `json:"bucket,omitempty"`
+	Poured       int      `json:"poured,omitempty"`
+	Knows        []string `json:"knows,omitempty"`        // goal-9 M10 (well.go): what the villager knows — "well"
+	WellBuilt    int      `json:"wellBuilt,omitempty"`    // goal-9 M12 (well.go): the last build tick on a well site
+	CanWrite     bool     `json:"canWrite,omitempty"`     // writing.go: can write books in the archive
+	BookWork     int      `json:"bookWork,omitempty"`     // writing.go: ticks banked on the book being written or read
+	BookSubject  string   `json:"bookSubject,omitempty"`  // writing.go: the subject of the book being written or read
+	ArchiveBuilt int      `json:"archiveBuilt,omitempty"` // writing.go: the last build tick on an archive site
+	Stride       int      `json:"stride,omitempty"`       // layout: the part of a step that is left over
+	FieldWalk    bool     `json:"fieldWalk,omitempty"`    // tidy: this walk starts or ends on a field
+	Action       string   `json:"action"`
+	Dead         bool     `json:"dead"`
+	Sleeping     bool     `json:"sleeping"`
+	Path         [][2]int `json:"path"`
 	// GatherIntent is M5's walk-fulfilled model gather: the save holds the
 	// whole world state, so a resumed walker keeps finishing its gather.
 	GatherIntent bool `json:"gatherIntent,omitempty"`
@@ -196,23 +200,25 @@ type SaveVillager struct {
 // "Buildings"; M1c: a site's remaining materials and banked work ride the
 // save so a resumed/replayed village keeps its construction state).
 type SaveBuilding struct {
-	Kind      string `json:"kind"`
-	X         int    `json:"x"`
-	Y         int    `json:"y"`
-	Done      bool   `json:"done"`
-	WoodNeed  int    `json:"woodNeed,omitempty"`
-	StoneNeed int    `json:"stoneNeed,omitempty"`
-	Work      int    `json:"work,omitempty"`
-	Dug       int    `json:"dug,omitempty"`    // town.go: quarry ticks banked at a finished pit
-	Hens      int    `json:"hens,omitempty"`   // henhouse.go: the hens that live there (goal-8 M4)
-	Eggs      int    `json:"eggs,omitempty"`   // henhouse.go: the eggs lying ready (goal-8 M4)
-	Burn      int    `json:"burn,omitempty"`   // fire.go: ticks alight (goal-9)
-	Wet       int    `json:"wet,omitempty"`    // fire.go: buckets of water the fire still needs (goal-9)
-	Ruined    int    `json:"ruined,omitempty"` // fire.go: the tick it burned down (goal-9)
-	Why       string `json:"why,omitempty"`    // layout: why it stands there
-	Level     int    `json:"level,omitempty"`  // evolve: the stage it was built up to
-	Task      string `json:"task,omitempty"`   // evolve: what is being done to it
-	Moved     int    `json:"moved,omitempty"`  // evolve: the tick it came to stand here by a move
+	Kind        string `json:"kind"`
+	X           int    `json:"x"`
+	Y           int    `json:"y"`
+	Done        bool   `json:"done"`
+	WoodNeed    int    `json:"woodNeed,omitempty"`
+	StoneNeed   int    `json:"stoneNeed,omitempty"`
+	Work        int    `json:"work,omitempty"`
+	Dug         int    `json:"dug,omitempty"`         // town.go: quarry ticks banked at a finished pit
+	Hens        int    `json:"hens,omitempty"`        // henhouse.go: the hens that live there (goal-8 M4)
+	Eggs        int    `json:"eggs,omitempty"`        // henhouse.go: the eggs lying ready (goal-8 M4)
+	Burn        int    `json:"burn,omitempty"`        // fire.go: ticks alight (goal-9)
+	Wet         int    `json:"wet,omitempty"`         // fire.go: buckets of water the fire still needs (goal-9)
+	Ruined      int    `json:"ruined,omitempty"`      // fire.go: the tick it burned down (goal-9)
+	Why         string `json:"why,omitempty"`         // layout: why it stands there
+	Books       []Book `json:"books,omitempty"`       // writing.go: the books kept in an archive
+	WriterBuilt bool   `json:"writerBuilt,omitempty"` // writing.go: a writer has built on this archive site
+	Level       int    `json:"level,omitempty"`       // evolve: the stage it was built up to
+	Task        string `json:"task,omitempty"`        // evolve: what is being done to it
+	Moved       int    `json:"moved,omitempty"`       // evolve: the tick it came to stand here by a move
 }
 
 // SaveDoc is the whole save file's shape. RNG records the seed the world's
@@ -289,7 +295,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -316,7 +322,7 @@ func (w *World) Snapshot() SaveDoc {
 		Tiles:         append([]int(nil), w.tiles...),
 	}
 	for _, b := range w.buildings {
-		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Burn: b.Burn, Wet: b.Wet, Ruined: b.Ruined, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
+		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Burn: b.Burn, Wet: b.Wet, Ruined: b.Ruined, Why: b.Why, Books: slices.Clone(b.Books), WriterBuilt: b.WriterBuilt, Level: b.Level, Task: b.Task, Moved: b.Moved})
 	}
 	doc.Stage, doc.Upgraded = w.stage, w.upgraded
 	if w.fire != nil { // goal-9 M1: the fire and its records ride the save, slices copied
@@ -369,11 +375,15 @@ func (w *World) Snapshot() SaveDoc {
 			WorkKind: v.workKind, WorkTile: v.workTile,
 			Tool:   v.Tool,
 			Fights: v.fights, Bucket: v.bucket, Poured: v.poured,
-			Knows:     slices.Clone(v.Knows),
-			WellBuilt: v.WellBuilt,
-			Stride:    v.stride,
-			FieldWalk: v.fieldWalk,
-			Action:    v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
+			Knows:        slices.Clone(v.Knows),
+			WellBuilt:    v.WellBuilt,
+			CanWrite:     v.CanWrite,
+			BookWork:     v.bookWork,
+			BookSubject:  v.bookSubject,
+			ArchiveBuilt: v.ArchiveBuilt,
+			Stride:       v.stride,
+			FieldWalk:    v.fieldWalk,
+			Action:       v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
 			IsChild:      v.IsChild,
 			BornTick:     v.bornTick,
@@ -547,7 +557,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		wear:          copyIntMap(doc.Wear),
 	}
 	for _, b := range doc.Buildings {
-		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Burn: b.Burn, Wet: b.Wet, Ruined: b.Ruined, Why: b.Why, Level: b.Level, Task: b.Task, Moved: b.Moved})
+		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Burn: b.Burn, Wet: b.Wet, Ruined: b.Ruined, Why: b.Why, Books: slices.Clone(b.Books), WriterBuilt: b.WriterBuilt, Level: b.Level, Task: b.Task, Moved: b.Moved})
 	}
 	w.stage, w.upgraded = doc.Stage, doc.Upgraded
 	if doc.Fire != nil { // goal-9 M1: a pre-fire document reads no fire
@@ -603,11 +613,15 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			workKind: sv.WorkKind, workTile: sv.WorkTile,
 			Tool:   sv.Tool,
 			fights: sv.Fights, bucket: sv.Bucket, poured: sv.Poured,
-			Knows:     append([]string(nil), sv.Knows...),
-			WellBuilt: sv.WellBuilt,
-			stride:    sv.Stride,
-			fieldWalk: sv.FieldWalk,
-			Action:    sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
+			Knows:        append([]string(nil), sv.Knows...),
+			WellBuilt:    sv.WellBuilt,
+			CanWrite:     sv.CanWrite,
+			bookWork:     sv.BookWork,
+			bookSubject:  sv.BookSubject,
+			ArchiveBuilt: sv.ArchiveBuilt,
+			stride:       sv.Stride,
+			fieldWalk:    sv.FieldWalk,
+			Action:       sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,

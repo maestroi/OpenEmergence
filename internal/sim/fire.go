@@ -269,6 +269,19 @@ func (w *World) ruin(i int) {
 		}
 	}
 	b.Done, b.Task, b.Ruined = false, "ruin", w.tick
+	if b.Kind == "archive" && len(b.Books) > 0 { // writing: the books go with it
+		if len(b.Books) == 1 {
+			w.say("Fire: the archive's book burned.")
+		} else {
+			w.say("Fire: the archive's %d books burned.", len(b.Books))
+		}
+		for j := range w.villagers { // a book in the making is put down
+			if v := &w.villagers[j]; v.workTile == i && (v.workKind == "write" || v.workKind == "read") {
+				v.bookWork, v.bookSubject, v.workKind, v.workTile = 0, "", "", -1
+			}
+		}
+	}
+	b.Books = nil
 	b.Hens, b.Eggs = 0, 0
 	b.WoodNeed, b.StoneNeed, b.Work = 0, 0, 0
 	b.Burn, b.Wet = 0, 0

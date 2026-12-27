@@ -30,6 +30,7 @@ async function openTalk(t) {
   talkOpen = key;
   const named = id => state.villagers.find(v => v.id === id)?.name || '';
   const first = named(t.a);
+  whyReset();
   byId('why').textContent = '';
   talkTitle.textContent = first + ' and ' + named(t.b);
   const note = element('p', 'Listening…', 'note');

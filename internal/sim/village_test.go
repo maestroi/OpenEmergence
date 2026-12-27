@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 // needJobBrain scripts the M1d-pre job channel the way the stub uses it
 // (GOAL "Jobs"): a decision names the job the villager works by need — a
@@ -185,7 +188,7 @@ func TestVillageWorld(t *testing.T) {
 	if got := w2.VillageStock(); got != stock {
 		t.Errorf("loaded stock %+v, want %+v", got, stock)
 	}
-	if got := w2.Buildings(); len(got) != 1 || got[0] != bs[0] {
+	if got := w2.Buildings(); len(got) != 1 || !reflect.DeepEqual(got[0], bs[0]) {
 		t.Errorf("loaded buildings %+v, want %+v", got, bs)
 	}
 	for i, v := range w2.Villagers() {
