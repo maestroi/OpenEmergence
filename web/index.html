@@ -208,9 +208,6 @@ body:not(.admin-open) #admin { display:none }
      wrapping tall column that escaped the header (2026-12-24 phone garble). */
   nav { grid-row:1; grid-column:2; gap:6px; width:100%; min-width:0; justify-content:flex-end }
   #discoveriesBtn, #adminToggle, #inspect { font-size:12px; padding:0 6px }
-  /* On a phone the row only has room for the count: the word "Discoveries"
-     hides, the count stays (the button keeps its aria-label). */
-  #discoveriesBtn { font-size:0; gap:0 }
   #discoveriesCount { font-size:12px }
   nav > :is(button,details) { flex:none }
   #saved { position:static; z-index:auto; flex:1 1 0; min-width:0; max-width:none; padding:0;
