@@ -192,41 +192,89 @@ func (w *World) childWriting() {
 
 // archiveBuildTick is called from the build case of execute on every tick of
 // work on an archive site, before the archive can be finished: the builder's
-// last build tick is kept, and a builder who cannot write yet learns it from
-// an adult who can who is within 1 square of the site and built there in the
-// same or the last 6 ticks, the way the well is passed on.
+// last build tick is kept, a writer who builds marks the site, and a builder
+// who cannot write yet learns it when a writer has worked on the same site.
+// The site carries the mark, not a six-tick window beside the writer: a
+// writer who builds once and walks away still teaches the builders who
+// work on it afterwards.
 func (w *World) archiveBuildTick(i, si int) {
 	v := &w.villagers[i]
 	v.ArchiveBuilt = w.tick
+	b := &w.buildings[si]
 	if v.CanWrite {
+		b.WriterBuilt = true
 		return
 	}
-	b := &w.buildings[si]
-	fw, fh, _ := BuildingSpan(b.Kind)
-	for j := range w.villagers {
-		o := &w.villagers[j]
-		if j == i || o.Dead || o.IsChild || !o.CanWrite || o.ArchiveBuilt <= 0 {
-			continue
-		}
-		if o.ArchiveBuilt < w.tick-6 || o.ArchiveBuilt > w.tick {
-			continue
-		}
-		dx, dy := 0, 0
-		if o.X < b.X {
-			dx = b.X - o.X
-		} else if o.X >= b.X+fw {
-			dx = o.X - (b.X + fw - 1)
-		}
-		if o.Y < b.Y {
-			dy = b.Y - o.Y
-		} else if o.Y >= b.Y+fh {
-			dy = o.Y - (b.Y + fh - 1)
-		}
-		if dx+dy <= 1 {
-			v.CanWrite = true
-			return
+	if b.WriterBuilt {
+		v.CanWrite = true
+	}
+}
+
+// openArchiveSite is the index of an unfinished archive site that is a new
+// building (not an upgrade or a ruin), -1 when there is none.
+func (w *World) openArchiveSite() int {
+	for i, b := range w.buildings {
+		if b.Kind == "archive" && !b.Done && b.Task == "" {
+			return i
 		}
 	}
+	return -1
+}
+
+// archiveBuildWork is one tick of building the archive for a villager who
+// can write, while its site is open: the idea holder and the other writers
+// build it beside the builders, so CanWrite spreads to them through
+// archiveBuildTick. Without this the archive is raised by builders alone
+// in a few ticks, the writer never stands beside them, and nobody else
+// ever learns to write. It reports "" with a path when a walk has begun,
+// like archiveWork; when there is no open archive site or the villager
+// cannot write it reports nothing and the day's job carries on.
+func (w *World) archiveBuildWork(i int) (act, note string) {
+	if !w.writingOn() || !w.villagers[i].CanWrite {
+		return "", ""
+	}
+	si := w.openArchiveSite()
+	if si < 0 {
+		return "", ""
+	}
+	v, b := &w.villagers[i], &w.buildings[si]
+	ready := b.WoodNeed+b.StoneNeed == 0
+	beside := func(t int) bool { return w.siteAdjacentTo(t) == si }
+	if ready || b.WoodNeed > 0 && v.CarryWood > 0 || b.StoneNeed > 0 && v.CarryStone > 0 {
+		if beside(v.Y*w.size + v.X) {
+			if !ready && w.do(i, "deliver", "") {
+				return "deliver", ""
+			}
+			if ready {
+				if w.finishKind = ""; w.do(i, "build", "") {
+					if w.finishKind != "" {
+						note = w.finishKind + " finished"
+					}
+					return "build", note
+				}
+			}
+		}
+		if x, y, ok := w.find(i, beside); ok {
+			w.walkTo(i, x, y, "")
+		}
+		return "", ""
+	}
+	if b.WoodNeed > 0 && w.village.Wood > 0 || b.StoneNeed > 0 && w.village.Stone > 0 {
+		if !w.nextToStorehouse(v.Y*w.size + v.X) {
+			if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+				w.walkTo(i, x, y, "")
+			}
+			return "", ""
+		}
+		room := w.Rule("carry_cap") - v.carryTotal()
+		wood := min(room, b.WoodNeed, w.village.Wood)
+		stone := min(room-wood, b.StoneNeed, w.village.Stone)
+		w.village.Wood, v.CarryWood = w.village.Wood-wood, v.CarryWood+wood
+		w.village.Stone, v.CarryStone = w.village.Stone-stone, v.CarryStone+stone
+		v.Action = "take"
+		return "take", ""
+	}
+	return w.cut(i, b.WoodNeed > 0, 6), ""
 }
 
 // atArchiveDoor reports whether villager i stands at the archive's door.
@@ -236,7 +284,11 @@ func (b *Building) atArchiveDoor(x, y int) bool {
 }
 
 // goArchiveDoor walks villager i to the archive's door when it is not there
-// already; it reports whether it stands at the door now.
+// already; it reports whether it stands at the door now. Starting a walk is
+// not standing there: it returns false and leaves the path for shiftStep to
+// walk, because trying the work in the same tick would clear the walk
+// (execute drops the path for any action but move_to) and the villager
+// would never arrive.
 func (w *World) goArchiveDoor(i int, b Building) bool {
 	v := &w.villagers[i]
 	if b.atArchiveDoor(v.X, v.Y) {
@@ -246,7 +298,8 @@ func (w *World) goArchiveDoor(i int, b Building) bool {
 	// Goal "archive": the hunger branch of shiftStep leaves this walk alone,
 	// the way a meal walk is left alone — the archive can stand far from the
 	// store, and a hungry walker would otherwise turn back every time.
-	return w.walkTo(i, b.X, b.Y+fh, "archive")
+	w.walkTo(i, b.X, b.Y+fh, "archive")
+	return false
 }
 
 // atArchiveNow reports whether villager i stands at a finished, usable
@@ -342,6 +395,7 @@ func (w *World) hashWriting(h *quickHash) {
 		if b.Kind != "archive" {
 			continue
 		}
+		putByte(h, b2(b.WriterBuilt))
 		putInt(h, int64(len(b.Books)))
 		for _, bk := range b.Books {
 			putStr(h, bk.Subject)

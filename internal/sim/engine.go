@@ -1472,6 +1472,9 @@ func (w *World) execute(i int, d Decision) bool {
 		b.StoneNeed -= ms
 		v.CarryWood -= mw
 		v.CarryStone -= ms
+		if b.Kind == "archive" { // writing: delivering to the archive is working on it
+			w.archiveBuildTick(i, si)
+		}
 		v.Action = "deliver"
 		v.Sleeping = false
 		return true
@@ -1510,6 +1513,13 @@ func (w *World) execute(i int, d Decision) bool {
 				return true
 			}
 			b.Done = true
+			if b.Kind == "archive" && b.WriterBuilt { // writing: everyone who built on the site learns, even those who built before the writer arrived
+				for j := range w.villagers {
+					if !w.villagers[j].Dead && w.villagers[j].ArchiveBuilt > 0 {
+						w.villagers[j].CanWrite = true
+					}
+				}
+			}
 			if b.Kind == "henhouse" { // goal-8 M4: a finished henhouse starts with 2 hens
 				b.Hens = 2
 				houses := 0 // goal-8 M7: the feed tells of the first henhouse

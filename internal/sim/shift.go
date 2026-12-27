@@ -349,6 +349,9 @@ func (w *World) shiftStep(i int) (act, note string) {
 		v.Action = "idle"
 		return "", ""
 	}
+	if act, note = w.archiveBuildWork(i); act != "" || len(v.path) > 0 {
+		return act, note
+	}
 	if act, note = w.archiveWork(i); act != "" || len(v.path) > 0 {
 		return act, note
 	}

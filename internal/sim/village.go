@@ -48,6 +48,7 @@ type Building struct {
 	Dug                 int    // town.go: quarry ticks banked at a finished pit; every pit_work gives 1 stone
 	Hens, Eggs          int    // henhouse.go: the hens that live there and the eggs lying ready (goal-8 M4)
 	Books               []Book // writing.go: the books kept in an archive, one per subject
+	WriterBuilt         bool   // writing.go: somebody who can write has built on this archive site
 	Burn                int    // fire.go: ticks alight — 0 not burning, up to 6 smoke, then flames; fire_burn ruins it
 	Wet                 int    // fire.go: buckets of water the fire still needs (fire_buckets at the start)
 	Ruined              int    // fire.go: the tick it burned down, 0 for never
