@@ -7,6 +7,15 @@ import (
 	"openemergence/internal/sim"
 )
 
+func archiveStands(w *sim.World) bool {
+	for _, b := range w.Buildings() {
+		if b.Kind == "archive" && b.Done {
+			return true
+		}
+	}
+	return false
+}
+
 // TestWritingSaveMidBook is GOAL outcome 7 for book work in flight: a save
 // taken while somebody is mid-write or mid-read, loaded, keeps the work
 // banked and the world goes on exactly as the never-saved one.
@@ -16,6 +25,9 @@ func TestWritingSaveMidBook(t *testing.T) {
 	caught := false
 	for tick := 0; tick < 250*sim.DayTicks && !caught; tick++ {
 		w.Tick()
+		if !archiveStands(w) { // no book work before it, and a snapshot every tick took a minute
+			continue
+		}
 		for _, v := range w.Snapshot().Villagers {
 			if v.WorkKind == "write" || v.WorkKind == "read" {
 				caught = true
@@ -24,7 +36,7 @@ func TestWritingSaveMidBook(t *testing.T) {
 		}
 	}
 	if !caught {
-		t.Skip("no book work in flight in the first 250 days of seed 1")
+		t.Fatal("no book work in flight in the first 250 days of seed 1")
 	}
 	doc := w.Snapshot()
 	if r := sim.ReplaySave(doc); !r.OK {
