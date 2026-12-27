@@ -230,6 +230,7 @@ body:not(.admin-open) #admin { display:none }
 }
 </style>
 <link rel="stylesheet" href="/person.css">
+<link rel="stylesheet" href="/discoveries.css">
 </head>
 <body>
 <header>
@@ -265,6 +266,7 @@ body:not(.admin-open) #admin { display:none }
          span collapsed to a tall column that escaped the header. -->
     <span id="saved" role="status" aria-live="polite"></span>
     <button id="adminToggle" aria-label="Admin panel" aria-expanded="false" aria-controls="admin" title="Admin panel">Admin</button>
+    <button id="discoveriesBtn" aria-expanded="false" aria-controls="discoveries" title="What the village has found">Discoveries <span id="discoveriesCount" aria-live="polite"></span></button>
     <details id="more"><summary aria-label="More actions" title="More actions">•••</summary>
       <div id="menu"><button id="rain" {{OE_LOCK}}title="Make it rain for one game day">Rain</button>
         <button id="save" {{OE_LOCK}}title="Write the world to world-save.json">Save</button>
@@ -275,7 +277,12 @@ body:not(.admin-open) #admin { display:none }
 <!-- Stock, people and building sites in one thin row (app.js renderVillage). -->
 <section id="village-panel" aria-label="Village"></section>
 <div id="layout">
-  <div id="mapwrap"><p id="why" role="status"></p></div>
+  <div id="mapwrap"><p id="why" role="status"></p>
+    <section id="discoveries" hidden aria-label="Discoveries">
+      <header><h2>Discoveries</h2><span id="discoveriesHeadingCount"></span><button id="discoveriesClose" class="shut" aria-label="Close discoveries">×</button></header>
+      <ol id="discoveriesList"></ol>
+    </section>
+  </div>
   <div id="village-shell"><!-- the one column on the right: inspector or admin -->
   <aside id="panel" hidden aria-label="Inspector">
     <div id="tabs">
@@ -381,6 +388,7 @@ body:not(.admin-open) #admin { display:none }
 <script src="/app.js"></script>
 <script src="/talk.js"></script>
 <script src="/person.js"></script>
+<script src="/discoveries.js"></script>
 <script>
 // goal-5 M1 walking skeleton + M2b World actions + M2c new world and saves:
 // the admin panel reads the live village from the same /api/state the map

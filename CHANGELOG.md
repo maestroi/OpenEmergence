@@ -6,6 +6,17 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Discoveries**: a button in the header opens what the village has
+  found so far, with a count beside it (`8 of 9` on a day-100 seed-1
+  village: house, farm plot, stone village, town, henhouse, quarry
+  pit, workshop and well). Found entries say the day and season and
+  what the thing gives the village; what is not found yet shows as
+  `???` with one hint that never names it. The list updates while it
+  is open, new findings are marked until you close it (remembered in
+  this browser only), and only what the current rules can bring is
+  listed. The findings ride the life-story book in the save, so they
+  stay found after a restart and when a building has burned down;
+  `GET /api/discoveries` serves the same list to anybody watching.
 - Conversations on a slower model server: the choice how to spend the evening waits
   up to 8 seconds for a conversation somebody listens to, so the model gets to write
   it. All other decisions still go first.
