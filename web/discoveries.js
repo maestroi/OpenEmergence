@@ -36,14 +36,20 @@
 
   let open = false, lastData = null, lastVillage = null;
   let snapshot = null;     // the keys that were seen when this look began
-  let snapshotPending = false;
+  let snapshotPending = false; // no poll had landed yet when this look began
+  let pendingStored = undefined; // what was stored when this look began
 
   const foundKeys = data => data.discoveries.filter(d => d.found).map(d => d.key);
 
   // A village that is not the one stored has no look yet: everything it
   // has found is simply there, not new. The same village keeps its look.
-  function takeSnapshot(data) {
-    if (!stored || stored.village !== data.village) {
+  // The snapshot is what was seen when the look began, not what the first
+  // poll after opening happens to bring back: a finding that arrives while
+  // the list is open must stay new even if it is in that first response.
+  function takeSnapshot(data, baseline) {
+    if (baseline && baseline.village === data.village) {
+      snapshot = new Set(baseline.seen);
+    } else if (!stored || stored.village !== data.village) {
       snapshot = new Set(foundKeys(data));
       stored = { village: data.village, seen: [...snapshot] };
       store();
@@ -59,8 +65,9 @@
       snapshotPending = true; // the look for this village has not begun
     }
     if (snapshotPending && open) {
-      takeSnapshot(data);
+      takeSnapshot(data, pendingStored);
       snapshotPending = false;
+      pendingStored = undefined;
     }
     const text = data.found + ' of ' + data.possible;
     if (count) count.textContent = text;
@@ -89,7 +96,21 @@
     open = true;
     box.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
-    snapshotPending = true; // this look begins now; what is there is seen
+    // Take the snapshot now, from the last poll before this look: what was
+    // already found is not new, and what arrives after this click is.
+    // Waiting for the first poll after opening would let an arrival in
+    // that response count as already seen.
+    if (lastData) {
+      takeSnapshot(lastData);
+      snapshotPending = false;
+      pendingStored = undefined;
+    } else {
+      // No poll has landed yet: remember what was stored when the look
+      // began, so the first response cannot widen it with arrivals.
+      pendingStored = stored ? { village: stored.village, seen: [...stored.seen] } : null;
+      snapshot = null;
+      snapshotPending = true;
+    }
     ask();
     closeBtn.focus();
   }
@@ -115,8 +136,10 @@
       store();
     }
   });
+  // Another tab writing the stored look does not change this look's
+  // snapshot: dropping it would un-mark findings that arrived while open.
   window.addEventListener('storage', e => {
-    if (e.key === KEY) { load(); snapshot = null; }
+    if (e.key === KEY) load();
   });
 
   ask();
