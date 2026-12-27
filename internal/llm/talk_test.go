@@ -120,3 +120,79 @@ func goesBeforeTalk(t *testing.T, priority bool) {
 		t.Error("a stopped conversation gave no error")
 	}
 }
+
+// The choice for the evening waits for a conversation, but not for long; other
+// decisions don't wait for it.
+func TestEveningWaitsForTalk(t *testing.T) {
+	c := NewHTTP("http://unused", "m")
+	c.Parallel, c.Timeout = 4, 1500*time.Millisecond // so it waits 0.5 s at most
+	ask := func(patient bool) chan time.Duration {
+		got, start := make(chan time.Duration, 1), time.Now()
+		go func() {
+			defer c.acquireAfterTalk(true, patient)()
+			got <- time.Since(start)
+		}()
+		return got
+	}
+	if d := <-ask(true); d > 300*time.Millisecond {
+		t.Errorf("waited %v while nobody talked", d)
+	}
+	c.speak(1)
+	if d := <-ask(false); d > 300*time.Millisecond {
+		t.Errorf("a decision of the day waited %v for a conversation", d)
+	}
+	if d := <-ask(true); d < 400*time.Millisecond || d > 2*time.Second {
+		t.Errorf("the evening waited %v, want about 0.5 s", d)
+	}
+	got := ask(true)
+	time.Sleep(100 * time.Millisecond)
+	c.speak(-1)
+	if d := <-got; d > 400*time.Millisecond {
+		t.Errorf("the evening waited %v, the conversation was over after 0.1 s", d)
+	}
+}
+
+// A friend's death is all two can talk about for a day, a child's for longer.
+func TestGriefPasses(t *testing.T) {
+	sad := func(as string, days int) (n int) {
+		for lot := uint64(0); lot < 50; lot++ {
+			v := sim.TalkView{Closer: true, Food: 20, Lot: lot, Pair: [2]sim.TalkPerson{
+				{Name: "Ana", Job: "fisher", Lost: []sim.Kin{{Name: "Bo", As: as, Days: days}}}, {Name: "Cas", Job: "farmer"}}}
+			if strings.Contains(talkPlan(v)[0].do+talkPlan(v)[1].do+BuiltInTalk(v)[0].Words, "Bo") {
+				n++
+			}
+		}
+		return n
+	}
+	if a, b, c := sad("friend", 1), sad("friend", 3), sad("child", 3); a < 40 || b == 0 || b > 35 || c < 40 {
+		t.Errorf("of 50 talks about the dead: friend after a day %d, after three %d, child after three %d", a, b, c)
+	}
+}
+
+// Somebody who listens can't hold a small server: the choice for the evening takes
+// the only slot from a conversation, and the wait for it doesn't slow the days.
+func TestEveningTakesTheSlot(t *testing.T) {
+	c := NewHTTP("http://unused", "m")
+	c.Parallel, c.Timeout = 1, 1500*time.Millisecond // it waits 0.5 s at most
+	c.speak(1)
+	defer c.speak(-1)
+	talk, release, err := c.talkSlot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		<-talk.Done() // as send does
+		release()
+	}()
+	got := make(chan func(), 1)
+	go func() { got <- c.acquireAfterTalk(true, true) }()
+	select {
+	case free := <-got:
+		free()
+	case <-time.After(3 * time.Second):
+		t.Fatal("a conversation keeps the only slot")
+	}
+	if w := c.TakeWindow(); w.MaxWait > 300*time.Millisecond {
+		t.Errorf("the tuner sees a wait of %v because somebody listens", w.MaxWait)
+	}
+}
