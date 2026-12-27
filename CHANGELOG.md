@@ -4,7 +4,13 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## Unreleased
+## 0.11.0
+
+Fires come to the village, people carry water to fight them, and out of that
+trouble somebody gets the first invention, the well. The rule `disasters`
+(0 off, 1 calm, 2 normal, 3 harsh; 2 in a new world) carries it, and the rule
+`fire` switches this one kind off; worlds saved before this version load with
+`disasters` 0 and go on with the same state hash.
 
 - **Discoveries**: a button in the header opens what the village has
   found so far, with a count beside it (`8 of 9` on a day-100 seed-1
@@ -22,14 +28,6 @@ are that version's section below (the release workflow extracts it verbatim).
   it. All other decisions still go first.
 - People who lost somebody talk about it in more ways, and after the first days
   about other things too.
-
-## 0.11.0
-
-Fires come to the village, people carry water to fight them, and out of that
-trouble somebody gets the first invention, the well. The rule `disasters`
-(0 off, 1 calm, 2 normal, 3 harsh; 2 in a new world) carries it, and the rule
-`fire` switches this one kind off; worlds saved before this version load with
-`disasters` 0 and go on with the same state hash.
 
 - **No two people are alike**, so no two villages are. The rule `people` (1 in
   a new world, 0 switches it off) carries it; worlds saved before it load with
