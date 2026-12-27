@@ -44,12 +44,10 @@ func TestFamiliesDay0(t *testing.T) {
 	}
 }
 
-// Outcomes 1 and 2 over the twelve villages: every person has a family,
-// children take the name both parents had on the day of the birth, the
-// families shrink to 5-12 living ones with a biggest of 6-16, and every
-// family that died out has exactly one feed line on the day its last one
-// died, with that person's name.
-func TestFamiliesTwelveVillages(t *testing.T) {
+// Outcome 1 over the twelve villages: every person has a family,
+// children take the name both parents had on the day of the birth, and
+// the families shrink to 5-12 living ones with a biggest of 6-16.
+func TestFamiliesNamesTwelveVillages(t *testing.T) {
 	for seed := int64(1); seed <= 12; seed++ {
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel()
@@ -57,21 +55,16 @@ func TestFamiliesTwelveVillages(t *testing.T) {
 			if n := len(w.Families()); n != 20 {
 				t.Fatalf("day 0: %d families, want 20", n)
 			}
-			var diedOut, biggest []sim.Event
+			biggest := 0
 			lastBiggest := -1 << 30
 			for tick := 1; tick <= 400*sim.DayTicks; tick++ {
 				for _, ev := range w.Tick() {
-					if ev.Action != "village" {
-						continue
-					}
-					if strings.Contains(ev.Reason, "have died out") {
-						diedOut = append(diedOut, ev)
-					} else if strings.Contains(ev.Reason, "biggest family") {
+					if ev.Action == "village" && strings.Contains(ev.Reason, "biggest family") {
 						if tick-lastBiggest < 10*sim.DayTicks {
 							t.Errorf("biggest family news %d ticks apart, want at least ten days", tick-lastBiggest)
 						}
 						lastBiggest = tick
-						biggest = append(biggest, ev)
+						biggest++
 					}
 				}
 				if tick%sim.DayTicks == 0 { // births happen at midnight
@@ -100,21 +93,6 @@ func TestFamiliesTwelveVillages(t *testing.T) {
 						biggestAlive = f.Alive
 					}
 				}
-				if f.DiedOut {
-					plural := f.Name + "s"
-					if strings.HasSuffix(f.Name, "s") {
-						plural = f.Name + "es"
-					}
-					want := 0
-					for _, ev := range diedOut {
-						if ev.Tick == f.LastTick && strings.Contains(ev.Reason, "The "+plural+" have died out") && strings.Contains(ev.Reason, f.LastName+" was the last") {
-							want++
-						}
-					}
-					if want != 1 {
-						t.Errorf("family %s died out on tick %d with last %s: %d feed lines, want 1", f.Name, f.LastTick, f.LastName, want)
-					}
-				}
 			}
 			if alive < 5 || alive > 12 {
 				t.Errorf("day 400: %d families alive, want 5-12", alive)
@@ -122,8 +100,51 @@ func TestFamiliesTwelveVillages(t *testing.T) {
 			if biggestAlive < 6 || biggestAlive > 16 {
 				t.Errorf("day 400: biggest family has %d living, want 6-16", biggestAlive)
 			}
-			if len(biggest) == 0 {
+			if biggest == 0 {
 				t.Error("day 400: no biggest-family news at all")
+			}
+		})
+	}
+}
+
+// Outcome 2 over the twelve villages: every family that died out has
+// exactly one feed line, on the day its last one died, with that
+// person's name.
+func TestFamiliesFeedTwelveVillages(t *testing.T) {
+	for seed := int64(1); seed <= 12; seed++ {
+		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
+			t.Parallel()
+			w := stubVillage(seed)
+			var diedOut []sim.Event
+			for range 400 * sim.DayTicks {
+				for _, ev := range w.Tick() {
+					if ev.Action == "village" && strings.Contains(ev.Reason, "have died out") {
+						diedOut = append(diedOut, ev)
+					}
+				}
+			}
+			dead := 0
+			for _, f := range w.Families() {
+				if !f.DiedOut {
+					continue
+				}
+				dead++
+				plural := f.Name + "s"
+				if strings.HasSuffix(f.Name, "s") {
+					plural = f.Name + "es"
+				}
+				want := 0
+				for _, ev := range diedOut {
+					if ev.Tick == f.LastTick && strings.Contains(ev.Reason, "The "+plural+" have died out") && strings.Contains(ev.Reason, f.LastName+" was the last") {
+						want++
+					}
+				}
+				if want != 1 {
+					t.Errorf("family %s died out on tick %d with last %s: %d feed lines, want 1", f.Name, f.LastTick, f.LastName, want)
+				}
+			}
+			if dead == 0 {
+				t.Error("no family died out in 400 days")
 			}
 		})
 	}
@@ -196,5 +217,48 @@ func TestFamiliesOldSave(t *testing.T) {
 				t.Error("no families after 20 days on an old save")
 			}
 		})
+	}
+}
+
+// A save from a version with the book but before family names: the
+// book is there, the families are not. Loading it gives everybody a
+// name as far as the book still knows, and couples still living
+// share one.
+func TestFamiliesBookWithoutFamilies(t *testing.T) {
+	t.Parallel()
+	w := stubVillage(5)
+	for range 40 * sim.DayTicks {
+		w.Tick()
+	}
+	doc := w.Snapshot()
+	if len(doc.Lives.Families) == 0 {
+		t.Fatal("the save has no families to strip")
+	}
+	doc.Lives.Families = nil
+	for i := range doc.Lives.People {
+		doc.Lives.People[i].Family, doc.Lives.People[i].FamilySince = 0, 0
+	}
+	lw := loadDoc(t, doc)
+	l := lw.Lives()
+	for _, p := range l.People {
+		if p.Family == 0 {
+			t.Errorf("%s has no family after loading a book without families", p.Name)
+		}
+	}
+	if n := len(lw.Families()); n == 0 {
+		t.Fatal("no families after loading a book without families")
+	}
+	for i := range lw.Villagers() {
+		v := lw.Villagers()[i]
+		if v.Dead {
+			continue
+		}
+		if partner := lw.Shift(i).Partner; partner > 0 && partner-1 < len(lw.Villagers()) && !lw.Villagers()[partner-1].Dead {
+			a, _ := lw.FamilyOf(i)
+			b, _ := lw.FamilyOf(partner - 1)
+			if a == "" || a != b {
+				t.Errorf("couple %s and %s have families %q and %q", v.Name, lw.Villagers()[partner-1].Name, a, b)
+			}
+		}
 	}
 }
