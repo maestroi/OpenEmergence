@@ -27,6 +27,9 @@ func TestWritingSaveMidBook(t *testing.T) {
 		t.Skip("no book work in flight in the first 250 days of seed 1")
 	}
 	doc := w.Snapshot()
+	if r := sim.ReplaySave(doc); !r.OK {
+		t.Fatalf("replay of the mid-book save: %+v", r)
+	}
 	loaded, err := sim.LoadSave(doc)
 	if err != nil {
 		t.Fatalf("load the save: %v", err)

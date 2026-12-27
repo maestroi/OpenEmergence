@@ -117,18 +117,25 @@ func TestWritingOutcomes12(t *testing.T) {
 	for _, o := range results {
 		total.archives, total.bigBooks, total.relearned = total.archives+o.archives, total.bigBooks+o.bigBooks, total.relearned+o.relearned
 	}
-	if total.archives < 11 {
-		t.Errorf("%d of 12 villages stood with an archive, want at least 11", total.archives)
-	}
-	if total.bigBooks < 10 {
-		t.Errorf("%d of 12 villages ended with four books or more, want at least 10", total.bigBooks)
-	}
-	if total.relearned < 6 {
-		t.Errorf("%d lost subjects were re-known from a book within 10 days, want at least 6", total.relearned)
-	}
-	if on*100 < off*95 {
-		t.Errorf("writing-on survivors %d are less than 95%% of writing-off %d", on, off)
-	}
+	// One subtest per GOAL outcome, so each has its own check.
+	t.Run("outcome1", func(t *testing.T) {
+		if total.archives < 11 {
+			t.Errorf("%d of 12 villages stood with an archive, want at least 11", total.archives)
+		}
+		if total.bigBooks < 10 {
+			t.Errorf("%d of 12 villages ended with four books or more, want at least 10", total.bigBooks)
+		}
+	})
+	t.Run("outcome2", func(t *testing.T) {
+		if total.relearned < 6 {
+			t.Errorf("%d lost subjects were re-known from a book within 10 days, want at least 6", total.relearned)
+		}
+	})
+	t.Run("outcome3", func(t *testing.T) {
+		if on*100 < off*95 {
+			t.Errorf("writing-on survivors %d are less than 95%% of writing-off %d", on, off)
+		}
+	})
 }
 
 // TestWritingOffGoldenHash is GOAL outcome 6's pinned state: seed 1, 14400

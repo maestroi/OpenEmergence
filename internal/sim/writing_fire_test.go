@@ -79,6 +79,14 @@ func TestWritingSaveBurningArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.buildings[bi].Wet = 0
+	// A windowed save (the autosave shape) replays with the archive alight.
+	w.TrimLogs(w.CurrentTick())
+	for range 5 {
+		w.Tick()
+	}
+	if r := ReplaySave(w.Snapshot()); !r.OK {
+		t.Errorf("a save with the archive burning does not replay: %+v", r)
+	}
 	loaded, err := LoadSave(w.Snapshot())
 	if err != nil {
 		t.Fatalf("load the save: %v", err)
