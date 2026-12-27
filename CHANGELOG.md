@@ -6,6 +6,18 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Family names** (part 1): everybody has a family name, kept in the
+  book of lives and out of the state hash. Couples take the name fewer
+  living people have (the older person's on a tie), children take
+  their parents' name on the birth day, and a family that loses its
+  last carrier to death or to a new couple gets one feed line naming
+  that person; the biggest family is news on a clear lead change, at
+  most once in ten days. The villager panel shows the full name with
+  the family name as a button, and a Families button in the header
+  opens the list: the living first, biggest on top, then the died-out
+  with the day the last one died and who it was. Old saves load and
+  get names as far as the book still knows. No tree, no "My family"
+  and no renaming yet — those come in later parts.
 - **Writing and the archive**: after a workshop stands, the first loss
   of a job or of the well brings the idea of writing things down. The
   village builds an archive (20 wood, 6 stone, 30 work, 2×2), fills it

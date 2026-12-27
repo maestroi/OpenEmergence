@@ -158,6 +158,12 @@ already stood there.
 day, unfound ones with a hint only. `checks/discoveries-page.sh` tries
 all of it in a real browser.
 
+A **Families** button beside it opens the families list ("Families",
+further down): every family name of the village, the living first and
+biggest on top, then the ones that died out. Select a villager and its
+family name is a button that opens the list on that family.
+`checks/families-page.sh` tries all of it in a real browser.
+
 ## Listening to villagers
 
 In the evening people who are near each other talk. A small sign above two of them
@@ -670,6 +676,47 @@ begins with what the people of the village are like, and what that does to its s
 
 A world saved without the rule goes on with `people` 0, exactly as before. Switched
 on there, everybody gets stats at once and starts to learn from then on.
+
+## Families
+
+Everybody has a family name, and it is part of the book of lives, like a
+life story: it changes nothing in what villagers do, and it does not
+enter the state hash, so a village goes exactly as before.
+
+- **A name for everybody**: each of the first villagers, and each one
+  added later in the admin panel, begins a family of their own, with a
+  name no other family of the village has or had. The names come from a
+  list in the program and from the village's seed, so the same village
+  always has the same names. On day 0 there are twenty families, one
+  person each.
+- **Couples**: two who become a couple are one family from then on.
+  They both take the name that fewer living people have; when that is
+  equal, the name of the older of the two. Their earlier children keep
+  their name, and nobody changes their name when a partner dies.
+- **Children** get the name their parents have on the day of the birth.
+- **Dying out**: a family has died out when nobody living has its name,
+  by death or because its last carrier took another name in a new
+  couple. The name does not come back by itself. The feed says so once,
+  on the day it happened: "The Ashfords have died out: Kaya was the
+  last."
+- **The biggest family** is news only when another family than before
+  has more living people than every other one, and at most once in ten
+  days: "The Ashfords are now the biggest family."
+
+Select a villager and the panel says its full name — "Kaya Ashford" —
+with the family name as a button. The button, or **Families** in the
+page's header, opens the list: every family of the village, the living
+first and biggest on top, with how many are alive, how many there ever
+were, and since which day; the families that died out stand below,
+with the day the last one died and who that was. `GET /api/families`
+is the list itself.
+
+A save from before family names loads and gets them: its people are
+given names as far as the book still knows who was whose parent, and a
+couple and its children at home share one. Names ride the save and a
+replay, so a family is the same after a load as before it. In 400 days
+of twelve villages (seeds 1–12, stub brain, default rules) 5 to 12
+families are alive on day 400, the biggest with 6 to 16 living people.
 
 ## Fire and the well
 
