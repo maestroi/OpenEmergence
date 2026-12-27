@@ -17,6 +17,12 @@ are that version's section below (the release workflow extracts it verbatim).
   listed. The findings ride the life-story book in the save, so they
   stay found after a restart and when a building has burned down;
   `GET /api/discoveries` serves the same list to anybody watching.
+- **Status strip**: the row under the header (stage, stock, population
+  and what is missing for the next stage) used to run past the right
+  edge of the window — on a phone the `stored` count was cut off
+  mid-value, with its scrollbar hidden and nothing showing that there
+  was more. It now wraps onto a second line instead of scrolling, so
+  every value is readable in full at 1280x800 and at 390x844.
 
 ## 0.11.0
 

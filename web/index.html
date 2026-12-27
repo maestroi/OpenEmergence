@@ -76,10 +76,15 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 .bar { font:13px monospace; letter-spacing:2px; color:#addc95 }
 #sel .entry { padding:7px 0; font-size:13px; color:#d5e0d7 }
 #sel .heading { margin-top:17px; padding-top:14px; border-top:1px solid var(--edge); color:var(--gold); font-weight:650 }
-/* The village bar: icons are the atlas frames icon_food … icon_fish. */
-#village-panel { flex:none; display:flex; align-items:center; gap:28px; height:32px; padding:0 18px; white-space:nowrap;
-  overflow:auto hidden; scrollbar-width:none; background:#122a2d; border-block:1px solid var(--edge); font-size:13px; font-variant-numeric:tabular-nums }
-#village-panel > div { display:flex; gap:16px }
+/* The village bar: icons are the atlas frames icon_food … icon_fish.
+   It wraps instead of scrolling: a fixed-height row with a hidden
+   scrollbar cut the stock and the "for a …" values off at the right
+   window edge (desktop ended mid-word, phone lost the stored number),
+   with nothing showing that there was more. Wrapping keeps every value
+   readable in full at any width; the strip simply takes a second line. */
+#village-panel { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 28px; min-height:32px; padding:6px 18px;
+  background:#122a2d; border-block:1px solid var(--edge); font-size:13px; font-variant-numeric:tabular-nums }
+#village-panel > div { display:flex; flex-wrap:wrap; gap:6px 16px; min-width:0 }
 #village-panel .dot { display:none }
 #village-panel .key { color:var(--muted); white-space:pre }
 #village-panel .warn { color:#ffb696 }
@@ -229,8 +234,8 @@ body:not(.admin-open) #admin { display:none }
   #village-shell:has(#panel:not([hidden]) #eventsTab[aria-selected=true]) + #events { display:flex; flex:0 0 calc(min(41dvh,360px) - 55px) }
   #deaths { display:block; padding:8px 14px 0 }
   #tabs { padding-inline:6px; gap:2px }
-  #village-panel { gap:14px; padding:0 10px }
-  #village-panel > div { gap:12px }
+  #village-panel { gap:4px 10px; padding:4px 8px; font-size:12px }
+  #village-panel > div { gap:4px 10px }
   #village-panel [class*=icon-] .key { font-size:0 } /* the icon says it; still read aloud */
   button,select,summary { min-height: 44px; padding:0 8px }
   body:not(.admin-open) #admin { display:none }

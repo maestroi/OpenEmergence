@@ -297,7 +297,14 @@ function renderVillage(s) {
     rows.push(row([element('span', (site.name || site.kind.replace('_', ' ')) + what + site.progress + '%' + (site.task ? ', ' : ' built, ') +
       (site.need ? 'needs ' + site.need : 'all materials there'), '')]));
   }
+  // The strip wraps now, so its height follows the village (a site row,
+  // a sleeping-outside line, a shorter missing list), unlike the old
+  // fixed 32px row. Re-size the map to the space the strip leaves, or
+  // the canvas keeps the size from before the strip grew and taps land
+  // against a stale camera.
+  const heightBefore = villageEl.offsetHeight;
   villageEl.replaceChildren(...rows);
+  if (villageEl.offsetHeight !== heightBefore) layoutMap();
 }
 
 // goal-4 M4 (GOAL "How a person uses it"): the villager list — every villager

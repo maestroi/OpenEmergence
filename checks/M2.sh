@@ -96,23 +96,33 @@ const { chromium } = require(process.env.PWDIR);
     v.y * 16 + 16 > 512 - 312 && v.y * 16 + 16 < 512 + 312);
   if (!vis.length) fail("no villager inside the starting camera view");
   const v = vis[0];
-  // Empty ground: the visible point farthest from every villager.
-  let far = null, fd = -1;
-  for (let wx = 340; wx <= 680; wx += 20) for (let wy = 210; wy <= 810; wy += 20) {
-    const d = Math.min(...st.villagers.map(u => (u.x * 16 - wx) ** 2 + (u.y * 16 - wy) ** 2));
-    if (d > fd) { fd = d; far = [wx, wy]; }
-  }
   const box = await p.evaluate(() => {
     const cr = document.querySelector("canvas").getBoundingClientRect();
     return { x: cr.x, y: cr.y, w: cr.width, h: cr.height };
   });
-  const sx = (wx, wy) => box.x + wx * 16 + 8 + box.w / 2 - 512;
-  const sy = (wx, wy) => box.y + wy * 16 + 16 + box.h / 2 - 512;
-  await p.touchscreen.tap(sx(v.x, v.y), sy(v.x, v.y));
+  // Tap the villager's body (tile centre, 8px above the feet line), not
+  // the feet: the hit box ends at the feet line, so a tap exactly on it
+  // misses — it only ever hit when the canvas height was odd, landing
+  // 0.5px inside. The wrapping status strip changed that height parity.
+  const at = (b, wx, wy) => [b.x + wx * 16 + 8 + b.w / 2 - 512, b.y + wy * 16 + 8 + b.h / 2 - 512];
+  await p.touchscreen.tap(...at(box, v.x, v.y));
   await p.waitForTimeout(300);
   let selText = await p.evaluate(() => document.getElementById("sel").textContent);
   if (!selText.includes(v.name)) fail(`tap on ${v.name} did not select it (sel: "${selText}")`);
-  await p.touchscreen.tap(sx(far[0] / 16, far[1] / 16), sy(far[0] / 16, far[1] / 16)); // empty ground
+  // Selecting opens the inspector, which shrinks the map and re-centres
+  // the camera: the pre-selection rect above no longer maps world to
+  // screen (the far tap only landed on canvas before by height luck),
+  // and the far point chosen for the old window is off-screen in the
+  // new one. Pick a fresh empty point inside the window now visible.
+  const box2 = await p.evaluate(() => { const cr = document.querySelector("canvas").getBoundingClientRect(); return { x: cr.x, y: cr.y, w: cr.width, h: cr.height, sx: app.stage.x, sy: app.stage.y }; });
+  const st2 = await (await fetch(process.env.OE_URL + "/api/state")).json();
+  let far2 = null, fd2 = -1;
+  for (let wy = -box2.sy; wy <= -box2.sy + box2.h - 16; wy += 16) for (let wx = -box2.sx; wx <= -box2.sx + box2.w - 16; wx += 16) {
+    const d = Math.min(...st2.villagers.map(u => (u.x * 16 - wx) ** 2 + (u.y * 16 - wy) ** 2));
+    if (d > fd2) { fd2 = d; far2 = [wx, wy]; }
+  }
+  if (!far2 || fd2 < 100 * 100) fail(`no empty ground in the visible window after selecting (best ${Math.sqrt(fd2)}px from a villager)`);
+  await p.touchscreen.tap(...at(box2, far2[0] / 16, far2[1] / 16)); // empty ground
   await p.waitForTimeout(300);
   selText = await p.evaluate(() => document.getElementById("sel").textContent);
   if (selText.trim() !== "") fail(`empty-ground tap did not clear selection (sel: "${selText}")`);
