@@ -17,6 +17,18 @@ are that version's section below (the release workflow extracts it verbatim).
   listed. The findings ride the life-story book in the save, so they
   stay found after a restart and when a building has burned down;
   `GET /api/discoveries` serves the same list to anybody watching.
+- **Writing and the archive**: after a workshop stands, the first loss
+  of a job or of the well brings the idea of writing things down. The
+  village builds an archive (20 wood, 6 stone, 30 work, 2×2), fills it
+  with one book for each of the eight jobs and for building a well, and
+  reads a subject back from its book when nobody living knows it well.
+  Tapping the archive lists its books — what each is about, who wrote
+  it and on which day, and whether anybody living still knows it — and
+  a villager's panel shows `can write`, with the idea, books and
+  readings in its life story. The archive burns like other buildings,
+  books and all. The rule `writing` (1 in a new world, 0 in a save from
+  before it) carries it, with `archive_wood`, `archive_stone`,
+  `archive_work`, `writing_work` and `writing_wood`.
 - **Status strip**: the row under the header (stage, stock, population
   and what is missing for the next stage) used to run past the right
   edge of the window — on a phone the `stored` count was cut off
