@@ -54,9 +54,11 @@ Reply with JSON only: {"lines": [{"who": name, "words": what that one says}, ...
 
 // Talk asks the model for conversation v. What it writes is checked, and asked
 // for again when it says something that is not so. A request waits for a free slot
-// behind all decisions, and gives the slot back when a decision needs it; ctx
-// ends it all.
+// behind all decisions but the choice for the evening, and gives the slot back
+// when a decision needs it; ctx ends it all.
 func (c *HTTPClient) Talk(ctx context.Context, v sim.TalkView) ([]TalkLine, error) {
+	c.speak(1)
+	defer c.speak(-1)
 	steps := talkPlan(v)
 	var begun []TalkLine
 	for _, s := range steps[:talkBegun] {
@@ -80,6 +82,27 @@ func (c *HTTPClient) Talk(ctx context.Context, v sim.TalkView) ([]TalkLine, erro
 		last = err
 	}
 	return nil, last
+}
+
+// talkFirst is how long the choice for the evening waits for conversations at most.
+const talkFirst = 8 * time.Second
+
+// patience is talkFirst, or less when requests have little time.
+func (c *HTTPClient) patience() time.Duration {
+	if c.Timeout <= 0 {
+		return talkFirst
+	}
+	return min(talkFirst, c.Timeout/3)
+}
+
+// speak counts the conversations somebody waits for.
+func (c *HTTPClient) speak(n int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.speaking += n
+	if c.cond != nil {
+		c.cond.Broadcast()
+	}
 }
 
 // notSo is a word that says something that is not so.

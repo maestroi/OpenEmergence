@@ -135,7 +135,9 @@ func (c *HTTPClient) Choose(v sim.ChoiceView) (sim.Choice, error) {
 		Do  string `json:"do"`
 		Why string `json:"why"`
 	}
-	content, err := c.chat(choiceSystem, choicePrompt(v), tokens, true, v.Options...)
+	// How to spend the evening can wait a moment: everybody chooses at the same
+	// time, just when people begin to talk (talk.go).
+	content, err := c.chatAfterTalk(choiceSystem, choicePrompt(v), tokens, true, v.Slot == "evening", v.Options...)
 	if err == nil {
 		if json.Unmarshal([]byte(content), &reply) != nil {
 			err = errors.New("invalid JSON reply")

@@ -18,6 +18,7 @@ type subject struct {
 	about string
 	by    int        // which of the two brings it up
 	says  [][]string // built-in ways to say it; the two take turns
+	sad   bool       // somebody close died
 }
 
 func ago(days int) string {
@@ -56,10 +57,10 @@ var jobReplies = [][]string{
 // they never leave out, then the rest.
 func subjects(v sim.TalkView) (heavy, light []subject) {
 	hard := func(by int, about string, says ...[]string) {
-		heavy = append(heavy, subject{about, by, says})
+		heavy = append(heavy, subject{about: about, by: by, says: says})
 	}
 	soft := func(by int, about string, says ...[]string) {
-		light = append(light, subject{about, by, says})
+		light = append(light, subject{about: about, by: by, says: says})
 	}
 	couple := v.Tie == "couple"
 	told := map[string]bool{} // a loss or a birth that both have is one subject
@@ -69,10 +70,22 @@ func subjects(v sim.TalkView) (heavy, light []subject) {
 				continue
 			}
 			told[k.Name] = true
-			hard(i, fmt.Sprintf("%s, %s's %s, died %s.", k.Name, p.Name, k.As, ago(k.Days)),
-				[]string{"I keep thinking of " + k.Name + ".", "I know. You don't have to talk about it.", "I want to, though."},
-				[]string{"It is quiet without " + k.Name + ".", "Do you want to be alone?", "No. Stay a while."},
-				[]string{k.Name + " would have laughed at us tonight.", "Tell me about it, if you like."})
+			grief := subject{sad: true, by: i, about: fmt.Sprintf("%s, %s's %s, died %s.", k.Name, p.Name, k.As, ago(k.Days)), says: [][]string{
+				{"I keep thinking of " + k.Name + ".", "I know. You don't have to talk about it.", "I want to, though."},
+				{"It is quiet without " + k.Name + ".", "Do you want to be alone?", "No. Stay a while."},
+				{k.Name + " would have laughed at us tonight.", "Tell me about it, if you like."},
+				{"I wanted to tell " + k.Name + " something today. Then I remembered.", "Tell me instead."},
+				{"Nobody says my name the way " + k.Name + " did.", "How did it sound?"},
+				{"I'm not ready to talk about " + k.Name + ".", "Then we'll just sit here."},
+				{"Do you still think of " + k.Name + "?", "More than I say.", "Then I'm not the only one."},
+				{"I was angry with " + k.Name + " today, for not being here.", "That's allowed."}}}
+			// The first days it is all they can talk about, longer within a family.
+			// Then it is one subject among others.
+			if k.Days <= 1 || k.As != "friend" && k.Days <= 3 {
+				heavy = append(heavy, grief)
+			} else {
+				light = append(light, grief)
+			}
 		}
 		for _, k := range p.Born {
 			if told[k.Name] {
@@ -267,7 +280,7 @@ var comfort = [][]string{{"Thank you for sitting with me."}, {"Come, we'll sit h
 var coupleClosers = [][]string{{"Let's go home.", "In a moment. It's nice here."}, {"Give me your hand. It's cold."}, {"I'd still pick you."}}
 
 // talkSubjects are the subjects of conversation v in the order in which they
-// come up, never none. sad: somebody close died.
+// come up, never none. sad: they begin with somebody close who died.
 func talkSubjects(v sim.TalkView, rng *rand.Rand) (all []subject, sad bool) {
 	heavy, light := subjects(v)
 	for i, p := range v.Pair {
@@ -283,7 +296,7 @@ func talkSubjects(v sim.TalkView, rng *rand.Rand) (all []subject, sad bool) {
 	if len(all) == 0 {
 		all = []subject{{about: "It is a quiet evening.", says: [][]string{{"Quiet evening.", "It is. I like it."}}}}
 	}
-	return all, len(v.Pair[0].Lost)+len(v.Pair[1].Lost) > 0
+	return all, all[0].sad
 }
 
 // BuiltInTalk writes conversation v without a model, the same one every time.
@@ -314,7 +327,7 @@ func BuiltInTalk(v sim.TalkView) []TalkLine {
 		last = comfort
 	} else {
 		for _, s := range picks[1:] { // a second subject, by whoever has the turn
-			if says := one(s.says); s.by == who && len(out)+len(says) < talkMax {
+			if says := one(s.says); !s.sad && s.by == who && len(out)+len(says) < talkMax {
 				say(says)
 				break
 			}

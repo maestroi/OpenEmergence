@@ -453,6 +453,7 @@ type HTTPClient struct {
 	highWait int                        // decision asks waiting for a slot (they go before plans)
 	waiting  int                        // decisions and plans waiting for a slot
 	talks    map[context.Context]func() // talk.go: what stops each conversation that has a slot
+	speaking int                        // talk.go: conversations being written or waiting for it
 	noSlot   int64                      // HTTP 503 replies: no free slot, not a failed model
 	failed   int64                      // goal-5 M5a: answers that failed (GOAL outcome 3's compare column) — not 503s
 	// goal-5 M5b (GOAL.md L10 "Brain"): the last prompt the client sent and
@@ -564,13 +565,25 @@ func (c *HTTPClient) LastAnswer() string {
 // waiting than there are slots it takes the next free slot before queued
 // day-plan asks, so a morning plan ask against a slow server can never
 // starve the decisions the world needs (GOAL outcome 5).
-func (c *HTTPClient) acquire(priority bool) func() {
+func (c *HTTPClient) acquire(priority bool) func() { return c.acquireAfterTalk(priority, false) }
+
+// acquireAfterTalk is acquire; a patient request goes behind all others.
+func (c *HTTPClient) acquireAfterTalk(priority, patient bool) func() {
 	if c.Parallel <= 0 {
 		return func() {}
 	}
 	c.mu.Lock()
 	if c.cond == nil {
 		c.cond = sync.NewCond(&c.mu)
+	}
+	waited := time.Now()
+	if patient {
+		c.waitPatiently()
+		// M6b (GOAL.md L40): the tuner reads the longest slot wait per window.
+		c.winMaxWait = max(c.winMaxWait, time.Since(waited))
+		c.used++
+		c.mu.Unlock()
+		return c.giveBack
 	}
 	if priority {
 		c.highWait++
@@ -579,7 +592,6 @@ func (c *HTTPClient) acquire(priority bool) func() {
 	if c.used >= c.Parallel {
 		c.stopTalk() // talk.go: a conversation gives its slot to a decision or a plan
 	}
-	waited := time.Now()
 	for c.used >= c.Parallel || (!priority && c.highWait > 0) {
 		c.cond.Wait()
 	}
@@ -593,11 +605,34 @@ func (c *HTTPClient) acquire(priority bool) func() {
 	}
 	c.used++
 	c.mu.Unlock()
-	return func() {
-		c.mu.Lock()
-		c.used--
-		c.cond.Broadcast()
-		c.mu.Unlock()
+	return c.giveBack
+}
+
+// giveBack frees a slot.
+func (c *HTTPClient) giveBack() {
+	c.mu.Lock()
+	c.used--
+	c.cond.Broadcast()
+	c.mu.Unlock()
+}
+
+// waitPatiently waits for a free slot behind every other request. A conversation
+// that somebody listens to goes first too, but holds this request up for talkFirst
+// at most. The caller holds c.mu.
+func (c *HTTPClient) waitPatiently() {
+	late := false
+	var held *time.Timer
+	for c.used >= c.Parallel || c.waiting > 0 || c.speaking > 0 && !late {
+		if c.speaking > 0 && held == nil {
+			held = time.AfterFunc(c.patience(), func() {
+				c.mu.Lock()
+				late = true
+				c.cond.Broadcast()
+				c.mu.Unlock()
+			})
+			defer held.Stop()
+		}
+		c.cond.Wait()
 	}
 }
 
@@ -654,6 +689,11 @@ func (c *HTTPClient) complete(v sim.VillagerView) (sim.Decision, error) {
 // away; response_format is json_object (GOAL.md L46). With options the reply is
 // {"do": one of them, "why": …}.
 func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool, options ...string) (string, error) {
+	return c.chatAfterTalk(system, user, maxTokens, priority, false, options...)
+}
+
+// chatAfterTalk is chat; a patient request lets conversations go first (talk.go).
+func (c *HTTPClient) chatAfterTalk(system, user string, maxTokens int, priority, patient bool, options ...string) (string, error) {
 	reqBody := map[string]any{
 		"model": c.Model,
 		"messages": []map[string]string{
@@ -698,7 +738,7 @@ func (c *HTTPClient) chat(system, user string, maxTokens int, priority bool, opt
 		c.waitingNow++
 		c.mu.Unlock()
 	}
-	release := c.acquire(priority)
+	release := c.acquireAfterTalk(priority, patient)
 	if c.Parallel > 0 {
 		c.mu.Lock()
 		c.waitingNow--

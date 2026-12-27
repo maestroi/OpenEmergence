@@ -147,9 +147,11 @@ so: the two and their characters, jobs, family, memories and feelings for each
 other, the season, the food in store, a recent birth or death.
 
 - With a model (`--llm`), it writes the conversation when the first page asks
-  for it, and everybody who opens it gets the same one. Decisions always go first:
+  for it, and everybody who opens it gets the same one. Decisions go first:
   a conversation waits for a free slot and gives it back when a villager has to
-  decide. At most 2 are written at once and 10 a minute.
+  decide. Only the choice how to spend the evening lets a conversation go first,
+  for 8 seconds at most (or a third of `--llm-timeout`), because everybody makes it
+  at the moment people begin to talk. At most 2 are written at once and 10 a minute.
 - With the stub, over that limit, or when the model fails or needs more than 15
   seconds, built-in lines filled in with the same facts take their place.
 - What the model writes is checked for words about things the village doesn't have
@@ -243,6 +245,12 @@ current action; each reply is applied at the tick it arrives:
 
     ./openemergence serve --llm http://localhost:8081/v1 --model my-model \
         --llm-parallel 4 --llm-timeout 20s
+
+On a slower card, give requests and the day more time. Everybody chooses at the same
+moment in the morning and in the evening, and a server that is busy reading all those
+questions writes every answer late. With 56 villagers and Qwen3.5 9B on an RX 7900 XTX
+(llama.cpp, ROCm, 48 slots) the defaults failed often; `--llm-timeout 30s
+--day-min 2m24s` had no failed decision, and the model wrote most conversations.
 
 Every request carries `max_tokens` (`--llm-max-tokens N`, default 300; a
 day plan gets twice that) and `chat_template_kwargs:
