@@ -188,7 +188,7 @@ func (w *World) nearestFoodSource(x, y int) (string, int, int, int) {
 	}
 	if w.village.Food+w.village.Fish > 0 {
 		for _, b := range w.buildings {
-			if b.Kind == "storehouse" && b.Done {
+			if b.Kind == "storehouse" && usable(b) {
 				consider("storehouse", b.X, b.Y)
 			}
 		}
@@ -220,7 +220,7 @@ func (w *World) nearestFoodTiles(x, y int) int {
 	}
 	if w.village.Food+w.village.Fish > 0 {
 		for _, b := range w.buildings {
-			if b.Kind == "storehouse" && b.Done {
+			if b.Kind == "storehouse" && usable(b) {
 				consider(b.X, b.Y, true)
 			}
 		}

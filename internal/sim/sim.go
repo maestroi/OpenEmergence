@@ -317,6 +317,14 @@ type Villager struct {
 	shift        ShiftState       // shift.go: the chosen job and family, used while the rule `shifts` is 1
 	Tool         int              // goal-7 M4 (GOAL "Tools"): uses left on the carried tool, 0 for none — saved, and one use per finished tree, stone or harvest and per 4 work of building
 
+	fights bool // goal-9 M4 (firefight.go): this villager is fighting the fire while it stands
+	bucket bool // goal-9 M4: carrying a bucket of water drawn at the shore
+	poured int  // goal-9 M4: buckets poured on the fire — M10 reads it before the reset
+
+	Knows []string // goal-9 M10 (well.go): what this villager knows — "well" once thought of a fire
+
+	WellBuilt int // goal-9 M12 (well.go): the last tick this villager did a tick of build on a well site
+
 	stride    int  // layout.go: the part of a step that is left over on a path
 	fieldWalk bool // tidy: this walk starts or ends on a field, so planted squares keep their usual cost
 
@@ -409,6 +417,19 @@ type DayStat struct {
 	// the finished henhouses, the hens living in them and the eggs the
 	// foragers gathered that day.
 	Trees, Saplings, Roots, Henhouses, Hens, Eggs int
+	// goal-9 M9 (PLAN M9): the fires that ended in the game day, and the
+	// wells standing and the people who know how to build one (0 until M11
+	// and M12 fill them). These three ride the metrics report only — never
+	// the state hash, which covers the world, not the report (the DayStat
+	// rule: a field here changes no old hash).
+	Fires   []FireRecord
+	Wells   int
+	Knowers int
+	// goal-9 M16 (PLAN M16): the ruins standing at the day's end and the age
+	// in days of the oldest one, so a yardstick can require that no village
+	// ends with a ruin left over too long. Report-only, like the three above.
+	Ruins      int
+	OldestRuin int
 	// years: the season, the food in store in tenths of a day, and how many
 	// were children, too old for children, and couples
 	Season                           Season
@@ -512,6 +533,14 @@ type World struct {
 	move     *Move
 	upgraded int
 	news     []Event
+
+	// fire.go (goal-9): the fire burning now, nil without one, and the
+	// finished fires of this village's history. burned (M8b) is transient:
+	// the villager indexes and death texts a collapse wrote this tick, read
+	// by the death block in Tick and never saved.
+	fire   *Fire
+	fires  []FireRecord
+	burned map[int]string
 
 	calendar calendar     // years.go
 	seasons  []SeasonStat // years.go: what happened in each season so far
@@ -885,6 +914,20 @@ func (w *World) DayStats() []DayStat {
 	return out
 }
 
+// Fires returns a copy of the village's fire records, in the order they
+// ended (goal-9 M9: the report reads them; the copy keeps the world's list
+// private).
+func (w *World) Fires() []FireRecord { return slices.Clone(w.fires) }
+
+// BurningFire returns a copy of the fire burning now, and whether there is
+// one (goal-9 M9: the run prints the fire still burning at the end).
+func (w *World) BurningFire() (Fire, bool) {
+	if w.fire == nil {
+		return Fire{}, false
+	}
+	return *w.fire, true
+}
+
 // SourceCounts reports how many recorded decisions came from each source
 // (M5, GOAL outcome 5: "the metrics count model, stub and fallback
 // decisions"). The three keys are always present.
@@ -949,7 +992,7 @@ func (w *World) daySnapshot(day int) DayStat {
 	for _, b := range w.buildings {
 		if b.Done {
 			buildings[b.Kind]++
-		} else {
+		} else if b.Task != "ruin" { // goal-9 M1: a ruin is no open site
 			buildings["open_sites"]++
 		}
 	}
@@ -991,7 +1034,38 @@ func (w *World) daySnapshot(day int) DayStat {
 			hens += b.Hens
 		}
 	}
-	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs}
+	// goal-9 M9: the fires that ended in the day (the same window as the
+	// deaths), and the wells and knowers — 0 until M11 and M12 fill them.
+	var fires []FireRecord
+	for _, r := range w.fires {
+		if r.End > lo && r.End <= hi {
+			fires = append(fires, r)
+		}
+	}
+	wells := 0 // goal-9 M11: the wells that stand
+	for _, b := range w.buildings {
+		if b.Kind == "well" && b.Done {
+			wells++
+		}
+	}
+	knowers := 0 // goal-9 M12: the living who know how to build a well
+	for i := range w.villagers {
+		if w.knowsWell(i) {
+			knowers++
+		}
+	}
+	// goal-9 M16: the ruins standing (Task "ruin", not yet cleared) and the
+	// age in days of the oldest one.
+	ruins, oldest := 0, 0
+	for _, b := range w.buildings {
+		if b.Task == "ruin" && !b.Done {
+			ruins++
+			if age := (w.tick - b.Ruined) / DayTicks; age > oldest {
+				oldest = age
+			}
+		}
+	}
+	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs, Fires: fires, Wells: wells, Knowers: knowers, Ruins: ruins, OldestRuin: oldest}
 	w.yearsRow(&row)
 	return row
 }
@@ -1107,6 +1181,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.peopleOn() {
 		w.hashPeople(h)
+	}
+	if w.fire != nil || len(w.fires) > 0 {
+		w.hashFire(h) // goal-9 M1: the fire rides the hash only once one has started
 	}
 	if w.tidyOn() {
 		w.hashTidy(h)

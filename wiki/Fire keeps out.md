@@ -1,0 +1,16 @@
+# Fire keeps out
+
+goal-9 M3 (2026-12-26): nobody enters flames — what the increment established.
+
+## Semantics
+- **verified** (GOAL.md outcome 7 "nobody walks into flames to reach work, food or bed"; PLAN M3; DIRECTION "a burning building stays `Done` and is only not `usable()`"): `w.usable(b)` (`b.Done && b.Burn == 0`, fire.go) replaces `b.Done` at every place a place is used: `nextToStorehouse`, `nearFishingHut` (engine.go), `eveningStore` and the store check in `company` (layout.go/shift.go), `goHome` (a burning home is no home: the villager stays and sleeps outside), `workshop`/`workshopDoor` (town.go), `henDay`/`eggHenhouse` (henhouse.go), `house()` (household.go), the two store searches in survival.go, `walkErrand` (focus.go), the other stores in `demolishReason` (evolve.go). `villageCapacity` still counts a burning store (the item says so).
+- **verified** (PLAN M3): `blocked()` (layout.go) also closes the door row of every building with `Burn > 0` or `Task == "ruin"`, so `search` never routes through it; `clearTheWay` — which runs before `fireTick` in `Tick` — then moves out whoever stands on a closed square. `startFire` wakes everybody asleep whose `Home` is the burning building and clears `path`, `shift.Goal` and `workKind` of every villager whose path's last step is inside the footprint or on the door row. `endFire` zeroes `Burn`, so a building whose fire is put out is usable again from the next tick with no other change.
+
+## Test traps found (our build)
+- `TestFireKeepsOut` (fire_test.go): `townHamlet(30,1)` plus a workshop (14,24) and a henhouse (14,28); night is `w.tick = 135`; the storehouse a villager walks to with food in hand is index 5 at (36,30) — meadow's store is index 0 at (30,30) with its door at (30,32), where the hungry villager eats while it burns.
+- **our build: `LoadSave` normalises an empty villager `Job` to `"none"`** (the pre-goal-4 document shape, save.go) while `townHamlet`'s appended villagers carry `""` — the loaded world then hashes another and its people never take a job. The test world names `"none"` for them up front.
+- **our build: the brain is not part of a save** — after `LoadSave` the test re-sets hamlet's own `always("builder")` (nature_saves_test.go re-sets `llm.NewStub` the same way). With no brain the loaded world ticks on but nobody chooses a job and builds nothing (buildings 10 vs 13, `shift.Do` ""); with the wrong brain (`always("none")`, whose answer is not on offer) the same.
+- `reflect.DeepEqual` on two `reflect.Value`s of struct fields compares the Value structs, not the fields — it reported every field of two identical worlds as differing. Compare fields directly or with `%+v` (the m5b_test.go pattern).
+- `testing.T` logs from inside a closure attribute to the call site's line, not the logging line (every debug line printed `fire_test.go:483/491` while the calls sat at 421/418) — trust the message text, not the line number.
+
+Related: [[Fire burns down]] (goal-9 M1), [[Fire on the page]] (goal-9 M2).

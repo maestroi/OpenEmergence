@@ -36,6 +36,14 @@ func (w *World) Focus(i int) Focus {
 		}
 		return Focus{Full: fmt.Sprintf("gone: died on day %d", day), Short: "gone"}
 	}
+	if v.fights && w.fire != nil { // goal-9 M4: the fire comes first
+		if v.bucket {
+			if bi := w.nearestBurning(i); bi >= 0 {
+				return Focus{Full: "fighting the fire: carrying water to the " + w.buildings[bi].name(), Short: "fighting the fire"}
+			}
+		}
+		return Focus{Full: "fighting the fire: fetching water", Short: "fighting the fire"}
+	}
 	living := 0
 	for j := range w.villagers {
 		if !w.villagers[j].Dead {
@@ -176,7 +184,7 @@ func (w *World) walkErrand(x, y int) string {
 		}
 	}
 	for _, b := range w.buildings {
-		if !b.Done || b.Kind != "storehouse" {
+		if !usable(b) || b.Kind != "storehouse" {
 			continue
 		}
 		fw, fh, _ := BuildingSpan(b.Kind)

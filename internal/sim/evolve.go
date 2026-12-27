@@ -52,6 +52,9 @@ func (w *World) short() bool { return w.foodReserve(w.Survivors()) < shortAt }
 func (b Building) made() upgrade { return stages[b.Level].upgrades[b.Kind] }
 
 func (b Building) name() string {
+	if !b.Done && b.Task == "ruin" { // goal-9 M1: what is left of a burned building
+		return "ruin"
+	}
 	if b.Level > 0 {
 		return b.made().name
 	}
@@ -86,6 +89,8 @@ func (w *World) Gives(i int) string {
 		return "Makes tools from wood and stone." // goal-7 M7: a tap says what it gives
 	case "henhouse":
 		return fmt.Sprintf("%d hens, %d eggs ready. Hens eat from the store.", b.Hens, b.Eggs) // goal-8 M7
+	case "well":
+		return fmt.Sprintf("Water to put out fires; fields within %d steps grow %d%% faster outside winter.", WellRange, w.Rule("well_growth")) // goal-9 M11
 	}
 	return ""
 }
@@ -107,6 +112,8 @@ func (w *World) workFor(b Building) int {
 		return stages[w.next(b)].upgrades[b.Kind].work
 	case "demolish":
 		return max(1, b.cost().work/2)
+	case "ruin": // goal-9 M7: clearing a ruin takes no material and little work
+		return 6
 	}
 	return b.cost().work
 }
@@ -202,6 +209,9 @@ func (w *World) allowed(kind string) bool {
 	if kind == "henhouse" { // goal-8 M4: the henhouse is the nature rule's own
 		return w.natureOn()
 	}
+	if kind == "well" { // goal-9 M11: the well needs no stage, only a living knower
+		return w.anyKnowsWell()
+	}
 	return !w.evolveOn() || w.wish(kind) != nil
 }
 
@@ -224,7 +234,9 @@ func (w *World) wished() string {
 	}
 	have := map[string]int{}
 	for _, b := range w.buildings {
-		have[b.Kind]++
+		if b.Task != "ruin" { // goal-9 M1: a ruin is none of the village's buildings
+			have[b.Kind]++
+		}
 	}
 	for _, s := range stages[:w.stage+1] {
 		for _, x := range s.builds {
@@ -357,6 +369,10 @@ func (w *World) busyReason(i int) string {
 		return "there is no building"
 	case w.move != nil && (w.move.Old == i || w.move.New == i):
 		return "it is being moved"
+	case w.buildings[i].Task == "ruin": // goal-9 M1
+		return "it is a ruin"
+	case w.buildings[i].Burn > 0: // goal-9 M1
+		return "it is on fire"
 	case w.buildings[i].Task != "":
 		return "it is being worked on already"
 	case !w.buildings[i].Done:
@@ -394,6 +410,8 @@ func (w *World) demolishReason(i int) string {
 	}
 	b := w.buildings[i]
 	switch b.Kind {
+	case "well":
+		return "a well stands for the village" // goal-9 M11: never taken down by itself
 	case "house":
 		if !w.rehome(i, false) {
 			return "the people who live there have no other place"
@@ -406,7 +424,7 @@ func (w *World) demolishReason(i int) string {
 	case "storehouse":
 		var doors []int
 		for j, o := range w.buildings {
-			if j != i && o.Kind == "storehouse" && o.Done {
+			if j != i && o.Kind == "storehouse" && usable(o) {
 				doors = append(doors, w.doorTile(o))
 			}
 		}
@@ -546,6 +564,9 @@ func (w *World) finishTask(i int) {
 		if w.move != nil && w.move.Old == i {
 			w.move = nil
 		}
+		w.removeBuilding(i)
+	case "ruin": // goal-9 M7: cleared like a demolition that gives nothing back
+		w.say("The ruin at (%d, %d) is cleared.", b.X, b.Y)
 		w.removeBuilding(i)
 	}
 }
@@ -761,8 +782,11 @@ func (w *World) checkEvolve() error {
 		if b.Level < 0 || b.Level > w.stage || b.Level > 0 && b.made().name == "" {
 			return fmt.Errorf("save: building %d is a %s of level %d", i, b.Kind, b.Level)
 		}
-		if !slices.Contains([]string{"", "upgrade", "demolish", "move"}, b.Task) || b.Task == "upgrade" && w.next(b) == 0 {
+		if !slices.Contains([]string{"", "upgrade", "demolish", "move", "ruin"}, b.Task) || b.Task == "upgrade" && w.next(b) == 0 {
 			return fmt.Errorf("save: building %d cannot have the task %q", i, b.Task)
+		}
+		if b.Burn < 0 || b.Wet < 0 || b.Ruined < 0 { // goal-9 M1
+			return fmt.Errorf("save: building %d burns for %d with %d wet, ruined at %d", i, b.Burn, b.Wet, b.Ruined)
 		}
 		if b.Task == "move" && (w.move == nil || w.move.New != i) {
 			return fmt.Errorf("save: building %d moves, but the save does not say from where", i)

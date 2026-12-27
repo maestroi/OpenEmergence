@@ -60,9 +60,36 @@ type dayJSON struct {
 	// Walked is every square walked that day; Layout is the rule `layout`.
 	Walked int `json:"walked"`
 	Layout int `json:"layout"`
+	// goal-9 M9 (PLAN M9): the fires that ended in the day — `day` the one
+	// each began on, 0-based like the row's own — and the wells standing and
+	// the people who know how to build one (0 until M11 and M12). All three
+	// are omitempty, so a row without a fire keeps its old shape.
+	Fires   []fireJSON `json:"fires,omitempty"`
+	Wells   int        `json:"wells,omitempty"`
+	Knowers int        `json:"knowers,omitempty"`
+	// goal-9 M16 (PLAN M16): the ruins standing at the day's end and the age
+	// in days of the oldest one, omitempty like the wells and knowers.
+	Ruins      int `json:"ruins,omitempty"`
+	OldestRuin int `json:"oldest_ruin,omitempty"`
 	// With the rule years: the season of that day, the days of food in store,
 	// and how many are children, too old for children, and couples.
 	*yearsRow
+}
+
+// fireJSON is one fire in a metrics row (goal-9 M9): the building it struck
+// and where, its cause, how long it burned, what it lost, who died and how
+// many people carried water on it.
+type fireJSON struct {
+	Day      int      `json:"day"`
+	Building string   `json:"building"`
+	X        int      `json:"x"`
+	Y        int      `json:"y"`
+	Cause    string   `json:"cause"`
+	Ticks    int      `json:"ticks"`
+	Lost     []string `json:"lost,omitempty"`
+	Goods    int      `json:"goods,omitempty"`
+	Died     []string `json:"died,omitempty"`
+	Fought   int      `json:"fought,omitempty"`
 }
 
 type yearsRow struct {
@@ -138,6 +165,15 @@ func writeMetrics(path string, mapSize int, stats []sim.DayStat, days int, terra
 		dj.Jobs = s.Jobs
 		dj.Trees, dj.Saplings, dj.Roots = s.Trees, s.Saplings, s.Roots
 		dj.Henhouses, dj.Hens, dj.Eggs = s.Henhouses, s.Hens, s.Eggs
+		for _, f := range s.Fires { // goal-9 M9: `day` the one it began on
+			dj.Fires = append(dj.Fires, fireJSON{
+				Day: (f.Start - 1) / sim.DayTicks, Building: f.Building, X: f.X, Y: f.Y,
+				Cause: f.Cause, Ticks: f.End - f.Start, Lost: f.Lost, Goods: f.Goods,
+				Died: f.Died, Fought: f.Fought,
+			})
+		}
+		dj.Wells, dj.Knowers = s.Wells, s.Knowers
+		dj.Ruins, dj.OldestRuin = s.Ruins, s.OldestRuin // goal-9 M16
 		dj.Deaths = []struct {
 			Name  string `json:"name"`
 			Cause string `json:"cause"`

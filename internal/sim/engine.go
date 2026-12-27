@@ -27,10 +27,14 @@ import (
 // MaxAsksPerTick asks per villager per tick bounds instant-action chains.
 func (w *World) Tick() []Event {
 	w.tick++
+	w.burned = nil // goal-9 M8b: last tick's burns are spent, never saved
 	w.yearsTick()
 	if w.layoutOn() {
 		w.clearTheWay()
 	}
+	w.fireTick()    // goal-9 M1: the fire burns and goes out, also with shifts off
+	w.callHelpers() // goal-9 M4: the adults near a fire answer its call, every tick of it
+	w.fireDay()     // goal-9 M5: fires come by themselves, once a day at the hour the dice picks
 	// Goal-4 M1b (GOAL "Wood"): a stump grows back into a tree after 2 game
 	// days (the tile was a tree all along — the stump only blocks chopping).
 	// Goal-8 M1: with nature on, a due stump becomes a tree only where a
@@ -173,7 +177,8 @@ func (w *World) Tick() []Event {
 			v.Health++
 		}
 		old := v.Health > 0 && w.dueToDie(i)
-		if v.Health <= 0 || old {
+		burnedText, isBurned := w.burned[i] // goal-9 M8b: the collapse killed them
+		if v.Health <= 0 || old || isBurned {
 			v.Health = 0
 			v.Dead = true
 			// M9 (T5's retained death-report leg, GOAL L9): the death line
@@ -218,6 +223,9 @@ func (w *World) Tick() []Event {
 			} else if v.Hunger > HealthHungerAt {
 				cause = "starved"
 			}
+			if isBurned {
+				cause = "fire"
+			}
 			w.deaths = append(w.deaths, Death{Name: v.Name, Tick: w.tick, Cause: cause, Age: max(0, w.Age(i))})
 			// The feed/report line carries the cause plus the doing, the
 			// tiles from food and the store (GOAL L9; the form the retired
@@ -225,6 +233,9 @@ func (w *World) Tick() []Event {
 			// panel's `Name died: cause` list.
 			de := Event{Tick: w.tick, Villager: v.Name, Action: "died",
 				Reason: fmt.Sprintf("%s: was %s %d tiles from food, %d food in store", cause, wasAction, tilesFromFood, storeFood)}
+			if isBurned {
+				de.Reason = burnedText // goal-9 M8b: killed by the fire in the building
+			}
 			if w.yearsOn() {
 				if last := w.farewell(i, cause); old {
 					de.Reason = cause + ", " + last
@@ -235,6 +246,7 @@ func (w *World) Tick() []Event {
 			w.pushFeed(de)
 			events = append(events, de)
 			w.lost(i)
+			w.lastWellKnower(i) // goal-9 M12: the last who knew how to build a well
 			// M4a: a death it saw — every living villager next to the dead
 			// one remembers it.
 			for j := range w.villagers {
@@ -278,6 +290,9 @@ func (w *World) Tick() []Event {
 			tile.Growth++
 			if w.IsRaining() {
 				tile.Growth++
+			}
+			if w.wellNear(tile.X, tile.Y, WellRange) && w.tick*w.Rule("well_growth")/100 > (w.tick-1)*w.Rule("well_growth")/100 {
+				tile.Growth++ // goal-9 M11: the well's water, outside winter
 			}
 		}
 		if tile.Growth > CropRipeTicks {
@@ -643,7 +658,8 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		} else {
 			events = append(events, w.dayTurnVillage()...) // goal-4 M1d: children grow, qualifying houses birth
 		}
-		w.henDay() // goal-8 M4: the henhouses eat, lay and multiply at the day's turn
+		w.henDay()         // goal-8 M4: the henhouses eat, lay and multiply at the day's turn
+		w.childKnowledge() // goal-9 M12: a child with a living parent who knows learns at midnight
 	}
 	w.peopleTick()
 	w.keepLives()
@@ -1473,6 +1489,9 @@ func (w *World) execute(i int, d Decision) bool {
 		before := b.Work
 		b.Work += w.effort(i)
 		w.wearTool(i, b.Work/4-before/4) // every 4 work of building is one use (GOAL "Tools")
+		if b.Kind == "well" {            // goal-9 M12: knowledge lives in people
+			w.wellBuildTick(i, si)
+		}
 		v.Action = "build"
 		v.Sleeping = false
 		v.workKind, v.workTile = "build", si // M1e: the work continues tick by tick at the site
@@ -1978,7 +1997,7 @@ func (w *World) nextToWater(i int) bool {
 func (w *World) nearFishingHut(i int) bool {
 	x, y := i%w.size, i/w.size
 	for _, b := range w.buildings {
-		if b.Kind != "fishing_hut" || !b.Done {
+		if b.Kind != "fishing_hut" || !usable(b) {
 			continue
 		}
 		dx, dy := x-b.X, y-b.Y
@@ -2001,7 +2020,7 @@ func (w *World) nearFishingHut(i int) bool {
 func (w *World) nextToStorehouse(i int) bool {
 	x, y, layout := i%w.size, i/w.size, w.layoutOn()
 	for _, b := range w.buildings {
-		if b.Kind != "storehouse" || !b.Done {
+		if b.Kind != "storehouse" || !usable(b) {
 			continue
 		}
 		if layout {

@@ -175,8 +175,9 @@ watching page only and says `watch-only` in its log.
   range, changeable while the village runs; changed ones are marked and one
   button puts them all back. A change counts from the next tick.
 - **World**: add food, wood, stone or fish to the storehouse, add a villager,
-  feed or wake the selected villager, make it rain, or start a new world with
-  a chosen seed, number of villagers and set of rules.
+  feed or wake the selected villager, make it rain, start a fire ("Fire and
+  the well"), or start a new world with a chosen seed, number of villagers
+  and set of rules.
 - **Brain**: switch the whole village between the built-in stub and an AI
   model, or give one selected villager the model while the others keep the
   stub; the section shows the model, the average reply time, the failures and
@@ -190,7 +191,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (63 rules ship):
+unit, default and allowed min/max (76 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -299,7 +300,10 @@ example `Dina: died (starved: was sleep 1 tiles from food, 0 food in store)`
 With the rule `years` every day ends with a line such as `day 34: winter, day 4 of
 10, year 1. 42 people, food for 7.5 days, born 1, died 0`.
 `--rain-at TICK` makes it rain at that tick (the rainy run harvests
-more crops than the same run without rain). `replay FILE` prints the state hash
+more crops than the same run without rain). `run` prints a line for every
+fire that ended in the day — `fire: day N, <building> at (x, y), <cause>,
+burned N ticks, lost ..., died ...` ("Fire and the well") — and `--metrics`
+writes `fires`, `wells`, `knowers` and `ruins` per day. `replay FILE` prints the state hash
 and `replay ok`, or the first tick where the state differs.
 
 ## Game rules
@@ -359,7 +363,8 @@ A new world starts with 20 villagers, one storehouse beside the field holding
   carries none.
 - **Buildings**: house (10 wood, 4 stone, 12 work; sleeps 4, a bed restores
   4 energy/tick), storehouse (15/6/20; +100 capacity), fishing hut (8/0/10;
-  faster fishing within 5 tiles) and farm plot (4/0/6; 8 more field tiles).
+  faster fishing within 5 tiles), farm plot (4/0/6; 8 more field tiles) and
+  well (4/10/24; needs a living knower — "Fire and the well").
   Each is 2×2 on grass (farm plot 4×2), not touching water, trees, rock or
   another building, with its nearest tile ≤12 from a storehouse. A villager
   `propose`s a building type and a tile: the site opens if the rules hold
@@ -634,6 +639,134 @@ begins with what the people of the village are like, and what that does to its s
 A world saved without the rule goes on with `people` 0, exactly as before. Switched
 on there, everybody gets stats at once and starts to learn from then on.
 
+## Fire and the well
+
+With the rule `disasters` on (0 off, 1 calm, 2 normal, 3 harsh — 2 in a new
+world), a village can be struck by fire, people put it out with water they
+carry, and out of that trouble somebody gets the first invention, the well.
+`disasters` counts all disasters together; the rule `fire` switches this one
+kind off, and nothing strikes while `evolve` is 0. A world saved before this
+version loads with `disasters` 0 and goes on with the same state hash;
+switched on there it works from the next day, and switched off in the middle
+of a fire, the fire goes out and nothing breaks.
+
+### The four levels
+
+Measured over seeds 1-20 and 400 days (`sh checks/G9fire.sh fair`):
+
+| `disasters` | fires a year | most buildings lost per fire | who can die |
+|---|---|---|---|
+| 0 — off | 0.000 | — | — |
+| 1 — calm | 0.365 | 1 | nobody |
+| 2 — normal | 1.000 | 2 | at most one per fire |
+| 3 — harsh | 2.830 | 5 | at most two per fire |
+
+A fire never strikes in the first 20 days (`fire_safe_days`), never by itself
+while it rains or while a fire burns, and at most one fire strikes a day, at
+the hour the world's own dice picks. A fire can kill, but rarely, and only
+somebody who fights it or sleeps inside; `fire_deaths` scales how often a fire
+is deadly at its level.
+
+### Causes and seasons
+
+In summer the heat strikes any building that can catch fire — the feed says
+"the summer heat" set it alight; in the other seasons a hearth in a house
+where people live does. Spring and autumn get a quarter of the level's chance,
+and a world without the rule `years` five eighths. The admin's button strikes
+with the cause "an admin".
+
+### What burns and how fast
+
+Every finished building burns except the quarry pit, the farm plot and the
+well. A building burns down after `fire_burn` (72) ticks — twice that for a
+stone house or a big storehouse, which burn half as fast. The first 6 ticks
+show smoke over the roof, then flames. Only buildings with at most one free
+square between catch from a burning one (`fire_spread` 40 %), every 12 ticks,
+up to the level's most. Rain puts a fire out at once, buildings whole. A
+storehouse that burns down takes its share of the goods with it, and a burnt
+home's people sleep outside until they have another one.
+
+### How people fight it
+
+Adults close to a burning building (within `fire_near` 20 squares) stop their
+work — or wake up — and carry water from the nearest shore, or from a finished
+well, until the building has had `fire_buckets` (12) pourings and stops
+burning whole. Nobody starving helps (hunger under 85, energy 10 or more,
+health 30 or more); children never help; it needs no question to the model.
+The feed says where and why the smoke rose, when the fire reaches the next
+building, and when it is out and how many people carried water.
+
+### Ruins
+
+A burned-down building stands as a ruin. A fire never takes the last usable
+storehouse and never leaves fewer than half of the homes — where it would, the
+fire in that building goes out and it stays whole — and nobody walks into
+flames to reach work, food or bed. From `ruin_days` (3) days the oldest ruin
+is offered to be cleared — no material and little work, like a demolition that
+gives nothing back — one at a time and only while the village is not short of
+food; with `evolve` 0 the ruins just stay.
+
+### The idea
+
+After a fire each adult who carried water has a chance to think of the well —
+`idea_chance` (10) per 1000 and point of intelligence, and with the rule
+`people` 0 everybody has the same chance. When nobody living knows and the
+village has fought at least three fires, the cleverest carrier does for
+certain: the feed says "Mira fought the fire and thought of a well".
+
+### Knowledge is learned and lost
+
+Whoever builds a well together with somebody who knows learns it, and so does
+a child from a parent who knows. The feed says when the last one who knew how
+to build a well has died: from then on no new well is begun, the wells that
+stand keep working, and a later fire can bring the idea back. Selecting a
+villager shows what it knows (`Knows · how to build a well` under its job).
+
+### The well
+
+A well costs 4 wood, 10 stone and 24 work, and takes 2×2 squares. It needs no
+stage, only somebody living who knows. A village that knows how wants one for
+every `well_people` (20) people, close to buildings that are far from the
+shore. Its water is what a helper draws when the shore is far, and field
+squares within 5 steps grow `well_growth` (25) % faster outside winter.
+Tapping a well says what it is for.
+
+### Watching it
+
+The admin panel has a **Start a fire** button beside the one for rain, also
+when `disasters` is 0: an empty ask lets the world's dice pick a building that
+can catch fire, and a refused one answers with its reason. Headless `run`
+prints a line for every fire that ended in the day — the day, the building,
+the cause, how long it burned, what was lost and who died:
+
+    fire: day 73, house at (19, 49), a hearth, burned 36 ticks, lost nothing, nobody died
+    fire: day 32, house at (26, 44), a hearth, burned 221 ticks, lost 5 storehouse, house, house, house, storehouse and 583 goods, nobody died
+
+A fire still burning when the run ends says `still burning` in place of what
+was lost. `--metrics` writes the same numbers per day: the keys `fires` (the
+fires that ended that day), `wells` (standing), `knowers` (the living who
+know how to build one) and `ruins` (standing), with `oldest_ruin` beside them.
+
+### The rules
+
+Every one is a number in the admin panel, changed while the village runs:
+
+| rule | default | what it is |
+|---|---|---|
+| `disasters` | 2 | the four levels above (0 off, 1 calm, 2 normal, 3 harsh) |
+| `fire` | 1 | this one kind of disaster on and off |
+| `fire_burn` | 72 | ticks until a building burns down (double for a stone house and a big storehouse) |
+| `fire_buckets` | 12 | buckets of water a fire needs |
+| `fire_near` | 20 | squares a helper answers from a burning building |
+| `fire_chance` | 40 | how often fires come, with the level's share |
+| `fire_safe_days` | 20 | days a village is safe from its own fires |
+| `fire_spread` | 40 | % a near building catches from a burning one |
+| `ruin_days` | 3 | days a ruin stands before it is offered to be cleared |
+| `fire_deaths` | 12 | how often a fire is deadly, with the level's share |
+| `idea_chance` | 10 | shares of 1000 per point of intelligence a carrier thinks of the well |
+| `well_people` | 20 | people per well the village wants |
+| `well_growth` | 25 | % extra growth a field square near a well gets outside winter |
+
 ## A tidy village
 
 With the rule `tidy` on 1, as in a new world, the village keeps its dead in one
@@ -814,7 +947,7 @@ any pace; `--day auto` runs the stub at `--day-min`.
 
 The release workflow also publishes this image as
 `ghcr.io/<owner>/<repository>:<version>` (`<version>` is the root `VERSION`
-manifest's content at the tag, e.g. `0.10.0`), so you can pull it instead of
+manifest's content at the tag, e.g. `0.11.0`), so you can pull it instead of
 building: `docker pull ghcr.io/<owner>/<repository>:<version>`.
 
 ## Running it in a swarm
@@ -836,7 +969,7 @@ you change are needed:
 
     export OE_HOST=village.example.com        # the Traefik Host rule
     export OE_NETWORK=oe-proxy                # the external proxy network
-    export OE_IMAGE_TAG=0.10.0                 # the image version to run
+    export OE_IMAGE_TAG=0.11.0                 # the image version to run
     export OE_LLM_URL=http://llm.example.com:8080/v1   # optional model
     export OE_LLM_MODEL=my-model                       # optional model
 

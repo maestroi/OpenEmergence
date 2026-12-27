@@ -447,6 +447,7 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		w.LogAdmin("rain for one game day", "started from the panel")
 		writeJSON(rw, map[string]any{"rain": true})
 	})
+	registerFire(mux, box, mu) // goal-9 M1: the fire button's handler
 	registerWorldSaves(mux, box, mu, savesDir, scale, rebrain)
 	registerTalk(mux, box, mu, panel) // talk.go
 	registerLives(mux, box, mu)
@@ -660,6 +661,9 @@ type villagerJSON struct {
 	// goal-7 M7 (GOAL "How a person uses it"): whether this villager has a
 	// tool in hand — the panel says "has a tool".
 	Tool bool `json:"tool"`
+	// goal-9 M10 (GOAL "Knowledge"): what this villager knows — "well" once
+	// thought of it in a fire; omitted when the list is empty.
+	Knows []string `json:"knows,omitempty"`
 	// years: the age in days, and whether it is too old for children
 	Age *int `json:"age,omitempty"`
 	Old bool `json:"old,omitempty"`
@@ -858,6 +862,11 @@ type buildingJSON struct {
 	// goal-8 M7 (PLAN M7): the hens and the eggs lying ready of a henhouse
 	Hens int `json:"hens,omitempty"`
 	Eggs int `json:"eggs,omitempty"`
+	// goal-9 M2 (PLAN M2): the fire over a building and whether it burned
+	// down. Burning is "smoke" or "flames" — never the tick count, or the
+	// page redraws all the time.
+	Burning string `json:"burning,omitempty"`
+	Ruin    bool   `json:"ruin,omitempty"`
 }
 
 // paceOfCtrl reports ctrl's pace, defaulting to the fixed 72s day.
@@ -954,8 +963,17 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		st.Graveyard = &g
 	}
 	for i, b := range w.Buildings() {
-		st.Buildings = append(st.Buildings, buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i), Name: w.Name(i), Gives: w.Gives(i), Task: b.Task, Hens: b.Hens, Eggs: b.Eggs})
-		if !b.Done || b.Task != "" { // goal-4 M1c: the open sites with their progress and need
+		bj := buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i), Name: w.Name(i), Gives: w.Gives(i), Task: b.Task, Hens: b.Hens, Eggs: b.Eggs}
+		if b.Burn > 0 { // goal-9 M2: smoke up to FireSmokeTicks, then flames — never the count
+			if b.Burn <= sim.FireSmokeTicks {
+				bj.Burning = "smoke"
+			} else {
+				bj.Burning = "flames"
+			}
+		}
+		bj.Ruin = b.Ruined > 0
+		st.Buildings = append(st.Buildings, bj)
+		if (!b.Done || b.Task != "") && b.Task != "ruin" { // goal-4 M1c: the open sites with their progress and need; goal-9 M1: a ruin is no site
 			need := ""
 			if b.WoodNeed > 0 || b.StoneNeed > 0 {
 				need = fmt.Sprintf("wood %d, stone %d", b.WoodNeed, b.StoneNeed)
@@ -1021,6 +1039,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Job:       v.Job,
 			IsChild:   v.IsChild,  // goal-4 M1d: children are born (GOAL "Families and births")
 			Tool:      v.Tool > 0, // goal-7 M7: the panel says "has a tool"
+			Knows:     v.Knows,    // goal-9 M10: the panel says what the villager knows
 			Home:      homeOf(v.Home),
 			Family:    w.Family(i),
 			Age:       known(age),

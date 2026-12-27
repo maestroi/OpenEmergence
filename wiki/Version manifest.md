@@ -1,7 +1,16 @@
 # Version manifest
 
-- The manifest of record is the root `VERSION` file (`0.9.0` since goal-7 M8b,
-  2026-12-25, commit 45cc581; `0.6.0` since goal-6 M10,
+- The manifest of record is the root `VERSION` file (`0.11.0` since goal-9 M18,
+  2026-12-26 — the re-recorded pins went red on the old manifest first
+  (`--version output "0.10.0\n", want "0.11.0\n"`); `sh checks/G9release.sh`
+  green: VERSION, the fourteen pins, the CHANGELOG `## 0.11.0` section extracted
+  with release.yml's own awk (not empty, names the well), release.yml on `v*`
+  tags with the linux x86_64 build and the image, fresh
+  `CGO_ENABLED=0 GOOS=linux GOARCH=amd64` build prints 0.11.0; negative
+  controls on a /tmp copy red on each leg; the suggested tag v0.11.0 rides
+  NOTES.md — a person pushes it),
+  `0.10.0` since goal-8 M8,
+  2026-12-26; `0.9.0` since goal-7 M8b,
   2026-12-25; `0.5.0` since goal-5 M8,
   2026-12-23; `0.4.0` since goal-4 M8,
   2026-12-22; `0.3.0` since goal-3 M8, 2026-12-20; `0.2.0` during goal 2):

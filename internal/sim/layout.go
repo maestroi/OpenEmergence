@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // The rule `layout`: it matters where a building stands. Buildings block
@@ -32,7 +33,8 @@ func (w *World) doorTile(b Building) int {
 }
 
 // blocked marks the squares nobody can walk on because of a building: all but
-// the farm plots, from the moment the site opens.
+// the farm plots, from the moment the site opens, and the door squares of a
+// burning building and of a ruin (goal-9 M3: no path leads through the flames).
 func (w *World) blocked() []bool {
 	out := make([]bool, len(w.tiles))
 	if !w.layoutOn() {
@@ -46,6 +48,11 @@ func (w *World) blocked() []bool {
 		for y := b.Y; y < b.Y+fh; y++ {
 			for x := b.X; x < b.X+fw; x++ {
 				out[y*w.size+x] = true
+			}
+		}
+		if b.Burn > 0 || b.Task == "ruin" {
+			for x := 0; x < fw; x++ {
+				out[w.doorTile(b)+x] = true
 			}
 		}
 	}
@@ -77,6 +84,9 @@ func (w *World) Paths() (out []int) {
 // Reason says in one line why building i stands where it does.
 func (w *World) Reason(i int) string {
 	switch {
+	case !w.buildings[i].Done && w.buildings[i].Task == "ruin": // goal-9 M1
+		return fmt.Sprintf("A %s stood here, it burned down on day %d.",
+			strings.ReplaceAll(w.buildings[i].Kind, "_", " "), w.buildings[i].Ruined/DayTicks)
 	case w.move != nil && w.move.Old == i && w.buildings[i].Task == "":
 		return "Moves to a better spot when the new one stands."
 	case w.buildings[i].Task == "upgrade":
@@ -265,6 +275,9 @@ func (w *World) clearTheWay() {
 		if v.Dead {
 			continue
 		}
+		if w.isTrapped(i) { // goal-9 M8a: the one trapped inside is not moved out
+			continue
+		}
 		again := slices.ContainsFunc(v.path, func(s [2]int) bool { return !free(s[0], s[1]) })
 		if !free(v.X, v.Y) {
 			if x, y, ok := w.nearest(v.X, v.Y, free); ok {
@@ -322,6 +335,9 @@ func (w *World) cutsOff(kind string, x, y int) bool {
 // store and the shore. A store is judged by the way from work to the nearest
 // store once it stands. The line says the same in words.
 func (w *World) rate(kind string) func(x, y int) spot {
+	if kind == "well" { // goal-9 M11: the well is judged by the water it saves
+		return w.rateWell()
+	}
 	var doors []int
 	for _, b := range w.buildings {
 		if b.Kind == "storehouse" && b.Done {
@@ -497,7 +513,7 @@ func (w *World) visit(i int, b Building, near int) bool {
 func (w *World) eveningStore(i int) Building {
 	v, best := &w.villagers[i], w.buildings[0]
 	for _, b := range w.buildings {
-		if w.layoutOn() && b.Kind == "storehouse" && b.Done && (best.Kind != "storehouse" || !best.Done || abs(v.X-b.X)+abs(v.Y-b.Y) < abs(v.X-best.X)+abs(v.Y-best.Y)) {
+		if w.layoutOn() && b.Kind == "storehouse" && usable(b) && (best.Kind != "storehouse" || !usable(best) || abs(v.X-b.X)+abs(v.Y-b.Y) < abs(v.X-best.X)+abs(v.Y-best.Y)) {
 			best = b
 		}
 	}
@@ -517,7 +533,7 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "tidy"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy"}
 
 // isOff reports the entry in the god log of a world that began without a rule.
 func isOff(g SaveGod) bool {

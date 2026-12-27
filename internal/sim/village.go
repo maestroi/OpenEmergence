@@ -47,6 +47,9 @@ type Building struct {
 	Work                int // work ticks banked on a site (GOAL: build adds 1 a tick)
 	Dug                 int // town.go: quarry ticks banked at a finished pit; every pit_work gives 1 stone
 	Hens, Eggs          int // henhouse.go: the hens that live there and the eggs lying ready (goal-8 M4)
+	Burn                int // fire.go: ticks alight — 0 not burning, up to 6 smoke, then flames; fire_burn ruins it
+	Wet                 int // fire.go: buckets of water the fire still needs (fire_buckets at the start)
+	Ruined              int // fire.go: the tick it burned down, 0 for never
 
 	Why string // layout.go: why it stands there, in one short line
 
@@ -77,6 +80,7 @@ var buildingSpecs = map[string]buildingSpec{
 	"quarry_pit":  {12, 0, 16, 2, 2},  // goal-7: costs only wood (GOAL "Quarry pit")
 	"workshop":    {20, 10, 30, 2, 2}, // goal-7: the town's workshop (GOAL "Workshop")
 	"henhouse":    {14, 2, 18, 2, 2},  // goal-8: the hens live here (GOAL "Henhouse")
+	"well":        {4, 10, 24, 2, 2},  // goal-9 M11: the village's water (GOAL "The well")
 }
 
 // stage is a step in the life of a village (evolve.go): what it takes to get
@@ -293,7 +297,9 @@ func (w *World) openSites() []int {
 	var out []int
 	var tasks []int
 	for i, b := range w.buildings {
-		if b.Task != "" {
+		if b.Task == "ruin" { // goal-9 M1: a ruin is no site; M7 offers it to be cleared
+			continue
+		} else if b.Task != "" {
 			tasks = append(tasks, i)
 		} else if !b.Done {
 			out = append(out, i)
@@ -302,7 +308,29 @@ func (w *World) openSites() []int {
 	if len(tasks) > 0 && !w.short() { // work on what stands already waits for a new building, and for food
 		out = append(out, tasks...)
 	}
+	if r := w.offeredRuin(); r >= 0 { // goal-9 M7: the oldest ruin, last and one at a time
+		out = append(out, r)
+	}
 	return out
+}
+
+// offeredRuin is the index of the oldest ruin the village may clear now, -1
+// when none: from ruin_days days after Ruined, while evolveOn() and not
+// short() (goal-9 M7). With evolve 0 the ruins just stay.
+func (w *World) offeredRuin() int {
+	if !w.evolveOn() || w.short() {
+		return -1
+	}
+	best, bestAt := -1, 0
+	for i, b := range w.buildings {
+		if b.Task != "ruin" || w.tick < b.Ruined+w.Rule("ruin_days")*DayTicks {
+			continue
+		}
+		if best < 0 || b.Ruined < bestAt || b.Ruined == bestAt && i < best {
+			best, bestAt = i, b.Ruined
+		}
+	}
+	return best
 }
 
 // siteAdjacentTo reports the index of the open site the villager on tile i
@@ -310,8 +338,12 @@ func (w *World) openSites() []int {
 // from there).
 func (w *World) siteAdjacentTo(i int) int {
 	x, y := i%w.size, i/w.size
+	offered := w.offeredRuin() // goal-9 M7: only the offered ruin is a site
 	for bi, b := range w.buildings {
 		if b.Done && b.Task == "" {
+			continue
+		}
+		if b.Task == "ruin" && bi != offered { // goal-9 M1: nobody builds beside a ruin
 			continue
 		}
 		fw, fh, _ := BuildingSpan(b.Kind)
@@ -396,6 +428,9 @@ func (w *World) proposeReason(kind string, x, y int) string {
 	if !ok {
 		return "unknown building kind"
 	}
+	if kind == "well" && !w.allowed(kind) { // goal-9 M11: the well's own refusal
+		return "nobody knows how to build a well"
+	}
 	if !w.allowed(kind) {
 		return "a " + stages[w.stage].name + " cannot build that yet"
 	}
@@ -432,8 +467,15 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 	if !ok {
 		return -1, -1
 	}
-	// what proposeReason asks of the village is the same for every tile
-	if sp := buildingSpecs[kind]; len(w.openSites()) >= SiteCap || w.village.Wood < sp.wood || w.village.Stone < sp.stone {
+	// what proposeReason asks of the village is the same for every tile; a
+	// ruin is outside the SiteCap count (goal-9 M7: it stops no new site)
+	open := 0
+	for _, b := range w.buildings {
+		if !b.Done && b.Task == "" {
+			open++
+		}
+	}
+	if sp := buildingSpecs[kind]; open >= SiteCap || w.village.Wood < sp.wood || w.village.Stone < sp.stone {
 		return -1, -1
 	}
 	if w.layoutOn() {

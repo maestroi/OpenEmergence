@@ -73,8 +73,9 @@ func TestG5M2aRulesRegistryListsEveryGameNumber(t *testing.T) {
 		if r.Name == "" || r.Unit == "" {
 			t.Errorf("rule %+v lacks a name or unit", r)
 		}
-		onOff := r.Min == 0 && r.Max == 1 && (r.Default == 0 || r.Default == 1) // a switch starts at one of its two ends (T3a: shifts defaults to 1)
-		if !onOff && !(r.Min < r.Default && r.Default < r.Max) {
+		// A default is a legal value: inside the range, ends included (T3a:
+		// shifts defaults to 1; goal-9 M1: disasters starts at 0, its off end).
+		if !(r.Min <= r.Default && r.Default <= r.Max) {
 			t.Errorf("rule %s: default %d is not inside its allowed range %d..%d", r.Name, r.Default, r.Min, r.Max)
 		}
 		if r.Value != r.Default || r.Changed {

@@ -269,6 +269,9 @@ func (w *World) applyChoice(i int, c Choice) []Event {
 // then the job or the evening. It reports what was done and, for the few
 // things worth a line in the feed, a note.
 func (w *World) shiftStep(i int) (act, note string) {
+	if w.fightStep(i) { // goal-9 M4: the fire comes before every other tick
+		return "carry_water", ""
+	}
 	v, s := &w.villagers[i], &w.villagers[i].shift
 	tod, night, relief := w.tick%DayTicks, w.IsNight(), w.Rule("eat_relief")
 	atStore := w.nextToStorehouse(v.Y*w.size + v.X)
@@ -405,10 +408,12 @@ func (w *World) walkTo(i, x, y int, goal string) bool {
 	return true
 }
 
-// goHome walks villager i home when it has one more than near tiles away.
+// goHome walks villager i home when it has one more than near tiles away. A
+// home that burns is no home from this tick: the villager stays where it is
+// and sleeps outside (goal-9 M3).
 func (w *World) goHome(i, near int) bool {
 	v := &w.villagers[i]
-	if v.Home < 0 {
+	if v.Home < 0 || !usable(w.buildings[v.Home]) {
 		return false
 	}
 	return w.visit(i, w.buildings[v.Home], near)
@@ -464,7 +469,7 @@ func (w *World) company(i int) string {
 		if w.goHome(i, 3) {
 			return ""
 		}
-	} else if b := w.eveningStore(i); b.Kind == "storehouse" && b.Done && w.visit(i, b, 3) {
+	} else if b := w.eveningStore(i); b.Kind == "storehouse" && usable(b) && w.visit(i, b, 3) {
 		return ""
 	}
 	if w.tick-s.LastTalk < companyEvery {
@@ -847,7 +852,7 @@ func (w *World) lacks() string {
 	supply, crops := w.harvests(len(w.field)), w.yearRound(need)
 	stores := 0
 	for _, b := range w.buildings {
-		if b.Kind == "storehouse" && b.Task != "demolish" {
+		if b.Kind == "storehouse" && b.Task != "demolish" && b.Task != "ruin" { // goal-9 M1: a ruin stores nothing
 			stores++
 		}
 	}
@@ -865,6 +870,9 @@ func (w *World) lacks() string {
 		return "storehouse"
 	case supply*10 < crops*16:
 		return "farm_plot"
+	}
+	if w.wantsWell() { // goal-9 M11: food, stores and homes go first
+		return "well"
 	}
 	return w.wished()
 }

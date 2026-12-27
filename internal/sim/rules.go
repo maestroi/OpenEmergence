@@ -122,6 +122,24 @@ var defaultRuleTable = []Rule{
 	{Name: "level_work", Unit: "ticks of work for level 1, 4 times that for level 2, 9 for level 3", Default: 150, Min: 10, Max: 2000},
 	{Name: "teach_work", Unit: "ticks of work a child learns a day per level of its teacher", Default: 8, Min: 0, Max: 100},
 	{Name: "quiet_places", Unit: "places kept empty per point of charisma below 6", Default: 7, Min: 0, Max: 20},
+	// Disasters (fire.go): `disasters` counts all disasters together — 0 off,
+	// 1 calm, 2 normal, 3 harsh — and `fire` switches this one kind. The rules
+	// after it only count while disastersOn(). A new world runs at 2 (M14,
+	// GOAL "The rules"); a save from before the rule loads with 0 (laterRules,
+	// preChangeRuleDefaults), and rules/thriving.json names no disasters.
+	{Name: "disasters", Unit: "0 off, 1 calm, 2 normal, 3 harsh", Default: 2, Min: 0, Max: 3},
+	{Name: "fire", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "fire_burn", Unit: "ticks until a building burns down", Default: 72, Min: 10, Max: 1000},
+	{Name: "fire_buckets", Unit: "buckets of water a fire needs", Default: 12, Min: 1, Max: 200},
+	{Name: "fire_near", Unit: "squares a helper answers from a burning building", Default: 20, Min: 1, Max: 64},
+	{Name: "fire_chance", Unit: "shares of the level's chance per 1000 days", Default: 40, Min: 0, Max: 1000},
+	{Name: "fire_safe_days", Unit: "days a village is safe from its own fires", Default: 20, Min: 0, Max: 400},
+	{Name: "fire_spread", Unit: "% a near building catches from a burning one", Default: 40, Min: 0, Max: 100},
+	{Name: "ruin_days", Unit: "days a ruin stands before it is offered to be cleared", Default: 3, Min: 0, Max: 40},
+	{Name: "fire_deaths", Unit: "% of the level's deaths a fire is deadly with", Default: 12, Min: 0, Max: 100},
+	{Name: "idea_chance", Unit: "shares of 1000 per point of intelligence a carrier thinks of the well", Default: 10, Min: 0, Max: 1000},
+	{Name: "well_people", Unit: "people per well the village wants", Default: 20, Min: 1, Max: 200},
+	{Name: "well_growth", Unit: "% extra growth a field square near a well gets outside winter", Default: 25, Min: 0, Max: 100},
 	// Tidy (tidy.go): 1 keeps graves in a yard, new fields in one block, and
 	// planted squares slower to walk. 1 in a new world; a save from before
 	// the rule loads with 0 (laterRules, preChangeRuleDefaults).

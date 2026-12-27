@@ -21,19 +21,14 @@ command -v jq >/dev/null 2>&1 || die "jq missing"
 BIN=/tmp/opencode/oe-g8nature
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 W=/tmp/opencode
-printf '{"rules": [{"name": "nature", "value": 0}]}\n' > "$W/g8nature-nature0.json"
+printf '{"rules": [{"name": "nature", "value": 0}, {"name": "disasters", "value": 0}]}\n' > "$W/g8nature-nature0.json" # disasters 0: the comparison predates fires (M14)
+printf '{"rules": [{"name": "disasters", "value": 0}]}\n' > "$W/g8nature-nature1.json" # disasters 0 on both sides (M14)
 
-# play1 TAG SEED NATURE — one run; NATURE 0 goes through the rules file.
+# play1 TAG SEED NATURE — one run; NATURE picks the rules file.
 play1() {
-	if [ "$3" = "0" ]; then
-		"$BIN" run --seed "$2" --ticks 28800 --llm stub --rules "$W/g8nature-nature0.json" \
-			--metrics "$W/g8nature-$1.json" > "$W/g8nature-$1.out" 2>&1 \
-			|| die "run $1 (seed $2, nature $3) failed"
-	else
-		"$BIN" run --seed "$2" --ticks 28800 --llm stub \
-			--metrics "$W/g8nature-$1.json" > "$W/g8nature-$1.out" 2>&1 \
-			|| die "run $1 (seed $2, nature $3) failed"
-	fi
+	"$BIN" run --seed "$2" --ticks 28800 --llm stub --rules "$W/g8nature-nature$3.json" \
+		--metrics "$W/g8nature-$1.json" > "$W/g8nature-$1.out" 2>&1 \
+		|| die "run $1 (seed $2, nature $3) failed"
 }
 need() { [ -s "$1" ] || die "missing metrics file $1"; }
 

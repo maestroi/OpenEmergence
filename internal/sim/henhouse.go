@@ -23,7 +23,7 @@ func (w *World) henDay() {
 	}
 	for i := range w.buildings {
 		b := &w.buildings[i]
-		if b.Kind != "henhouse" || !b.Done || b.Task != "" {
+		if b.Kind != "henhouse" || !usable(*b) || b.Task != "" {
 			continue
 		}
 		if b.Hens <= 0 { // a henhouse without hens gets 2 new ones with food for 3 days
@@ -66,7 +66,7 @@ func (w *World) eggHenhouse() (int, bool) {
 		berries += b.Berries
 	}
 	for i, b := range w.buildings {
-		if b.Kind != "henhouse" || !b.Done || b.Task != "" || b.Eggs <= 0 {
+		if b.Kind != "henhouse" || !usable(b) || b.Task != "" || b.Eggs <= 0 {
 			continue
 		}
 		if b.Eggs >= 5 || berries == 0 {

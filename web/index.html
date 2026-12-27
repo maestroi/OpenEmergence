@@ -315,6 +315,7 @@ body:not(.admin-open) #admin { display:none }
         <button id="admin-villager-feed">Feed selected</button>
         <button id="admin-villager-wake">Wake selected</button>
         <button id="admin-rain">Rain 1 day</button>
+        <button id="admin-fire">Start a fire</button>
         <button id="admin-building-upgrade" title="Tap a building on the map first">Upgrade building</button>
         <button id="admin-building-demolish" title="Tap a building on the map first">Demolish building</button>
       </div>
@@ -463,6 +464,13 @@ body:not(.admin-open) #admin { display:none }
   });
   $('admin-rain').addEventListener('click', function () {
     adminPost('/api/admin/rain', {}, 'rain for one game day');
+  });
+  // goal-9 M2 (GOAL "How a person uses it"): the fire button posts the tapped
+  // building the way the demolish button does, or {} — any building that can
+  // catch fire — when none is tapped; a refusal shows in the note.
+  $('admin-fire').addEventListener('click', function () {
+    adminPost('/api/admin/fire', building ? { x: building.x, y: building.y } : {},
+      building ? 'fire at the ' + building.name : 'a fire');
   });
   // goal-5 M2c (GOAL "World"/"Saves"): a new world with a chosen seed and
   // villager count, and named saves — save, list, load, download.

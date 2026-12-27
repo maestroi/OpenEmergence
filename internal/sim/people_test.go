@@ -46,7 +46,7 @@ func TestPeopleOffIsTheOldGame(t *testing.T) {
 		for i, want := range want {
 			t.Run(fmt.Sprintf("%d-seed%d", size, i+1), func(t *testing.T) {
 				t.Parallel()
-				w := peopled(t, int64(i+1), size, map[string]int{"people": 0, "nature": 0, "tidy": 0}) // from before them
+				w := peopled(t, int64(i+1), size, map[string]int{"people": 0, "nature": 0, "disasters": 0, "tidy": 0}) // from before all of them
 				w.SetSafetyNet(true)
 				if ticks(w, month); w.StateHash() != want {
 					t.Errorf("state %016x, was %016x", w.StateHash(), want)

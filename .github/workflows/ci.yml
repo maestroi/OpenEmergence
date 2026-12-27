@@ -55,6 +55,20 @@ jobs:
       # green in ~5s).
       - name: Living nature (goal-8 outcomes 1, 5, seeds 1 512)
         run: sh checks/G8nature.sh 1 512
+      # GOAL "Done means" (goal 9): outcomes 1 and 2 in short form — three
+      # seeds measured inside every band with room to spare (fires 3-4 at
+      # level 2 against the cap of one a village, losses 0-1 against the cap
+      # of 2, deaths 0, populations 56-58 against the floor of 20), 200 days
+      # at levels 0, 2 and 3 (goal-9 M17; run locally green, ~8 s warm from
+      # the shared metrics cache).
+      - name: Fire and the well (outcomes 1, 2 on three seeds)
+        run: sh checks/G9fire.sh ci 5 15 20
+      # GOAL "Done means" (goal 9): outcomes 3, 5, 7, 8 and 10 — the water,
+      # knowledge, dead-end, old-village and question-budget gates, as the
+      # six named tests (goal-9 M17). Literal names; the count guard fails on
+      # a renamed or missing test as well as on any failure.
+      - name: Fire and the well (outcomes 3, 5, 7, 8, 10)
+        run: go test ./internal/sim -run 'TestWellBuilt$|TestWellKnowledge$|TestFireKeepsOut$|TestFireNoDeadEnd$|TestFireOldVillages$|TestFireQuestions$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^6$'
       # GOAL "Done means": the terrain check for seeds 1-20. The -v + PASS
       # guard fails on an empty test set (a bare `go test -run` exits 0 on
       # "no tests to run" — the recorded false green).
