@@ -34,6 +34,22 @@ echo "==> go build"
 go build ./...
 
 echo "==> go test"
-go test ./...
+out="$(mktemp)"
+trap 'rm -f "$out"' EXIT
+status=0
+go test -v ./... >"$out" 2>&1 || status=$?
+grep -E '^(ok|FAIL|panic:)|^ *--- FAIL' "$out" || true
+if [ "$status" -ne 0 ]; then
+	echo "verify: go test fails; the end of its output:" >&2
+	grep -vE '^=== |^ *--- (PASS|SKIP)' "$out" | tail -n 150 >&2
+	exit 1
+fi
+# A plain `go test` hides skipped tests: one that needs the browser then looks like a pass on a machine without it.
+# Left out are the long proofs a person switches on with a variable ("TUNE_PROOF=1 runs it").
+awk '
+	/^=== (RUN|NAME|CONT) / { test = $3; next }
+	/^ +[A-Za-z0-9_]+\.go:[0-9]+: / { why[test] = $0; sub(/^ +/, "", why[test]) }
+	/^ *--- SKIP: / && why[$3] !~ /[A-Z_]+(=[0-9]| is not set)/ { print "SKIPPED: " $3 ": " why[$3] }
+' "$out"
 
 echo "verify: OK"
