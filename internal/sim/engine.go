@@ -664,7 +664,10 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		w.childWriting()   // writing: a child with a living parent who can write can write
 	}
 	w.peopleTick()
-	w.keepLives()
+	for _, ev := range w.keepLives() {
+		w.pushFeed(ev)
+		events = append(events, ev)
+	}
 	// M6: the per-tick state hash goes into the save, so a replay can report
 	// the first tick where the state differs (GOAL.md L12/L18). It also covers
 	// the decisions recorded this tick (PLAN M6 item: the hash covers the
