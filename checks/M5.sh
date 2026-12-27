@@ -150,7 +150,9 @@ import json,sys
 s = json.load(sys.stdin)
 assert s['max'] <= 2, 'more than 2 requests open at once: %r' % s['max']
 assert s['n'] >= 1, 'no requests reached the model'
-assert all(f == {'type': 'json_object'} for f in s['fmts']), 'response_format wrong: %r' % (s['fmts'][:3],)
+# The T3 merge's choice asks carry a JSON schema inside response_format
+# (internal/llm/choose_options_test.go pins it); the requirement is the type.
+assert all(isinstance(f, dict) and f.get('type') == 'json_object' for f in s['fmts']), 'response_format wrong: %r' % (s['fmts'][:3],)
 print('fake model: %d requests, max %d open, response_format json_object' % (s['n'], s['max']))
 " >>"$R" 2>&1 || die "concurrency/response_format: see report"
 ok "concurrency <= 2 and response_format json_object on every request"
