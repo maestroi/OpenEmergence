@@ -1,8 +1,9 @@
 package sim_test
 
 // nature_t1_test.go — goal-8 M5 regression: the loop's T1 load-test check
-// (run --seed 1 --ticks 1440 --villagers 25 --resource-scale 2 --rules
-// town-0, grep "^survivors: 34") pins the load world's survivor count. With
+// (run --seed 1 --ticks 1440 --villagers 25 --resource-scale 2, a fixed
+// rules file) pins the load world's survivor count; this test is its old-
+// world twin (town/people/tidy 0). With
 // `nature` 1 the new-world default the forest regrows slower, which pulled
 // two births out of the load world by day 10. GOAL.md: every number is a
 // free first guess, and M6 re-tunes tree_days against the outcomes; tree_days

@@ -216,6 +216,15 @@
   contract the yardsticks pin (startup line + per-seed lines on stderr, CSV
   header, per-setting target defaulting to GOAL outcome 4) is recorded in
   CHECKS.md's goal-6 section — the M1 implementer builds to it.
+- T1 load-test knobs golden 34 → 33 (**verified**, our build: measured on
+  2026-12-27): the goal-9 done-gate merge of origin/main (PR #31-#36, merge
+  6c65880) brought `tidy` with Default 1; the check's loop-fixed rules file
+  pins only `town` 0 and `people` 0, so the load world runs tidy-on —
+  pre-merge tip 4c65880 prints `survivors: 34` / state 7f74391fdbab12ee,
+  HEAD prints `survivors: 33` / state 024c2a1268b43445, HEAD with `tidy` 0
+  prints `survivors: 34` / state 7f74391fdbab12ee — tidy alone moved the
+  count; 0 deaths, 8 births, all 25 fed, meaning kept; re-recorded in
+  CHECKS.md, `TestNatureT1LoadWorld` (tidy-0 twin) still pins 34.
 - T1 load-test knobs golden 32 → 34 (**verified**, our build: measured on
   2026-12-25): the merged human releases 0.7.0/0.8.0 moved the count, not the
   water-census item's script-only diff — goal-6 tip d8163fd prints
