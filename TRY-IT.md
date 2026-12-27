@@ -15,7 +15,7 @@ quoted are the ones it printed.
 
    You should see:
 
-       0.11.0
+       0.12.0
 
 2. Play a village to day 100 with the built-in brain (this takes a
    few seconds):
