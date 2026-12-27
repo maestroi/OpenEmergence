@@ -26,13 +26,28 @@ var bookSubjects = func() []string {
 }()
 
 // subjectLabel is how a subject reads in a sentence about a book: fishing,
-// not fisher; building a well, not well.
+// not fisher; building a well, not well. Every job reads as the work
+// itself, so no subject is left as a job title.
 func subjectLabel(subject string) string {
 	switch subject {
-	case "well":
-		return "building a well"
+	case "farmer":
+		return "farming"
+	case "forager":
+		return "foraging"
 	case "fisher":
 		return "fishing"
+	case "woodcutter":
+		return "woodcutting"
+	case "quarrier":
+		return "quarrying"
+	case "builder":
+		return "building"
+	case "hauler":
+		return "hauling"
+	case "toolmaker":
+		return "toolmaking"
+	case "well":
+		return "building a well"
 	}
 	return subject
 }
@@ -155,18 +170,21 @@ func (w *World) writingIdea(i int) {
 	}
 	w.villagers[best].CanWrite = true
 	w.say("%s thought of writing things down.", w.villagers[best].Name)
-	w.lifeNote(best, LifeIdea, 0, "")
+	w.lifeNote(best, LifeIdea, 0, "", "")
 }
 
 // lifeNote writes one line of villager i's life story, for the book in
 // lives.go. The book only looks, so this never touches the state hash.
-func (w *World) lifeNote(i int, kind string, who int, what string) {
+// who is a life-book ID (not a villager index); by names the book's
+// author for LifeLearned, so the story still says who wrote it when
+// the author is no longer in the villagers list.
+func (w *World) lifeNote(i int, kind string, who int, what, by string) {
 	if i < 0 || i >= len(w.lives.Places) {
 		return
 	}
 	id := w.lives.Places[i]
 	if p := w.lives.Find(id); p != nil {
-		p.Events = append(p.Events, LifeEvent{Tick: w.tick, Kind: kind, Who: who, What: what})
+		p.Events = append(p.Events, LifeEvent{Tick: w.tick, Kind: kind, Who: who, What: what, By: by})
 	}
 }
 

@@ -225,7 +225,7 @@ func TestLivesForgetOld(t *testing.T) {
 }
 
 func TestLifeEventText(t *testing.T) {
-	for _, e := range []sim.LifeEvent{{12, "home", 0, 0, "stone house"}, {3, "died", 0, -1, "old age"}, {4, "child", 7, 0, ""}} {
+	for _, e := range []sim.LifeEvent{{12, "home", 0, 0, "stone house", ""}, {3, "died", 0, -1, "old age", ""}, {4, "child", 7, 0, "", ""}, {9, "learned", 99, 0, "farmer", "Mira"}} {
 		b, _ := e.MarshalText()
 		var back sim.LifeEvent
 		if err := back.UnmarshalText(b); err != nil || back != e {

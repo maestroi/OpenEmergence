@@ -287,6 +287,7 @@ function renderVillage(s) {
     const {name, next, missing} = v.stage;
     const stage = element('button', name, 'stage');
     stage.onclick = () => { // on a phone the list is off to the right
+      whyReset();
       byId('why').textContent = next ? 'For a ' + next + ': ' + missing.join(', ') + '.' : 'The village is a ' + name + '.';
     };
     rows.unshift(row([stage]));
@@ -951,7 +952,7 @@ function listAsleep(s) {
 // writing: a tap on an archive goes on to list its books — what each is
 // about, who wrote it and on which day, and whether anybody living still
 // knows it. A subject only the books still know stands out.
-const BOOK_SUBJECTS = {fisher: 'fishing', well: 'building a well'};
+const BOOK_SUBJECTS = {farmer: 'farming', forager: 'foraging', fisher: 'fishing', woodcutter: 'woodcutting', quarrier: 'quarrying', builder: 'building', hauler: 'hauling', toolmaker: 'toolmaking', well: 'building a well'};
 function listBooks(b) {
   const books = b.books || [];
   const node = element('span', '', 'books');
@@ -968,6 +969,42 @@ function listBooks(b) {
     node.appendChild(element('span', line, bk.known ? 'book' : 'book only-book'));
   });
   byId('why').appendChild(node);
+}
+
+// The tap line sits at the bottom of the map by default, but a building
+// near the bottom (the archive on a phone at fit zoom) would be hidden
+// behind it, its name label cut through. Move the line above the tapped
+// building — its label sits above the sprite — or below it when there
+// is no room above; reset it whenever the line is cleared.
+function whyReset() {
+  const why = byId('why');
+  why.style.top = ''; why.style.bottom = ''; why.style.maxHeight = ''; why.style.overflowY = '';
+}
+function keepWhyClear(sprite) {
+  const why = byId('why');
+  if (!why.textContent) return;
+  const wrap = byId('mapwrap');
+  const wr = wrap.getBoundingClientRect();
+  const cr = document.querySelector('canvas').getBoundingClientRect();
+  const b = sprite.getBounds();
+  const sLeft = cr.left + b.x, sRight = sLeft + b.width;
+  const sTop = b.y + cr.top - wr.top, sBottom = sTop + b.height;
+  const yr = why.getBoundingClientRect();
+  if (yr.right <= sLeft || yr.left >= sRight || yr.bottom - wr.top <= sTop || yr.top - wr.top >= sBottom) return;
+  const above = sTop - 24 - yr.height - 8; // 24px for the name label over the sprite
+  if (above >= 8) {
+    why.style.bottom = 'auto'; why.style.top = above + 'px';
+    return;
+  }
+  if (sBottom + 8 + yr.height <= wr.height - 8) {
+    why.style.bottom = 'auto'; why.style.top = (sBottom + 8) + 'px';
+    return;
+  }
+  // No room above or below for the whole line: pin it to the top and
+  // let it scroll, still clear of the sprite and its label.
+  why.style.bottom = 'auto'; why.style.top = '8px';
+  why.style.maxHeight = Math.max(60, sTop - 24 - 16) + 'px';
+  why.style.overflowY = 'auto';
 }
 
 // A tap on a building says what it is, what it gives and why it stands there; a
@@ -989,6 +1026,7 @@ function tapBuilding(sprite, b) {
     listAsleep(state);
     byId('why').appendChild(asleep.node);
     if (b.kind === 'archive') listBooks(b); // writing: the books, who wrote each and whether it is still known
+    keepWhyClear(sprite);
   });
 }
 
@@ -1127,6 +1165,7 @@ function personNear(p) {
 function select(id) {
   if (drag?.moved) return;
   byId('why').textContent = '';
+  whyReset();
   building = null;
   if (id !== selected) follow(false);
   selected = id;

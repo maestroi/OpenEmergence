@@ -1651,7 +1651,7 @@ func (w *World) execute(i int, d Decision) bool {
 			if d.Action == "write" {
 				b.Books = append(b.Books, Book{Subject: d.Target, Author: v.Name, Day: w.tick/DayTicks + 1})
 				w.say("%s wrote a book about %s.", v.Name, subjectLabel(d.Target))
-				w.lifeNote(i, LifeWrote, 0, d.Target)
+				w.lifeNote(i, LifeWrote, 0, d.Target, "")
 			} else {
 				author := w.villagerByName(bk.Author)
 				v.CanWrite = true
@@ -1665,7 +1665,14 @@ func (w *World) execute(i int, d Decision) bool {
 					what = "the work of a " + d.Target
 				}
 				w.say("%s learned %s from %s's book.", v.Name, what, bk.Author)
-				w.lifeNote(i, LifeLearned, author, d.Target)
+				// Who is a life-book ID, not the author's place in the
+				// villagers list (which shifts as graves are cleared);
+				// bk.Author keeps the name when the author is gone.
+				who := 0
+				if author >= 0 && author < len(w.lives.Places) {
+					who = w.lives.Places[author]
+				}
+				w.lifeNote(i, LifeLearned, who, d.Target, bk.Author)
 			}
 		}
 		return true

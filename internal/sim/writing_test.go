@@ -35,10 +35,10 @@ func TestWritingWalksToArchive(t *testing.T) {
 	if len(w.buildings[bi].Books) != 1 || w.buildings[bi].Books[0].Subject != "farmer" {
 		t.Fatalf("the writer away from the door wrote %v, want one farmer book", w.buildings[bi].Books)
 	}
-	if !said(w, " wrote a book about farmer.") && !said(w, "wrote a book about farmer") {
+	if !said(w, " wrote a book about farming.") && !said(w, "wrote a book about farming") {
 		found := false
 		for _, e := range w.feed {
-			if strings.Contains(e.Reason, "wrote a book about farmer") {
+			if strings.Contains(e.Reason, "wrote a book about farming") {
 				found = true
 			}
 		}

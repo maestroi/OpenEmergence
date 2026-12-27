@@ -236,6 +236,10 @@ body:not(.admin-open) #admin { display:none }
   #village-shell:has(#panel:not([hidden]) #eventsTab[aria-selected=true]) + #events { display:flex; flex:0 0 calc(min(41dvh,360px) - 55px) }
   #deaths { display:block; padding:8px 14px 0 }
   #tabs { padding-inline:6px; gap:2px }
+  /* A tall tap line (the archive's books) must fit above a tapped
+     building without covering it: tighter type on a phone. */
+  #why { font-size:12px; line-height:1.3; padding:5px 8px }
+  #why .books { margin-top:3px }
   #village-panel { gap:4px 10px; padding:4px 8px; font-size:12px }
   #village-panel > div { gap:4px 10px }
   #village-panel [class*=icon-] .key { font-size:0 } /* the icon says it; still read aloud */

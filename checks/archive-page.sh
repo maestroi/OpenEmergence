@@ -131,7 +131,23 @@ setTimeout(async () => {
     if (!lines.every(l => /on day \d+/.test(l))) return fail(size + ": a book line lacks its day: " + lines.join(" | "));
     const rect = await evalv(`(() => { const r = document.getElementById("why").getBoundingClientRect(); return [r.left, r.right, r.bottom, window.innerWidth, window.innerHeight]; })()`);
     if (rect[0] < 0 || rect[1] > rect[3] || rect[2] > rect[4]) return fail(size + ": the books line overflows the viewport: " + rect.join(","));
-    console.log(size + ": archive tap lists " + lines.length + " books");
+    if (lines.some(l => /A book about (farmer|forager|fisher|woodcutter|quarrier|builder|hauler|toolmaker|well),/.test(l))) return fail(size + ": a book line names a job title, not the work: " + lines.join(" | "));
+    // The opened list must not cover the archive that was just tapped,
+    // nor cut through its "archive" label: both stay visible beside or
+    // above the list.
+    const cover = await evalv(`(() => {
+      const why = document.getElementById("why").getBoundingClientRect();
+      const cr = document.querySelector("canvas").getBoundingClientRect();
+      let arch = null, label = null;
+      const walk = o => { if (o.label === "archive") arch = o; if (o.kind === "archive") label = o; (o.children || []).forEach(walk); };
+      walk(app.stage);
+      const box = o => { const b = o.getBounds(); return {left: cr.left + b.x, top: cr.top + b.y, right: cr.left + b.x + b.width, bottom: cr.top + b.y + b.height}; };
+      return {why: {left: why.left, top: why.top, right: why.right, bottom: why.bottom}, arch: arch && box(arch), label: label && box(label)};
+    })()`);
+    const hits = (a, b) => a && b && a.top < b.bottom && a.bottom > b.top && a.left < b.right && a.right > b.left;
+    if (hits(cover.why, cover.arch)) return fail(size + ": the books list covers the archive: why " + JSON.stringify(cover.why) + " archive " + JSON.stringify(cover.arch));
+    if (hits(cover.why, cover.label)) return fail(size + ": the books list cuts through the archive label: why " + JSON.stringify(cover.why) + " label " + JSON.stringify(cover.label));
+    console.log(size + ": archive tap lists " + lines.length + " books, archive and label clear of the list");
     await shot("tap");
     // The villager who can write says so in its panel.
     await evalv(`select(${writer.id})`);
