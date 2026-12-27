@@ -29,6 +29,7 @@ func TestLivesChangeNothing(t *testing.T) {
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel()
 			w := stubVillage(seed)
+			w.SetRule("writing", 0) // the pins are the ones from before writing
 			for range 130 * sim.DayTicks {
 				w.Tick()
 			}

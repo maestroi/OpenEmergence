@@ -35,8 +35,8 @@ func TestDiscoveriesAPI(t *testing.T) {
 		w.Tick()
 	}
 	out, raw := askDiscoveries(t, newWorldBox(w))
-	if out.Found != 8 || out.Possible != 9 {
-		t.Errorf("found %d of possible %d, want 8 of 9", out.Found, out.Possible)
+	if out.Found != 8 || out.Possible != 10 {
+		t.Errorf("found %d of possible %d, want 8 of 10", out.Found, out.Possible)
 	}
 	want := map[string]string{
 		"house": "Day 3", "farm_plot": "Day 8", "stone_village": "Day 38",
@@ -59,8 +59,8 @@ func TestDiscoveriesAPI(t *testing.T) {
 			t.Errorf("%s when %q, want %q", d.Key, d.When, want[d.Key])
 		}
 	}
-	if unfound != 1 {
-		t.Errorf("%d unfound entries, want 1", unfound)
+	if unfound != 2 {
+		t.Errorf("%d unfound entries, want 2", unfound)
 	}
 	for _, leak := range []string{"Fishing hut", "fishing_hut", "fishing hut"} {
 		if strings.Contains(string(raw), leak) {
@@ -85,8 +85,8 @@ func TestDiscoveriesRulesGateAPI(t *testing.T) {
 	}
 	box := newWorldBox(w)
 	out, _ := askDiscoveries(t, box)
-	if out.Possible != 9 {
-		t.Fatalf("possible %d, want 9", out.Possible)
+	if out.Possible != 10 {
+		t.Fatalf("possible %d, want 10", out.Possible)
 	}
 	w.Rules().Set("town", 0)
 	out, _ = askDiscoveries(t, box)
@@ -103,8 +103,8 @@ func TestDiscoveriesRulesGateAPI(t *testing.T) {
 	}
 	w.Rules().Set("town", 1)
 	w.Rules().Set("nature", 0)
-	if out, _ = askDiscoveries(t, box); out.Possible != 8 {
-		t.Errorf("nature 0: possible %d, want 8", out.Possible)
+	if out, _ = askDiscoveries(t, box); out.Possible != 9 {
+		t.Errorf("nature 0: possible %d, want 9", out.Possible)
 	}
 	w.Rules().Set("nature", 1)
 	w.Rules().Set("evolve", 0)

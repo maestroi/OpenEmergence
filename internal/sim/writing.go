@@ -198,6 +198,9 @@ func (w *World) childWriting() {
 // writer who builds once and walks away still teaches the builders who
 // work on it afterwards.
 func (w *World) archiveBuildTick(i, si int) {
+	if !w.writingOn() {
+		return
+	}
 	v := &w.villagers[i]
 	v.ArchiveBuilt = w.tick
 	b := &w.buildings[si]

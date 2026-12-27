@@ -462,6 +462,7 @@ function renderSel(s) {
   identity.appendChild(element('span', 'Job · ' + (v.job || 'none'), 'action'));
   // goal-9 M13 (GOAL "Knowledge"): the selected panel says what the villager knows.
   if (v.knows?.length) identity.appendChild(element('span', 'Knows · how to build a well', 'action'));
+  if (v.can_write) identity.appendChild(element('span', 'can write', 'action')); // writing
   if (v.tool) identity.appendChild(element('span', 'has a tool', 'action')); // goal-7 M7
   const home = v.home == null ? 'sleeps outside'
     : 'home · ' + ((s.buildings || [])[v.home]?.kind || ('#' + v.home));
@@ -947,6 +948,28 @@ function listAsleep(s) {
   asleep.node.replaceChildren(...names.length ? [element('span', 'Asleep inside:', ''), ...names.map(nameButton)] : []);
 }
 
+// writing: a tap on an archive goes on to list its books — what each is
+// about, who wrote it and on which day, and whether anybody living still
+// knows it. A subject only the books still know stands out.
+const BOOK_SUBJECTS = {fisher: 'fishing', well: 'building a well'};
+function listBooks(b) {
+  const books = b.books || [];
+  const node = element('span', '', 'books');
+  if (!books.length) {
+    node.appendChild(element('span', 'No books yet.', 'book'));
+    byId('why').appendChild(node);
+    return;
+  }
+  books.forEach((bk, i) => {
+    if (i) node.appendChild(document.createElement('br'));
+    const about = BOOK_SUBJECTS[bk.subject] || bk.subject;
+    const line = 'A book about ' + about + ', written by ' + bk.author + ' on day ' + bk.day +
+      (bk.known ? ', still known.' : ', only the books know it.');
+    node.appendChild(element('span', line, bk.known ? 'book' : 'book only-book'));
+  });
+  byId('why').appendChild(node);
+}
+
 // A tap on a building says what it is, what it gives and why it stands there; a
 // tap elsewhere clears the line. The admin's buttons act on the tapped one.
 let building = null;
@@ -965,6 +988,7 @@ function tapBuilding(sprite, b) {
     asleep = {spot: spot(b), node: element('span', '', 'asleep')};
     listAsleep(state);
     byId('why').appendChild(asleep.node);
+    if (b.kind === 'archive') listBooks(b); // writing: the books, who wrote each and whether it is still known
   });
 }
 
@@ -977,6 +1001,7 @@ const BUILDING_NAMES = {
   quarry_pit: 'quarry pit', workshop: 'workshop', // goal-7 M7
   henhouse: 'henhouse', // goal-8 M7
   well: 'well', // goal-9 M11
+  archive: 'archive', // writing
 };
 const nameOf = b => b.name || BUILDING_NAMES[b.kind] || b.kind;
 // Poles and planks in front of a building that is worked on while in use.

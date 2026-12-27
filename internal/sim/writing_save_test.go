@@ -1,0 +1,45 @@
+package sim_test
+
+import (
+	"testing"
+
+	"openemergence/internal/llm"
+	"openemergence/internal/sim"
+)
+
+// TestWritingSaveMidBook is GOAL outcome 7 for book work in flight: a save
+// taken while somebody is mid-write or mid-read, loaded, keeps the work
+// banked and the world goes on exactly as the never-saved one.
+func TestWritingSaveMidBook(t *testing.T) {
+	w := sim.NewWorld(1)
+	w.SetBrain(llm.NewStub(1))
+	caught := false
+	for tick := 0; tick < 250*sim.DayTicks && !caught; tick++ {
+		w.Tick()
+		for _, v := range w.Snapshot().Villagers {
+			if v.WorkKind == "write" || v.WorkKind == "read" {
+				caught = true
+				break
+			}
+		}
+	}
+	if !caught {
+		t.Skip("no book work in flight in the first 250 days of seed 1")
+	}
+	doc := w.Snapshot()
+	loaded, err := sim.LoadSave(doc)
+	if err != nil {
+		t.Fatalf("load the save: %v", err)
+	}
+	loaded.SetBrain(llm.NewStub(1)) // a save carries no brain
+	if got := loaded.StateHash(); got != w.StateHash() {
+		t.Fatalf("loaded state %016x, want %016x", got, w.StateHash())
+	}
+	for range 200 * sim.DayTicks {
+		w.Tick()
+		loaded.Tick()
+	}
+	if got := loaded.StateHash(); got != w.StateHash() {
+		t.Errorf("after 200 more days loaded state %016x, want %016x", got, w.StateHash())
+	}
+}

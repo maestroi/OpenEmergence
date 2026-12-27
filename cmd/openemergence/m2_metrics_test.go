@@ -118,7 +118,7 @@ func TestRunMetricsPerDayReport(t *testing.T) {
 	// build): the metrics now carry exactly the seventeen (fourteen until
 	// M1c, nine until M1b, eight before that).
 	wantActions := []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give",
-		"chop", "quarry", "fish", "deposit", "take", "propose", "deliver", "build"}
+		"chop", "quarry", "fish", "deposit", "take", "propose", "deliver", "build", "write", "read"}
 	total := 0
 	for i, d := range doc.Days {
 		if d.Day != i {

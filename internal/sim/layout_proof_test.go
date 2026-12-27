@@ -199,6 +199,7 @@ func TestLayoutOffIsTheOldGame(t *testing.T) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
 			w := village(seed, "off")
+			w.SetRule("writing", 0) // the proof hashes are the ones from before writing
 			for i := 0; i < month; i++ {
 				w.Tick()
 			}
@@ -224,7 +225,7 @@ func TestVillagesWithoutRoomPlayTheSame(t *testing.T) {
 		t.Run(fmt.Sprintf("%d-seed%d-%s", c.size, c.seed, c.off), func(t *testing.T) {
 			t.Parallel()
 			w := sized(c.seed, c.size, 1)
-			for name, value := range map[string]int{"years": 0, "eat_relief": 20, "berry_regrow_ticks": 144, c.off: 0} {
+			for name, value := range map[string]int{"years": 0, "eat_relief": 20, "berry_regrow_ticks": 144, "writing": 0, c.off: 0} {
 				if err := w.SetRule(name, value); err != nil {
 					t.Fatal(err)
 				}
