@@ -11,6 +11,11 @@ quoted are the ones it printed.
 
        go build -o openemergence ./cmd/openemergence
        chmod +x openemergence
+       ./openemergence --version
+
+   You should see:
+
+       0.11.0
 
 2. Play a village to day 100 with the built-in brain (this takes a
    few seconds):
