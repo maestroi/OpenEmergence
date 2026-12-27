@@ -70,8 +70,9 @@ quoted are the ones it printed.
 6. Close it. Press the **×** in the corner of the list, or press
    **Escape**, or click **Discoveries** again. What was on the map
    before is back, unchanged. (The same works at 390×844 on a phone:
-   the list fits the width, and the buttons are at least 44 pixels
-   high — see `discoveries.phone.list.png`.)
+   the header button still reads **Discoveries 8 of 9**, the list
+   fits the width, and the buttons are at least 44 pixels high —
+   see `discoveries.phone.list.png`.)
 
 ## The same list, without a browser
 
