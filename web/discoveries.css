@@ -1,0 +1,25 @@
+/* Discoveries: the list over the map (discoveries.js). */
+#discoveries { position:absolute; z-index:2; left:10px; top:10px; width:min(440px,calc(100% - 20px));
+  max-height:calc(100% - 20px); overflow:auto; padding:14px 16px; background:var(--pine);
+  border:1px solid var(--gold); border-radius:10px; box-shadow:0 5px 16px #000a;
+  scrollbar-color:var(--edge) transparent; overflow-wrap:anywhere }
+#discoveries header { all:unset; display:flex; align-items:center; gap:10px }
+#discoveries h2 { margin:0; font-size:16px; color:var(--gold) }
+#discoveriesHeadingCount { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums }
+#discoveries .shut { margin-left:auto; flex:none; width:36px; padding:0; font-size:20px; font-weight:400;
+  background:none; border:none }
+#discoveriesList { margin:8px 0 0; padding:0; list-style:none }
+#discoveriesList li { padding:9px 0; border-top:1px solid var(--edge) }
+#discoveriesList li:first-child { border-top:none }
+#discoveriesList strong { color:var(--ink) }
+#discoveriesList time { margin-left:10px; color:var(--muted); font-size:12px; white-space:nowrap }
+#discoveriesList .new { margin-left:10px; padding:1px 7px; border:1px solid var(--gold); border-radius:8px;
+  color:var(--gold); font-size:12px; font-weight:650 }
+#discoveriesList p { margin:3px 0 0; font-size:13px; color:#d5e0d7 }
+#discoveriesList .unknown { color:var(--muted); font-weight:650 }
+#discoveriesList .hint { color:var(--muted); font-style:italic }
+#discoveriesCount { white-space:nowrap }
+@media (max-width:699px) {
+  #discoveries { left:8px; top:8px; width:calc(100% - 16px) }
+  #discoveries .shut { min-height:44px; width:44px }
+}

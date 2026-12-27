@@ -6,11 +6,23 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
-- Conversations on a slower model server: the choice how to spend the evening waits
-  up to 8 seconds for a conversation somebody listens to, so the model gets to write
-  it. All other decisions still go first.
-- People who lost somebody talk about it in more ways, and after the first days
-  about other things too.
+- **Discoveries**: a button in the header opens what the village has
+  found so far, with a count beside it (`8 of 9` on a day-100 seed-1
+  village: house, farm plot, stone village, town, henhouse, quarry
+  pit, workshop and well). Found entries say the day and season and
+  what the thing gives the village; what is not found yet shows as
+  `???` with one hint that never names it. The list updates while it
+  is open, new findings are marked until you close it (remembered in
+  this browser only), and only what the current rules can bring is
+  listed. The findings ride the life-story book in the save, so they
+  stay found after a restart and when a building has burned down;
+  `GET /api/discoveries` serves the same list to anybody watching.
+- **Status strip**: the row under the header (stage, stock, population
+  and what is missing for the next stage) used to run past the right
+  edge of the window — on a phone the `stored` count was cut off
+  mid-value, with its scrollbar hidden and nothing showing that there
+  was more. It now wraps onto a second line instead of scrolling, so
+  every value is readable in full at 1280x800 and at 390x844.
 
 ## 0.11.0
 
@@ -19,6 +31,12 @@ trouble somebody gets the first invention, the well. The rule `disasters`
 (0 off, 1 calm, 2 normal, 3 harsh; 2 in a new world) carries it, and the rule
 `fire` switches this one kind off; worlds saved before this version load with
 `disasters` 0 and go on with the same state hash.
+
+- Conversations on a slower model server: the choice how to spend the evening waits
+  up to 8 seconds for a conversation somebody listens to, so the model gets to write
+  it. All other decisions still go first.
+- People who lost somebody talk about it in more ways, and after the first days
+  about other things too.
 
 - **No two people are alike**, so no two villages are. The rule `people` (1 in
   a new world, 0 switches it off) carries it; worlds saved before it load with

@@ -134,6 +134,30 @@ some 10,000 days.
 of one person; with `&since=TICK` also what happened after that tick. `checks/person-page.sh`
 tries all of it in a real browser.
 
+### Discoveries
+
+The **Discoveries** button in the header opens what the village has found
+so far, with the count beside it — `8 of 9` on a day-100 seed-1 village.
+Each found entry says the name, the day and season, and one line on what
+it gives the village: House on day 3, Farm plot on day 8, Stone village
+on day 38, Town, Henhouse and Quarry pit on day 39, Workshop on day 40
+and Well on day 75. What has not been found yet shows as `???` with one
+hint — what kind of trouble or growth leads there, never the name. The
+list updates while it is open, and a finding that came since your last
+look is marked **New** until you close it; the mark is remembered in
+this browser only, and a new world starts with an empty list. The
+storehouse stands from the first day, so it is not a discovery, and
+only what the current rules can bring is listed — turn `town` off and
+the quarry pit, workshop and town leave the list, though what was
+found before stays. The server writes the findings down with the life
+stories, so they survive a save, a restart and a burned-down building;
+a save from before the stories started says `before day N` for what
+already stood there.
+
+`GET /api/discoveries` is the list itself — found entries with their
+day, unfound ones with a hint only. `checks/discoveries-page.sh` tries
+all of it in a real browser.
+
 ## Listening to villagers
 
 In the evening people who are near each other talk. A small sign above two of them
