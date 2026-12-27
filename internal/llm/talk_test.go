@@ -168,3 +168,31 @@ func TestGriefPasses(t *testing.T) {
 		t.Errorf("of 50 talks about the dead: friend after a day %d, after three %d, child after three %d", a, b, c)
 	}
 }
+
+// Somebody who listens can't hold a small server: the choice for the evening takes
+// the only slot from a conversation, and the wait for it doesn't slow the days.
+func TestEveningTakesTheSlot(t *testing.T) {
+	c := NewHTTP("http://unused", "m")
+	c.Parallel, c.Timeout = 1, 1500*time.Millisecond // it waits 0.5 s at most
+	c.speak(1)
+	defer c.speak(-1)
+	talk, release, err := c.talkSlot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		<-talk.Done() // as send does
+		release()
+	}()
+	got := make(chan func(), 1)
+	go func() { got <- c.acquireAfterTalk(true, true) }()
+	select {
+	case free := <-got:
+		free()
+	case <-time.After(3 * time.Second):
+		t.Fatal("a conversation keeps the only slot")
+	}
+	if w := c.TakeWindow(); w.MaxWait > 300*time.Millisecond {
+		t.Errorf("the tuner sees a wait of %v because somebody listens", w.MaxWait)
+	}
+}

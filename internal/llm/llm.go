@@ -577,13 +577,8 @@ func (c *HTTPClient) acquireAfterTalk(priority, patient bool) func() {
 		c.cond = sync.NewCond(&c.mu)
 	}
 	waited := time.Now()
-	if patient {
-		c.waitPatiently()
-		// M6b (GOAL.md L40): the tuner reads the longest slot wait per window.
-		c.winMaxWait = max(c.winMaxWait, time.Since(waited))
-		c.used++
-		c.mu.Unlock()
-		return c.giveBack
+	if patient && c.letTalk() {
+		waited = time.Now() // who listens to a conversation doesn't make the day longer
 	}
 	if priority {
 		c.highWait++
@@ -616,24 +611,26 @@ func (c *HTTPClient) giveBack() {
 	c.mu.Unlock()
 }
 
-// waitPatiently waits for a free slot behind every other request. A conversation
-// that somebody listens to goes first too, but holds this request up for talkFirst
-// at most. The caller holds c.mu.
-func (c *HTTPClient) waitPatiently() {
+// letTalk lets every other request and the conversations somebody listens to go
+// first, until there is a slot. Conversations hold a request up for c.patience() at
+// most: after that it queues like every decision, and takes a conversation's slot
+// when it needs one. held: there was a conversation to wait for. The caller holds
+// c.mu.
+func (c *HTTPClient) letTalk() (held bool) {
 	late := false
-	var held *time.Timer
-	for c.used >= c.Parallel || c.waiting > 0 || c.speaking > 0 && !late {
-		if c.speaking > 0 && held == nil {
-			held = time.AfterFunc(c.patience(), func() {
+	for !late && (c.speaking > 0 || c.used >= c.Parallel || c.waiting > 0) {
+		if c.speaking > 0 && !held {
+			held = true
+			defer time.AfterFunc(c.patience(), func() {
 				c.mu.Lock()
 				late = true
 				c.cond.Broadcast()
 				c.mu.Unlock()
-			})
-			defer held.Stop()
+			}).Stop()
 		}
 		c.cond.Wait()
 	}
+	return held
 }
 
 // Decide asks the model and applies its reply. On any failure — unreachable,
