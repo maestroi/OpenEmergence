@@ -51,6 +51,12 @@ function placePhoneControls() {
   if (hdr && hdr.offsetHeight && document.documentElement.style?.setProperty) {
     document.documentElement.style.setProperty('--header-h', hdr.offsetHeight + 'px');
   }
+  // Where the map area starts: the phone Families/Discoveries panels
+  // are viewport-anchored there, so opening the inspector below the
+  // map cannot shrink them (families.css / discoveries.css).
+  if (mapWrap && mapWrap.offsetTop && document.documentElement.style?.setProperty) {
+    document.documentElement.style.setProperty('--mapwrap-top', mapWrap.offsetTop + 'px');
+  }
 }
 placePhoneControls();
 window.addEventListener('resize', placePhoneControls);
@@ -563,6 +569,9 @@ function positionCamera() {
 
 function layoutMap() {
   if (!app.renderer) return;
+  if (mapWrap.offsetTop && document.documentElement.style?.setProperty) {
+    document.documentElement.style.setProperty('--mapwrap-top', mapWrap.offsetTop + 'px');
+  }
   width = mapWrap.clientWidth;
   height = mapWrap.clientHeight;
   if (!width || !height) return;

@@ -26,12 +26,17 @@
   if (!treeBox || !treeScroll || !treeInner || !backBtn) return;
 
   let open = false, view = 'list', lastData = null, highlight = 0, treeId = 0, treeVillage = '';
+  let highlightScrolled = false; // the highlighted row is scrolled to once per opening
 
   function draw(data) {
     lastData = data;
     const alive = data.families.filter(f => !f.died_out).length;
     if (headingCount) headingCount.textContent = alive + ' alive · ' + (data.families.length - alive) + ' died out';
     if (!open || view !== 'list') return; // the tree keeps its own look
+    // The poll redraws the list every second; keep the person's own
+    // scroll position, instead of letting replaceChildren reset it
+    // (and instead of scrolling back to the highlighted row each poll).
+    const keepScroll = box.scrollTop;
     const nodes = [];
     let lastAlive = true;
     for (const f of data.families) {
@@ -54,7 +59,9 @@
       }
     }
     list.replaceChildren(...nodes);
-    if (highlight) {
+    box.scrollTop = keepScroll;
+    if (highlight && !highlightScrolled) {
+      highlightScrolled = true;
       const row = byId('family-row-' + highlight);
       if (row) row.scrollIntoView({ block: 'nearest' });
     }
@@ -78,6 +85,7 @@
 
   function openPage(id = 0) {
     highlight = id || 0;
+    highlightScrolled = false;
     open = true;
     box.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
@@ -120,6 +128,7 @@
   window.openFamilies = openPage; // the villager panel's family button
   window.showFamilyTree = id => { // the life story's way back
     highlight = id || 0;
+    highlightScrolled = false;
     open = true;
     box.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
@@ -176,6 +185,15 @@
   // Links inside the scrolling box: a line from each parent down to
   // each child, and a dashed line between partners in the same row.
   // Measured in the box, so they scroll with the tree.
+  // A parent-to-child line does not go straight down: a heading is
+  // a solid band across its text, so a straight line at the child's
+  // x would vanish behind it (and behind any person in a generation
+  // in between). Instead the line travels generation by generation
+  // in the gaps — above a heading, below it, and between rows —
+  // detouring to the side of a heading when its x lies under the
+  // text, and into a gap between person boxes when it must cross
+  // a row on the way to a child further down. Every segment then
+  // stays in open space, clear of headings and of person boxes.
   function drawLinks(data, place) {
     if (!treeInner.isConnected) return;
     const base = treeInner.getBoundingClientRect();
@@ -184,27 +202,76 @@
     svg.setAttribute('width', treeInner.scrollWidth);
     svg.setAttribute('height', treeInner.scrollHeight);
     svg.setAttribute('aria-hidden', 'true');
-    const center = b => {
+    const rectOf = b => {
       const r = b.getBoundingClientRect();
       // Inside the scrollable box: positions relative to the inner
       // content, which already moves with the scroll.
-      return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2, top: r.top - base.top, bottom: r.top - base.top + r.height };
+      return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2,
+        top: r.top - base.top, bottom: r.top - base.top + r.height,
+        left: r.left - base.left, right: r.right - base.left };
     };
-    const path = (a, b, cls) => {
+    const center = rectOf;
+    // One entry per .gen, in the same order as data.generations:
+    // the heading band and the person boxes of that row.
+    const gens = [...treeInner.querySelectorAll('.gen')].map(gen => ({
+      label: rectOf(gen.querySelector('.gen-label')),
+      nodes: [...gen.querySelectorAll('.tree-node')].map(rectOf),
+    }));
+    const genIndex = new Map();
+    data.generations.forEach((row, gi) => row.forEach(p => genIndex.set(p.id, gi)));
+    // The nearest x that crosses a row without entering a person
+    // box: a gap between two boxes, or the empty space to the right
+    // of the last one when the row is narrower than the tree.
+    const gapX = (nodes, x) => {
+      if (!nodes.some(nd => x > nd.left - 2 && x < nd.right + 2)) return x;
+      const candidates = [];
+      for (let i = 0; i + 1 < nodes.length; i++) {
+        const gap = (nodes[i].right + nodes[i + 1].left) / 2;
+        if (gap > nodes[i].right + 2 && gap < nodes[i + 1].left - 2) candidates.push(gap);
+      }
+      const last = nodes[nodes.length - 1];
+      if (last.right + 8 < treeInner.scrollWidth) candidates.push(last.right + 8);
+      if (!candidates.length) return x;
+      return candidates.reduce((best, c) => Math.abs(c - x) < Math.abs(best - x) ? c : best);
+    };
+    const path = (a, b) => {
       const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const mid = (a.bottom + b.top) / 2;
-      p.setAttribute('d', `M ${a.x} ${a.bottom} L ${a.x} ${mid} L ${b.x} ${mid} L ${b.x} ${b.top}`);
-      if (cls) p.setAttribute('class', cls);
+      const pg = genIndex.get(a.id), cg = genIndex.get(b.id);
+      const pts = [[a.x, a.bottom]];
+      let curX = a.x, curY = a.bottom;
+      const push = (x, y) => {
+        if (x !== curX || y !== curY) pts.push([x, y]);
+        curX = x; curY = y;
+      };
+      if (pg === undefined || cg === undefined || cg <= pg || !gens[pg] || !gens[cg]) {
+        // Fallback for a pair with no row geometry: the old mid lane.
+        const mid = (a.bottom + b.top) / 2;
+        push(a.x, mid); push(b.x, mid); push(b.x, b.top);
+      } else {
+        for (let g = pg + 1; g <= cg; g++) {
+          if (g > pg + 1) {
+            // Crossing the row above: move, in the gap below its
+            // heading, into a gap between its person boxes.
+            push(gapX(gens[g - 1].nodes, curX), curY);
+          }
+          push(curX, gens[g].label.top - 6); // the gap above the heading
+          if (curX >= gens[g].label.left - 4 && curX <= gens[g].label.right + 4)
+            push(gens[g].label.right + 8, curY); // to the side of the heading
+          push(curX, gens[g].label.bottom + 6); // the gap below the heading
+          if (g === cg) { push(b.x, curY); push(b.x, b.top); }
+        }
+      }
+      p.setAttribute('d', `M ${pts[0][0]} ${pts[0][1]}` + pts.slice(1).map(pt => ` L ${pt[0]} ${pt[1]}`).join(''));
       svg.append(p);
     };
     for (const row of data.generations) {
       for (const p of row) {
         const child = place.get(p.id);
         if (!child) continue;
-        const c = center(child);
+        const c = { ...center(child), id: p.id };
         for (const pid of p.parents || []) {
           const parent = place.get(pid);
-          if (parent) path(center(parent), c);
+          if (parent) path({ ...center(parent), id: pid }, c);
         }
         for (const pid of p.partners || []) {
           const partner = place.get(pid);

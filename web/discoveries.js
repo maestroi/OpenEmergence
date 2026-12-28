@@ -73,6 +73,9 @@
     if (count) count.textContent = text;
     if (headingCount) headingCount.textContent = text;
     if (!open) return;
+    // The poll redraws the list every second; keep the person's own
+    // scroll position instead of letting replaceChildren reset it.
+    const keepScroll = box.scrollTop;
     const nodes = data.discoveries.map(d => {
       if (d.found) {
         const kids = [make('strong', {}, d.name), make('time', {}, d.when)];
@@ -83,6 +86,7 @@
       return make('li', { className: 'unfound' }, make('span', { className: 'unknown' }, '???'), make('p', { className: 'hint' }, d.hint));
     });
     list.replaceChildren(...nodes);
+    box.scrollTop = keepScroll;
   }
 
   function ask() {

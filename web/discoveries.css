@@ -20,6 +20,9 @@
 #discoveriesList .hint { color:var(--muted); font-style:italic }
 #discoveriesCount { white-space:nowrap }
 @media (max-width:699px) {
-  #discoveries { left:8px; top:8px; width:calc(100% - 16px) }
+  /* As with Families: anchor to the viewport at --mapwrap-top, so
+     the inspector below the map cannot shrink this list. */
+  #discoveries { position:fixed; left:8px; right:8px; top:calc(var(--mapwrap-top, 0px) + 8px); width:auto;
+    max-height:calc(100dvh - var(--mapwrap-top, 0px) - 16px); z-index:3 }
   #discoveries .shut { min-height:44px; width:44px }
 }

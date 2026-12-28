@@ -45,13 +45,15 @@
 #familyTreeInner { position:relative; width:max-content; min-width:100% }
 /* The links sit behind the generations: a person box and a heading
    band are solid, so a line never strikes through a name or a
-   heading — it passes behind them and shows again in the gaps. */
+   heading. The heading band is only as wide as its text, and
+   families.js routes a parent-to-child line around it in the gaps
+   above and below, so the line stays visible the whole way. */
 #familyTreeInner svg.links { position:absolute; left:0; top:0; z-index:0; pointer-events:none; overflow:visible }
 #familyTreeInner svg.links path { fill:none; stroke:var(--edge); stroke-width:1.5 }
 #familyTreeInner svg.links path.partner { stroke:var(--gold); stroke-dasharray:4 3 }
 .gen { position:relative; z-index:1; margin:0 0 18px }
 .gen:last-child { margin-bottom:0 }
-.gen-label { margin:0 0 6px; padding:0 4px; background:#122a2d; color:var(--gold); font-size:12px; font-weight:650;
+.gen-label { display:inline-block; width:max-content; max-width:100%; margin:0 0 12px; padding:0 4px; background:#122a2d; color:var(--gold); font-size:12px; font-weight:650;
   letter-spacing:.04em; text-transform:uppercase }
 .gen-row { display:flex; gap:12px; align-items:stretch }
 .gen-row .couple, .gen-row .single { display:flex; gap:8px; align-items:stretch }
@@ -70,8 +72,15 @@
 @keyframes treein { from { opacity:0 } to { opacity:1 } }
 #familyTreeInner { animation:treein .15s ease-out }
 @media (max-width:699px) {
-  #families { left:8px; top:8px; width:calc(100% - 16px) }
-  #families.tree { width:calc(100% - 16px) }
+  /* On a phone the inspector sits below the map, so #mapwrap — and
+     with it an absolute #families capped at 100% of #mapwrap —
+     shrinks whenever a villager is selected, and the list and tree
+     collapse with it. Anchor to the viewport instead, at the same
+     place #mapwrap starts (--mapwrap-top, exported by app.js), so
+     the height is the same whichever way Families is opened. */
+  #families { position:fixed; left:8px; right:8px; top:calc(var(--mapwrap-top, 0px) + 8px); width:auto;
+    max-height:calc(100dvh - var(--mapwrap-top, 0px) - 16px); z-index:3 }
+  #families.tree { width:auto }
   #families .shut { min-height:44px; width:44px }
   .tree-node { min-width:112px; min-height:44px }
   #familyTreeBack, #familiesList .family-row { min-height:44px }
