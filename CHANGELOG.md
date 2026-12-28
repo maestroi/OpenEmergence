@@ -4,7 +4,7 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## 0.13.0
+## Unreleased
 
 - **Family names** (part 1): everybody has a family name, kept in the
   book of lives and out of the state hash. Couples take the name fewer
@@ -86,6 +86,9 @@ are that version's section below (the release workflow extracts it verbatim).
   `checks/families-panel-row.sh` and
   `checks/families-here-badge.sh` for the card, the add, the
   panel row and the badge.
+
+## 0.13.0
+
 - **Writing and the archive**: after a workshop stands, the first loss
   of a job or of the well brings the idea of writing things down. The
   village builds an archive (20 wood, 6 stone, 30 work, 2×2), fills it
