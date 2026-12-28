@@ -4,7 +4,7 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## Unreleased
+## 0.13.0
 
 - **Family names** (part 1): everybody has a family name, kept in the
   book of lives and out of the state hash. Couples take the name fewer

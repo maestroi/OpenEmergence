@@ -24,7 +24,7 @@ their checks.
 
    You should see:
 
-       0.12.0
+       0.13.0
 
 ## A village old enough to rename
 
