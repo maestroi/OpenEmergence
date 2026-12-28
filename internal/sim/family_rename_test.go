@@ -37,6 +37,7 @@ func TestValidateFamilyName(t *testing.T) {
 func TestAdminRenameFamily(t *testing.T) {
 	t.Parallel()
 	w := stubVillage(1)
+	w.SetRule("land", 0) // this very village, from before land
 	for range 60 * sim.DayTicks {
 		w.Tick()
 	}
