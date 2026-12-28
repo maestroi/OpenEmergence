@@ -106,8 +106,11 @@ type Life struct {
 
 // Death is how the life ended, false while it lasts.
 func (l *Life) Death() (LifeEvent, bool) {
-	if n := len(l.Events); n > 0 && l.Events[n-1].Kind == LifeDied {
-		return l.Events[n-1], true
+	// The last event, but for books from before lifeEnds left the dead alone.
+	for i := len(l.Events) - 1; i >= 0; i-- {
+		if l.Events[i].Kind == LifeDied {
+			return l.Events[i], true
+		}
 	}
 	return LifeEvent{}, false
 }
@@ -457,6 +460,9 @@ func (w *World) lifeEnds(i, partner, d int, add func(int, LifeEvent)) {
 		o := l.Find(l.Places[j])
 		if o == nil || w.villagers[j].Dead {
 			continue
+		}
+		if _, dead := o.Death(); dead {
+			continue // a child born this tick has the place, and is not in the book yet
 		}
 		as := ""
 		switch {
