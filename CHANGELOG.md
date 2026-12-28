@@ -44,7 +44,13 @@ are that version's section below (the release workflow extracts it verbatim).
   tree" button closes the story and returns to the tree on a
   desktop too, not only on a phone. Each couple's children hang
   from a line of their own in the tree, separate from the other
-  couples' lines. No "My family" and no renaming
+  couples' lines. Pressing **Escape** from a life story opened
+  in the tree goes back to the list of families and **Escape**
+  again closes it, on a phone too, where the story closes the
+  Families box to show. Pressing a forgotten "somebody" in the
+  tree says the book of lives has forgotten them, with the way
+  back to the tree. The tree heading counts a one-person family
+  as "1 person · 1 generation". No "My family" and no renaming
   yet — those come in part 3.
 - **Writing and the archive**: after a workshop stands, the first loss
   of a job or of the well brings the idea of writing things down. The

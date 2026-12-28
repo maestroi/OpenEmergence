@@ -722,7 +722,11 @@ the other couples' lines. The tree scrolls inside its own box
 when it is wider or taller than the window, and choosing
 somebody in it shows their life story, headed with their full
 name and the family name as a button, with a way back to the
-tree that closes the story and puts focus in the tree. On a
+tree that closes the story and puts focus in the tree.
+Pressing **Escape** from a life story opened in the tree goes
+back to the list of families, story cleared, and **Escape**
+again closes it — on a phone too, where the story closes the
+Families box to show. On a
 phone the list and the tree are as tall, and the list stays
 scrolled to the bottom, whichever way Families is opened
 — the header button, or the family name in a selected villager's
@@ -730,7 +734,9 @@ panel. `GET /api/family-tree?family=ID` is the tree itself.
 The tree is kept with the family, not only in the book of lives, so
 it outlasts the book forgetting somebody who died long ago: the
 people and whose child they were stay, and a forgotten person shows
-as "somebody". People who married in from another family stand
+as "somebody". Pressing a forgotten "somebody" says the book of
+lives has forgotten them (and whose child the tree still says
+they were), with the way back to the tree. People who married in from another family stand
 beside their partner, and somebody with children by two partners
 has each child under the right couple. `checks/families-tree.sh`
 tries the tree in a real browser at 1280x800 and 390x844, by mouse
@@ -739,9 +745,13 @@ tries the same phone list and tree height from the header and from
 a villager's panel, `checks/families-tree-lines.sh` tries that
 every child is joined to its parents by a line clear of the headings,
 `checks/families-tree-couple-lines.sh` tries that each couple's
-children hang from a line of their own, and
+children hang from a line of their own,
 `checks/families-tree-back.sh` tries the way back from a life story
-to the tree.
+to the tree, `checks/families-tree-escape-phone.sh` tries
+**Escape** from a story to the list, `checks/families-tree-forgotten.sh`
+tries pressing a forgotten "somebody", and
+`checks/families-tree-singular.sh` tries the tree heading of a
+one-person family.
 
 A save from before family names loads and gets them: its people are
 given names as far as the book still knows who was whose parent, and a
