@@ -709,7 +709,10 @@ page's header, opens the list: every family of the village, the living
 first and biggest on top, with how many are alive, how many there ever
 were, and since which day; the families that died out stand below,
 with the day the last one died and who that was. `GET /api/families`
-is the list itself.
+is the list itself. By keyboard, **Tab** moves through every row in
+the list — the living and the died-out alike — and focus stays on
+the row (or on a villager's family-name button) while the list is
+refreshed.
 
 Choosing a family in the list shows its **tree**: the generations
 from its first people down, couples beside each other and children
@@ -751,7 +754,9 @@ to the tree, `checks/families-tree-escape-phone.sh` tries
 **Escape** from a story to the list, `checks/families-tree-forgotten.sh`
 tries pressing a forgotten "somebody", and
 `checks/families-tree-singular.sh` tries the tree heading of a
-one-person family.
+one-person family. `checks/families-keyboard.sh` tries **Tab**
+moving through every family row, living and died-out, and focus
+on a villager's family-name button surviving a refresh.
 
 A save from before family names loads and gets them: its people are
 given names as far as the book still knows who was whose parent, and a

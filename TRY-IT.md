@@ -53,7 +53,9 @@ Part 2 is the tree. The family names and the list are part 1, and
    inside its own box; the page itself does not scroll sideways.
    Opening Families from a villager's family-name button instead
    of the header gives the same list and tree height, on a phone
-   too:
+   too. Without a mouse, **Tab** moves through every family row
+   in the list — the living first, then the died-out — and the
+   focus stays on the row while the list refreshes.
 
        Neryn     43 people · 10 generations
        Generation 1
@@ -117,6 +119,7 @@ Part 2 is the tree. The family names and the list are part 1, and
        sh checks/families-tree-escape-phone.sh
        sh checks/families-tree-forgotten.sh
        sh checks/families-tree-singular.sh
+       sh checks/families-keyboard.sh
 
    Each ends with a `PASS` line, for example:
 
@@ -130,6 +133,7 @@ Part 2 is the tree. The family names and the list are part 1, and
        PASS: families-tree-escape-phone (Escape from a tree story goes back to the list, then closes)
        PASS: families-tree-forgotten (a forgotten somebody answers when pressed)
        PASS: families-tree-singular (1 person · 1 generation, 43 people · 10 generations)
+       PASS: families keyboard at 1280x800 and 390x844
 
 ## Quit
 

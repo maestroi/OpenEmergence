@@ -50,7 +50,10 @@ are that version's section below (the release workflow extracts it verbatim).
   Families box to show. Pressing a forgotten "somebody" in the
   tree says the book of lives has forgotten them, with the way
   back to the tree. The tree heading counts a one-person family
-  as "1 person · 1 generation". No "My family" and no renaming
+  as "1 person · 1 generation". Pressing **Tab** moves through
+  every family row in the list, living and died-out alike, and
+  focus on a family row or on a villager's family-name button is
+  kept while the list refreshes. No "My family" and no renaming
   yet — those come in part 3.
 - **Writing and the archive**: after a workshop stands, the first loss
   of a job or of the well brings the idea of writing things down. The
