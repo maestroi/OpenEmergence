@@ -16,8 +16,22 @@ are that version's section below (the release workflow extracts it verbatim).
   the family name as a button, and a Families button in the header
   opens the list: the living first, biggest on top, then the died-out
   with the day the last one died and who it was. Old saves load and
-  get names as far as the book still knows. No tree, no "My family"
-  and no renaming yet — those come in later parts.
+  get names as far as the book still knows. No "My family" and no
+  renaming yet — those come in a later part.
+- **Family tree** (part 2): choosing a family in the Families list
+  shows its tree — generations from its first people down, couples
+  beside each other, children under their parents, the dead looking
+  different from the living. The tree scrolls inside its own box,
+  choosing somebody in it shows their life story with a way back to
+  the tree, and it works by keyboard and on a watch-only server
+  (`GET /api/family-tree?family=ID`). The tree is kept with the
+  family, so it outlasts the book forgetting somebody who died long
+  ago — the people and whose child they were stay, and a forgotten
+  person shows as "somebody" — and it rides save, load and replay.
+  Over the twelve villages (seeds 1–12, 400 days) every family alive
+  on day 400 has its whole tree, each person once, each child under
+  its parents, also with two partners and with people who married
+  in. No "My family" and no renaming yet — those come in part 3.
 - **Writing and the archive**: after a workshop stands, the first loss
   of a job or of the well brings the idea of writing things down. The
   village builds an archive (20 wood, 6 stone, 30 work, 2×2), fills it

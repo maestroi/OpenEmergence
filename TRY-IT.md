@@ -1,15 +1,16 @@
-# Try it: family names, part 1
+# Try it: the family tree, part 2
 
-This is the guide to check family names yourself — the names, the
-feed lines when a family dies out or becomes the biggest, and the
-Families list. It needs Go 1.22 or newer and a browser; nothing else
-is downloaded. Every step below was run as written, and the lines
-quoted are the ones it printed. The village used is seed 1 played for
-100 days (14,400 ticks) — the same village the browser check
-`checks/families-page.sh` uses.
+This is the guide to check the family tree yourself — choosing a
+family in the Families list, its generations, couples and children,
+and the way from a person in the tree to their life story and back.
+It needs Go 1.22 or newer and a browser; nothing else is downloaded.
+Every step below was run as written, and the lines quoted are the
+ones it printed. The village used is seed 1 played for 400 days
+(57,600 ticks) — the same village the browser check
+`checks/families-tree.sh` uses.
 
-Part 1 is only the names and the list. The family tree, "My family"
-and giving a family a name of your own come in later parts.
+Part 2 is the tree. The family names and the list are part 1, and
+"My family" and giving a family a name of your own come in part 3.
 
 ## Build
 
@@ -22,76 +23,91 @@ and giving a family a name of your own come in later parts.
 
        0.12.0
 
-## Watch the feed tell of families
+## Play a village old enough to have generations
 
-2. Play seed 1 for 100 days with the built-in brain, saving the
+2. Play seed 1 for 400 days with the built-in brain, saving the
    village:
 
-       ./openemergence run --seed 1 --ticks 14400 --llm stub --save /tmp/families-seed1.json
+       ./openemergence run --seed 1 --ticks 57600 --llm stub --save /tmp/families-seed1-400.json
 
-   The feed says when a family dies out and when one becomes the
-   biggest. Among the lines it printed:
+   It ends with:
 
-       The Aldrics have died out: Ada was the last.
-       The Kelds are now the biggest family.
-       The Thorns have died out: Oskar was the last.
-       The Quades have died out: Eero was the last.
+       survivors: 57
+       state: c7c99a9d05ae8261
 
-   In 100 days eleven families have died out and nine are still
-   alive, the biggest with nine living people. Over 400 days the
-   twelve villages (seeds 1–12) end with 5 to 12 families alive.
-
-## Open the list
+## Open the biggest family's tree
 
 3. Continue the saved village in the browser:
 
-       ./openemergence serve --load /tmp/families-seed1.json --port 8080 --llm stub
+       ./openemergence serve --load /tmp/families-seed1-400.json --port 8090 --llm stub
 
-   Open `http://localhost:8080` and pause the village with the
-   **Pause** button. Press the **Families** button in the header.
-   The list says `9 alive · 11 died out`, the living first and
-   biggest on top, then the died-out with the day the last one died
-   and who it was:
+   Open `http://localhost:8090` and pause the village with the
+   **Pause** button. Press the **Families** button in the header,
+   then choose the first family, **Neryn** — the biggest. The tree
+   opens with 10 generations and 43 people, couples beside each
+   other and children under their parents, the dead looking
+   different from the living. If the tree is wider than the window,
+   it scrolls inside its own box; the page itself does not scroll
+   sideways:
 
-       Cadel     9 alive · 13 ever, since day 0
-       Vellin    9 alive · 11 ever, since day 0
-       Fable     8 alive · 13 ever, since day 0
-       …
-       Died out
-       Fennel    0 alive · 4 ever, since day 0 — last was Otto, day 79
-       Talon     0 alive · 1 ever, since day 0 — last was Rosa, day 15
+       Neryn     43 people · 10 generations
+       Generation 1
+         Dina (died)   Kaya (died)   Kmupi (died)
+       Generation 2
+         Qmonia (child of Dina and Kaya)
+         Nezo (child of Dina and Kaya)
+         Slito (child of Iruu and Rtalo)
 
-   The same list as JSON is at `http://localhost:8080/api/families`
-   — the first entry of the answer was:
+   The same tree as JSON is at
+   `http://localhost:8090/api/family-tree?family=13` — its first
+   entry was:
 
        {
-           "id": 1,
-           "name": "Cadel",
-           "alive": 9,
-           "ever": 13,
+           "id": 13,
+           "name": "Neryn",
+           "alive": 13,
+           "ever": 43,
            "since_day": 0,
            "died_out": false
        }
 
-## Follow one family from a villager
-
-4. Close the list with the × or the Escape key. Open the Villagers
-   tab and choose the first villager. The panel shows the full name,
-   with the family name as a button:
-
-       Mpoke Vellin
-
-   Press **Vellin**: the list opens again, and the Vellin row is
-   marked `this family`. Press Escape to close it.
-
+   and the generations hold 3, 3, 3, 4, 3, 5, 4, 6, 7, 5 people.
    Pictures of both sizes are in the evidence directory
-   (`.git/openloop-evidence/`): `families.desktop.list.png`,
-   `families.desktop.panel.png`, `families.desktop.from-panel.png`,
-   and the same three at phone size.
+   (`.git/openloop-evidence/`): `families-tree.desktop.tree.png`
+   and `families-tree.phone.tree.png`.
+
+## From a person in the tree to their life story and back
+
+4. Press a person in the tree — say **Dina**, the first one. Their
+   life story opens, with a button at the top:
+
+       ← Back to the family tree
+
+   Press it and the tree is there again. You can do the same with
+   the keyboard: Tab to a person in the tree and press **Enter**.
+   Press **Escape** to go back to the list of families, and
+   **Escape** again to close it.
+
+   Picture of the life story: `families-tree.desktop.life.png`
+   (and `families-tree.phone.life.png`).
+
+## The checks behind it
+
+5. The tree over the twelve villages, and its survival of a save:
+
+       sh checks/families-tree-outcome3.sh
+       sh checks/families-tree-save.sh
+       sh checks/families-tree.sh
+
+   Each ends with a `PASS` line, for example:
+
+       PASS: family tree right over the twelve villages (outcome 3)
+       PASS: family tree survives forgetting and save, load and replay (outcome 9)
+       PASS: family tree at 1280x800 and 390x844, and on a watch-only server
 
 ## Quit
 
-5. Close the browser tab, then stop the server in its terminal with
+6. Close the browser tab, then stop the server in its terminal with
    **Ctrl+C**. The server stops at once; the saved village in
-   `/tmp/families-seed1.json` stays on disk and `--load` continues
-   it whenever you like.
+   `/tmp/families-seed1-400.json` stays on disk and `--load`
+   continues it whenever you like.

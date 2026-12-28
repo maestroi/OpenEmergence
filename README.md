@@ -711,12 +711,28 @@ were, and since which day; the families that died out stand below,
 with the day the last one died and who that was. `GET /api/families`
 is the list itself.
 
+Choosing a family in the list shows its **tree**: the generations
+from its first people down, couples beside each other and children
+under their parents, the dead looking different from the living. The
+tree scrolls inside its own box when it is wider than the window,
+and choosing somebody in it shows their life story, with a way back
+to the tree. `GET /api/family-tree?family=ID` is the tree itself.
+The tree is kept with the family, not only in the book of lives, so
+it outlasts the book forgetting somebody who died long ago: the
+people and whose child they were stay, and a forgotten person shows
+as "somebody". People who married in from another family stand
+beside their partner, and somebody with children by two partners
+has each child under the right couple. `checks/families-tree.sh`
+tries the tree in a real browser at 1280x800 and 390x844, by mouse
+and by keyboard, and on a watch-only server.
+
 A save from before family names loads and gets them: its people are
 given names as far as the book still knows who was whose parent, and a
-couple and its children at home share one. Names ride the save and a
-replay, so a family is the same after a load as before it. In 400 days
-of twelve villages (seeds 1–12, stub brain, default rules) 5 to 12
-families are alive on day 400, the biggest with 6 to 16 living people.
+couple and its children at home share one. Names and trees ride the
+save and a replay, so a family is the same after a load as before it.
+In 400 days of twelve villages (seeds 1–12, stub brain, default rules)
+5 to 12 families are alive on day 400, the biggest with 6 to 16 living
+people, and every family alive on day 400 has its whole tree.
 
 ## Fire and the well
 
