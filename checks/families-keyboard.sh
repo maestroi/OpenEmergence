@@ -71,6 +71,17 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     got.push(await run(`document.activeElement.id || document.activeElement.tagName`));
   }
   need(JSON.stringify(got) === JSON.stringify(want), 'Tab did not move through every family row in order: got ' + JSON.stringify(got) + ', want ' + JSON.stringify(want));
+  // The same poll-rebuild cause in the villager panel: the family-name
+  // button is rebuilt with the panel on every state poll, so focus on
+  // it must survive a poll, or a keyboard user tabbing there loses it.
+  await click(`document.getElementById('familiesClose')`, 'close families');
+  await click(`document.getElementById('listTab')`, 'villagers tab');
+  await until(`document.querySelector('#villager-list .villager-row')`, 'villager rows');
+  await click(`document.querySelector('#villager-list .villager-row')`, 'first villager row');
+  await until(`!!document.querySelector('#sel .family-name')`, 'the family-name button in the panel');
+  need(await run(`(()=>{const e=document.querySelector('#sel .family-name'); e.focus(); return document.activeElement === e})()`), 'the family-name button cannot be focused');
+  await sleep(1300);
+  need(await run(`document.activeElement.className === 'family-name'`), 'focus on the family-name button did not survive a state poll: ' + await run(`document.activeElement.tagName + ' ' + (document.activeElement.className || '')`));
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
   console.log('PASS ' + name + ': Tab moved through all 20 family rows at ' + width + 'x' + height);
   ch.kill();
