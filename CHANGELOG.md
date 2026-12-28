@@ -4,7 +4,7 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## Unreleased
+## 0.14.0
 
 - **Family names** (part 1): everybody has a family name, kept in the
   book of lives and out of the state hash. Couples take the name fewer
@@ -18,8 +18,7 @@ are that version's section below (the release workflow extracts it verbatim).
   the family name as a button, and a Families button in the header
   opens the list: the living first, biggest on top, then the died-out
   with the day the last one died and who it was. Old saves load and
-  get names as far as the book still knows. No "My family" and no
-  renaming yet — those come in a later part.
+  get names as far as the book still knows.
 - **Family tree** (part 2): choosing a family in the Families list
   shows its tree — generations from its first people down, couples
   beside each other, children under their parents, the dead looking
@@ -57,8 +56,7 @@ are that version's section below (the release workflow extracts it verbatim).
   as "1 person · 1 generation". Pressing **Tab** moves through
   every family row in the list, living and died-out alike, and
   focus on a family row or on a villager's family-name button is
-  kept while the list refreshes. No "My family" and no renaming
-  yet — those come in part 3.
+  kept while the list refreshes.
 - **My family and renaming a family** (part 3): next to "My
   person" a "My family" chooser remembers a family in this browser
   across reloads, rings its people in gold on the map, and shares

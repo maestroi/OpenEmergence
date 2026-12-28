@@ -9,8 +9,8 @@ import (
 )
 
 // TestM8ManifestIs0100 pins the goal-8 M8 bump: the VERSION manifest says
-// 0.13.0, every pin the bump re-records in the same increment carries
-// 0.13.0 (so a stale pin cannot pass while the manifest moves on), and the
+// 0.14.0, every pin the bump re-records in the same increment carries
+// 0.14.0 (so a stale pin cannot pass while the manifest moves on), and the
 // built binary's `--version` prints it.
 func TestM8ManifestIs0100(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -18,8 +18,8 @@ func TestM8ManifestIs0100(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read VERSION: %v", err)
 	}
-	if got := strings.TrimSpace(string(manifest)); got != "0.13.0" {
-		t.Errorf("VERSION manifest says %q, want 0.13.0", got)
+	if got := strings.TrimSpace(string(manifest)); got != "0.14.0" {
+		t.Errorf("VERSION manifest says %q, want 0.14.0", got)
 	}
 
 	pins := []string{
@@ -40,8 +40,8 @@ func TestM8ManifestIs0100(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read pin %s: %v", p, err)
 		}
-		if !strings.Contains(string(b), "0.13.0") {
-			t.Errorf("pin %s was not re-recorded to 0.13.0", p)
+		if !strings.Contains(string(b), "0.14.0") {
+			t.Errorf("pin %s was not re-recorded to 0.14.0", p)
 		}
 	}
 
@@ -54,7 +54,7 @@ func TestM8ManifestIs0100(t *testing.T) {
 	if err != nil {
 		t.Fatalf("--version failed: %v (output %q)", err, got)
 	}
-	if want := "0.13.0\n"; string(got) != want {
+	if want := "0.14.0\n"; string(got) != want {
 		t.Errorf("--version output %q, want %q", got, want)
 	}
 }
