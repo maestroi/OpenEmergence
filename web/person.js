@@ -3,6 +3,7 @@
 // (GET /api/life); app.js calls lifePanel whenever it draws the selected villager.
 (() => {
   const KEY = 'oe-my-person';
+  const FKEY = 'oe-my-family';
   const REFRESH = 10; // seconds between two looks at the story on the screen and at my person
 
   // {village, id, name, since, seen}: id and since are the person, never the name
@@ -21,6 +22,28 @@
   }
   load();
 
+  // My family: {village, id, name, seen} — the family number, never the
+  // name alone, and seen is the last tick somebody looked at the page.
+  // Kept in this browser only, like my person.
+  let myFamily = null, familyMemoryOnly = false;
+  function loadFamily() {
+    if (familyMemoryOnly) return;
+    try { myFamily = JSON.parse(localStorage.getItem(FKEY)); } catch { myFamily = null; }
+    if (typeof myFamily?.village !== 'string' || ![myFamily.id, myFamily.seen].every(Number.isInteger)) myFamily = null;
+  }
+  function storeFamily() {
+    try {
+      if (myFamily) localStorage.setItem(FKEY, JSON.stringify(myFamily));
+      else localStorage.removeItem(FKEY);
+    } catch { familyMemoryOnly = true; }
+  }
+  loadFamily();
+  // app.js marks the family's people on the map from this.
+  function publishFamilyMark() {
+    window.myFamilyMark = myFamily ? { id: myFamily.id, village: myFamily.village, name: myFamily.name } : null;
+  }
+  publishFamilyMark();
+
   const make = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props);
     node.append(...children); // strings become text, never HTML
@@ -35,14 +58,18 @@
   // The elements: a row of buttons and the story in the panel, two things over the map.
   const person = byId('person');
   const mineBtn = button('My person', () => shown?.person && choose(shown), { id: 'mine', hidden: true });
-  const row = make('div', { id: 'person-row' }, byId('follow'), mineBtn);
+  const familyBtn = button('☆ My family', openFamilyPicker, { id: 'myFamily', title: 'Choose a family to keep an eye on: the page remembers it, marks its people on the map and tells you what happened when you come back' });
+  const row = make('div', { id: 'person-row' }, byId('follow'), mineBtn, familyBtn);
   const box = make('div', { id: 'life' });
   person.prepend(row);
   person.append(box);
   const chip = button('', () => mine && open(mine), { id: 'myChip', hidden: true });
+  const familyChip = button('', () => myFamily && window.showFamilyTree?.(myFamily.id), { id: 'myFamilyChip', hidden: true });
   const card = make('section', { id: 'away', hidden: true });
   card.setAttribute('aria-label', 'While you were away');
-  byId('mapwrap').append(chip, card);
+  const picker = make('section', { id: 'familyPicker', hidden: true });
+  picker.setAttribute('aria-label', 'Choose my family');
+  byId('mapwrap').append(chip, familyChip, card, picker);
 
   let shown = null;    // the story in the panel
   let past = null;     // {village, id, name} of the dead person whose story is open
@@ -53,6 +80,7 @@
   let asked = '', askedAt = 0, asks = 0, drawn = '';
   let lastTick = 0, checkedAt = 0, away = true; // away: somebody has just come (back)
   let myState = null;  // the last answer about my person
+  let familyState = null; // the last answer about my family
 
   // A number means somebody else in another village, and after the server went back
   // to an older save maybe in the same one.
@@ -76,8 +104,46 @@
     mineBtn.textContent = on ? '★ My person' : '☆ My person';
     mineBtn.title = on ? 'Stop following this life' : 'Keep an eye on this person: the page tells you what happened when you come back';
     mineBtn.setAttribute('aria-pressed', String(on));
-    chip.hidden = !mine || !card.hidden;
+    chip.hidden = !mine || !card.hidden || !picker.hidden;
     if (mine) chip.textContent = '★ ' + mine.name + (myState?.person && !myState.person.alive ? ' (died)' : '');
+    familyBtn.textContent = myFamily ? '★ My family' + (familyState?.family && familyState.family.name !== myFamily.name ? ' — ' + familyState.family.name : ' — ' + myFamily.name) : '☆ My family';
+    familyBtn.setAttribute('aria-pressed', String(!!myFamily));
+    familyChip.hidden = !myFamily || !card.hidden || !picker.hidden;
+    if (myFamily) familyChip.textContent = '★ ' + (familyState?.family?.name || myFamily.name) + (familyState?.died_out ? ' (died out)' : '');
+  }
+
+  // The chooser: every family of the village, living first as the
+  // list has them. Choosing one remembers it in this browser and
+  // marks its people on the map; choosing a family that has died
+  // out shows its tree, the story that is left of it.
+  function openFamilyPicker() {
+    if (!picker.hidden) { picker.hidden = true; drawButtons(); return; }
+    closeCard();
+    picker.replaceChildren(make('header', {}, make('h2', {}, 'Choose my family'), button('×', () => { picker.hidden = true; drawButtons(); }, { className: 'shut', ariaLabel: 'Close' })));
+    picker.hidden = false;
+    fetch('/api/families').then(r => {
+      if (!r.ok) throw new Error('families ' + r.status);
+      return r.json();
+    }).then(data => {
+      if (picker.hidden) return;
+      const list = make('ul', { className: 'family-pick' });
+      for (const f of data.families) {
+        const b = button(f.name + ' — ' + f.alive + ' alive · ' + f.ever + ' ever' + (f.died_out ? ' · died out, last was ' + f.last_name + ', day ' + f.last_day : ''), () => chooseFamily(f, data));
+        if (myFamily?.id === f.id) b.setAttribute('aria-pressed', 'true');
+        list.append(make('li', {}, b));
+      }
+      picker.append(list, make('div', { className: 'do' }, button('Choose no family', () => { myFamily = familyState = null; storeFamily(); publishFamilyMark(); picker.hidden = true; drawButtons(); })));
+    }).catch(() => { if (!picker.hidden) picker.append(make('p', {}, 'The families are not here yet.')); });
+    drawButtons();
+  }
+  function chooseFamily(f, data) {
+    myFamily = { village: data.village, id: f.id, name: f.name, seen: data.tick };
+    familyState = null;
+    storeFamily();
+    publishFamilyMark();
+    picker.hidden = true;
+    drawButtons();
+    if (f.died_out) window.showFamilyTree?.(f.id);
   }
 
   // open shows a person: on the map when they, or their grave, are there, else the story.
@@ -212,25 +278,64 @@
     if (!document.hidden && (!checkedAt || card.hidden && performance.now() - checkedAt > REFRESH * 1000)) check();
   };
 
+  const familyNews = query => fetch('/api/family-news?' + new URLSearchParams(query)).then(r => {
+    if (!r.ok) throw new Error('family news ' + r.status);
+    return r.json();
+  });
+
   function check() {
     checkedAt = performance.now();
-    if (!mine) return;
-    const was = mine;
-    life({ person: mine.id, since: mine.seen }).then(s => {
-      if (mine !== was) return;
+    if (!mine && !myFamily) return;
+    const was = mine, wasFamily = myFamily;
+    const personFetch = was ? life({ person: was.id, since: was.seen }).catch(() => null) : Promise.resolve(null);
+    const familyFetch = wasFamily ? familyNews({ family: wasFamily.id, since: wasFamily.seen }).catch(() => null) : Promise.resolve(null);
+    Promise.all([personFetch, familyFetch]).then(([s, f]) => {
+      if (was && mine !== was) return;
+      if (wasFamily && myFamily !== wasFamily) return;
       const before = myState;
-      myState = s;
-      if (s.village !== mine.village) return startedAgain();
-      // A forgotten "somebody" is not the person any more, even
-      // though the tree stub carries their number and day.
-      if (!isMine(s) || s.person.forgotten) return notThere(s);
-      if (mine.seen > s.tick) { mine.seen = s.tick; store(); } // the server went back to its last autosave
-      const died = !s.person.alive && s.person.end_tick > mine.seen;
-      if (card.hidden && (away || died && before?.person?.alive) && s.away?.length) welcome(s, died, away);
-      else if (card.hidden) { mine.seen = s.tick; store(); }
+      if (s) {
+        myState = s;
+        if (s.village !== was.village) return startedAgain();
+        // A forgotten "somebody" is not the person any more, even
+        // though the tree stub carries their number and day.
+        if (!isMine(s) || s.person.forgotten) return notThere(s);
+        if (was.seen > s.tick) { was.seen = s.tick; store(); } // the server went back to its last autosave
+      }
+      if (f && wasFamily) {
+        familyState = f;
+        if (f.village !== wasFamily.village) return familyStartedAgain();
+        if (wasFamily.name !== f.family.name) { wasFamily.name = f.family.name; storeFamily(); publishFamilyMark(); } // a rename
+        if (wasFamily.seen > f.tick) { wasFamily.seen = f.tick; storeFamily(); } // the server went back to its last autosave
+      }
+      const died = !!(s && !s.person.alive && s.person.end_tick > (was?.seen ?? 0));
+      const familyDied = !!(f && wasFamily && f.died_out && f.last_tick > wasFamily.seen);
+      const lines = mergeAway(s?.away || [], f?.away || []);
+      if (card.hidden && lines.length && (away || died && before?.person?.alive || familyDied)) {
+        welcome(s, f, died, familyDied, away);
+      } else if (card.hidden) {
+        if (s) { was.seen = s.tick; store(); }
+        if (f && wasFamily) { wasFamily.seen = f.tick; storeFamily(); }
+      }
       away = false;
       drawButtons();
     }).catch(() => { checkedAt = performance.now() - (REFRESH - 2) * 1000; }); // no answer: soon again
+  }
+
+  // Six lines at most together: the person's and the family's news
+  // share one card. The heaviest first (a death, a couple, a birth),
+  // then in the order they happened.
+  function mergeAway(personLines, familyLines) {
+    const seen = new Set(), out = [];
+    for (const l of [...personLines, ...familyLines]) {
+      const key = l.tick + '|' + l.text;
+      if (!seen.has(key)) { seen.add(key); out.push(l); }
+    }
+    const score = l => /have died out/.test(l.text) ? 110 : /died/.test(l.text) ? 100
+      : /became a couple|found a partner/.test(l.text) ? 80
+      : /had a child|was born/.test(l.text) ? 70
+      : /grew up/.test(l.text) ? 55 : 30;
+    out.sort((a, b) => score(b) - score(a) || b.tick - a.tick);
+    return out.slice(0, 6).sort((a, b) => a.tick - b.tick);
   }
 
   // The card. Nothing counts as seen while it is open; closing it does that.
@@ -248,25 +353,35 @@
   }
   const act = (text, then) => button(text, () => { closeCard(); then(); });
 
-  function welcome(s, died, away) {
-    const p = s.person, who = { village: s.village, id: p.id, name: p.name };
+  function welcome(s, f, died, familyDied, away) {
+    const p = s?.person, who = p ? { village: s.village, id: p.id, name: p.name } : null;
+    const fam = f?.family;
+    const lines = mergeAway(s?.away || [], f?.away || []);
     const list = make('ul');
     let about = '';
-    for (const l of s.away) {
+    for (const l of lines) {
       const item = make('li', {}, ...(l.when ? [make('time', {}, l.when)] : []), l.text);
       if (about && l.about !== about) item.className = 'first';
       about = l.about;
       list.append(item);
     }
-    const next = p.alive ? [] : s.family.filter(k => k.alive).slice(0, 3);
-    openCard(away ? 'While you were away' : 'News of ' + p.name, // or it happened before their eyes
-      ...(died ? [make('p', {}, p.name + ' is no longer alive. The whole life story is still here to read.')] : []),
+    const next = p && !p.alive ? s.family.filter(k => k.alive).slice(0, 3) : [];
+    const title = away ? 'While you were away' : familyDied && !p ? 'The ' + fam.name + ' have died out' : p ? 'News of ' + p.name : 'News of the ' + fam.name + ' family';
+    const actions = [];
+    if (p) actions.push(act(p.alive ? 'Go to ' + p.name : 'Read the life story', () => open(who)));
+    actions.push(...next.map(k => act('Follow ' + k.name + ' (' + k.as + ')', () => adopt({ village: s.village, id: k.id, name: k.name }))));
+    if (fam) actions.push(act('Show the ' + fam.name + ' family', () => window.showFamilyTree?.(fam.id)));
+    if (!p && !next.length) actions.push(act('Pick a family', openFamilyPicker));
+    if (p && !p.alive && !next.length && !fam) actions.push(act('Pick somebody new', pickNew));
+    openCard(title, // or it happened before their eyes
+      ...(died && p ? [make('p', {}, p.name + ' is no longer alive. The whole life story is still here to read.')] : []),
+      ...(familyDied && fam ? [make('p', {}, 'The ' + fam.name + ' have died out: ' + fam.last_name + ' was the last, on day ' + fam.last_day + '. The family tree is still here to read — the story that is left of them.')] : []),
       list,
-      make('div', { className: 'do' },
-        act(p.alive ? 'Go to ' + p.name : 'Read the life story', () => open(who)),
-        ...next.map(k => act('Follow ' + k.name + ' (' + k.as + ')', () => adopt({ village: s.village, id: k.id, name: k.name }))),
-        ...(p.alive || next.length ? [] : [act('Pick somebody new', pickNew)])));
-    onClose = () => { if (mine?.id === p.id) { mine.seen = s.tick; store(); } };
+      make('div', { className: 'do' }, ...actions));
+    onClose = () => {
+      if (s && mine?.id === p.id) { mine.seen = s.tick; store(); }
+      if (f && myFamily?.id === fam.id) { myFamily.seen = f.tick; storeFamily(); }
+    };
   }
 
   // adopt makes a relative my person.
@@ -284,7 +399,16 @@
       make('p', {}, 'This village was started again, so ' + name + ' is not here any more. It was good that somebody looked after them.'),
       make('p', {}, 'New people live here now. Would you like to pick one of them?'),
       make('div', { className: 'do' }, act('Pick somebody new', pickNew)));
-    onClose = () => { mine = myState = null; store(); };
+    onClose = () => { mine = myState = null; store(); myFamily = familyState = null; storeFamily(); publishFamilyMark(); };
+  }
+
+  function familyStartedAgain() {
+    const name = myFamily?.name || 'that family';
+    openCard('A new beginning',
+      make('p', {}, 'This village was started again, so the ' + name + ' family is not here any more.'),
+      make('p', {}, 'New people live here now. Would you like to choose another family?'),
+      make('div', { className: 'do' }, act('Choose a family', openFamilyPicker)));
+    onClose = () => { myFamily = familyState = null; storeFamily(); publishFamilyMark(); };
   }
 
   function notThere(s) {
@@ -298,21 +422,30 @@
 
   // Leaving and coming back, also with a tab that stayed open.
   function leave() {
-    if (mine && card.hidden && !away && lastTick) { mine.seen = lastTick; store(); }
+    if (card.hidden && !away && lastTick) {
+      if (mine) { mine.seen = lastTick; store(); }
+      if (myFamily) { myFamily.seen = lastTick; storeFamily(); }
+    }
   }
   window.addEventListener('pagehide', leave);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return leave();
-    card.hidden = true; // one that nobody closed comes back with what is new by now
+    card.hidden = true; picker.hidden = true; // one that nobody closed comes back with what is new by now
     away = true;
     checkedAt = 0;
   });
   // Another tab of this browser chose somebody else.
   window.addEventListener('storage', e => {
-    if (e.key !== KEY) return;
-    const old = mine?.id;
-    load();
-    if (mine?.id !== old) { myState = null; onClose = null; card.hidden = true; }
+    if (e.key === KEY) {
+      const old = mine?.id;
+      load();
+      if (mine?.id !== old) { myState = null; onClose = null; card.hidden = true; }
+    } else if (e.key === FKEY) {
+      const old = myFamily?.id;
+      loadFamily();
+      publishFamilyMark();
+      if (myFamily?.id !== old) { familyState = null; onClose = null; card.hidden = true; }
+    } else return;
     drawButtons();
   });
   drawButtons();

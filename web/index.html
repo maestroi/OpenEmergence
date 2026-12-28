@@ -192,6 +192,11 @@ body:not(.admin-open) #admin { display:none }
 #admin-saves-list { margin:0 0 8px; padding:0; list-style:none; font-size:12px }
 #admin-saves-list li { display:flex; gap:6px; align-items:center }
 #admin-saves-list button { height:28px; padding:0 8px; font-size:12px }
+#admin-family-rename { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 8px; font-size:12px }
+#admin-family-rename label { display:flex; gap:4px; align-items:center }
+#admin-family-rename select { height:28px; max-width:160px }
+#admin-family-rename input { width:140px; height:28px }
+#admin-family-rename button { height:32px; padding:0 8px; font-size:12px }
 /* goal-5 M2a: the Rules section's registry rows — name, unit, default, range, editable value. */
 #admin-rules-list { display:grid; gap:6px; margin:0 0 8px }
 .rule-row { display:grid; grid-template-columns:1fr auto; gap:2px 6px; font-size:12px; align-items:center }
@@ -395,6 +400,16 @@ body:not(.admin-open) #admin { display:none }
         <button id="admin-world-new">New world</button>
       </div>
       <p id="admin-world-note" role="status" aria-live="polite"></p>
+    </section>
+    <section id="admin-families" aria-label="Families">
+      <h3>Families</h3>
+      <p>Give a family a name of your own: choose the family, type the name, done. Everybody in it, living or dead, has that name from then on, and so do the children born later. The name is 2 to 20 letters — accents allowed, a space, hyphen or apostrophe only between letters — and no other family may have it.</p>
+      <div id="admin-family-rename">
+        <label>Family <select id="admin-family-rename-family" aria-label="Family to rename"></select></label>
+        <label>New name <input id="admin-family-rename-name" type="text" placeholder="new name" aria-label="New family name"></label>
+        <button id="admin-family-rename-do">Rename family</button>
+      </div>
+      <p id="admin-family-rename-note" role="status" aria-live="polite"></p>
     </section>
     <section id="admin-brain" aria-label="Brain">
       <h3>Brain</h3>
@@ -612,6 +627,44 @@ body:not(.admin-open) #admin { display:none }
   $('admin-brain-villager-model').addEventListener('click', function () {
     brainPost({ mode: 'model', id: selectedVillagerId() }, 'villager ' + selectedVillagerId() + ' on model');
   });
+  // Families part 3: rename a family. The select lists every family
+  // from /api/families (watching only); the rename POSTs
+  // /api/admin/families, under the same login gate as the other
+  // admin actions — a 401 shows the needs-login state, and a refused
+  // name answers with its reason, which the note shows as text.
+  function familyRenameNote(msg) { $('admin-family-rename-note').textContent = msg; }
+  function refreshFamilyRename() {
+    fetch('/api/families').then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+      if (!data) return;
+      var sel = $('admin-family-rename-family'), keep = sel.value;
+      sel.innerHTML = '';
+      (data.families || []).forEach(function (f) {
+        var o = document.createElement('option');
+        o.value = String(f.id);
+        o.textContent = f.name + ' (' + f.alive + ' alive · ' + f.ever + ' ever)';
+        sel.appendChild(o);
+      });
+      if (keep) sel.value = keep;
+    }).catch(function () { /* server not up yet */ });
+  }
+  $('admin-family-rename-do').addEventListener('click', function () {
+    var id = Number($('admin-family-rename-family').value) || 0;
+    var name = $('admin-family-rename-name').value.trim();
+    if (!id) { familyRenameNote('choose a family first'); return; }
+    if (!name) { familyRenameNote('type a name first'); return; }
+    fetch('/api/admin/families', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, name: name }) })
+      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, status: r.status, t: t }; }); })
+      .then(function (res) {
+        if (res.status === 401) { showAdminNeedsLogin(); familyRenameNote('needs login — enter the admin password'); return; }
+        if (!res.ok) { familyRenameNote('refused: ' + res.t.trim()); return; }
+        familyRenameNote('renamed — done');
+        $('admin-family-rename-name').value = '';
+        refreshFamilyRename();
+      })
+      .catch(function () { familyRenameNote('rename failed'); });
+  });
+  refreshFamilyRename();
+  document.addEventListener('oe-admin-login', refreshFamilyRename);
   refreshSaves();
   pollAdmin();
   // TICKETS T3 item 6 follow-up (2026-12-24, outranks the merge item's

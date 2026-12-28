@@ -1253,6 +1253,12 @@ function villagerSprite(v) {
   marker.ellipse(0,-1,10,4).stroke({color:0x302339,width:3});
   marker.ellipse(0,-1,10,4).stroke({color:0xffe468,width:1.5});
   overlay.addChild(marker);
+  // My family (person.js): a wider gold ring under the selected ellipse,
+  // so the family's people stand out on the map, selected or not.
+  const ring = new PIXI.Graphics();
+  ring.ellipse(0,-1,14,5.5).stroke({color:0xffd278,width:2.5});
+  ring.visible = false;
+  overlay.addChild(ring);
   c.eventMode = 'static';
   c.cursor = 'pointer';
   c.hitArea = new PIXI.Rectangle(-TILE/2,-p.anchor[1],TILE,p.anchor[1]);
@@ -1263,7 +1269,7 @@ function villagerSprite(v) {
   });
   c.addEventListener('pointerover', () => { c.hovered = true; });
   c.addEventListener('pointerout', () => { c.hovered = false; });
-  return {c,body,name,base,badge,pill,marker,icon,labelWidth,direction:p.down,child,childTex,grave,is:who(v)};
+  return {c,body,name,base,badge,pill,marker,ring,icon,labelWidth,direction:p.down,child,childTex,grave,is:who(v)};
 }
 
 // Villagers glide between tiles: each poll sets a new target and the frame
@@ -1282,6 +1288,7 @@ function syncSprites(s) {
     if (!s.villagers.some(v => v.id === id && who(v) === view.is)) {
       view.badge.destroy({children:true});
       view.marker.destroy();
+      view.ring?.destroy();
       view.c.destroy({children:true});
       views.delete(id);
       anim.delete(id);
@@ -1347,13 +1354,19 @@ function badges(s, now) {
     if (zzz.text !== text) zzz.text = text;
     zzz.scale.set(1/mapScale, 1/mapScale);
   }
+  const familyMark = window.myFamilyMark?.id;
+  const marked = [];
   for (const v of s.villagers) {
     const view = views.get(v.id);
     if (!view) continue;
-    const {badge,marker,c} = view;
+    const {badge,marker,ring,c} = view;
     marker.visible = selected===v.id && c.visible;
     marker.x = c.x;
     marker.y = c.y;
+    if (ring) {
+      ring.visible = !!familyMark && v.family_id === familyMark && c.visible;
+      if (ring.visible) { ring.x = c.x; ring.y = c.y; marked.push(v.id); }
+    }
     badge.visible = false;
     if (!c.visible) continue;
     const x = app.stage.x + c.x*mapScale, y = app.stage.y + c.y*mapScale;
@@ -1362,6 +1375,7 @@ function badges(s, now) {
     visible.push({v,view,x,y,priority});
     occupied.push({x,y:y-12*mapScale,w:12*mapScale,h:20*mapScale});
   }
+  window.__myFamilyMarked = marked; // the family's people, for a check to see
   visible.sort((a,b) => b.priority-a.priority);
   for (const {v,view,x,y,priority} of visible) {
     const {badge,pill,name,icon,group} = view;

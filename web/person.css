@@ -10,8 +10,8 @@
 #person.past #sel:empty::before { display:none }
 #person-row { order:-1; display:flex; gap:8px; margin:0 0 12px }
 #person-row #follow { margin:0 }
-#mine { height:30px; font-size:13px }
-#mine[aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
+#mine, #myFamily { height:30px; font-size:13px }
+#mine[aria-pressed=true], #myFamily[aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
 #life h3, #life h4 { margin:17px 0 4px; padding-top:14px; border-top:1px solid var(--edge); color:var(--gold); font-size:14px; font-weight:650 }
 #person.past #life h3 { margin-top:0; padding-top:0; border:none; font-size:20px }
 #life h3 .family-name { display:inline; height:auto; min-height:0; padding:0; border:none; border-radius:3px;
@@ -27,6 +27,20 @@
 .kin small { color:var(--muted); font-weight:400 }
 /* Over the map: who is mine, and the card. */
 #myChip { position:absolute; z-index:1; left:10px; top:10px; height:32px; max-width:calc(100% - 20px); font-size:13px; background:var(--pine); border-color:var(--gold); color:var(--gold); box-shadow:0 2px 8px #0008 }
+#myFamilyChip { position:absolute; z-index:1; left:10px; top:50px; height:32px; max-width:calc(100% - 20px); font-size:13px; background:var(--pine); border-color:var(--gold); color:var(--gold); box-shadow:0 2px 8px #0008 }
+/* The family chooser, like the away card over the map. */
+#familyPicker { position:absolute; z-index:2; left:10px; top:10px; width:min(400px,calc(100% - 20px)); max-height:calc(100% - 20px); overflow:auto; padding:14px 16px;
+  background:var(--pine); border:1px solid var(--gold); border-radius:10px; box-shadow:0 5px 16px #000a; scrollbar-color:var(--edge) transparent; overflow-wrap:anywhere }
+#familyPicker header { all:unset; display:flex; align-items:center; justify-content:space-between; gap:8px }
+#familyPicker h2 { margin:0; font-size:16px; color:var(--gold) }
+#familyPicker .shut { flex:none; width:36px; padding:0; font-size:20px; font-weight:400; background:none; border:none }
+#familyPicker p { margin:6px 0 0; font-size:14px }
+#familyPicker .family-pick { margin:6px 0 0; padding:0; list-style:none; font-size:14px }
+#familyPicker .family-pick li { padding:4px 0 }
+#familyPicker .family-pick button { width:100%; height:auto; min-height:36px; justify-content:flex-start; text-align:left; padding:6px 10px; font-size:13px }
+#familyPicker .family-pick button[aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
+#familyPicker .do { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
+#familyPicker .do button { height:34px; font-size:13px }
 #away { position:absolute; z-index:2; left:10px; top:10px; width:min(400px,calc(100% - 20px)); max-height:calc(100% - 20px); overflow:auto; padding:14px 16px;
   background:var(--pine); border:1px solid var(--gold); border-radius:10px; box-shadow:0 5px 16px #000a; scrollbar-color:var(--edge) transparent; overflow-wrap:anywhere }
 #away header { all:unset; display:flex; align-items:center; justify-content:space-between; gap:8px }
@@ -41,6 +55,6 @@
 @media (max-width:699px) {
   #life h3 .family-name { display:inline-block; min-height:44px; padding:0 8px; vertical-align:middle }
   #panel:not([hidden]):has(#person.past) #personTab { display:flex }
-  #mine, #person-row #follow, #myChip, .kin button, #away .shut, #away .do button { min-height:44px }
-  #away .shut { width:44px }
+  #mine, #myFamily, #person-row #follow, #myChip, #myFamilyChip, .kin button, #away .shut, #away .do button, #familyPicker .shut, #familyPicker .family-pick button, #familyPicker .do button { min-height:44px }
+  #away .shut, #familyPicker .shut { width:44px }
 }
