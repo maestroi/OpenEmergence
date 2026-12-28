@@ -1472,7 +1472,7 @@ function layoutNames() {
     while (moved) {
       moved = false;
       for (const p of placed) {
-        if (left < p.x + p.w && p.x < left + w && top < p.y + p.h && p.y < top + h) {
+        if (left < p.x + p.w && p.x < left + w && top < p.y + p.h && p.y < top + h - .001) { // rounding is no overlap: it moved the name for ever
           top = p.y - h; // sit directly above the offender, then re-test
           moved = true;
         }
