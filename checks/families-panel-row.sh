@@ -68,12 +68,12 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await click(`document.getElementById('listTab')`, 'villagers tab');
   await until(`document.querySelector('#villager-list .villager-row')`, 'villager rows');
   await click(`document.querySelector('#villager-list .villager-row')`, 'first villager row');
-  await until(`!!document.querySelector('#sel .family-name') && document.getElementById('mine') && document.getElementById('myFamily')`, 'the panel row');
+  await until(`!!document.querySelector('#sel .family-name') && !!document.getElementById('mine') && !!document.getElementById('myFamily')`, 'the panel row');
   const before = await measure('before choosing a family');
   // The chosen label is longer ("★ My family — Name"): it must fit too.
   await click(`document.getElementById('myFamily')`, 'My family');
-  await until(`!document.getElementById('familyPicker').hidden && document.querySelectorAll('#familyPicker .family-pick button').length > 0`, 'the family chooser');
-  await click(`document.querySelectorAll('#familyPicker .family-pick button')[0]`, 'the first family');
+  await until(`!document.getElementById('familyPicker').hidden && document.querySelectorAll('#familyPicker .family-pick wa-button').length > 0`, 'the family chooser');
+  await click(`document.querySelectorAll('#familyPicker .family-pick wa-button')[0]`, 'the first family');
   await until(`!document.getElementById('myFamilyChip').hidden`, 'the family chip');
   const after = await measure('after choosing a family');
   need(!errors.length, 'page errors: ' + errors.join(' | '));

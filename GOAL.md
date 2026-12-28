@@ -1,93 +1,88 @@
 # Goal
-OpenEmergence villagers get **family names** that pass on to their children and can die out, and a page of **families** with
-a family tree, so that somebody who watches a village can follow one family through the generations.
+The panels of the OpenEmergence page are built from one set of ready-made parts: buttons, lists, tabs and boxes that already
+have the right size, keyboard control and place on a phone. This goal brings the set in and moves two panels over to it:
+**Families** and the **villager's panel** with the life story.
 
 ## How a person uses it
-- Watch a village as always (`openemergence serve`). Select a villager: its panel now says "Kaya Ashford", and the name
-  Ashford is a button.
-- That button, or **Families** in the page's header, opens the families. The list has every family of the village: its
-  name, how many are alive, how many there ever were, and since which day. The biggest is on top; families that died out
-  stand below the living ones, with the day the last one died and who that was.
-- Choosing a family shows its **tree**: the generations from its first people down, with couples beside each other and
-  their children under them. The dead look different from the living. Choosing somebody in the tree shows their life story,
-  as following a person does today, and there is a way back to the tree.
-- **My family**: next to "My person" you can choose a family to keep. The page remembers it in this browser, marks its
-  people on the map, and says after a while away what happened to it. When it dies out, the page says so and shows its story.
-- The feed tells of it: "The Ashfords have died out: Kaya was the last.", and "The Ashfords are now the biggest family."
-- In the admin panel a person can **give a family a name of their own**: choose the family, type the name, done. Everybody
-  in it, living or dead, has that name from then on, and so have the children born later.
+- Everything they could do in those two panels they still do, in the same words and with the same buttons. `openemergence
+  serve` still is one program that needs no internet.
+- On a phone a panel is a sheet that comes up from below, scrolls by itself and closes with a button, with Escape or by
+  pressing beside it. On a wide window it stands at the side and never covers a button of the header.
+- With the keyboard: Tab goes through everything in the order it is seen, a closed panel gives the focus back to the button
+  that opened it, and Escape goes back one step.
+- While the village runs and the lists get new numbers every second, the focus stays on the same row, the list stays where it was
+  scrolled to, and text that is being typed or marked stays.
 
 ## What it is
-- **A name for everybody**: each of the first villagers, and each one added later in the admin panel, begins a family of
-  their own, with a name no other family of the village has or had. The names come from a list in the program and from the
-  village's seed, so the same village always has the same names. They are short, easy to say and not names of real,
-  well-known people.
-- **Couples**: two who become a couple are one family from then on. They both take the name that fewer living people have;
-  when that is equal, the one of the older of the two. Their earlier children keep their name.
-- **Children** get the name their parents have on the day of the birth. Nobody changes their name when a partner dies.
-- **Dying out**: a family has died out when nobody living has its name. The name does not come back by itself.
-- **The biggest family** is news only when another family than before has more living people than every other one, and at
-  most once in ten days.
-- **A name given by a person** is 2 to 20 letters, also with accents, and may have a space, a hyphen or an apostrophe
-  between them. A name another family has is refused with a reason the page shows. Typed text is never read as HTML.
-- Families change nothing in what villagers do. They are part of the village's book of lives, like the discoveries.
+- **The parts** are Web Awesome 3.16.0 (npm package `@awesome.me/webawesome`, MIT licence, plain web components). Only the
+  files that are used are copied into `web/vendor/webawesome/`, with its licence and a script that copies them again from
+  the package. They are served by the program itself, like PixiJS.
+- **One theme** for the whole page in one file: the game's colours, its letters, square corners and pixel look, set through
+  the variables of Web Awesome. It must look like the game, not like an office program.
+- **One way to refresh a list**: a small helper in `web/` that keeps the row of the same person or family and changes only what
+  is different. Both panels use it for every list that is refreshed.
+- **A page for whoever builds the next panel**: `web/PANELS.md`, one page: which part to use for what, how the theme and
+  the list helper work, with one short example that runs. The library's own guide for the parts that are used is kept beside it.
+- **A layout check that measures**: one script that opens every panel of the page (Families with a tree, Discoveries, villagers,
+  villager, admin and the page with everything closed) at both sizes and measures what a person would call broken:
+  - text that is cut off, also with "…", or that sticks out of its box, and a word broken over two lines;
+  - something that can be pressed and is smaller than 44x44 pixels on the phone;
+  - something that can be pressed and lies under something else. A sheet that is open on the phone may cover what is behind it;
+  - the page scrolling sideways, and any error in the page.
+
+  Each fault is one line: the size, the panel, the element, what is wrong and the text or pixels. The same fault in many rows
+  of a list is one line. A new panel is added to it with one line, and `web/PANELS.md` says how.
+- The map, the tree's lines and what the server sends stay as they are.
 
 ## Success looks like
-All with the built-in brain (`--llm stub`), default rules, map 64, seeds 1 to 12, 400 days, unless it says otherwise.
-1. **Names pass on and die out**: every villager, living or dead, has a family name; on day 0 there are 20 families; on day
-   400 between 5 and 12 are alive in each village; and the biggest has between 6 and 16 living people. Every child has the name
-   both its parents had on the day it was born.
-2. **The feed tells it**: each family that died out has exactly one line that says so, on the day its last one died, with
-   that person's name.
-3. **The tree is right**: for every family alive on day 400 it has everybody who ever had the name, each once, each child
-   under its parents, also when somebody had children with two partners and when people married in from another family.
-4. **The page shows it**, at 1280x800 and 390x844: the list, a tree of at least 4 generations and 25 people, and the way from
-   a villager to the family, to a relative and back. A tree wider than the window moves inside its own box, never the whole
-   page. Nothing is cut off or covers something else, buttons are at least 44 pixels high on the phone, and all of it works
-   with the keyboard and on a watch-only server.
-5. **My family** is remembered after a reload, its people stand out on the map, and after a while away the page tells what
-   happened to it, six lines at most together with those about "My person".
-6. **A name of your own**: given in the admin panel it is everywhere at once: the panel, the list, the tree and new lines
-   in the feed. It needs the login where the other admin buttons do. It survives a save, a load and a restart.
-7. **Nothing else changes**: `openemergence run -seed 1 -ticks 14400` ends in the same state as the version before this
-   goal, and so do seeds 2 and 3.
-8. **Old villages get families too**: a save from before this goal loads; its people get names by the same rules as far as
-   the book still knows who was whose parent, a couple and its children at home share one, and it goes on from there.
-9. **Save, load and replay are exact**, names included. The names of a family and its tree don't get lost when the book
-   forgets somebody who died long ago; a tree may then show "somebody" in that place.
+At 1280x800 and at 390x844, in a real browser, with a village of 400 days (seed 1, `--llm stub`) that keeps running.
+1. **Nothing is lost**: every check about families, the villager's panel and life stories that passed before still passes. Where
+   a check looks for an old element, only the way it finds that element may change, never what it asks.
+2. **Size and place**: everything that can be pressed in the two panels is at least 44x44 pixels on the phone, no text is cut
+   off or sticks out of its box, nothing covers something else that can be pressed, and the page itself never scrolls sideways.
+   The layout check finds nothing in these two panels. In the rest of the page it accepts only faults that were already there
+   before this goal, from a list in `checks/` that names each one; a fault that is not on the list fails, and so does a line on the
+   list that is no longer true.
+3. **It stays put**: with the focus on a row in the middle of the list of families, and with the list scrolled halfway, both
+   are the same after 30 refreshes in which numbers changed. The same holds for the feed of a life story and for a text field.
+4. **Keyboard**: 60 times Tab in each panel reaches every button and never falls back to the page's body in between; Escape and
+   closing do what is written above.
+5. **No outside requests**: with the network watched, the page asks only its own server, also for icons and letters. What was
+   added is at most 600 KB, uncompressed, and the page can be used within one second after loading from the same machine.
+6. **The layout check can be trusted**: with one fault of each kind put into the open page on purpose (a cut-off text, a broken word, a
+   small button, a covered button, a page that is too wide, a page error) it names that fault, each at both sizes. It does this
+   itself on every run.
+7. **The game is untouched**: the state hash of seeds 1, 2 and 3 after 14400 ticks is the one from before this goal.
 
 ## Facts about the target
-The game's own code, measured on `main` with writing in it, the 12 villages above:
-- 140 to 197 children are born in a village in 400 days, on top of the first 20 people, and all of them have two known
-  parents. There are 101 to 149 new couples; 38 to 68 people have more than one partner in their life.
-- Counted with the naming rules above, 10 to 13 names are alive on day 100, 8 to 11 on day 200, 6 to 11 on day 300 and 6
-  to 11 on day 400, and the biggest family then has 7 to 14 living people.
-- `internal/sim/lives.go` is the book of lives: a number for everybody that is never used twice, the parents, the partner
-  and what happened, also after death. When there are too many dead it forgets those who died first (`forgetOld`).
-- `cmd/openemergence/lives.go` turns it into words (`GET /api/life`), `web/person.js` is the page for "My person" and what
-  happened while you were away. `internal/sim/discoveries.go` and its page are the latest example of a list in the book of
-  lives that does not touch the state hash.
-- First names are in `internal/sim/sim.go` (`names`, `namesFor`). A game day is 144 ticks. A village of 400 days takes about
-  17 seconds on one core.
+- Web Awesome, tried in headless Chrome at 390x844 from a plain web server: button, drawer and tabs work from the files in
+  `dist-cdn/` with `<script type="module">`, without a build step, with no request to another site and no errors.
+- `button`, `drawer`, `dialog`, `tab-group`, `tab`, `tab-panel`, `details`, `card`, `badge`, `divider`, `tooltip`, `callout` and
+  `input` with everything they load are 91 files and 418 KB. The default theme is 17 KB more.
+- A standard button is 43 pixels high there and a small one 38, so the theme has to set the height.
+- Its icon part gets icons from another site unless it is given icons of its own.
+- Its guide for AI tools is in the package: `dist-cdn/skills/webawesome/SKILL.md` with one page for each part under `references/`.
+- The page today: plain JavaScript without a build step, about 4000 lines in `web/`; `families.js` and `person.js` make the
+  two panels, and the page is served from files inside the program.
+
+- Such a layout check was tried on the page with families in it, in headless Chrome: all panels at one size take about 6 seconds,
+  and the two sizes can run side by side. It found real faults that all other checks had passed. It has to look into the shadow
+  roots of web components, and it has to leave out what is scrolled out of view when it asks what covers a button.
 
 ## Conventions
-- The page looks and speaks like the rest of the game: the same colours, pixel art and plain words. On the map and in the
-  narrow list of villagers people keep only their first name.
-- Rules stay in `internal/sim`; no new questions for the model, and it isn't told about family names.
+- The names, texts and order in the panels stay the same. New panels use the parts; the other panels follow later.
 
 ## Done means
-- Tests for outcomes 1 to 3 and 6 to 9, and a script under `checks/` for outcomes 4 and 5 in a real browser. The test over 12
-  villages runs them side by side, plays each village once and takes no more than a minute and a half on 4 cores.
-- A chapter in the README and a line under "Unreleased" in the CHANGELOG.
+- The layout check and a script for outcomes 3 to 5 under `checks/`, in a real browser, listed in CHECKS.md. The layout check
+  takes at most one minute, the other at most two.
+- The README names the library and its licence; a line under "Unreleased" in the CHANGELOG.
 - `./verify.sh` passes. One branch, ready for a pull request to `main`. No release.
 
 ## Non-goals
-Ambitions, rivals and reputation; changes to how children take after their parents (they do already); family money, houses that belong to a family or
-inheritance; visitors who register a name without the admin login; a family run by the model; changes to who becomes a couple or how many
-children there are.
+Moving or repairing the other panels (admin, Discoveries, feed, header), which are only measured; a new look for the game; new features; Vue, React, Tailwind or a build step.
 
 ## Constraints
-- Go 1.22 or newer with the standard library only; plain JavaScript and the PixiJS that is already there. No new
-  dependencies and nothing loaded from another site.
+- Go 1.22 or newer with the standard library only; plain JavaScript, PixiJS and Web Awesome. No other dependencies, and nothing
+  loaded from another site.
 - Tests never call a real model.
 - Never commit binaries, saves or pictures from a check.

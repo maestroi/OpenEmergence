@@ -104,7 +104,29 @@ counts, so a finger can hit one on a small map); the selected panel shows the
 same **what comes first** line and the villager list its short form (yardstick
 `checks/G6M2.sh`: "the phone layout shows the same focus line and short");
 tapping empty ground clears the selection. The map is drawn with PixiJS
-(`web/vendor/pixi.min.js`, MIT).
+(`web/vendor/pixi.min.js`, MIT). The Families panel and the villager's panel are built from Web
+Awesome 3.16.0 (MIT, `@awesome.me/webawesome`) — only the parts they
+use, vendored under `web/vendor/webawesome/` with the licence and a
+copy script (`tools/copy-webawesome.mjs`), served by the program
+itself; one theme for the whole page (`web/wa-theme.css`) and one way
+to refresh a list (`web/list-helper.js`). `web/PANELS.md` is the page
+for whoever builds the next panel, with a runnable example beside it.
+
+### Layout check
+
+`sh checks/layout-check.sh` plays seed 1 for 400 days with the stub
+brain, serves it, and in a real browser opens every panel — closed,
+Families (list and tree), Discoveries, Villagers, Villager and Admin —
+at 1280x800 and 390x844, measuring text cut off or sticking out of
+its box, words broken over two lines, anything pressable smaller
+than 44x44 pixels on the phone, anything pressable covered by
+something else, the page scrolling sideways, and page errors. On
+every run it first puts one fault of each kind into the open page on
+purpose, at both sizes, and must name it. What it finds is compared
+with `checks/layout-baseline.txt`, the faults present before the
+panels goal: a new fault fails, and so does a baseline line that is
+no longer true. It takes about 35 seconds and leaves the page
+unchanged.
 
 ### Your person
 
@@ -133,7 +155,24 @@ some 10,000 days.
 
 `GET /api/life?person=ID` (or `?villager=ID` with an id from `/api/state`) is the story
 of one person; with `&since=TICK` also what happened after that tick. `checks/person-page.sh`
-tries all of it in a real browser.
+tries all of it in a real browser. The panel's buttons are Web Awesome
+parts too, and the story and the family list under it refresh through
+the same list helper, so focus, scroll and marked text stay put while
+the village runs; Escape goes back one step — the family chooser, then
+the villager list with the focus on the villager's row, and from a
+family tree the story goes back to the families list — and closing
+returns the focus to the opener. Opening the family chooser moves
+the focus into it, and Tab cycles through its picks and back. `checks/wa-villager.sh` holds those
+behaviours to outcomes 3, 4 and 5 of the panels goal,
+`checks/wa-person-fixes.sh` holds the four faults found after it:
+the panel's scroll staying put while the village runs, Escape from
+Families returning to the family-name button, Escape from a
+villager's panel returning to the row, and the Follow button reading
+clearly, and `checks/wa-family-picker-keyboard.sh` holds the
+chooser's keyboard reach (fault 14). The died-out picks in the
+chooser wrap inside their buttons instead of running past the
+box's edge, and the box never scrolls sideways
+(`checks/wa-family-picker-text.sh`, fault 15).
 
 ### Discoveries
 
@@ -685,6 +724,19 @@ on there, everybody gets stats at once and starts to learn from then on.
 Everybody has a family name, and it is part of the book of lives, like a
 life story: it changes nothing in what villagers do, and it does not
 enter the state hash, so a village goes exactly as before.
+
+The Families panel itself is a Web Awesome drawer: a sheet that comes
+up from below on a phone and stands at the side below the header on a
+wide window, where the header buttons stay usable, closing with its
+button, with Escape, or — on a phone — by pressing beside it. Resizing
+the window while it is open moves it with it: a panel opened on a wide
+window becomes the sheet from below on a phone, and one opened on a
+phone becomes the side panel when the window is widened. The
+list and the tree keep their own scrolling, and while
+the list refreshes every second the row you are on and the place you
+have scrolled to stay put. `checks/wa-families.sh` holds those
+behaviours to outcomes 3, 4 and 5 of the panels goal, and
+`checks/families-resize.sh` holds the resize behaviour.
 
 - **A name for everybody**: each of the first villagers, and each one
   added later in the admin panel, begins a family of their own, with a
