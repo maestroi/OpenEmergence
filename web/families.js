@@ -25,6 +25,10 @@
   // checks and the rest of the page see the same open/closed state
   // as before; it is only set again once the drawer has closed.
   let focusBtnOnHide = true, hiding = false;
+  // The button that opened the drawer, when it is not the Families
+  // button in the header (the family-name button in a villager's
+  // panel): closing gives the focus back to it, not to the header.
+  let returnFocusId = null;
   // wa-drawer always calls showModal(), which puts the rest of the
   // page behind a backdrop and makes it inert — the header included.
   // On a wide window the panel stands at the side below the header
@@ -104,9 +108,25 @@
     box.classList.remove('tree');
     btn.setAttribute('aria-expanded', 'false');
     box.hidden = true;
-    // Focus returns to the Families button, as closePage did before
-    // the drawer — except when a life story is taking the focus.
-    if (focusBtnOnHide) btn.focus();
+    // Focus returns to the button that opened the drawer — the
+    // family-name button, when Families was opened from a villager's
+    // panel, and the Families button in the header otherwise —
+    // except when a life story is taking the focus.
+    if (focusBtnOnHide) {
+      const opener = returnFocusId ? document.getElementById(returnFocusId) : null;
+      if (opener && opener.getClientRects().length) {
+        // A family-name button rebuilt by a poll throws on focus()
+        // until its wa-button shadow has rendered.
+        try { opener.focus({ preventScroll: true }); } catch {
+          requestAnimationFrame(() => {
+            if ((document.activeElement === document.body || document.activeElement === document.documentElement) && opener.isConnected) {
+              try { opener.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
+            }
+          });
+        }
+      } else btn.focus();
+    }
+    returnFocusId = null;
     focusBtnOnHide = true;
   });
   box.addEventListener('wa-after-show', () => {
@@ -211,8 +231,9 @@
     else ask();
   }
 
-  function openPage(id = 0) {
+  function openPage(id = 0, returnFocus = null) {
     whenWa(() => {
+      returnFocusId = returnFocus || null;
       suspended = 0;
       highlight = id || 0;
       highlightScrolled = false;
@@ -231,6 +252,7 @@
     box.classList.remove('tree');
     btn.setAttribute('aria-expanded', 'false');
     focusBtnOnHide = focusBtn;
+    if (!focusBtn) returnFocusId = null; // a life story is taking the focus
     box.hidden = true; // at once, so the panel under it is usable while the drawer fades
     closeDrawer(); // the focus return follows on wa-after-hide
   }
@@ -274,7 +296,17 @@
   };
   function focusFamilyRow(id) {
     const row = byId('family-row-' + id);
-    if (row) row.focus(); else closeBtn.focus();
+    if (!row) { closeBtn.focus(); return; }
+    // A row just built through OEList.sync throws on focus() until
+    // its wa-button shadow has rendered; retry on the next frame
+    // if the focus was lost in the meantime.
+    try { row.focus(); } catch {
+      requestAnimationFrame(() => {
+        if ((document.activeElement === document.body || document.activeElement === document.documentElement) && row.isConnected) {
+          try { row.focus(); } catch { /* not rendered yet */ }
+        }
+      });
+    }
   }
   btn.addEventListener('click', () => (open ? closePage : openPage)());
   closeBtn.addEventListener('click', () => closePage());

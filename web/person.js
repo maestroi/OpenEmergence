@@ -270,7 +270,16 @@
     else if (!s.person.alive) out.push(make('h4', {}, 'Who to follow next'), make('p', {}, 'No relatives are left in the village.'), pickButton());
     if (dead.length) out.push(make('h4', {}, 'Family who died'), kinButtons(dead, s));
     kinBox.replaceChildren(...out);
-    if (keepFocus) document.getElementById(keepFocus)?.focus({ preventScroll: true });
+    if (keepFocus) {
+      // A rebuilt wa-button throws on focus() until its shadow has
+      // rendered, so retry on the next frame if the focus was lost.
+      try { document.getElementById(keepFocus)?.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
+      requestAnimationFrame(() => {
+        if ((document.activeElement === document.body || document.activeElement === document.documentElement)) {
+          try { document.getElementById(keepFocus)?.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
+        }
+      });
+    }
   }
 
   function show(s) {
@@ -304,8 +313,8 @@
         const heading = make('h3', {}, s.person.name);
         if (s.person.family_name) {
           heading.append(make('span', {}, ' '));
-          heading.append(button(s.person.family_name, () => window.openFamilies?.(s.person.family_id), {
-            className: 'family-name', title: 'Show the ' + s.person.family_name + ' family' }));
+          heading.append(button(s.person.family_name, () => window.openFamilies?.(s.person.family_id, 'familyNameBtn'), {
+            id: 'familyNameBtn', className: 'family-name', title: 'Show the ' + s.person.family_name + ' family' }));
         }
         nodes.push(heading);
       }
@@ -544,8 +553,10 @@
   // handler: the away card or the family chooser first, then the
   // panel itself. A story opened from a family tree is left to
   // families.js, which sends Escape back to the families list.
-  // Closing gives the focus back to the villager row (or the
-  // Inspector button when the selection came from the map).
+  // Going back one step from a villager's panel shows the villager
+  // list and gives the focus to the villager's row there; only the
+  // x button (or a second Escape, from the list) closes the panel
+  // and returns the focus to Inspector.
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     // A drawer opened on top of the panel (Families from the
@@ -559,13 +570,21 @@
       e.preventDefault(); e.stopImmediatePropagation(); closePicker(); return;
     }
     if (document.getElementById('treeBack')) return; // families.js: back to the list
-    if (!document.getElementById('panel').hidden && (selected != null || shown)) {
+    if (!document.getElementById('person').hidden && (selected != null || shown)) {
       e.preventDefault(); e.stopImmediatePropagation();
       const id = selected;
-      inspector(false);
-      const row = id != null ? document.getElementById('vrow-' + id) : null;
-      if (row && row.getClientRects().length) row.focus({ preventScroll: true });
-      else byId('inspect').focus({ preventScroll: true });
+      if (id != null) {
+        // The row lives in the list tab, so the panel has to show
+        // that tab before the row can take focus; focusing it while
+        // the list was hidden dropped the focus to Inspector.
+        inspector(true, 'list');
+        const row = document.getElementById('vrow-' + id);
+        if (row) row.focus({ preventScroll: true });
+        else byId('inspect').focus({ preventScroll: true });
+      } else {
+        inspector(false);
+        byId('inspect').focus({ preventScroll: true });
+      }
     }
   }, true);
   // Another tab of this browser chose somebody else.

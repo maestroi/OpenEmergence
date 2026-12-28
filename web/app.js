@@ -85,10 +85,10 @@ function inspector(open, tab = currentTab) {
 byId('inspect').addEventListener('click', () => // also comes back from the admin panel
   inspector(panel.hidden || !!document.body?.classList?.contains('admin-open')));
 byId('close').addEventListener('click', () => {
-  const wasPerson = currentTab === 'person';
   inspector(false);
-  // Closing the villager's panel gives the focus back, as Escape does.
-  if (wasPerson) byId('inspect').focus({ preventScroll: true });
+  // Closing the panel gives the focus back to the Inspector button
+  // that opened it, whichever tab was showing.
+  byId('inspect').focus({ preventScroll: true });
 });
 for (const tab of tabs) {
   byId(tab + 'Tab').addEventListener('click', () => inspector(true, tab));
@@ -99,7 +99,11 @@ window.addEventListener('pointerdown', e => {
 window.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (more.open) more.open = false;
-  else inspector(false);
+  else {
+    const wasOpen = !panel.hidden;
+    inspector(false);
+    if (wasOpen) byId('inspect').focus({ preventScroll: true });
+  }
 });
 
 function element(tag, text, className) {
@@ -356,6 +360,12 @@ function renderVillagerList(s) {
   const rows = (s.villagers || []).map(v => {
     const row = element('div', '', 'villager-row');
     row.id = 'vrow-' + v.id;
+    // A pressable row is focusable, so Escape from a villager's
+    // panel can return the focus to it and a keyboard user can
+    // open it with Enter or Space.
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.setAttribute('aria-label', v.name);
     row.appendChild(portraitIcon(v));
     const nameEl = element('strong', v.name, '');
     // goal-4 M5 (GOAL "Families and births"): a child's row is marked —
@@ -376,10 +386,19 @@ function renderVillagerList(s) {
     }
     row.appendChild(bars);
     row.addEventListener('click', () => select(v.id));
+    row.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(v.id); }
+    });
     return row;
   });
   if (s.village?.character) rows.unshift(element('div', s.village.character, 'character')); // the rule people
+  // A rebuild destroys the focused row and the scroll position;
+  // put both back on the row of the same villager.
+  const keepFocusId = document.activeElement?.id?.startsWith('vrow-') ? document.activeElement.id : null;
+  const keepScroll = listEl.scrollTop;
   listEl.replaceChildren(...rows);
+  if (keepScroll) listEl.scrollTop = keepScroll;
+  if (keepFocusId) byId(keepFocusId)?.focus({ preventScroll: true });
 }
 
 // M4 (GOAL.md L8): hunger/energy/health as bars — 10 cells, filled =
@@ -490,7 +509,7 @@ function renderSel(s) {
     famBtn.id = 'familyNameBtn'; // stable, so a poll rebuild can restore focus to it
     famBtn.textContent = v.family_name;
     famBtn.title = 'Show the ' + v.family_name + ' family';
-    famBtn.onclick = () => window.openFamilies?.(v.family_id);
+    famBtn.onclick = () => window.openFamilies?.(v.family_id, 'familyNameBtn');
     identity.appendChild(famBtn);
   }
   const latest = v.last?.at(-1);
@@ -556,7 +575,20 @@ function renderSel(s) {
   const keepScroll = byId('person')?.scrollTop || 0;
   selEl.replaceChildren(...nodes);
   if (keepScroll) byId('person').scrollTop = keepScroll;
-  if (keepFamilyFocus) byId('familyNameBtn')?.focus({ preventScroll: true });
+  if (keepFamilyFocus) {
+    // A rebuilt wa-button renders its shadow only a moment after
+    // insertion, so focusing it at once throws (its inner button
+    // does not exist yet) and the focus drops to the body. Try
+    // again on the next frame, but only if the focus is still
+    // lost — a person who has already moved on must not be
+    // pulled back.
+    try { byId('familyNameBtn')?.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
+    requestAnimationFrame(() => {
+      if ((document.activeElement === document.body || document.activeElement === document.documentElement)) {
+        try { byId('familyNameBtn')?.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
+      }
+    });
+  }
 }
 
 pauseBtn.addEventListener('click', () => {

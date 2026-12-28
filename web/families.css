@@ -11,7 +11,7 @@ wa-drawer#families::part(dialog) { position: fixed; z-index: 10; top: var(--head
   max-height: calc(100dvh - var(--header-h, 64px)); background: var(--pine); color: var(--ink);
   border: 1px solid var(--gold); box-shadow: 0 5px 16px #000a }
 wa-drawer#families.tree { --size: min(760px, calc(100vw - 20px)) }
-#familiesPanel { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: auto;
+#familiesPanel { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: auto; overflow-anchor: none; /* OEList.sync restores scrollTop itself; a newly built wa-button renders its shadow a moment later, and scroll anchoring would shift the list by that height. */
   padding: 14px 16px; overflow-wrap: anywhere; scrollbar-color: var(--edge) transparent }
 #familiesPanel header { all: unset; display: flex; align-items: center; gap: 10px }
 #familiesPanel header wa-icon { color: var(--gold); font-size: 18px }

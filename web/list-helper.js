@@ -45,7 +45,17 @@ window.OEList = {
     if (scrollEl.scrollTop !== keepScroll) scrollEl.scrollTop = keepScroll;
     if (focusId) {
       const row = document.getElementById(focusId);
-      if (row && container.contains(row) && document.activeElement !== row) row.focus({ preventScroll: true });
+      if (row && container.contains(row) && document.activeElement !== row) {
+        // A wa-button row that was just built throws on focus()
+        // until its shadow has rendered; retry on the next frame
+        // if the focus was lost in the meantime.
+        const retry = () => {
+          if ((document.activeElement === document.body || document.activeElement === document.documentElement) && row.isConnected) {
+            try { row.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
+          }
+        };
+        try { row.focus({ preventScroll: true }); } catch { requestAnimationFrame(retry); }
+      }
     }
   },
 };

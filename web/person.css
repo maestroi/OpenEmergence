@@ -5,7 +5,12 @@
    the id, class and aria-* attributes, and the inside is styled with
    ::part(button). Heights come from the one theme (wa-theme.css), above
    the 44px a phone needs. */
-#person:not([hidden]) { display:flex; flex-direction:column }
+/* overflow-anchor:none: the panel restores scrollTop itself after a
+   rebuild (app.js renderSel, person.js show and OEList.sync), but a
+   rebuilt wa-button renders its shadow only a moment later, and the
+   browser's scroll anchoring then shifted the panel by that height
+   on every poll. With anchoring off, the restored position stands. */
+#person:not([hidden]) { display:flex; flex-direction:column; overflow-anchor:none }
 #person > *, #sel > * { flex:none }
 #sel { display:contents }
 #sel .need + .need { margin-top:0 }
@@ -49,7 +54,7 @@
 #myChip::part(button), #myFamilyChip::part(button) { height:auto; min-height:44px; padding:6px 12px; font-size:13px;
   background:var(--pine); border-color:var(--gold); color:var(--gold); box-shadow:0 2px 8px #0008 }
 /* The family chooser, like the away card over the map. */
-#familyPicker { position:absolute; z-index:2; left:10px; top:10px; width:min(400px,calc(100% - 20px)); max-height:calc(100% - 20px); overflow:auto; padding:14px 16px;
+#familyPicker { position:absolute; z-index:2; left:10px; top:10px; width:min(400px,calc(100% - 20px)); max-height:calc(100% - 20px); overflow:auto; overflow-anchor:none; padding:14px 16px;
   background:var(--pine); border:1px solid var(--gold); border-radius:10px; box-shadow:0 5px 16px #000a; scrollbar-color:var(--edge) transparent; overflow-wrap:anywhere }
 #familyPicker header { all:unset; display:flex; align-items:center; justify-content:space-between; gap:8px }
 #familyPicker h2 { margin:0; font-size:16px; color:var(--gold) }

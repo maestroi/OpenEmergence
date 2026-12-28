@@ -128,11 +128,15 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     seen.add(now);
   }
   for (const id of want) need(seen.has(id), '60 Tabs never reached #' + id);
-  // Escape from the panel goes back one step and returns focus to
-  // the villager row that opened it.
+  // Escape from the panel goes back one step: the villager list,
+  // with the focus on the villager's row. A second Escape closes
+  // the panel and returns the focus to Inspector.
   await key('Escape', 'Escape', 27);
-  await until(`document.getElementById('panel').hidden`, 'Escape closed the panel');
-  need(await run(`['vrow-${selId}','inspect'].includes(document.activeElement.id)`), 'Escape did not return focus to the opener: ' + await run(`document.activeElement.id`));
+  await until(`!document.getElementById('villager-list').hidden && document.getElementById('person').hidden`, 'Escape went back to the villager list');
+  need(await run(`document.activeElement.id === 'vrow-${selId}'`), 'Escape did not return focus to the villager row: ' + await run(`document.activeElement.id`));
+  await key('Escape', 'Escape', 27);
+  await until(`document.getElementById('panel').hidden`, 'the second Escape closed the panel');
+  need(await run(`document.activeElement.id === 'inspect'`), 'the second Escape did not return focus to Inspector: ' + await run(`document.activeElement.id`));
   // The family chooser: Escape closes it and returns focus to its opener.
   await click(`document.getElementById('inspect')`, 'the Inspector button again');
   await until(`!document.getElementById('panel').hidden`, 'the panel again');
