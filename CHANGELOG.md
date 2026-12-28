@@ -29,6 +29,117 @@ are that version's section below (the release workflow extracts it verbatim).
   line and far on foot: such a site stayed open for good. Nothing is built
   on a farm's field any more; only the first field was safe before. A world saved
   before the rule goes on without it; the ground comes with a new world.
+- **The family chooser's died-out picks fit their buttons
+  (fault 15)**: the text of a died-out family in "Choose my
+  family" ("Fennel — 0 alive · 4 ever · died out, last was Otto,
+  day 79") ran past the right edge of its button and was cut
+  off at the edge of the box, and on a wide window the box had
+  a sideways scrollbar. The picks now wrap inside their
+  buttons, with no sideways scrolling. `checks/wa-family-picker-text.sh`
+  holds it at 1280x800 and 390x844.
+- **The family chooser answers the keyboard (fault 14)**: opening
+  ☆ My family now moves the focus into the chooser, and Tab cycles
+  through its ×, every family pick and "Choose no family" and
+  wraps back instead of walking the whole page first — on a wide
+  window it took 74 Tabs, past the feed's names, to reach the first
+  pick. Every `wa-button` host now also carries `tabIndex 0`, as a
+  plain button did (the shadow button was tabbable, the host read
+  as `-1`). `checks/wa-family-picker-keyboard.sh` holds it at
+  1280x800 and 390x844, including choosing a family with Enter
+  alone.
+- **Four villager-panel faults fixed after part 3**: while the
+  village runs, the panel no longer drifts up 8px on every poll
+  (a rebuilt `wa-button` renders its shadow a moment later and
+  scroll anchoring shifted the panel; the panel now opts out of
+  scroll anchoring and its own scroll restore stands); Escape
+  from Families returns the focus to the family-name button that
+  opened it, not to the Families button in the header; Escape
+  from a villager's panel goes back to the villager list and
+  focuses the villager's row (rows are focusable now), with only
+  the `×` button — or a second Escape — returning the focus to
+  Inspector; and Follow, like My person and My family beside it,
+  is a filled-outlined button, so its gold text reads on the
+  dark box instead of on a cream one. `checks/wa-person-fixes.sh`
+  holds all four on a running village at both sizes.
+- **The villager's panel on Web Awesome parts (part 3 of the panels
+  goal)**: the villager's panel and the life story move to the same
+  parts, theme and list helper as Families. Every pressable in the
+  panel — Follow, My person, My family, the family-name button, the
+  relatives under a life story, the way back to the family tree, the
+  chips and the away card's close — is a `wa-button` keeping its id,
+  class and `aria-*` attributes; the story, the kin lists and the
+  family chooser refresh through `OEList.sync`, and the panel's own
+  drawing only rebuilds when a poll actually changed something, so
+  focus, scroll and marked text stay put through refreshes. Escape
+  goes back one step (away card, family chooser, panel) and closing
+  returns the focus to the opener; a story opened from a family tree
+  still goes back to the families list. Names, texts, order and
+  buttons are unchanged, and the game is untouched (the state hashes
+  of seeds 1, 2 and 3 after 14400 ticks are the same as before).
+  `checks/wa-villager.sh` holds outcomes 3, 4 and 5 for the
+  villager's panel in a real browser, and the layout check now finds
+  nothing in either panel (56 baseline faults remain, all outside
+  them).
+- **Families on Web Awesome parts (part 2 of the panels goal)**:
+  Web Awesome 3.16.0 (`@awesome.me/webawesome`, MIT) is vendored
+  under `web/vendor/webawesome/` — only the parts used (13 components
+  plus the icon library), 495,840 bytes, with the licence and
+  `tools/copy-webawesome.mjs` to copy them again from the package —
+  and served by the program itself, with the page's own icons and
+  letters, so nothing is fetched from another site. One theme for the
+  whole page (`web/wa-theme.css`: the game's colours, system letters,
+  square corners, buttons tall enough for a phone) and one way to
+  refresh a list (`web/list-helper.js`, `OEList.sync`: keep the row,
+  change only what differs). `web/PANELS.md` describes which part for
+  what, the theme and the helper, with a runnable example
+  (`web/PANELS-example.html`) and the library's own guide beside it
+  (`web/PANELS-guide/`). The Families panel is now a `wa-drawer`: a
+  sheet from below on a phone, at the side below the header on a wide
+  window, with the same names, texts, order and buttons as before;
+  Escape goes back one step and focus returns to the Families button,
+  and the list keeps its focus and scroll position through refreshes.
+  `checks/wa-families.sh` holds outcomes 3, 4 and 5 for Families in a
+  real browser, and the layout check's four Families
+  `covered-pressable` lines have left `checks/layout-baseline.txt`
+  (57 faults remain). The villager's panel stays on plain markup
+  until part 3.
+- **Families after part 2**: the eight faults a round of checks and
+  use found in the Web Awesome Families panel are fixed, each legged
+  in the new `checks/families-wa-fixes.sh` (both sizes, real
+  browser). Escape in a tree now goes back to the list and focuses
+  the family row — the panel's capture-phase Escape handler stops
+  the drawer's own handler on the same `document` — closing only on
+  a second Escape. On a wide window the drawer is shown without a
+  modal (a shimmed `showModal`, `position: fixed`, and a `z-index`
+  above the map canvas), so the header is neither dimmed nor inert
+  and Pause toggles while Families stands at the side. The theme
+  now sets the neutral colours, so the close and "All families"
+  buttons are dark with light text instead of near-white boxes.
+  Tree nodes put name, "died" and "child of …" on separate lines,
+  and the dashed couple lines are drawn below the person boxes
+  instead of behind them. TRY-IT's day-400 count is corrected to
+  `7 alive · 13 died out` (the `9 · 11` figure was the day-100
+  village's).
+- **Families panel follows a resize**: resizing the window while
+  Families is open now moves the open panel with it — a side panel
+  opened at 1280x800 becomes the phone sheet from below at 390x844
+  (inside the window, last row reachable), and a sheet opened on a
+  phone becomes the side panel below the header when widened back,
+  modal on a phone and not on a wide window, with focus kept on
+  its row. `checks/families-resize.sh` legs both ways, twice.
+- **Layout check (part 1 of the panels goal)**: `checks/layout-check.sh`
+  opens every panel of the page — closed, Families with its tree,
+  Discoveries, Villagers, Villager and Admin — at 1280x800 and
+  390x844 on a village of 400 days, and measures cut-off or
+  sticking-out text, broken words, pressables under 44x44 pixels on
+  the phone, pressables covered by something else, sideways page
+  scroll and page errors. It tests itself on every run by putting
+  one fault of each kind into the open page on purpose, at both
+  sizes, and compares what it finds with
+  `checks/layout-baseline.txt` (61 faults present before this goal,
+  including those in Families and the villager's panel): a new
+  fault fails, and so does a baseline line that is no longer true.
+  The page itself is unchanged.
 
 ## 0.14.1
 
