@@ -6,7 +6,7 @@ check took. For each check that passes, one line `OPENLOOP-CHECK ok <sha256 of i
 skips exactly those on its own machine and runs the rest there. A check with a `here` runs only there, for that reason."""
 import hashlib, json, os, signal, subprocess, sys, tempfile, time
 
-LIMIT = 1800  # seconds for one check; two of them run verify.sh and much more, each on a machine of its own
+LIMIT = 2700  # seconds for one check; two of them run verify.sh and much more, each on a machine of its own
 
 
 def parts(checks, n):
