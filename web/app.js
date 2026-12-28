@@ -1280,6 +1280,11 @@ function villagerSprite(v) {
 // years) each need a new sprite.
 const who = v => [v.name, !!v.is_child, v.action === 'grave'].join();
 const anim = new Map(); // villager id -> {fx, fy, tx, ty, t0}
+const POLL_MS = 500;
+// A walker takes one tile a tick, and the page sees it up to one poll late: a
+// glide that lasts both never ends before the next tile is known, so nobody
+// stands still halfway.
+const glideMs = s => (s.pace?.day_seconds || 72) * 1000 / 144 + POLL_MS;
 let frameNo = 0;
 
 function syncSprites(s) {
@@ -1493,10 +1498,10 @@ function frame(now) {
       const view = views.get(v.id);
       if (!view) return;
       const a = anim.get(v.id) || { fx: v.x, fy: v.y, tx: v.x, ty: v.y, t0: now };
-      const k = Math.max(0, Math.min(1, (now - a.t0) / 450));
+      const k = Math.max(0, Math.min(1, (now - a.t0) / glideMs(state)));
       const dx = a.tx-a.fx, dy = a.ty-a.fy;
-      view.c.x = Math.round((a.fx+dx*k)*TILE)+TILE/2+view.offsetX;
-      view.c.y = view.c.zIndex = Math.round((a.fy+dy*k)*TILE)+TILE+view.offsetY;
+      view.c.x = (a.fx+dx*k)*TILE+TILE/2+view.offsetX;
+      view.c.y = view.c.zIndex = (a.fy+dy*k)*TILE+TILE+view.offsetY;
       const p = art.people;
       if (dx || dy) view.direction = Math.abs(dx)>Math.abs(dy)
         ? (dx>0 ? p.right : p.left) : (dy>0 ? p.down : p.up);
@@ -1567,12 +1572,14 @@ function poll() {
     s.villagers.forEach(v => {
       const a = anim.get(v.id);
       if (!a || a.tx !== v.x || a.ty !== v.y) {
-        const fx = a ? a.tx : v.x, fy = a ? a.ty : v.y;
-        anim.set(v.id, { fx, fy, tx: v.x, ty: v.y, t0: performance.now() });
+        const t0 = performance.now(); // from where it is drawn now, which may be between two tiles
+        const k = a ? Math.min(1, (t0 - a.t0) / glideMs(s)) : 0;
+        const fx = a ? a.fx + (a.tx-a.fx)*k : v.x, fy = a ? a.fy + (a.ty-a.fy)*k : v.y;
+        anim.set(v.id, { fx, fy, tx: v.x, ty: v.y, t0 });
       }
     });
   }).catch(() => { /* server not up yet */ });
-  setTimeout(poll, 500);
+  setTimeout(poll, POLL_MS);
 }
 
 // Boot: the vendored PixiJS v8 Application is the renderer — it creates the

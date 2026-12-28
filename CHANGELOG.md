@@ -86,6 +86,9 @@ are that version's section below (the release workflow extracts it verbatim).
   `checks/families-panel-row.sh` and
   `checks/families-here-badge.sh` for the card, the add, the
   panel row and the badge.
+- **Smooth walking**: people no longer stop halfway between two tiles.
+  A step on the map now lasts as long as a step in the village, at
+  every pace, and moves without small jerks.
 
 ## 0.13.0
 
