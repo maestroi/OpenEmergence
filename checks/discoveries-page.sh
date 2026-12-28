@@ -16,7 +16,7 @@ CHROME="$HOME/.local/bin/chrome-headless-shell"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
 # Day 3 minus 33 ticks: the first house has not finished yet.
 "$TMP/oe" run --seed 1 --ticks 300 --llm stub --save "$TMP/early.json" >/dev/null 2>&1 || die "the early village could not be played"
-"$TMP/oe" run --seed 1 --ticks 14400 --llm stub --save "$TMP/day100.json" >/dev/null 2>&1 || die "the day-100 village could not be played"
+"$TMP/oe" run --seed 1 --ticks 14400 --llm stub --rules checks/before-land.json --save "$TMP/day100.json" >/dev/null 2>&1 || die "the day-100 village could not be played"
 start() { # $1 = save file
   "$TMP/oe" serve --load "$1" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
   i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
