@@ -8,7 +8,13 @@
 #life { order:1 }
 #sel .heading, #sel .entry { order:2 }
 #person.past #sel:empty::before { display:none }
-#person-row { order:-1; display:flex; gap:8px; margin:0 0 12px }
+#person-row { order:-1; display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px }
+/* The row now holds three buttons; shrinking them to share a narrow
+   panel wrapped "Follow" and the star labels onto two lines that ran
+   over the buttons' top and bottom edges. Keep each button whole:
+   it never shrinks and its label never wraps, and the row wraps
+   whole buttons to a second line instead. */
+#person-row button { flex:none; white-space:nowrap }
 #person-row #follow { margin:0 }
 #mine, #myFamily { height:30px; font-size:13px }
 #mine[aria-pressed=true], #myFamily[aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
