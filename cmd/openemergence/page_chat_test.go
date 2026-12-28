@@ -48,6 +48,55 @@ func chatLines(t *testing.T, state, button string) []string {
 	return strings.Split(sum.Texts["feed"], "\n")
 }
 
+// Family news — a family that died out and the biggest family — is
+// village-wide news like deaths and finished buildings, not a
+// villager's line: it belongs in All and News, not in People.
+func TestChatFilterFamilyNews(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "feed.json")
+	state := `{"tick":100,"day":0,"seed":1,"feed":["Rosa died: starved (stub)","The Talons have died out: Rosa was the last.","The Ashfords are now the biggest family.","Mira: chop (wood) (routine)"],"feed_ticks":[90,91,92,93],"villagers":[{"id":1,"name":"Mira","x":1,"y":1}],"village":{}}`
+	if err := os.WriteFile(file, []byte(state), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	const diedOut = "The Talons have died out: Rosa was the last."
+	const biggest = "The Ashfords are now the biggest family."
+	all := strings.Join(chatLines(t, file, "chatAll"), "\n")
+	news := strings.Join(chatLines(t, file, "chatNews"), "\n")
+	people := strings.Join(chatLines(t, file, "chatPeople"), "\n")
+	if !strings.Contains(all, diedOut) || !strings.Contains(all, biggest) {
+		t.Errorf("All must show both family lines with their wording\nall: %q", all)
+	}
+	if !strings.Contains(news, diedOut) || !strings.Contains(news, biggest) {
+		t.Errorf("News must show the died-out and biggest-family lines\nnews: %q", news)
+	}
+	if !strings.Contains(news, "Rosa died: starved") {
+		t.Errorf("News must still show the death line\nnews: %q", news)
+	}
+	if strings.Contains(people, "have died out") || strings.Contains(people, "biggest family") {
+		t.Errorf("People must not show village-wide family news\npeople: %q", people)
+	}
+	if !strings.Contains(people, "Mira") {
+		t.Errorf("People must still show Mira's line\npeople: %q", people)
+	}
+}
+
+// A died-out line keeps its colon in the browser feed, as it does in
+// /api/state and the run log: the browser must not split it at the
+// colon into a "who" and a text, the way it splits a death line.
+func TestChatLineDiedOutKeepsColon(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "feed.json")
+	state := `{"tick":100,"day":0,"seed":1,"feed":["The Talons have died out: Rosa was the last."],"feed_ticks":[91],"villagers":[],"village":{}}`
+	if err := os.WriteFile(file, []byte(state), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(chatLines(t, file, "chatAll"), "\n")
+	if !strings.Contains(got, "The Talons have died out: Rosa was the last.") {
+		t.Errorf("the died-out line lost its wording in the feed: %q", got)
+	}
+	if strings.Contains(got, "have died out Rosa") {
+		t.Errorf("the died-out line was split at its colon: %q", got)
+	}
+}
+
 // A line has its time and its reason but not its source, a repeat on one day
 // counts up, and a line stands between two days.
 func TestChatLine(t *testing.T) {
