@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"hash/fnv"
 	"slices"
+	"strings"
+	"unicode"
 )
 
 // Family names: a name for everybody, passed on to children, taken by a
@@ -63,6 +65,7 @@ type FamilyRecord struct {
 	Since    int          `json:"since"`              // the tick the name began
 	Members  []int        `json:"members,omitempty"`  // life-book IDs that ever carried it
 	Tree     []TreePerson `json:"tree,omitempty"`     // the tree of the same people, kept with the name
+	Former   []string     `json:"former,omitempty"`   // names the family had before a rename (never reused)
 	DiedOut  int          `json:"diedOut,omitempty"`  // the tick the last one died, 0 while alive
 	LastName string       `json:"lastName,omitempty"` // the first name of the last one
 }
@@ -222,6 +225,9 @@ func (w *World) newFamily(since int) int {
 	used := map[string]bool{}
 	for _, f := range l.Families {
 		used[f.Name] = true
+		for _, former := range f.Former {
+			used[former] = true
+		}
 	}
 	id := len(l.Families) + 1
 	l.Families = append(l.Families, FamilyRecord{ID: id, Name: w.nextFamilyName(used), Since: since})
@@ -735,4 +741,82 @@ func (w *World) familyNews() []Event {
 			Reason: fmt.Sprintf("The %s are now the biggest family.", familyPlural(l.familyName(best)))})
 	}
 	return events
+}
+
+// ValidateFamilyName checks a name a person gives a family: 2 to 20
+// letters, accents allowed, with a space, a hyphen or an apostrophe
+// only between letters. Typed text is never read as HTML: the page
+// draws it as text, and this check refuses anything that is not a name.
+func ValidateFamilyName(name string) error {
+	name = strings.TrimSpace(name)
+	letters, prevSep := 0, true // a separator at the start is one too many
+	for _, r := range name {
+		switch {
+		case unicode.IsLetter(r):
+			letters++
+			prevSep = false
+		case r == ' ' || r == '-' || r == '\'' || r == '’':
+			if prevSep {
+				return fmt.Errorf("family name %q must have a space, hyphen or apostrophe only between letters", name)
+			}
+			prevSep = true
+		default:
+			return fmt.Errorf("family name %q may only use letters, spaces, hyphens and apostrophes between letters", name)
+		}
+	}
+	if prevSep && letters > 0 { // the name ends on a separator
+		return fmt.Errorf("family name %q must have a space, hyphen or apostrophe only between letters", name)
+	}
+	if letters < 2 || letters > 20 {
+		return fmt.Errorf("family name must be 2 to 20 letters")
+	}
+	return nil
+}
+
+// renameFamily gives family famID the name, or says why not. Only the
+// record's name changes: everybody who ever carried the family is
+// numbered by family, living and dead alike, and children born later
+// take the family number, so the new name is everywhere at once. The
+// old name is kept in Former so no other family takes it by itself.
+func (w *World) renameFamily(famID int, name string) (string, error) {
+	name = strings.TrimSpace(name)
+	f := w.lives.familyByID(famID)
+	if f == nil {
+		return "", fmt.Errorf("no family with number %d", famID)
+	}
+	if err := ValidateFamilyName(name); err != nil {
+		return "", err
+	}
+	for i := range w.lives.Families {
+		other := &w.lives.Families[i]
+		if other.ID == famID {
+			if strings.EqualFold(other.Name, name) {
+				return "", fmt.Errorf("the family already has the name %q", name)
+			}
+			continue
+		}
+		if strings.EqualFold(other.Name, name) || slices.ContainsFunc(other.Former, func(n string) bool {
+			return strings.EqualFold(n, name)
+		}) {
+			return "", fmt.Errorf("the name %q is already used by another family", name)
+		}
+	}
+	old := f.Name
+	if !slices.Contains(f.Former, old) {
+		f.Former = append(f.Former, old)
+	}
+	f.Name = name
+	return old, nil
+}
+
+// AdminRenameFamily renames a family from the admin panel and records
+// the change, so a save carries it and a replay re-applies it. It
+// returns the name the family had.
+func (w *World) AdminRenameFamily(famID int, name string) (string, error) {
+	old, err := w.renameFamily(famID, name)
+	if err != nil {
+		return "", err
+	}
+	w.RecordGod("rename_family", SaveGod{ID: famID, Name: strings.TrimSpace(name)})
+	return old, nil
 }

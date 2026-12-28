@@ -496,6 +496,89 @@ func (t teller) away(p *sim.Life, since int) []awayJSON {
 	return out
 }
 
+// familyInfo is one family by number, from the book.
+func (t teller) familyInfo(id int) (sim.FamilyInfo, bool) {
+	for _, f := range t.w.Families() {
+		if f.ID == id {
+			return f, true
+		}
+	}
+	return sim.FamilyInfo{}, false
+}
+
+func familyPluralName(name string) string {
+	if strings.HasSuffix(name, "s") {
+		return name + "es"
+	}
+	return name + "s"
+}
+
+// familyAway is what happened to one family since the tick since: its
+// people born, becoming couples, growing up, dying, and the family
+// itself dying out. Everybody who ever carried the name counts, even
+// a person who later took another name in a new couple; a forgotten
+// person still counts for the day the family died out, which the
+// record keeps. At most awayMost lines, the heaviest first, then in
+// the order they happened.
+func (t teller) familyAway(id int, info sim.FamilyInfo, since int) []awayJSON {
+	var items []missed
+	told := map[string]bool{}
+	key := func(e sim.LifeEvent) string {
+		if e.Kind == sim.LifeHome {
+			return fmt.Sprintf("%s on %d", e.Kind, e.Tick)
+		}
+		return fmt.Sprintf("%s %d", e.Kind, e.Who)
+	}
+	for _, memberID := range t.familyMembers(id) {
+		p := t.l.Find(memberID)
+		if p == nil {
+			continue
+		}
+		if p.Since > since {
+			switch p.Start {
+			case sim.Born:
+				items = append(items, missed{65, t.line(p.Since, p.Name+" "+t.begins(p)+".")})
+			case sim.Came:
+				items = append(items, missed{30, t.line(p.Since, p.Name+" "+t.begins(p)+".")})
+			}
+		}
+		for _, e := range p.Events {
+			if e.Tick <= since || e.Kind == sim.LifeLost || told[key(e)] {
+				continue
+			}
+			if e.Kind == sim.LifeChild || e.Kind == sim.LifeHome {
+				told[key(e)] = true
+			}
+			items = append(items, missed{weight(e), t.line(e.Tick, p.Name+" "+t.says(p, e)+".")})
+		}
+	}
+	if info.DiedOut && info.LastTick > since {
+		items = append(items, missed{110, t.line(info.LastTick, fmt.Sprintf("The %s have died out: %s was the last.", familyPluralName(info.Name), info.LastName))})
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	slices.SortStableFunc(items, func(a, b missed) int { return cmp.Or(b.weight-a.weight, b.line.Tick-a.line.Tick) })
+	items = items[:min(len(items), awayMost)]
+	slices.SortStableFunc(items, func(a, b missed) int { return a.line.Tick - b.line.Tick })
+	out := make([]awayJSON, 0, len(items))
+	for _, m := range items {
+		out = append(out, awayJSON{"family", m.line})
+	}
+	return out
+}
+
+// familyMembers is everybody who ever carried family id, from the
+// family's own record — not only the people the book still has.
+func (t teller) familyMembers(id int) []int {
+	for i := range t.l.Families {
+		if t.l.Families[i].ID == id {
+			return t.l.Families[i].Members
+		}
+	}
+	return nil
+}
+
 // counts is how many were born and died since then, and what is left of them.
 func (t teller) counts(since int) (out []missed) {
 	born, died, hungry := 0, 0, 0
