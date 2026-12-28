@@ -102,6 +102,37 @@ func TestLifePage(t *testing.T) {
 
 func str(n int) string { b, _ := json.Marshal(n); return string(b) }
 
+// A life story carries the person's family name and number, so the
+// story opened from a family tree can be headed "Dina Neryn" with
+// the family name as a button, as the living villager's panel is.
+func TestLifeCarriesFamily(t *testing.T) {
+	t.Parallel()
+	w := sim.NewWorld(1)
+	w.SetBrain(llm.NewStub(1))
+	for range 100 * sim.DayTicks {
+		w.Tick()
+	}
+	box := newWorldBox(w)
+	names := map[int]string{}
+	for _, f := range w.Families() {
+		names[f.ID] = f.Name
+	}
+	checked := 0
+	for _, p := range w.Lives().People {
+		if p.Family == 0 || names[p.Family] == "" {
+			continue
+		}
+		s := askLife(t, box, "person="+str(p.ID))
+		if s.Person.FamilyID != p.Family || s.Person.FamilyName != names[p.Family] {
+			t.Errorf("person %d: life says family %d %q, the book says %d %q", p.ID, s.Person.FamilyID, s.Person.FamilyName, p.Family, names[p.Family])
+		}
+		checked++
+	}
+	if checked == 0 {
+		t.Error("no person with a family name was checked")
+	}
+}
+
 // A save from before the book says so, and what happens from then on is told.
 func TestLifeFromBefore(t *testing.T) {
 	t.Parallel()

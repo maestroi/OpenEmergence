@@ -14,6 +14,10 @@
 #mine[aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
 #life h3, #life h4 { margin:17px 0 4px; padding-top:14px; border-top:1px solid var(--edge); color:var(--gold); font-size:14px; font-weight:650 }
 #person.past #life h3 { margin-top:0; padding-top:0; border:none; font-size:20px }
+#life h3 .family-name { display:inline; height:auto; min-height:0; padding:0; border:none; border-radius:3px;
+  background:none; font:inherit; color:var(--ink); font-weight:650; cursor:pointer;
+  text-decoration:underline; text-decoration-color:var(--gold); text-decoration-thickness:1px; text-underline-offset:3px }
+#life h3 .family-name:hover { background:#ffffff14 }
 #life p { margin:0 0 8px; font-size:14px }
 #life ol { margin:0; padding:0; list-style:none; font-size:13px }
 #life li { padding:5px 0; color:#d5e0d7 }
@@ -35,6 +39,7 @@
 #away .do { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
 #away .do button { height:34px; font-size:13px }
 @media (max-width:699px) {
+  #life h3 .family-name { display:inline-block; min-height:44px; padding:0 8px; vertical-align:middle }
   #panel:not([hidden]):has(#person.past) #personTab { display:flex }
   #mine, #person-row #follow, #myChip, .kin button, #away .shut, #away .do button { min-height:44px }
   #away .shut { width:44px }

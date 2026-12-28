@@ -153,7 +153,19 @@
       window.familyTreeReturn = null;
       nodes.push(button('← Back to the family tree', () => window.showFamilyTree?.(back.familyId), { id: 'treeBack' }));
     }
-    nodes.push(make('h3', {}, past === null ? 'Life story' : s.person.name));
+    if (past === null) {
+      nodes.push(make('h3', {}, 'Life story'));
+    } else {
+      // The full name, with the family name as a button, as the
+      // living villager's panel shows it.
+      const heading = make('h3', {}, s.person.name);
+      if (s.person.family_name) {
+        heading.append(make('span', {}, ' '));
+        heading.append(button(s.person.family_name, () => window.openFamilies?.(s.person.family_id), {
+          className: 'family-name', title: 'Show the ' + s.person.family_name + ' family' }));
+      }
+      nodes.push(heading);
+    }
     if (!s.person.alive) nodes.push(make('p', {}, ending(s.person)));
     nodes.push(make('ol', {}, ...s.story.map(l => make('li', {}, ...(l.when ? [make('time', {}, l.when)] : []), l.text))), ...family(s));
     box.replaceChildren(...nodes);

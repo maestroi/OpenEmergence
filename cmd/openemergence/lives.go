@@ -28,14 +28,16 @@ type lifeJSON struct {
 }
 
 type aboutJSON struct {
-	ID       int    `json:"id"`
-	Name     string `json:"name"`
-	Since    int    `json:"since"` // with the name it tells whether a number still means the same person
-	Alive    bool   `json:"alive"`
-	Villager *int   `json:"villager"`      // its id in /api/state, null when it is not there any more
-	End      string `json:"end,omitempty"` // how it died: "died of old age, 112 days old"
-	EndWhen  string `json:"end_when,omitempty"`
-	EndTick  int    `json:"end_tick,omitempty"`
+	ID         int    `json:"id"`
+	Name       string `json:"name"`
+	Since      int    `json:"since"` // with the name it tells whether a number still means the same person
+	Alive      bool   `json:"alive"`
+	Villager   *int   `json:"villager"`      // its id in /api/state, null when it is not there any more
+	FamilyName string `json:"family_name,omitempty"`
+	FamilyID   int    `json:"family_id,omitempty"`
+	End        string `json:"end,omitempty"` // how it died: "died of old age, 112 days old"
+	EndWhen    string `json:"end_when,omitempty"`
+	EndTick    int    `json:"end_tick,omitempty"`
 }
 
 type storyJSON struct {
@@ -111,6 +113,15 @@ type teller struct {
 
 func (t teller) about(p *sim.Life) aboutJSON {
 	a := aboutJSON{ID: p.ID, Name: p.Name, Since: p.Since, Alive: true, Villager: t.place(p.ID)}
+	if p.Family > 0 {
+		a.FamilyID = p.Family
+		for _, f := range t.w.Families() {
+			if f.ID == p.Family {
+				a.FamilyName = f.Name
+				break
+			}
+		}
+	}
 	if e, dead := p.Death(); dead {
 		a.Alive, a.End, a.EndTick = false, t.says(p, e), e.Tick
 		if e.What != "unknown" {
