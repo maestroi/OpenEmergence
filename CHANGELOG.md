@@ -4,7 +4,7 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## 0.14.1
+## Unreleased
 
 - **The family chooser's died-out picks fit their buttons
   (fault 15)**: the text of a died-out family in "Choose my
@@ -117,6 +117,9 @@ are that version's section below (the release workflow extracts it verbatim).
   including those in Families and the villager's panel): a new
   fault fails, and so does a baseline line that is no longer true.
   The page itself is unchanged.
+
+## 0.14.1
+
 - The dead stay dead in the book of lives: somebody whose place went to
   a newborn on the night a relative died got one more line in their
   story, and their family counted them as living again.
