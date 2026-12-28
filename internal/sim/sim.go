@@ -298,7 +298,7 @@ type Villager struct {
 	CarryStone   int
 	CarryFish    int
 	Home         int    // goal-4 M1c: the building index of the villager's bed, -1 when it sleeps outside
-	IsChild      bool   // goal-4 M1d (GOAL "Families and births"): a child eats, never works, and becomes an adult after 4 game days
+	IsChild      bool   // goal-4 M1d (GOAL "Families and births"): a child eats and does not work (care.go: an older one helps) until child_days
 	bornTick     int    // goal-4 M1d: the tick the child was born (0 for an adult)
 	fishWork     int    // fish ticks banked toward the next fish (per villager)
 	workKind     string // M1e (GOAL "Fish"/"Resources"/"Buildings"): the multi-tick work this villager is mid-way through ("fish", "chop", "quarry", "build") — the work advances a tick at a time while the villager stays at it, without spending an ask per work tick

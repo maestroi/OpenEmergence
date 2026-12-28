@@ -54,6 +54,9 @@ func TestTownSaves(t *testing.T) {
 
 	// --- the stock town world reaches every mid-state and is saved there ---
 	w := townWorld(t, 1)
+	w.SetRule("care", 0) // with long lives a village is a town later
+	w.SetRule("life_days", 120)
+	w.SetRule("child_days", 12)
 	const budget = 9500
 	var hs []uint64 // the world's StateHash after every tick — the never-saved reference
 	var ticks [5]int
@@ -227,7 +230,7 @@ func TestTownSaves(t *testing.T) {
 	for _, r := range []struct {
 		name string
 		val  int
-	}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}} {
+	}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"life_days", 120}, {"child_days", 12}} {
 		if err := w4.SetRule(r.name, r.val); err != nil {
 			t.Fatal(err)
 		}

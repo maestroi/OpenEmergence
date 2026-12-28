@@ -156,6 +156,9 @@ func (w *World) tastes(i int) []string {
 // teacher is who child i learns from: the parent who knows most of any job, else
 // the best worker of the village. -1 when nobody knows anything.
 func (w *World) teacher(i int) int {
+	if old := w.mentor(i); old >= 0 { // care.go
+		return old
+	}
 	best, most := -1, 0
 	for _, family := range []bool{true, false} {
 		for j := range w.villagers {
@@ -183,12 +186,21 @@ func (w *World) learnFrom(i, j int) {
 	p, best := &w.villagers[i].person, w.villagers[j].person.Work
 	k := slices.Index(best[:], slices.Max(best[:]))
 	most := min(best[k], w.Rule("level_work")*taught*taught)
-	p.Work[k] = max(p.Work[k], min(most, p.Work[k]+w.Rule("teach_work")*w.level(best[k])*(5+p.Stats[Intelligence])/10))
+	gain := w.Rule("teach_work") * w.level(best[k]) * (5 + p.Stats[Intelligence]) / 10
+	if w.careOn() && w.Old(j) {
+		gain /= fromOld
+	} else if w.careOn() {
+		gain /= fromParent
+	}
+	p.Work[k] = max(p.Work[k], min(most, p.Work[k]+gain))
 }
 
 // workAs is one tick of villager i's job, and now and then a second one for
 // somebody who is good at it.
 func (w *World) workAs(i int) (act, note string) {
+	if act = w.pause(i); act != "" { // care.go
+		return act, ""
+	}
 	if act, note = w.work(i); !w.peopleOn() {
 		return act, note
 	}
@@ -198,6 +210,9 @@ func (w *World) workAs(i int) (act, note string) {
 		return act, note
 	}
 	p.Spare += w.Rule("stat_speed")*p.Stats[jobStat[k]] + w.Rule("level_speed")*w.level(p.Work[k])
+	if miss := w.missing(i); miss > 0 { // care.go
+		p.Spare -= 100 * miss / (100 - miss)
+	}
 	if p.Spare < 100 {
 		return act, note
 	}

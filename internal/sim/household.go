@@ -130,7 +130,7 @@ func (w *World) households() []Event {
 		if p := v.shift.Partner; p > 0 && w.villagers[p-1].Dead {
 			v.shift.Partner, v.since = 0, w.tick
 		}
-		if v.IsChild && w.tick-v.bornTick >= w.Rule("child_days")*DayTicks {
+		if v.IsChild && w.tick-v.bornTick >= w.childDays()*DayTicks {
 			v.IsChild = false
 			if w.yearsOn() {
 				w.say("%s is grown up and starts to work.", v.Name)
@@ -169,7 +169,7 @@ func (w *World) households() []Event {
 			continue
 		}
 		last, all := max(v.shift.LastKid, w.villagers[j].shift.LastKid), w.Survivors()
-		if last > 0 && w.tick-last < w.birthGap(all) {
+		if last > 0 && w.tick-last < w.birthGap(all) || w.busyHome(i, j) {
 			missing = max(missing, tooSoon)
 			continue
 		}

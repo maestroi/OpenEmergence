@@ -34,6 +34,9 @@ var playedVillages = func() (all [13]func() *played) {
 func play400(seed int64) *played {
 	w := stubVillage(seed)
 	w.SetRule("land", 0) // the numbers of families are from before land
+	w.SetRule("care", 0) // and long lives
+	w.SetRule("life_days", 120)
+	w.SetRule("child_days", 12)
 	p := &played{w: w, day0: len(w.Families())}
 	for tick := 1; tick <= 400*sim.DayTicks; tick++ {
 		for _, ev := range w.Tick() {
@@ -511,6 +514,9 @@ func TestFamiliesOldBookBiggestQuiet(t *testing.T) {
 	t.Parallel()
 	w := stubVillage(1)
 	w.SetRule("land", 0) // this very village, from before land
+	w.SetRule("care", 0) // and long lives
+	w.SetRule("life_days", 120)
+	w.SetRule("child_days", 12)
 	for range 100 * sim.DayTicks {
 		w.Tick()
 	}

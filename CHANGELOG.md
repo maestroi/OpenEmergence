@@ -6,6 +6,14 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Longer lives** (new rule `care`, on in a new world): people live for
+  about 320 days instead of 120 and are children for 80 instead of 12.
+  Small children have to be looked after, by an old grandparent or else by
+  their parents, who get less work done; they eat half. Older children
+  pick berries. Old people do half the work and teach their grandchildren.
+  Fewer children are born when there is no time or food for them, and in
+  need everybody works. The page says who looks after whom. A world saved
+  before the rule keeps its short lives.
 - **Building sizes** (new rule `sizes`, on in a new world): a well is one
   square, new storehouses are 3×3, workshops and archives 3×2, and a farm
   is a red farmhouse with twelve field squares around it, instead of a

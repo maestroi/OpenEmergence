@@ -396,6 +396,7 @@ function gameTime(tick, day) {
 
 function describe(action, target, s, v) {
   if (action === 'carry_water') return 'carrying water'; // goal-9 M4: the fire fight
+  if (action === 'care') return 'looking after the children'; // sim/care.go
   if (action !== 'move_to') return action + (target ? ' '+target : '');
   if (!target) return 'walking';
   const point = /^(?:bush )?(\d+),\s*(\d+)$/.exec(target);
@@ -496,8 +497,9 @@ function renderSel(s) {
     : 'home · ' + ((s.buildings || [])[v.home]?.kind || ('#' + v.home));
   identity.appendChild(element('span', home, 'action'));
   if (v.age != null) {
-    identity.appendChild(element('span', 'Age · ' + v.age + ' days' + (v.is_child ? ', a child' : v.old ? ', old' : ''), 'action'));
+    identity.appendChild(element('span', 'Age · ' + v.age + ' days' + (v.small ? ', a small child' : v.is_child ? ', a child' : v.old ? ', old' : ''), 'action'));
   }
+  if (v.care?.length) identity.appendChild(element('span', 'Looks after · ' + v.care.join(', '), 'action'));
   if (v.family?.length) {
     identity.appendChild(element('span', 'Family · ' + v.family.join(', '), 'action'));
   }

@@ -185,6 +185,7 @@ func TestBirthsByCouple(t *testing.T) {
 		}
 	}
 	w := couple()
+	w.SetRule("child_days", 12)
 	w.households()
 	kid := w.villagers[2]
 	if !kid.IsChild || kid.Home != 1 || kid.shift.Parents != [2]int{1, 2} {

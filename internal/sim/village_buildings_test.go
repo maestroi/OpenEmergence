@@ -238,6 +238,9 @@ func TestBuildings(t *testing.T) {
 	// --- the farm plot adds 8 field tiles next to it ---
 	w5 := NewWorld(1)
 	w5.SetRule("land", 0) // the old farm; land_test.go and sizes_test.go have the new ones
+	w5.SetRule("care", 0) // and long lives
+	w5.SetRule("life_days", 120)
+	w5.SetRule("child_days", 12)
 	w5.village.Wood = 4
 	px, py := w5.firstBuildTile("farm_plot")
 	if px < 0 || !w5.execute(0, Decision{Action: "propose", Target: fmt.Sprintf("farm_plot,%d,%d", px, py), Source: "stub"}) {

@@ -652,14 +652,16 @@ type villagerJSON struct {
 	Action    string         `json:"action"`
 	Thinking  bool           `json:"thinking"` // M5b: waiting a model reply — the panel says `thinking…` (GOAL.md L10)
 	Last      []any          `json:"last"`
-	Memories  []memoryJSON   `json:"memories"`  // M4a: newest first, ≤20 (GOAL.md L9)
-	Relations []relationJSON `json:"relations"` // M4b: friends/rivals with scores (GOAL.md L9, PLAN contract)
-	Plan      planJSON       `json:"plan"`      // M2a: today's day plan with the current step (GOAL "Day plan")
-	Focus     focusJSON      `json:"focus"`     // goal-6 M2a: what comes first for the villager now, in GOAL's words (GOAL "How a person uses it")
-	Job       string         `json:"job"`       // goal-4 M1a: the villager's job ("none" until one is named, M2)
-	IsChild   bool           `json:"is_child"`  // goal-4 M1a: false until births land (M1d/M5)
-	Home      *int           `json:"home"`      // goal-4 M1a: null until houses land (M1c) — a building index or null
-	Family    []string       `json:"family"`    // living relatives: "Ana (partner)" (sim/household.go)
+	Memories  []memoryJSON   `json:"memories"`        // M4a: newest first, ≤20 (GOAL.md L9)
+	Relations []relationJSON `json:"relations"`       // M4b: friends/rivals with scores (GOAL.md L9, PLAN contract)
+	Plan      planJSON       `json:"plan"`            // M2a: today's day plan with the current step (GOAL "Day plan")
+	Focus     focusJSON      `json:"focus"`           // goal-6 M2a: what comes first for the villager now, in GOAL's words (GOAL "How a person uses it")
+	Job       string         `json:"job"`             // goal-4 M1a: the villager's job ("none" until one is named, M2)
+	IsChild   bool           `json:"is_child"`        // goal-4 M1a: false until births land (M1d/M5)
+	Small     bool           `json:"small,omitempty"` // sim/care.go: a child that has to be looked after
+	Care      []string       `json:"care,omitempty"`  // sim/care.go: the small children it looks after
+	Home      *int           `json:"home"`            // goal-4 M1a: null until houses land (M1c) — a building index or null
+	Family    []string       `json:"family"`          // living relatives: "Ana (partner)" (sim/household.go)
 	// families (part 1): the name the villager carries, and its number —
 	// the panel shows "Kaya Ashford" with Ashford as a button.
 	FamilyName string `json:"family_name,omitempty"`
@@ -1043,7 +1045,8 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		}
 		st.Model.Open, st.Model.Waiting, st.Model.AvgReplyMS = tracker.snapshot()
 	}
-	for i, v := range w.Villagers() {
+	everybody := w.Villagers()
+	for i, v := range everybody {
 		if w.Gone(i) {
 			continue
 		}
@@ -1066,6 +1069,11 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			}
 		}
 		familyName, familyID := w.FamilyOf(i)
+		var care []string
+		kids, _ := w.Care(i)
+		for _, k := range kids {
+			care = append(care, everybody[k].Name)
+		}
 		st.Villagers = append(st.Villagers, villagerJSON{
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			FamilyName: familyName, FamilyID: familyID,
@@ -1077,6 +1085,8 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Plan:      plan,
 			Focus:     focusOf(w, i),
 			Job:       v.Job,
+			Small:     w.Small(i),
+			Care:      care,
 			IsChild:   v.IsChild,  // goal-4 M1d: children are born (GOAL "Families and births")
 			Tool:      v.Tool > 0, // goal-7 M7: the panel says "has a tool"
 			Knows:     v.Knows,    // goal-9 M10: the panel says what the villager knows

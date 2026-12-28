@@ -21,7 +21,7 @@ func TestFireOffIsTheOldGame(t *testing.T) {
 	for i, want := range [3]uint64{0x4d0f00b421e6d2c7, 0x3948a4b39374a97a, 0xe833aae57290c444} {
 		t.Run(fmt.Sprintf("seed%d", i+1), func(t *testing.T) {
 			t.Parallel()
-			w := peopled(t, int64(i+1), 64, map[string]int{"disasters": 0, "tidy": 0, "writing": 0, "land": 0}) // the old game: no disasters, no tidy, no writing
+			w := peopled(t, int64(i+1), 64, map[string]int{"disasters": 0, "tidy": 0, "writing": 0, "land": 0, "care": 0, "life_days": 120, "child_days": 12}) // the old game: no disasters, no tidy, no writing
 			if ticks(w, 60*sim.DayTicks); w.StateHash() != want {
 				t.Errorf("state %016x, was %016x", w.StateHash(), want)
 			}
@@ -127,8 +127,8 @@ func TestFireOldVillages(t *testing.T) {
 	}
 
 	t.Run("switchedOffWhole", func(t *testing.T) {
-		w := peopled(t, 5, 64, map[string]int{"fire_chance": 0, "land": 0}) // no natural fire while we set the stage
-		ticks(w, 30*sim.DayTicks)                                           // a village with houses to burn
+		w := peopled(t, 5, 64, map[string]int{"fire_chance": 0, "land": 0, "care": 0, "life_days": 120, "child_days": 12}) // no natural fire while we set the stage
+		ticks(w, 30*sim.DayTicks)                                                                                          // a village with houses to burn
 		w.AdminSetRule("disasters", 3)
 		w.AdminSetRule("fire_deaths", 100)
 		houses := []int{}

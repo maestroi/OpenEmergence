@@ -172,6 +172,11 @@ func choicePrompt(v sim.ChoiceView) string {
 	if v.Season != "" && v.Age >= 0 {
 		fmt.Fprintf(&b, " You are %d days old.", v.Age)
 	}
+	if v.Caring > 0 { // sim/care.go
+		fmt.Fprintf(&b, " You look after %d small children, so you get about %d%% of a day's work done.", v.Caring, v.Works)
+	} else if v.Works > 0 && v.Works < 100 {
+		fmt.Fprintf(&b, " You are old and get about %d%% of a day's work done.", v.Works)
+	}
 	b.WriteString(selfLine(v))
 	if v.Last != "" {
 		fmt.Fprintf(&b, " Last you worked as %s.", v.Last)
