@@ -94,7 +94,10 @@ Part 2 is the tree. The family names and the list are part 1, and
 
    Press it and the story panel closes and the tree is there again
    (on a phone the Families box closes to show the story, and this
-   button opens the tree again). You can do the same with
+   button opens the tree again). Follow a relative from the
+   **Family** list in the story — say **Kaya**, Dina's partner —
+   and the button is there in the relative's story too, on a phone
+   as well as on a desktop. You can do the same with
    the keyboard: Tab to a person in the tree and press **Enter**.
    Press **Escape** to go back to the list of families, and
    **Escape** again to close it — straight from the story too,
@@ -116,6 +119,9 @@ Part 2 is the tree. The family names and the list are part 1, and
        sh checks/families-tree-lines.sh
        sh checks/families-tree-couple-lines.sh
        sh checks/families-tree-back.sh
+       sh checks/families-tree-back-relative.sh
+       sh checks/families-feed-news.sh
+       sh checks/families-feed-died-out.sh
        sh checks/families-tree-escape-phone.sh
        sh checks/families-tree-forgotten.sh
        sh checks/families-tree-singular.sh
@@ -130,6 +136,9 @@ Part 2 is the tree. The family names and the list are part 1, and
        PASS: families-tree-lines (every child joined to its parents by a line clear of the headings)
        PASS: families-tree-couple-lines (each couple's children hang from a line of their own)
        PASS: families-tree-back (Back from a life story takes you to the tree)
+       PASS: families-tree-back-relative (Back to the tree stays after following a relative)
+       --- PASS: TestChatFilterFamilyNews
+       --- PASS: TestChatLineDiedOutKeepsColon
        PASS: families-tree-escape-phone (Escape from a tree story goes back to the list, then closes)
        PASS: families-tree-forgotten (a forgotten somebody answers when pressed)
        PASS: families-tree-singular (1 person · 1 generation, 43 people · 10 generations)

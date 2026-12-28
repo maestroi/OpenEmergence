@@ -48,7 +48,8 @@ wood, stone, fish, how full the storehouses are (`stored 577/900`), the
 population and open building sites — and, once the village has a workshop or a
 tool, the tools in store (`tools 12`, "A village that evolves with the pit"). The chat box under
 the map holds the event feed, newest line at the bottom, with **All**,
-**Villagers** and **News** (couples, births, deaths, finished buildings). One
+**Villagers** and **News** (couples, births, deaths, finished buildings
+and family news). One
 column on the right shows the villagers, or the one you selected; **Admin**
 opens the admin panel in its place and **Inspector** hides it for a wider map.
 The page also has:
@@ -701,7 +702,9 @@ enter the state hash, so a village goes exactly as before.
   last."
 - **The biggest family** is news only when another family than before
   has more living people than every other one, and at most once in ten
-  days: "The Ashfords are now the biggest family."
+  days: "The Ashfords are now the biggest family." Both family lines
+  are in the **News** tab of the feed as well as in **All**, with the
+  same wording as in `/api/state` — the died-out line keeps its colon.
 
 Select a villager and the panel says its full name — "Kaya Ashford" —
 with the family name as a button. The button, or **Families** in the
@@ -726,6 +729,8 @@ when it is wider or taller than the window, and choosing
 somebody in it shows their life story, headed with their full
 name and the family name as a button, with a way back to the
 tree that closes the story and puts focus in the tree.
+Following a relative from the Family list in that story keeps
+the way back with the relative's story too.
 Pressing **Escape** from a life story opened in the tree goes
 back to the list of families, story cleared, and **Escape**
 again closes it — on a phone too, where the story closes the
@@ -750,7 +755,8 @@ every child is joined to its parents by a line clear of the headings,
 `checks/families-tree-couple-lines.sh` tries that each couple's
 children hang from a line of their own,
 `checks/families-tree-back.sh` tries the way back from a life story
-to the tree, `checks/families-tree-escape-phone.sh` tries
+to the tree, `checks/families-tree-back-relative.sh` tries that it
+stays after following a relative, `checks/families-tree-escape-phone.sh` tries
 **Escape** from a story to the list, `checks/families-tree-forgotten.sh`
 tries pressing a forgotten "somebody", and
 `checks/families-tree-singular.sh` tries the tree heading of a

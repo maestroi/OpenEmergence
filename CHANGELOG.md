@@ -12,7 +12,9 @@ are that version's section below (the release workflow extracts it verbatim).
   their parents' name on the birth day, and a family that loses its
   last carrier to death or to a new couple gets one feed line naming
   that person; the biggest family is news on a clear lead change, at
-  most once in ten days. The villager panel shows the full name with
+  most once in ten days. Both lines are in the feed's **News** tab
+  as well as in **All**, with the died-out line keeping its colon.
+  The villager panel shows the full name with
   the family name as a button, and a Families button in the header
   opens the list: the living first, biggest on top, then the died-out
   with the day the last one died and who it was. Old saves load and
@@ -42,8 +44,10 @@ are that version's section below (the release workflow extracts it verbatim).
   them. A life story opened from the tree is headed with the full
   name, the family name as a button, and its "Back to the family
   tree" button closes the story and returns to the tree on a
-  desktop too, not only on a phone. Each couple's children hang
-  from a line of their own in the tree, separate from the other
+  desktop too, not only on a phone, and the way back stays when a
+  relative is followed from the Family list in the story. Each
+  couple's children hang from a line of their own in the tree,
+  separate from the other
   couples' lines. Pressing **Escape** from a life story opened
   in the tree goes back to the list of families and **Escape**
   again closes it, on a phone too, where the story closes the
