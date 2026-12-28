@@ -32,7 +32,7 @@ type aboutJSON struct {
 	Name       string `json:"name"`
 	Since      int    `json:"since"` // with the name it tells whether a number still means the same person
 	Alive      bool   `json:"alive"`
-	Villager   *int   `json:"villager"`      // its id in /api/state, null when it is not there any more
+	Villager   *int   `json:"villager"` // its id in /api/state, null when it is not there any more
 	FamilyName string `json:"family_name,omitempty"`
 	FamilyID   int    `json:"family_id,omitempty"`
 	End        string `json:"end,omitempty"` // how it died: "died of old age, 112 days old"
