@@ -154,6 +154,7 @@ their checks.
         sh checks/my-family-away-duplicate.sh
         sh checks/families-admin-add.sh
         sh checks/families-panel-row.sh
+        sh checks/families-here-badge.sh
 
     They print, when they pass:
 

@@ -717,7 +717,8 @@ with the day the last one died and who that was. `GET /api/families`
 is the list itself. By keyboard, **Tab** moves through every row in
 the list — the living and the died-out alike — and focus stays on
 the row (or on a villager's family-name button) while the list is
-refreshed.
+refreshed. The row of the family opened from a villager carries a
+"this family" badge, kept whole on one line.
 
 Choosing a family in the list shows its **tree**: the generations
 from its first people down, couples beside each other and children
@@ -782,7 +783,8 @@ and offers the tree as the story that is left of it.
 `GET /api/family-news?family=ID&since=TICK` is the news itself; it
 is watching only, like the list and the tree. `checks/my-family-away-died-out.sh`
 tries a died-out family seen at tick 23000, `checks/my-family-away-duplicate.sh`
-tries the same event told by both news sources, and
+tries the same event told by both news sources, `checks/families-here-badge.sh`
+tries the "this family" badge stays one whole label on one line, and
 `checks/families-panel-row.sh` tries the panel row at both sizes.
 
 **A name of your own**: in the admin panel's Families section,
