@@ -78,10 +78,15 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await picture('life');
   need(await click(`document.getElementById('treeBack')`, 'back to the family tree'), 'the way back to the tree cannot be clicked');
   await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length >= 25`, 'the tree after going back');
-  // By keyboard: focus a person and press Enter.
+  // By keyboard: focus a person and press Enter. The dispatch needs
+  // text:'\r' to activate a button in chrome-headless-shell, and the
+  // story must be that person's — a stale treeBack from the first
+  // life would pass a mere existence wait without Enter doing
+  // anything.
   need(await run(`(()=>{const e=document.querySelectorAll('#familyTreeInner .tree-node')[1]; e.focus(); return document.activeElement === e})()`), 'a tree person cannot be focused');
-  for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
-  await until(`!!document.getElementById('treeBack')`, 'the life story by keyboard');
+  const byKeyboard = await run(`document.querySelectorAll('#familyTreeInner .tree-node')[1].querySelector('.who').textContent`);
+  for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', text: '\r', unmodifiedText: '\r', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await until(`document.querySelector('#life h3')?.textContent.includes(${JSON.stringify(byKeyboard)})`, 'the life story by keyboard for ' + byKeyboard);
   need(await click(`document.getElementById('treeBack')`, 'back to the family tree again'), 'the way back by keyboard cannot be clicked');
   await until(`!document.getElementById('familyTree').hidden`, 'the tree again');
   // Escape goes back to the list, then closes.
