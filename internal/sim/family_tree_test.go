@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	"openemergence/internal/llm"
@@ -284,6 +285,58 @@ func TestFamilyTreeSaveLoadReplay(t *testing.T) {
 	}
 	if r := sim.ReplaySave(loaded); !r.OK {
 		t.Errorf("replay: %+v", r)
+	}
+}
+
+// A couple that already shares one family name when it forms still
+// stands beside each other in the tree rebuilt from a pre-goal save:
+// seed 1, day 100, the Nym family — Tsee and Ituopo in one generation,
+// their children Krino and Dseizu directly below them, as in the
+// village played natively.
+func TestFamilyTreeOldBookPartnersBeside(t *testing.T) {
+	t.Parallel()
+	w := stubVillage(1)
+	for range 100 * sim.DayTicks {
+		w.Tick()
+	}
+	lw := loadDoc(t, stripFamilies(t, w.Snapshot()))
+	var tree sim.FamilyTree
+	for _, f := range lw.Families() {
+		if f.Name != "Nym" {
+			continue
+		}
+		var ok bool
+		tree, ok = lw.FamilyTree(f.ID)
+		if !ok {
+			t.Fatal("the reconstructed village has no Nym tree")
+		}
+	}
+	if tree.Name == "" {
+		t.Fatal("the reconstructed village has no Nym family")
+	}
+	byName := map[string]sim.TreeNodeInfo{}
+	for _, row := range tree.Generations {
+		for _, n := range row {
+			byName[n.Name] = n
+		}
+	}
+	tsee, ituopo := byName["Tsee"], byName["Ituopo"]
+	if tsee.ID == 0 || ituopo.ID == 0 {
+		t.Fatalf("Tsee or Ituopo missing from the reconstructed Nym tree: %v", byName)
+	}
+	if tsee.Generation != ituopo.Generation {
+		t.Errorf("Tsee (generation %d) and Ituopo (generation %d) are not beside each other in the reconstructed tree", tsee.Generation, ituopo.Generation)
+	}
+	if !slices.Contains(tsee.Partners, ituopo.ID) || !slices.Contains(ituopo.Partners, tsee.ID) {
+		t.Errorf("the reconstructed tree does not record Tsee and Ituopo as partners: Tsee %+v, Ituopo %+v", tsee, ituopo)
+	}
+	for _, child := range []string{"Krino", "Dseizu"} {
+		c := byName[child]
+		if c.ID == 0 {
+			t.Errorf("%s missing from the reconstructed Nym tree", child)
+		} else if c.Generation != ituopo.Generation+1 {
+			t.Errorf("%s (generation %d) is not directly below Tsee and Ituopo (generation %d)", child, c.Generation, ituopo.Generation)
+		}
 	}
 }
 

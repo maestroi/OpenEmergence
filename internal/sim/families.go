@@ -364,10 +364,15 @@ func (w *World) seedFamiliesFromVillagers() {
 				continue
 			}
 			b := l.Find(a.Partner)
-			if b == nil || b.Family == 0 || b.Family == a.Family {
+			if b == nil {
 				continue
 			}
+			// The link is recorded even when both already share one
+			// name: the tree needs the couple, not only the rename.
 			l.recordPartner(a.ID, b.ID)
+			if b.Family == 0 || b.Family == a.Family {
+				continue
+			}
 			counts := w.aliveCounts()
 			winner := coupleWinner(counts, a, b)
 			if loser := b; winner != b.Family {
@@ -491,13 +496,19 @@ func (w *World) seedFamiliesFromBook() {
 		// A couple forms: only the two partners take one name, and
 		// only while both still live. Their earlier children keep theirs.
 		me, them := l.Find(a.id), l.Find(a.who)
-		if me == nil || them == nil || me.Family == 0 || them.Family == 0 || me.Family == them.Family {
+		if me == nil || them == nil {
 			continue
 		}
 		if !aliveAt(me.ID, a.tick) || !aliveAt(them.ID, a.tick) {
 			continue
 		}
+		// The link is recorded even when both already share one name
+		// (children of couples who took the same name) or one has no
+		// name yet: the tree needs the couple, not only the rename.
 		l.recordPartner(me.ID, them.ID)
+		if me.Family == 0 || them.Family == 0 || me.Family == them.Family {
+			continue
+		}
 		counts := map[int]int{}
 		for i := range l.People {
 			if l.People[i].Family > 0 && aliveAt(l.People[i].ID, a.tick) {
@@ -528,10 +539,13 @@ func (w *World) seedFamiliesFromBook() {
 			continue
 		}
 		b := l.Find(a.Partner)
-		if b == nil || b.Family == 0 || b.Family == a.Family || !aliveAt(b.ID, w.tick) {
+		if b == nil || !aliveAt(b.ID, w.tick) {
 			continue
 		}
-		l.recordPartner(a.ID, b.ID)
+		l.recordPartner(a.ID, b.ID) // even when both already share one name
+		if b.Family == 0 || b.Family == a.Family {
+			continue
+		}
 		counts := w.aliveCounts()
 		winner := coupleWinner(counts, a, b)
 		if loser := b; winner != b.Family {
