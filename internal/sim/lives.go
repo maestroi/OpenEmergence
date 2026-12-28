@@ -231,6 +231,11 @@ func (w *World) beginLives() {
 	}
 	w.lives.BiggestTick = -1 << 30 // the first biggest family is news at once
 	w.seedFamiliesFromVillagers()
+	if w.tick > 0 { // a book beginning on a loaded old save: the families
+		// were already as they were, so take the biggest as it stands
+		// instead of announcing it at once
+		w.seedBiggestBaseline()
+	}
 	w.watchLives()
 	w.seedFound() // what already stands was found before the book began
 }
@@ -375,7 +380,7 @@ func (w *World) keepLives() []Event {
 			}
 		}
 		if p.Family == 0 {
-			p.Family = w.newFamily()
+			p.Family = w.newFamily(w.tick)
 		}
 		p.FamilySince = w.tick
 		l.Next++

@@ -106,16 +106,18 @@ func (l *Lives) addMember(famID, personID int) {
 	}
 }
 
-// newFamily makes a family with a fresh name, beginning now. Its first
-// member is added by the caller.
-func (w *World) newFamily() int {
+// newFamily makes a family with a fresh name, beginning at since.
+// Its first member is added by the caller. A book replayed from an
+// old save passes the tick the name began, not the tick it is loaded:
+// a family cannot begin on the load day and die out before it.
+func (w *World) newFamily(since int) int {
 	l := &w.lives
 	used := map[string]bool{}
 	for _, f := range l.Families {
 		used[f.Name] = true
 	}
 	id := len(l.Families) + 1
-	l.Families = append(l.Families, FamilyRecord{ID: id, Name: w.nextFamilyName(used), Since: w.tick})
+	l.Families = append(l.Families, FamilyRecord{ID: id, Name: w.nextFamilyName(used), Since: since})
 	return id
 }
 
@@ -286,7 +288,7 @@ func (w *World) seedFamiliesFromVillagers() {
 		if hasParent {
 			continue
 		}
-		p.Family, p.FamilySince = w.newFamily(), w.tick
+		p.Family, p.FamilySince = w.newFamily(p.Since), w.tick
 		l.addMember(p.Family, p.ID)
 	}
 	mergeCouples() // a couple and its children at home share one
@@ -303,7 +305,7 @@ func (w *World) seedFamiliesFromVillagers() {
 			}
 		}
 		if p.Family == 0 {
-			p.Family, p.FamilySince = w.newFamily(), w.tick
+			p.Family, p.FamilySince = w.newFamily(p.Since), w.tick
 			l.addMember(p.Family, p.ID)
 		}
 	}
@@ -372,7 +374,7 @@ func (w *World) seedFamiliesFromBook() {
 				}
 			}
 			if p.Family == 0 {
-				p.Family, p.FamilySince = w.newFamily(), a.tick
+				p.Family, p.FamilySince = w.newFamily(a.tick), a.tick
 				l.addMember(p.Family, p.ID)
 			}
 			continue
@@ -435,22 +437,34 @@ func (w *World) seedFamiliesFromBook() {
 		}
 	}
 	w.markDiedOut()
-	// The biggest family, without news: a change from here is news at once.
-	if counts := w.aliveCounts(); len(counts) > 0 {
-		best, n := 0, 0
-		unique := true
-		for id, c := range counts {
-			if c > n {
-				best, n, unique = id, c, true
-			} else if c == n {
-				unique = false
-			}
-		}
-		if unique {
-			l.Biggest = best
+	w.seedBiggestBaseline()
+}
+
+// seedBiggestBaseline takes the biggest family as it stands, without
+// news: the village was already as it was when the book was loaded,
+// so a tie at the top is not a change and the first lead after the
+// load is not news at once. The ten days of quiet after a load stand
+// in for the announcement that the old book never kept.
+func (w *World) seedBiggestBaseline() {
+	l := &w.lives
+	counts := w.aliveCounts()
+	if len(counts) == 0 {
+		l.BiggestTick = w.tick
+		return
+	}
+	best, n := 0, 0
+	unique := true
+	for id, c := range counts {
+		if c > n {
+			best, n, unique = id, c, true
+		} else if c == n {
+			unique = false
 		}
 	}
-	l.BiggestTick = w.tick - 10*DayTicks
+	if unique && n > 0 {
+		l.Biggest = best
+	}
+	l.BiggestTick = w.tick
 }
 
 // markDiedOut silently records the families that have nobody living, for

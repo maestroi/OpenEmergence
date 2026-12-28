@@ -366,3 +366,77 @@ func TestFamiliesOldBookLong(t *testing.T) {
 		})
 	}
 }
+
+// stripFamilies makes a save as a version before family names kept them:
+// no family records and no family on any person, but the book itself.
+func stripFamilies(t *testing.T, doc sim.SaveDoc) sim.SaveDoc {
+	t.Helper()
+	if len(doc.Lives.Families) == 0 {
+		t.Fatal("the save has no families to strip")
+	}
+	doc.Lives.Families = nil
+	doc.Lives.Biggest, doc.Lives.BiggestTick = 0, 0
+	for i := range doc.Lives.People {
+		doc.Lives.People[i].Family, doc.Lives.People[i].FamilySince = 0, 0
+	}
+	return doc
+}
+
+// A book replayed from a pre-goal save begins each family when it
+// began, not when the save was loaded: a family cannot have started
+// on the load day and died out before it.
+func TestFamiliesOldBookSince(t *testing.T) {
+	t.Parallel()
+	w := stubVillage(1)
+	for range 100 * sim.DayTicks {
+		w.Tick()
+	}
+	live := map[string]sim.FamilyInfo{}
+	for _, f := range w.Families() {
+		live[f.Name] = f
+	}
+	lw := loadDoc(t, stripFamilies(t, w.Snapshot()))
+	seenEarly := false
+	for _, f := range lw.Families() {
+		want, ok := live[f.Name]
+		if !ok {
+			t.Errorf("reconstructed family %s was never a live family", f.Name)
+			continue
+		}
+		if f.Since != want.Since {
+			t.Errorf("%s reconstructed Since %d, live was %d", f.Name, f.Since, want.Since)
+		}
+		if f.Since > 100*sim.DayTicks {
+			t.Errorf("%s begins after the save was made: Since %d", f.Name, f.Since)
+		}
+		if f.DiedOut && f.Since > f.LastTick {
+			t.Errorf("%s began on tick %d, after its last one died on tick %d", f.Name, f.Since, f.LastTick)
+		}
+		if f.Since < 100*sim.DayTicks {
+			seenEarly = true
+		}
+	}
+	if !seenEarly {
+		t.Error("every reconstructed family begins on the load day")
+	}
+}
+
+// Continuing a pre-goal save does not announce the biggest family
+// at once: the families were already as they were when the save was
+// made, and a tie at the top is not a change.
+func TestFamiliesOldBookBiggestQuiet(t *testing.T) {
+	t.Parallel()
+	w := stubVillage(1)
+	for range 100 * sim.DayTicks {
+		w.Tick()
+	}
+	lw := loadDoc(t, stripFamilies(t, w.Snapshot()))
+	lw.SetBrain(llm.NewStub(lw.Seed()))
+	for range 10 * sim.DayTicks {
+		for _, ev := range lw.Tick() {
+			if ev.Action == "village" && strings.Contains(ev.Reason, "biggest family") {
+				t.Fatalf("tick %d: biggest-family news right after loading a pre-goal save: %s", lw.CurrentTick(), ev.Reason)
+			}
+		}
+	}
+}
