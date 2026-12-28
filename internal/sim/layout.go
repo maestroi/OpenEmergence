@@ -306,7 +306,7 @@ func (w *World) clearTheWay() {
 func (w *World) cutsOff(kind string, x, y int) bool {
 	b := Building{Kind: kind, X: x, Y: y}
 	for _, o := range w.buildings {
-		if d := w.doorTile(o); b.covers(d%w.size, d/w.size) || b.covers(d%w.size+1, d/w.size) {
+		if d := w.doorTile(o); o.Kind != "farm_plot" && (b.covers(d%w.size, d/w.size) || b.covers(d%w.size+1, d/w.size)) { // a farm has no door
 			return true
 		}
 	}
@@ -397,10 +397,14 @@ func (w *World) rate(kind string) func(x, y int) spot {
 	speed, worn := w.Rule("path_speed"), w.Rule("path_steps")
 	fw, fh, _ := BuildingSpan(kind)
 	steps := func(cost int) int { return (cost + speed/2) / speed }
+	var farmland []bool
+	if kind == "farm_plot" && w.landOn() {
+		farmland = w.farmland()
+	}
 	return func(x, y int) spot {
 		b := Building{Kind: kind, X: x, Y: y}
 		d := w.doorTile(b)
-		if store[d] < 0 {
+		if store[d] < 0 || w.landOn() && int(store[d]) > footRange*speed {
 			return spot{score: -1}
 		}
 		far, was := 0, 0
@@ -422,6 +426,9 @@ func (w *World) rate(kind string) func(x, y int) spot {
 				covered += 2 * speed
 			}
 		}
+		if kind != "farm_plot" {
+			covered += w.onSoil(x, y, fw, fh) * speed // good soil is for the farms
+		}
 		near := int(store[d])
 		s := spot{near: steps(near), far: steps(far)}
 		switch kind {
@@ -432,6 +439,13 @@ func (w *World) rate(kind string) func(x, y int) spot {
 			}
 		case "farm_plot", "quarry_pit":
 			s.score, s.why = near, fmt.Sprintf("Near a store (%d steps).", s.near)
+			if farmland != nil {
+				return w.rateFarm(x, y, s.near, farmland)
+			}
+			if w.stonyPit(x, y) && kind == "quarry_pit" {
+				s.score -= 10 * speed // a pit is dug for good: worth ten steps
+				s.score, s.why = max(0, s.score), fmt.Sprintf("On stony ground, %d steps from a store.", s.near)
+			}
 			if kind == "farm_plot" && w.tidyOn() && w.besideField(x, y) {
 				s.score--
 				s.why = fmt.Sprintf("Beside a field, near a store (%d steps).", s.near)
@@ -533,7 +547,7 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land"}
 
 // isOff reports the entry in the god log of a world that began without a rule.
 func isOff(g SaveGod) bool {

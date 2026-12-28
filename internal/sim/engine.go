@@ -277,6 +277,7 @@ func (w *World) Tick() []Event {
 	// L9/L25: ripe in 288 dry ticks, 144 while it rains). Goal-8 M3: a root
 	// tile grows like grain outside winter; in winter grain rests and roots
 	// grow 1 every second tick, rain or not, counted from w.tick.
+	richer := w.landOn() && w.extra(w.Rule("soil_growth"))
 	for f := range w.field {
 		tile := &w.field[f]
 		if !tile.Planted || tile.Ripe() {
@@ -294,6 +295,9 @@ func (w *World) Tick() []Event {
 			}
 			if w.wellNear(tile.X, tile.Y, WellRange) && w.tick*w.Rule("well_growth")/100 > (w.tick-1)*w.Rule("well_growth")/100 {
 				tile.Growth++ // goal-9 M11: the well's water, outside winter
+			}
+			if richer && w.goodSoil(tile.Y*w.size+tile.X) {
+				tile.Growth++
 			}
 		}
 		if tile.Growth > CropRipeTicks {
@@ -1293,7 +1297,7 @@ func (w *World) execute(i int, d Decision) bool {
 			v.Action = "quarry"
 			v.Sleeping = false
 			v.workKind, v.workTile = "quarry", -1
-			if b.Dug >= w.Rule("pit_work") {
+			if b.Dug >= w.pitWork(b) {
 				b.Dug = 0
 				v.CarryStone++
 				v.workKind, v.workTile = "", -1

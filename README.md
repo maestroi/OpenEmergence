@@ -233,7 +233,7 @@ unit, default and allowed min/max (76 rules ship):
 A world started without a rules file lives by the default values in
 `rules/thriving.json` — the shipped source of the registry's defaults
 (`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3,
-`catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town`, `people` and `tidy` 1, which are
+`catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town`, `people`, `tidy` and `land` 1, which are
 not in that file, so that an old village loaded with it goes on as it was.
 `starting_stock` is the food a new village begins with; later it changes nothing.
 An unknown name or an out-of-range value is refused with a clear message
@@ -1012,6 +1012,30 @@ place and its new fields in one block.
   so people go around unless they work there. Planted squares stay walkable.
 
 A world saved without the rule goes on with `tidy` 0, exactly as before.
+
+## The land
+
+With the rule `land` on 1, as in a new world, some ground is better than other
+ground. It needs `layout` and `tidy`.
+
+- **Good soil** (dark on the map): a few large patches, one of them always near
+  the middle. Outside winter a field square on it grows `soil_growth` % faster
+  (default 50).
+- **Stony ground** (grey, with pebbles): the squares around the rocks of the
+  first day. A quarry pit on it gives `stony_gain` % more stone (default 50),
+  also when the loose rocks are gone.
+- **One farmland**: a farm and its eight squares are one block of 4×4. A new
+  farm goes on good soil within reach of a store and joins the farms that stand;
+  farms may touch each other. A second farmland starts only when that is
+  the better place. The panel of a farm says why it stands there.
+- **On foot**: a new building is at most 36 steps from a store, not only 12
+  squares in a straight line, so nothing is started across a river without a
+  bridge nearby.
+
+The village does not count on the extra harvest: it builds as many farms as it
+would on plain ground. A world saved without the rule goes on with `land` 0,
+exactly as before. The ground follows from the seed, so a save does not hold it;
+`GET /api/state` has it as `soil` and `stony`, next to `tiles`.
 
 ## The size of the map
 

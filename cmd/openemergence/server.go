@@ -203,7 +203,7 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		w := box.get()
 		st := stateOfPanel(w, tracker, panel)
 		if r.URL.Query().Get("map") == st.Map {
-			st.Tiles = nil
+			st.Tiles, st.Soil, st.Stony = nil, nil, nil
 		}
 		st.Pace = paceOfCtrl(ctrl) // M6a (GOAL.md L6): the panel shows the pace
 		if ctrl != nil {           // goal-6 pause-sync fix: the page starts synced to the server's pause
@@ -767,6 +767,8 @@ type stateJSON struct {
 	Size      int            `json:"size"`            // squares on a side of the map
 	Map       string         `json:"map"`             // names the tiles: they never change while a world lives
 	Tiles     []int          `json:"tiles,omitempty"` // left out for whoever asks with ?map= and has them
+	Soil      []int          `json:"soil,omitempty"`  // the rule land: squares of good soil and of stony ground; they go with the tiles
+	Stony     []int          `json:"stony,omitempty"`
 	Bushes    []bushJSON     `json:"bushes"`
 	Field     []fieldJSON    `json:"field"`
 	Saplings  []int          `json:"saplings,omitempty"` // goal-8 M7: the tiles that are a sapling (PLAN M7)
@@ -927,6 +929,10 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	for _, t := range tiles {
 		id.Write([]byte{byte(t)})
 	}
+	soil, stony := w.Soil(), w.Stony()
+	if len(soil)+len(stony) > 0 { // the same tiles have other ground with the rule land off
+		fmt.Fprint(id, soil, stony)
+	}
 	st := stateJSON{
 		Seed:   w.Seed(),
 		Size:   w.Size(),
@@ -936,6 +942,8 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		Time:   fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
 		Rain:   w.IsRaining(), // GOAL.md L9: the page shows when it rains
 		Tiles:  tiles,
+		Soil:   soil,
+		Stony:  stony,
 		Feed:   []string{},
 		Deaths: []deathJSON{}, // M5: the deaths[] list is always there, empty while nobody died
 		// goal-4 M1a: the village block the panel reads — the storehouse

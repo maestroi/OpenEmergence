@@ -30,6 +30,7 @@ func askDiscoveries(t *testing.T, box *worldBox) (discoveriesJSON, []byte) {
 func TestDiscoveriesAPI(t *testing.T) {
 	t.Parallel()
 	w := sim.NewWorld(1)
+	w.SetRule("land", 0) // the days are from before land
 	w.SetBrain(llm.NewStub(1))
 	for range 100 * sim.DayTicks {
 		w.Tick()

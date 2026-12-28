@@ -405,10 +405,14 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 			}
 		}
 	}
+	farms := kind == "farm_plot" && w.landOn()
 	for i := range w.buildings { // no copies: asked for every square of the map
 		b := &w.buildings[i]
 		bw, bh, _ := BuildingSpan(b.Kind)
 		if b.X <= x+fw && b.X+bw >= x && b.Y <= y+fh && b.Y+bh >= y {
+			if farms && b.Kind == kind && !(b.X < x+fw && b.X+bw > x && b.Y < y+fh && b.Y+bh > y) {
+				continue // land.go: farms stand side by side
+			}
 			return false
 		}
 	}

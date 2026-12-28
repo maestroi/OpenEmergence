@@ -146,6 +146,7 @@ func TestWritingOffGoldenHash(t *testing.T) {
 	if err := w.SetRule("writing", 0); err != nil {
 		t.Fatal(err)
 	}
+	w.SetRule("land", 0) // the hash is from before land
 	for range 14400 {
 		w.Tick()
 	}

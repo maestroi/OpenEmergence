@@ -84,7 +84,7 @@ func (w *World) Gives(i int) string {
 	case "fishing_hut":
 		return "Faster fishing nearby."
 	case "quarry_pit":
-		return fmt.Sprintf("Stone, every %d ticks.", w.Rule("pit_work"))
+		return fmt.Sprintf("Stone, every %d ticks.", w.pitWork(&b))
 	case "workshop":
 		return "Makes tools from wood and stone." // goal-7 M7: a tap says what it gives
 	case "henhouse":

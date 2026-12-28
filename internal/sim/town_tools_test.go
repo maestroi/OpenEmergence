@@ -187,6 +187,7 @@ func toolWorld(t *testing.T) *World {
 	t.Helper()
 	w := NewWorld(1)
 	w.Rules().Set("town", 1)
+	w.Rules().Set("land", 0) // a pit on plain ground
 	return w
 }
 

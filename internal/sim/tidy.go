@@ -378,6 +378,11 @@ func (w *World) besideField(x, y int) bool {
 func (w *World) addNeatPlot(bi int) bool {
 	b := w.buildings[bi]
 	x, y, fw, fh, ok := w.plotBlock(b.X, b.Y)
+	if w.landOn() {
+		if by, _, _, fits := w.farm(b.X, b.Y, w.farmland()); fits {
+			x, y, fw, fh, ok = b.X, by, 4, 2, true
+		}
+	}
 	if !ok {
 		return false
 	}
