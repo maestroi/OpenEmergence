@@ -100,9 +100,12 @@ window.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (more.open) more.open = false;
   else {
-    const wasOpen = !panel.hidden;
+    // Only a focus that would vanish with the panel goes to its button:
+    // Discoveries and Families have just put it back on their own.
+    const at = document.activeElement;
+    const lost = !panel.hidden && (!at || at === document.body || panel.contains?.(at));
     inspector(false);
-    if (wasOpen) byId('inspect')?.focus?.({ preventScroll: true });
+    if (lost) byId('inspect')?.focus?.({ preventScroll: true });
   }
 });
 
