@@ -327,7 +327,11 @@
   function mergeAway(personLines, familyLines) {
     const seen = new Set(), out = [];
     for (const l of [...personLines, ...familyLines]) {
-      const key = l.tick + '|' + l.text;
+      // The person news tells of a relative as "Hzunu (child) became a
+      // couple with Llie." and the family news as "Hzunu became a
+      // couple with Llie.": the same event, so the "(child)"-style
+      // qualifier must not keep the two apart.
+      const key = l.tick + '|' + l.text.replace(/([^\s(]+) \([^)]+\) /g, '$1 ');
       if (!seen.has(key)) { seen.add(key); out.push(l); }
     }
     const score = l => /have died out/.test(l.text) ? 110 : /died/.test(l.text) ? 100
@@ -356,7 +360,13 @@
   function welcome(s, f, died, familyDied, away) {
     const p = s?.person, who = p ? { village: s.village, id: p.id, name: p.name } : null;
     const fam = f?.family;
-    const lines = mergeAway(s?.away || [], f?.away || []);
+    let lines = mergeAway(s?.away || [], f?.away || []);
+    // The heading paragraphs below already say a person or a family
+    // died, so the list must not say it again, and the heading counts
+    // toward the six lines: at most six text lines in total.
+    if (familyDied && fam) lines = lines.filter(l => !/have died out/.test(l.text));
+    const headings = (died && p ? 1 : 0) + (familyDied && fam ? 1 : 0);
+    if (headings) lines = lines.slice(0, 6 - headings);
     const list = make('ul');
     let about = '';
     for (const l of lines) {

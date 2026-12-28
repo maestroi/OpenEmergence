@@ -76,7 +76,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     // says "Hzunu …" for the same event: the same line either way.
     const norm = texts.map(t => t.replace(/([^\s(]+) \([^)]+\) /g, '$1 '));
     const dupes = norm.filter((t, i) => norm.indexOf(t) !== i);
-    return { lines: texts.length, dupes, hzunu: norm.filter(t => t.includes('Hzunu') && t.includes('became a couple with Llie')).length, texts };
+    return { lines: texts.length, dupes, hzunu: texts.filter(t => t.includes('Hzunu') && t.includes('became a couple with Llie')).length, texts };
   })()`);
   fs.writeFileSync(out + '/my-family-away-duplicate.card.json', JSON.stringify(card, null, 2));
   need(card.hzunu === 1, 'Hzunu becoming a couple with Llie appears ' + card.hzunu + ' times, want once: ' + JSON.stringify(card.texts));
