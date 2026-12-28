@@ -88,7 +88,7 @@ byId('close').addEventListener('click', () => {
   inspector(false);
   // Closing the panel gives the focus back to the Inspector button
   // that opened it, whichever tab was showing.
-  byId('inspect').focus({ preventScroll: true });
+  byId('inspect')?.focus?.({ preventScroll: true });
 });
 for (const tab of tabs) {
   byId(tab + 'Tab').addEventListener('click', () => inspector(true, tab));
@@ -102,7 +102,7 @@ window.addEventListener('keydown', e => {
   else {
     const wasOpen = !panel.hidden;
     inspector(false);
-    if (wasOpen) byId('inspect').focus({ preventScroll: true });
+    if (wasOpen) byId('inspect')?.focus?.({ preventScroll: true });
   }
 });
 
@@ -398,7 +398,7 @@ function renderVillagerList(s) {
   const keepScroll = listEl.scrollTop;
   listEl.replaceChildren(...rows);
   if (keepScroll) listEl.scrollTop = keepScroll;
-  if (keepFocusId) byId(keepFocusId)?.focus({ preventScroll: true });
+  if (keepFocusId) byId(keepFocusId)?.focus?.({ preventScroll: true });
 }
 
 // M4 (GOAL.md L8): hunger/energy/health as bars — 10 cells, filled =
