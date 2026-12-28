@@ -267,3 +267,102 @@ func TestFamiliesBookWithoutFamilies(t *testing.T) {
 		}
 	}
 }
+
+// A long book without families: the founders start as separate families,
+// couples take one name and children take their parents', so after a
+// hundred days there are many families again — not one name for the
+// whole village, which is what joining everybody who is ever related
+// (through parents or a partner) into a single group gives.
+func TestFamiliesOldBookLong(t *testing.T) {
+	for _, days := range []int{50, 100} {
+		t.Run(fmt.Sprintf("%ddays", days), func(t *testing.T) {
+			t.Parallel()
+			w := stubVillage(1)
+			for range days * sim.DayTicks {
+				w.Tick()
+			}
+			live := map[string]sim.FamilyInfo{}
+			for _, f := range w.Families() {
+				live[f.Name] = f
+			}
+			doc := w.Snapshot()
+			if len(doc.Lives.Families) == 0 {
+				t.Fatal("the save has no families to strip")
+			}
+			doc.Lives.Families = nil
+			for i := range doc.Lives.People {
+				doc.Lives.People[i].Family, doc.Lives.People[i].FamilySince = 0, 0
+			}
+			lw := loadDoc(t, doc)
+			if lw.StateHash() != w.StateHash() {
+				t.Error("giving an old book families changed the village")
+			}
+			// Replaying the book gives the same families the live
+			// village had: same name, alive, ever and died-out day.
+			for _, f := range lw.Families() {
+				want, ok := live[f.Name]
+				if !ok {
+					t.Errorf("%d days: reconstructed family %s was never a live family", days, f.Name)
+					continue
+				}
+				if f.Alive != want.Alive || f.Ever != want.Ever || f.DiedOut != want.DiedOut || f.LastTick != want.LastTick || f.LastName != want.LastName {
+					t.Errorf("%d days: %s reconstructed as %+v, live was %+v", days, f.Name, f, want)
+				}
+			}
+			l := lw.Lives()
+			for _, p := range l.People {
+				if p.Family == 0 {
+					t.Errorf("%s has no family after loading a long book without families", p.Name)
+				}
+			}
+			fams := lw.Families()
+			if len(fams) < 10 {
+				t.Errorf("%d days: %d families, want at least 10 (founders start separate)", days, len(fams))
+			}
+			alive := 0
+			for _, f := range fams {
+				if f.Alive > 0 {
+					alive++
+				}
+			}
+			if alive < 5 || alive > 14 {
+				t.Errorf("%d days: %d families alive, want 5-14", days, alive)
+			}
+			// The founders do not all end up with one name.
+			seen := map[int]bool{}
+			for _, p := range l.People {
+				if p.Start == sim.Founder {
+					seen[p.Family] = true
+				}
+			}
+			if len(seen) < 5 {
+				t.Errorf("%d days: the founders have only %d family names, want at least 5", days, len(seen))
+			}
+			for i := range lw.Villagers() {
+				v := lw.Villagers()[i]
+				if v.Dead {
+					continue
+				}
+				if partner := lw.Shift(i).Partner; partner > 0 && partner-1 < len(lw.Villagers()) && !lw.Villagers()[partner-1].Dead {
+					a, _ := lw.FamilyOf(i)
+					b, _ := lw.FamilyOf(partner - 1)
+					if a == "" || a != b {
+						t.Errorf("couple %s and %s have families %q and %q", v.Name, lw.Villagers()[partner-1].Name, a, b)
+					}
+				}
+			}
+			lw.SetBrain(llm.NewStub(lw.Seed()))
+			for range 20 * sim.DayTicks {
+				lw.Tick()
+			}
+			for _, p := range lw.Lives().People {
+				if p.Family == 0 {
+					t.Errorf("after 20 more days %s has no family", p.Name)
+				}
+			}
+			if n := len(lw.Families()); n < 10 {
+				t.Errorf("after 20 more days: %d families, want at least 10", n)
+			}
+		})
+	}
+}

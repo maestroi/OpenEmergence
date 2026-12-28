@@ -211,117 +211,227 @@ func familyPlural(name string) string {
 	return name + "s"
 }
 
+// coupleWinner is the name a couple takes: the one fewer living people
+// have, and the older person's when that is equal. The same rule as
+// familyCouples, for seeding a book that has no families yet.
+func coupleWinner(counts map[int]int, a, b *Life) int {
+	switch {
+	case counts[b.Family] < counts[a.Family]:
+		return b.Family
+	case counts[a.Family] < counts[b.Family]:
+		return a.Family
+	case b.Since < a.Since:
+		return b.Family
+	case a.Since == b.Since && b.ID < a.ID:
+		return b.Family
+	}
+	return a.Family
+}
+
+// emptyFamily records a family whose last living carrier took another
+// name, as familyNews does when it happens in a live village: the day
+// is when the name was left, not when that person later died.
+func (w *World) emptyFamily(famID, tick int, name string) {
+	if f := w.lives.familyByID(famID); f != nil && f.DiedOut == 0 {
+		f.DiedOut, f.LastName = tick, name
+	}
+}
+
 // seedFamiliesFromVillagers gives everybody in the book a family when the
-// book begins: a couple and its children share one, everybody else gets
-// a name of their own. New worlds have no couples or children yet, so
-// every founder begins a family alone; an old save keeps as much as the
-// book still knows.
+// book begins: people without parents in the book begin a family of
+// their own, a couple takes one name, and a child takes the name its
+// parents have. New worlds have no couples or children yet, so every
+// founder begins a family alone; an old save keeps as much as the book
+// still knows. It does not join everybody who is ever related into one
+// group: a child of a couple keeps the name it was born with, and only
+// the partners change when a couple takes a name.
 func (w *World) seedFamiliesFromVillagers() {
 	l := &w.lives
-	parent := make([]int, len(w.villagers))
-	for i := range parent {
-		parent[i] = i
-	}
-	var find func(int) int
-	find = func(i int) int {
-		for parent[i] != i {
-			parent[i] = parent[parent[i]]
-			i = parent[i]
-		}
-		return i
-	}
-	union := func(a, b int) {
-		if a >= 0 && b >= 0 && a < len(w.villagers) && b < len(w.villagers) {
-			if ra, rb := find(a), find(b); ra != rb {
-				parent[rb] = ra
-			}
-		}
-	}
-	for i := range w.villagers {
-		if i >= len(l.Places) || l.Places[i] == 0 {
-			continue
-		}
-		for _, p := range w.villagers[i].shift.Parents {
-			union(i, int(p)-1)
-		}
-		union(i, w.villagers[i].shift.Partner-1)
-	}
-	seen := map[int]bool{}
-	for i := range w.villagers {
-		if i >= len(l.Places) || l.Places[i] == 0 {
-			continue
-		}
-		root := find(i)
-		if seen[root] {
-			continue
-		}
-		seen[root] = true
-		id := w.newFamily()
-		for j := range w.villagers {
-			if j >= len(l.Places) || l.Places[j] == 0 || find(j) != root {
+	// Couples take one name, among the people who already have one.
+	mergeCouples := func() {
+		for i := range l.People {
+			a := &l.People[i]
+			if a.Family == 0 || a.Partner <= 0 || a.Partner == a.ID {
 				continue
 			}
-			if p := l.Find(l.Places[j]); p != nil {
-				p.Family, p.FamilySince = id, w.tick
-				l.addMember(id, p.ID)
+			b := l.Find(a.Partner)
+			if b == nil || b.Family == 0 || b.Family == a.Family {
+				continue
+			}
+			counts := w.aliveCounts()
+			winner := coupleWinner(counts, a, b)
+			if loser := b; winner != b.Family {
+				if counts[b.Family] <= 1 {
+					w.emptyFamily(b.Family, w.tick, loser.Name)
+				}
+				loser.Family, loser.FamilySince = winner, w.tick
+				l.addMember(winner, loser.ID)
+			} else if winner != a.Family {
+				if counts[a.Family] <= 1 {
+					w.emptyFamily(a.Family, w.tick, a.Name)
+				}
+				a.Family, a.FamilySince = winner, w.tick
+				l.addMember(winner, a.ID)
 			}
 		}
 	}
+	for i := range l.People {
+		p := &l.People[i]
+		hasParent := false
+		for _, pid := range p.Parents {
+			if pid > 0 {
+				hasParent = true
+			}
+		}
+		if hasParent {
+			continue
+		}
+		p.Family, p.FamilySince = w.newFamily(), w.tick
+		l.addMember(p.Family, p.ID)
+	}
+	mergeCouples() // a couple and its children at home share one
+	for i := range l.People {
+		p := &l.People[i]
+		if p.Family > 0 {
+			continue
+		}
+		for _, pid := range p.Parents {
+			if fp := l.Find(pid); fp != nil && fp.Family > 0 {
+				p.Family, p.FamilySince = fp.Family, w.tick
+				l.addMember(p.Family, p.ID)
+				break
+			}
+		}
+		if p.Family == 0 {
+			p.Family, p.FamilySince = w.newFamily(), w.tick
+			l.addMember(p.Family, p.ID)
+		}
+	}
+	mergeCouples() // a child who is now a partner takes one name with them
 	w.markDiedOut()
 }
 
 // seedFamiliesFromBook gives a book loaded from a save that kept no
-// families a name for everybody, as far as the book still knows: parents
-// and children, and couples, share one.
+// families a name for everybody, as far as the book still knows. It
+// replays the book in the order things happened, the way a live village
+// gives names: the first people begin families of their own, a couple
+// takes one name when it forms, and a child takes the name its parents
+// have on the day of its birth. Joining everybody who is ever related
+// into one group would put the whole village under one name after a
+// few generations: children marry into other families, and only the
+// partners change when they do.
 func (w *World) seedFamiliesFromBook() {
 	l := &w.lives
-	ids := make([]int, len(l.People))
+	deathTick := map[int]int{}
 	for i := range l.People {
-		ids[i] = l.People[i].ID
-	}
-	parent := map[int]int{}
-	for _, id := range ids {
-		parent[id] = id
-	}
-	find := func(id int) int {
-		for parent[id] != id {
-			parent[id] = parent[parent[id]]
-			id = parent[id]
+		if e, dead := l.People[i].Death(); dead {
+			deathTick[l.People[i].ID] = e.Tick
 		}
-		return id
 	}
-	union := func(a, b int) {
-		if _, ok := parent[a]; ok {
-			if _, ok := parent[b]; ok && find(a) != find(b) {
-				parent[find(b)] = find(a)
+	aliveAt := func(id, tick int) bool {
+		if d, ok := deathTick[id]; ok {
+			return tick < d
+		}
+		return true
+	}
+	// kind 0 is a couple forming, kind 1 is a person beginning; a couple
+	// is in the book before the child born that night, as in keepLives.
+	type action struct{ tick, kind, id, who int }
+	actions := []action{}
+	for i := range l.People {
+		p := &l.People[i]
+		actions = append(actions, action{tick: p.Since, kind: 1, id: p.ID})
+		for _, e := range p.Events {
+			if e.Kind == LifeCouple && e.Who > 0 {
+				actions = append(actions, action{tick: e.Tick, kind: 0, id: p.ID, who: e.Who})
 			}
 		}
 	}
-	for i := range l.People {
-		p := &l.People[i]
-		for _, pid := range p.Parents {
-			union(p.ID, pid)
+	slices.SortFunc(actions, func(a, b action) int {
+		if a.tick != b.tick {
+			return a.tick - b.tick
 		}
-		union(p.ID, p.Partner)
-	}
-	for i, id := range l.Places { // a couple still living, as the world says
-		if id > 0 && i < len(w.villagers) && w.villagers[i].shift.Partner > 0 && w.villagers[i].shift.Partner-1 < len(l.Places) {
-			union(id, l.Places[w.villagers[i].shift.Partner-1])
+		if a.kind != b.kind {
+			return a.kind - b.kind
 		}
-	}
-	seen := map[int]bool{}
-	for i := range l.People {
-		p := &l.People[i]
-		if seen[find(p.ID)] {
+		return a.id - b.id
+	})
+	for _, a := range actions {
+		if a.kind == 1 {
+			p := l.Find(a.id)
+			if p == nil || p.Family > 0 {
+				continue
+			}
+			if p.Start == Born {
+				for _, pid := range p.Parents {
+					if fp := l.Find(pid); fp != nil && fp.Family > 0 {
+						p.Family, p.FamilySince = fp.Family, a.tick
+						l.addMember(p.Family, p.ID)
+						break
+					}
+				}
+			}
+			if p.Family == 0 {
+				p.Family, p.FamilySince = w.newFamily(), a.tick
+				l.addMember(p.Family, p.ID)
+			}
 			continue
 		}
-		seen[find(p.ID)] = true
-		id := w.newFamily()
-		for j := range l.People {
-			if find(l.People[j].ID) == find(p.ID) {
-				l.People[j].Family, l.People[j].FamilySince = id, w.tick
-				l.addMember(id, l.People[j].ID)
+		// A couple forms: only the two partners take one name, and
+		// only while both still live. Their earlier children keep theirs.
+		me, them := l.Find(a.id), l.Find(a.who)
+		if me == nil || them == nil || me.Family == 0 || them.Family == 0 || me.Family == them.Family {
+			continue
+		}
+		if !aliveAt(me.ID, a.tick) || !aliveAt(them.ID, a.tick) {
+			continue
+		}
+		counts := map[int]int{}
+		for i := range l.People {
+			if l.People[i].Family > 0 && aliveAt(l.People[i].ID, a.tick) {
+				counts[l.People[i].Family]++
 			}
+		}
+		winner := coupleWinner(counts, me, them)
+		if loser := them; winner != them.Family {
+			if counts[them.Family] <= 1 {
+				w.emptyFamily(them.Family, a.tick, loser.Name)
+			}
+			loser.Family, loser.FamilySince = winner, a.tick
+			l.addMember(winner, loser.ID)
+		} else if winner != me.Family {
+			if counts[me.Family] <= 1 {
+				w.emptyFamily(me.Family, a.tick, me.Name)
+			}
+			me.Family, me.FamilySince = winner, a.tick
+			l.addMember(winner, me.ID)
+		}
+	}
+	// A couple still living whose forming the book did not record
+	// (the book began with them already a couple) shares one now.
+	for i := range l.People {
+		a := &l.People[i]
+		if a.Family == 0 || a.Partner <= 0 || a.Partner == a.ID || !aliveAt(a.ID, w.tick) {
+			continue
+		}
+		b := l.Find(a.Partner)
+		if b == nil || b.Family == 0 || b.Family == a.Family || !aliveAt(b.ID, w.tick) {
+			continue
+		}
+		counts := w.aliveCounts()
+		winner := coupleWinner(counts, a, b)
+		if loser := b; winner != b.Family {
+			if counts[b.Family] <= 1 {
+				w.emptyFamily(b.Family, w.tick, loser.Name)
+			}
+			loser.Family, loser.FamilySince = winner, w.tick
+			l.addMember(winner, loser.ID)
+		} else if winner != a.Family {
+			if counts[a.Family] <= 1 {
+				w.emptyFamily(a.Family, w.tick, a.Name)
+			}
+			a.Family, a.FamilySince = winner, w.tick
+			l.addMember(winner, a.ID)
 		}
 	}
 	w.markDiedOut()
