@@ -345,7 +345,7 @@ let lastList;
 function renderVillagerList(s) {
   const key = JSON.stringify([(s.villagers || []).map(v =>
     [v.id, v.name, v.job, v.action, v.hunger, v.energy, v.health, !!v.is_child, !!v.old,
-      v.last?.at(-1)?.tick, v.focus?.short]), s.village?.character]);
+      v.last?.at(-1)?.tick, v.focus?.short]), s.village?.character, s.village?.jobs]);
   if (key === lastList) return;
   lastList = key;
   const rows = (s.villagers || []).map(v => {
@@ -373,6 +373,8 @@ function renderVillagerList(s) {
     row.addEventListener('click', () => select(v.id));
     return row;
   });
+  const jobs = (s.village?.jobs || []).filter(j => j.at || j.of); // the rule sizes
+  if (jobs.length) rows.unshift(element('div', 'At work: ' + jobs.map(j => j.job + 's ' + j.at + (j.of ? ' of ' + j.of : '')).join(', ') + '.', 'character jobs'));
   if (s.village?.character) rows.unshift(element('div', s.village.character, 'character')); // the rule people
   listEl.replaceChildren(...rows);
 }
@@ -1082,7 +1084,14 @@ const BUILDING_NAMES = {
   well: 'well', // goal-9 M11
   archive: 'archive', // writing
 };
-const nameOf = b => b.name || BUILDING_NAMES[b.kind] || b.kind;
+// The rule `sizes`: a building it made has its size in squares (w, h).
+const nameOf = b => b.w && b.kind==='farm_plot' ? 'farm' : b.name || BUILDING_NAMES[b.kind] || b.kind;
+const sizedArt = b => !b.w ? '' : b.kind==='farm_plot' ? 'farm' : b.kind==='well' ? 'small_well' : '';
+const sizeUp = (sprite, b) => {
+  if (!b.w) return {w: sprite.texture.frame.width, h: sprite.texture.frame.height};
+  sprite.setSize(b.w * TILE, b.h * TILE);
+  return {w: b.w * TILE, h: b.h * TILE};
+};
 // Poles and planks in front of a building that is worked on while in use.
 function scaffold(sprite, w, h) {
   const g = new PIXI.Graphics(), x = sprite.x - w / 2, y = sprite.y - h;
@@ -1105,10 +1114,11 @@ function buildings(s) {
   scenery.clearNames();
   for (const b of s.buildings || []) {
     if (!b.done && !b.ruin) continue; // goal-9 M2: a ruin stands drawn in its place
-    const drawn = b.name && b.name !== BUILDING_NAMES[b.kind] ? b.name.replaceAll(' ', '_') : b.kind; // stone_house
+    const own = sizedArt(b);
+    const drawn = own ? (look==='winter' ? 'winter_' : '') + own : b.name && b.name !== BUILDING_NAMES[b.kind] ? b.name.replaceAll(' ', '_') : b.kind; // stone_house
     const sprite = scenery.dress(art.sprite(drawn), look, drawn, b);
     sprite.label = drawn;
-    const {width: w, height: h} = sprite.texture.frame;
+    const {w, h} = sizeUp(sprite, b);
     sprite.anchor.set(.5, 1); // bottom-centre of the footprint
     sprite.x = b.x * TILE + w / 2;
     sprite.y = (b.y + h / TILE) * TILE;
@@ -1127,9 +1137,9 @@ function buildings(s) {
     if (b.task && !b.ruin) scaffold(sprite, w, h); // a ruin is no building site
   }
   for (const site of sites) {
-    const sprite = art.sprite(site.kind + '_site');
+    const sprite = art.sprite((sizedArt(site) || site.kind) + '_site');
     sprite.label = site.kind + '_site';
-    const {width: w, height: h} = sprite.texture.frame;
+    const {w, h} = sizeUp(sprite, site);
     sprite.anchor.set(.5, 1);
     sprite.x = site.x * TILE + w / 2;
     sprite.y = (site.y + h / TILE) * TILE;

@@ -233,7 +233,7 @@ unit, default and allowed min/max (76 rules ship):
 A world started without a rules file lives by the default values in
 `rules/thriving.json` — the shipped source of the registry's defaults
 (`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3,
-`catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town`, `people`, `tidy` and `land` 1, which are
+`catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town`, `people`, `tidy`, `land` and `sizes` 1, which are
 not in that file, so that an old village loaded with it goes on as it was.
 `starting_stock` is the food a new village begins with; later it changes nothing.
 An unknown name or an out-of-range value is refused with a clear message
@@ -1036,6 +1036,36 @@ The village does not count on the extra harvest: it builds as many farms as it
 would on plain ground. A world saved without the rule goes on with `land` 0,
 exactly as before. The ground follows from the seed, so a save does not hold it;
 `GET /api/state` has it as `soil` and `stony`, next to `tiles`.
+
+## Building sizes and places in a job
+
+With the rule `sizes` on 1, as in a new world, a building is as big as what it
+is, and a job has as many places as there is work. It needs `land`.
+
+| building | squares |
+|---|---|
+| well | 1×1 |
+| house, fishing hut, henhouse, quarry pit | 2×2 |
+| workshop, archive | 3×2 |
+| storehouse | 3×3, the first one of a village 2×2 |
+| farm | 4×4: a farmhouse of 2×2 and 12 field squares |
+
+A farm costs 6 wood and 9 ticks of work. A building remembers its size, so
+nothing that stands changes when the rule does.
+
+| job | places |
+|---|---|
+| farmer | 2 for every farm, and 2 for the field of the first day |
+| quarrier | 1 for every loose rock, 4 for a quarry pit |
+| toolmaker | 1 for a workshop |
+| all others | no limit |
+
+A camp keeps a tenth of its store free of food, so that stone and wood for the
+next house always fit.
+
+A villager is not offered a job without a free place. `GET /api/state` has the
+list as `village.jobs`: `at` is how many work there, `of` how many places it has.
+A world saved without the rule goes on with `sizes` 0, exactly as before.
 
 ## The size of the map
 

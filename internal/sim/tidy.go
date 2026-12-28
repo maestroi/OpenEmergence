@@ -131,7 +131,7 @@ func (w *World) yardBuildingDist(g Graveyard) int {
 			tx, ty := g.X+dx, g.Y+dy
 			for i := range w.buildings {
 				b := &w.buildings[i]
-				bw, bh, _ := BuildingSpan(b.Kind)
+				bw, bh := b.Span()
 				cx, cy := tx, ty
 				if cx < b.X {
 					cx = b.X
@@ -270,7 +270,7 @@ func (w *World) extendGraveyard() bool {
 // plotBlock is the eight field squares of a new plot: one 4×2 or 2×4 block
 // beside the footprint. It prefers a side that already touches a field.
 func (w *World) plotBlock(x, y int) (bx, by, bw, bh int, ok bool) {
-	fw, fh, _ := BuildingSpan("farm_plot")
+	fw, fh, _ := w.newSpan("farm_plot")
 	bestTouch := -1
 	try := func(cx, cy, cw, ch int) {
 		if !w.blockFits(cx, cy, cw, ch) || !w.blockBeside(x, y, fw, fh, cx, cy, cw, ch) {
@@ -292,7 +292,7 @@ func (w *World) plotBlock(x, y int) (bx, by, bw, bh int, ok bool) {
 
 // hasPlotBlock reports whether a neat block of eight fits beside (x,y).
 func (w *World) hasPlotBlock(x, y int) bool {
-	fw, fh, _ := BuildingSpan("farm_plot")
+	fw, fh, _ := w.newSpan("farm_plot")
 	for dy := -2; dy <= fh; dy++ {
 		for dx := -4; dx <= fw; dx++ {
 			if w.blockFits(x+dx, y+dy, 4, 2) && w.blockBeside(x, y, fw, fh, x+dx, y+dy, 4, 2) {
@@ -324,9 +324,11 @@ func (w *World) blockBeside(x, y, fw, fh, bx, by, bw, bh int) bool {
 }
 
 func (w *World) blockFits(x, y, fw, fh int) bool {
-	if fw*fh != PlotFieldTiles {
-		return false
-	}
+	return fw*fh == PlotFieldTiles && w.fieldFits(x, y, fw, fh)
+}
+
+// fieldFits reports whether so many squares are free for a field.
+func (w *World) fieldFits(x, y, fw, fh int) bool {
 	for dy := 0; dy < fh; dy++ {
 		for dx := 0; dx < fw; dx++ {
 			tx, ty := x+dx, y+dy
@@ -344,7 +346,7 @@ func (w *World) blockFits(x, y, fw, fh int) bool {
 	}
 	for i := range w.buildings {
 		b := &w.buildings[i]
-		bw, bh, _ := BuildingSpan(b.Kind)
+		bw, bh := b.Span()
 		if b.X < x+fw && b.X+bw > x && b.Y < y+fh && b.Y+bh > y {
 			return false
 		}
@@ -377,6 +379,14 @@ func (w *World) besideField(x, y int) bool {
 
 func (w *World) addNeatPlot(bi int) bool {
 	b := w.buildings[bi]
+	if b.Sized {
+		squares, corner, _, _ := w.farmhouse(b.X, b.Y, w.farmland())
+		for _, t := range squares {
+			w.field = append(w.field, FieldTile{X: t % w.size, Y: t / w.size})
+		}
+		w.buildings[bi].Corner = corner + 1
+		return true
+	}
 	x, y, fw, fh, ok := w.plotBlock(b.X, b.Y)
 	if w.landOn() {
 		if by, _, _, fits := w.farm(b.X, b.Y, w.farmland()); fits {
@@ -467,7 +477,7 @@ func (w *World) hashTidy(h *quickHash) {
 // the nearest clear spot that has a full block of eight, preferring one
 // beside another plot or field.
 func (w *World) neatPlotSpot() (int, int) {
-	fw, fh, _ := BuildingSpan("farm_plot")
+	fw, fh, _ := w.newSpan("farm_plot")
 	bestX, bestY, bestDist, beside := -1, -1, BuildStorehouseRange+1, false
 	for y := 0; y <= w.size-fh; y++ {
 		for x := 0; x <= w.size-fw; x++ {

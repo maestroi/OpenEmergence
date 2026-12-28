@@ -40,6 +40,8 @@ type Village struct {
 // is an open construction site: WoodNeed/StoneNeed are the materials still
 // to deliver and Work the build ticks banked (M1c).
 type Building struct {
+	Sized               bool // sizes.go: built under the rule sizes, with the footprint of sizedSpecs
+	Corner              int  // sizes.go: 1 + the corner of its block a farmhouse stands in, 0 before it has a field
 	Kind                string
 	X, Y                int
 	Done                bool
@@ -91,6 +93,9 @@ var buildingSpecs = map[string]buildingSpec{
 func (w *World) specFor(kind string) buildingSpec {
 	if kind == "archive" {
 		return buildingSpec{w.Rule("archive_wood"), w.Rule("archive_stone"), w.Rule("archive_work"), 2, 2}
+	}
+	if s, ok := sizedSpecs[kind]; ok && w.sizesOn() {
+		return s
 	}
 	return buildingSpecs[kind]
 }
@@ -358,7 +363,7 @@ func (w *World) siteAdjacentTo(i int) int {
 		if b.Task == "ruin" && bi != offered { // goal-9 M1: nobody builds beside a ruin
 			continue
 		}
-		fw, fh, _ := BuildingSpan(b.Kind)
+		fw, fh := b.Span()
 		for _, d := range dirs {
 			nx, ny := x+d[0], y+d[1]
 			if nx >= b.X && nx < b.X+fw && ny >= b.Y && ny < b.Y+fh {
@@ -375,7 +380,7 @@ func (w *World) siteAdjacentTo(i int) int {
 // stumps and other buildings (GOAL "Buildings": not touching them; the field
 // is the one thing a building may touch).
 func (w *World) clearFootprint(kind string, x, y int) bool {
-	fw, fh, ok := BuildingSpan(kind)
+	fw, fh, ok := w.newSpan(kind)
 	if !ok {
 		return false
 	}
@@ -408,7 +413,7 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 	farms := kind == "farm_plot" && w.landOn()
 	for i := range w.buildings { // no copies: asked for every square of the map
 		b := &w.buildings[i]
-		bw, bh, _ := BuildingSpan(b.Kind)
+		bw, bh := b.Span()
 		if b.X <= x+fw && b.X+bw >= x && b.Y <= y+fh && b.Y+bh >= y {
 			if farms && b.Kind == kind && !(b.X < x+fw && b.X+bw > x && b.Y < y+fh && b.Y+bh > y) {
 				continue // land.go: farms stand side by side
@@ -423,7 +428,7 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 // at (x,y) and any finished storehouse's footprint (GOAL "Buildings": the
 // nearest tile at most BuildStorehouseRange tiles from a storehouse).
 func (w *World) buildDist(kind string, x, y int) int {
-	fw, fh, ok := BuildingSpan(kind)
+	fw, fh, ok := w.newSpan(kind)
 	if !ok {
 		return 1 << 30
 	}
@@ -485,7 +490,7 @@ func (w *World) proposeReason(kind string, x, y int) string {
 // storehouse (row-major on ties), -1,-1 when none does — the village builds
 // at its centre, where the hauls are short (the stub's proposal target).
 func (w *World) firstBuildTile(kind string) (int, int) {
-	fw, fh, ok := BuildingSpan(kind)
+	fw, fh, ok := w.newSpan(kind)
 	if !ok {
 		return -1, -1
 	}
@@ -559,7 +564,7 @@ func (w *World) waterDistMap() []int {
 // closest to water (the M1 chain's shore-side placement: a storehouse within
 // BuildStorehouseRange of the water the hut scales, GOAL L36/L37/L40).
 func (w *World) firstBuildTileShore(kind string) (int, int) {
-	fw, fh, ok := BuildingSpan(kind)
+	fw, fh, ok := w.newSpan(kind)
 	if !ok {
 		return -1, -1
 	}

@@ -204,6 +204,7 @@ func TestTargetsAreReserved(t *testing.T) {
 // and what does not fit is put down.
 func TestHaulFoodFirst(t *testing.T) {
 	w := shiftWorld(t, 1, 50, always("farmer"))
+	w.SetRule("sizes", 0) // a camp of that rule keeps room for materials
 	v := &w.villagers[0]
 	w.village = Village{Food: 0, Wood: 117}
 	v.Carry, v.CarryWood, v.CarryStone = 2, 4, 4

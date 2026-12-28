@@ -66,6 +66,7 @@ func TestLandGives(t *testing.T) {
 // A new farm joins the farm that stands, also right below it: a farm has no door.
 func TestLandFarmsJoin(t *testing.T) {
 	w := NewWorld(1)
+	w.SetRule("sizes", 0) // sizes_test.go has the farms of that rule
 	w.village.Wood = 100
 	for n := range 6 {
 		x, y := w.firstBuildTile("farm_plot")

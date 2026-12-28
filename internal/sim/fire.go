@@ -154,7 +154,7 @@ func (w *World) rollDeadly(i int) {
 	}
 	f.Deadly = true
 	b := &w.buildings[i]
-	_, fh, _ := BuildingSpan(b.Kind)
+	_, fh := b.Span()
 	dx, dy := b.X, b.Y+fh // the first square at the door
 	var cands []int
 	for j := range w.villagers {
@@ -203,7 +203,7 @@ func (w *World) wakeTrapped(j int) {
 func (w *World) lightUp(i int) {
 	b := &w.buildings[i]
 	b.Burn, b.Wet = 1, w.Rule("fire_buckets")
-	fw, fh, _ := BuildingSpan(b.Kind)
+	fw, fh := b.Span()
 	for j := range w.villagers {
 		v := &w.villagers[j]
 		if v.Dead {
@@ -311,7 +311,7 @@ func (w *World) fireDeaths(i int) {
 		return
 	}
 	b := &w.buildings[i]
-	fw, fh, _ := BuildingSpan(b.Kind)
+	fw, fh := b.Span()
 	inFlames := func(j int) bool {
 		v := &w.villagers[j]
 		if _, burned := w.burned[j]; burned {
@@ -493,8 +493,8 @@ func (w *World) spreadReason(i int) string {
 // nearFootprints reports whether at most one free square lies between the
 // two footprints, diagonal counts.
 func nearFootprints(a, b Building) bool {
-	aw, ah, _ := BuildingSpan(a.Kind)
-	bw, bh, _ := BuildingSpan(b.Kind)
+	aw, ah := a.Span()
+	bw, bh := b.Span()
 	gx := max(a.X-(b.X+bw), b.X-(a.X+aw), 0)
 	gy := max(a.Y-(b.Y+bh), b.Y-(a.Y+ah), 0)
 	return max(gx, gy) <= 1

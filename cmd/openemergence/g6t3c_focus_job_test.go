@@ -34,6 +34,7 @@ func TestG6T3FocusNamesTheJob(t *testing.T) {
 	// 1. the default (thriving, shifts-on) world: a working villager's line
 	//    names the chosen job, the job's work and the store in GOAL's words.
 	w := sim.NewWorld(1)
+	w.SetRule("land", 0) // in the newer village somebody at work is too tired to go on, and the line says so
 	w.SetBrain(llm.NewStub(1))
 	found := map[string]bool{}
 	var sel *villagerJSON // a farmer's state entry for the render legs

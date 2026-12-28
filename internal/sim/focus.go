@@ -178,7 +178,7 @@ func (w *World) walkErrand(x, y int) string {
 	dx, dy := x, y
 	for _, si := range w.openSites() {
 		b := w.buildings[si]
-		fw, fh, _ := BuildingSpan(b.Kind)
+		fw, fh := b.Span()
 		if dx >= b.X && dx < b.X+fw && dy >= b.Y && dy < b.Y+fh {
 			return "walking to the site"
 		}
@@ -187,7 +187,7 @@ func (w *World) walkErrand(x, y int) string {
 		if !usable(b) || b.Kind != "storehouse" {
 			continue
 		}
-		fw, fh, _ := BuildingSpan(b.Kind)
+		fw, fh := b.Span()
 		if dx >= b.X && dx < b.X+fw && dy >= b.Y && dy < b.Y+fh {
 			return fmt.Sprintf("walking to the storehouse, %d food there", w.edibleStock())
 		}
