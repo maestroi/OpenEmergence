@@ -185,8 +185,8 @@ func TestLifeForgottenTreePerson(t *testing.T) {
 	if s.Person == nil {
 		t.Fatalf("forgotten person %d: /api/life answered with no person", deadID)
 	}
-	if s.Person.Name != "somebody" || s.Person.Alive {
-		t.Errorf("forgotten person: %+v, want somebody, not alive", s.Person)
+	if s.Person.Name != "somebody" || s.Person.Alive || !s.Person.Forgotten {
+		t.Errorf("forgotten person: %+v, want somebody, not alive, forgotten", s.Person)
 	}
 	if s.Person.FamilyID == 0 || s.Person.FamilyName == "" {
 		t.Errorf("forgotten person carries no family: %+v", s.Person)

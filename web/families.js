@@ -26,6 +26,11 @@
   if (!treeBox || !treeScroll || !treeInner || !backBtn) return;
 
   let open = false, view = 'list', lastData = null, highlight = 0, treeId = 0, treeVillage = '';
+  // On a phone the Families box closes when a tree person opens a life
+  // story, so the box looks closed by choice. `suspended` remembers
+  // the family whose tree was closed that way, so Escape can still
+  // go back to the list, as it does on a desktop.
+  let suspended = 0;
   let highlightScrolled = false; // the highlighted row is scrolled to once per opening
 
   function draw(data) {
@@ -84,6 +89,7 @@
   }
 
   function openPage(id = 0) {
+    suspended = 0;
     highlight = id || 0;
     highlightScrolled = false;
     open = true;
@@ -93,6 +99,7 @@
     closeBtn.focus();
   }
   function closePage() {
+    suspended = 0;
     open = false;
     view = 'list';
     highlight = 0;
@@ -119,7 +126,8 @@
       treeBox.hidden = false;
       treeName.textContent = data.family.name;
       const total = data.generations.reduce((n, row) => n + row.length, 0);
-      treeCount.textContent = total + ' people · ' + data.generations.length + ' generations';
+      const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+      treeCount.textContent = count(total, 'person', 'people') + ' · ' + count(data.generations.length, 'generation', 'generations');
       drawTree(data);
       treeScroll.scrollTop = treeScroll.scrollLeft = 0;
       backBtn.focus();
@@ -131,6 +139,7 @@
     // the panel, so a story nobody cleared would sit there over the
     // tree the person came back to.
     window.leaveLife?.();
+    suspended = 0;
     highlight = id || 0;
     highlightScrolled = false;
     open = true;
@@ -138,13 +147,43 @@
     btn.setAttribute('aria-expanded', 'true');
     openTree(id);
   };
+  function focusFamilyRow(id) {
+    const row = byId('family-row-' + id);
+    if (row) row.focus(); else closeBtn.focus();
+  }
   btn.addEventListener('click', () => (open ? closePage : openPage)());
   closeBtn.addEventListener('click', closePage);
-  backBtn.addEventListener('click', () => { showList(); const row = byId('family-row-' + treeId); if (row) row.focus(); else closeBtn.focus(); });
+  backBtn.addEventListener('click', () => { showList(); focusFamilyRow(treeId); });
   document.addEventListener('keydown', e => {
-    if (!open || e.key !== 'Escape') return;
-    if (view === 'tree') { showList(); const row = byId('family-row-' + treeId); if (row) row.focus(); }
-    else closePage();
+    if (e.key !== 'Escape') return;
+    if (open) {
+      if (view === 'tree') {
+        // Leave the story, if one is open over the tree: a story
+        // nobody cleared would sit in the panel, or come back with
+        // the next state poll, while the list is on screen.
+        window.leaveLife?.();
+        showList();
+        focusFamilyRow(treeId);
+      } else closePage();
+      return;
+    }
+    // A phone closed the box to show a tree person's story. Escape
+    // goes back to the list of families, as on a desktop, and only
+    // then does the next Escape close it — provided the story is
+    // still on screen, so a story closed by hand does not bring
+    // the families back.
+    if (suspended && document.querySelector('#treeBack, #life h3')) {
+      const id = suspended;
+      suspended = 0;
+      window.leaveLife?.();
+      highlight = id;
+      highlightScrolled = false;
+      open = true;
+      box.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      showList();
+      focusFamilyRow(id);
+    }
   });
 
   function drawTree(data) {
@@ -345,7 +384,10 @@
     // let go of it first; the story's "Back to the family tree"
     // button (familyTreeReturn) opens it again. On a desktop the
     // panel sits beside the map, so the tree stays visible.
-    if (document.documentElement.clientWidth < 700) closePage();
+    if (document.documentElement.clientWidth < 700) {
+      closePage();
+      suspended = treeId; // Escape goes back to the list from the story
+    }
     window.familyTreeReturn = { familyId: treeId, personId: p.id };
     window.openLife({ village: treeVillage, id: p.id, name: p.name });
   }

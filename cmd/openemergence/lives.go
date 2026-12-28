@@ -32,7 +32,8 @@ type aboutJSON struct {
 	Name       string `json:"name"`
 	Since      int    `json:"since"` // with the name it tells whether a number still means the same person
 	Alive      bool   `json:"alive"`
-	Villager   *int   `json:"villager"` // its id in /api/state, null when it is not there any more
+	Forgotten  bool   `json:"forgotten,omitempty"` // the book dropped them; only the tree still knows them
+	Villager   *int   `json:"villager"`            // its id in /api/state, null when it is not there any more
 	FamilyName string `json:"family_name,omitempty"`
 	FamilyID   int    `json:"family_id,omitempty"`
 	End        string `json:"end,omitempty"` // how it died: "died of old age, 112 days old"
@@ -100,6 +101,15 @@ func registerLives(mux *http.ServeMux, box *worldBox, mu *sync.Mutex) {
 			if r.URL.Query().Get("since") != "" {
 				out.Away = t.away(p, since)
 			}
+		} else if node, fam, ok := t.w.ForgottenPerson(person); ok {
+			// The book has forgotten them, but their family's tree
+			// still holds them: answer with what the tree knows,
+			// instead of nobody, so pressing them in the tree says
+			// so instead of doing nothing.
+			about := aboutJSON{ID: node.ID, Name: "somebody", Since: node.Since, Alive: false, Forgotten: true,
+				FamilyID: fam.ID, FamilyName: fam.Name, End: "died long ago"}
+			out.Person = &about
+			out.Story = t.forgottenStory(node)
 		}
 		writeJSON(rw, out)
 	})
@@ -286,6 +296,32 @@ func (t teller) line(tick int, text string) storyJSON {
 }
 
 func sentence(s string) string { return strings.ToUpper(s[:1]) + s[1:] + "." }
+
+// forgottenStory is what the tree still knows of a person the book
+// has forgotten: that the book has forgotten them, and whose child
+// the tree still says they were.
+func (t teller) forgottenStory(n sim.TreePerson) []storyJSON {
+	out := []storyJSON{t.line(n.Since, "The book of lives has forgotten this person.")}
+	var names []string
+	for i, pid := range n.Parents {
+		switch {
+		case pid > 0:
+			if p := t.l.Find(pid); p != nil {
+				names = append(names, p.Name)
+			} else {
+				names = append(names, "somebody")
+			}
+		case i < len(n.ParentNames) && n.ParentNames[i] != "":
+			names = append(names, n.ParentNames[i])
+		default:
+			names = append(names, "somebody")
+		}
+	}
+	if len(names) > 0 {
+		out = append(out, t.line(n.Since, "The tree still knows they were a child of "+strings.Join(names, " and ")+"."))
+	}
+	return out
+}
 
 func (t teller) story(p *sim.Life) []storyJSON {
 	out := []storyJSON{}

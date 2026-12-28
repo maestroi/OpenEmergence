@@ -206,7 +206,9 @@
       const before = myState;
       myState = s;
       if (s.village !== mine.village) return startedAgain();
-      if (!isMine(s)) return notThere(s);
+      // A forgotten "somebody" is not the person any more, even
+      // though the tree stub carries their number and day.
+      if (!isMine(s) || s.person.forgotten) return notThere(s);
       if (mine.seen > s.tick) { mine.seen = s.tick; store(); } // the server went back to its last autosave
       const died = !s.person.alive && s.person.end_tick > mine.seen;
       if (card.hidden && (away || died && before?.person?.alive) && s.away?.length) welcome(s, died, away);

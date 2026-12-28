@@ -253,6 +253,32 @@ func genOf(pid int, _ map[int]*TreePerson, ids []int) bool {
 	return slices.Contains(ids, pid)
 }
 
+// ForgottenPerson finds a person in a family tree record whose life
+// the book has forgotten (Find returns nil). The tree record still
+// holds their number, the day they began and whose child they were,
+// so a life story can say the book has forgotten them instead of
+// answering with nobody. The second result is the family they stood
+// in. False when the book still has the person, or no tree knows them.
+func (w *World) ForgottenPerson(id int) (TreePerson, FamilyInfo, bool) {
+	if id <= 0 || w.lives.Find(id) != nil {
+		return TreePerson{}, FamilyInfo{}, false
+	}
+	for i := range w.lives.Families {
+		for _, n := range w.lives.Families[i].Tree {
+			if n.ID != id {
+				continue
+			}
+			for _, f := range w.Families() {
+				if f.ID == w.lives.Families[i].ID {
+					return n, f, true
+				}
+			}
+			return n, FamilyInfo{ID: w.lives.Families[i].ID, Name: w.lives.Families[i].Name}, true
+		}
+	}
+	return TreePerson{}, FamilyInfo{}, false
+}
+
 // treeNode puts one raw tree place into words: the name from the book
 // when it still has the person, "somebody" when it has forgotten
 // them, and the parents' names in the same way.
