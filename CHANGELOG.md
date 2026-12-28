@@ -4,7 +4,7 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## Unreleased
+## 0.14.1
 
 - **The family chooser's died-out picks fit their buttons
   (fault 15)**: the text of a died-out family in "Choose my
@@ -120,6 +120,9 @@ are that version's section below (the release workflow extracts it verbatim).
 - The dead stay dead in the book of lives: somebody whose place went to
   a newborn on the night a relative died got one more line in their
   story, and their family counted them as living again.
+- **The page no longer freezes** when two names meet: since people walk
+  without stopping, rounding could make a name look for a free place for
+  ever.
 
 ## 0.14.0
 
