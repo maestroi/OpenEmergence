@@ -188,7 +188,7 @@
       const r = b.getBoundingClientRect();
       // Inside the scrollable box: positions relative to the inner
       // content, which already moves with the scroll.
-      return { x: r.left - base.left + r.width / 2, y: r.top - base.top, top: r.top - base.top, bottom: r.top - base.top + r.height };
+      return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2, top: r.top - base.top, bottom: r.top - base.top + r.height };
     };
     const path = (a, b, cls) => {
       const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -210,8 +210,11 @@
           const partner = place.get(pid);
           if (partner && pid > p.id && partner.getBoundingClientRect().top === child.getBoundingClientRect().top) {
             const a = center(child), b = center(partner);
+            // In the bottom padding of the boxes, below every line of
+            // text: a line through the middle would cross the name.
+            const y = Math.min(a.bottom, b.bottom) - 3;
             const l = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            l.setAttribute('d', `M ${a.x} ${a.y} L ${b.x} ${b.y}`);
+            l.setAttribute('d', `M ${a.x} ${y} L ${b.x} ${y}`);
             l.setAttribute('class', 'partner');
             svg.append(l);
           }

@@ -4,7 +4,8 @@
 #families { position:absolute; z-index:2; left:10px; top:10px; width:min(440px,calc(100% - 20px));
   max-height:calc(100% - 20px); overflow:auto; padding:14px 16px; background:var(--pine);
   border:1px solid var(--gold); border-radius:10px; box-shadow:0 5px 16px #000a;
-  scrollbar-color:var(--edge) transparent; overflow-wrap:anywhere }
+  scrollbar-color:var(--edge) transparent; overflow-wrap:anywhere;
+  display:flex; flex-direction:column }
 #families.tree { width:min(760px,calc(100% - 20px)) }
 #families header { all:unset; display:flex; align-items:center; gap:10px }
 #families h2 { margin:0; font-size:16px; color:var(--gold) }
@@ -31,26 +32,33 @@
 /* The tree: generations as rows, couples as one unit in the row.
    The scroll box owns the sideways scroll; the links are an SVG
    drawn inside it, so they scroll with the tree. */
-#familyTree .tree-head { display:flex; align-items:center; gap:10px; margin:10px 0 8px; flex-wrap:wrap }
+#familyTree { display:flex; flex-direction:column; min-height:0; flex:1 1 auto }
+#familyTree .tree-head { display:flex; align-items:center; gap:10px; margin:10px 0 8px; flex-wrap:wrap; flex:none }
 #familyTree h3 { margin:0; color:var(--gold); font-size:16px }
 #familyTreeCount { color:var(--muted); font-size:13px }
 #familyTreeBack { flex:none }
-#familyTreeScroll { overflow:auto; max-height:min(62vh,560px); border:1px solid var(--edge);
+/* The scroll box takes the room its parent (#families, capped at the
+   map) leaves after the heading — never a viewport guess, which left
+   the box running past the window on a phone. */
+#familyTreeScroll { overflow:auto; flex:1 1 auto; min-height:0; border:1px solid var(--edge);
   border-radius:8px; padding:10px; background:#122a2d; scrollbar-color:var(--edge) transparent }
 #familyTreeInner { position:relative; width:max-content; min-width:100% }
-#familyTreeInner svg.links { position:absolute; left:0; top:0; pointer-events:none; overflow:visible }
+/* The links sit behind the generations: a person box and a heading
+   band are solid, so a line never strikes through a name or a
+   heading — it passes behind them and shows again in the gaps. */
+#familyTreeInner svg.links { position:absolute; left:0; top:0; z-index:0; pointer-events:none; overflow:visible }
 #familyTreeInner svg.links path { fill:none; stroke:var(--edge); stroke-width:1.5 }
 #familyTreeInner svg.links path.partner { stroke:var(--gold); stroke-dasharray:4 3 }
-.gen { margin:0 0 18px }
+.gen { position:relative; z-index:1; margin:0 0 18px }
 .gen:last-child { margin-bottom:0 }
-.gen-label { margin:0 0 6px; color:var(--gold); font-size:12px; font-weight:650;
+.gen-label { margin:0 0 6px; padding:0 4px; background:#122a2d; color:var(--gold); font-size:12px; font-weight:650;
   letter-spacing:.04em; text-transform:uppercase }
 .gen-row { display:flex; gap:12px; align-items:stretch }
 .gen-row .couple, .gen-row .single { display:flex; gap:8px; align-items:stretch }
 .gen-row .couple::after { content:""; align-self:center; width:8px; height:2px; background:var(--gold); flex:none }
 .gen-row .couple:last-child::after { display:none }
 .tree-node { display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
-  gap:2px; min-width:118px; min-height:44px; padding:6px 10px; text-align:left;
+  gap:2px; height:auto; min-width:118px; min-height:44px; padding:6px 10px; text-align:left;
   background:var(--wood); border:1px solid var(--edge); border-radius:8px }
 .tree-node .who { font-weight:650; color:var(--ink) }
 .tree-node .when { color:var(--muted); font-size:12px; font-weight:400 }
@@ -65,7 +73,6 @@
   #families { left:8px; top:8px; width:calc(100% - 16px) }
   #families.tree { width:calc(100% - 16px) }
   #families .shut { min-height:44px; width:44px }
-  #familyTreeScroll { max-height:calc(100dvh - 320px); min-height:200px }
   .tree-node { min-width:112px; min-height:44px }
   #familyTreeBack, #familiesList .family-row { min-height:44px }
 }
