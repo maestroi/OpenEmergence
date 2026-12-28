@@ -133,8 +133,9 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 .action { font-size:14px; margin-top:2px }
 #sel .title { font-size:20px }
 #sel .family-name { display:inline; height:auto; min-height:0; padding:0; border:none; border-radius:3px;
-  background:none; font:inherit; color:var(--gold); font-weight:650; cursor:pointer }
-#sel .family-name:hover { text-decoration:underline }
+  background:none; font:inherit; color:var(--ink); font-weight:650; cursor:pointer;
+  text-decoration:underline; text-decoration-color:var(--gold); text-decoration-thickness:1px; text-underline-offset:3px }
+#sel .family-name:hover { background:#ffffff14 }
 #feed:empty::before { content:"Waiting for village news…"; color:var(--muted) }
 .bar.amber { color:#ffbf55 }
 .bar.red { color:#ff736b }
@@ -250,6 +251,9 @@ body:not(.admin-open) #admin { display:none }
   #village-panel > div { gap:4px 10px }
   #village-panel [class*=icon-] .key { font-size:0 } /* the icon says it; still read aloud */
   button,select,summary { min-height: 44px; padding:0 8px }
+  /* The family name sits in the heading as text, so its own rule above
+     sets min-height:0 and would defeat the 44px rule for it alone. */
+  #sel .family-name { display:inline-block; min-height:44px; padding:0 8px; vertical-align:middle }
   body:not(.admin-open) #admin { display:none }
   body.admin-open #admin { position:fixed; top:var(--header-h,104px); left:0; right:0; bottom:0; z-index:6; border-left:0 }
   #pause { width:88px }
