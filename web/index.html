@@ -140,10 +140,10 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 .context,.action { color:var(--muted); font-size:12px; font-weight:400; display:block }
 .action { font-size:14px; margin-top:2px }
 #sel .title { font-size:20px }
-#sel .family-name { display:inline; height:auto; min-height:0; padding:0; border:none; border-radius:3px;
-  background:none; font:inherit; color:var(--ink); font-weight:650; cursor:pointer;
+/* The family name is a wa-button now: person.css styles its
+   ::part(button) to read as underlined text. */
+#sel .family-name { display:inline-block; min-height:0; color:var(--ink);
   text-decoration:underline; text-decoration-color:var(--gold); text-decoration-thickness:1px; text-underline-offset:3px }
-#sel .family-name:hover { background:#ffffff14 }
 #feed:empty::before { content:"Waiting for village news…"; color:var(--muted) }
 .bar.amber { color:#ffbf55 }
 .bar.red { color:#ff736b }
@@ -359,7 +359,7 @@ body:not(.admin-open) #admin { display:none }
       <button id="close" aria-label="Close inspector">×</button>
     </div>
     <section id="villager-list" role="tabpanel" aria-labelledby="listTab" hidden></section>
-    <section id="person" role="tabpanel" aria-labelledby="personTab" hidden><button id="follow" hidden>Follow</button><div id="sel"></div></section>
+    <section id="person" role="tabpanel" aria-labelledby="personTab" hidden><wa-button id="follow" hidden>Follow</wa-button><div id="sel"></div></section>
   </aside>
   <aside id="admin" aria-label="Admin panel">
     <div id="admin-head"><span>ADMIN</span><button id="adminClose" aria-label="Close admin panel">×</button></div>

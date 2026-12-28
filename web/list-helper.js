@@ -29,8 +29,9 @@ window.OEList = {
       if (child.dataset && child.dataset.oeKey !== undefined) byKey.set(child.dataset.oeKey, child);
     }
     const wanted = new Set();
-    for (const item of items) {
-      const k = String(keyOf(item));
+    for (let index = 0; index < items.length; index++) {
+      const item = items[index];
+      const k = String(keyOf(item, index));
       wanted.add(k);
       let row = byKey.get(k);
       if (!row) {

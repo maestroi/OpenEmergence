@@ -6,6 +6,25 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **The villager's panel on Web Awesome parts (part 3 of the panels
+  goal)**: the villager's panel and the life story move to the same
+  parts, theme and list helper as Families. Every pressable in the
+  panel — Follow, My person, My family, the family-name button, the
+  relatives under a life story, the way back to the family tree, the
+  chips and the away card's close — is a `wa-button` keeping its id,
+  class and `aria-*` attributes; the story, the kin lists and the
+  family chooser refresh through `OEList.sync`, and the panel's own
+  drawing only rebuilds when a poll actually changed something, so
+  focus, scroll and marked text stay put through refreshes. Escape
+  goes back one step (away card, family chooser, panel) and closing
+  returns the focus to the opener; a story opened from a family tree
+  still goes back to the families list. Names, texts, order and
+  buttons are unchanged, and the game is untouched (the state hashes
+  of seeds 1, 2 and 3 after 14400 ticks are the same as before).
+  `checks/wa-villager.sh` holds outcomes 3, 4 and 5 for the
+  villager's panel in a real browser, and the layout check now finds
+  nothing in either panel (56 baseline faults remain, all outside
+  them).
 - **Families on Web Awesome parts (part 2 of the panels goal)**:
   Web Awesome 3.16.0 (`@awesome.me/webawesome`, MIT) is vendored
   under `web/vendor/webawesome/` — only the parts used (13 components

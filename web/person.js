@@ -49,7 +49,26 @@
     node.append(...children); // strings become text, never HTML
     return node;
   };
-  const button = (text, onclick, props = {}) => make('button', { type: 'button', onclick, ...props }, text);
+  // Every pressable in the villager's panel is a Web Awesome button
+  // (see web/PANELS.md); the host keeps the id, class and aria-*
+  // attributes the rest of the page and the checks use, and the
+  // click bubbles up from its shadow button. `ariaLabel` becomes an
+  // attribute, as it was for a plain button.
+  const button = (text, onclick, props = {}) => {
+    const { ariaLabel, ...rest } = props;
+    const node = make('wa-button', { appearance: 'filled-outlined', variant: 'neutral', onclick, ...rest },
+      ...(text === '' || text == null ? [] : [text]));
+    if (ariaLabel) node.setAttribute('aria-label', ariaLabel);
+    return node;
+  };
+  const iconButton = (onclick, props = {}) => {
+    const { ariaLabel, ...rest } = props;
+    const icon = document.createElement('wa-icon');
+    icon.setAttribute('name', 'xmark'); icon.setAttribute('aria-hidden', 'true');
+    const node = make('wa-button', { appearance: 'plain', onclick, ...rest }, icon);
+    if (ariaLabel) node.setAttribute('aria-label', ariaLabel);
+    return node;
+  };
   const life = query => fetch('/api/life?' + new URLSearchParams(query)).then(r => {
     if (!r.ok) throw new Error('life ' + r.status);
     return r.json();
@@ -116,10 +135,18 @@
   // list has them. Choosing one remembers it in this browser and
   // marks its people on the map; choosing a family that has died
   // out shows its tree, the story that is left of it.
+  // Closing the picker (by its cross, by choosing, or by Escape)
+  // gives the focus back to the "My family" button that opened it.
+  function closePicker() {
+    if (picker.hidden) return;
+    picker.hidden = true;
+    drawButtons();
+    familyBtn.focus({ preventScroll: true });
+  }
   function openFamilyPicker() {
-    if (!picker.hidden) { picker.hidden = true; drawButtons(); return; }
+    if (!picker.hidden) { closePicker(); return; }
     closeCard();
-    picker.replaceChildren(make('header', {}, make('h2', {}, 'Choose my family'), button('×', () => { picker.hidden = true; drawButtons(); }, { className: 'shut', ariaLabel: 'Close' })));
+    picker.replaceChildren(make('header', {}, make('h2', {}, 'Choose my family'), iconButton(closePicker, { className: 'shut', ariaLabel: 'Close' })));
     picker.hidden = false;
     fetch('/api/families').then(r => {
       if (!r.ok) throw new Error('families ' + r.status);
@@ -127,12 +154,25 @@
     }).then(data => {
       if (picker.hidden) return;
       const list = make('ul', { className: 'family-pick' });
-      for (const f of data.families) {
-        const b = button(f.name + ' — ' + f.alive + ' alive · ' + f.ever + ' ever' + (f.died_out ? ' · died out, last was ' + f.last_name + ', day ' + f.last_day : ''), () => chooseFamily(f, data));
-        if (myFamily?.id === f.id) b.setAttribute('aria-pressed', 'true');
-        list.append(make('li', {}, b));
-      }
-      picker.append(list, make('div', { className: 'do' }, button('Choose no family', () => { myFamily = familyState = null; storeFamily(); publishFamilyMark(); picker.hidden = true; drawButtons(); })));
+      picker.append(list, make('div', { className: 'do' }, button('Choose no family', () => {
+        myFamily = familyState = null; storeFamily(); publishFamilyMark(); closePicker();
+      })));
+      // The chooser's list goes through the one list helper, like
+      // every refreshed list: a row that survives keeps its node.
+      window.OEList?.sync(list, data.families, {
+        key: f => 'family:' + f.id,
+        build(f) {
+          const b = button('', () => chooseFamily(f, data), { id: 'familyPick-' + f.id });
+          return make('li', {}, b);
+        },
+        update(li, f) {
+          const b = li.firstElementChild;
+          const text = f.name + ' — ' + f.alive + ' alive · ' + f.ever + ' ever' + (f.died_out ? ' · died out, last was ' + f.last_name + ', day ' + f.last_day : '');
+          if (b.textContent !== text) b.textContent = text;
+          if (myFamily?.id === f.id) b.setAttribute('aria-pressed', 'true');
+          else b.removeAttribute('aria-pressed');
+        },
+      });
     }).catch(() => { if (!picker.hidden) picker.append(make('p', {}, 'The families are not here yet.')); });
     drawButtons();
   }
@@ -141,8 +181,7 @@
     familyState = null;
     storeFamily();
     publishFamilyMark();
-    picker.hidden = true;
-    drawButtons();
+    closePicker();
     if (f.died_out) window.showFamilyTree?.(f.id);
   }
 
@@ -190,24 +229,19 @@
     }).catch(() => { asked = ''; });
   }
 
-  function family(s) {
-    const living = s.family.filter(k => k.alive), dead = s.family.filter(k => !k.alive);
-    const out = [];
-    const buttons = list => make('div', { className: 'kin' }, ...list.map(k => {
-      const b = button(k.name + ' ', () => { fromFamilyList = true; open({ village: s.village, id: k.id, name: k.name }); });
-      b.append(make('small', {}, k.as + (k.alive ? '' : ', died')));
-      return b;
-    }));
-    if (living.length) out.push(make('h4', {}, s.person.alive ? 'Family' : 'Who to follow next'), buttons(living));
-    else if (!s.person.alive) out.push(make('h4', {}, 'Who to follow next'), make('p', {}, 'No relatives are left in the village.'), pickButton());
-    if (dead.length) out.push(make('h4', {}, 'Family who died'), buttons(dead));
-    return out;
-  }
+  // The story and the kin lists refresh with every life answer, so
+  // both go through the one list helper: rows that survive keep
+  // their node, so focus stays on the same relative, the panel
+  // keeps its scroll position and marked text in an unchanged
+  // story line is not disturbed. The heading and the way back are
+  // built once per person (the skeleton), not on every answer.
+  let storyOl = null, kinBox = null, skeletonKey = null, lastKin = '';
   function clear() {
     shown = past = null;
     drawn = asked = '';
     asks++; // an answer that is under way is too late
     box.replaceChildren();
+    storyOl = kinBox = skeletonKey = null; lastKin = '';
     person.classList.remove('past');
     drawButtons();
   }
@@ -218,6 +252,26 @@
     select(null);
     inspector(true, 'list');
   }
+  function kinButtons(list, s) {
+    return make('div', { className: 'kin' }, ...list.map(k => {
+      const b = button(k.name + ' ', () => { fromFamilyList = true; open({ village: s.village, id: k.id, name: k.name }); }, { id: 'kin-' + k.id });
+      b.append(make('small', {}, k.as + (k.alive ? '' : ', died')));
+      return b;
+    }));
+  }
+  function renderKin(s) {
+    const living = s.family.filter(k => k.alive), dead = s.family.filter(k => !k.alive);
+    const sig = JSON.stringify([s.person.alive, living.map(k => [k.id, k.name, k.as]), dead.map(k => [k.id, k.name, k.as])]);
+    if (sig === lastKin && kinBox) return; // the same relatives: leave their buttons alone
+    lastKin = sig;
+    const keepFocus = document.activeElement?.id?.startsWith('kin-') ? document.activeElement.id : null;
+    const out = [];
+    if (living.length) out.push(make('h4', {}, s.person.alive ? 'Family' : 'Who to follow next'), kinButtons(living, s));
+    else if (!s.person.alive) out.push(make('h4', {}, 'Who to follow next'), make('p', {}, 'No relatives are left in the village.'), pickButton());
+    if (dead.length) out.push(make('h4', {}, 'Family who died'), kinButtons(dead, s));
+    kinBox.replaceChildren(...out);
+    if (keepFocus) document.getElementById(keepFocus)?.focus({ preventScroll: true });
+  }
 
   function show(s) {
     shown = s;
@@ -226,33 +280,64 @@
     const key = JSON.stringify([s.person, s.story, s.family, past]);
     if (key === drawn) return; // keep the focus and the text somebody is selecting
     drawn = key;
-    if (!s.person) { box.replaceChildren(); return; }
-    const nodes = [];
+    if (!s.person) { box.replaceChildren(); storyOl = kinBox = skeletonKey = null; return; }
     if (window.familyTreeReturn && window.familyTreeReturn.personId === s.person.id) {
       // Came from a family tree: the way back is at the top of the story.
       treeFamily = window.familyTreeReturn.familyId;
       window.familyTreeReturn = null;
     }
-    if (treeFamily != null) { // also for relatives followed from a tree story
-      const familyId = treeFamily;
-      nodes.push(button('← Back to the family tree', () => window.showFamilyTree?.(familyId), { id: 'treeBack' }));
-    }
-    if (past === null) {
-      nodes.push(make('h3', {}, 'Life story'));
-    } else {
-      // The full name, with the family name as a button, as the
-      // living villager's panel shows it.
-      const heading = make('h3', {}, s.person.name);
-      if (s.person.family_name) {
-        heading.append(make('span', {}, ' '));
-        heading.append(button(s.person.family_name, () => window.openFamilies?.(s.person.family_id), {
-          className: 'family-name', title: 'Show the ' + s.person.family_name + ' family' }));
+    const skelKey = JSON.stringify([s.person.id, s.person.name, s.person.family_name, s.person.family_id,
+      s.person.alive, s.person.end, s.person.end_when, past?.id, treeFamily]);
+    if (skelKey !== skeletonKey) {
+      skeletonKey = skelKey; lastKin = '';
+      const keepScroll = person.scrollTop;
+      const nodes = [];
+      if (treeFamily != null) { // also for relatives followed from a tree story
+        const familyId = treeFamily;
+        nodes.push(button('← Back to the family tree', () => window.showFamilyTree?.(familyId), { id: 'treeBack' }));
       }
-      nodes.push(heading);
+      if (past === null) {
+        nodes.push(make('h3', {}, 'Life story'));
+      } else {
+        // The full name, with the family name as a button, as the
+        // living villager's panel shows it.
+        const heading = make('h3', {}, s.person.name);
+        if (s.person.family_name) {
+          heading.append(make('span', {}, ' '));
+          heading.append(button(s.person.family_name, () => window.openFamilies?.(s.person.family_id), {
+            className: 'family-name', title: 'Show the ' + s.person.family_name + ' family' }));
+        }
+        nodes.push(heading);
+      }
+      if (!s.person.alive) nodes.push(make('p', {}, ending(s.person)));
+      storyOl = make('ol', {});
+      kinBox = make('div', {});
+      nodes.push(storyOl, kinBox);
+      box.replaceChildren(...nodes);
+      if (keepScroll) person.scrollTop = keepScroll;
     }
-    if (!s.person.alive) nodes.push(make('p', {}, ending(s.person)));
-    nodes.push(make('ol', {}, ...s.story.map(l => make('li', {}, ...(l.when ? [make('time', {}, l.when)] : []), l.text))), ...family(s));
-    box.replaceChildren(...nodes);
+    if (window.OEList) {
+      window.OEList.sync(storyOl, s.story, {
+        key: (l, i) => 'story:' + i + ':' + (l.when || '') + ':' + l.text,
+        scrollEl: person,
+        build(l) {
+          return make('li', {}, ...(l.when ? [make('time', {}, l.when)] : []), l.text);
+        },
+        update(li, l) {
+          let timeEl = li.querySelector('time');
+          if (l.when) {
+            if (!timeEl) { timeEl = make('time', {}); li.prepend(timeEl); }
+            if (timeEl.textContent !== l.when) timeEl.textContent = l.when;
+          } else if (timeEl) timeEl.remove();
+          const textNode = [...li.childNodes].find(n => n.nodeType === 3);
+          if (!textNode) li.append(l.text);
+          else if (textNode.textContent !== l.text) textNode.textContent = l.text;
+        },
+      });
+    } else {
+      storyOl.replaceChildren(...s.story.map(l => make('li', {}, ...(l.when ? [make('time', {}, l.when)] : []), l.text)));
+    }
+    renderKin(s);
   }
   const ending = p => p.name + ' ' + p.end + (p.end_when ? ' (' + p.end_when + ')' : '') + '.';
 
@@ -349,16 +434,21 @@
 
   // The card. Nothing counts as seen while it is open; closing it does that.
   function openCard(title, ...nodes) {
-    card.replaceChildren(make('header', {}, make('h2', {}, title), button('×', closeCard, { className: 'shut', ariaLabel: 'Close' })), ...nodes);
+    card.replaceChildren(make('header', {}, make('h2', {}, title), iconButton(closeCard, { className: 'shut', ariaLabel: 'Close' })), ...nodes);
     card.hidden = false;
     drawButtons();
   }
   let onClose = null;
   function closeCard() {
+    if (card.hidden) return;
     card.hidden = true;
     onClose?.();
     onClose = null;
     drawButtons();
+    // Focus returns to the chip for the person or family the card
+    // was about, or to the "My family" button when there is none.
+    if (mine && !chip.hidden) chip.focus({ preventScroll: true });
+    else if (myFamily && !familyChip.hidden) familyChip.focus({ preventScroll: true });
   }
   const act = (text, then) => button(text, () => { closeCard(); then(); });
 
@@ -449,6 +539,35 @@
     away = true;
     checkedAt = 0;
   });
+  // Escape goes back one step in the villager's panel, in the
+  // capture phase so it wins over app.js's close-the-inspector
+  // handler: the away card or the family chooser first, then the
+  // panel itself. A story opened from a family tree is left to
+  // families.js, which sends Escape back to the families list.
+  // Closing gives the focus back to the villager row (or the
+  // Inspector button when the selection came from the map).
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    // A drawer opened on top of the panel (Families from the
+    // family-name button, Discoveries) takes the first Escape: its
+    // own handler goes one step back from there.
+    if (!document.getElementById('families')?.hidden || !document.getElementById('discoveries')?.hidden) return;
+    if (!card.hidden) {
+      e.preventDefault(); e.stopImmediatePropagation(); closeCard(); return;
+    }
+    if (!picker.hidden) {
+      e.preventDefault(); e.stopImmediatePropagation(); closePicker(); return;
+    }
+    if (document.getElementById('treeBack')) return; // families.js: back to the list
+    if (!document.getElementById('panel').hidden && (selected != null || shown)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const id = selected;
+      inspector(false);
+      const row = id != null ? document.getElementById('vrow-' + id) : null;
+      if (row && row.getClientRects().length) row.focus({ preventScroll: true });
+      else byId('inspect').focus({ preventScroll: true });
+    }
+  }, true);
   // Another tab of this browser chose somebody else.
   window.addEventListener('storage', e => {
     if (e.key === KEY) {

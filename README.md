@@ -104,9 +104,9 @@ counts, so a finger can hit one on a small map); the selected panel shows the
 same **what comes first** line and the villager list its short form (yardstick
 `checks/G6M2.sh`: "the phone layout shows the same focus line and short");
 tapping empty ground clears the selection. The map is drawn with PixiJS
-(`web/vendor/pixi.min.js`, MIT). The Families panel is built from Web
-Awesome 3.16.0 (MIT, `@awesome.me/webawesome`) — only the parts it
-uses, vendored under `web/vendor/webawesome/` with the licence and a
+(`web/vendor/pixi.min.js`, MIT). The Families panel and the villager's panel are built from Web
+Awesome 3.16.0 (MIT, `@awesome.me/webawesome`) — only the parts they
+use, vendored under `web/vendor/webawesome/` with the licence and a
 copy script (`tools/copy-webawesome.mjs`), served by the program
 itself; one theme for the whole page (`web/wa-theme.css`) and one way
 to refresh a list (`web/list-helper.js`). `web/PANELS.md` is the page
@@ -155,7 +155,13 @@ some 10,000 days.
 
 `GET /api/life?person=ID` (or `?villager=ID` with an id from `/api/state`) is the story
 of one person; with `&since=TICK` also what happened after that tick. `checks/person-page.sh`
-tries all of it in a real browser.
+tries all of it in a real browser. The panel's buttons are Web Awesome
+parts too, and the story and the family list under it refresh through
+the same list helper, so focus, scroll and marked text stay put while
+the village runs; Escape goes back one step — the family chooser, then
+the panel, and from a family tree the story goes back to the families
+list — and closing returns the focus to the opener. `checks/wa-villager.sh`
+holds those behaviours to outcomes 3, 4 and 5 of the panels goal.
 
 ### Discoveries
 

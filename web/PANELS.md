@@ -64,6 +64,30 @@ keeps its scroll position while the world refreshes under it. Pass
 that is refreshed uses this helper for every such list — never
 `replaceChildren` for a polled list.
 
+## The villager's panel
+
+`web/person.js` and `web/app.js` build the villager's panel (`#person`)
+and the life story (`#life`) from the same parts, in place: every
+pressable is a `wa-button` host keeping the id, class and `aria-*`
+attributes it had as a plain button, so the rest of the page and the
+checks find it as before (clicks bubble up from the shadow button).
+The story and the kin lists refresh through `OEList.sync`, with a
+skeleton (heading, way back, empty list) rebuilt only when the person
+changes, and the family chooser's list goes through it too. The
+panel's own drawing (`renderSel` in `app.js`) rebuilds only when a
+poll actually changed something, so focus, scroll and marked text
+survive refreshes; the one rebuild that does happen restores focus
+to the family-name button and the panel's scroll position by hand.
+
+Escape in the panel goes back one step, in the capture phase: the
+away card, then the family chooser, then the panel itself, returning
+the focus to the villager row (or the Inspector button when the
+selection came from the map). A drawer open on top of the panel
+(Families from the family-name button, Discoveries) takes the first
+Escape instead, and a story opened from a family tree leaves it to
+`families.js`, which sends Escape back to the families list. The
+panel's close button returns the focus the same way.
+
 ## An example that runs
 
 `web/PANELS-example.html` is one drawer and one list, with the same

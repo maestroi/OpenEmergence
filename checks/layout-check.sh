@@ -76,6 +76,8 @@ function layoutAudit(panel, width, height) {
     if (cls.length) d += '.' + cls.join('.');
     const p = el.parentElement;
     if (p && p.id) return normId(p.id) + ' ' + d;
+    const host = el.getRootNode && el.getRootNode().host;
+    if (host && host.id) return normId(host.id) + ' ' + d;
     if (p && typeof p.className === 'string' && p.className.trim()) return '.' + p.className.trim().split(/\s+/)[0] + ' ' + d;
     return d;
   }
@@ -100,8 +102,23 @@ function layoutAudit(panel, width, height) {
     return r.width > 0 && r.height > 0;
   };
   const isScroll = v => v === 'auto' || v === 'scroll';
+  // Ancestors through shadow roots: a part inside a wa-* host is
+  // clipped and scrolled by the host's ancestors, not by its
+  // shadow root, so parentElement alone misses them.
+  const ancestors = el => {
+    const out = [];
+    let node = el;
+    while (node) {
+      const parent = node.parentElement;
+      if (parent) { out.push(parent); node = parent; continue; }
+      const root = node.getRootNode && node.getRootNode();
+      if (root && root.host) { node = root.host; continue; }
+      break;
+    }
+    return out;
+  };
   const clipsAncestor = el => {
-    for (let p = el.parentElement; p; p = p.parentElement) {
+    for (const p of ancestors(el)) {
       const cs = getComputedStyle(p);
       if (['hidden', 'clip'].includes(cs.overflowX) || ['hidden', 'clip'].includes(cs.overflowY) || isScroll(cs.overflowX) || isScroll(cs.overflowY)) return true;
     }
@@ -166,7 +183,7 @@ function layoutAudit(panel, width, height) {
     const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
     if (cx < 0 || cx > innerWidth || cy < 0 || cy > innerHeight) continue;
     let scrolledOut = false;
-    for (let p = el.parentElement; p; p = p.parentElement) {
+    for (const p of ancestors(el)) {
       const pcs = getComputedStyle(p);
       if (isScroll(pcs.overflowX) || isScroll(pcs.overflowY)) {
         const pr = p.getBoundingClientRect();
@@ -182,6 +199,10 @@ function layoutAudit(panel, width, height) {
       // outermost host before deciding what covers what.
       let hitHost = hit; while (hitHost && hitHost.getRootNode && hitHost.getRootNode() !== hitHost && hitHost.getRootNode().host) hitHost = hitHost.getRootNode().host;
       if (hitHost === el) continue;
+      // A pressable inside a shadow root (a wa-* button's inner
+      // button) whose hit lands on its own host is not covered: the
+      // host is itself, seen from outside its shadow root.
+      if (hitHost === (el.getRootNode && el.getRootNode().host)) continue;
       if (!el.hasAttribute('data-layout-fault') && sheet && (hit.closest(sheet) || hitHost.closest?.(sheet)) && !el.closest(sheet)) continue; // an open sheet may cover what is behind it (a self-test fault must still be named, even under a modal drawer)
       add('covered-pressable', el, 'hit ' + (hit.id ? '#' + hit.id : hit.tagName.toLowerCase()) + ' at ' + Math.round(fx * 100) + '%,' + Math.round(fy * 100) + '% of ' + Math.round(r.width) + 'x' + Math.round(r.height) + 'px, text "' + norm(el.textContent || el.getAttribute('aria-label') || '') + '"');
       break;

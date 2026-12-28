@@ -84,7 +84,12 @@ function inspector(open, tab = currentTab) {
 }
 byId('inspect').addEventListener('click', () => // also comes back from the admin panel
   inspector(panel.hidden || !!document.body?.classList?.contains('admin-open')));
-byId('close').addEventListener('click', () => inspector(false));
+byId('close').addEventListener('click', () => {
+  const wasPerson = currentTab === 'person';
+  inspector(false);
+  // Closing the villager's panel gives the focus back, as Escape does.
+  if (wasPerson) byId('inspect').focus({ preventScroll: true });
+});
 for (const tab of tabs) {
   byId(tab + 'Tab').addEventListener('click', () => inspector(true, tab));
 }
@@ -441,15 +446,28 @@ function personBlock(v) {
   return box;
 }
 
+let lastSelKey;
 function renderSel(s) {
   window.lifePanel?.(s); // person.js: the life story
   const v = (s.villagers || []).find(x => x.id === selected);
   if (!v) {
+    lastSelKey = undefined;
     selEl.textContent = '';
     if (following) follow(false);
     byId('follow').hidden = true;
     return;
   }
+  // Every state poll reaches here, but only a poll that actually
+  // changed something rebuilds the panel: a rebuild destroys the
+  // focus and the marked text in it, and a rebuild with nothing new
+  // in it changes nothing a person can see. (The family-name
+  // button's focus is restored by id below, for the rebuilds that
+  // do happen.)
+  const selKey = JSON.stringify([v.id, v.name, v.action, v.carry, v.job, v.home, v.age,
+    !!v.is_child, !!v.old, !!v.thinking, v.focus, v.plan, v.last, v.memories, v.relations,
+    v.person, v.knows, v.can_write, !!v.tool, v.family, v.family_name, v.family_id, v.hunger, v.energy, v.health]);
+  if (selKey === lastSelKey) return;
+  lastSelKey = selKey;
 
   const portrait = element('span', '', 'portrait');
   const p = art.people;
@@ -467,8 +485,10 @@ function renderSel(s) {
   // that opens the families list on this family.
   if (v.family_name) {
     identity.appendChild(element('span', ' ', '')); // a space, as a node the shim can hold
-    const famBtn = element('button', v.family_name, 'family-name');
+    const famBtn = document.createElement('wa-button');
+    famBtn.className = 'family-name';
     famBtn.id = 'familyNameBtn'; // stable, so a poll rebuild can restore focus to it
+    famBtn.textContent = v.family_name;
     famBtn.title = 'Show the ' + v.family_name + ' family';
     famBtn.onclick = () => window.openFamilies?.(v.family_id);
     identity.appendChild(famBtn);
@@ -530,9 +550,12 @@ function renderSel(s) {
   }
   // Every state poll rebuilds this panel; a rebuild that destroys the
   // family-name button drops its keyboard focus to the page body,
-  // as the Families list's poll did. Restore it, if it was there.
+  // as the Families list's poll did. Restore it, if it was there,
+  // and keep the panel where it was scrolled to.
   const keepFamilyFocus = document.activeElement?.id === 'familyNameBtn';
+  const keepScroll = byId('person')?.scrollTop || 0;
   selEl.replaceChildren(...nodes);
+  if (keepScroll) byId('person').scrollTop = keepScroll;
   if (keepFamilyFocus) byId('familyNameBtn')?.focus({ preventScroll: true });
 }
 

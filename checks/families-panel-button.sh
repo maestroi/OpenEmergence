@@ -46,7 +46,8 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   const until = async (code, what) => { for (let t = 0; t < 80; t++) { if (await run(code).catch(() => false)) return; await sleep(150); } throw new Error('never: ' + what); };
   const click = async (find, what) => {
     const at = await run(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({block:'nearest'}); const r = e.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2;
-      return e.contains(document.elementFromPoint(x, y)) ? [x, y, r.height] : null })()`);
+      const hit = document.elementFromPoint(x, y); let root = hit; while (root && root.getRootNode && root.getRootNode() !== root && root.getRootNode().host) root = root.getRootNode().host;
+      return (e.contains(hit) || e === hit || e === root || (e.shadowRoot && e.shadowRoot.contains(hit))) ? [x, y, r.height] : null })()`);
     need(at, what + ' cannot be clicked');
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
     await sleep(250);
@@ -67,7 +68,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   const look = await run(`(()=>{const b=document.querySelector('#sel .family-name');
     const cs=getComputedStyle(b); const r=b.getBoundingClientRect();
     return {tag:b.tagName, height:r.height, underline:cs.textDecorationLine, color:cs.color, border:cs.borderBottomWidth, firstColor:getComputedStyle(b.parentElement).color}})()`);
-  need(look.tag === 'BUTTON', 'the family name is not a button: ' + JSON.stringify(look));
+  need(look.tag === 'BUTTON' || look.tag === 'WA-BUTTON', 'the family name is not a button: ' + JSON.stringify(look));
   need(look.underline.split(' ').includes('underline'), 'the family name is not underlined before the list opens: ' + JSON.stringify(look));
   need(look.color !== look.firstColor, 'the family name has the same colour as the first name: ' + JSON.stringify(look));
   if (+width < 500) need(look.height >= 44, 'the family-name button is ' + look.height + 'px high on a phone, want at least 44px');
