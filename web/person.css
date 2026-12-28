@@ -65,7 +65,16 @@
 #familyPicker .family-pick { margin:6px 0 0; padding:0; list-style:none; font-size:14px }
 #familyPicker .family-pick li { padding:4px 0 }
 #familyPicker .family-pick wa-button { display:block; width:100% }
-#familyPicker .family-pick wa-button::part(button) { display:flex; justify-content:flex-start; text-align:left; height:auto; min-height:44px; padding:6px 10px; font-size:13px }
+/* A wa-button's inner button is white-space:nowrap and a flex row,
+   so a died-out pick ("… · died out, last was Otto, day 79") sized
+   itself to its whole unwrapped text, ran past the host and the
+   chooser's edge, and gave the box a sideways scrollbar. Let it
+   wrap inside the host, as the Families rows do; the label may
+   shrink below its content so a single long name cannot push it
+   out either (the chooser's overflow-wrap:anywhere then breaks
+   only a word that cannot fit on its own line). */
+#familyPicker .family-pick wa-button::part(button) { display:flex; justify-content:flex-start; text-align:left; height:auto; min-height:44px; padding:6px 10px; font-size:13px; white-space:normal }
+#familyPicker .family-pick wa-button::part(label) { min-width:0 }
 #familyPicker .family-pick wa-button[aria-pressed=true]::part(button) { border-color:var(--gold); color:var(--gold) }
 #familyPicker .do { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
 #away { position:absolute; z-index:2; left:10px; top:10px; width:min(400px,calc(100% - 20px)); max-height:calc(100% - 20px); overflow:auto; padding:14px 16px;

@@ -6,6 +6,14 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **The family chooser's died-out picks fit their buttons
+  (fault 15)**: the text of a died-out family in "Choose my
+  family" ("Fennel — 0 alive · 4 ever · died out, last was Otto,
+  day 79") ran past the right edge of its button and was cut
+  off at the edge of the box, and on a wide window the box had
+  a sideways scrollbar. The picks now wrap inside their
+  buttons, with no sideways scrolling. `checks/wa-family-picker-text.sh`
+  holds it at 1280x800 and 390x844.
 - **The family chooser answers the keyboard (fault 14)**: opening
   ☆ My family now moves the focus into the chooser, and Tab cycles
   through its ×, every family pick and "Choose no family" and

@@ -169,7 +169,10 @@ the panel's scroll staying put while the village runs, Escape from
 Families returning to the family-name button, Escape from a
 villager's panel returning to the row, and the Follow button reading
 clearly, and `checks/wa-family-picker-keyboard.sh` holds the
-chooser's keyboard reach (fault 14).
+chooser's keyboard reach (fault 14). The died-out picks in the
+chooser wrap inside their buttons instead of running past the
+box's edge, and the box never scrolls sideways
+(`checks/wa-family-picker-text.sh`, fault 15).
 
 ### Discoveries
 

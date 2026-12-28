@@ -43,7 +43,9 @@ same order.
 
 5. Press **☆ My family** and pick a family from the chooser — by
    keyboard, Tab cycles through the picks (the focus starts on the
-   first one) and Enter chooses. Press **Escape**: the chooser
+   first one) and Enter chooses. The died-out picks wrap onto a
+   second line inside their buttons rather than running past the
+   box. Press **Escape**: the chooser
    closes and the focus returns to the **My family** button. Choose
    a family and it is remembered; its people get a ring on the map.
 
@@ -102,8 +104,8 @@ same order.
 
     The other checks about the villager's panel — `person-page.sh`,
     `my-family.sh`, `families-tree-life-heading.sh`,
-    `families-tree-back-relative.sh` — still pass; they only find
-    their elements a different way now. `web/PANELS.md` says which
+    `families-tree-back-relative.sh`, `wa-family-picker-keyboard.sh`
+    and `wa-family-picker-text.sh` — still pass. `web/PANELS.md` says which
     part to use for what, how the theme and the helper work, and
     how to add a new panel to the layout check.
 
