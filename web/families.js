@@ -43,6 +43,7 @@
     };
     showModalShimmed = true;
   };
+  const placementFor = () => document.documentElement.clientWidth < 700 ? 'bottom' : 'end';
   const openDrawer = () => {
     ensureDesktopDialog();
     // A hide already under way finishes by setting open back to
@@ -52,10 +53,42 @@
       box.addEventListener('wa-after-hide', reopen);
       return;
     }
-    box.placement = document.documentElement.clientWidth < 700 ? 'bottom' : 'end';
+    box.placement = placementFor();
     box.hidden = false;
     box.open = true;
   };
+  // Placement is a property of the window, not of the opening: the
+  // drawer decides its shape (side panel vs sheet from below, and
+  // modal vs not) from `placement` and from whether showModal()
+  // was used, both fixed when the drawer opened. Without this, an
+  // open panel keeps the wide-window side panel on a phone (running
+  // past the bottom of the window) or a full-width bar when widened
+  // back. On crossing the 700px line while open, move it to the
+  // placement for the new size and re-show the underlying dialog
+  // the way a fresh opening at that size would: modal on a phone,
+  // plain on a wide window (the showModal shim above only takes
+  // effect for drawers opened while wide, so close and show again
+  // here; the component keeps its listeners and its `open` state
+  // through the re-show). Within one side of the line nothing
+  // changes, so dragging a corner does not churn the dialog.
+  window.addEventListener('resize', () => {
+    if (!open || hiding || box.hidden || !customElements.get('wa-drawer')) return;
+    const want = placementFor();
+    if (box.placement === want) return;
+    box.placement = want;
+    const dialog = box.shadowRoot?.querySelector('dialog');
+    if (!dialog?.open || dialog.matches(':modal') === (want === 'bottom')) return;
+    const active = document.activeElement;
+    const focusId = active && box.contains(active) && active.id && active.id !== 'families' ? active.id : null;
+    try {
+      dialog.close();
+      if (want === 'bottom') dialog.showModal(); // narrow: the shim passes through
+      else dialog.show(); // wide: non-modal, header stays usable
+    } catch { /* the placement above already moves the panel */ }
+    if (focusId && document.activeElement?.id !== focusId) {
+      document.getElementById(focusId)?.focus({ preventScroll: true });
+    }
+  });
   const closeDrawer = () => { hiding = true; box.open = false; };
   box.addEventListener('wa-after-hide', () => {
     hiding = false;

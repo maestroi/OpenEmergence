@@ -40,7 +40,10 @@ same families, the same names and texts, in the same order.
 4. Make the window narrow (or open the page on a phone, 390x844).
    The same panel now comes up as a sheet from below, as tall as the
    window allows, scrolling by itself. It closes with its `×` button,
-   with **Escape**, or by pressing beside it.
+   with **Escape**, or by pressing beside it. Resize the window
+   while the panel is open — from wide to narrow and back — and the
+   open panel follows: sheet on the phone, side panel below the
+   header on a wide window, with the row you are on still focused.
 
 ## Keyboard
 

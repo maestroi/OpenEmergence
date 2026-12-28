@@ -46,6 +46,13 @@ are that version's section below (the release workflow extracts it verbatim).
   instead of behind them. TRY-IT's day-400 count is corrected to
   `7 alive · 13 died out` (the `9 · 11` figure was the day-100
   village's).
+- **Families panel follows a resize**: resizing the window while
+  Families is open now moves the open panel with it — a side panel
+  opened at 1280x800 becomes the phone sheet from below at 390x844
+  (inside the window, last row reachable), and a sheet opened on a
+  phone becomes the side panel below the header when widened back,
+  modal on a phone and not on a wide window, with focus kept on
+  its row. `checks/families-resize.sh` legs both ways, twice.
 - **Layout check (part 1 of the panels goal)**: `checks/layout-check.sh`
   opens every panel of the page — closed, Families with its tree,
   Discoveries, Villagers, Villager and Admin — at 1280x800 and

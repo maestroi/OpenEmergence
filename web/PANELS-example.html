@@ -64,11 +64,20 @@
   // the drawer has finished closing.
   const drawer = document.getElementById('examplePanel');
   const list = document.getElementById('exampleList');
+  const placementFor = () => document.documentElement.clientWidth < 700 ? 'bottom' : 'end';
   const open = () => {
-    drawer.placement = document.documentElement.clientWidth < 700 ? 'bottom' : 'end';
+    drawer.placement = placementFor();
     drawer.hidden = false;
     drawer.open = true;
   };
+  // As in web/families.js: placement follows the window, not the
+  // opening, or an open sheet keeps the side-panel shape (or the
+  // other way round) after a resize.
+  window.addEventListener('resize', () => {
+    if (!drawer.open || drawer.hidden) return;
+    const want = placementFor();
+    if (drawer.placement !== want) drawer.placement = want;
+  });
   const close = () => { drawer.open = false; };
   drawer.addEventListener('wa-after-hide', () => { drawer.hidden = true; document.getElementById('exampleOpen').focus(); });
   drawer.addEventListener('wa-after-show', () => document.getElementById('exampleClose').focus());
