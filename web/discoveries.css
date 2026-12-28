@@ -13,8 +13,8 @@
 #discoveriesList li:first-child { border-top:none }
 #discoveriesList strong { color:var(--ink) }
 #discoveriesList time { margin-left:10px; color:var(--muted); font-size:12px; white-space:nowrap }
-#discoveriesList .new { margin-left:10px; padding:1px 7px; border:1px solid var(--gold); border-radius:8px;
-  color:var(--gold); font-size:12px; font-weight:650 }
+#discoveriesList .new { display:inline-block; margin-left:10px; padding:1px 7px; border:1px solid var(--gold); border-radius:8px;
+  color:var(--gold); font-size:12px; font-weight:650; white-space:nowrap }
 #discoveriesList p { margin:3px 0 0; font-size:13px; color:#d5e0d7 }
 #discoveriesList .unknown { color:var(--muted); font-weight:650 }
 #discoveriesList .hint { color:var(--muted); font-style:italic }

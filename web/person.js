@@ -328,10 +328,15 @@
     const seen = new Set(), out = [];
     for (const l of [...personLines, ...familyLines]) {
       // The person news tells of a relative as "Hzunu (child) became a
-      // couple with Llie." and the family news as "Hzunu became a
-      // couple with Llie.": the same event, so the "(child)"-style
-      // qualifier must not keep the two apart.
-      const key = l.tick + '|' + l.text.replace(/([^\s(]+) \([^)]+\) /g, '$1 ');
+      // couple with Llie." and the family news as "Llie found a
+      // partner: Hzunu.": the same event, so the "(child)"-style
+      // qualifier must not keep the two apart, and neither may
+      // which partner is named first or which of the two ways of
+      // saying a coupling was picked for that person. A coupling
+      // keys on its tick and its two people, in either order.
+      const text = l.text.replace(/([^\s(]+) \([^)]+\) /g, '$1 ');
+      const couple = /^(.+?) (?:became a couple with |found a partner: )(.+?)\.$/.exec(text);
+      const key = couple ? l.tick + '|couple|' + [couple[1], couple[2]].sort().join(' & ') : l.tick + '|' + text;
       if (!seen.has(key)) { seen.add(key); out.push(l); }
     }
     const score = l => /have died out/.test(l.text) ? 110 : /died/.test(l.text) ? 100

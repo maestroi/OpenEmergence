@@ -435,7 +435,16 @@ type missed struct {
 func (t teller) away(p *sim.Life, since int) []awayJSON {
 	var mine, family, village []missed
 	told := map[string]bool{} // a birth, a death or a new home belongs to more than one person
-	key := func(e sim.LifeEvent) string {
+	// A coupling is written down on both partners, Who swapped, so
+	// its key is the pair unordered: either half tells the one event.
+	key := func(subject int, e sim.LifeEvent) string {
+		if e.Kind == sim.LifeCouple {
+			a, b := subject, e.Who
+			if b < a {
+				a, b = b, a
+			}
+			return fmt.Sprintf("%s %d %d", e.Kind, a, b)
+		}
 		if e.Kind == sim.LifeHome {
 			return fmt.Sprintf("%s on %d", e.Kind, e.Tick)
 		}
@@ -445,7 +454,7 @@ func (t teller) away(p *sim.Life, since int) []awayJSON {
 		if e.Tick <= since {
 			continue
 		}
-		told[key(e)] = e.Kind != sim.LifeSkill && e.Kind != sim.LifeGrown
+		told[key(p.ID, e)] = e.Kind != sim.LifeSkill && e.Kind != sim.LifeGrown
 		if e.Kind == sim.LifeLost {
 			told[fmt.Sprintf("death of %d", e.Who)] = true
 		}
@@ -460,12 +469,12 @@ func (t teller) away(p *sim.Life, since int) []awayJSON {
 			say(65, o.Since, t.begins(o))
 		}
 		for _, e := range o.Events {
-			if e.Tick <= since || e.Who == p.ID || told[key(e)] || e.Kind == sim.LifeLost ||
+			if e.Tick <= since || e.Who == p.ID || told[key(o.ID, e)] || e.Kind == sim.LifeLost ||
 				e.Kind == sim.LifeDied && told[fmt.Sprintf("death of %d", o.ID)] {
 				continue
 			}
-			if e.Kind == sim.LifeChild || e.Kind == sim.LifeHome {
-				told[key(e)] = true
+			if e.Kind == sim.LifeChild || e.Kind == sim.LifeHome || e.Kind == sim.LifeCouple {
+				told[key(o.ID, e)] = true
 			}
 			say(weight(e), e.Tick, t.says(o, e))
 		}
@@ -523,7 +532,16 @@ func familyPluralName(name string) string {
 func (t teller) familyAway(id int, info sim.FamilyInfo, since int) []awayJSON {
 	var items []missed
 	told := map[string]bool{}
-	key := func(e sim.LifeEvent) string {
+	// As in away(): a coupling is written down on both partners,
+	// Who swapped, so its key is the pair unordered.
+	key := func(subject int, e sim.LifeEvent) string {
+		if e.Kind == sim.LifeCouple {
+			a, b := subject, e.Who
+			if b < a {
+				a, b = b, a
+			}
+			return fmt.Sprintf("%s %d %d", e.Kind, a, b)
+		}
 		if e.Kind == sim.LifeHome {
 			return fmt.Sprintf("%s on %d", e.Kind, e.Tick)
 		}
@@ -543,11 +561,11 @@ func (t teller) familyAway(id int, info sim.FamilyInfo, since int) []awayJSON {
 			}
 		}
 		for _, e := range p.Events {
-			if e.Tick <= since || e.Kind == sim.LifeLost || told[key(e)] {
+			if e.Tick <= since || e.Kind == sim.LifeLost || told[key(p.ID, e)] {
 				continue
 			}
-			if e.Kind == sim.LifeChild || e.Kind == sim.LifeHome {
-				told[key(e)] = true
+			if e.Kind == sim.LifeChild || e.Kind == sim.LifeHome || e.Kind == sim.LifeCouple {
+				told[key(p.ID, e)] = true
 			}
 			items = append(items, missed{weight(e), t.line(e.Tick, p.Name+" "+t.says(p, e)+".")})
 		}

@@ -91,7 +91,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   need(badge && badge.text === 'this family', 'no "this family" badge: ' + JSON.stringify(badge));
   need(badge.rowText.startsWith('Cadel'), 'the badge is not on the Cadel row: ' + JSON.stringify(badge));
   need(badge.rects.length === 1, '"this family" is split over ' + badge.rects.length + ' text lines: ' + JSON.stringify(badge.rects));
-  need(Math.abs(badge.box.height - badge.rects[0].height) < 1 && badge.box.top >= badge.rowTop - 1 && badge.box.bottom <= badge.rowBottom + 1,
+  need(badge.box.height < 2 * badge.rects[0].height && badge.box.top >= badge.rowTop - 1 && badge.box.bottom <= badge.rowBottom + 1,
     'the badge outline does not sit on one line of its row: box ' + JSON.stringify(badge.box) + ' row ' + badge.rowTop + '..' + badge.rowBottom);
   need(!errors.length, 'page errors: ' + errors.join(' | '));
   console.log('PASS ' + name + ': the "this family" badge is one whole label on one line at ' + width + 'x' + height);

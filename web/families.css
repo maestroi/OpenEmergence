@@ -20,8 +20,8 @@
 #familiesList strong { color:var(--ink) }
 #familiesList .count { margin-left:10px; color:var(--muted); font-size:12px; white-space:nowrap }
 #familiesList time { margin-left:10px; color:var(--muted); font-size:12px; white-space:nowrap }
-#familiesList .here { margin-left:10px; padding:1px 7px; border:1px solid var(--gold); border-radius:8px;
-  color:var(--gold); font-size:12px; font-weight:650 }
+#familiesList .here { display:inline-block; margin-left:10px; padding:1px 7px; border:1px solid var(--gold); border-radius:8px;
+  color:var(--gold); font-size:12px; font-weight:650; white-space:nowrap }
 #familiesList li.died-out strong { color:var(--muted) }
 #familiesList p { margin:3px 0 0; font-size:13px; color:#d5e0d7 }
 #familiesList .family-row { display:block; width:100%; height:auto; min-height:44px; padding:6px 4px;
