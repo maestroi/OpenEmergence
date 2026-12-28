@@ -293,6 +293,12 @@
 
   function openLife(p) {
     if (typeof window.openLife !== 'function') return;
+    // On a phone the Families box is viewport-anchored and would
+    // cover the inspector panel that the life story opens in, so
+    // let go of it first; the story's "Back to the family tree"
+    // button (familyTreeReturn) opens it again. On a desktop the
+    // panel sits beside the map, so the tree stays visible.
+    if (document.documentElement.clientWidth < 700) closePage();
     window.familyTreeReturn = { familyId: treeId, personId: p.id };
     window.openLife({ village: treeVillage, id: p.id, name: p.name });
   }
