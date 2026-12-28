@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -130,6 +131,77 @@ func TestLifeCarriesFamily(t *testing.T) {
 	}
 	if checked == 0 {
 		t.Error("no person with a family name was checked")
+	}
+}
+
+// A person the book has forgotten still stands in their family's tree
+// (as "somebody"), so /api/life must answer for them — a note that the
+// book has forgotten them, with their family — instead of a null
+// person that leaves the tree press silent. The book is pruned as
+// forgetOld prunes it: every dead life dropped, the living kept.
+func TestLifeForgottenTreePerson(t *testing.T) {
+	t.Parallel()
+	w := sim.NewWorld(1)
+	w.SetBrain(llm.NewStub(1))
+	for range 100 * sim.DayTicks {
+		w.Tick()
+	}
+	// A dead person who stands in a family tree.
+	var deadID int
+	for _, p := range w.Lives().People {
+		if _, dead := p.Death(); dead {
+			deadID = p.ID
+			break
+		}
+	}
+	if deadID == 0 {
+		t.Fatal("day 100 has nobody dead to forget")
+	}
+	doc := w.Snapshot()
+	kept := doc.Lives.People[:0]
+	for _, p := range doc.Lives.People {
+		if p.ID != deadID {
+			kept = append(kept, p)
+		}
+	}
+	doc.Lives.People = kept
+	path := filepath.Join(t.TempDir(), "forgotten.json")
+	b, err := json.MarshalIndent(doc, "", " ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	back, err := loadSaveFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box := newWorldBox(back)
+	if back.Lives().Find(deadID) != nil {
+		t.Fatalf("person %d was not forgotten by the pruning", deadID)
+	}
+	s := askLife(t, box, "person="+str(deadID))
+	if s.Person == nil {
+		t.Fatalf("forgotten person %d: /api/life answered with no person", deadID)
+	}
+	if s.Person.Name != "somebody" || s.Person.Alive {
+		t.Errorf("forgotten person: %+v, want somebody, not alive", s.Person)
+	}
+	if s.Person.FamilyID == 0 || s.Person.FamilyName == "" {
+		t.Errorf("forgotten person carries no family: %+v", s.Person)
+	}
+	found := false
+	for _, l := range s.Story {
+		if strings.Contains(l.Text, "forgotten") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("forgotten person story does not say the book forgot them: %+v", s.Story)
+	}
+	if s := askLife(t, box, "person=99999"); s.Person != nil {
+		t.Errorf("a person in no tree still answers with no person: %+v", s.Person)
 	}
 }
 
