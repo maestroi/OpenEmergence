@@ -41,10 +41,11 @@ same order.
    Press **Escape**: the Families panel closes and the focus returns
    to the family-name button.
 
-5. Press **☆ My family** and pick a family from the chooser. Press
-   **Escape**: the chooser closes and the focus returns to the
-   **My family** button. Choose a family and it is remembered; its
-   people get a ring on the map.
+5. Press **☆ My family** and pick a family from the chooser — by
+   keyboard, Tab cycles through the picks (the focus starts on the
+   first one) and Enter chooses. Press **Escape**: the chooser
+   closes and the focus returns to the **My family** button. Choose
+   a family and it is remembered; its people get a ring on the map.
 
 ## Back one step at a time
 

@@ -6,6 +6,16 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **The family chooser answers the keyboard (fault 14)**: opening
+  ☆ My family now moves the focus into the chooser, and Tab cycles
+  through its ×, every family pick and "Choose no family" and
+  wraps back instead of walking the whole page first — on a wide
+  window it took 74 Tabs, past the feed's names, to reach the first
+  pick. Every `wa-button` host now also carries `tabIndex 0`, as a
+  plain button did (the shadow button was tabbable, the host read
+  as `-1`). `checks/wa-family-picker-keyboard.sh` holds it at
+  1280x800 and 390x844, including choosing a family with Enter
+  alone.
 - **Four villager-panel faults fixed after part 3**: while the
   village runs, the panel no longer drifts up 8px on every poll
   (a rebuilt `wa-button` renders its shadow a moment later and

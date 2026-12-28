@@ -161,13 +161,15 @@ the same list helper, so focus, scroll and marked text stay put while
 the village runs; Escape goes back one step — the family chooser, then
 the villager list with the focus on the villager's row, and from a
 family tree the story goes back to the families list — and closing
-returns the focus to the opener. `checks/wa-villager.sh` holds those
-behaviours to outcomes 3, 4 and 5 of the panels goal, and
+returns the focus to the opener. Opening the family chooser moves
+the focus into it, and Tab cycles through its picks and back. `checks/wa-villager.sh` holds those
+behaviours to outcomes 3, 4 and 5 of the panels goal,
 `checks/wa-person-fixes.sh` holds the four faults found after it:
 the panel's scroll staying put while the village runs, Escape from
 Families returning to the family-name button, Escape from a
 villager's panel returning to the row, and the Follow button reading
-clearly.
+clearly, and `checks/wa-family-picker-keyboard.sh` holds the
+chooser's keyboard reach (fault 14).
 
 ### Discoveries
 
