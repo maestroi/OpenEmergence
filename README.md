@@ -708,8 +708,9 @@ enter the state hash, so a village goes exactly as before.
 
 The Families panel itself is a Web Awesome drawer: a sheet that comes
 up from below on a phone and stands at the side below the header on a
-wide window, closing with its button, with Escape, or by pressing
-beside it. The list and the tree keep their own scrolling, and while
+wide window, where the header buttons stay usable, closing with its
+button, with Escape, or — on a phone — by pressing beside it. The
+list and the tree keep their own scrolling, and while
 the list refreshes every second the row you are on and the place you
 have scrolled to stay put. `checks/wa-families.sh` holds those
 behaviours to outcomes 3, 4 and 5 of the panels goal.

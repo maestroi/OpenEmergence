@@ -7,7 +7,7 @@
    own scrolling. The tree scrolls inside its own box; the page
    itself never scrolls sideways for it. */
 wa-drawer#families { --size: min(440px, calc(100vw - 20px)); --spacing: 0 }
-wa-drawer#families::part(dialog) { top: var(--header-h, 64px); height: calc(100dvh - var(--header-h, 64px));
+wa-drawer#families::part(dialog) { position: fixed; z-index: 10; top: var(--header-h, 64px); height: calc(100dvh - var(--header-h, 64px));
   max-height: calc(100dvh - var(--header-h, 64px)); background: var(--pine); color: var(--ink);
   border: 1px solid var(--gold); box-shadow: 0 5px 16px #000a }
 wa-drawer#families.tree { --size: min(760px, calc(100vw - 20px)) }
@@ -76,9 +76,13 @@ wa-drawer#families.tree { --size: min(760px, calc(100vw - 20px)) }
 .tree-node::part(button) { display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
   gap: 2px; height: auto; min-width: 118px; min-height: 44px; padding: 6px 10px; text-align: left;
   white-space: normal; background: var(--wood); border: 1px solid var(--edge); border-radius: 0 }
-.tree-node .who { font-weight: 650; color: var(--ink) }
-.tree-node .when { color: var(--muted); font-size: 12px; font-weight: 400 }
-.tree-node .parents { color: var(--muted); font-size: 12px; font-weight: 400 }
+/* The three lines of a node sit one under the other. They are
+   slotted into the wa-button, whose ::part(button) flex layout does
+   not reach slotted children, so without this they flow inline and
+   run together ("Dinadied"). */
+.tree-node .who { display: block; font-weight: 650; color: var(--ink) }
+.tree-node .when { display: block; color: var(--muted); font-size: 12px; font-weight: 400 }
+.tree-node .parents { display: block; color: var(--muted); font-size: 12px; font-weight: 400 }
 .tree-node.dead::part(button) { background: #1e2f2e; border-color: #3a4d4a }
 .tree-node.dead .who { color: var(--muted); font-weight: 400 }
 .tree-node.forgotten::part(button) { border-style: dashed }

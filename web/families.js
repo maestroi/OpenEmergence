@@ -25,7 +25,26 @@
   // checks and the rest of the page see the same open/closed state
   // as before; it is only set again once the drawer has closed.
   let focusBtnOnHide = true, hiding = false;
+  // wa-drawer always calls showModal(), which puts the rest of the
+  // page behind a backdrop and makes it inert — the header included.
+  // On a wide window the panel stands at the side below the header
+  // and the header buttons must stay usable, so there the drawer's
+  // dialog is shown without a modal: showModal is shimmed to show()
+  // for this drawer only, while the window is wide. A phone sheet
+  // keeps the modal backdrop and its light dismissal.
+  let showModalShimmed = false;
+  const ensureDesktopDialog = () => {
+    if (showModalShimmed || !customElements.get('wa-drawer')) return;
+    if (document.documentElement.clientWidth < 700) return;
+    const orig = HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal = function () {
+      if (this.getRootNode()?.host === box && document.documentElement.clientWidth >= 700) return this.show();
+      return orig.call(this);
+    };
+    showModalShimmed = true;
+  };
   const openDrawer = () => {
+    ensureDesktopDialog();
     // A hide already under way finishes by setting open back to
     // false, so reopening mid-hide would be stomped: wait it out.
     if (hiding) {
@@ -239,6 +258,11 @@
     else if (!e.shiftKey && document.activeElement === items[items.length - 1]) { e.preventDefault(); items[0].focus(); }
   });
   backBtn.addEventListener('click', () => { showList(); focusFamilyRow(treeId); });
+  // Capture phase, so this runs before the drawer's own document
+  // keydown handler (added when the drawer opens): the two listeners
+  // sit on the same node, so stopPropagation alone would not stop
+  // the drawer's handler, and it would close the drawer on the same
+  // Escape this step back is meant to use.
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (open) {
@@ -249,7 +273,7 @@
         // step back is ours, so the drawer's own Escape handling
         // must not also close the drawer.
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         window.leaveLife?.();
         showList();
         focusFamilyRow(treeId);
@@ -268,7 +292,7 @@
       // drawer's own Escape handling, which would close the drawer
       // it has just opened.
       e.preventDefault();
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       const id = suspended;
       suspended = 0;
       window.leaveLife?.();
@@ -280,7 +304,7 @@
       showList();
       focusFamilyRow(id);
     }
-  });
+  }, true);
 
   function drawTree(data) {
     const inTree = new Set();
@@ -459,9 +483,11 @@
           const partner = place.get(pid);
           if (partner && pid > p.id && partner.getBoundingClientRect().top === child.getBoundingClientRect().top) {
             const a = center(child), b = center(partner);
-            // In the bottom padding of the boxes, below every line of
-            // text: a line through the middle would cross the name.
-            const y = Math.min(a.bottom, b.bottom) - 3;
+            // Below both boxes, in the gap before the next generation:
+            // inside a box the link (z-index 0) would sit behind the
+            // solid box (z-index 1) and show only in the gaps, and a
+            // line through the middle would cross the name.
+            const y = Math.max(a.bottom, b.bottom) + 6;
             const l = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             l.setAttribute('d', `M ${a.x} ${y} L ${b.x} ${y}`);
             l.setAttribute('class', 'partner');

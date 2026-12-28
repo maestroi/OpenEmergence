@@ -29,6 +29,23 @@ are that version's section below (the release workflow extracts it verbatim).
   `covered-pressable` lines have left `checks/layout-baseline.txt`
   (57 faults remain). The villager's panel stays on plain markup
   until part 3.
+- **Families after part 2**: the eight faults a round of checks and
+  use found in the Web Awesome Families panel are fixed, each legged
+  in the new `checks/families-wa-fixes.sh` (both sizes, real
+  browser). Escape in a tree now goes back to the list and focuses
+  the family row — the panel's capture-phase Escape handler stops
+  the drawer's own handler on the same `document` — closing only on
+  a second Escape. On a wide window the drawer is shown without a
+  modal (a shimmed `showModal`, `position: fixed`, and a `z-index`
+  above the map canvas), so the header is neither dimmed nor inert
+  and Pause toggles while Families stands at the side. The theme
+  now sets the neutral colours, so the close and "All families"
+  buttons are dark with light text instead of near-white boxes.
+  Tree nodes put name, "died" and "child of …" on separate lines,
+  and the dashed couple lines are drawn below the person boxes
+  instead of behind them. TRY-IT's day-400 count is corrected to
+  `7 alive · 13 died out` (the `9 · 11` figure was the day-100
+  village's).
 - **Layout check (part 1 of the panels goal)**: `checks/layout-check.sh`
   opens every panel of the page — closed, Families with its tree,
   Discoveries, Villagers, Villager and Admin — at 1280x800 and

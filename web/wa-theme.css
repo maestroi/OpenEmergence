@@ -69,6 +69,21 @@
   --wa-color-danger-on-normal: #ff736b;
   --wa-color-danger-on-loud: #33120e;
 
+  /* Neutral is the game's dark wood too: the default theme's neutral
+     scale follows the visitor's light/dark preference, so without
+     these the filled-outlined buttons (the Families close and
+     "All families" buttons) come out near-white with dark text on
+     the dark panel. */
+  --wa-color-neutral-fill-quiet: #193336;
+  --wa-color-neutral-fill-normal: #304e4c;
+  --wa-color-neutral-fill-loud: #fcf2d5;
+  --wa-color-neutral-border-quiet: #486662;
+  --wa-color-neutral-border-normal: #486662;
+  --wa-color-neutral-border-loud: #ffd278;
+  --wa-color-neutral-on-quiet: #fcf2d5;
+  --wa-color-neutral-on-normal: #fcf2d5;
+  --wa-color-neutral-on-loud: #332b21;
+
   --wa-color-focus: #fff3ad;
 
   /* Letters: the page's own stack, at the page's 14px base. */

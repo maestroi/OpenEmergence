@@ -30,7 +30,7 @@ same families, the same names and texts, in the same order.
 
 3. Press **Families**. On a wide window the panel stands at the side,
    starting below the header — no header button goes under it. It
-   shows `9 alive · 11 died out`, the biggest family first, then a
+   shows `7 alive · 13 died out`, the biggest family first, then a
    `Died out` line and the families that are gone, naming who was
    last. Pressing a family opens its tree: generations from its first
    people down, couples beside each other, children under their
