@@ -41,14 +41,30 @@ var familyNames = []string{
 	"Ordel", "Pavy", "Quillan", "Reyner", "Soren", "Talen", "Uldar", "Vellin",
 }
 
+// TreePerson is one place in a family's tree: who the person was in the
+// book of lives, whose child they were, and who they were a couple with.
+// It is kept in the family record itself, not only in the book, so the
+// tree outlasts forgetOld dropping the long-dead from the book: the
+// number, the parents and the partners stay, and only the name then
+// comes from the book when it still has the person (family_tree.go
+// shows "somebody" when it does not).
+type TreePerson struct {
+	ID          int      `json:"id"`
+	Since       int      `json:"since"`                 // the tick the person began in the book
+	Parents     []int    `json:"parents,omitempty"`     // life-book IDs, 0 for a parent not by number
+	ParentNames []string `json:"parentNames,omitempty"` // aligned with Parents: the name of a parent known by name only
+	Partners    []int    `json:"partners,omitempty"`    // life-book IDs of every couple partner, in the order they formed
+}
+
 // FamilyRecord is one name that was ever used in the village.
 type FamilyRecord struct {
-	ID       int    `json:"id"`
-	Name     string `json:"name"`
-	Since    int    `json:"since"`              // the tick the name began
-	Members  []int  `json:"members,omitempty"`  // life-book IDs that ever carried it
-	DiedOut  int    `json:"diedOut,omitempty"`  // the tick the last one died, 0 while alive
-	LastName string `json:"lastName,omitempty"` // the first name of the last one
+	ID       int          `json:"id"`
+	Name     string       `json:"name"`
+	Since    int          `json:"since"`              // the tick the name began
+	Members  []int        `json:"members,omitempty"`  // life-book IDs that ever carried it
+	Tree     []TreePerson `json:"tree,omitempty"`     // the tree of the same people, kept with the name
+	DiedOut  int          `json:"diedOut,omitempty"`  // the tick the last one died, 0 while alive
+	LastName string       `json:"lastName,omitempty"` // the first name of the last one
 }
 
 // FamilyInfo is one family for the page: the living first, then the dead.
@@ -101,8 +117,99 @@ func (l *Lives) familyName(id int) string {
 }
 
 func (l *Lives) addMember(famID, personID int) {
-	if f := l.familyByID(famID); f != nil && personID > 0 && !slices.Contains(f.Members, personID) {
+	f := l.familyByID(famID)
+	if f == nil || personID <= 0 {
+		return
+	}
+	if !slices.Contains(f.Members, personID) {
 		f.Members = append(f.Members, personID)
+	}
+	if slices.ContainsFunc(f.Tree, func(n TreePerson) bool { return n.ID == personID }) {
+		return
+	}
+	node := TreePerson{ID: personID}
+	if p := l.Find(personID); p != nil {
+		node = treePersonFromLife(p)
+	}
+	f.Tree = append(f.Tree, node)
+}
+
+// treePersonFromLife snapshots the links a tree needs from a life: its
+// parents (by number when the book knows them, by name when it only
+// knows the name) and when it began. Partners are added by
+// recordPartner, as couples form.
+func treePersonFromLife(p *Life) TreePerson {
+	n := TreePerson{ID: p.ID, Since: p.Since, Parents: slices.Clone(p.Parents)}
+	if len(p.Parents) > 0 {
+		n.ParentNames = make([]string, len(p.Parents))
+		for i := range p.Parents {
+			if p.Parents[i] <= 0 && i < len(p.Of) {
+				n.ParentNames[i] = p.Of[i]
+			}
+		}
+	} else if len(p.Of) > 0 {
+		n.ParentNames = slices.Clone(p.Of)
+	}
+	return n
+}
+
+// recordPartner writes a couple into every tree both people stand in,
+// in both directions, once. A person can be a partner in more than one
+// family over a life, and each of those trees needs the link.
+func (l *Lives) recordPartner(aID, bID int) {
+	if aID <= 0 || bID <= 0 || aID == bID {
+		return
+	}
+	for i := range l.Families {
+		for j := range l.Families[i].Tree {
+			n := &l.Families[i].Tree[j]
+			switch n.ID {
+			case aID:
+				if !slices.Contains(n.Partners, bID) {
+					n.Partners = append(n.Partners, bID)
+				}
+			case bID:
+				if !slices.Contains(n.Partners, aID) {
+					n.Partners = append(n.Partners, aID)
+				}
+			}
+		}
+	}
+}
+
+// backfillTrees rebuilds the tree of every family that has members but
+// no tree yet — a save written before the tree was kept. Names and
+// links come from the book as it stands; a member the book has already
+// forgotten keeps only its number, and the tree shows "somebody" for it.
+func (l *Lives) backfillTrees() {
+	changed := false
+	for i := range l.Families {
+		f := &l.Families[i]
+		if len(f.Tree) > 0 || len(f.Members) == 0 {
+			continue
+		}
+		changed = true
+		for _, id := range f.Members {
+			node := TreePerson{ID: id}
+			if p := l.Find(id); p != nil {
+				node = treePersonFromLife(p)
+			}
+			f.Tree = append(f.Tree, node)
+		}
+	}
+	if !changed {
+		return
+	}
+	for i := range l.People {
+		p := &l.People[i]
+		if p.Partner > 0 {
+			l.recordPartner(p.ID, p.Partner)
+		}
+		for _, e := range p.Events {
+			if e.Kind == LifeCouple && e.Who > 0 {
+				l.recordPartner(p.ID, e.Who)
+			}
+		}
 	}
 }
 
@@ -260,6 +367,7 @@ func (w *World) seedFamiliesFromVillagers() {
 			if b == nil || b.Family == 0 || b.Family == a.Family {
 				continue
 			}
+			l.recordPartner(a.ID, b.ID)
 			counts := w.aliveCounts()
 			winner := coupleWinner(counts, a, b)
 			if loser := b; winner != b.Family {
@@ -275,6 +383,7 @@ func (w *World) seedFamiliesFromVillagers() {
 				a.Family, a.FamilySince = winner, w.tick
 				l.addMember(winner, a.ID)
 			}
+			l.recordPartner(a.ID, b.ID) // again: the loser has just joined the winner's tree
 		}
 	}
 	for i := range l.People {
@@ -388,6 +497,7 @@ func (w *World) seedFamiliesFromBook() {
 		if !aliveAt(me.ID, a.tick) || !aliveAt(them.ID, a.tick) {
 			continue
 		}
+		l.recordPartner(me.ID, them.ID)
 		counts := map[int]int{}
 		for i := range l.People {
 			if l.People[i].Family > 0 && aliveAt(l.People[i].ID, a.tick) {
@@ -408,6 +518,7 @@ func (w *World) seedFamiliesFromBook() {
 			me.Family, me.FamilySince = winner, a.tick
 			l.addMember(winner, me.ID)
 		}
+		l.recordPartner(me.ID, them.ID) // again: the loser has just joined the winner's tree
 	}
 	// A couple still living whose forming the book did not record
 	// (the book began with them already a couple) shares one now.
@@ -420,6 +531,7 @@ func (w *World) seedFamiliesFromBook() {
 		if b == nil || b.Family == 0 || b.Family == a.Family || !aliveAt(b.ID, w.tick) {
 			continue
 		}
+		l.recordPartner(a.ID, b.ID)
 		counts := w.aliveCounts()
 		winner := coupleWinner(counts, a, b)
 		if loser := b; winner != b.Family {
@@ -435,6 +547,7 @@ func (w *World) seedFamiliesFromBook() {
 			a.Family, a.FamilySince = winner, w.tick
 			l.addMember(winner, a.ID)
 		}
+		l.recordPartner(a.ID, b.ID) // again: the loser has just joined the winner's tree
 	}
 	w.markDiedOut()
 	w.seedBiggestBaseline()
@@ -513,14 +626,17 @@ func (w *World) familyCouples() {
 		if me == nil || them == nil {
 			continue
 		}
+		w.lives.recordPartner(me.ID, them.ID)
 		if me.Family == 0 && them.Family > 0 {
 			me.Family, me.FamilySince = them.Family, w.tick
 			w.lives.addMember(me.Family, me.ID)
+			w.lives.recordPartner(me.ID, them.ID)
 			continue
 		}
 		if them.Family == 0 && me.Family > 0 {
 			them.Family, them.FamilySince = me.Family, w.tick
 			w.lives.addMember(them.Family, them.ID)
+			w.lives.recordPartner(me.ID, them.ID)
 			continue
 		}
 		if me.Family == them.Family || me.Family == 0 || them.Family == 0 {
@@ -545,6 +661,7 @@ func (w *World) familyCouples() {
 			me.Family, me.FamilySince = winner, w.tick
 			w.lives.addMember(winner, me.ID)
 		}
+		w.lives.recordPartner(me.ID, them.ID) // again: the loser has just joined the winner's tree
 	}
 }
 

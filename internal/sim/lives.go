@@ -173,6 +173,12 @@ func (l *Lives) copy() *Lives {
 	}
 	for i := range c.Families {
 		c.Families[i].Members = slices.Clone(c.Families[i].Members)
+		c.Families[i].Tree = slices.Clone(c.Families[i].Tree)
+		for j := range c.Families[i].Tree {
+			c.Families[i].Tree[j].Parents = slices.Clone(c.Families[i].Tree[j].Parents)
+			c.Families[i].Tree[j].ParentNames = slices.Clone(c.Families[i].Tree[j].ParentNames)
+			c.Families[i].Tree[j].Partners = slices.Clone(c.Families[i].Tree[j].Partners)
+		}
 	}
 	return &c
 }
@@ -186,6 +192,8 @@ func (w *World) loadLives(l *Lives) {
 		w.lives = *l.copy()
 		if len(w.lives.Families) == 0 && len(w.lives.People) > 0 {
 			w.seedFamiliesFromBook() // a book from before family names were kept
+		} else if len(w.lives.Families) > 0 {
+			w.lives.backfillTrees() // a save written before the tree was kept
 		}
 		w.watchLives()
 		w.seedFound() // a book from before discoveries were kept: from its news
