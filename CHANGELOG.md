@@ -4,6 +4,12 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## Unreleased
+
+- The dead stay dead in the book of lives: somebody whose place went to
+  a newborn on the night a relative died got one more line in their
+  story, and their family counted them as living again.
+
 ## 0.14.0
 
 - **Family names** (part 1): everybody has a family name, kept in the
