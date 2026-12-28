@@ -6,6 +6,19 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Layout check (part 1 of the panels goal)**: `checks/layout-check.sh`
+  opens every panel of the page — closed, Families with its tree,
+  Discoveries, Villagers, Villager and Admin — at 1280x800 and
+  390x844 on a village of 400 days, and measures cut-off or
+  sticking-out text, broken words, pressables under 44x44 pixels on
+  the phone, pressables covered by something else, sideways page
+  scroll and page errors. It tests itself on every run by putting
+  one fault of each kind into the open page on purpose, at both
+  sizes, and compares what it finds with
+  `checks/layout-baseline.txt` (61 faults present before this goal,
+  including those in Families and the villager's panel): a new
+  fault fails, and so does a baseline line that is no longer true.
+  The page itself is unchanged.
 - The dead stay dead in the book of lives: somebody whose place went to
   a newborn on the night a relative died got one more line in their
   story, and their family counted them as living again.

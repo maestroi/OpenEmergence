@@ -106,6 +106,22 @@ same **what comes first** line and the villager list its short form (yardstick
 tapping empty ground clears the selection. The map is drawn with PixiJS
 (`web/vendor/pixi.min.js`, MIT).
 
+### Layout check
+
+`sh checks/layout-check.sh` plays seed 1 for 400 days with the stub
+brain, serves it, and in a real browser opens every panel — closed,
+Families (list and tree), Discoveries, Villagers, Villager and Admin —
+at 1280x800 and 390x844, measuring text cut off or sticking out of
+its box, words broken over two lines, anything pressable smaller
+than 44x44 pixels on the phone, anything pressable covered by
+something else, the page scrolling sideways, and page errors. On
+every run it first puts one fault of each kind into the open page on
+purpose, at both sizes, and must name it. What it finds is compared
+with `checks/layout-baseline.txt`, the faults present before the
+panels goal: a new fault fails, and so does a baseline line that is
+no longer true. It takes about 35 seconds and leaves the page
+unchanged.
+
 ### Your person
 
 Select a villager and press **My person**. The choice stays in this browser; there are
