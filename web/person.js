@@ -77,6 +77,7 @@
   }
 
   // open shows a person: on the map when they, or their grave, are there, else the story.
+  window.openLife = who => open(who); // families.js: a tree node
   function open(who) {
     life({ person: who.id }).then(s => {
       if (!same(s, who)) return; // the village changed a moment ago; the next look tells
@@ -145,7 +146,14 @@
     if (key === drawn) return; // keep the focus and the text somebody is selecting
     drawn = key;
     if (!s.person) { box.replaceChildren(); return; }
-    const nodes = [make('h3', {}, past === null ? 'Life story' : s.person.name)];
+    const nodes = [];
+    if (window.familyTreeReturn && window.familyTreeReturn.personId === s.person.id) {
+      // Came from a family tree: the way back is at the top of the story.
+      const back = window.familyTreeReturn;
+      window.familyTreeReturn = null;
+      nodes.push(button('← Back to the family tree', () => window.showFamilyTree?.(back.familyId), { id: 'treeBack' }));
+    }
+    nodes.push(make('h3', {}, past === null ? 'Life story' : s.person.name));
     if (!s.person.alive) nodes.push(make('p', {}, ending(s.person)));
     nodes.push(make('ol', {}, ...s.story.map(l => make('li', {}, ...(l.when ? [make('time', {}, l.when)] : []), l.text))), ...family(s));
     box.replaceChildren(...nodes);

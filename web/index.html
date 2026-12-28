@@ -329,6 +329,16 @@ body:not(.admin-open) #admin { display:none }
     <section id="families" hidden aria-label="Families">
       <header><h2>Families</h2><span id="familiesHeadingCount"></span><button id="familiesClose" class="shut" aria-label="Close families">×</button></header>
       <ol id="familiesList"></ol>
+      <div id="familyTree" hidden>
+        <div class="tree-head">
+          <button id="familyTreeBack" type="button">← All families</button>
+          <h3 id="familyTreeName"></h3>
+          <span id="familyTreeCount"></span>
+        </div>
+        <div id="familyTreeScroll" tabindex="0" aria-label="Family tree, scrollable">
+          <div id="familyTreeInner"></div>
+        </div>
+      </div>
     </section>
   </div>
   <div id="village-shell"><!-- the one column on the right: inspector or admin -->
