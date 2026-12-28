@@ -3,8 +3,10 @@
 # with My person Qtuoti (seen 25 days back) and My family Neryn,
 # the "While you were away" card must list each event once: the
 # same couple formation must not appear as "Hzunu (child) became
-# a couple with Llie." and again as "Hzunu became a couple with
-# Llie." A real browser at 1280x800 on a saved day-400 village.
+# a couple with Llie." and again as "Llie found a partner: Hzunu."
+# (the two news sources, and the two halves of a couple, phrase
+# the one event in opposite directions). A real browser at
+# 1280x800 on a saved day-400 village.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 OUT=${OUT:-$(git rev-parse --absolute-git-dir)/openloop-evidence}; mkdir -p "$OUT"
@@ -72,14 +74,15 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await until(`!document.getElementById('away').hidden`, 'the away card');
   const card = await run(`(() => {
     const texts = [...document.querySelectorAll('#away li')].map(e => e.textContent);
-    // The person news says "Hzunu (child) …" and the family news
-    // says "Hzunu …" for the same event: the same line either way.
+    // The person news says "Hzunu (child) became a couple with Llie."
+    // and the family news says "Llie found a partner: Hzunu." for the
+    // same event: the same coupling either way, told once.
     const norm = texts.map(t => t.replace(/([^\s(]+) \([^)]+\) /g, '$1 '));
     const dupes = norm.filter((t, i) => norm.indexOf(t) !== i);
-    return { lines: texts.length, dupes, hzunu: texts.filter(t => t.includes('Hzunu') && t.includes('became a couple with Llie')).length, texts };
+    return { lines: texts.length, dupes, hzunu: texts.filter(t => t.includes('Hzunu') && t.includes('Llie') && /became a couple with|found a partner:/.test(t)).length, texts };
   })()`);
   fs.writeFileSync(out + '/my-family-away-duplicate.card.json', JSON.stringify(card, null, 2));
-  need(card.hzunu === 1, 'Hzunu becoming a couple with Llie appears ' + card.hzunu + ' times, want once: ' + JSON.stringify(card.texts));
+  need(card.hzunu === 1, 'Hzunu and Llie becoming a couple appears ' + card.hzunu + ' times, want once: ' + JSON.stringify(card.texts));
   need(card.dupes.length === 0, 'the same event is listed twice: ' + JSON.stringify(card.dupes) + ' in ' + JSON.stringify(card.texts));
   need(card.lines >= 1 && card.lines <= 6, card.lines + ' lines on the card, want 1 to 6: ' + JSON.stringify(card.texts));
   need(!errors.length, 'page errors: ' + errors.join(' | '));

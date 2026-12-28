@@ -256,6 +256,50 @@ func TestAwayPicksWhatMatters(t *testing.T) {
 	}
 }
 
+// A coupling is written down on both partners, with Who swapped
+// and the phrasing picked per person, so the away news must tell
+// it once — in the person's news (its family section includes the
+// partner) and in the family news alike, whichever partner the
+// list reaches first.
+func TestAwayCoupleToldOnce(t *testing.T) {
+	// Two relatives of the person (not the person and a partner:
+	// that reciprocal event is already skipped), coupling each
+	// other: both halves are in the family section.
+	w := sim.NewWorld(1)
+	l := w.Lives()
+	l.People[0] = sim.Life{ID: 1, Name: "Ana", Start: sim.Founder}
+	l.People[1] = sim.Life{ID: 2, Name: "Ben", Start: sim.Founder, Parents: []int{1},
+		Events: []sim.LifeEvent{{Tick: 3, Kind: sim.LifeCouple, Who: 3}}}
+	l.People[2] = sim.Life{ID: 3, Name: "Cid", Start: sim.Founder, Parents: []int{1},
+		Events: []sim.LifeEvent{{Tick: 3, Kind: sim.LifeCouple, Who: 2}}}
+	got := teller{w, l}.away(&l.People[0], 0)
+	if len(got) != 1 || !strings.Contains(got[0].Text, "became a couple") && !strings.Contains(got[0].Text, "found a partner") {
+		t.Errorf("the coupling is told %+v, want exactly one couple line", got)
+	}
+}
+
+func TestFamilyAwayCoupleToldOnce(t *testing.T) {
+	for _, members := range [][]int{{1, 2}, {2, 1}} {
+		w := sim.NewWorld(1)
+		l := w.Lives()
+		l.People[0] = sim.Life{ID: 1, Name: "Ana", Start: sim.Founder,
+			Events: []sim.LifeEvent{{Tick: 3, Kind: sim.LifeCouple, Who: 2}}}
+		l.People[1] = sim.Life{ID: 2, Name: "Ben", Start: sim.Founder,
+			Events: []sim.LifeEvent{{Tick: 3, Kind: sim.LifeCouple, Who: 1}}}
+		l.Families = []sim.FamilyRecord{{ID: 7, Name: "Test", Members: members}}
+		got := teller{w, l}.familyAway(7, sim.FamilyInfo{ID: 7, Name: "Test"}, 0)
+		couples := 0
+		for _, a := range got {
+			if strings.Contains(a.Text, "became a couple") || strings.Contains(a.Text, "found a partner") {
+				couples++
+			}
+		}
+		if len(got) != 1 || couples != 1 {
+			t.Errorf("members %v: the coupling is told %+v, want exactly one couple line", members, got)
+		}
+	}
+}
+
 // Every cause of death has its own words, also one this file does not know yet.
 func TestDeathInWords(t *testing.T) {
 	for cause, want := range map[string]string{
