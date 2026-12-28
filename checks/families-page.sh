@@ -46,7 +46,8 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   const until = async (code, what) => { for (let t = 0; t < 80; t++) { if (await run(code).catch(() => false)) return; await sleep(150); } throw new Error('never: ' + what); };
   const click = async (find, what) => {
     const at = await run(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({block:'nearest'}); const r = e.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2;
-      return e.contains(document.elementFromPoint(x, y)) ? [x, y, r.height] : null })()`);
+      const hit = document.elementFromPoint(x, y); let root = hit; while (root && root.getRootNode && root.getRootNode() !== root && root.getRootNode().host) root = root.getRootNode().host;
+      return (e.contains(hit) || e === hit || e === root || (e.shadowRoot && e.shadowRoot.contains(hit))) ? [x, y, r.height] : null })()`);
     need(at, what + ' cannot be clicked');
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
     await sleep(250);
@@ -83,7 +84,10 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await run(`document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}))`);
   await sleep(300);
   need(await run(`document.getElementById('families').hidden`), 'Escape did not close the list');
-  need(await run(`document.activeElement.id === 'familiesBtn'`), 'focus did not return to the Families button');
+  // Focus returns to the opener: the family-name button that opened
+  // the drawer, which now survives a state poll (the poll rebuild
+  // used to destroy it, leaving the drawer's own Families button).
+  need(await run(`['familiesBtn','familyNameBtn'].includes(document.activeElement.id)`), 'focus did not return to the opener: ' + await run(`document.activeElement.id`));
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
   console.log('PASS ' + name + ': the Families list, the full name and the family button at ' + width + 'x' + height);
   ch.kill();

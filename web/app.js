@@ -84,7 +84,12 @@ function inspector(open, tab = currentTab) {
 }
 byId('inspect').addEventListener('click', () => // also comes back from the admin panel
   inspector(panel.hidden || !!document.body?.classList?.contains('admin-open')));
-byId('close').addEventListener('click', () => inspector(false));
+byId('close').addEventListener('click', () => {
+  inspector(false);
+  // Closing the panel gives the focus back to the Inspector button
+  // that opened it, whichever tab was showing.
+  byId('inspect')?.focus?.({ preventScroll: true });
+});
 for (const tab of tabs) {
   byId(tab + 'Tab').addEventListener('click', () => inspector(true, tab));
 }
@@ -94,7 +99,14 @@ window.addEventListener('pointerdown', e => {
 window.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (more.open) more.open = false;
-  else inspector(false);
+  else {
+    // Only a focus that would vanish with the panel goes to its button:
+    // Discoveries and Families have just put it back on their own.
+    const at = document.activeElement;
+    const lost = !panel.hidden && (!at || at === document.body || panel.contains?.(at));
+    inspector(false);
+    if (lost) byId('inspect')?.focus?.({ preventScroll: true });
+  }
 });
 
 function element(tag, text, className) {
@@ -351,6 +363,12 @@ function renderVillagerList(s) {
   const rows = (s.villagers || []).map(v => {
     const row = element('div', '', 'villager-row');
     row.id = 'vrow-' + v.id;
+    // A pressable row is focusable, so Escape from a villager's
+    // panel can return the focus to it and a keyboard user can
+    // open it with Enter or Space.
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.setAttribute('aria-label', v.name);
     row.appendChild(portraitIcon(v));
     const nameEl = element('strong', v.name, '');
     // goal-4 M5 (GOAL "Families and births"): a child's row is marked —
@@ -371,10 +389,19 @@ function renderVillagerList(s) {
     }
     row.appendChild(bars);
     row.addEventListener('click', () => select(v.id));
+    row.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(v.id); }
+    });
     return row;
   });
   if (s.village?.character) rows.unshift(element('div', s.village.character, 'character')); // the rule people
+  // A rebuild destroys the focused row and the scroll position;
+  // put both back on the row of the same villager.
+  const keepFocusId = document.activeElement?.id?.startsWith('vrow-') ? document.activeElement.id : null;
+  const keepScroll = listEl.scrollTop;
   listEl.replaceChildren(...rows);
+  if (keepScroll) listEl.scrollTop = keepScroll;
+  if (keepFocusId) byId(keepFocusId)?.focus?.({ preventScroll: true });
 }
 
 // M4 (GOAL.md L8): hunger/energy/health as bars — 10 cells, filled =
@@ -441,15 +468,28 @@ function personBlock(v) {
   return box;
 }
 
+let lastSelKey;
 function renderSel(s) {
   window.lifePanel?.(s); // person.js: the life story
   const v = (s.villagers || []).find(x => x.id === selected);
   if (!v) {
+    lastSelKey = undefined;
     selEl.textContent = '';
     if (following) follow(false);
     byId('follow').hidden = true;
     return;
   }
+  // Every state poll reaches here, but only a poll that actually
+  // changed something rebuilds the panel: a rebuild destroys the
+  // focus and the marked text in it, and a rebuild with nothing new
+  // in it changes nothing a person can see. (The family-name
+  // button's focus is restored by id below, for the rebuilds that
+  // do happen.)
+  const selKey = JSON.stringify([v.id, v.name, v.action, v.carry, v.job, v.home, v.age,
+    !!v.is_child, !!v.old, !!v.thinking, v.focus, v.plan, v.last, v.memories, v.relations,
+    v.person, v.knows, v.can_write, !!v.tool, v.family, v.family_name, v.family_id, v.hunger, v.energy, v.health]);
+  if (selKey === lastSelKey) return;
+  lastSelKey = selKey;
 
   const portrait = element('span', '', 'portrait');
   const p = art.people;
@@ -467,10 +507,13 @@ function renderSel(s) {
   // that opens the families list on this family.
   if (v.family_name) {
     identity.appendChild(element('span', ' ', '')); // a space, as a node the shim can hold
-    const famBtn = element('button', v.family_name, 'family-name');
+    const famBtn = document.createElement('wa-button');
+    famBtn.tabIndex = 0; // host, as for the other wa-buttons: the shadow button is tabbable too
+    famBtn.className = 'family-name';
     famBtn.id = 'familyNameBtn'; // stable, so a poll rebuild can restore focus to it
+    famBtn.textContent = v.family_name;
     famBtn.title = 'Show the ' + v.family_name + ' family';
-    famBtn.onclick = () => window.openFamilies?.(v.family_id);
+    famBtn.onclick = () => window.openFamilies?.(v.family_id, 'familyNameBtn');
     identity.appendChild(famBtn);
   }
   const latest = v.last?.at(-1);
@@ -530,10 +573,26 @@ function renderSel(s) {
   }
   // Every state poll rebuilds this panel; a rebuild that destroys the
   // family-name button drops its keyboard focus to the page body,
-  // as the Families list's poll did. Restore it, if it was there.
+  // as the Families list's poll did. Restore it, if it was there,
+  // and keep the panel where it was scrolled to.
   const keepFamilyFocus = document.activeElement?.id === 'familyNameBtn';
+  const keepScroll = byId('person')?.scrollTop || 0;
   selEl.replaceChildren(...nodes);
-  if (keepFamilyFocus) byId('familyNameBtn')?.focus({ preventScroll: true });
+  if (keepScroll) byId('person').scrollTop = keepScroll;
+  if (keepFamilyFocus) {
+    // A rebuilt wa-button renders its shadow only a moment after
+    // insertion, so focusing it at once throws (its inner button
+    // does not exist yet) and the focus drops to the body. Try
+    // again on the next frame, but only if the focus is still
+    // lost — a person who has already moved on must not be
+    // pulled back.
+    try { byId('familyNameBtn')?.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
+    requestAnimationFrame(() => {
+      if ((document.activeElement === document.body || document.activeElement === document.documentElement)) {
+        try { byId('familyNameBtn')?.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
+      }
+    });
+  }
 }
 
 pauseBtn.addEventListener('click', () => {

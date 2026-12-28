@@ -1,87 +1,101 @@
 /* Families: the list over the map, and the tree of one family
-   (families.js). The tree scrolls inside its own box; the page
+   (families.js), built from Web Awesome parts (see web/PANELS.md).
+   The panel is a <wa-drawer>: a sheet from below on a phone, at the
+   side on a wide window, starting below the header so it never
+   covers a header button. The drawer owns the backdrop, light
+   dismissal, Escape and focus return; the list and tree keep their
+   own scrolling. The tree scrolls inside its own box; the page
    itself never scrolls sideways for it. */
-#families { position:absolute; z-index:2; left:10px; top:10px; width:min(440px,calc(100% - 20px));
-  max-height:calc(100% - 20px); overflow:auto; padding:14px 16px; background:var(--pine);
-  border:1px solid var(--gold); border-radius:10px; box-shadow:0 5px 16px #000a;
-  scrollbar-color:var(--edge) transparent; overflow-wrap:anywhere;
-  display:flex; flex-direction:column }
-#families.tree { width:min(760px,calc(100% - 20px)) }
-#families header { all:unset; display:flex; align-items:center; gap:10px }
-#families h2 { margin:0; font-size:16px; color:var(--gold) }
-#familiesHeadingCount { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums }
-#families .shut { margin-left:auto; flex:none; width:36px; padding:0; font-size:20px; font-weight:400;
-  background:none; border:none }
-#familiesList { margin:8px 0 0; padding:0; list-style:none }
-#familiesList li { padding:9px 0; border-top:1px solid var(--edge) }
-#familiesList li:first-child { border-top:none }
-#familiesList li.divider { padding:12px 0 4px; border-top:none; color:var(--gold); font-size:13px;
-  font-weight:650; letter-spacing:.04em; text-transform:uppercase }
-#familiesList strong { color:var(--ink) }
-#familiesList .count { margin-left:10px; color:var(--muted); font-size:12px; white-space:nowrap }
-#familiesList time { margin-left:10px; color:var(--muted); font-size:12px; white-space:nowrap }
-#familiesList .here { display:inline-block; margin-left:10px; padding:1px 7px; border:1px solid var(--gold); border-radius:8px;
-  color:var(--gold); font-size:12px; font-weight:650; white-space:nowrap }
-#familiesList li.died-out strong { color:var(--muted) }
-#familiesList p { margin:3px 0 0; font-size:13px; color:#d5e0d7 }
-#familiesList .family-row { display:block; width:100%; height:auto; min-height:44px; padding:6px 4px;
-  justify-content:flex-start; text-align:left; background:none; border:none; border-radius:6px; cursor:pointer }
-#familiesList .family-row:hover { background:#ffffff14 }
-#familiesBtn { white-space:nowrap }
+wa-drawer#families { --size: min(440px, calc(100vw - 20px)); --spacing: 0 }
+wa-drawer#families::part(dialog) { position: fixed; z-index: 10; top: var(--header-h, 64px); height: calc(100dvh - var(--header-h, 64px));
+  max-height: calc(100dvh - var(--header-h, 64px)); background: var(--pine); color: var(--ink);
+  border: 1px solid var(--gold); box-shadow: 0 5px 16px #000a }
+wa-drawer#families.tree { --size: min(760px, calc(100vw - 20px)) }
+#familiesPanel { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: auto; overflow-anchor: none; /* OEList.sync restores scrollTop itself; a newly built wa-button renders its shadow a moment later, and scroll anchoring would shift the list by that height. */
+  padding: 14px 16px; overflow-wrap: anywhere; scrollbar-color: var(--edge) transparent }
+#familiesPanel header { all: unset; display: flex; align-items: center; gap: 10px }
+#familiesPanel header wa-icon { color: var(--gold); font-size: 18px }
+#families h2 { margin: 0; font-size: 16px; color: var(--gold) }
+#familiesHeadingCount { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums }
+#familiesClose { margin-left: auto; flex: none }
+#familiesClose::part(button) { min-width: 44px; padding: 0 10px }
+#familiesList { margin: 8px 0 0; padding: 0; list-style: none }
+#familiesList li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--edge) }
+#familiesList li > wa-button { flex: 1 1 auto; min-width: 0 }
+#familiesList li > p { flex-basis: 100% }
+#familiesList li:first-child { border-top: none }
+#familiesList li.divider { display: flex; align-items: center; gap: 10px; padding: 12px 0 4px; border-top: none;
+  color: var(--gold); font-size: 13px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase }
+#familiesList li.divider wa-divider { flex: 1 1 auto }
+#familiesList strong { color: var(--ink) }
+#familiesList .count { margin-left: 10px; color: var(--muted); font-size: 12px; white-space: nowrap }
+#familiesList time { margin-left: 10px; color: var(--muted); font-size: 12px; white-space: nowrap }
+#familiesList .here { flex: none; font-size: 12px; font-weight: 650; white-space: nowrap;
+  --wa-color-fill-quiet: #3a341f; --wa-color-on-quiet: var(--gold); --wa-color-border-quiet: var(--gold) }
+#familiesList li.died-out strong { color: var(--muted) }
+#familiesList p { margin: 3px 0 0; font-size: 13px; color: #d5e0d7 }
+#familiesList .family-row { display: block; width: 100% }
+#familiesList .family-row::part(button) { display: flex; justify-content: flex-start; text-align: left;
+  height: auto; min-height: 44px; padding: 6px 10px; white-space: normal; background: transparent;
+  border-color: transparent; box-shadow: none }
+#familiesList .family-row:hover::part(button), #familiesList .family-row:focus-visible::part(button) { background: #ffffff14 }
+#familiesBtn { white-space: nowrap }
 
 /* The tree: generations as rows, couples as one unit in the row.
    The scroll box owns the sideways scroll; the links are an SVG
    drawn inside it, so they scroll with the tree. */
-#familyTree { display:flex; flex-direction:column; min-height:0; flex:1 1 auto }
-#familyTree .tree-head { display:flex; align-items:center; gap:10px; margin:10px 0 8px; flex-wrap:wrap; flex:none }
-#familyTree h3 { margin:0; color:var(--gold); font-size:16px }
-#familyTreeCount { color:var(--muted); font-size:13px }
-#familyTreeBack { flex:none }
-/* The scroll box takes the room its parent (#families, capped at the
-   map) leaves after the heading — never a viewport guess, which left
-   the box running past the window on a phone. */
-#familyTreeScroll { overflow:auto; flex:1 1 auto; min-height:0; border:1px solid var(--edge);
-  border-radius:8px; padding:10px; background:#122a2d; scrollbar-color:var(--edge) transparent }
-#familyTreeInner { position:relative; width:max-content; min-width:100% }
+#familyTree { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto }
+#familyTree .tree-head { display: flex; align-items: center; gap: 10px; margin: 10px 0 8px; flex-wrap: wrap; flex: none }
+#familyTree h3 { margin: 0; color: var(--gold); font-size: 16px }
+#familyTreeCount { color: var(--muted); font-size: 13px }
+#familyTreeBack { flex: none }
+#familyTreeBack::part(button) { min-height: 44px }
+/* The scroll box takes the room its parent leaves after the
+   heading — never a viewport guess, which left the box running
+   past the window on a phone. */
+#familyTreeScroll { overflow: auto; flex: 1 1 auto; min-height: 0; border: 1px solid var(--edge);
+  border-radius: 0; padding: 10px; background: #122a2d; scrollbar-color: var(--edge) transparent }
+#familyTreeInner { position: relative; width: max-content; min-width: 100% }
 /* The links sit behind the generations: a person box and a heading
    band are solid, so a line never strikes through a name or a
    heading. The heading band is only as wide as its text, and
    families.js routes a parent-to-child line around it in the gaps
    above and below, so the line stays visible the whole way. */
-#familyTreeInner svg.links { position:absolute; left:0; top:0; z-index:0; pointer-events:none; overflow:visible }
-#familyTreeInner svg.links path { fill:none; stroke:var(--edge); stroke-width:1.5 }
-#familyTreeInner svg.links path.partner { stroke:var(--gold); stroke-dasharray:4 3 }
-.gen { position:relative; z-index:1; margin:0 0 18px }
-.gen:last-child { margin-bottom:0 }
-.gen-label { display:inline-block; width:max-content; max-width:100%; margin:0 0 12px; padding:0 4px; background:#122a2d; color:var(--gold); font-size:12px; font-weight:650;
-  letter-spacing:.04em; text-transform:uppercase }
-.gen-row { display:flex; gap:12px; align-items:stretch }
-.gen-row .couple, .gen-row .single { display:flex; gap:8px; align-items:stretch }
-.gen-row .couple::after { content:""; align-self:center; width:8px; height:2px; background:var(--gold); flex:none }
-.gen-row .couple:last-child::after { display:none }
-.tree-node { display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
-  gap:2px; height:auto; min-width:118px; min-height:44px; padding:6px 10px; text-align:left;
-  background:var(--wood); border:1px solid var(--edge); border-radius:8px }
-.tree-node .who { font-weight:650; color:var(--ink) }
-.tree-node .when { color:var(--muted); font-size:12px; font-weight:400 }
-.tree-node .parents { color:var(--muted); font-size:12px; font-weight:400 }
-.tree-node.dead { background:#1e2f2e; border-color:#3a4d4a }
-.tree-node.dead .who { color:var(--muted); font-weight:400 }
-.tree-node.forgotten { border-style:dashed }
-.tree-node.forgotten .who { font-style:italic }
-@keyframes treein { from { opacity:0 } to { opacity:1 } }
-#familyTreeInner { animation:treein .15s ease-out }
-@media (max-width:699px) {
-  /* On a phone the inspector sits below the map, so #mapwrap — and
-     with it an absolute #families capped at 100% of #mapwrap —
-     shrinks whenever a villager is selected, and the list and tree
-     collapse with it. Anchor to the viewport instead, at the same
-     place #mapwrap starts (--mapwrap-top, exported by app.js), so
-     the height is the same whichever way Families is opened. */
-  #families { position:fixed; left:8px; right:8px; top:calc(var(--mapwrap-top, 0px) + 8px); width:auto;
-    max-height:calc(100dvh - var(--mapwrap-top, 0px) - 16px); z-index:3 }
-  #families.tree { width:auto }
-  #families .shut { min-height:44px; width:44px }
-  .tree-node { min-width:112px; min-height:44px }
-  #familyTreeBack, #familiesList .family-row { min-height:44px }
+#familyTreeInner svg.links { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; overflow: visible }
+#familyTreeInner svg.links path { fill: none; stroke: var(--edge); stroke-width: 1.5 }
+#familyTreeInner svg.links path.partner { stroke: var(--gold); stroke-dasharray: 4 3 }
+.gen { position: relative; z-index: 1; margin: 0 0 18px }
+.gen:last-child { margin-bottom: 0 }
+.gen-label { display: inline-block; width: max-content; max-width: 100%; margin: 0 0 12px; padding: 0 4px; background: #122a2d; color: var(--gold); font-size: 12px; font-weight: 650;
+  letter-spacing: .04em; text-transform: uppercase }
+.gen-row { display: flex; gap: 12px; align-items: stretch }
+.gen-row .couple, .gen-row .single { display: flex; gap: 8px; align-items: stretch }
+.gen-row .couple::after { content: ""; align-self: center; width: 8px; height: 2px; background: var(--gold); flex: none }
+.gen-row .couple:last-child::after { display: none }
+.tree-node { display: block }
+.tree-node::part(button) { display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  gap: 2px; height: auto; min-width: 118px; min-height: 44px; padding: 6px 10px; text-align: left;
+  white-space: normal; background: var(--wood); border: 1px solid var(--edge); border-radius: 0 }
+/* The three lines of a node sit one under the other. They are
+   slotted into the wa-button, whose ::part(button) flex layout does
+   not reach slotted children, so without this they flow inline and
+   run together ("Dinadied"). */
+.tree-node .who { display: block; font-weight: 650; color: var(--ink) }
+.tree-node .when { display: block; color: var(--muted); font-size: 12px; font-weight: 400 }
+.tree-node .parents { display: block; color: var(--muted); font-size: 12px; font-weight: 400 }
+.tree-node.dead::part(button) { background: #1e2f2e; border-color: #3a4d4a }
+.tree-node.dead .who { color: var(--muted); font-weight: 400 }
+.tree-node.forgotten::part(button) { border-style: dashed }
+.tree-node.forgotten .who { font-style: italic }
+@keyframes treein { from { opacity: 0 } to { opacity: 1 } }
+#familyTreeInner { animation: treein .15s ease-out }
+@media (max-width: 699px) {
+  /* On a phone the drawer is a sheet from below, as tall as the
+     drawer theme allows (see wa-theme.css) and full width, so the
+     list and the tree are as tall whichever way Families is
+     opened — the header button or a villager's panel. */
+  wa-drawer#families { --size: calc(100dvh - var(--header-h, 104px) - 8px) }
+  wa-drawer#families::part(dialog) { top: auto; height: calc(100dvh - var(--header-h, 104px) - 8px);
+    max-height: calc(100dvh - var(--header-h, 104px) - 8px); left: 8px; right: 8px; width: auto }
+  .tree-node::part(button) { min-width: 112px; min-height: 44px }
 }

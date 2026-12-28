@@ -39,7 +39,8 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   const run = async code => { const r = await send('Runtime.evaluate', { expression: code, returnByValue: true, awaitPromise: true }); need(!r.exceptionDetails, code + ': ' + r.exceptionDetails?.exception?.description); return r.result.value; };
   const until = async (code, what) => { for (let t = 0; t < 100; t++) { if (await run(code).catch(() => false)) return; await sleep(150); } throw new Error('never: ' + what); };
   const click = async (find, what) => {
-    const at = await run(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({block:'nearest'}); const r = e.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2; return e.contains(document.elementFromPoint(x, y)) ? [x, y] : null })()`);
+    const at = await run(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({block:'nearest'}); const r = e.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2; const hit = document.elementFromPoint(x, y); let root = hit; while (root && root.getRootNode && root.getRootNode() !== root && root.getRootNode().host) root = root.getRootNode().host;
+      return (e.contains(hit) || e === hit || e === root || (e.shadowRoot && e.shadowRoot.contains(hit))) ? [x, y] : null })()`);
     need(at, what + ' cannot be clicked');
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
     await sleep(300);
@@ -58,8 +59,8 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('Dina')`, "Dina's life story");
   // Follow Kaya, Dina's partner, from the Family list: the way back
   // to the tree must stay with her story too.
-  await until(`[...document.querySelectorAll('#life .kin button')].some(e => e.textContent.trim().startsWith('Kaya ') && e.textContent.includes('partner'))`, "Kaya, Dina's partner, in the Family list");
-  await click(`[...document.querySelectorAll('#life .kin button')].find(e => e.textContent.trim().startsWith('Kaya ') && e.textContent.includes('partner'))`, 'Kaya in the Family list');
+  await until(`[...document.querySelectorAll('#life .kin wa-button')].some(e => e.textContent.trim().startsWith('Kaya ') && e.textContent.includes('partner'))`, "Kaya, Dina's partner, in the Family list");
+  await click(`[...document.querySelectorAll('#life .kin wa-button')].find(e => e.textContent.trim().startsWith('Kaya ') && e.textContent.includes('partner'))`, 'Kaya in the Family list');
   await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('Kaya')`, "Kaya's life story keeps the way back to the tree");
   await click(`document.getElementById('treeBack')`, 'back to the family tree from Kaya');
   // The story must leave, not just the Families box reappear: wait
@@ -76,9 +77,9 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   // panel instead of the dead-person story.
   await click(`document.getElementById('tree-153')`, 'Sake in the tree');
   await until(`!!document.getElementById('treeBack')`, "Sake's life story");
-  await until(`[...document.querySelectorAll('#life .kin button')].some(e => !e.textContent.includes(', died'))`, 'a living relative in the Family list');
-  const relative = await run(`[...document.querySelectorAll('#life .kin button')].find(e => !e.textContent.includes(', died')).textContent.trim().split(' ')[0]`);
-  await click(`[...document.querySelectorAll('#life .kin button')].find(e => !e.textContent.includes(', died'))`, 'a living relative in the Family list');
+  await until(`[...document.querySelectorAll('#life .kin wa-button')].some(e => !e.textContent.includes(', died'))`, 'a living relative in the Family list');
+  const relative = await run(`[...document.querySelectorAll('#life .kin wa-button')].find(e => !e.textContent.includes(', died')).textContent.trim().split(' ')[0]`);
+  await click(`[...document.querySelectorAll('#life .kin wa-button')].find(e => !e.textContent.includes(', died'))`, 'a living relative in the Family list');
   await until(`!!document.getElementById('treeBack')`, relative + "'s life story keeps the way back to the tree");
   await click(`document.getElementById('treeBack')`, 'back to the family tree from ' + relative);
   await sleep(1200);

@@ -1,7 +1,16 @@
-/* "My person" and the life stories (person.js). */
-/* The story goes after the needs and before today's plan: #sel is drawn anew twice
-   a second, so the story stands beside it and the order is made here. */
-#person:not([hidden]) { display:flex; flex-direction:column }
+/* "My person" and the life stories (person.js).
+   The story goes after the needs and before today's plan: #sel is drawn anew twice
+   a second, so the story stands beside it and the order is made here. The
+   pressables are Web Awesome buttons (see web/PANELS.md): the host keeps
+   the id, class and aria-* attributes, and the inside is styled with
+   ::part(button). Heights come from the one theme (wa-theme.css), above
+   the 44px a phone needs. */
+/* overflow-anchor:none: the panel restores scrollTop itself after a
+   rebuild (app.js renderSel, person.js show and OEList.sync), but a
+   rebuilt wa-button renders its shadow only a moment later, and the
+   browser's scroll anchoring then shifted the panel by that height
+   on every poll. With anchoring off, the restored position stands. */
+#person:not([hidden]) { display:flex; flex-direction:column; overflow-anchor:none }
 #person > *, #sel > * { flex:none }
 #sel { display:contents }
 #sel .need + .need { margin-top:0 }
@@ -14,53 +23,80 @@
    over the buttons' top and bottom edges. Keep each button whole:
    it never shrinks and its label never wraps, and the row wraps
    whole buttons to a second line instead. */
-#person-row button { flex:none; white-space:nowrap }
+#person-row wa-button { flex:none; white-space:nowrap }
 #person-row #follow { margin:0 }
-#mine, #myFamily { height:30px; font-size:13px }
-#mine[aria-pressed=true], #myFamily[aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
+#person-row wa-button::part(button) { font-size:13px }
+#person-row #follow::part(button) { color:var(--gold) }
+#mine[aria-pressed=true]::part(button), #myFamily[aria-pressed=true]::part(button) { border-color:var(--gold); color:var(--gold) }
 #life h3, #life h4 { margin:17px 0 4px; padding-top:14px; border-top:1px solid var(--edge); color:var(--gold); font-size:14px; font-weight:650 }
 #person.past #life h3 { margin-top:0; padding-top:0; border:none; font-size:20px }
-#life h3 .family-name { display:inline; height:auto; min-height:0; padding:0; border:none; border-radius:3px;
+/* The family name sits in a heading as text, so its button reads as
+   text: underlined, in the ink colour, not a box. On a phone it is
+   still a 44px-high target. */
+#life h3 .family-name, #sel .family-name { display:inline-block; min-height:36px; color:var(--ink);
+  text-decoration:underline; text-decoration-color:var(--gold); text-decoration-thickness:1px; text-underline-offset:3px }
+#life h3 .family-name::part(button), #sel .family-name::part(button) { display:inline; height:auto; min-height:36px; padding:0 6px; border:none;
   background:none; font:inherit; color:var(--ink); font-weight:650; cursor:pointer;
   text-decoration:underline; text-decoration-color:var(--gold); text-decoration-thickness:1px; text-underline-offset:3px }
-#life h3 .family-name:hover { background:#ffffff14 }
+#life h3 .family-name::part(button):hover, #sel .family-name::part(button):hover { background:#ffffff14 }
 #life p { margin:0 0 8px; font-size:14px }
 #life ol { margin:0; padding:0; list-style:none; font-size:13px }
 #life li { padding:5px 0; color:#d5e0d7 }
 #life time, #away time { color:var(--muted); font-size:12px; margin-right:8px; white-space:nowrap }
 .kin { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px }
-.kin button { height:auto; min-height:32px; padding:4px 10px; font-size:13px }
+.kin wa-button { min-height:36px }
+.kin wa-button::part(button) { display:flex; gap:8px; height:auto; min-height:36px; padding:6px 10px; font-size:13px }
 .kin small { color:var(--muted); font-weight:400 }
 /* Over the map: who is mine, and the card. */
-#myChip { position:absolute; z-index:1; left:10px; top:10px; height:32px; max-width:calc(100% - 20px); font-size:13px; background:var(--pine); border-color:var(--gold); color:var(--gold); box-shadow:0 2px 8px #0008 }
-#myFamilyChip { position:absolute; z-index:1; left:10px; top:50px; height:32px; max-width:calc(100% - 20px); font-size:13px; background:var(--pine); border-color:var(--gold); color:var(--gold); box-shadow:0 2px 8px #0008 }
+#myChip, #myFamilyChip { position:absolute; z-index:1; max-width:calc(100% - 20px); font-size:13px }
+#myChip { left:10px; top:10px }
+#myFamilyChip { left:10px; top:50px }
+#myChip::part(button), #myFamilyChip::part(button) { height:auto; min-height:44px; padding:6px 12px; font-size:13px;
+  background:var(--pine); border-color:var(--gold); color:var(--gold); box-shadow:0 2px 8px #0008 }
 /* The family chooser, like the away card over the map. */
-#familyPicker { position:absolute; z-index:2; left:10px; top:10px; width:min(400px,calc(100% - 20px)); max-height:calc(100% - 20px); overflow:auto; padding:14px 16px;
+#familyPicker { position:absolute; z-index:2; left:10px; top:10px; width:min(400px,calc(100% - 20px)); max-height:calc(100% - 20px); overflow:auto; overflow-anchor:none; padding:14px 16px;
   background:var(--pine); border:1px solid var(--gold); border-radius:10px; box-shadow:0 5px 16px #000a; scrollbar-color:var(--edge) transparent; overflow-wrap:anywhere }
 #familyPicker header { all:unset; display:flex; align-items:center; justify-content:space-between; gap:8px }
 #familyPicker h2 { margin:0; font-size:16px; color:var(--gold) }
-#familyPicker .shut { flex:none; width:36px; padding:0; font-size:20px; font-weight:400; background:none; border:none }
+#familyPicker .shut { flex:none }
+#familyPicker .shut::part(button) { min-width:44px; min-height:44px; padding:0; background:none; border:none }
+#familyPicker .shut wa-icon { font-size:20px }
 #familyPicker p { margin:6px 0 0; font-size:14px }
 #familyPicker .family-pick { margin:6px 0 0; padding:0; list-style:none; font-size:14px }
 #familyPicker .family-pick li { padding:4px 0 }
-#familyPicker .family-pick button { width:100%; height:auto; min-height:36px; justify-content:flex-start; text-align:left; padding:6px 10px; font-size:13px }
-#familyPicker .family-pick button[aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
+#familyPicker .family-pick wa-button { display:block; width:100% }
+/* A wa-button's inner button is white-space:nowrap and a flex row,
+   so a died-out pick ("… · died out, last was Otto, day 79") sized
+   itself to its whole unwrapped text, ran past the host and the
+   chooser's edge, and gave the box a sideways scrollbar. Let it
+   wrap inside the host, as the Families rows do; the label may
+   shrink below its content so a single long name cannot push it
+   out either (the chooser's overflow-wrap:anywhere then breaks
+   only a word that cannot fit on its own line). */
+#familyPicker .family-pick wa-button::part(button) { display:flex; justify-content:flex-start; text-align:left; height:auto; min-height:44px; padding:6px 10px; font-size:13px; white-space:normal }
+#familyPicker .family-pick wa-button::part(label) { min-width:0 }
+#familyPicker .family-pick wa-button[aria-pressed=true]::part(button) { border-color:var(--gold); color:var(--gold) }
 #familyPicker .do { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
-#familyPicker .do button { height:34px; font-size:13px }
 #away { position:absolute; z-index:2; left:10px; top:10px; width:min(400px,calc(100% - 20px)); max-height:calc(100% - 20px); overflow:auto; padding:14px 16px;
   background:var(--pine); border:1px solid var(--gold); border-radius:10px; box-shadow:0 5px 16px #000a; scrollbar-color:var(--edge) transparent; overflow-wrap:anywhere }
 #away header { all:unset; display:flex; align-items:center; justify-content:space-between; gap:8px }
 #away h2 { margin:0; font-size:16px; color:var(--gold) }
-#away .shut { flex:none; width:36px; padding:0; font-size:20px; font-weight:400; background:none; border:none }
+#away .shut { flex:none }
+#away .shut::part(button) { min-width:44px; min-height:44px; padding:0; background:none; border:none }
+#away .shut wa-icon { font-size:20px }
 #away p { margin:6px 0 0; font-size:14px }
 #away ul { margin:6px 0 0; padding:0; list-style:none; font-size:14px }
 #away li { padding:4px 0 }
 #away li.first { margin-top:6px; padding-top:9px; border-top:1px solid var(--edge) }
 #away .do { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
-#away .do button { height:34px; font-size:13px }
+#treeBack::part(button) { min-height:44px }
 @media (max-width:699px) {
-  #life h3 .family-name { display:inline-block; min-height:44px; padding:0 8px; vertical-align:middle }
+  #life h3 .family-name, #sel .family-name { display:inline-block; min-height:44px; padding:0 8px; vertical-align:middle }
+  #life h3 .family-name::part(button), #sel .family-name::part(button) { min-height:44px; padding:0 8px }
   #panel:not([hidden]):has(#person.past) #personTab { display:flex }
-  #mine, #myFamily, #person-row #follow, #myChip, #myFamilyChip, .kin button, #away .shut, #away .do button, #familyPicker .shut, #familyPicker .family-pick button, #familyPicker .do button { min-height:44px }
-  #away .shut, #familyPicker .shut { width:44px }
+  #mine, #myFamily, #person-row #follow, #myChip, #myFamilyChip, .kin wa-button, #away .shut, #away .do wa-button, #familyPicker .shut, #familyPicker .family-pick wa-button, #familyPicker .do wa-button { min-height:44px }
+  /* The host's min-height does not stretch the inner button: the
+     44px target lives on ::part(button) too. */
+  .kin wa-button::part(button), #away .do wa-button::part(button), #familyPicker .do wa-button::part(button) { min-height:44px }
+  #away .shut, #familyPicker .shut { min-width:44px }
 }
