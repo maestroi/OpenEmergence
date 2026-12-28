@@ -421,6 +421,53 @@ func TestFamiliesOldBookSince(t *testing.T) {
 	}
 }
 
+// An admin-added villager begins a family of their own at once:
+// while the village is paused, no tick runs to write them into the
+// book, so the family must already be there when they are added.
+func TestFamiliesAdminAddBeginsFamilyAtOnce(t *testing.T) {
+	t.Parallel()
+	w := stubVillage(1)
+	for range 10 * sim.DayTicks {
+		w.Tick()
+	}
+	before := len(w.Families())
+	added := []struct {
+		name string
+		id   int
+		fam  string
+		fid  int
+	}{}
+	for n := 1; n <= 2; n++ {
+		v, err := w.AdminAddVillager()
+		if err != nil {
+			t.Fatal(err)
+		}
+		name, id := w.FamilyOf(v.ID)
+		if name == "" || id == 0 {
+			t.Errorf("added villager %s (id %d) has no family at once", v.Name, v.ID)
+		}
+		if got := len(w.Families()); got != before+n {
+			t.Errorf("after %d adds, no tick between: %d families, want %d", n, got, before+n)
+		}
+		added = append(added, struct {
+			name string
+			id   int
+			fam  string
+			fid  int
+		}{v.Name, v.ID, name, id})
+	}
+	// A further tick must not give either a second family.
+	w.Tick()
+	for _, a := range added {
+		if name2, id2 := w.FamilyOf(a.id); name2 != a.fam || id2 != a.fid {
+			t.Errorf("added villager %s changed family: %s/%d then %s/%d", a.name, a.fam, a.fid, name2, id2)
+		}
+	}
+	if got := len(w.Families()); got != before+2 {
+		t.Errorf("after a tick: %d families, want %d", got, before+2)
+	}
+}
+
 // Continuing a pre-goal save does not announce the biggest family
 // at once: the families were already as they were when the save was
 // made, and a tie at the top is not a change.
