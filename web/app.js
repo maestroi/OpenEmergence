@@ -505,6 +505,7 @@ function renderSel(s) {
   if (v.family_name) {
     identity.appendChild(element('span', ' ', '')); // a space, as a node the shim can hold
     const famBtn = document.createElement('wa-button');
+    famBtn.tabIndex = 0; // host, as for the other wa-buttons: the shadow button is tabbable too
     famBtn.className = 'family-name';
     famBtn.id = 'familyNameBtn'; // stable, so a poll rebuild can restore focus to it
     famBtn.textContent = v.family_name;

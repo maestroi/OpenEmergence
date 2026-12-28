@@ -335,11 +335,11 @@ body:not(.admin-open) #admin { display:none }
     </section>
     <wa-drawer id="families" label="Families" without-header light-dismiss hidden>
       <div id="familiesPanel">
-        <header><wa-icon name="users" aria-hidden="true"></wa-icon><h2>Families</h2><span id="familiesHeadingCount"></span><wa-button id="familiesClose" class="shut" aria-label="Close families" appearance="filled-outlined" variant="neutral"><wa-icon name="xmark" aria-hidden="true"></wa-icon></wa-button></header>
+        <header><wa-icon name="users" aria-hidden="true"></wa-icon><h2>Families</h2><span id="familiesHeadingCount"></span><wa-button id="familiesClose" class="shut" tabindex="0" aria-label="Close families" appearance="filled-outlined" variant="neutral"><wa-icon name="xmark" aria-hidden="true"></wa-icon></wa-button></header>
         <ol id="familiesList"></ol>
         <div id="familyTree" hidden>
           <div class="tree-head">
-            <wa-button id="familyTreeBack" type="button" appearance="filled-outlined" variant="neutral"><wa-icon name="arrow-left" aria-hidden="true"></wa-icon> All families</wa-button>
+            <wa-button id="familyTreeBack" type="button" tabindex="0" appearance="filled-outlined" variant="neutral"><wa-icon name="arrow-left" aria-hidden="true"></wa-icon> All families</wa-button>
             <h3 id="familyTreeName"></h3>
             <span id="familyTreeCount"></span>
           </div>
@@ -359,7 +359,7 @@ body:not(.admin-open) #admin { display:none }
       <button id="close" aria-label="Close inspector">×</button>
     </div>
     <section id="villager-list" role="tabpanel" aria-labelledby="listTab" hidden></section>
-    <section id="person" role="tabpanel" aria-labelledby="personTab" hidden><wa-button id="follow" appearance="filled-outlined" variant="neutral" hidden>Follow</wa-button><div id="sel"></div></section>
+    <section id="person" role="tabpanel" aria-labelledby="personTab" hidden><wa-button id="follow" tabindex="0" appearance="filled-outlined" variant="neutral" hidden>Follow</wa-button><div id="sel"></div></section>
   </aside>
   <aside id="admin" aria-label="Admin panel">
     <div id="admin-head"><span>ADMIN</span><button id="adminClose" aria-label="Close admin panel">×</button></div>

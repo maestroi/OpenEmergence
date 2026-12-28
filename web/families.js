@@ -173,7 +173,7 @@
           li.append(make('wa-divider', {}), make('span', {}, 'Died out'));
           return li;
         }
-        const row = make('wa-button', { className: 'family-row', id: 'family-row-' + item.id,
+        const row = make('wa-button', { className: 'family-row', id: 'family-row-' + item.id, tabIndex: 0,
           appearance: 'filled-outlined', variant: 'neutral', onclick: () => openTree(item.id) });
         const li = make('li', { id: 'family-' + item.id }, row);
         return li;
@@ -411,7 +411,7 @@
         if (!isPartner) flush();
         if (!unit) unit = make('div', { className: 'couple' });
         const b = make('wa-button', { className: 'tree-node' + (p.alive ? '' : ' dead') + (p.forgotten ? ' forgotten' : ''),
-          id: 'tree-' + p.id, 'aria-label': p.name + (p.alive ? ', alive' : ', died') + (p.forgotten ? ', forgotten by the book' : '') + ', generation ' + p.generation,
+          id: 'tree-' + p.id, tabIndex: 0, 'aria-label': p.name + (p.alive ? ', alive' : ', died') + (p.forgotten ? ', forgotten by the book' : '') + ', generation ' + p.generation,
           appearance: 'filled-outlined', variant: 'neutral', onclick: () => openLife(p) });
         b.append(make('span', { className: 'who' }, p.name));
         b.append(make('span', { className: 'when' }, p.alive ? 'alive' : (p.forgotten ? 'forgotten' : 'died')));

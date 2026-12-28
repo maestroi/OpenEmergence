@@ -54,9 +54,13 @@
   // attributes the rest of the page and the checks use, and the
   // click bubbles up from its shadow button. `ariaLabel` becomes an
   // attribute, as it was for a plain button.
+  // `tabIndex: 0` on the host: the inner shadow button is tabbable
+  // too, but a host left at -1 reads as untabbable to anything that
+  // looks at the host (and was the pre-Web-Awesome default for a
+  // plain button). Setting it does not add a second Tab stop.
   const button = (text, onclick, props = {}) => {
     const { ariaLabel, ...rest } = props;
-    const node = make('wa-button', { appearance: 'filled-outlined', variant: 'neutral', onclick, ...rest },
+    const node = make('wa-button', { appearance: 'filled-outlined', variant: 'neutral', onclick, tabIndex: 0, ...rest },
       ...(text === '' || text == null ? [] : [text]));
     if (ariaLabel) node.setAttribute('aria-label', ariaLabel);
     return node;
@@ -65,7 +69,7 @@
     const { ariaLabel, ...rest } = props;
     const icon = document.createElement('wa-icon');
     icon.setAttribute('name', 'xmark'); icon.setAttribute('aria-hidden', 'true');
-    const node = make('wa-button', { appearance: 'plain', onclick, ...rest }, icon);
+    const node = make('wa-button', { appearance: 'plain', onclick, tabIndex: 0, ...rest }, icon);
     if (ariaLabel) node.setAttribute('aria-label', ariaLabel);
     return node;
   };
@@ -143,6 +147,37 @@
     drawButtons();
     familyBtn.focus({ preventScroll: true });
   }
+  // Move the focus into the chooser when it opens: the chooser sits
+  // in #mapwrap, long before the villager's panel in the tab order,
+  // so a keyboard user who Tabs from ☆ My family would otherwise
+  // walk the whole page (including the feed's names) before the
+  // first pick. The Tab trap below keeps Tab inside it once there.
+  const focusPickerFirst = () => {
+    const first = picker.querySelector('.family-pick wa-button') || picker.querySelector('.shut');
+    if (!first) return;
+    const tryFocus = () => {
+      try { first.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
+      // A just-built wa-button throws on focus() until its shadow
+      // has rendered, and the focus stays where it was — so retry
+      // on the next frame until it actually lands on the pick.
+      if (document.activeElement !== first && first.isConnected && !picker.hidden)
+        requestAnimationFrame(tryFocus);
+    };
+    tryFocus();
+  };
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || picker.hidden) return;
+    const items = [...picker.querySelectorAll('wa-button')].filter(el => el.getClientRects().length);
+    if (!items.length) return;
+    if (!picker.contains(document.activeElement)) {
+      e.preventDefault();
+      (e.shiftKey ? items[items.length - 1] : items[0]).focus({ preventScroll: true });
+    } else if (e.shiftKey && document.activeElement === items[0]) {
+      e.preventDefault(); items[items.length - 1].focus({ preventScroll: true });
+    } else if (!e.shiftKey && document.activeElement === items[items.length - 1]) {
+      e.preventDefault(); items[0].focus({ preventScroll: true });
+    }
+  });
   function openFamilyPicker() {
     if (!picker.hidden) { closePicker(); return; }
     closeCard();
@@ -173,7 +208,8 @@
           else b.removeAttribute('aria-pressed');
         },
       });
-    }).catch(() => { if (!picker.hidden) picker.append(make('p', {}, 'The families are not here yet.')); });
+      focusPickerFirst();
+    }).catch(() => { if (!picker.hidden) { picker.append(make('p', {}, 'The families are not here yet.')); focusPickerFirst(); } });
     drawButtons();
   }
   function chooseFamily(f, data) {
