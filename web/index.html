@@ -15,7 +15,13 @@ body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:colum
 button,select,summary { font:inherit; font-weight:600; color:inherit; cursor:pointer; padding:0 12px; height:36px; border:1px solid var(--edge); border-radius:7px; background:var(--wood); display:flex; align-items:center; justify-content:center; gap:8px }
 :is(button,summary,select):hover { background:#41625c }
 :focus-visible { outline:3px solid #fff3ad; outline-offset:2px }
-header { background:var(--pine); box-shadow:0 2px #12282855; z-index:1; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1.25fr); align-items:center; flex:none; height:64px; padding:0 18px }
+/* The nav holds fixed-width buttons (Inspector, Admin, Discoveries,
+   Families, more): its share of the free space must fit them all, or
+   the row overflows to the left and the Inspector covers the zoom
+   cluster. The time column's content is far narrower than its track,
+   so the nav takes the larger share; a column gap keeps a space
+   between the zoom cluster and the nav. */
+header { background:var(--pine); box-shadow:0 2px #12282855; z-index:1; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1.75fr); column-gap:10px; align-items:center; flex:none; height:64px; padding:0 18px }
 #time,#controls,#camera,nav,#tabs { display:flex; align-items:center; gap:6px }
 #time { gap:12px; font-variant-numeric:tabular-nums }
 #clock { font-weight:700; font-size:16px; color:var(--gold); white-space:nowrap }
