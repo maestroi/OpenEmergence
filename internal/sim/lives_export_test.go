@@ -22,6 +22,9 @@ func (w *World) TickTimed() time.Duration {
 func (w *World) DropLives()                { w.lives = Lives{} }
 func (l *Lives) ForgetOldForTest(keep int) { l.forgetOld(keep) }
 
+// FamilyNameForTest is the name of a family by number, for families_test.go.
+func (l *Lives) FamilyNameForTest(id int) string { return l.familyName(id) }
+
 // Succeed clears the grave at place i and gives the place to a child of a and b
 // with the same name, as a very long village could.
 func (w *World) Succeed(i, a, b int) {

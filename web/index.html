@@ -15,7 +15,13 @@ body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:colum
 button,select,summary { font:inherit; font-weight:600; color:inherit; cursor:pointer; padding:0 12px; height:36px; border:1px solid var(--edge); border-radius:7px; background:var(--wood); display:flex; align-items:center; justify-content:center; gap:8px }
 :is(button,summary,select):hover { background:#41625c }
 :focus-visible { outline:3px solid #fff3ad; outline-offset:2px }
-header { background:var(--pine); box-shadow:0 2px #12282855; z-index:1; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1.25fr); align-items:center; flex:none; height:64px; padding:0 18px }
+/* The nav holds fixed-width buttons (Inspector, Admin, Discoveries,
+   Families, more): its share of the free space must fit them all, or
+   the row overflows to the left and the Inspector covers the zoom
+   cluster. The time column's content is far narrower than its track,
+   so the nav takes the larger share; a column gap keeps a space
+   between the zoom cluster and the nav. */
+header { background:var(--pine); box-shadow:0 2px #12282855; z-index:1; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1.75fr); column-gap:10px; align-items:center; flex:none; height:64px; padding:0 18px }
 #time,#controls,#camera,nav,#tabs { display:flex; align-items:center; gap:6px }
 #time { gap:12px; font-variant-numeric:tabular-nums }
 #clock { font-weight:700; font-size:16px; color:var(--gold); white-space:nowrap }
@@ -132,6 +138,10 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 .context,.action { color:var(--muted); font-size:12px; font-weight:400; display:block }
 .action { font-size:14px; margin-top:2px }
 #sel .title { font-size:20px }
+#sel .family-name { display:inline; height:auto; min-height:0; padding:0; border:none; border-radius:3px;
+  background:none; font:inherit; color:var(--ink); font-weight:650; cursor:pointer;
+  text-decoration:underline; text-decoration-color:var(--gold); text-decoration-thickness:1px; text-underline-offset:3px }
+#sel .family-name:hover { background:#ffffff14 }
 #feed:empty::before { content:"Waiting for village news…"; color:var(--muted) }
 .bar.amber { color:#ffbf55 }
 .bar.red { color:#ff736b }
@@ -182,6 +192,11 @@ body:not(.admin-open) #admin { display:none }
 #admin-saves-list { margin:0 0 8px; padding:0; list-style:none; font-size:12px }
 #admin-saves-list li { display:flex; gap:6px; align-items:center }
 #admin-saves-list button { height:28px; padding:0 8px; font-size:12px }
+#admin-family-rename { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 8px; font-size:12px }
+#admin-family-rename label { display:flex; gap:4px; align-items:center }
+#admin-family-rename select { height:28px; max-width:160px }
+#admin-family-rename input { width:140px; height:28px }
+#admin-family-rename button { height:32px; padding:0 8px; font-size:12px }
 /* goal-5 M2a: the Rules section's registry rows — name, unit, default, range, editable value. */
 #admin-rules-list { display:grid; gap:6px; margin:0 0 8px }
 .rule-row { display:grid; grid-template-columns:1fr auto; gap:2px 6px; font-size:12px; align-items:center }
@@ -206,7 +221,7 @@ body:not(.admin-open) #admin { display:none }
      the menu's Rain/Save are moved in by app.js on phone) wraps to two 44px
      rows, and the fixed #admin hangs below it via --header-h (2026-12-24
      phone-controls fix). */
-  header { height:auto; grid-template-columns:min-content minmax(0,1fr); grid-template-rows:52px auto }
+  header { height:auto; grid-template-columns:min-content minmax(0,1fr); grid-template-rows:auto auto }
   #controls { grid-row:2; grid-column:1/-1; justify-self:center; flex-direction: row;
     flex-wrap:wrap; row-gap:4px; width:100%; justify-content:center; padding:4px 0 }
   /* The time column is pinned to min-content so the nav column gets the
@@ -214,11 +229,14 @@ body:not(.admin-open) #admin { display:none }
      fixed) so only #saved can shrink — one ellipsized line instead of the
      wrapping tall column that escaped the header (2026-12-24 phone garble). */
   header { padding:0 4px }
-  nav { grid-row:1; grid-column:2; gap:2px; width:100%; min-width:0; justify-content:flex-end }
+  /* The nav wraps: with the Families button the fixed buttons no
+     longer fit beside the time column, and #saved keeps its space on
+     the first row instead of being squeezed to nothing. */
+  nav { grid-row:1; grid-column:2; gap:2px; width:100%; min-width:0; justify-content:flex-end; flex-wrap:wrap }
   /* The word "Discoveries" stays visible beside the count (it was set to
      font-size: 0). The nav and clock shrink a little instead, so #saved
      still has room for an ellipsized confirmation. */
-  #discoveriesBtn, #adminToggle, #inspect { font-size:11px; padding:0 3px }
+  #discoveriesBtn, #familiesBtn, #adminToggle, #inspect { font-size:11px; padding:0 3px }
   #discoveriesCount { font-size:11px }
   #time { gap:4px }
   #clock { font-size:13px }
@@ -244,6 +262,9 @@ body:not(.admin-open) #admin { display:none }
   #village-panel > div { gap:4px 10px }
   #village-panel [class*=icon-] .key { font-size:0 } /* the icon says it; still read aloud */
   button,select,summary { min-height: 44px; padding:0 8px }
+  /* The family name sits in the heading as text, so its own rule above
+     sets min-height:0 and would defeat the 44px rule for it alone. */
+  #sel .family-name { display:inline-block; min-height:44px; padding:0 8px; vertical-align:middle }
   body:not(.admin-open) #admin { display:none }
   body.admin-open #admin { position:fixed; top:var(--header-h,104px); left:0; right:0; bottom:0; z-index:6; border-left:0 }
   #pause { width:88px }
@@ -257,6 +278,7 @@ body:not(.admin-open) #admin { display:none }
 </style>
 <link rel="stylesheet" href="/person.css">
 <link rel="stylesheet" href="/discoveries.css">
+<link rel="stylesheet" href="/families.css">
 </head>
 <body>
 <header>
@@ -293,6 +315,7 @@ body:not(.admin-open) #admin { display:none }
     <span id="saved" role="status" aria-live="polite"></span>
     <button id="adminToggle" aria-label="Admin panel" aria-expanded="false" aria-controls="admin" title="Admin panel">Admin</button>
     <button id="discoveriesBtn" aria-label="Discoveries" aria-expanded="false" aria-controls="discoveries" title="What the village has found">Discoveries <span id="discoveriesCount" aria-live="polite"></span></button>
+    <button id="familiesBtn" aria-label="Families" aria-expanded="false" aria-controls="families" title="The families of the village">Families</button>
     <details id="more"><summary aria-label="More actions" title="More actions">•••</summary>
       <div id="menu"><button id="rain" {{OE_LOCK}}title="Make it rain for one game day">Rain</button>
         <button id="save" {{OE_LOCK}}title="Write the world to world-save.json">Save</button>
@@ -307,6 +330,20 @@ body:not(.admin-open) #admin { display:none }
     <section id="discoveries" hidden aria-label="Discoveries">
       <header><h2>Discoveries</h2><span id="discoveriesHeadingCount"></span><button id="discoveriesClose" class="shut" aria-label="Close discoveries">×</button></header>
       <ol id="discoveriesList"></ol>
+    </section>
+    <section id="families" hidden aria-label="Families">
+      <header><h2>Families</h2><span id="familiesHeadingCount"></span><button id="familiesClose" class="shut" aria-label="Close families">×</button></header>
+      <ol id="familiesList"></ol>
+      <div id="familyTree" hidden>
+        <div class="tree-head">
+          <button id="familyTreeBack" type="button">← All families</button>
+          <h3 id="familyTreeName"></h3>
+          <span id="familyTreeCount"></span>
+        </div>
+        <div id="familyTreeScroll" tabindex="0" aria-label="Family tree, scrollable">
+          <div id="familyTreeInner"></div>
+        </div>
+      </div>
     </section>
   </div>
   <div id="village-shell"><!-- the one column on the right: inspector or admin -->
@@ -364,6 +401,16 @@ body:not(.admin-open) #admin { display:none }
       </div>
       <p id="admin-world-note" role="status" aria-live="polite"></p>
     </section>
+    <section id="admin-families" aria-label="Families">
+      <h3>Families</h3>
+      <p>Give a family a name of your own: choose the family, type the name, done. Everybody in it, living or dead, has that name from then on, and so do the children born later. The name is 2 to 20 letters — accents allowed, a space, hyphen or apostrophe only between letters — and no other family may have it.</p>
+      <div id="admin-family-rename">
+        <label>Family <select id="admin-family-rename-family" aria-label="Family to rename"></select></label>
+        <label>New name <input id="admin-family-rename-name" type="text" placeholder="new name" aria-label="New family name"></label>
+        <button id="admin-family-rename-do">Rename family</button>
+      </div>
+      <p id="admin-family-rename-note" role="status" aria-live="polite"></p>
+    </section>
     <section id="admin-brain" aria-label="Brain">
       <h3>Brain</h3>
       <p>Village brain
@@ -415,6 +462,7 @@ body:not(.admin-open) #admin { display:none }
 <script src="/talk.js"></script>
 <script src="/person.js"></script>
 <script src="/discoveries.js"></script>
+<script src="/families.js"></script>
 <script>
 // goal-5 M1 walking skeleton + M2b World actions + M2c new world and saves:
 // the admin panel reads the live village from the same /api/state the map
@@ -579,6 +627,44 @@ body:not(.admin-open) #admin { display:none }
   $('admin-brain-villager-model').addEventListener('click', function () {
     brainPost({ mode: 'model', id: selectedVillagerId() }, 'villager ' + selectedVillagerId() + ' on model');
   });
+  // Families part 3: rename a family. The select lists every family
+  // from /api/families (watching only); the rename POSTs
+  // /api/admin/families, under the same login gate as the other
+  // admin actions — a 401 shows the needs-login state, and a refused
+  // name answers with its reason, which the note shows as text.
+  function familyRenameNote(msg) { $('admin-family-rename-note').textContent = msg; }
+  function refreshFamilyRename() {
+    fetch('/api/families').then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+      if (!data) return;
+      var sel = $('admin-family-rename-family'), keep = sel.value;
+      sel.innerHTML = '';
+      (data.families || []).forEach(function (f) {
+        var o = document.createElement('option');
+        o.value = String(f.id);
+        o.textContent = f.name + ' (' + f.alive + ' alive · ' + f.ever + ' ever)';
+        sel.appendChild(o);
+      });
+      if (keep) sel.value = keep;
+    }).catch(function () { /* server not up yet */ });
+  }
+  $('admin-family-rename-do').addEventListener('click', function () {
+    var id = Number($('admin-family-rename-family').value) || 0;
+    var name = $('admin-family-rename-name').value.trim();
+    if (!id) { familyRenameNote('choose a family first'); return; }
+    if (!name) { familyRenameNote('type a name first'); return; }
+    fetch('/api/admin/families', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, name: name }) })
+      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, status: r.status, t: t }; }); })
+      .then(function (res) {
+        if (res.status === 401) { showAdminNeedsLogin(); familyRenameNote('needs login — enter the admin password'); return; }
+        if (!res.ok) { familyRenameNote('refused: ' + res.t.trim()); return; }
+        familyRenameNote('renamed — done');
+        $('admin-family-rename-name').value = '';
+        refreshFamilyRename();
+      })
+      .catch(function () { familyRenameNote('rename failed'); });
+  });
+  refreshFamilyRename();
+  document.addEventListener('oe-admin-login', refreshFamilyRename);
   refreshSaves();
   pollAdmin();
   // TICKETS T3 item 6 follow-up (2026-12-24, outranks the merge item's

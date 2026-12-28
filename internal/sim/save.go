@@ -86,6 +86,7 @@ type SaveGod struct {
 	Rule   string `json:"rule,omitempty"`
 	Value  int    `json:"value,omitempty"`
 	ID     int    `json:"id,omitempty"`
+	Name   string `json:"name,omitempty"` // rename_family: the new family name
 }
 
 // SaveRule is one changed game number as saved (goal-5 M2c: rule overrides

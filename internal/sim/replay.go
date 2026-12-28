@@ -193,6 +193,9 @@ func applyGodAction(w *World, g SaveGod) {
 		w.Rules().Reset()
 	case "ages":
 		w.oldAges = false
+	case "rename_family": // families are out of the state hash, but the
+		// replay's book must carry the same names as the live one did
+		w.renameFamily(g.ID, g.Name)
 	}
 }
 

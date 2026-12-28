@@ -28,14 +28,17 @@ type lifeJSON struct {
 }
 
 type aboutJSON struct {
-	ID       int    `json:"id"`
-	Name     string `json:"name"`
-	Since    int    `json:"since"` // with the name it tells whether a number still means the same person
-	Alive    bool   `json:"alive"`
-	Villager *int   `json:"villager"`      // its id in /api/state, null when it is not there any more
-	End      string `json:"end,omitempty"` // how it died: "died of old age, 112 days old"
-	EndWhen  string `json:"end_when,omitempty"`
-	EndTick  int    `json:"end_tick,omitempty"`
+	ID         int    `json:"id"`
+	Name       string `json:"name"`
+	Since      int    `json:"since"` // with the name it tells whether a number still means the same person
+	Alive      bool   `json:"alive"`
+	Forgotten  bool   `json:"forgotten,omitempty"` // the book dropped them; only the tree still knows them
+	Villager   *int   `json:"villager"`            // its id in /api/state, null when it is not there any more
+	FamilyName string `json:"family_name,omitempty"`
+	FamilyID   int    `json:"family_id,omitempty"`
+	End        string `json:"end,omitempty"` // how it died: "died of old age, 112 days old"
+	EndWhen    string `json:"end_when,omitempty"`
+	EndTick    int    `json:"end_tick,omitempty"`
 }
 
 type storyJSON struct {
@@ -98,6 +101,15 @@ func registerLives(mux *http.ServeMux, box *worldBox, mu *sync.Mutex) {
 			if r.URL.Query().Get("since") != "" {
 				out.Away = t.away(p, since)
 			}
+		} else if node, fam, ok := t.w.ForgottenPerson(person); ok {
+			// The book has forgotten them, but their family's tree
+			// still holds them: answer with what the tree knows,
+			// instead of nobody, so pressing them in the tree says
+			// so instead of doing nothing.
+			about := aboutJSON{ID: node.ID, Name: "somebody", Since: node.Since, Alive: false, Forgotten: true,
+				FamilyID: fam.ID, FamilyName: fam.Name, End: "died long ago"}
+			out.Person = &about
+			out.Story = t.forgottenStory(node)
 		}
 		writeJSON(rw, out)
 	})
@@ -111,6 +123,15 @@ type teller struct {
 
 func (t teller) about(p *sim.Life) aboutJSON {
 	a := aboutJSON{ID: p.ID, Name: p.Name, Since: p.Since, Alive: true, Villager: t.place(p.ID)}
+	if p.Family > 0 {
+		a.FamilyID = p.Family
+		for _, f := range t.w.Families() {
+			if f.ID == p.Family {
+				a.FamilyName = f.Name
+				break
+			}
+		}
+	}
 	if e, dead := p.Death(); dead {
 		a.Alive, a.End, a.EndTick = false, t.says(p, e), e.Tick
 		if e.What != "unknown" {
@@ -276,6 +297,32 @@ func (t teller) line(tick int, text string) storyJSON {
 
 func sentence(s string) string { return strings.ToUpper(s[:1]) + s[1:] + "." }
 
+// forgottenStory is what the tree still knows of a person the book
+// has forgotten: that the book has forgotten them, and whose child
+// the tree still says they were.
+func (t teller) forgottenStory(n sim.TreePerson) []storyJSON {
+	out := []storyJSON{t.line(n.Since, "The book of lives has forgotten this person.")}
+	var names []string
+	for i, pid := range n.Parents {
+		switch {
+		case pid > 0:
+			if p := t.l.Find(pid); p != nil {
+				names = append(names, p.Name)
+			} else {
+				names = append(names, "somebody")
+			}
+		case i < len(n.ParentNames) && n.ParentNames[i] != "":
+			names = append(names, n.ParentNames[i])
+		default:
+			names = append(names, "somebody")
+		}
+	}
+	if len(names) > 0 {
+		out = append(out, t.line(n.Since, "The tree still knows they were a child of "+strings.Join(names, " and ")+"."))
+	}
+	return out
+}
+
 func (t teller) story(p *sim.Life) []storyJSON {
 	out := []storyJSON{}
 	if begin := t.begins(p); begin != "" {
@@ -388,7 +435,16 @@ type missed struct {
 func (t teller) away(p *sim.Life, since int) []awayJSON {
 	var mine, family, village []missed
 	told := map[string]bool{} // a birth, a death or a new home belongs to more than one person
-	key := func(e sim.LifeEvent) string {
+	// A coupling is written down on both partners, Who swapped, so
+	// its key is the pair unordered: either half tells the one event.
+	key := func(subject int, e sim.LifeEvent) string {
+		if e.Kind == sim.LifeCouple {
+			a, b := subject, e.Who
+			if b < a {
+				a, b = b, a
+			}
+			return fmt.Sprintf("%s %d %d", e.Kind, a, b)
+		}
 		if e.Kind == sim.LifeHome {
 			return fmt.Sprintf("%s on %d", e.Kind, e.Tick)
 		}
@@ -398,7 +454,7 @@ func (t teller) away(p *sim.Life, since int) []awayJSON {
 		if e.Tick <= since {
 			continue
 		}
-		told[key(e)] = e.Kind != sim.LifeSkill && e.Kind != sim.LifeGrown
+		told[key(p.ID, e)] = e.Kind != sim.LifeSkill && e.Kind != sim.LifeGrown
 		if e.Kind == sim.LifeLost {
 			told[fmt.Sprintf("death of %d", e.Who)] = true
 		}
@@ -413,12 +469,12 @@ func (t teller) away(p *sim.Life, since int) []awayJSON {
 			say(65, o.Since, t.begins(o))
 		}
 		for _, e := range o.Events {
-			if e.Tick <= since || e.Who == p.ID || told[key(e)] || e.Kind == sim.LifeLost ||
+			if e.Tick <= since || e.Who == p.ID || told[key(o.ID, e)] || e.Kind == sim.LifeLost ||
 				e.Kind == sim.LifeDied && told[fmt.Sprintf("death of %d", o.ID)] {
 				continue
 			}
-			if e.Kind == sim.LifeChild || e.Kind == sim.LifeHome {
-				told[key(e)] = true
+			if e.Kind == sim.LifeChild || e.Kind == sim.LifeHome || e.Kind == sim.LifeCouple {
+				told[key(o.ID, e)] = true
 			}
 			say(weight(e), e.Tick, t.says(o, e))
 		}
@@ -447,6 +503,98 @@ func (t teller) away(p *sim.Life, since int) []awayJSON {
 	take("family", family, awayMost-len(out)-min(1, len(village)))
 	take("village", village, awayMost-len(out))
 	return out
+}
+
+// familyInfo is one family by number, from the book.
+func (t teller) familyInfo(id int) (sim.FamilyInfo, bool) {
+	for _, f := range t.w.Families() {
+		if f.ID == id {
+			return f, true
+		}
+	}
+	return sim.FamilyInfo{}, false
+}
+
+func familyPluralName(name string) string {
+	if strings.HasSuffix(name, "s") {
+		return name + "es"
+	}
+	return name + "s"
+}
+
+// familyAway is what happened to one family since the tick since: its
+// people born, becoming couples, growing up, dying, and the family
+// itself dying out. Everybody who ever carried the name counts, even
+// a person who later took another name in a new couple; a forgotten
+// person still counts for the day the family died out, which the
+// record keeps. At most awayMost lines, the heaviest first, then in
+// the order they happened.
+func (t teller) familyAway(id int, info sim.FamilyInfo, since int) []awayJSON {
+	var items []missed
+	told := map[string]bool{}
+	// As in away(): a coupling is written down on both partners,
+	// Who swapped, so its key is the pair unordered.
+	key := func(subject int, e sim.LifeEvent) string {
+		if e.Kind == sim.LifeCouple {
+			a, b := subject, e.Who
+			if b < a {
+				a, b = b, a
+			}
+			return fmt.Sprintf("%s %d %d", e.Kind, a, b)
+		}
+		if e.Kind == sim.LifeHome {
+			return fmt.Sprintf("%s on %d", e.Kind, e.Tick)
+		}
+		return fmt.Sprintf("%s %d", e.Kind, e.Who)
+	}
+	for _, memberID := range t.familyMembers(id) {
+		p := t.l.Find(memberID)
+		if p == nil {
+			continue
+		}
+		if p.Since > since {
+			switch p.Start {
+			case sim.Born:
+				items = append(items, missed{65, t.line(p.Since, p.Name+" "+t.begins(p)+".")})
+			case sim.Came:
+				items = append(items, missed{30, t.line(p.Since, p.Name+" "+t.begins(p)+".")})
+			}
+		}
+		for _, e := range p.Events {
+			if e.Tick <= since || e.Kind == sim.LifeLost || told[key(p.ID, e)] {
+				continue
+			}
+			if e.Kind == sim.LifeChild || e.Kind == sim.LifeHome || e.Kind == sim.LifeCouple {
+				told[key(p.ID, e)] = true
+			}
+			items = append(items, missed{weight(e), t.line(e.Tick, p.Name+" "+t.says(p, e)+".")})
+		}
+	}
+	if info.DiedOut && info.LastTick > since {
+		items = append(items, missed{110, t.line(info.LastTick, fmt.Sprintf("The %s have died out: %s was the last.", familyPluralName(info.Name), info.LastName))})
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	slices.SortStableFunc(items, func(a, b missed) int { return cmp.Or(b.weight-a.weight, b.line.Tick-a.line.Tick) })
+	items = items[:min(len(items), awayMost)]
+	slices.SortStableFunc(items, func(a, b missed) int { return a.line.Tick - b.line.Tick })
+	out := make([]awayJSON, 0, len(items))
+	for _, m := range items {
+		out = append(out, awayJSON{"family", m.line})
+	}
+	return out
+}
+
+// familyMembers is everybody who ever carried family id, from the
+// family's own record — not only the people the book still has.
+func (t teller) familyMembers(id int) []int {
+	for i := range t.l.Families {
+		if t.l.Families[i].ID == id {
+			return t.l.Families[i].Members
+		}
+	}
+	return nil
 }
 
 // counts is how many were born and died since then, and what is left of them.

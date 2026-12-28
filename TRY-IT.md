@@ -1,174 +1,188 @@
-# Try it: writing and the archive
+# Try it: My family and renaming a family, part 3
 
-This is the guide to check writing and the archive yourself. It needs
-Go 1.22 or newer and a browser; nothing else is downloaded. Every step
-below was run as written, and the lines quoted are the ones it printed.
-The village used is seed 12 played for 140 days — the same village the
-browser check `checks/archive-page.sh` uses.
+This is the guide to check part 3 yourself — keeping a family
+with "My family", seeing its people on the map and hearing what
+happened to it while you were away, and giving a family a name of
+your own in the admin panel. It needs Go 1.22 or newer and a
+browser; nothing else is downloaded. The command steps below were
+run as written, and the lines quoted are the ones they printed.
+The browser steps are the ones `checks/my-family.sh` and
+`checks/family-rename.sh` drive in a real browser (headless
+Chrome) at 1280x800 and 390x844, and both checks print `PASS`
+when run — see "The checks" below.
+
+Part 3 is outcomes 5 and 6. The family names, list, tree and the
+other outcomes are parts 1 and 2; `./verify.sh` still runs all of
+their checks.
 
 ## Build
 
 1. Build the binary:
 
        go build -o openemergence ./cmd/openemergence
-       chmod +x openemergence
        ./openemergence --version
 
    You should see:
 
        0.13.0
 
-## Watch writing happen
+## A village old enough to rename
 
-2. Play seed 12 for 140 days with the built-in brain:
+2. Play seed 1 for 10 days with the built-in brain, saving the
+   village:
 
-       ./openemergence run --seed 12 --ticks 20160 --llm stub --save /tmp/writing-seed12.json
+       ./openemergence run --seed 1 --ticks 1440 --llm stub --save /tmp/day10.json
 
-   You should see, at the end:
+   It ends:
 
-       survivors: 57
-       state: f2f4bf27a0a05ef4
+       survivors: 27
 
-   Scroll up through the feed. After a loss, the idea comes:
+   (the last line before the state hash is the village's own
+   work, so yours may differ in the detail, not in the count).
 
-       Wniatu thought of writing things down.
-       Eero: build (archive finished) (routine)
+3. Serve that save, paused, on port 8961, from a directory you
+   can throw away:
 
-   Then books are written, one subject at a time, in the work's own
-   wording:
+       cd /tmp
+       /path/to/openemergence serve --load /tmp/day10.json --port 8961 &
+       curl -s -X POST http://localhost:8961/api/pause
 
-       Wniatu wrote a book about building a well.
-       Emuro wrote a book about farming.
-       Dzolu wrote a book about foraging.
-       Fato wrote a book about fishing.
-       Eero wrote a book about quarrying.
+   The list of families starts:
 
-   And when nobody living knows a subject any more, a book brings it
-   back, naming the book's actual author:
+       {"village":"ede75425d6afd88b","tick":1444,"day":10,"families":[{"id":1,"name":"Cadel","alive":3,"ever":3,"since_day":0,"died_out":false},{"id":11,"name":"Fable","alive":3,"ever":3,"since_day":0,"died_out":false},...
 
-       Psaka learned the work of a quarrier from Eero's book.
+   Family 1 is the Cadels, with 3 alive and 3 ever.
 
-## Open the archive
+## Give a family a name of your own
 
-3. Serve that saved village (keep this terminal open):
+4. Rename family 1 to Willowmere — the same request the admin
+   panel's Families section sends:
 
-       ./openemergence serve --load /tmp/writing-seed12.json --port 8942 --llm stub
+       curl -s -X POST http://localhost:8961/api/admin/families \
+         -H 'Content-Type: application/json' \
+         -d '{"id":1,"name":"Willowmere"}'
 
-   You should see:
+   It answers:
 
-       seed 12
-       open http://localhost:8942
+       {"id":1,"name":"Willowmere","ok":true,"old":"Cadel"}
 
-4. Open `http://localhost:8942` in the browser. Pause the village
-   (the **Pause** button). The archive stands on the map, drawn like
-   the other buildings, with its name above it.
+   and the state now carries it everywhere: the families list,
+   every villager of family 1 in `/api/state` (`family_name`:
+   "Willowmere"), the tree (`/api/family-tree?family=1`), and a
+   new feed line:
 
-5. Click the archive. A line opens over the map listing its books —
-   what each is about, who wrote it and on which day, and whether
-   anybody living still knows it. As in the picture
-   `archive-page.desktop.tap.png` in `.git/openloop-evidence/` (the
-   browser check `checks/archive-page.sh` takes it; run it with
-   `sh checks/archive-page.sh` if you want the picture, also at
-   390×844 in `archive-page.phone.tap.png`):
+       renamed the Cadel family to Willowmere (renamed from the panel)
 
-       Archive. 5 books kept here. Near a store (7 steps) and work (8 on average).
-       A book about building a well, written by Wniatu on day 91, still known.
-       A book about farming, written by Emuro on day 91, still known.
-       A book about foraging, written by Dzolu on day 91, still known.
-       A book about fishing, written by Fato on day 92, still known.
-       A book about quarrying, written by Eero on day 93, still known.
+   A second family may not take the name:
 
-   The list does not cover the archive or cut through its name, at
-   either window size.
+       curl -s -X POST http://localhost:8961/api/admin/families \
+         -H 'Content-Type: application/json' \
+         -d '{"id":2,"name":"Willowmere"}'
 
-6. Click a villager who can write — Fteta is one in this village.
-   Its panel says `can write` beside its job, as in
-   `archive-page.desktop.person.png`. In a second terminal, the
-   life stories tell the same:
+       the name "Willowmere" is already used by another family
 
-       curl -s 'http://localhost:8942/api/life?villager=25' | python3 -m json.tool
+   In the browser the same refusal appears in the Families
+   section's note, as `refused: the name "Willowmere" is already
+   used by another family`, and a name with HTML such as
+   `<b>Bo</b>` is refused with "may only use letters" — it is
+   drawn as text, never as HTML. The name must be 2 to 20
+   letters, accents allowed, with a space, a hyphen or an
+   apostrophe only between letters.
 
-   Psaka's story includes:
+5. In the browser, open `http://localhost:8961`, press **Admin**,
+   and in the Families section choose a family, type a name and
+   press **Rename family**. The note says `renamed — done`, and
+   the families list, the tree and the feed show the new name at
+   once.
 
-       "when": "Day 104, autumn",
-       "text": "Learned the work of a quarrier from Eero's book."
+6. It survives a save, a load and a restart:
 
-   Emuro (villager 35) has "Wrote a book about farming." and Wniatu
-   (villager 11) "Had the idea of writing things down."
+       curl -s -X POST http://localhost:8961/api/save
+       kill %1
+       /path/to/openemergence serve --load /tmp/day10.json --port 8961 &
+       curl -s http://localhost:8961/api/families | grep Willowmere
 
-7. The **Discoveries** button in the header shows `9 of 10`: the
-   archive is one of the ten. Without a browser:
+   (`/api/save` writes back to the file the serve was loaded
+   from.) `checks/family-rename.sh` does exactly this, plus the
+   login leg below, in a real browser.
 
-       curl -s http://localhost:8942/api/discoveries | python3 -m json.tool
+## With a password, the rename needs the login
 
-   shows `"found": 9` and `"possible": 10`, with an entry
-   `"name": "Archive"`, `"when": "Day 89, spring"`.
+7. Restart with a password set:
 
-## The outcomes, by check
+       OPENEMERGENCE_ADMIN_PASSWORD=hunter2 \
+         /path/to/openemergence serve --load /tmp/day10.json --port 8961 &
 
-8. It happens by itself, and brings things back, at little cost.
-   Each of these plays seeds 1–12 for 400 days and takes about a
-   minute:
+   In the admin panel, try the rename before logging in: the note
+   says `needs login — enter the admin password` and nothing
+   changes. Enter `hunter2` in the Login section and press
+   **Login**; the same rename then works. Watching — the list,
+   the tree and the map — stays open without a login.
 
-       sh checks/writing-happens.sh
-       sh checks/writing-brings-back.sh
-       sh checks/writing-costs-little.sh
+## Keep a family: My family
 
-   You should see, in order:
+8. Open `http://localhost:8961` in a browser. Open the Villager
+   tab (pick any villager on the map or in the Villagers list),
+   then press **My family** next to **My person** and choose a
+   family from the chooser. The button becomes `★ My family`,
+   a chip with the family's name hangs over the map and opens its
+   tree, and the family's people wear a gold ring on the map.
+   Reload the page: the family is still yours, ring and chip
+   included — the choice is kept in this browser only.
 
-       PASS: outcome 1: at least 11 archives, at least 10 with four books or more
-       PASS: outcome 2: at least 6 lost subjects learned again from a book within 10 days
-       PASS: outcome 3: writing-on survivors at least 95% of writing-off, nobody dies out
+9. Come back after a while. The card that tells what happened
+   to "My person" shares its six lines at most with the
+   family's news — births, couples, deaths — and closing it
+   marks everything seen. If the family has died out, the card
+   says so, names the last one and the day, and offers the
+   family tree as the story that is left of it. Choosing a
+   family that has already died out in the chooser opens its
+   tree straight away.
 
-9. Fire takes it. This one burns an archive down in a prepared
-   village, checks its books are gone and the feed says so, then
-   builds a new archive and writes in it again:
+   `checks/my-family.sh` sets the last visit back 25 days in the
+   browser and watches the card appear, alone and together with
+   "My person", and sets a family as seen just before it died
+   out to watch the died-out card and its tree.
 
-       sh checks/writing-fire.sh
+## The checks
 
-       PASS: outcome 4: archive burns with its books, a new one is built and writes again
+10. Run the checks for this part:
 
-10. The page shows it, at 1280×800 and 390×844, in a real browser
-    (the steps in 4–6, automated):
+        sh checks/my-family.sh
+        sh checks/family-rename.sh
+        sh checks/my-family-away-died-out.sh
+        sh checks/my-family-away-duplicate.sh
+        sh checks/families-admin-add.sh
+        sh checks/families-panel-row.sh
+        sh checks/families-here-badge.sh
 
-       sh checks/archive-page.sh
+    They print, when they pass:
 
-       PASS: archive draws, tap lists books, can-write panel at 1280x800 and 390x844
+        PASS: my-family.sh, pictures in /home/openloop/openloop-projects/openemergence-families/.git/openloop-evidence
+        PASS: family rename in the admin panel, everywhere at once, with login, surviving save, load and restart
 
-11. Old villages stay the same. With writing off, seed 1 for 100
-    days ends in the old game's state:
+    The unit gates for the same outcomes run inside
+    `./verify.sh`:
 
-        printf '{"rules":[{"name":"writing","value":0}]}' > /tmp/writing-off.json
-        ./openemergence run --seed 1 --ticks 14400 --llm stub --rules /tmp/writing-off.json
+        go test ./internal/sim -run 'TestValidateFamilyName|TestAdminRenameFamily|TestRenameFamilySaveLoadReplay|TestRenameFamilyChangesNothing' -count=1 -v
+        go test ./cmd/openemergence -run 'TestAdminRenameFamilyAPI|TestAdminRenameFamilyNeedsLogin|TestFamilyNewsAPI' -count=1 -v
 
-    You should see, at the end:
+    And the whole product, parts 1 and 2 included:
 
-        survivors: 60
-        state: 541ee5b53c112974
-
-    The check also loads a save from before the rule with writing
-    off and switches it on:
-
-        sh checks/writing-old-game.sh
-
-        PASS: outcome 6: writing-off seed 1, 14400 ticks ends in 541ee5b53c112974
-        PASS: outcome 6: a save from before the rule loads with writing off and switches on
-
-12. Save, load and replay are exact. Replay the seed-12 save you
-    made in step 2:
-
-        ./openemergence replay /tmp/writing-seed12.json
-
-    You should see `replay ok`. The checks also save in the middle
-    of writing or reading, and with a burning archive:
-
-        sh checks/writing-save-replay.sh
-
-        PASS: outcome 7: save mid-book, load and replay are exact
-        PASS: outcome 7: a burning archive saves, loads and replays exactly
+        ./verify.sh
 
 ## Quit
 
-13. Go back to the terminal running `serve` and press **Ctrl+C**.
-    The server stops, and the saved village stays in
-    `/tmp/writing-seed12.json` for the next time.
+11. Stop the serve you started in step 3 or 7, by its job or by
+    its process id:
+
+        kill %1
+
+    (or `kill <pid>` for the pid the shell printed when it
+    started). Remove the throwaway save if you like:
+
+        rm -f /tmp/day10.json
+
+    The checks clean up after themselves: each one kills the
+    servers it started, by the pid it recorded, and removes its
+    temporary directory.

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -102,6 +103,108 @@ func TestLifePage(t *testing.T) {
 
 func str(n int) string { b, _ := json.Marshal(n); return string(b) }
 
+// A life story carries the person's family name and number, so the
+// story opened from a family tree can be headed "Dina Neryn" with
+// the family name as a button, as the living villager's panel is.
+func TestLifeCarriesFamily(t *testing.T) {
+	t.Parallel()
+	w := sim.NewWorld(1)
+	w.SetBrain(llm.NewStub(1))
+	for range 100 * sim.DayTicks {
+		w.Tick()
+	}
+	box := newWorldBox(w)
+	names := map[int]string{}
+	for _, f := range w.Families() {
+		names[f.ID] = f.Name
+	}
+	checked := 0
+	for _, p := range w.Lives().People {
+		if p.Family == 0 || names[p.Family] == "" {
+			continue
+		}
+		s := askLife(t, box, "person="+str(p.ID))
+		if s.Person.FamilyID != p.Family || s.Person.FamilyName != names[p.Family] {
+			t.Errorf("person %d: life says family %d %q, the book says %d %q", p.ID, s.Person.FamilyID, s.Person.FamilyName, p.Family, names[p.Family])
+		}
+		checked++
+	}
+	if checked == 0 {
+		t.Error("no person with a family name was checked")
+	}
+}
+
+// A person the book has forgotten still stands in their family's tree
+// (as "somebody"), so /api/life must answer for them — a note that the
+// book has forgotten them, with their family — instead of a null
+// person that leaves the tree press silent. The book is pruned as
+// forgetOld prunes it: every dead life dropped, the living kept.
+func TestLifeForgottenTreePerson(t *testing.T) {
+	t.Parallel()
+	w := sim.NewWorld(1)
+	w.SetBrain(llm.NewStub(1))
+	for range 100 * sim.DayTicks {
+		w.Tick()
+	}
+	// A dead person who stands in a family tree.
+	var deadID int
+	for _, p := range w.Lives().People {
+		if _, dead := p.Death(); dead {
+			deadID = p.ID
+			break
+		}
+	}
+	if deadID == 0 {
+		t.Fatal("day 100 has nobody dead to forget")
+	}
+	doc := w.Snapshot()
+	kept := doc.Lives.People[:0]
+	for _, p := range doc.Lives.People {
+		if p.ID != deadID {
+			kept = append(kept, p)
+		}
+	}
+	doc.Lives.People = kept
+	path := filepath.Join(t.TempDir(), "forgotten.json")
+	b, err := json.MarshalIndent(doc, "", " ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	back, err := loadSaveFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box := newWorldBox(back)
+	if back.Lives().Find(deadID) != nil {
+		t.Fatalf("person %d was not forgotten by the pruning", deadID)
+	}
+	s := askLife(t, box, "person="+str(deadID))
+	if s.Person == nil {
+		t.Fatalf("forgotten person %d: /api/life answered with no person", deadID)
+	}
+	if s.Person.Name != "somebody" || s.Person.Alive || !s.Person.Forgotten {
+		t.Errorf("forgotten person: %+v, want somebody, not alive, forgotten", s.Person)
+	}
+	if s.Person.FamilyID == 0 || s.Person.FamilyName == "" {
+		t.Errorf("forgotten person carries no family: %+v", s.Person)
+	}
+	found := false
+	for _, l := range s.Story {
+		if strings.Contains(l.Text, "forgotten") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("forgotten person story does not say the book forgot them: %+v", s.Story)
+	}
+	if s := askLife(t, box, "person=99999"); s.Person != nil {
+		t.Errorf("a person in no tree still answers with no person: %+v", s.Person)
+	}
+}
+
 // A save from before the book says so, and what happens from then on is told.
 func TestLifeFromBefore(t *testing.T) {
 	t.Parallel()
@@ -150,6 +253,50 @@ func TestAwayPicksWhatMatters(t *testing.T) {
 	// worst: its hunger. The death is told once.
 	if len(got) != 6 || !reflect.DeepEqual(ticks[:4], []int{3, 4, 5, 7}) || got[4].About != "family" || !strings.Contains(got[4].Text, "(partner)") || got[5].About != "village" || !strings.Contains(got[5].Text, "hunger") {
 		t.Errorf("%+v", got)
+	}
+}
+
+// A coupling is written down on both partners, with Who swapped
+// and the phrasing picked per person, so the away news must tell
+// it once — in the person's news (its family section includes the
+// partner) and in the family news alike, whichever partner the
+// list reaches first.
+func TestAwayCoupleToldOnce(t *testing.T) {
+	// Two relatives of the person (not the person and a partner:
+	// that reciprocal event is already skipped), coupling each
+	// other: both halves are in the family section.
+	w := sim.NewWorld(1)
+	l := w.Lives()
+	l.People[0] = sim.Life{ID: 1, Name: "Ana", Start: sim.Founder}
+	l.People[1] = sim.Life{ID: 2, Name: "Ben", Start: sim.Founder, Parents: []int{1},
+		Events: []sim.LifeEvent{{Tick: 3, Kind: sim.LifeCouple, Who: 3}}}
+	l.People[2] = sim.Life{ID: 3, Name: "Cid", Start: sim.Founder, Parents: []int{1},
+		Events: []sim.LifeEvent{{Tick: 3, Kind: sim.LifeCouple, Who: 2}}}
+	got := teller{w, l}.away(&l.People[0], 0)
+	if len(got) != 1 || !strings.Contains(got[0].Text, "became a couple") && !strings.Contains(got[0].Text, "found a partner") {
+		t.Errorf("the coupling is told %+v, want exactly one couple line", got)
+	}
+}
+
+func TestFamilyAwayCoupleToldOnce(t *testing.T) {
+	for _, members := range [][]int{{1, 2}, {2, 1}} {
+		w := sim.NewWorld(1)
+		l := w.Lives()
+		l.People[0] = sim.Life{ID: 1, Name: "Ana", Start: sim.Founder,
+			Events: []sim.LifeEvent{{Tick: 3, Kind: sim.LifeCouple, Who: 2}}}
+		l.People[1] = sim.Life{ID: 2, Name: "Ben", Start: sim.Founder,
+			Events: []sim.LifeEvent{{Tick: 3, Kind: sim.LifeCouple, Who: 1}}}
+		l.Families = []sim.FamilyRecord{{ID: 7, Name: "Test", Members: members}}
+		got := teller{w, l}.familyAway(7, sim.FamilyInfo{ID: 7, Name: "Test"}, 0)
+		couples := 0
+		for _, a := range got {
+			if strings.Contains(a.Text, "became a couple") || strings.Contains(a.Text, "found a partner") {
+				couples++
+			}
+		}
+		if len(got) != 1 || couples != 1 {
+			t.Errorf("members %v: the coupling is told %+v, want exactly one couple line", members, got)
+		}
 	}
 }
 

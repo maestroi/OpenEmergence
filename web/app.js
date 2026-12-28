@@ -51,6 +51,12 @@ function placePhoneControls() {
   if (hdr && hdr.offsetHeight && document.documentElement.style?.setProperty) {
     document.documentElement.style.setProperty('--header-h', hdr.offsetHeight + 'px');
   }
+  // Where the map area starts: the phone Families/Discoveries panels
+  // are viewport-anchored there, so opening the inspector below the
+  // map cannot shrink them (families.css / discoveries.css).
+  if (mapWrap && mapWrap.offsetTop && document.documentElement.style?.setProperty) {
+    document.documentElement.style.setProperty('--mapwrap-top', mapWrap.offsetTop + 'px');
+  }
 }
 placePhoneControls();
 window.addEventListener('resize', placePhoneControls);
@@ -98,9 +104,9 @@ function element(tag, text, className) {
   return node;
 }
 
-// The chat box under the map: births, deaths, couples and buildings are news,
-// every other line is a villager's.
-const NEWS = /^admin:|^Fire:|fought the fire|how to build a well| died:|have a child|^(?:Spring of year \d+|Summer|Autumn|Winter) begins|is grown up|was \d+ days old|are a couple|proposes|finished|^(?:A|The) [a-z ]+(?: is now a | has moved| moves:| is taken down)|\brain\b|fallback:/i;
+// The chat box under the map: births, deaths, couples, buildings and
+// village-wide family news are news, every other line is a villager's.
+const NEWS = /^admin:|^Fire:|fought the fire|how to build a well| died:|have a child|have died out|are now the biggest family|^(?:Spring of year \d+|Summer|Autumn|Winter) begins|is grown up|was \d+ days old|are a couple|proposes|finished|^(?:A|The) [a-z ]+(?: is now a | has moved| moves:| is taken down)|\brain\b|fallback:/i;
 let chatKind = '';
 const chatKinds = [['chatAll',''],['chatPeople','people'],['chatNews','news']];
 for (const [id, kind] of chatKinds) {
@@ -185,8 +191,12 @@ function renderFeed(s) {
     let who, action, text = message;
     const plan = /^([^:]+) plans: (.*)$/s.exec(message);
     const did = /^([^:]+): (.*?)(?: \((.*)\))?$/s.exec(message);
+    // A "Name: action" line splits at its colon; a line whose part
+    // before the colon is more than one word (a family that died
+    // out, a couple having a child) is one whole line, colon and
+    // all — splitting it would drop the colon.
     if (plan) [, who, text] = plan, action = 'plans';
-    else if (did && (kind === 'people' || names.has(did[1]))) {
+    else if (did && !did[1].includes(' ') && (kind === 'people' || names.has(did[1]))) {
       [, who, action] = did;
       text = talk || did[3] || action.replace(/^move_to\b/, 'walking');
     }
@@ -286,6 +296,7 @@ function renderVillage(s) {
   if (v.stage) {
     const {name, next, missing} = v.stage;
     const stage = element('button', name, 'stage');
+    stage.id = 'stageBtn'; // stable, so a rebuild can restore focus to it
     stage.onclick = () => { // on a phone the list is off to the right
       whyReset();
       byId('why').textContent = next ? 'For a ' + next + ': ' + missing.join(', ') + '.' : 'The village is a ' + name + '.';
@@ -303,8 +314,12 @@ function renderVillage(s) {
   // fixed 32px row. Re-size the map to the space the strip leaves, or
   // the canvas keeps the size from before the strip grew and taps land
   // against a stale camera.
+  // A changed village rebuilds this strip; a rebuild that destroys the
+  // stage button drops its keyboard focus to the page body. Restore it.
+  const keepStageFocus = document.activeElement?.id === 'stageBtn';
   const heightBefore = villageEl.offsetHeight;
   villageEl.replaceChildren(...rows);
+  if (keepStageFocus) byId('stageBtn')?.focus({ preventScroll: true });
   if (villageEl.offsetHeight !== heightBefore) layoutMap();
 }
 
@@ -448,6 +463,16 @@ function renderSel(s) {
   const title = element('div', '', 'title');
   title.appendChild(portrait);
   const identity = element('div', v.name, '');
+  // Families, part 1: the full name, with the family name as a button
+  // that opens the families list on this family.
+  if (v.family_name) {
+    identity.appendChild(element('span', ' ', '')); // a space, as a node the shim can hold
+    const famBtn = element('button', v.family_name, 'family-name');
+    famBtn.id = 'familyNameBtn'; // stable, so a poll rebuild can restore focus to it
+    famBtn.title = 'Show the ' + v.family_name + ' family';
+    famBtn.onclick = () => window.openFamilies?.(v.family_id);
+    identity.appendChild(famBtn);
+  }
   const latest = v.last?.at(-1);
   const action = describe(v.action || 'idle', v.action==='move_to' && latest?.action===v.action ? latest.target : '', s, v);
   identity.appendChild(element('span', 'Now · ' + action + (v.thinking ? ' · thinking…' : ''), 'action'));
@@ -503,7 +528,12 @@ function renderSel(s) {
   for (const r of v.relations || []) {
     entry(r.kind + ' ' + r.name + ' ' + (r.score >= 0 ? '+' : '') + r.score);
   }
+  // Every state poll rebuilds this panel; a rebuild that destroys the
+  // family-name button drops its keyboard focus to the page body,
+  // as the Families list's poll did. Restore it, if it was there.
+  const keepFamilyFocus = document.activeElement?.id === 'familyNameBtn';
   selEl.replaceChildren(...nodes);
+  if (keepFamilyFocus) byId('familyNameBtn')?.focus({ preventScroll: true });
 }
 
 pauseBtn.addEventListener('click', () => {
@@ -554,6 +584,9 @@ function positionCamera() {
 
 function layoutMap() {
   if (!app.renderer) return;
+  if (mapWrap.offsetTop && document.documentElement.style?.setProperty) {
+    document.documentElement.style.setProperty('--mapwrap-top', mapWrap.offsetTop + 'px');
+  }
   width = mapWrap.clientWidth;
   height = mapWrap.clientHeight;
   if (!width || !height) return;
@@ -1220,6 +1253,12 @@ function villagerSprite(v) {
   marker.ellipse(0,-1,10,4).stroke({color:0x302339,width:3});
   marker.ellipse(0,-1,10,4).stroke({color:0xffe468,width:1.5});
   overlay.addChild(marker);
+  // My family (person.js): a wider gold ring under the selected ellipse,
+  // so the family's people stand out on the map, selected or not.
+  const ring = new PIXI.Graphics();
+  ring.ellipse(0,-1,14,5.5).stroke({color:0xffd278,width:2.5});
+  ring.visible = false;
+  overlay.addChild(ring);
   c.eventMode = 'static';
   c.cursor = 'pointer';
   c.hitArea = new PIXI.Rectangle(-TILE/2,-p.anchor[1],TILE,p.anchor[1]);
@@ -1230,7 +1269,7 @@ function villagerSprite(v) {
   });
   c.addEventListener('pointerover', () => { c.hovered = true; });
   c.addEventListener('pointerout', () => { c.hovered = false; });
-  return {c,body,name,base,badge,pill,marker,icon,labelWidth,direction:p.down,child,childTex,grave,is:who(v)};
+  return {c,body,name,base,badge,pill,marker,ring,icon,labelWidth,direction:p.down,child,childTex,grave,is:who(v)};
 }
 
 // Villagers glide between tiles: each poll sets a new target and the frame
@@ -1249,6 +1288,7 @@ function syncSprites(s) {
     if (!s.villagers.some(v => v.id === id && who(v) === view.is)) {
       view.badge.destroy({children:true});
       view.marker.destroy();
+      view.ring?.destroy();
       view.c.destroy({children:true});
       views.delete(id);
       anim.delete(id);
@@ -1314,13 +1354,19 @@ function badges(s, now) {
     if (zzz.text !== text) zzz.text = text;
     zzz.scale.set(1/mapScale, 1/mapScale);
   }
+  const familyMark = window.myFamilyMark?.id;
+  const marked = [];
   for (const v of s.villagers) {
     const view = views.get(v.id);
     if (!view) continue;
-    const {badge,marker,c} = view;
+    const {badge,marker,ring,c} = view;
     marker.visible = selected===v.id && c.visible;
     marker.x = c.x;
     marker.y = c.y;
+    if (ring) {
+      ring.visible = !!familyMark && v.family_id === familyMark && c.visible;
+      if (ring.visible) { ring.x = c.x; ring.y = c.y; marked.push(v.id); }
+    }
     badge.visible = false;
     if (!c.visible) continue;
     const x = app.stage.x + c.x*mapScale, y = app.stage.y + c.y*mapScale;
@@ -1329,6 +1375,7 @@ function badges(s, now) {
     visible.push({v,view,x,y,priority});
     occupied.push({x,y:y-12*mapScale,w:12*mapScale,h:20*mapScale});
   }
+  window.__myFamilyMarked = marked; // the family's people, for a check to see
   visible.sort((a,b) => b.priority-a.priority);
   for (const {v,view,x,y,priority} of visible) {
     const {badge,pill,name,icon,group} = view;

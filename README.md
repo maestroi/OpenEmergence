@@ -48,7 +48,8 @@ wood, stone, fish, how full the storehouses are (`stored 577/900`), the
 population and open building sites — and, once the village has a workshop or a
 tool, the tools in store (`tools 12`, "A village that evolves with the pit"). The chat box under
 the map holds the event feed, newest line at the bottom, with **All**,
-**Villagers** and **News** (couples, births, deaths, finished buildings). One
+**Villagers** and **News** (couples, births, deaths, finished buildings
+and family news). One
 column on the right shows the villagers, or the one you selected; **Admin**
 opens the admin panel in its place and **Inspector** hides it for a wider map.
 The page also has:
@@ -157,6 +158,12 @@ already stood there.
 `GET /api/discoveries` is the list itself — found entries with their
 day, unfound ones with a hint only. `checks/discoveries-page.sh` tries
 all of it in a real browser.
+
+A **Families** button beside it opens the families list ("Families",
+further down): every family name of the village, the living first and
+biggest on top, then the ones that died out. Select a villager and its
+family name is a button that opens the list on that family.
+`checks/families-page.sh` tries all of it in a real browser.
 
 ## Listening to villagers
 
@@ -670,6 +677,143 @@ begins with what the people of the village are like, and what that does to its s
 
 A world saved without the rule goes on with `people` 0, exactly as before. Switched
 on there, everybody gets stats at once and starts to learn from then on.
+
+## Families
+
+Everybody has a family name, and it is part of the book of lives, like a
+life story: it changes nothing in what villagers do, and it does not
+enter the state hash, so a village goes exactly as before.
+
+- **A name for everybody**: each of the first villagers, and each one
+  added later in the admin panel, begins a family of their own, with a
+  name no other family of the village has or had — at once, even while
+  the village is paused. The names come from a list in the program and
+  from the village's seed, so the same village always has the same
+  names. On day 0 there are twenty families, one person each.
+  `checks/families-admin-add.sh` tries an admin-added villager on a
+  paused village.
+- **Couples**: two who become a couple are one family from then on.
+  They both take the name that fewer living people have; when that is
+  equal, the name of the older of the two. Their earlier children keep
+  their name, and nobody changes their name when a partner dies.
+- **Children** get the name their parents have on the day of the birth.
+- **Dying out**: a family has died out when nobody living has its name,
+  by death or because its last carrier took another name in a new
+  couple. The name does not come back by itself. The feed says so once,
+  on the day it happened: "The Ashfords have died out: Kaya was the
+  last."
+- **The biggest family** is news only when another family than before
+  has more living people than every other one, and at most once in ten
+  days: "The Ashfords are now the biggest family." Both family lines
+  are in the **News** tab of the feed as well as in **All**, with the
+  same wording as in `/api/state` — the died-out line keeps its colon.
+
+Select a villager and the panel says its full name — "Kaya Ashford" —
+with the family name as a button. The button, or **Families** in the
+page's header, opens the list: every family of the village, the living
+first and biggest on top, with how many are alive, how many there ever
+were, and since which day; the families that died out stand below,
+with the day the last one died and who that was. `GET /api/families`
+is the list itself. By keyboard, **Tab** moves through every row in
+the list — the living and the died-out alike — and focus stays on
+the row (or on a villager's family-name button) while the list is
+refreshed. The row of the family opened from a villager carries a
+"this family" badge, kept whole on one line.
+
+Choosing a family in the list shows its **tree**: the generations
+from its first people down, couples beside each other and children
+under their parents, the dead looking different from the living.
+Every child is joined to its parents by a line that runs down
+through the gaps between generations, going around each
+"GENERATION" heading instead of vanishing behind it, and each
+couple's children hang from a line of their own, separate from
+the other couples' lines. The tree scrolls inside its own box
+when it is wider or taller than the window, and choosing
+somebody in it shows their life story, headed with their full
+name and the family name as a button, with a way back to the
+tree that closes the story and puts focus in the tree.
+Following a relative from the Family list in that story keeps
+the way back with the relative's story too.
+Pressing **Escape** from a life story opened in the tree goes
+back to the list of families, story cleared, and **Escape**
+again closes it — on a phone too, where the story closes the
+Families box to show. On a
+phone the list and the tree are as tall, and the list stays
+scrolled to the bottom, whichever way Families is opened
+— the header button, or the family name in a selected villager's
+panel. `GET /api/family-tree?family=ID` is the tree itself.
+The tree is kept with the family, not only in the book of lives, so
+it outlasts the book forgetting somebody who died long ago: the
+people and whose child they were stay, and a forgotten person shows
+as "somebody". Pressing a forgotten "somebody" says the book of
+lives has forgotten them (and whose child the tree still says
+they were), with the way back to the tree. People who married in from another family stand
+beside their partner, and somebody with children by two partners
+has each child under the right couple. `checks/families-tree.sh`
+tries the tree in a real browser at 1280x800 and 390x844, by mouse
+and by keyboard, and on a watch-only server; `checks/families-phone-panel-height.sh`
+tries the same phone list and tree height from the header and from
+a villager's panel, `checks/families-tree-lines.sh` tries that
+every child is joined to its parents by a line clear of the headings,
+`checks/families-tree-couple-lines.sh` tries that each couple's
+children hang from a line of their own,
+`checks/families-tree-back.sh` tries the way back from a life story
+to the tree, `checks/families-tree-back-relative.sh` tries that it
+stays after following a relative, `checks/families-tree-escape-phone.sh` tries
+**Escape** from a story to the list, `checks/families-tree-forgotten.sh`
+tries pressing a forgotten "somebody", and
+`checks/families-tree-singular.sh` tries the tree heading of a
+one-person family. `checks/families-keyboard.sh` tries **Tab**
+moving through every family row, living and died-out, and focus
+on a villager's family-name button surviving a refresh.
+
+**My family**: next to "My person", in the Villager tab, a
+"My family" button opens a chooser of every family in the village.
+Choosing one remembers it in this browser only, across reloads; its
+people get a gold ring on the map, and a chip over the map shows its
+name and opens its tree. The row of buttons at the top of the
+villager's panel keeps each label whole inside its button — Follow,
+"☆ My person" and "☆ My family" — wrapping whole buttons to a
+second line on a narrow panel instead. After a while away the card
+that tells what happened to "My person" shares its six lines with
+the family's news — births, couples, deaths — the died-out heading
+counting toward the six and each event told once, and when the
+family dies out the card says so, names the last one and the day,
+and offers the tree as the story that is left of it.
+`GET /api/family-news?family=ID&since=TICK` is the news itself; it
+is watching only, like the list and the tree. `checks/my-family-away-died-out.sh`
+tries a died-out family seen at tick 23000, `checks/my-family-away-duplicate.sh`
+tries the same event told by both news sources, `checks/families-here-badge.sh`
+tries the "this family" badge stays one whole label on one line, and
+`checks/families-panel-row.sh` tries the panel row at both sizes.
+
+**A name of your own**: in the admin panel's Families section,
+choose a family and type a name. The name is 2 to 20 letters,
+accents allowed, with a space, a hyphen or an apostrophe only
+between letters; a name another family has (or had) is refused with
+the reason on the page, and typed text is drawn as text, never as
+HTML. The rename needs the admin login where the other admin
+buttons do, and is everywhere at once: the panel's list, the
+families list, the tree and new feed lines — "admin: renamed the
+Ashford family to Willowmere" — because a person is numbered by
+family, living and dead alike, and children born later take the
+family number. The old name is kept so no other family takes it by
+itself. Renames ride the save, a load and a replay as a recorded
+admin action, and change nothing in what villagers do.
+`checks/my-family.sh` tries My family in a real browser at
+1280x800 and 390x844 — choosing it, remembering it, the ring on
+the map, the away card alone and together with "My person", and a
+family that died out; `checks/family-rename.sh` tries renaming in
+the panel the same way, with refusals, a login, and a save, a load
+and a restart.
+
+A save from before family names loads and gets them: its people are
+given names as far as the book still knows who was whose parent, and a
+couple and its children at home share one. Names and trees ride the
+save and a replay, so a family is the same after a load as before it.
+In 400 days of twelve villages (seeds 1–12, stub brain, default rules)
+5 to 12 families are alive on day 400, the biggest with 6 to 16 living
+people, and every family alive on day 400 has its whole tree.
 
 ## Fire and the well
 

@@ -91,13 +91,15 @@ func (e *LifeEvent) UnmarshalText(b []byte) error {
 
 // Life is the story of one person.
 type Life struct {
-	ID      int      `json:"id"`
-	Name    string   `json:"name"`
-	Start   string   `json:"start"`
-	Since   int      `json:"since"`             // the tick of Start
-	Parents []int    `json:"parents,omitempty"` // 0: not in this book, see Of
-	Of      []string `json:"of,omitempty"`      // the parents' names, when one of them is not in it
-	Partner int      `json:"partner,omitempty"` // now, or at its death
+	ID          int      `json:"id"`
+	Name        string   `json:"name"`
+	Start       string   `json:"start"`
+	Since       int      `json:"since"`                 // the tick of Start
+	Parents     []int    `json:"parents,omitempty"`     // 0: not in this book, see Of
+	Of          []string `json:"of,omitempty"`          // the parents' names, when one of them is not in it
+	Partner     int      `json:"partner,omitempty"`     // now, or at its death
+	Family      int      `json:"family,omitempty"`      // the number of its family name (families.go)
+	FamilySince int      `json:"familySince,omitempty"` // the tick it took that name
 	// Events, the oldest first. Nothing is ever changed in it, only added.
 	Events []LifeEvent `json:"events,omitempty"`
 }
@@ -112,13 +114,16 @@ func (l *Life) Death() (LifeEvent, bool) {
 
 // Lives is the book of the village.
 type Lives struct {
-	Village string       `json:"village,omitempty"` // tells this village from every other, also one of the same seed
-	From    int          `json:"from,omitempty"`    // the tick the book begins; 0: with the village
-	Next    int          `json:"next"`              // the number of the next person
-	Places  []int        `json:"places"`            // who has each place in the list of villagers
-	People  []Life       `json:"people"`            // by number
-	News    []LifeEvent  `json:"news,omitempty"`    // what happened to the village
-	Found   []FoundEntry `json:"found,omitempty"`   // the discoveries, earliest first (discoveries.go)
+	Village     string         `json:"village,omitempty"`     // tells this village from every other, also one of the same seed
+	From        int            `json:"from,omitempty"`        // the tick the book begins; 0: with the village
+	Next        int            `json:"next"`                  // the number of the next person
+	Places      []int          `json:"places"`                // who has each place in the list of villagers
+	People      []Life         `json:"people"`                // by number
+	News        []LifeEvent    `json:"news,omitempty"`        // what happened to the village
+	Found       []FoundEntry   `json:"found,omitempty"`       // the discoveries, earliest first (discoveries.go)
+	Families    []FamilyRecord `json:"families,omitempty"`    // every family name ever used (families.go)
+	Biggest     int            `json:"biggest,omitempty"`     // the family last told as the biggest
+	BiggestTick int            `json:"biggestTick,omitempty"` // when that was told
 }
 
 // was is what keepLives knew about a place in the list a tick ago.
@@ -162,9 +167,18 @@ func (w *World) NameVillage(id string) {
 // they only grow, and whoever adds to the copy gets a list of its own.
 func (l *Lives) copy() *Lives {
 	c := *l
-	c.Places, c.News, c.People, c.Found = slices.Clone(l.Places), slices.Clone(l.News), slices.Clone(l.People), slices.Clone(l.Found)
+	c.Places, c.News, c.People, c.Found, c.Families = slices.Clone(l.Places), slices.Clone(l.News), slices.Clone(l.People), slices.Clone(l.Found), slices.Clone(l.Families)
 	for i := range c.People {
 		c.People[i].Events = slices.Clip(c.People[i].Events)
+	}
+	for i := range c.Families {
+		c.Families[i].Members = slices.Clone(c.Families[i].Members)
+		c.Families[i].Tree = slices.Clone(c.Families[i].Tree)
+		for j := range c.Families[i].Tree {
+			c.Families[i].Tree[j].Parents = slices.Clone(c.Families[i].Tree[j].Parents)
+			c.Families[i].Tree[j].ParentNames = slices.Clone(c.Families[i].Tree[j].ParentNames)
+			c.Families[i].Tree[j].Partners = slices.Clone(c.Families[i].Tree[j].Partners)
+		}
 	}
 	return &c
 }
@@ -176,6 +190,11 @@ func (w *World) loadLives(l *Lives) {
 		w.beginLives()
 	} else {
 		w.lives = *l.copy()
+		if len(w.lives.Families) == 0 && len(w.lives.People) > 0 {
+			w.seedFamiliesFromBook() // a book from before family names were kept
+		} else if len(w.lives.Families) > 0 {
+			w.lives.backfillTrees() // a save written before the tree was kept
+		}
 		w.watchLives()
 		w.seedFound() // a book from before discoveries were kept: from its news
 	}
@@ -217,6 +236,13 @@ func (w *World) beginLives() {
 			}
 			p.Events = append(p.Events, end)
 		}
+	}
+	w.lives.BiggestTick = -1 << 30 // the first biggest family is news at once
+	w.seedFamiliesFromVillagers()
+	if w.tick > 0 { // a book beginning on a loaded old save: the families
+		// were already as they were, so take the biggest as it stands
+		// instead of announcing it at once
+		w.seedBiggestBaseline()
 	}
 	w.watchLives()
 	w.seedFound() // what already stands was found before the book began
@@ -297,12 +323,14 @@ func (w *World) finishedKinds() (n int, kinds map[string]bool) {
 	return n, kinds
 }
 
-// keepLives closes a tick: it writes down what has changed.
-func (w *World) keepLives() {
+// keepLives closes a tick: it writes down what has changed. It returns the
+// feed lines the families earned (a death of a family, a new biggest one),
+// which endTick puts in the feed; the book itself never speaks.
+func (w *World) keepLives() []Event {
 	l := &w.lives
 	if l.Next == 0 {
 		w.beginLives()
-		return
+		return nil
 	}
 	for len(w.watch.was) < len(w.villagers) {
 		w.watch.was = append(w.watch.was, was{gone: true, home: -1})
@@ -332,6 +360,10 @@ func (w *World) keepLives() {
 		today++ // both lists are in the order of the villagers
 	}
 
+	// Couples first: a child born in the same night takes the name its
+	// parents have just agreed on.
+	w.familyCouples()
+
 	// Then who is new, so that everybody has a number.
 	var born []int
 	for i := range w.villagers {
@@ -345,8 +377,23 @@ func (w *World) keepLives() {
 			p.Start = Born
 		}
 		w.setParents(&p, i, birth)
+		// A child takes the name its parents have on the day of the birth;
+		// anybody else who comes begins a family of their own.
+		if birth {
+			for _, pid := range p.Parents {
+				if fp := l.Find(pid); fp != nil && fp.Family > 0 {
+					p.Family = fp.Family
+					break
+				}
+			}
+		}
+		if p.Family == 0 {
+			p.Family = w.newFamily(w.tick)
+		}
+		p.FamilySince = w.tick
 		l.Next++
 		l.Places[i], l.People = p.ID, append(l.People, p)
+		l.addMember(p.Family, p.ID)
 		born = append(born, p.ID)
 		w.watch.was[i] = w.seenNow(i)
 	}
@@ -384,10 +431,12 @@ func (w *World) keepLives() {
 			add(parent, LifeEvent{Kind: LifeChild, Who: id})
 		}
 	}
+	news := w.familyNews()
 	w.keepNews()
 	if w.tick%DayTicks == 0 {
 		l.forgetOld(keptDead)
 	}
+	return news
 }
 
 // lifeEnds writes down the death of villager i, for itself and for its family.

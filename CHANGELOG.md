@@ -4,6 +4,89 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## Unreleased
+
+- **Family names** (part 1): everybody has a family name, kept in the
+  book of lives and out of the state hash. Couples take the name fewer
+  living people have (the older person's on a tie), children take
+  their parents' name on the birth day, and a family that loses its
+  last carrier to death or to a new couple gets one feed line naming
+  that person; the biggest family is news on a clear lead change, at
+  most once in ten days. Both lines are in the feed's **News** tab
+  as well as in **All**, with the died-out line keeping its colon.
+  The villager panel shows the full name with
+  the family name as a button, and a Families button in the header
+  opens the list: the living first, biggest on top, then the died-out
+  with the day the last one died and who it was. Old saves load and
+  get names as far as the book still knows. No "My family" and no
+  renaming yet — those come in a later part.
+- **Family tree** (part 2): choosing a family in the Families list
+  shows its tree — generations from its first people down, couples
+  beside each other, children under their parents, the dead looking
+  different from the living. The tree scrolls inside its own box,
+  choosing somebody in it shows their life story with a way back to
+  the tree, and it works by keyboard and on a watch-only server
+  (`GET /api/family-tree?family=ID`). The tree is kept with the
+  family, so it outlasts the book forgetting somebody who died long
+  ago — the people and whose child they were stay, and a forgotten
+  person shows as "somebody" — and it rides save, load and replay.
+  Over the twelve villages (seeds 1–12, 400 days) every family alive
+  on day 400 has its whole tree, each person once, each child under
+  its parents, also with two partners and with people who married
+  in. A tree rebuilt from a save made before family names still
+  puts partners beside each other, and the tree box fits the window
+  on a phone, with every person's text inside their box and the
+  lines clear of names and generation headings. On a phone the
+  Families list and tree are as tall, and the list stays scrolled
+  to the bottom, whether Families is opened from the header or
+  from a villager's family-name button; parent-to-child lines
+  route around the generation headings instead of vanishing behind
+  them. A life story opened from the tree is headed with the full
+  name, the family name as a button, and its "Back to the family
+  tree" button closes the story and returns to the tree on a
+  desktop too, not only on a phone, and the way back stays when a
+  relative is followed from the Family list in the story. Each
+  couple's children hang from a line of their own in the tree,
+  separate from the other
+  couples' lines. Pressing **Escape** from a life story opened
+  in the tree goes back to the list of families and **Escape**
+  again closes it, on a phone too, where the story closes the
+  Families box to show. Pressing a forgotten "somebody" in the
+  tree says the book of lives has forgotten them, with the way
+  back to the tree. The tree heading counts a one-person family
+  as "1 person · 1 generation". Pressing **Tab** moves through
+  every family row in the list, living and died-out alike, and
+  focus on a family row or on a villager's family-name button is
+  kept while the list refreshes. No "My family" and no renaming
+  yet — those come in part 3.
+- **My family and renaming a family** (part 3): next to "My
+  person" a "My family" chooser remembers a family in this browser
+  across reloads, rings its people in gold on the map, and shares
+  the away card's six lines with "My person" news; when the family
+  dies out the card says so, names the last one, and offers its
+  tree. The card counts its died-out heading toward the six lines
+  and says each event once, even when both news sources tell of
+  it — a coupling told from either partner counts once — and the
+  villager panel's row of Follow / "My person" /
+  "My family" buttons keeps every label whole inside its button,
+  as does the "this family" badge on the Families list.
+  In the admin panel a family can be given a name of its own
+  — 2 to 20 letters, accents allowed, a space, hyphen or
+  apostrophe only between letters, duplicates refused with a
+  reason on the page, behind the admin login — and the new name is
+  everywhere at once: panel, list, tree and new feed lines, for
+  living and dead alike and for children born later. Renames ride
+  the save, a load and a replay. A villager added in the admin
+  panel begins a family of their own at once, paused village
+  included. `checks/my-family.sh` and
+  `checks/family-rename.sh` try both in a real browser, with
+  `checks/my-family-away-died-out.sh`,
+  `checks/my-family-away-duplicate.sh`,
+  `checks/families-admin-add.sh` and
+  `checks/families-panel-row.sh` and
+  `checks/families-here-badge.sh` for the card, the add, the
+  panel row and the badge.
+
 ## 0.13.0
 
 - **Writing and the archive**: after a workshop stands, the first loss
