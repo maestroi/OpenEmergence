@@ -716,12 +716,15 @@ from its first people down, couples beside each other and children
 under their parents, the dead looking different from the living.
 Every child is joined to its parents by a line that runs down
 through the gaps between generations, going around each
-"GENERATION" heading instead of vanishing behind it. The tree
-scrolls inside its own box when it is wider or taller than the
-window, and choosing somebody in it shows their life story, headed
-with their full name and the family name as a button, with a way back
-to the tree. On a phone the list and the tree are as tall, and the
-list stays scrolled to the bottom, whichever way Families is opened
+"GENERATION" heading instead of vanishing behind it, and each
+couple's children hang from a line of their own, separate from
+the other couples' lines. The tree scrolls inside its own box
+when it is wider or taller than the window, and choosing
+somebody in it shows their life story, headed with their full
+name and the family name as a button, with a way back to the
+tree that closes the story and puts focus in the tree. On a
+phone the list and the tree are as tall, and the list stays
+scrolled to the bottom, whichever way Families is opened
 — the header button, or the family name in a selected villager's
 panel. `GET /api/family-tree?family=ID` is the tree itself.
 The tree is kept with the family, not only in the book of lives, so
@@ -733,8 +736,12 @@ has each child under the right couple. `checks/families-tree.sh`
 tries the tree in a real browser at 1280x800 and 390x844, by mouse
 and by keyboard, and on a watch-only server; `checks/families-phone-panel-height.sh`
 tries the same phone list and tree height from the header and from
-a villager's panel, and `checks/families-tree-lines.sh` tries that
-every child is joined to its parents by a line clear of the headings.
+a villager's panel, `checks/families-tree-lines.sh` tries that
+every child is joined to its parents by a line clear of the headings,
+`checks/families-tree-couple-lines.sh` tries that each couple's
+children hang from a line of their own, and
+`checks/families-tree-back.sh` tries the way back from a life story
+to the tree.
 
 A save from before family names loads and gets them: its people are
 given names as far as the book still knows who was whose parent, and a

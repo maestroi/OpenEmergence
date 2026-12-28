@@ -40,7 +40,11 @@ are that version's section below (the release workflow extracts it verbatim).
   from a villager's family-name button; parent-to-child lines
   route around the generation headings instead of vanishing behind
   them. A life story opened from the tree is headed with the full
-  name, the family name as a button. No "My family" and no renaming
+  name, the family name as a button, and its "Back to the family
+  tree" button closes the story and returns to the tree on a
+  desktop too, not only on a phone. Each couple's children hang
+  from a line of their own in the tree, separate from the other
+  couples' lines. No "My family" and no renaming
   yet — those come in part 3.
 - **Writing and the archive**: after a workshop stands, the first loss
   of a job or of the well brings the idea of writing things down. The

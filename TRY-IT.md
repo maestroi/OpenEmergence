@@ -90,9 +90,9 @@ Part 2 is the tree. The family names and the list are part 1, and
 
        ← Back to the family tree
 
-   Press it and the tree is there again (on a phone the Families
-   box closes to show the story, and this button opens the tree
-   again). You can do the same with
+   Press it and the story panel closes and the tree is there again
+   (on a phone the Families box closes to show the story, and this
+   button opens the tree again). You can do the same with
    the keyboard: Tab to a person in the tree and press **Enter**.
    Press **Escape** to go back to the list of families, and
    **Escape** again to close it.
@@ -109,6 +109,8 @@ Part 2 is the tree. The family names and the list are part 1, and
        sh checks/families-tree.sh
        sh checks/families-phone-panel-height.sh
        sh checks/families-tree-lines.sh
+       sh checks/families-tree-couple-lines.sh
+       sh checks/families-tree-back.sh
 
    Each ends with a `PASS` line, for example:
 
@@ -117,6 +119,8 @@ Part 2 is the tree. The family names and the list are part 1, and
        PASS: family tree at 1280x800 and 390x844, and on a watch-only server
        PASS: families-phone-panel-height (list and tree height the same from the header and from the panel, and the list stays scrolled to the bottom)
        PASS: families-tree-lines (every child joined to its parents by a line clear of the headings)
+       PASS: families-tree-couple-lines (each couple's children hang from a line of their own)
+       PASS: families-tree-back (Back from a life story takes you to the tree)
 
 ## Quit
 
