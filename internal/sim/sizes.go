@@ -12,7 +12,8 @@ import (
 // when the rule does; the first store of a village is always a small one. With
 // the rule off nothing changes.
 
-// sizedSpecs are the kinds that differ from buildingSpecs under the rule.
+// sizedSpecs are the buildings under the rule. Here the kinds that differ from
+// buildingSpecs; init adds the others.
 var sizedSpecs = map[string]buildingSpec{
 	"well":       {4, 10, 24, 1, 1},
 	"storehouse": {15, 6, 20, 3, 3},
@@ -42,11 +43,21 @@ func (w *World) newSpan(kind string) (fw, fh int, ok bool) {
 }
 
 func spanOf(kind string, sized bool) (fw, fh int, ok bool) {
-	s, ok := buildingSpecs[kind]
-	if z, is := sizedSpecs[kind]; is && sized {
-		s = z
+	specs := buildingSpecs
+	if sized {
+		specs = sizedSpecs
 	}
+	s, ok := specs[kind]
 	return s.fw, s.fh, ok
+}
+
+// One look in one table: the search for a way asks for sizes all the time.
+func init() {
+	for kind, s := range buildingSpecs {
+		if _, own := sizedSpecs[kind]; !own {
+			sizedSpecs[kind] = s
+		}
+	}
 }
 
 // Span is the footprint of a building that stands.
