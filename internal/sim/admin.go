@@ -98,7 +98,10 @@ func (w *World) AdminAddStock(kind string, amount int) error {
 
 // AdminAddVillager adds one adult villager beside the village: a seed name
 // and personality like any villager's, no job, sleeping outside until a bed
-// exists.
+// exists. The book of lives gets them at once, beginning a family of their
+// own: the panel acts between ticks, so waiting for keepLives would leave
+// them with no family name — and the family off the list — until the
+// village ticked again, which on a paused village is never.
 func (w *World) AdminAddVillager() (Villager, error) {
 	name := birthName(w.seed, len(w.villagers)+w.births, w.taken())
 	x, y := w.villageSpawnTile()
@@ -109,6 +112,22 @@ func (w *World) AdminAddVillager() (Villager, error) {
 		Action: "idle", Job: "none", Home: -1, // an adult with no bed sleeps outside (M5)
 	}
 	v.ID = w.settle(v)
+	if w.lives.Next > 0 { // a book that has begun: write them in now
+		l := &w.lives
+		for len(l.Places) <= v.ID {
+			l.Places = append(l.Places, 0)
+		}
+		for len(w.watch.was) <= v.ID {
+			w.watch.was = append(w.watch.was, was{home: -1})
+		}
+		p := Life{ID: l.Next, Name: name, Start: Came, Since: w.tick, FamilySince: w.tick}
+		p.Family = w.newFamily(w.tick)
+		l.Next++
+		l.Places[v.ID], l.People = p.ID, append(l.People, p)
+		l.addMember(p.Family, p.ID)
+		// Seen now, so the next keepLives does not write them in again.
+		w.watch.was[v.ID] = w.seenNow(v.ID)
+	}
 	w.RecordGod("add_villager", SaveGod{})
 	return v, nil
 }
