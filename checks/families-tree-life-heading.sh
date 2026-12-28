@@ -47,7 +47,8 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   const until = async (code, what) => { for (let t = 0; t < 100; t++) { if (await run(code).catch(() => false)) return; await sleep(150); } throw new Error('never: ' + what); };
   const click = async (find, what) => {
     const at = await run(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({block:'nearest'}); const r = e.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2;
-      return e.contains(document.elementFromPoint(x, y)) ? [x, y, r.height] : null })()`);
+      const hit = document.elementFromPoint(x, y); let root = hit; while (root && root.getRootNode && root.getRootNode() !== root && root.getRootNode().host) root = root.getRootNode().host;
+      return (e.contains(hit) || e === hit || e === root || (e.shadowRoot && e.shadowRoot.contains(hit))) ? [x, y, r.height] : null })()`);
     need(at, what + ' cannot be clicked');
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
     await sleep(300);
@@ -78,7 +79,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   need(head.color !== head.headingColor, name + ': the family name has the heading colour, not a button colour: ' + JSON.stringify(head));
   if (+width < 500) need(head.height >= 44, name + ': the family name button is ' + head.height + 'px high on a phone, want at least 44px');
   await click(`document.querySelector('#life h3 button')`, 'the family name button');
-  await until(`!document.getElementById('families').hidden && !document.getElementById('familiesList').hidden && document.querySelector('#family-row-${familyId} .here')`, 'the families list on the family');
+  await until(`!document.getElementById('families').hidden && !document.getElementById('familiesList').hidden && !!document.querySelector('#family-${familyId} .here')`, 'the families list on the family');
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
   console.log('PASS ' + name + ': "Dina Neryn" with the family name as a button at ' + width + 'x' + height);
   ch.kill();

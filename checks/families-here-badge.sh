@@ -49,7 +49,8 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   const until = async (code, what) => { for (let t = 0; t < 80; t++) { if (await run(code).catch(() => false)) return; await sleep(150); } throw new Error('never: ' + what); };
   const click = async (find, what) => {
     const at = await run(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({block:'nearest'}); const r = e.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2;
-      return e.contains(document.elementFromPoint(x, y)) ? [x, y, r.height] : null })()`);
+      const hit = document.elementFromPoint(x, y); let root = hit; while (root && root.getRootNode && root.getRootNode() !== root && root.getRootNode().host) root = root.getRootNode().host;
+      return (e.contains(hit) || e === hit || e === root || (e.shadowRoot && e.shadowRoot.contains(hit))) ? [x, y, r.height] : null })()`);
     need(at, what + ' cannot be clicked');
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
     await sleep(250);
@@ -78,10 +79,13 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   const badge = await run(`(() => {
     const el = document.querySelector('#familiesList .here');
     if (!el) return null;
-    const range = document.createRange(); range.selectNodeContents(el);
+    // A wa-badge renders its label inside its shadow root; measure
+    // the text there, the same way a person reads it.
+    const textNode = [...(el.shadowRoot?.querySelectorAll('*') || [])].find(n => n.textContent.trim() === 'this family') || el;
+    const range = document.createRange(); range.selectNodeContents(textNode);
     const rects = [...range.getClientRects()].map(r => ({ x: r.x, y: r.y, width: r.width, height: r.height, top: r.top, bottom: r.bottom }));
     const box = el.getBoundingClientRect();
-    const row = el.closest('.family-row');
+    const row = el.closest('li');
     const rowBox = row ? row.getBoundingClientRect() : null;
     return { text: el.textContent, display: getComputedStyle(el).display, whiteSpace: getComputedStyle(el).whiteSpace,
       rects, box: { x: box.x, y: box.y, width: box.width, height: box.height, top: box.top, bottom: box.bottom },

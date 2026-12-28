@@ -1,0 +1,112 @@
+/* The one theme for the whole page (GOAL.md "One theme").
+   Loaded after the vendored default theme
+   (web/vendor/webawesome/styles/themes/default.css). The default theme
+   lives in a cascade layer, so these unlayered :root rules win over it
+   without editing a vendored file. The page's own colours (--pine,
+   --wood, --edge, --ink, --gold, --muted, set in index.html) become
+   Web Awesome's surface, text and brand colours; corners are square
+   and the letters are the page's own system stack — no webfont is
+   fetched. Button and form height come from
+   --wa-form-control-height, which the default theme derives from
+   --wa-form-control-padding-block: 1em makes a standard button
+   3.2em high (45px at the page's 14px base), above the 44px the
+   phone needs, and 1.15em on a phone lifts it further. */
+:root {
+  color-scheme: dark;
+  --wa-color-scheme: dark;
+
+  /* Surfaces and text: the game's dark pine and wood. */
+  --wa-color-surface-raised: #193336;
+  --wa-color-surface-default: #193336;
+  --wa-color-surface-lowered: #122a2d;
+  --wa-color-surface-border: #486662;
+
+  --wa-color-text-normal: #fcf2d5;
+  --wa-color-text-quiet: #aec6bb;
+  --wa-color-text-link: #ffd278;
+
+  --wa-color-overlay-modal: rgb(16 40 43 / 72%);
+
+  /* Brand is gold; the other variants keep the game's warm warning
+     and danger tones, taken from the feed and death lines. */
+  --wa-color-brand-fill-quiet: #3a341f;
+  --wa-color-brand-fill-normal: #554c2e;
+  --wa-color-brand-fill-loud: #ffd278;
+  --wa-color-brand-border-quiet: #8a7748;
+  --wa-color-brand-border-normal: #ffd278;
+  --wa-color-brand-border-loud: #ffdf98;
+  --wa-color-brand-on-quiet: #ffd278;
+  --wa-color-brand-on-normal: #ffd278;
+  --wa-color-brand-on-loud: #332b21;
+
+  --wa-color-success-fill-quiet: #22382a;
+  --wa-color-success-fill-normal: #2e4d38;
+  --wa-color-success-fill-loud: #7fc98f;
+  --wa-color-success-border-quiet: #486662;
+  --wa-color-success-border-normal: #7fc98f;
+  --wa-color-success-border-loud: #7fc98f;
+  --wa-color-success-on-quiet: #addc95;
+  --wa-color-success-on-normal: #addc95;
+  --wa-color-success-on-loud: #122a1a;
+
+  --wa-color-warning-fill-quiet: #3d2f1c;
+  --wa-color-warning-fill-normal: #5c451f;
+  --wa-color-warning-fill-loud: #ffbf55;
+  --wa-color-warning-border-quiet: #8a7748;
+  --wa-color-warning-border-normal: #ffbf55;
+  --wa-color-warning-border-loud: #ffbf55;
+  --wa-color-warning-on-quiet: #ffbf55;
+  --wa-color-warning-on-normal: #ffbf55;
+  --wa-color-warning-on-loud: #33270e;
+
+  --wa-color-danger-fill-quiet: #3d2320;
+  --wa-color-danger-fill-normal: #5c322c;
+  --wa-color-danger-fill-loud: #ff736b;
+  --wa-color-danger-border-quiet: #8a5a52;
+  --wa-color-danger-border-normal: #ff736b;
+  --wa-color-danger-border-loud: #ff736b;
+  --wa-color-danger-on-quiet: #ff736b;
+  --wa-color-danger-on-normal: #ff736b;
+  --wa-color-danger-on-loud: #33120e;
+
+  --wa-color-focus: #fff3ad;
+
+  /* Letters: the page's own stack, at the page's 14px base. */
+  --wa-font-family-body: system-ui, sans-serif;
+  --wa-font-family-heading: system-ui, sans-serif;
+  --wa-font-family-code: ui-monospace, monospace;
+  --wa-font-family-longform: system-ui, sans-serif;
+  --wa-font-size-scale: 0.875;
+  --wa-font-weight-action: 650;
+  --wa-line-height-normal: 1.45;
+
+  /* Square corners, like the game's boxes. */
+  --wa-border-radius-scale: 0;
+
+  /* Buttons and form controls tall enough for a finger. */
+  --wa-form-control-padding-block: 1em;
+  --wa-form-control-padding-inline: 0.9em;
+  --wa-form-control-background-color: #304e4c;
+  --wa-form-control-border-color: #486662;
+  --wa-form-control-border-radius: 0;
+  --wa-form-control-value-color: #fcf2d5;
+  --wa-form-control-placeholder-color: #aec6bb;
+
+  --wa-panel-border-radius: 0;
+  --wa-panel-border-color: #486662;
+  --wa-panel-background-color: #193336;
+  --wa-panel-color: #fcf2d5;
+
+  --wa-shadow-m: 0 5px 16px rgb(0 0 0 / 66%);
+  --wa-shadow-l: 0 5px 16px rgb(0 0 0 / 66%);
+}
+@media (max-width: 699px) {
+  :root { --wa-form-control-padding-block: 1.15em; }
+}
+/* A wa-button's host is inline-block by default; rows and tree nodes
+   in the panels want a full-width block, and their inner button
+   left-aligned, not centred. Families (web/families.css) sets these
+   per class; this keeps every wa-button at least as tall as the
+   theme's form-control height even when a panel overrides padding. */
+wa-button { min-height: var(--wa-form-control-height); }
+wa-badge { white-space: nowrap; }

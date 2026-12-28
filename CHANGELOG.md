@@ -6,6 +6,29 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Families on Web Awesome parts (part 2 of the panels goal)**:
+  Web Awesome 3.16.0 (`@awesome.me/webawesome`, MIT) is vendored
+  under `web/vendor/webawesome/` — only the parts used (13 components
+  plus the icon library), 495,840 bytes, with the licence and
+  `tools/copy-webawesome.mjs` to copy them again from the package —
+  and served by the program itself, with the page's own icons and
+  letters, so nothing is fetched from another site. One theme for the
+  whole page (`web/wa-theme.css`: the game's colours, system letters,
+  square corners, buttons tall enough for a phone) and one way to
+  refresh a list (`web/list-helper.js`, `OEList.sync`: keep the row,
+  change only what differs). `web/PANELS.md` describes which part for
+  what, the theme and the helper, with a runnable example
+  (`web/PANELS-example.html`) and the library's own guide beside it
+  (`web/PANELS-guide/`). The Families panel is now a `wa-drawer`: a
+  sheet from below on a phone, at the side below the header on a wide
+  window, with the same names, texts, order and buttons as before;
+  Escape goes back one step and focus returns to the Families button,
+  and the list keeps its focus and scroll position through refreshes.
+  `checks/wa-families.sh` holds outcomes 3, 4 and 5 for Families in a
+  real browser, and the layout check's four Families
+  `covered-pressable` lines have left `checks/layout-baseline.txt`
+  (57 faults remain). The villager's panel stays on plain markup
+  until part 3.
 - **Layout check (part 1 of the panels goal)**: `checks/layout-check.sh`
   opens every panel of the page — closed, Families with its tree,
   Discoveries, Villagers, Villager and Admin — at 1280x800 and

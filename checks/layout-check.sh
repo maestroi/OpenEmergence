@@ -178,7 +178,11 @@ function layoutAudit(panel, width, height) {
     for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.25], [0.25, 0.75], [0.75, 0.25], [0.75, 0.75]]) {
       const hit = document.elementFromPoint(r.x + r.width * fx, r.y + r.height * fy);
       if (!hit || hit === el || el.contains(hit) || hit.contains(el)) continue;
-      if (sheet && hit.closest(sheet) && !el.closest(sheet)) continue; // an open sheet may cover what is behind it
+      // The hit may be inside a shadow root (a wa-* part): walk to the
+      // outermost host before deciding what covers what.
+      let hitHost = hit; while (hitHost && hitHost.getRootNode && hitHost.getRootNode() !== hitHost && hitHost.getRootNode().host) hitHost = hitHost.getRootNode().host;
+      if (hitHost === el) continue;
+      if (!el.hasAttribute('data-layout-fault') && sheet && (hit.closest(sheet) || hitHost.closest?.(sheet)) && !el.closest(sheet)) continue; // an open sheet may cover what is behind it (a self-test fault must still be named, even under a modal drawer)
       add('covered-pressable', el, 'hit ' + (hit.id ? '#' + hit.id : hit.tagName.toLowerCase()) + ' at ' + Math.round(fx * 100) + '%,' + Math.round(fy * 100) + '% of ' + Math.round(r.width) + 'x' + Math.round(r.height) + 'px, text "' + norm(el.textContent || el.getAttribute('aria-label') || '') + '"');
       break;
     }
@@ -212,7 +216,8 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     const run = async code => { const r = await send('Runtime.evaluate', { expression: code, returnByValue: true, awaitPromise: true }); need(!r.exceptionDetails, code + ': ' + r.exceptionDetails?.exception?.description); return r.result.value; };
     const until = async (code, what) => { for (let t = 0; t < 80; t++) { if (await run(code).catch(() => false)) return; await SLEEP(150); } throw new Error('never: ' + what); };
     const click = async (find, what) => {
-      const at = await run(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({block:'nearest'}); const r = e.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2; return e.contains(document.elementFromPoint(x, y)) ? [x, y] : null })()`);
+      const at = await run(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({block:'nearest'}); const r = e.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2; const hit = document.elementFromPoint(x, y); let root = hit; while (root && root.getRootNode && root.getRootNode() !== root && root.getRootNode().host) root = root.getRootNode().host;
+      return (e.contains(hit) || e === hit || e === root || (e.shadowRoot && e.shadowRoot.contains(hit))) ? [x, y] : null })()`);
       need(at, what + ' cannot be clicked');
       for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
       await SLEEP(250);

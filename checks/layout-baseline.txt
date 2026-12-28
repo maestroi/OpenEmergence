@@ -4,8 +4,9 @@
 # Only the first four fields are compared (the detail is a sample,
 # and the village keeps running while the check measures). A fault
 # not on this list fails the check, and so does a line here that is
-# no longer true. Families and the villager's panel are on the list
-# for now; parts 2 and 3 of the goal remove their lines.
+# no longer true. Families moved to Web Awesome parts in part 2 of
+# the goal, so its lines have left this list; the villager's panel
+# goes in part 3.
 1280x800 | admin | covered-pressable | #rain | hit #village-panel at 50%,50% of 182x36px, text "Rain"
 1280x800 | admin | covered-pressable | #save | hit #admin-head at 50%,50% of 182x36px, text "Save"
 1280x800 | admin | small-pressable | #chatAll | 26px high < 30px on the desktop, text "All"
@@ -21,13 +22,9 @@
 1280x800 | discoveries | small-pressable | #chatAll | 26px high < 30px on the desktop, text "All"
 1280x800 | discoveries | small-pressable | #chatNews | 26px high < 30px on the desktop, text "News"
 1280x800 | discoveries | small-pressable | #chatPeople | 26px high < 30px on the desktop, text "Villagers"
-1280x800 | families | covered-pressable | #rain | hit #village-panel at 50%,50% of 182x36px, text "Rain"
-1280x800 | families | covered-pressable | #save | hit canvas at 50%,50% of 182x36px, text "Save"
 1280x800 | families | small-pressable | #chatAll | 26px high < 30px on the desktop, text "All"
 1280x800 | families | small-pressable | #chatNews | 26px high < 30px on the desktop, text "News"
 1280x800 | families | small-pressable | #chatPeople | 26px high < 30px on the desktop, text "Villagers"
-1280x800 | families-tree | covered-pressable | #rain | hit #village-panel at 50%,50% of 182x36px, text "Rain"
-1280x800 | families-tree | covered-pressable | #save | hit canvas at 50%,50% of 182x36px, text "Save"
 1280x800 | families-tree | small-pressable | #chatAll | 26px high < 30px on the desktop, text "All"
 1280x800 | families-tree | small-pressable | #chatNews | 26px high < 30px on the desktop, text "News"
 1280x800 | families-tree | small-pressable | #chatPeople | 26px high < 30px on the desktop, text "Villagers"

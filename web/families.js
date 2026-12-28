@@ -15,9 +15,52 @@
     node.append(...children); // strings become text, never HTML
     return node;
   };
-  const box = byId('families');
-  if (!box) return;
+  const box = byId('families'); // a <wa-drawer>: sheet on a phone, at the side on a wide window
+  if (!box) return; // wa.js upgrades it a moment later; whenWa waits for that
+  const panel = byId('familiesPanel'); // the scrollable inside of the drawer
+  if (!panel) return;
   const btn = byId('familiesBtn'), closeBtn = byId('familiesClose');
+  // Panel code opens a drawer by setting its `open` property, not by
+  // calling show() (see web/wa.js). `hidden` is kept in step so the
+  // checks and the rest of the page see the same open/closed state
+  // as before; it is only set again once the drawer has closed.
+  let focusBtnOnHide = true, hiding = false;
+  const openDrawer = () => {
+    // A hide already under way finishes by setting open back to
+    // false, so reopening mid-hide would be stomped: wait it out.
+    if (hiding) {
+      const reopen = () => { box.removeEventListener('wa-after-hide', reopen); openDrawer(); };
+      box.addEventListener('wa-after-hide', reopen);
+      return;
+    }
+    box.placement = document.documentElement.clientWidth < 700 ? 'bottom' : 'end';
+    box.hidden = false;
+    box.open = true;
+  };
+  const closeDrawer = () => { hiding = true; box.open = false; };
+  box.addEventListener('wa-after-hide', () => {
+    hiding = false;
+    // A hide that was already under way when the drawer reopened
+    // (Escape from a story) must not hide the reopened drawer.
+    if (box.open) return;
+    // The drawer may have closed itself (Escape, the backdrop):
+    // closePage never ran, so keep the page's view of it in step,
+    // or the next Families-button click would think it is still
+    // open and close it again. `suspended` stays: openLife sets it
+    // after closing, for the Escape-from-a-story path.
+    open = false; view = 'list'; highlight = 0;
+    box.classList.remove('tree');
+    btn.setAttribute('aria-expanded', 'false');
+    box.hidden = true;
+    // Focus returns to the Families button, as closePage did before
+    // the drawer — except when a life story is taking the focus.
+    if (focusBtnOnHide) btn.focus();
+    focusBtnOnHide = true;
+  });
+  box.addEventListener('wa-after-show', () => {
+    if (view === 'list') highlight ? focusFamilyRow(highlight) : closeBtn.focus();
+  });
+  const whenWa = fn => customElements.get('wa-drawer') ? fn() : customElements.whenDefined('wa-drawer').then(fn);
   const headingCount = byId('familiesHeadingCount');
   const list = byId('familiesList');
   const treeBox = byId('familyTree'), treeName = byId('familyTreeName'), treeCount = byId('familyTreeCount');
@@ -32,60 +75,71 @@
   // go back to the list, as it does on a desktop.
   let suspended = 0;
   let highlightScrolled = false; // the highlighted row is scrolled to once per opening
-  let drawnKey = ''; // the list last drawn: a poll that brings it back must not rebuild it
+
 
   function draw(data) {
     lastData = data;
     const alive = data.families.filter(f => !f.died_out).length;
     if (headingCount) headingCount.textContent = alive + ' alive · ' + (data.families.length - alive) + ' died out';
     if (!open || view !== 'list') return; // the tree keeps its own look
-    // A poll that brings back the same list must not rebuild it:
-    // rebuilding destroys the row a keyboard user is tabbing through,
-    // so focus falls to the page body and the next Tab restarts at
-    // the top instead of moving on. (person.js keeps its focus the
-    // same way.) A changed list, or a new highlight, still redraws.
-    const key = JSON.stringify(data.families) + '|' + highlight;
-    if (key === drawnKey) return;
-    drawnKey = key;
-    // The poll redraws the list every second; keep the person's own
-    // scroll position, instead of letting replaceChildren reset it
-    // (and instead of scrolling back to the highlighted row each poll).
-    // Keep the focused row too: a redraw that drops focus makes Tab
-    // restart from the body, even when the list itself has changed.
-    const keepScroll = box.scrollTop;
-    const focused = document.activeElement;
-    const focusId = focused && list.contains(focused) && focused.id?.startsWith('family-row-') ? focused.id : '';
-    const nodes = [];
+    // The list refreshes every second, but OEList.sync keeps the row
+    // of the same family and patches only what changed, so focus
+    // stays on the row a keyboard user is tabbing through and the
+    // panel keeps its scroll position.
+    const items = [];
     let lastAlive = true;
     for (const f of data.families) {
-      if (f.died_out && lastAlive) {
-        nodes.push(make('li', { className: 'divider' }, 'Died out'));
-        lastAlive = false;
-      }
-      const row = make('button', { type: 'button', className: 'family-row', id: 'family-row-' + f.id,
-        'aria-label': f.name + ', ' + f.alive + ' alive, ' + f.ever + ' ever, since day ' + f.since_day,
-        onclick: () => openTree(f.id) });
-      row.append(make('strong', {}, f.name));
-      if (f.id === highlight) row.append(make('span', { className: 'here' }, 'this family'));
-      row.append(make('span', { className: 'count' }, f.alive + ' alive · ' + f.ever + ' ever'));
-      row.append(make('time', {}, 'since day ' + f.since_day));
-      nodes.push(make('li', { className: f.died_out ? 'died-out' : 'alive', id: 'family-' + f.id }, row));
-      if (f.died_out) {
-        const note = make('p', {}, 'last was ' + f.last_name + ', day ' + f.last_day);
-        note.setAttribute('data-for', String(f.id));
-        nodes[nodes.length - 1].append(note);
-      }
+      if (f.died_out && lastAlive) { items.push({ divider: true }); lastAlive = false; }
+      items.push(f);
     }
-    list.replaceChildren(...nodes);
-    box.scrollTop = keepScroll;
+    window.OEList.sync(list, items, {
+      key: item => item.divider ? 'divider:died-out' : 'family:' + item.id,
+      scrollEl: panel,
+      build(item) {
+        if (item.divider) {
+          const li = make('li', { className: 'divider' });
+          li.append(make('wa-divider', {}), make('span', {}, 'Died out'));
+          return li;
+        }
+        const row = make('wa-button', { className: 'family-row', id: 'family-row-' + item.id,
+          appearance: 'filled-outlined', variant: 'neutral', onclick: () => openTree(item.id) });
+        const li = make('li', { id: 'family-' + item.id }, row);
+        return li;
+      },
+      update(li, item) {
+        if (item.divider) return;
+        const row = li.firstElementChild;
+        row.setAttribute('aria-label', item.name + ', ' + item.alive + ' alive, ' + item.ever + ' ever, since day ' + item.since_day);
+        li.className = item.died_out ? 'died-out' : 'alive';
+        const setText = (sel, text) => { const el = row.querySelector(sel); if (el && el.textContent !== text) el.textContent = text; };
+        let strong = row.querySelector('strong');
+        if (!strong) { strong = make('strong', {}); row.prepend(strong); }
+        setText('strong', item.name);
+        let count = row.querySelector('.count');
+        if (!count) { count = make('span', { className: 'count' }); row.append(count); }
+        setText('.count', item.alive + ' alive · ' + item.ever + ' ever');
+        let when = row.querySelector('time');
+        if (!when) { when = make('time', {}); row.append(when); }
+        setText('time', 'since day ' + item.since_day);
+        // A wa-badge slotted inside a wa-button becomes a corner
+        // overlay, not an inline label, so it sits beside the row
+        // button inside the same <li>, on the row's own line.
+        const badge = li.querySelector('.here');
+        if (item.id === highlight && !badge) {
+          li.append(make('wa-badge', { className: 'here', variant: 'neutral', appearance: 'filled-outlined' }, 'this family'));
+        } else if (item.id !== highlight && badge) badge.remove();
+        let note = li.querySelector('p');
+        if (item.died_out) {
+          const text = 'last was ' + item.last_name + ', day ' + item.last_day;
+          if (!note) { note = make('p', {}); note.setAttribute('data-for', String(item.id)); li.append(note); }
+          if (note.textContent !== text) note.textContent = text;
+        } else if (note) note.remove();
+      },
+    });
     if (highlight && !highlightScrolled) {
       highlightScrolled = true;
       const row = byId('family-row-' + highlight);
       if (row) row.scrollIntoView({ block: 'nearest' });
-    }
-    if (focusId) {
-      const row = byId(focusId);
-      if (row) row.focus({ preventScroll: true });
     }
   }
 
@@ -106,24 +160,27 @@
   }
 
   function openPage(id = 0) {
-    suspended = 0;
-    highlight = id || 0;
-    highlightScrolled = false;
-    open = true;
-    box.hidden = false;
-    btn.setAttribute('aria-expanded', 'true');
-    showList();
-    closeBtn.focus();
+    whenWa(() => {
+      suspended = 0;
+      highlight = id || 0;
+      highlightScrolled = false;
+      open = true;
+      box.classList.remove('tree');
+      btn.setAttribute('aria-expanded', 'true');
+      openDrawer();
+      showList();
+    });
   }
-  function closePage() {
+  function closePage(focusBtn = true) {
     suspended = 0;
     open = false;
     view = 'list';
     highlight = 0;
-    box.hidden = true;
     box.classList.remove('tree');
     btn.setAttribute('aria-expanded', 'false');
-    btn.focus();
+    focusBtnOnHide = focusBtn;
+    box.hidden = true; // at once, so the panel under it is usable while the drawer fades
+    closeDrawer(); // the focus return follows on wa-after-hide
   }
 
   // The tree: one fetch, drawn once until somebody goes back.
@@ -137,7 +194,6 @@
       if (!open || treeId !== id) return;
       treeVillage = data.village || '';
       view = 'tree';
-      box.hidden = false;
       box.classList.add('tree');
       list.hidden = true;
       treeBox.hidden = false;
@@ -160,8 +216,8 @@
     highlight = id || 0;
     highlightScrolled = false;
     open = true;
-    box.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
+    openDrawer();
     openTree(id);
   };
   function focusFamilyRow(id) {
@@ -169,7 +225,19 @@
     if (row) row.focus(); else closeBtn.focus();
   }
   btn.addEventListener('click', () => (open ? closePage : openPage)());
-  closeBtn.addEventListener('click', closePage);
+  closeBtn.addEventListener('click', () => closePage());
+  // The drawer's modal trap lets one Tab slip to the page body when
+  // leaving the last row, so keep Tab inside the panel ourselves:
+  // past the last focusable goes to the first, before the first
+  // goes to the last.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || !open) return;
+    const items = [...panel.querySelectorAll('#familiesClose, #familyTreeBack, #familiesList .family-row, #familyTreeInner .tree-node, #familyTreeScroll')]
+      .filter(el => !el.closest('[hidden]') && el.getClientRects().length);
+    if (!items.length) return;
+    if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items[items.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === items[items.length - 1]) { e.preventDefault(); items[0].focus(); }
+  });
   backBtn.addEventListener('click', () => { showList(); focusFamilyRow(treeId); });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
@@ -177,11 +245,17 @@
       if (view === 'tree') {
         // Leave the story, if one is open over the tree: a story
         // nobody cleared would sit in the panel, or come back with
-        // the next state poll, while the list is on screen.
+        // the next state poll, while the list is on screen. This
+        // step back is ours, so the drawer's own Escape handling
+        // must not also close the drawer.
+        e.preventDefault();
+        e.stopPropagation();
         window.leaveLife?.();
         showList();
         focusFamilyRow(treeId);
-      } else closePage();
+      }
+      // In the list the drawer itself handles Escape: it closes and
+      // returns focus to the button that opened it.
       return;
     }
     // A phone closed the box to show a tree person's story. Escape
@@ -190,14 +264,19 @@
     // still on screen, so a story closed by hand does not bring
     // the families back.
     if (suspended && document.querySelector('#treeBack, #life h3')) {
+      // Reopening here must not let this same Escape reach the
+      // drawer's own Escape handling, which would close the drawer
+      // it has just opened.
+      e.preventDefault();
+      e.stopPropagation();
       const id = suspended;
       suspended = 0;
       window.leaveLife?.();
       highlight = id;
       highlightScrolled = false;
       open = true;
-      box.hidden = false;
       btn.setAttribute('aria-expanded', 'true');
+      openDrawer();
       showList();
       focusFamilyRow(id);
     }
@@ -242,9 +321,9 @@
         const isPartner = unit && p.partners?.includes(unitLast);
         if (!isPartner) flush();
         if (!unit) unit = make('div', { className: 'couple' });
-        const b = make('button', { type: 'button', className: 'tree-node' + (p.alive ? '' : ' dead') + (p.forgotten ? ' forgotten' : ''),
+        const b = make('wa-button', { className: 'tree-node' + (p.alive ? '' : ' dead') + (p.forgotten ? ' forgotten' : ''),
           id: 'tree-' + p.id, 'aria-label': p.name + (p.alive ? ', alive' : ', died') + (p.forgotten ? ', forgotten by the book' : '') + ', generation ' + p.generation,
-          onclick: () => openLife(p) });
+          appearance: 'filled-outlined', variant: 'neutral', onclick: () => openLife(p) });
         b.append(make('span', { className: 'who' }, p.name));
         b.append(make('span', { className: 'when' }, p.alive ? 'alive' : (p.forgotten ? 'forgotten' : 'died')));
         const external = (p.parent_names || []).some((name, i) => !p.parents?.[i]);
@@ -396,15 +475,13 @@
 
   function openLife(p) {
     if (typeof window.openLife !== 'function') return;
-    // On a phone the Families box is viewport-anchored and would
-    // cover the inspector panel that the life story opens in, so
-    // let go of it first; the story's "Back to the family tree"
-    // button (familyTreeReturn) opens it again. On a desktop the
-    // panel sits beside the map, so the tree stays visible.
-    if (document.documentElement.clientWidth < 700) {
-      closePage();
-      suspended = treeId; // Escape goes back to the list from the story
-    }
+    // The drawer is modal: it would cover the inspector panel that
+    // the life story opens in, so let go of it first, on a phone
+    // and on a wide window alike. The story's "Back to the family
+    // tree" button (familyTreeReturn) opens it again, and Escape
+    // goes back to the list through `suspended`.
+    closePage(false); // no focus return: the story takes the focus
+    suspended = treeId;
     window.familyTreeReturn = { familyId: treeId, personId: p.id };
     window.openLife({ village: treeVillage, id: p.id, name: p.name });
   }

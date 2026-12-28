@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panels example — Web Awesome, one theme, one list helper</title>
+<link rel="stylesheet" href="/vendor/webawesome/styles/themes/default.css">
+<link rel="stylesheet" href="/wa-theme.css">
+<style>
+  /* The page's own colours, like index.html. The theme in
+     wa-theme.css maps them onto Web Awesome's variables. */
+  :root { --pine:#193336; --wood:#304e4c; --edge:#486662; --ink:#fcf2d5; --gold:#ffd278; --muted:#aec6bb; --header-h:56px; }
+  * { box-sizing:border-box }
+  [hidden] { display:none !important }
+  body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column; background:#10282b; color:var(--ink); font:14px/1.45 system-ui,sans-serif }
+  header { height:var(--header-h); flex:none; display:flex; align-items:center; gap:12px; padding:0 16px; background:var(--pine); box-shadow:0 2px #12282855 }
+  main { flex:1 1 auto; display:grid; place-items:center; padding:16px; text-align:center }
+  main p { max-width:52ch; color:var(--muted) }
+  wa-drawer#examplePanel { --size:min(440px, calc(100vw - 20px)); --spacing:0 }
+  wa-drawer#examplePanel::part(dialog) { top:var(--header-h); height:calc(100dvh - var(--header-h)); max-height:calc(100dvh - var(--header-h));
+    background:var(--pine); color:var(--ink); border:1px solid var(--gold); box-shadow:0 5px 16px #000a }
+  #examplePanelBody { display:flex; flex-direction:column; height:100%; min-height:0; overflow:auto; padding:14px 16px }
+  #examplePanelBody header { all:unset; display:flex; align-items:center; gap:10px }
+  #examplePanelBody h2 { margin:0; color:var(--gold); font-size:16px }
+  #exampleClose { margin-left:auto }
+  #exampleList { margin:8px 0 0; padding:0; list-style:none }
+  #exampleList li { padding:9px 0; border-top:1px solid var(--edge) }
+  #exampleList li:first-child { border-top:none }
+  #exampleList .row { display:block; width:100%; text-align:left }
+  #exampleList .row::part(button) { display:flex; justify-content:flex-start; height:auto; min-height:44px; padding:6px 10px;
+    background:transparent; border-color:transparent; box-shadow:none; text-align:left; white-space:normal }
+  #exampleList .count { margin-left:auto; color:var(--muted); font-size:12px; white-space:nowrap }
+  @media (max-width:699px) {
+    wa-drawer#examplePanel { --size:calc(100dvh - var(--header-h) - 8px) }
+    wa-drawer#examplePanel::part(dialog) { top:auto; height:calc(100dvh - var(--header-h) - 8px); max-height:calc(100dvh - var(--header-h) - 8px); left:8px; right:8px; width:auto }
+  }
+</style>
+</head>
+<body>
+<header>
+  <strong style="color:var(--gold)">Panels example</strong>
+  <wa-button id="exampleOpen" appearance="filled-outlined" variant="brand">Open the sheet</wa-button>
+</header>
+<main>
+  <p>One drawer, one list. The list refreshes every two seconds with new
+     numbers; the row you focus and the scroll position stay put, because
+     the list goes through <code>OEList.sync</code> in
+     <code>/list-helper.js</code>. Open the sheet, Tab to a row, scroll,
+     and watch. Press <code>Escape</code> to close it again.</p>
+</main>
+<wa-drawer id="examplePanel" label="Example families" without-header light-dismiss hidden>
+  <div id="examplePanelBody">
+    <header><h2>Families</h2><wa-button id="exampleClose" aria-label="Close example" appearance="filled-outlined" variant="neutral"><wa-icon name="xmark" aria-hidden="true"></wa-icon></wa-button></header>
+    <ol id="exampleList"></ol>
+  </div>
+</wa-drawer>
+<script type="module" src="/wa.js"></script>
+<script src="/list-helper.js"></script>
+<script>
+  // The same shape as web/families.js, with sample data instead of
+  // /api/families. A drawer is opened by setting its `open` property,
+  // never by calling show() (see web/wa.js). `hidden` is kept in step
+  // so the page can tell open from closed, and is only set again once
+  // the drawer has finished closing.
+  const drawer = document.getElementById('examplePanel');
+  const list = document.getElementById('exampleList');
+  const open = () => {
+    drawer.placement = document.documentElement.clientWidth < 700 ? 'bottom' : 'end';
+    drawer.hidden = false;
+    drawer.open = true;
+  };
+  const close = () => { drawer.open = false; };
+  drawer.addEventListener('wa-after-hide', () => { drawer.hidden = true; document.getElementById('exampleOpen').focus(); });
+  drawer.addEventListener('wa-after-show', () => document.getElementById('exampleClose').focus());
+  document.getElementById('exampleOpen').addEventListener('click', open);
+  document.getElementById('exampleClose').addEventListener('click', close);
+  // The drawer's modal trap lets one Tab slip to the page body when
+  // leaving the last row, so keep Tab inside the sheet ourselves.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || !drawer.open) return;
+    const items = [...drawer.querySelectorAll('#exampleClose, #exampleList .row')].filter(el => el.getClientRects().length);
+    if (!items.length) return;
+    if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items[items.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === items[items.length - 1]) { e.preventDefault(); items[0].focus(); }
+  });
+
+  // Sample families; the counts change on every refresh, as the
+  // village's numbers do.
+  let tick = 0;
+  const families = [
+    { id: 1, name: 'Neryn', alive: 13, ever: 43 },
+    { id: 2, name: 'Cadel', alive: 9, ever: 21 },
+    { id: 3, name: 'Fennel', alive: 7, ever: 12 },
+    { id: 4, name: 'Ashlin', alive: 5, ever: 9 },
+    { id: 5, name: 'Briony', alive: 4, ever: 8 },
+    { id: 6, name: 'Dunstan', alive: 3, ever: 6 },
+    { id: 7, name: 'Elowen', alive: 2, ever: 5 },
+    { id: 8, name: 'Fenwick', alive: 2, ever: 4 },
+  ];
+  function refresh() {
+    tick++;
+    for (const f of families) f.alive = Math.max(1, f.alive + ((tick + f.id) % 3 === 0 ? 1 : 0) - ((tick + f.id) % 5 === 0 ? 1 : 0));
+    window.OEList.sync(list, families, {
+      key: f => 'family:' + f.id,
+      scrollEl: drawer.querySelector('#examplePanelBody'),
+      build(f) {
+        const row = document.createElement('wa-button');
+        row.className = 'row'; row.id = 'example-row-' + f.id;
+        row.setAttribute('appearance', 'filled-outlined'); row.setAttribute('variant', 'neutral');
+        const li = document.createElement('li');
+        li.append(row);
+        return li;
+      },
+      update(li, f) {
+        const row = li.firstElementChild;
+        row.setAttribute('aria-label', f.name + ', ' + f.alive + ' alive, ' + f.ever + ' ever');
+        let name = row.querySelector('strong');
+        if (!name) { name = document.createElement('strong'); row.prepend(name); }
+        if (name.textContent !== f.name) name.textContent = f.name;
+        let count = row.querySelector('.count');
+        if (!count) { count = document.createElement('span'); count.className = 'count'; row.append(count); }
+        const text = f.alive + ' alive · ' + f.ever + ' ever';
+        if (count.textContent !== text) count.textContent = text;
+      },
+    });
+  }
+  refresh();
+  setInterval(refresh, 2000);
+</script>
+</body>
+</html>

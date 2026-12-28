@@ -104,7 +104,13 @@ counts, so a finger can hit one on a small map); the selected panel shows the
 same **what comes first** line and the villager list its short form (yardstick
 `checks/G6M2.sh`: "the phone layout shows the same focus line and short");
 tapping empty ground clears the selection. The map is drawn with PixiJS
-(`web/vendor/pixi.min.js`, MIT).
+(`web/vendor/pixi.min.js`, MIT). The Families panel is built from Web
+Awesome 3.16.0 (MIT, `@awesome.me/webawesome`) — only the parts it
+uses, vendored under `web/vendor/webawesome/` with the licence and a
+copy script (`tools/copy-webawesome.mjs`), served by the program
+itself; one theme for the whole page (`web/wa-theme.css`) and one way
+to refresh a list (`web/list-helper.js`). `web/PANELS.md` is the page
+for whoever builds the next panel, with a runnable example beside it.
 
 ### Layout check
 
@@ -699,6 +705,14 @@ on there, everybody gets stats at once and starts to learn from then on.
 Everybody has a family name, and it is part of the book of lives, like a
 life story: it changes nothing in what villagers do, and it does not
 enter the state hash, so a village goes exactly as before.
+
+The Families panel itself is a Web Awesome drawer: a sheet that comes
+up from below on a phone and stands at the side below the header on a
+wide window, closing with its button, with Escape, or by pressing
+beside it. The list and the tree keep their own scrolling, and while
+the list refreshes every second the row you are on and the place you
+have scrolled to stay put. `checks/wa-families.sh` holds those
+behaviours to outcomes 3, 4 and 5 of the panels goal.
 
 - **A name for everybody**: each of the first villagers, and each one
   added later in the admin panel, begins a family of their own, with a

@@ -1,15 +1,13 @@
-# Try it: the layout check, part 1
+# Try it: Families on Web Awesome parts, part 2
 
-This is the guide to check part 1 of the panels goal yourself: the
-layout check that measures every panel of today's page. It needs Go
-1.22 or newer and a browser; nothing else is downloaded. The page
-and the game are unchanged by this part — Families and the
-villager's panel move to new parts in parts 2 and 3, and their
-faults are on the baseline list for now. What this part proves is
-outcomes 6 and 7 of the goal, and the rule of outcome 2 that a new
-fault — and a baseline line that is no longer true — fails.
+This is the guide to check part 2 of the panels goal yourself: the
+Families panel rebuilt from Web Awesome 3.16.0 parts, with one theme
+for the whole page and one way to refresh a list. It needs Go 1.22 or
+newer and a browser; nothing is downloaded and nothing is fetched from
+another site. The game itself is unchanged — the same village, the
+same families, the same names and texts, in the same order.
 
-## Build
+## Build and play a village
 
 1. Build the binary:
 
@@ -20,123 +18,92 @@ fault — and a baseline line that is no longer true — fails.
 
         0.14.0
 
-## Run the layout check
+2. Play seed 1 for 400 days with the stub brain, then serve it:
 
-2. Run the check:
+        ./openemergence run --seed 1 --ticks 57600 --llm stub --save day400.json
+        ./openemergence serve --load day400.json --port 8080 --llm stub
+
+    Open `http://localhost:8080/` in a browser. The Families button is
+    in the header, next to Discoveries.
+
+## The panel, wide and narrow
+
+3. Press **Families**. On a wide window the panel stands at the side,
+   starting below the header — no header button goes under it. It
+   shows `9 alive · 11 died out`, the biggest family first, then a
+   `Died out` line and the families that are gone, naming who was
+   last. Pressing a family opens its tree: generations from its first
+   people down, couples beside each other, children under their
+   parents. Pressing a person opens their life story, with
+   `← Back to the family tree` at the top.
+
+4. Make the window narrow (or open the page on a phone, 390x844).
+   The same panel now comes up as a sheet from below, as tall as the
+   window allows, scrolling by itself. It closes with its `×` button,
+   with **Escape**, or by pressing beside it.
+
+## Keyboard
+
+5. With the list open, press **Tab** again and again: the close
+   button, then every family row in order, then back to the close
+   button — never falling back to the page behind it. Open a tree
+   and press **Escape**: you go back to the list, with focus on that
+   family's row. Press **Escape** again: the panel closes and focus
+   returns to the Families button in the header.
+
+## While the village runs
+
+6. Open the list, Tab to a row in the middle, and scroll the list
+   halfway down. Leave the page alone for half a minute: the numbers
+   change, rows appear and move, and the row you are on and the place
+   you have scrolled to stay put. That is the list helper
+   (`web/list-helper.js`) keeping the row of the same family and
+   changing only what differs.
+
+## The example
+
+7. Open `http://localhost:8080/PANELS-example.html` — one drawer and
+   one list, with the same shape as the real panel and sample data.
+   The list refreshes every two seconds; try the same Tab, scroll and
+   Escape steps there. `web/PANELS.md` says which part to use for
+   what, how the theme and the helper work, and how to add a new
+   panel to the layout check.
+
+## Check it yourself
+
+8. The outcomes 3, 4 and 5 script for Families (focus and scroll
+   through 30 refreshes with the numbers changing, 60 Tabs, Escape
+   steps, no request to another site, usable within a second, the
+   sheet and the side panel):
+
+        sh checks/wa-families.sh
+
+    It takes about 90 seconds and ends:
+
+        vendor: 495840 bytes (at most 600 KB), LICENSE present
+          numbers changed during the 30 refreshes (a new family appeared)
+        PASS desktop: 30 refreshes held focus/scroll (30 syncs), 60 Tabs held, Escape steps and focus return, 335 requests all to this server, usable in 365ms at 1280x800
+          numbers changed during the 30 refreshes (a new family appeared)
+        PASS phone: 30 refreshes held focus/scroll (30 syncs), 60 Tabs held, Escape steps and focus return, 334 requests all to this server, usable in 231ms at 390x844
+        PASS: wa-families (outcomes 3, 4 and 5 for Families at 1280x800 and 390x844)
+
+9. The layout check still opens every panel at both sizes — and the
+   four Families faults that used to be on its baseline list (the
+   panel covering header buttons) are gone:
 
         sh checks/layout-check.sh
 
-    It plays seed 1 for 400 days with the stub brain, serves the
-    village keeping running, and opens every panel — closed,
-    Families, the family tree, Discoveries, Villagers, Villager and
-    Admin — at 1280x800 and 390x844. It takes about 35 seconds and
-    ends:
-
-        PASS: layout check at 1280x800 and 390x844 — 61 known faults, all on the baseline list, self-test named every injected fault; report in /home/openloop/openloop-projects/openemergence/.git/openloop-evidence/layout-check.txt
-        layout-check.sh: 35s
+        PASS: layout check at 1280x800 and 390x844 — 57 known faults, all on the baseline list, self-test named every injected fault; report in /home/openloop/openloop-projects/openemergence/.git/openloop-evidence/layout-check.txt
         PASS: layout-check.sh
 
-    (The seconds may differ by a few; the check itself fails if it
-    takes over a minute.)
-
-3. Look at what it measured:
-
-        head -13 .git/openloop-evidence/layout-check.txt
-
-    The first twelve lines are the check testing itself — one fault
-    of each kind put into the open page on purpose, named at both
-    sizes:
-
-        self-test 1280x800: injected cutoff named (clipped-text)
-        self-test 1280x800: injected broken named (broken-word)
-        self-test 1280x800: injected small named (small-pressable)
-        self-test 1280x800: injected covered named (covered-pressable)
-        self-test 1280x800: injected wide named (horizontal-scroll)
-        self-test 1280x800: injected page-error named
-        self-test 390x844: injected cutoff named (clipped-text)
-        self-test 390x844: injected broken named (broken-word)
-        self-test 390x844: injected small named (small-pressable)
-        self-test 390x844: injected covered named (covered-pressable)
-        self-test 390x844: injected wide named (horizontal-scroll)
-        self-test 390x844: injected page-error named
-
-    Then `faults found (61):` and one line per fault — size, panel,
-    element, what is wrong and the text or pixels, for example:
-
-        1280x800 | villagers | clipped-text | #vrow-# strong | scrollWidth 67px x scrollHeight 19px > client 41x19px, text "Brionu"
-        390x844 | admin | small-pressable | #admin-login-password | 179x21px < 44x44px on the phone, text "Admin password"
-
-    Every one of those 61 is on `checks/layout-baseline.txt`, the
-    list of faults present before this goal. The check compares by
-    size, panel, kind and element only, so the sample text of a
-    running village does not make it flaky.
-
-## The baseline list can fail both ways
-
-4. Put a line on the list that is not true, and run it again:
-
-        printf '390x844 | closed | small-pressable | #pause | 1x1px fake\n' >> checks/layout-baseline.txt
-        sh checks/layout-check.sh
-
-    It fails:
-
-        FAIL: layout check: 0 new fault(s), 1 stale baseline line(s) — see /home/openloop/openloop-projects/openemergence/.git/openloop-evidence/layout-check.txt
-        FAIL: the layout check failed
-
-    Take the line back off:
-
-        sed -i '$d' checks/layout-baseline.txt
-
-5. Take a true line off the list, and run it again:
-
-        grep -v '^390x844 | closed | small-pressable | #fit' checks/layout-baseline.txt > /tmp/baseline.txt
-        cp /tmp/baseline.txt checks/layout-baseline.txt
-        sh checks/layout-check.sh
-
-    The `#fit` button is 42 pixels wide on a phone, so the fault is
-    now new and it fails:
-
-        FAIL: layout check: 1 new fault(s), 0 stale baseline line(s) — see /home/openloop/openloop-projects/openemergence/.git/openloop-evidence/layout-check.txt
-        FAIL: the layout check failed
-
-    Put the list back as it was, and run the check once more — it
-    passes as in step 2. (If you lose track, `git checkout
-    checks/layout-baseline.txt` restores the committed list.)
-
-## The game is untouched
-
-6. Part 1 changed no Go code, so the state hashes after 14400
-   ticks are the ones from before the goal:
-
-        for s in 1 2 3; do ./openemergence run --seed $s --ticks 14400 --llm stub | grep '^state:'; done
-
-    You should see:
-
-        state: 710478563e860294
-        state: d5a5762ad30f4969
-        state: 011622a157fd6b0b
-
-7. The ordinary gate still passes:
-
-        ./verify.sh
-
-    It ends:
-
-        verify: OK
+    The other Families checks — `families-page.sh`,
+    `families-keyboard.sh`, `families-tree.sh`,
+    `families-tree-escape-phone.sh` — still pass with the new parts;
+    they only find their elements a different way now.
 
 ## Quit
 
-8. There is nothing to quit: the layout check kills the server it
-   started, by the process id it recorded, and removes its
-   temporary directory when it finishes — you can see the port is
-   free with:
-
-        curl -sf --max-time 2 http://localhost:8963/api/state; echo $?
-
-    which prints `7` (connection refused). If you started a serve
-    yourself in step 1's spirit, stop it by its job or its process
-    id, never by name:
-
-        kill %1
-
-    (or `kill <pid>` for the pid the shell printed when it started).
+10. Press **Ctrl-C** in the window running `serve`. (If you started it
+    in the background, stop it by its PID: `kill %1` or
+    `kill $(cat serve.pid)` if you wrote one down.) Remove the save
+    with `rm day400.json` if you do not want to keep the village.

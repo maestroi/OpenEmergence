@@ -46,16 +46,20 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   const until = async (code, what) => { for (let t = 0; t < 100; t++) { if (await run(code).catch(() => false)) return; await sleep(150); } throw new Error('never: ' + what); };
   const click = async (find, what) => {
     const at = await run(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({block:'nearest'}); const r = e.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2;
-      return e.contains(document.elementFromPoint(x, y)) ? [x, y, r.height] : null })()`);
+      const hit = document.elementFromPoint(x, y); let root = hit; while (root && root.getRootNode && root.getRootNode() !== root && root.getRootNode().host) root = root.getRootNode().host;
+      return (e.contains(hit) || e === hit || e === root || (e.shadowRoot && e.shadowRoot.contains(hit))) ? [x, y, r.height] : null })()`);
     need(at, what + ' cannot be clicked');
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
     await sleep(300);
     return at[2];
   };
+  // The Families panel is a <wa-drawer> now: its host rect is not the
+  // panel, so measure the dialog and scroll the panel inside it.
   const heights = () => run(`(() => {
     const fam = document.getElementById('families');
+    const panel = document.getElementById('familiesPanel');
     const sc = document.getElementById('familyTreeScroll');
-    return { famH: fam.getBoundingClientRect().height, famClient: fam.clientHeight,
+    return { famH: fam.shadowRoot.querySelector('dialog').getBoundingClientRect().height, famClient: panel.clientHeight,
       treeH: !document.getElementById('familyTree').hidden ? sc.getBoundingClientRect().height : 0,
       treeClient: !document.getElementById('familyTree').hidden ? sc.clientHeight : 0 };
   })()`);
@@ -89,16 +93,18 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     `the Families section is ${fromPanel.famH}px high from the panel but ${fromHeader.famH}px from the header at ${width}x${height}`);
   // Scrolling the list to the bottom must stay there through a poll.
   const scroll = await run(`(() => {
-    const f = document.getElementById('families');
+    const f = document.getElementById('familiesPanel');
     f.scrollTop = f.scrollHeight;
     return f.scrollTop;
   })()`);
   await sleep(1500);
   const stayed = await run(`(() => {
-    const f = document.getElementById('families');
+    const f = document.getElementById('familiesPanel');
     const last = [...document.querySelectorAll('#familiesList li')].pop().getBoundingClientRect();
     const fr = f.getBoundingClientRect();
     return { top: f.scrollTop, max: f.scrollHeight - f.clientHeight, lastTop: last.top, lastBottom: last.bottom, famTop: fr.top, famBottom: fr.bottom };
+    // fr is the panel inside the drawer; the drawer dialog is the
+    // visible box, but the panel fills it, so the same bounds hold.
   })()`);
   console.log('panel scroll: set ' + scroll + ' -> ' + JSON.stringify(stayed));
   need(stayed.top >= stayed.max - 2, `scrolling the Families list to the bottom snapped back to ${stayed.top} (max ${stayed.max})`);
