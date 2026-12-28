@@ -16,7 +16,7 @@ browser check `checks/archive-page.sh` uses.
 
    You should see:
 
-       0.12.0
+       0.13.0
 
 ## Watch writing happen
 
