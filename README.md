@@ -686,10 +686,12 @@ enter the state hash, so a village goes exactly as before.
 
 - **A name for everybody**: each of the first villagers, and each one
   added later in the admin panel, begins a family of their own, with a
-  name no other family of the village has or had. The names come from a
-  list in the program and from the village's seed, so the same village
-  always has the same names. On day 0 there are twenty families, one
-  person each.
+  name no other family of the village has or had — at once, even while
+  the village is paused. The names come from a list in the program and
+  from the village's seed, so the same village always has the same
+  names. On day 0 there are twenty families, one person each.
+  `checks/families-admin-add.sh` tries an admin-added villager on a
+  paused village.
 - **Couples**: two who become a couple are one family from then on.
   They both take the name that fewer living people have; when that is
   equal, the name of the older of the two. Their earlier children keep
@@ -768,12 +770,20 @@ on a villager's family-name button surviving a refresh.
 "My family" button opens a chooser of every family in the village.
 Choosing one remembers it in this browser only, across reloads; its
 people get a gold ring on the map, and a chip over the map shows its
-name and opens its tree. After a while away the card that tells what
-happened to "My person" shares its six lines with the family's news
-— births, couples, deaths — and when the family dies out the card
-says so, names the last one and the day, and offers the tree as the
-story that is left of it. `GET /api/family-news?family=ID&since=TICK`
-is the news itself; it is watching only, like the list and the tree.
+name and opens its tree. The row of buttons at the top of the
+villager's panel keeps each label whole inside its button — Follow,
+"☆ My person" and "☆ My family" — wrapping whole buttons to a
+second line on a narrow panel instead. After a while away the card
+that tells what happened to "My person" shares its six lines with
+the family's news — births, couples, deaths — the died-out heading
+counting toward the six and each event told once, and when the
+family dies out the card says so, names the last one and the day,
+and offers the tree as the story that is left of it.
+`GET /api/family-news?family=ID&since=TICK` is the news itself; it
+is watching only, like the list and the tree. `checks/my-family-away-died-out.sh`
+tries a died-out family seen at tick 23000, `checks/my-family-away-duplicate.sh`
+tries the same event told by both news sources, and
+`checks/families-panel-row.sh` tries the panel row at both sizes.
 
 **A name of your own**: in the admin panel's Families section,
 choose a family and type a name. The name is 2 to 20 letters,

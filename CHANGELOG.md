@@ -64,14 +64,25 @@ are that version's section below (the release workflow extracts it verbatim).
   across reloads, rings its people in gold on the map, and shares
   the away card's six lines with "My person" news; when the family
   dies out the card says so, names the last one, and offers its
-  tree. In the admin panel a family can be given a name of its own
+  tree. The card counts its died-out heading toward the six lines
+  and says each event once, even when both news sources tell of
+  it, and the villager panel's row of Follow / "My person" /
+  "My family" buttons keeps every label whole inside its button.
+  In the admin panel a family can be given a name of its own
   — 2 to 20 letters, accents allowed, a space, hyphen or
   apostrophe only between letters, duplicates refused with a
   reason on the page, behind the admin login — and the new name is
   everywhere at once: panel, list, tree and new feed lines, for
   living and dead alike and for children born later. Renames ride
-  the save, a load and a replay. `checks/my-family.sh` and
-  `checks/family-rename.sh` try both in a real browser.
+  the save, a load and a replay. A villager added in the admin
+  panel begins a family of their own at once, paused village
+  included. `checks/my-family.sh` and
+  `checks/family-rename.sh` try both in a real browser, with
+  `checks/my-family-away-died-out.sh`,
+  `checks/my-family-away-duplicate.sh`,
+  `checks/families-admin-add.sh` and
+  `checks/families-panel-row.sh` for the card, the add and the
+  panel row.
 - **Writing and the archive**: after a workshop stands, the first loss
   of a job or of the well brings the idea of writing things down. The
   village builds an archive (20 wood, 6 stone, 30 work, 2×2), fills it

@@ -146,10 +146,14 @@ their checks.
 
 ## The checks
 
-10. Run the two checks for this part:
+10. Run the checks for this part:
 
         sh checks/my-family.sh
         sh checks/family-rename.sh
+        sh checks/my-family-away-died-out.sh
+        sh checks/my-family-away-duplicate.sh
+        sh checks/families-admin-add.sh
+        sh checks/families-panel-row.sh
 
     They print, when they pass:
 
