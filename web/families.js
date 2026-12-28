@@ -127,6 +127,10 @@
   }
   window.openFamilies = openPage; // the villager panel's family button
   window.showFamilyTree = id => { // the life story's way back
+    // Let go of the story first: on a desktop the tree stays beside
+    // the panel, so a story nobody cleared would sit there over the
+    // tree the person came back to.
+    window.leaveLife?.();
     highlight = id || 0;
     highlightScrolled = false;
     open = true;
@@ -148,9 +152,31 @@
     for (const row of data.generations) for (const p of row) inTree.add(p.id);
     const nodes = [];
     const place = new Map(); // person id -> the button, for the links
+    // Every parent set whose lines cross a generation needs its own
+    // horizontal lane in the gaps above and below that generation's
+    // heading (drawLinks), so widen those gaps to fit the lanes —
+    // the gaps in families.css only fit one.
+    const genIndex = new Map();
+    data.generations.forEach((row, gi) => row.forEach(p => genIndex.set(p.id, gi)));
+    const crossing = data.generations.map(() => new Set()); // generation -> parent-set keys crossing it
+    data.generations.forEach(row => row.forEach(p => {
+      const key = [...(p.parents || [])].sort((a, b) => a - b).join('+');
+      if (!key) return;
+      for (const pid of p.parents || []) {
+        const pg = genIndex.get(pid), cg = genIndex.get(p.id);
+        if (pg === undefined || cg === undefined || cg <= pg) continue;
+        for (let g = pg + 1; g <= cg; g++) crossing[g].add(key);
+      }
+    }));
+    const gapFor = n => n > 1 ? (n + 1) * 6 + 'px' : null;
     data.generations.forEach((row, gi) => {
       const gen = make('div', { className: 'gen' });
-      gen.append(make('p', { className: 'gen-label' }, 'Generation ' + ((row[0]?.generation ?? gi) + 1)));
+      const above = gi + 1 < data.generations.length ? gapFor(crossing[gi + 1].size) : null;
+      if (above) gen.style.marginBottom = above;
+      const label = make('p', { className: 'gen-label' }, 'Generation ' + ((row[0]?.generation ?? gi) + 1));
+      const below = gapFor(crossing[gi].size);
+      if (below) label.style.marginBottom = below;
+      gen.append(label);
       const genRow = make('div', { className: 'gen-row' });
       let unit = null, unitLast = -1;
       const flush = () => {
@@ -194,6 +220,12 @@
   // text, and into a gap between person boxes when it must cross
   // a row on the way to a child further down. Every segment then
   // stays in open space, clear of headings and of person boxes.
+  // The horizontal runs take a lane of their own for each parent
+  // set crossing that generation: two couples' lines at one height
+  // would merge into a single line, and a child would look like
+  // either couple's. Parents of one child share a lane — that is
+  // the couple's own line, and drawTree widened the gaps to fit
+  // the lanes of every generation.
   function drawLinks(data, place) {
     if (!treeInner.isConnected) return;
     const base = treeInner.getBoundingClientRect();
@@ -234,7 +266,20 @@
       if (!candidates.length) return x;
       return candidates.reduce((best, c) => Math.abs(c - x) < Math.abs(best - x) ? c : best);
     };
-    const path = (a, b) => {
+    // One lane per parent set crossing each generation, in the
+    // order the sets first appear; both parents of a child and all
+    // of a couple's children share the couple's lane.
+    const lanes = data.generations.map(() => new Map());
+    data.generations.forEach(row => row.forEach(p => {
+      const key = [...(p.parents || [])].sort((a, b) => a - b).join('+');
+      if (!key) return;
+      for (const pid of p.parents || []) {
+        const pg = genIndex.get(pid), cg = genIndex.get(p.id);
+        if (pg === undefined || cg === undefined || cg <= pg) continue;
+        for (let g = pg + 1; g <= cg; g++) if (!lanes[g].has(key)) lanes[g].set(key, lanes[g].size);
+      }
+    }));
+    const path = (a, b, key) => {
       const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       const pg = genIndex.get(a.id), cg = genIndex.get(b.id);
       const pts = [[a.x, a.bottom]];
@@ -249,15 +294,16 @@
         push(a.x, mid); push(b.x, mid); push(b.x, b.top);
       } else {
         for (let g = pg + 1; g <= cg; g++) {
+          const lane = lanes[g].get(key) ?? 0;
           if (g > pg + 1) {
             // Crossing the row above: move, in the gap below its
             // heading, into a gap between its person boxes.
             push(gapX(gens[g - 1].nodes, curX), curY);
           }
-          push(curX, gens[g].label.top - 6); // the gap above the heading
+          push(curX, gens[g].label.top - (6 + lane * 6)); // the gap above the heading
           if (curX >= gens[g].label.left - 4 && curX <= gens[g].label.right + 4)
             push(gens[g].label.right + 8, curY); // to the side of the heading
-          push(curX, gens[g].label.bottom + 6); // the gap below the heading
+          push(curX, gens[g].label.bottom + (6 + lane * 6)); // the gap below the heading
           if (g === cg) { push(b.x, curY); push(b.x, b.top); }
         }
       }
@@ -269,9 +315,10 @@
         const child = place.get(p.id);
         if (!child) continue;
         const c = { ...center(child), id: p.id };
+        const key = [...(p.parents || [])].sort((a, b) => a - b).join('+');
         for (const pid of p.parents || []) {
           const parent = place.get(pid);
-          if (parent) path({ ...center(parent), id: pid }, c);
+          if (parent) path({ ...center(parent), id: pid }, c, key);
         }
         for (const pid of p.partners || []) {
           const partner = place.get(pid);

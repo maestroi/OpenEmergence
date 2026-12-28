@@ -63,9 +63,20 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   // no stale Back button, the tree shown, and focus in the tree.
   await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 43`, 'the tree after going back');
   await sleep(1200);
-  need(await run(`document.getElementById('person').hidden`), 'going back left the life-story panel open');
+  need(await run(`document.getElementById('panel').hidden`), 'going back left the life-story panel open');
   need(await run(`!document.querySelector('#life h3') && !document.getElementById('treeBack')`), 'going back left the life story on screen');
   need(await run(`document.activeElement.id === 'familyTreeBack'`), 'focus did not move into the tree: ' + await run(`document.activeElement.id || document.activeElement.className`));
+  // Same way back from a living person, whose story opens through
+  // the villager panel instead of the dead-person story.
+  const living = await run(`document.querySelector('#familyTreeInner .tree-node:not(.dead)')?.querySelector('.who').textContent`);
+  need(living, 'the Neryn tree has no living person');
+  await click(`document.querySelector('#familyTreeInner .tree-node:not(.dead)')`, living + ' in the tree');
+  await until(`!!document.getElementById('treeBack')`, living + "'s life story");
+  await click(`document.getElementById('treeBack')`, 'back to the family tree again');
+  await sleep(1200);
+  need(await run(`document.getElementById('panel').hidden`), 'going back from a living person left the panel open');
+  need(await run(`!document.querySelector('#life h3') && !document.getElementById('treeBack')`), 'going back from a living person left the life story on screen');
+  need(await run(`document.activeElement.id === 'familyTreeBack'`), 'focus did not move into the tree again: ' + await run(`document.activeElement.id || document.activeElement.className`));
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
   console.log('PASS ' + name + ': Back from Dina\'s story returns to the Neryn tree at ' + width + 'x' + height);
   ch.kill();

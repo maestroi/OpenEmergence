@@ -78,6 +78,12 @@
 
   // open shows a person: on the map when they, or their grave, are there, else the story.
   window.openLife = who => open(who); // families.js: a tree node
+  // Leave a story for the family tree: drop the selection and
+  // `past` and clear the box, or the next state poll would fetch
+  // the story again and put it back. The panel closes too — the
+  // tree, not the story, is what the person came back to.
+  // (families.js: the "Back" button)
+  window.leaveLife = () => { select(null); past = null; clear(); inspector(false); };
   function open(who) {
     life({ person: who.id }).then(s => {
       if (!same(s, who)) return; // the village changed a moment ago; the next look tells
