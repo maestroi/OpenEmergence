@@ -4,7 +4,7 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## Unreleased
+## 0.15.0
 
 - **Longer lives** (new rule `care`, on in a new world): people live for
   about 320 days instead of 120 and are children for 80 instead of 12.
