@@ -13,7 +13,8 @@ are that version's section below (the release workflow extracts it verbatim).
   good soil within reach and joins them into one farmland instead of
   spreading them, and it keeps other buildings off good soil when it can.
   It no longer opens a site across a river that is near in a straight
-  line and far on foot: such a site stayed open for good. A world saved
+  line and far on foot: such a site stayed open for good. Nothing is built
+  on a farm's field any more; only the first field was safe before. A world saved
   before the rule goes on without it; the ground comes with a new world.
 - The dead stay dead in the book of lives: somebody whose place went to
   a newborn on the night a relative died got one more line in their

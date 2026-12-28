@@ -86,6 +86,23 @@ func TestLandFarmsJoin(t *testing.T) {
 	}
 }
 
+// Nothing is built on the field of a farm; before, only the field from the first
+// day was safe, and farms lost squares to houses and to each other.
+func TestLandKeepsFields(t *testing.T) {
+	w := NewWorld(1)
+	w.village.Wood = 100
+	x, y := w.firstBuildTile("farm_plot")
+	w.buildings = append(w.buildings, Building{Kind: "farm_plot", X: x, Y: y, Done: true})
+	w.addPlotTiles(len(w.buildings) - 1)
+	for _, f := range w.field[16:] {
+		for _, kind := range []string{"house", "farm_plot"} {
+			if w.clearFootprint(kind, f.X, f.Y) {
+				t.Errorf("a %s may stand on the field at %d,%d", kind, f.X, f.Y)
+			}
+		}
+	}
+}
+
 // Nothing is built across a river with the bridge far away: seed 58 kept such a
 // store open for good, 12 squares from the last one and 90 steps on foot.
 func TestLandNotAcrossTheRiver(t *testing.T) {

@@ -396,7 +396,7 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 				return false
 			}
 			if dx >= 0 && dx < fw && dy >= 0 && dy < fh {
-				if w.isField(i) {
+				if w.isField(i) || w.landOn() && w.plotFieldAt(tx, ty) { // isField knows only the field of the first day
 					return false
 				}
 			}
