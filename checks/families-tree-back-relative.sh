@@ -4,7 +4,8 @@
 # Dina in the tree, then following her partner Kaya in the Family
 # list must keep the "← Back to the family tree" button (on a phone
 # the Families box also stays reachable from it), and pressing it
-# must return to the tree. Seen to fail before the fix: the Back
+# must return to the tree; the same from a living person followed
+# to a living relative. Seen to fail before the fix: the Back
 # button was there for Dina herself and disappeared for Kaya.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -69,6 +70,20 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   need(await run(`document.getElementById('panel').hidden`), 'going back from Kaya left the life-story panel open');
   need(await run(`!document.querySelector('#life h3') && !document.getElementById('treeBack')`), 'going back from Kaya left the life story on screen');
   need(await run(`document.activeElement.id === 'familyTreeBack'`), 'focus did not move into the tree: ' + await run(`document.activeElement.id || document.activeElement.className`));
+  // Same way back from a living person followed to a living
+  // relative: Sake from the tree, then her first living relative
+  // in the Family list, whose story opens through the villager
+  // panel instead of the dead-person story.
+  await click(`document.getElementById('tree-153')`, 'Sake in the tree');
+  await until(`!!document.getElementById('treeBack')`, "Sake's life story");
+  await until(`[...document.querySelectorAll('#life .kin button')].some(e => !e.textContent.includes(', died'))`, 'a living relative in the Family list');
+  const relative = await run(`[...document.querySelectorAll('#life .kin button')].find(e => !e.textContent.includes(', died')).textContent.trim().split(' ')[0]`);
+  await click(`[...document.querySelectorAll('#life .kin button')].find(e => !e.textContent.includes(', died'))`, 'a living relative in the Family list');
+  await until(`!!document.getElementById('treeBack')`, relative + "'s life story keeps the way back to the tree");
+  await click(`document.getElementById('treeBack')`, 'back to the family tree from ' + relative);
+  await sleep(1200);
+  need(await run(`!document.querySelector('#life h3') && !document.getElementById('treeBack')`), 'going back from ' + relative + ' left the life story on screen');
+  need(await run(`document.activeElement.id === 'familyTreeBack'`), 'focus did not move into the tree again: ' + await run(`document.activeElement.id || document.activeElement.className`));
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
   console.log('PASS ' + name + ': Back stays after following Dina to Kaya, at ' + width + 'x' + height);
   ch.kill();

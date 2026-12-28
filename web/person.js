@@ -46,6 +46,10 @@
 
   let shown = null;    // the story in the panel
   let past = null;     // {village, id, name} of the dead person whose story is open
+  // The family tree this story chain started in, if any: following a
+  // relative from the Family list keeps it, so the way back stays
+  // with their story too, not only with the first person's.
+  let treeFamily = null, lastOpenVillager = null, fromFamilyList = false;
   let asked = '', askedAt = 0, asks = 0, drawn = '';
   let lastTick = 0, checkedAt = 0, away = true; // away: somebody has just come (back)
   let myState = null;  // the last answer about my person
@@ -83,18 +87,23 @@
   // the story again and put it back. The panel closes too — the
   // tree, not the story, is what the person came back to.
   // (families.js: the "Back" button)
-  window.leaveLife = () => { select(null); past = null; clear(); inspector(false); };
+  window.leaveLife = () => { treeFamily = null; lastOpenVillager = null; window.familyTreeReturn = null; select(null); past = null; clear(); inspector(false); };
   function open(who) {
+    if (window.familyTreeReturn) { treeFamily = window.familyTreeReturn.familyId; window.familyTreeReturn = null; }
+    else if (!fromFamilyList) treeFamily = null; // a fresh look, not a relative from a tree story
+    fromFamilyList = false;
     life({ person: who.id }).then(s => {
       if (!same(s, who)) return; // the village changed a moment ago; the next look tells
       const at = s.person?.villager;
       if (at != null && state?.villagers.some(v => v.id === at && v.name === s.person.name)) {
         document.body.classList.remove('admin-open');
+        lastOpenVillager = at; // select() below re-reads the story through lifePanel
         select(at);
         if (s.person.alive) follow(true);
         return;
       }
       document.body.classList.remove('admin-open');
+      lastOpenVillager = null;
       select(null);
       past = who;
       show(s);
@@ -119,7 +128,7 @@
     const living = s.family.filter(k => k.alive), dead = s.family.filter(k => !k.alive);
     const out = [];
     const buttons = list => make('div', { className: 'kin' }, ...list.map(k => {
-      const b = button(k.name + ' ', () => open({ village: s.village, id: k.id, name: k.name }));
+      const b = button(k.name + ' ', () => { fromFamilyList = true; open({ village: s.village, id: k.id, name: k.name }); });
       b.append(make('small', {}, k.as + (k.alive ? '' : ', died')));
       return b;
     }));
@@ -155,9 +164,12 @@
     const nodes = [];
     if (window.familyTreeReturn && window.familyTreeReturn.personId === s.person.id) {
       // Came from a family tree: the way back is at the top of the story.
-      const back = window.familyTreeReturn;
+      treeFamily = window.familyTreeReturn.familyId;
       window.familyTreeReturn = null;
-      nodes.push(button('← Back to the family tree', () => window.showFamilyTree?.(back.familyId), { id: 'treeBack' }));
+    }
+    if (treeFamily != null) { // also for relatives followed from a tree story
+      const familyId = treeFamily;
+      nodes.push(button('← Back to the family tree', () => window.showFamilyTree?.(familyId), { id: 'treeBack' }));
     }
     if (past === null) {
       nodes.push(make('h3', {}, 'Life story'));
@@ -181,6 +193,9 @@
   // Called by app.js with every new state and every choice.
   window.lifePanel = s => {
     const v = selected === null ? null : s.villagers.find(v => v.id === selected);
+    // A selection that did not come through open() (a map tap) is a
+    // fresh look, not a relative followed from a tree story.
+    if (v && v.id !== lastOpenVillager) treeFamily = null;
     if (v) past = null;
     else if (selected !== null && shown?.person && !shown.person.alive && past === null) past = { village: shown.village, id: shown.person.id, name: shown.person.name }; // the grave is gone, the story stays
     if (v && shown && shown.person?.name !== v.name) clear();

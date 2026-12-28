@@ -104,9 +104,9 @@ function element(tag, text, className) {
   return node;
 }
 
-// The chat box under the map: births, deaths, couples and buildings are news,
-// every other line is a villager's.
-const NEWS = /^admin:|^Fire:|fought the fire|how to build a well| died:|have a child|^(?:Spring of year \d+|Summer|Autumn|Winter) begins|is grown up|was \d+ days old|are a couple|proposes|finished|^(?:A|The) [a-z ]+(?: is now a | has moved| moves:| is taken down)|\brain\b|fallback:/i;
+// The chat box under the map: births, deaths, couples, buildings and
+// village-wide family news are news, every other line is a villager's.
+const NEWS = /^admin:|^Fire:|fought the fire|how to build a well| died:|have a child|have died out|are now the biggest family|^(?:Spring of year \d+|Summer|Autumn|Winter) begins|is grown up|was \d+ days old|are a couple|proposes|finished|^(?:A|The) [a-z ]+(?: is now a | has moved| moves:| is taken down)|\brain\b|fallback:/i;
 let chatKind = '';
 const chatKinds = [['chatAll',''],['chatPeople','people'],['chatNews','news']];
 for (const [id, kind] of chatKinds) {
@@ -191,8 +191,12 @@ function renderFeed(s) {
     let who, action, text = message;
     const plan = /^([^:]+) plans: (.*)$/s.exec(message);
     const did = /^([^:]+): (.*?)(?: \((.*)\))?$/s.exec(message);
+    // A "Name: action" line splits at its colon; a line whose part
+    // before the colon is more than one word (a family that died
+    // out, a couple having a child) is one whole line, colon and
+    // all — splitting it would drop the colon.
     if (plan) [, who, text] = plan, action = 'plans';
-    else if (did && (kind === 'people' || names.has(did[1]))) {
+    else if (did && !did[1].includes(' ') && (kind === 'people' || names.has(did[1]))) {
       [, who, action] = did;
       text = talk || did[3] || action.replace(/^move_to\b/, 'walking');
     }
