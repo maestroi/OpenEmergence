@@ -6,6 +6,20 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Four villager-panel faults fixed after part 3**: while the
+  village runs, the panel no longer drifts up 8px on every poll
+  (a rebuilt `wa-button` renders its shadow a moment later and
+  scroll anchoring shifted the panel; the panel now opts out of
+  scroll anchoring and its own scroll restore stands); Escape
+  from Families returns the focus to the family-name button that
+  opened it, not to the Families button in the header; Escape
+  from a villager's panel goes back to the villager list and
+  focuses the villager's row (rows are focusable now), with only
+  the `×` button — or a second Escape — returning the focus to
+  Inspector; and Follow, like My person and My family beside it,
+  is a filled-outlined button, so its gold text reads on the
+  dark box instead of on a cream one. `checks/wa-person-fixes.sh`
+  holds all four on a running village at both sizes.
 - **The villager's panel on Web Awesome parts (part 3 of the panels
   goal)**: the villager's panel and the life story move to the same
   parts, theme and list helper as Families. Every pressable in the

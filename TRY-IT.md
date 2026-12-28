@@ -54,9 +54,10 @@ same order.
    the story cleared. Press **Escape** again: the list closes and
    the focus returns to the Families button.
 
-7. In a villager's panel, press **Escape**: the panel closes and
-   the focus returns to the villager's row in the list. Closing
-   with the `×` button returns the focus to the Inspector button.
+7. In a villager's panel, press **Escape**: the panel goes back
+   to the list of villagers, with the focus on the villager's row.
+   Press **Escape** again, or close with the `×` button, and the
+   focus returns to the Inspector button.
 
 ## Keyboard and staying put
 

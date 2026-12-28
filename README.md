@@ -159,9 +159,15 @@ tries all of it in a real browser. The panel's buttons are Web Awesome
 parts too, and the story and the family list under it refresh through
 the same list helper, so focus, scroll and marked text stay put while
 the village runs; Escape goes back one step — the family chooser, then
-the panel, and from a family tree the story goes back to the families
-list — and closing returns the focus to the opener. `checks/wa-villager.sh`
-holds those behaviours to outcomes 3, 4 and 5 of the panels goal.
+the villager list with the focus on the villager's row, and from a
+family tree the story goes back to the families list — and closing
+returns the focus to the opener. `checks/wa-villager.sh` holds those
+behaviours to outcomes 3, 4 and 5 of the panels goal, and
+`checks/wa-person-fixes.sh` holds the four faults found after it:
+the panel's scroll staying put while the village runs, Escape from
+Families returning to the family-name button, Escape from a
+villager's panel returning to the row, and the Follow button reading
+clearly.
 
 ### Discoveries
 
