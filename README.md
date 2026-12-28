@@ -714,8 +714,9 @@ is the list itself.
 Choosing a family in the list shows its **tree**: the generations
 from its first people down, couples beside each other and children
 under their parents, the dead looking different from the living. The
-tree scrolls inside its own box when it is wider than the window,
-and choosing somebody in it shows their life story, with a way back
+tree scrolls inside its own box when it is wider or taller than the
+window, and choosing somebody in it shows their life story, headed
+with their full name and the family name as a button, with a way back
 to the tree. `GET /api/family-tree?family=ID` is the tree itself.
 The tree is kept with the family, not only in the book of lives, so
 it outlasts the book forgetting somebody who died long ago: the

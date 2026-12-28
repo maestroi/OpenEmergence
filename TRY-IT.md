@@ -79,7 +79,9 @@ Part 2 is the tree. The family names and the list are part 1, and
 ## From a person in the tree to their life story and back
 
 4. Press a person in the tree — say **Dina**, the first one. Their
-   life story opens, with a button at the top:
+   life story opens, headed **Dina Neryn** with *Neryn* as a button
+   that opens the families list on that family, and a button at the
+   top:
 
        ← Back to the family tree
 

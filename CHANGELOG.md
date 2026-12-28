@@ -31,7 +31,12 @@ are that version's section below (the release workflow extracts it verbatim).
   Over the twelve villages (seeds 1–12, 400 days) every family alive
   on day 400 has its whole tree, each person once, each child under
   its parents, also with two partners and with people who married
-  in. No "My family" and no renaming yet — those come in part 3.
+  in. A tree rebuilt from a save made before family names still
+  puts partners beside each other, and the tree box fits the window
+  on a phone, with every person's text inside their box and the
+  lines clear of names and generation headings. A life story opened
+  from the tree is headed with the full name, the family name as a
+  button. No "My family" and no renaming yet — those come in part 3.
 - **Writing and the archive**: after a workshop stands, the first loss
   of a job or of the well brings the idea of writing things down. The
   village builds an archive (20 wood, 6 stone, 30 work, 2×2), fills it
