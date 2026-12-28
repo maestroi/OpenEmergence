@@ -5,11 +5,57 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"openemergence/internal/llm"
 	"openemergence/internal/sim"
 )
+
+// played is one of the twelve villages after 400 days, with what the tests
+// need from the way there.
+type played struct {
+	w      *sim.World
+	day0   int         // how many families it began with
+	news   []sim.Event // what the feed said of the village
+	misfit []string    // children born without the name of their parents
+}
+
+// playedVillages plays each of the twelve villages once, when a test first
+// asks for it: the tests of 400 days share them, for every village costs a
+// runner of GitHub half a minute. Nobody may change or tick the world.
+var playedVillages = func() (all [13]func() *played) {
+	for seed := range all {
+		all[seed] = sync.OnceValue(func() *played { return play400(int64(seed)) })
+	}
+	return all
+}()
+
+func play400(seed int64) *played {
+	w := stubVillage(seed)
+	p := &played{w: w, day0: len(w.Families())}
+	for tick := 1; tick <= 400*sim.DayTicks; tick++ {
+		for _, ev := range w.Tick() {
+			if ev.Action == "village" {
+				p.news = append(p.news, ev)
+			}
+		}
+		if tick%sim.DayTicks != 0 { // births happen at midnight
+			continue
+		}
+		for _, c := range w.Lives().People {
+			if c.Start != sim.Born || c.Since != tick || len(c.Parents) != 2 {
+				continue
+			}
+			for _, pid := range c.Parents {
+				if parent := w.Lives().Find(pid); parent != nil && parent.Family != c.Family {
+					p.misfit = append(p.misfit, fmt.Sprintf("tick %d: %s has family %d, parent %s has %d", tick, c.Name, c.Family, parent.Name, parent.Family))
+				}
+			}
+		}
+	}
+	return p
+}
 
 // Day 0: twenty founders, twenty families, every name used once.
 func TestFamiliesDay0(t *testing.T) {
@@ -51,34 +97,24 @@ func TestFamiliesNamesTwelveVillages(t *testing.T) {
 	for seed := int64(1); seed <= 12; seed++ {
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel()
-			w := stubVillage(seed)
-			if n := len(w.Families()); n != 20 {
-				t.Fatalf("day 0: %d families, want 20", n)
+			v := playedVillages[seed]()
+			w := v.w
+			if v.day0 != 20 {
+				t.Fatalf("day 0: %d families, want 20", v.day0)
 			}
 			biggest := 0
 			lastBiggest := -1 << 30
-			for tick := 1; tick <= 400*sim.DayTicks; tick++ {
-				for _, ev := range w.Tick() {
-					if ev.Action == "village" && strings.Contains(ev.Reason, "biggest family") {
-						if tick-lastBiggest < 10*sim.DayTicks {
-							t.Errorf("biggest family news %d ticks apart, want at least ten days", tick-lastBiggest)
-						}
-						lastBiggest = tick
-						biggest++
+			for _, ev := range v.news {
+				if strings.Contains(ev.Reason, "biggest family") {
+					if ev.Tick-lastBiggest < 10*sim.DayTicks {
+						t.Errorf("biggest family news %d ticks apart, want at least ten days", ev.Tick-lastBiggest)
 					}
+					lastBiggest = ev.Tick
+					biggest++
 				}
-				if tick%sim.DayTicks == 0 { // births happen at midnight
-					for _, p := range w.Lives().People {
-						if p.Start != sim.Born || p.Since != tick || len(p.Parents) != 2 {
-							continue
-						}
-						for _, pid := range p.Parents {
-							if parent := w.Lives().Find(pid); parent != nil && parent.Family != p.Family {
-								t.Errorf("tick %d: %s has family %d, parent %s has %d", tick, p.Name, p.Family, parent.Name, parent.Family)
-							}
-						}
-					}
-				}
+			}
+			for _, m := range v.misfit {
+				t.Error(m)
 			}
 			for _, p := range w.Lives().People {
 				if p.Family == 0 {
@@ -114,13 +150,12 @@ func TestFamiliesFeedTwelveVillages(t *testing.T) {
 	for seed := int64(1); seed <= 12; seed++ {
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel()
-			w := stubVillage(seed)
+			v := playedVillages[seed]()
+			w := v.w
 			var diedOut []sim.Event
-			for range 400 * sim.DayTicks {
-				for _, ev := range w.Tick() {
-					if ev.Action == "village" && strings.Contains(ev.Reason, "have died out") {
-						diedOut = append(diedOut, ev)
-					}
+			for _, ev := range v.news {
+				if strings.Contains(ev.Reason, "have died out") {
+					diedOut = append(diedOut, ev)
 				}
 			}
 			dead := 0

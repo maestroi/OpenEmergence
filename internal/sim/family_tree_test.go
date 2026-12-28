@@ -70,10 +70,7 @@ func TestFamilyTreeTwelveVillages(t *testing.T) {
 		seed := seed
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel()
-			w := stubVillage(seed)
-			for range 400 * sim.DayTicks {
-				w.Tick()
-			}
+			w := playedVillages[seed]().w
 			for _, f := range w.Families() {
 				if f.Alive == 0 {
 					continue
@@ -100,10 +97,7 @@ func TestFamilyTreeTwelveVillages(t *testing.T) {
 // no person with children by two partners).
 func TestFamilyTreeTwoPartnersAndMarriedIn(t *testing.T) {
 	t.Parallel()
-	w := stubVillage(2)
-	for range 400 * sim.DayTicks {
-		w.Tick()
-	}
+	w := playedVillages[2]().w
 	multiPartner, marriedIn := false, false
 	// Children by two partners: a child takes the name its parents
 	// have on the birth day, so children by a first partner can stand
@@ -178,10 +172,7 @@ func TestFamilyTreeTwoPartnersAndMarriedIn(t *testing.T) {
 // generations and at least 25 people.
 func TestFamilyTreeDepthAndPeople(t *testing.T) {
 	t.Parallel()
-	w := stubVillage(1)
-	for range 400 * sim.DayTicks {
-		w.Tick()
-	}
+	w := playedVillages[1]().w
 	var biggest sim.FamilyInfo
 	for _, f := range w.Families() {
 		if f.Alive > biggest.Alive {
