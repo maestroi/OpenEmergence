@@ -32,16 +32,29 @@
   // go back to the list, as it does on a desktop.
   let suspended = 0;
   let highlightScrolled = false; // the highlighted row is scrolled to once per opening
+  let drawnKey = ''; // the list last drawn: a poll that brings it back must not rebuild it
 
   function draw(data) {
     lastData = data;
     const alive = data.families.filter(f => !f.died_out).length;
     if (headingCount) headingCount.textContent = alive + ' alive · ' + (data.families.length - alive) + ' died out';
     if (!open || view !== 'list') return; // the tree keeps its own look
+    // A poll that brings back the same list must not rebuild it:
+    // rebuilding destroys the row a keyboard user is tabbing through,
+    // so focus falls to the page body and the next Tab restarts at
+    // the top instead of moving on. (person.js keeps its focus the
+    // same way.) A changed list, or a new highlight, still redraws.
+    const key = JSON.stringify(data.families) + '|' + highlight;
+    if (key === drawnKey) return;
+    drawnKey = key;
     // The poll redraws the list every second; keep the person's own
     // scroll position, instead of letting replaceChildren reset it
     // (and instead of scrolling back to the highlighted row each poll).
+    // Keep the focused row too: a redraw that drops focus makes Tab
+    // restart from the body, even when the list itself has changed.
     const keepScroll = box.scrollTop;
+    const focused = document.activeElement;
+    const focusId = focused && list.contains(focused) && focused.id?.startsWith('family-row-') ? focused.id : '';
     const nodes = [];
     let lastAlive = true;
     for (const f of data.families) {
@@ -69,6 +82,10 @@
       highlightScrolled = true;
       const row = byId('family-row-' + highlight);
       if (row) row.scrollIntoView({ block: 'nearest' });
+    }
+    if (focusId) {
+      const row = byId(focusId);
+      if (row) row.focus({ preventScroll: true });
     }
   }
 

@@ -292,6 +292,7 @@ function renderVillage(s) {
   if (v.stage) {
     const {name, next, missing} = v.stage;
     const stage = element('button', name, 'stage');
+    stage.id = 'stageBtn'; // stable, so a rebuild can restore focus to it
     stage.onclick = () => { // on a phone the list is off to the right
       whyReset();
       byId('why').textContent = next ? 'For a ' + next + ': ' + missing.join(', ') + '.' : 'The village is a ' + name + '.';
@@ -309,8 +310,12 @@ function renderVillage(s) {
   // fixed 32px row. Re-size the map to the space the strip leaves, or
   // the canvas keeps the size from before the strip grew and taps land
   // against a stale camera.
+  // A changed village rebuilds this strip; a rebuild that destroys the
+  // stage button drops its keyboard focus to the page body. Restore it.
+  const keepStageFocus = document.activeElement?.id === 'stageBtn';
   const heightBefore = villageEl.offsetHeight;
   villageEl.replaceChildren(...rows);
+  if (keepStageFocus) byId('stageBtn')?.focus({ preventScroll: true });
   if (villageEl.offsetHeight !== heightBefore) layoutMap();
 }
 
@@ -459,6 +464,7 @@ function renderSel(s) {
   if (v.family_name) {
     identity.appendChild(element('span', ' ', '')); // a space, as a node the shim can hold
     const famBtn = element('button', v.family_name, 'family-name');
+    famBtn.id = 'familyNameBtn'; // stable, so a poll rebuild can restore focus to it
     famBtn.title = 'Show the ' + v.family_name + ' family';
     famBtn.onclick = () => window.openFamilies?.(v.family_id);
     identity.appendChild(famBtn);
@@ -518,7 +524,12 @@ function renderSel(s) {
   for (const r of v.relations || []) {
     entry(r.kind + ' ' + r.name + ' ' + (r.score >= 0 ? '+' : '') + r.score);
   }
+  // Every state poll rebuilds this panel; a rebuild that destroys the
+  // family-name button drops its keyboard focus to the page body,
+  // as the Families list's poll did. Restore it, if it was there.
+  const keepFamilyFocus = document.activeElement?.id === 'familyNameBtn';
   selEl.replaceChildren(...nodes);
+  if (keepFamilyFocus) byId('familyNameBtn')?.focus({ preventScroll: true });
 }
 
 pauseBtn.addEventListener('click', () => {

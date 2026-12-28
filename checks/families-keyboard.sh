@@ -46,10 +46,12 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   const run = async code => { const r = await send('Runtime.evaluate', { expression: code, returnByValue: true, awaitPromise: true }); need(!r.exceptionDetails, code + ': ' + r.exceptionDetails?.exception?.description); return r.result.value; };
   const until = async (code, what) => { for (let t = 0; t < 80; t++) { if (await run(code).catch(() => false)) return; await sleep(150); } throw new Error('never: ' + what); };
   const click = async (find, what) => {
-    const at = await run(`(() => { const e = ${find}; if (!e) return null; const r = e.getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2] })()`);
+    const at = await run(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({block:'nearest'}); const r = e.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2;
+      return e.contains(document.elementFromPoint(x, y)) ? [x, y, r.height] : null })()`);
     need(at, what + ' cannot be clicked');
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
     await sleep(250);
+    return at[2];
   };
   await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: +width, height: +height, deviceScaleFactor: 1, mobile: +width < 500 });
