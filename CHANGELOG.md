@@ -34,9 +34,14 @@ are that version's section below (the release workflow extracts it verbatim).
   in. A tree rebuilt from a save made before family names still
   puts partners beside each other, and the tree box fits the window
   on a phone, with every person's text inside their box and the
-  lines clear of names and generation headings. A life story opened
-  from the tree is headed with the full name, the family name as a
-  button. No "My family" and no renaming yet — those come in part 3.
+  lines clear of names and generation headings. On a phone the
+  Families list and tree are as tall, and the list stays scrolled
+  to the bottom, whether Families is opened from the header or
+  from a villager's family-name button; parent-to-child lines
+  route around the generation headings instead of vanishing behind
+  them. A life story opened from the tree is headed with the full
+  name, the family name as a button. No "My family" and no renaming
+  yet — those come in part 3.
 - **Writing and the archive**: after a workshop stands, the first loss
   of a job or of the well brings the idea of writing things down. The
   village builds an archive (20 wood, 6 stone, 30 work, 2×2), fills it

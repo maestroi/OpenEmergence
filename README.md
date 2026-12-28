@@ -713,11 +713,17 @@ is the list itself.
 
 Choosing a family in the list shows its **tree**: the generations
 from its first people down, couples beside each other and children
-under their parents, the dead looking different from the living. The
-tree scrolls inside its own box when it is wider or taller than the
+under their parents, the dead looking different from the living.
+Every child is joined to its parents by a line that runs down
+through the gaps between generations, going around each
+"GENERATION" heading instead of vanishing behind it. The tree
+scrolls inside its own box when it is wider or taller than the
 window, and choosing somebody in it shows their life story, headed
 with their full name and the family name as a button, with a way back
-to the tree. `GET /api/family-tree?family=ID` is the tree itself.
+to the tree. On a phone the list and the tree are as tall, and the
+list stays scrolled to the bottom, whichever way Families is opened
+— the header button, or the family name in a selected villager's
+panel. `GET /api/family-tree?family=ID` is the tree itself.
 The tree is kept with the family, not only in the book of lives, so
 it outlasts the book forgetting somebody who died long ago: the
 people and whose child they were stay, and a forgotten person shows
@@ -725,7 +731,10 @@ as "somebody". People who married in from another family stand
 beside their partner, and somebody with children by two partners
 has each child under the right couple. `checks/families-tree.sh`
 tries the tree in a real browser at 1280x800 and 390x844, by mouse
-and by keyboard, and on a watch-only server.
+and by keyboard, and on a watch-only server; `checks/families-phone-panel-height.sh`
+tries the same phone list and tree height from the header and from
+a villager's panel, and `checks/families-tree-lines.sh` tries that
+every child is joined to its parents by a line clear of the headings.
 
 A save from before family names loads and gets them: its people are
 given names as far as the book still knows who was whose parent, and a

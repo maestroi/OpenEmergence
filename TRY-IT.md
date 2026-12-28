@@ -46,9 +46,14 @@ Part 2 is the tree. The family names and the list are part 1, and
    then choose the first family, **Neryn** — the biggest. The tree
    opens with 10 generations and 43 people, couples beside each
    other and children under their parents, the dead looking
-   different from the living. If the tree is wider than the window,
-   it scrolls inside its own box; the page itself does not scroll
-   sideways:
+   different from the living. A line from each parent runs down to
+   each child, going around the "Generation" heading instead of
+   vanishing behind it — follow the lines down from Nezo and Slito
+   to Bnimo. If the tree is wider than the window, it scrolls
+   inside its own box; the page itself does not scroll sideways.
+   Opening Families from a villager's family-name button instead
+   of the header gives the same list and tree height, on a phone
+   too:
 
        Neryn     43 people · 10 generations
        Generation 1
@@ -85,7 +90,9 @@ Part 2 is the tree. The family names and the list are part 1, and
 
        ← Back to the family tree
 
-   Press it and the tree is there again. You can do the same with
+   Press it and the tree is there again (on a phone the Families
+   box closes to show the story, and this button opens the tree
+   again). You can do the same with
    the keyboard: Tab to a person in the tree and press **Enter**.
    Press **Escape** to go back to the list of families, and
    **Escape** again to close it.
@@ -100,12 +107,16 @@ Part 2 is the tree. The family names and the list are part 1, and
        sh checks/families-tree-outcome3.sh
        sh checks/families-tree-save.sh
        sh checks/families-tree.sh
+       sh checks/families-phone-panel-height.sh
+       sh checks/families-tree-lines.sh
 
    Each ends with a `PASS` line, for example:
 
        PASS: family tree right over the twelve villages (outcome 3)
        PASS: family tree survives forgetting and save, load and replay (outcome 9)
        PASS: family tree at 1280x800 and 390x844, and on a watch-only server
+       PASS: families-phone-panel-height (list and tree height the same from the header and from the panel, and the list stays scrolled to the bottom)
+       PASS: families-tree-lines (every child joined to its parents by a line clear of the headings)
 
 ## Quit
 
