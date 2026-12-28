@@ -1,16 +1,19 @@
-# Try it: the family tree, part 2
+# Try it: My family and renaming a family, part 3
 
-This is the guide to check the family tree yourself — choosing a
-family in the Families list, its generations, couples and children,
-and the way from a person in the tree to their life story and back.
-It needs Go 1.22 or newer and a browser; nothing else is downloaded.
-Every step below was run as written, and the lines quoted are the
-ones it printed. The village used is seed 1 played for 400 days
-(57,600 ticks) — the same village the browser check
-`checks/families-tree.sh` uses.
+This is the guide to check part 3 yourself — keeping a family
+with "My family", seeing its people on the map and hearing what
+happened to it while you were away, and giving a family a name of
+your own in the admin panel. It needs Go 1.22 or newer and a
+browser; nothing else is downloaded. The command steps below were
+run as written, and the lines quoted are the ones they printed.
+The browser steps are the ones `checks/my-family.sh` and
+`checks/family-rename.sh` drive in a real browser (headless
+Chrome) at 1280x800 and 390x844, and both checks print `PASS`
+when run — see "The checks" below.
 
-Part 2 is the tree. The family names and the list are part 1, and
-"My family" and giving a family a name of your own come in part 3.
+Part 3 is outcomes 5 and 6. The family names, list, tree and the
+other outcomes are parts 1 and 2; `./verify.sh` still runs all of
+their checks.
 
 ## Build
 
@@ -23,130 +26,158 @@ Part 2 is the tree. The family names and the list are part 1, and
 
        0.12.0
 
-## Play a village old enough to have generations
+## A village old enough to rename
 
-2. Play seed 1 for 400 days with the built-in brain, saving the
+2. Play seed 1 for 10 days with the built-in brain, saving the
    village:
 
-       ./openemergence run --seed 1 --ticks 57600 --llm stub --save /tmp/families-seed1-400.json
+       ./openemergence run --seed 1 --ticks 1440 --llm stub --save /tmp/day10.json
 
-   It ends with:
+   It ends:
 
-       survivors: 57
-       state: c7c99a9d05ae8261
+       survivors: 27
 
-## Open the biggest family's tree
+   (the last line before the state hash is the village's own
+   work, so yours may differ in the detail, not in the count).
 
-3. Continue the saved village in the browser:
+3. Serve that save, paused, on port 8961, from a directory you
+   can throw away:
 
-       ./openemergence serve --load /tmp/families-seed1-400.json --port 8090 --llm stub
+       cd /tmp
+       /path/to/openemergence serve --load /tmp/day10.json --port 8961 &
+       curl -s -X POST http://localhost:8961/api/pause
 
-   Open `http://localhost:8090` and pause the village with the
-   **Pause** button. Press the **Families** button in the header,
-   then choose the first family, **Neryn** — the biggest. The tree
-   opens with 10 generations and 43 people, couples beside each
-   other and children under their parents, the dead looking
-   different from the living. A line from each parent runs down to
-   each child, going around the "Generation" heading instead of
-   vanishing behind it — follow the lines down from Nezo and Slito
-   to Bnimo. If the tree is wider than the window, it scrolls
-   inside its own box; the page itself does not scroll sideways.
-   Opening Families from a villager's family-name button instead
-   of the header gives the same list and tree height, on a phone
-   too. Without a mouse, **Tab** moves through every family row
-   in the list — the living first, then the died-out — and the
-   focus stays on the row while the list refreshes.
+   The list of families starts:
 
-       Neryn     43 people · 10 generations
-       Generation 1
-         Dina (died)   Kaya (died)   Kmupi (died)
-       Generation 2
-         Qmonia (child of Dina and Kaya)
-         Nezo (child of Dina and Kaya)
-         Slito (child of Iruu and Rtalo)
+       {"village":"ede75425d6afd88b","tick":1444,"day":10,"families":[{"id":1,"name":"Cadel","alive":3,"ever":3,"since_day":0,"died_out":false},{"id":11,"name":"Fable","alive":3,"ever":3,"since_day":0,"died_out":false},...
 
-   The same tree as JSON is at
-   `http://localhost:8090/api/family-tree?family=13` — its first
-   entry was:
+   Family 1 is the Cadels, with 3 alive and 3 ever.
 
-       {
-           "id": 13,
-           "name": "Neryn",
-           "alive": 13,
-           "ever": 43,
-           "since_day": 0,
-           "died_out": false
-       }
+## Give a family a name of your own
 
-   and the generations hold 3, 3, 3, 4, 3, 5, 4, 6, 7, 5 people.
-   Pictures of both sizes are in the evidence directory
-   (`.git/openloop-evidence/`): `families-tree.desktop.tree.png`
-   and `families-tree.phone.tree.png`.
+4. Rename family 1 to Willowmere — the same request the admin
+   panel's Families section sends:
 
-## From a person in the tree to their life story and back
+       curl -s -X POST http://localhost:8961/api/admin/families \
+         -H 'Content-Type: application/json' \
+         -d '{"id":1,"name":"Willowmere"}'
 
-4. Press a person in the tree — say **Dina**, the first one. Their
-   life story opens, headed **Dina Neryn** with *Neryn* as a button
-   that opens the families list on that family, and a button at the
-   top:
+   It answers:
 
-       ← Back to the family tree
+       {"id":1,"name":"Willowmere","ok":true,"old":"Cadel"}
 
-   Press it and the story panel closes and the tree is there again
-   (on a phone the Families box closes to show the story, and this
-   button opens the tree again). Follow a relative from the
-   **Family** list in the story — say **Kaya**, Dina's partner —
-   and the button is there in the relative's story too, on a phone
-   as well as on a desktop. You can do the same with
-   the keyboard: Tab to a person in the tree and press **Enter**.
-   Press **Escape** to go back to the list of families, and
-   **Escape** again to close it — straight from the story too,
-   not only from the tree. A person the book has forgotten shows
-   as **somebody** and answers with a note that the book has
-   forgotten them, with the way back to the tree.
+   and the state now carries it everywhere: the families list,
+   every villager of family 1 in `/api/state` (`family_name`:
+   "Willowmere"), the tree (`/api/family-tree?family=1`), and a
+   new feed line:
 
-   Picture of the life story: `families-tree.desktop.life.png`
-   (and `families-tree.phone.life.png`).
+       renamed the Cadel family to Willowmere (renamed from the panel)
 
-## The checks behind it
+   A second family may not take the name:
 
-5. The tree over the twelve villages, and its survival of a save:
+       curl -s -X POST http://localhost:8961/api/admin/families \
+         -H 'Content-Type: application/json' \
+         -d '{"id":2,"name":"Willowmere"}'
 
-       sh checks/families-tree-outcome3.sh
-       sh checks/families-tree-save.sh
-       sh checks/families-tree.sh
-       sh checks/families-phone-panel-height.sh
-       sh checks/families-tree-lines.sh
-       sh checks/families-tree-couple-lines.sh
-       sh checks/families-tree-back.sh
-       sh checks/families-tree-back-relative.sh
-       sh checks/families-feed-news.sh
-       sh checks/families-feed-died-out.sh
-       sh checks/families-tree-escape-phone.sh
-       sh checks/families-tree-forgotten.sh
-       sh checks/families-tree-singular.sh
-       sh checks/families-keyboard.sh
+       the name "Willowmere" is already used by another family
 
-   Each ends with a `PASS` line, for example:
+   In the browser the same refusal appears in the Families
+   section's note, as `refused: the name "Willowmere" is already
+   used by another family`, and a name with HTML such as
+   `<b>Bo</b>` is refused with "may only use letters" — it is
+   drawn as text, never as HTML. The name must be 2 to 20
+   letters, accents allowed, with a space, a hyphen or an
+   apostrophe only between letters.
 
-       PASS: family tree right over the twelve villages (outcome 3)
-       PASS: family tree survives forgetting and save, load and replay (outcome 9)
-       PASS: family tree at 1280x800 and 390x844, and on a watch-only server
-       PASS: families-phone-panel-height (list and tree height the same from the header and from the panel, and the list stays scrolled to the bottom)
-       PASS: families-tree-lines (every child joined to its parents by a line clear of the headings)
-       PASS: families-tree-couple-lines (each couple's children hang from a line of their own)
-       PASS: families-tree-back (Back from a life story takes you to the tree)
-       PASS: families-tree-back-relative (Back to the tree stays after following a relative)
-       --- PASS: TestChatFilterFamilyNews
-       --- PASS: TestChatLineDiedOutKeepsColon
-       PASS: families-tree-escape-phone (Escape from a tree story goes back to the list, then closes)
-       PASS: families-tree-forgotten (a forgotten somebody answers when pressed)
-       PASS: families-tree-singular (1 person · 1 generation, 43 people · 10 generations)
-       PASS: families keyboard at 1280x800 and 390x844
+5. In the browser, open `http://localhost:8961`, press **Admin**,
+   and in the Families section choose a family, type a name and
+   press **Rename family**. The note says `renamed — done`, and
+   the families list, the tree and the feed show the new name at
+   once.
+
+6. It survives a save, a load and a restart:
+
+       curl -s -X POST http://localhost:8961/api/save
+       kill %1
+       /path/to/openemergence serve --load /tmp/day10.json --port 8961 &
+       curl -s http://localhost:8961/api/families | grep Willowmere
+
+   (`/api/save` writes back to the file the serve was loaded
+   from.) `checks/family-rename.sh` does exactly this, plus the
+   login leg below, in a real browser.
+
+## With a password, the rename needs the login
+
+7. Restart with a password set:
+
+       OPENEMERGENCE_ADMIN_PASSWORD=hunter2 \
+         /path/to/openemergence serve --load /tmp/day10.json --port 8961 &
+
+   In the admin panel, try the rename before logging in: the note
+   says `needs login — enter the admin password` and nothing
+   changes. Enter `hunter2` in the Login section and press
+   **Login**; the same rename then works. Watching — the list,
+   the tree and the map — stays open without a login.
+
+## Keep a family: My family
+
+8. Open `http://localhost:8961` in a browser. Open the Villager
+   tab (pick any villager on the map or in the Villagers list),
+   then press **My family** next to **My person** and choose a
+   family from the chooser. The button becomes `★ My family`,
+   a chip with the family's name hangs over the map and opens its
+   tree, and the family's people wear a gold ring on the map.
+   Reload the page: the family is still yours, ring and chip
+   included — the choice is kept in this browser only.
+
+9. Come back after a while. The card that tells what happened
+   to "My person" shares its six lines at most with the
+   family's news — births, couples, deaths — and closing it
+   marks everything seen. If the family has died out, the card
+   says so, names the last one and the day, and offers the
+   family tree as the story that is left of it. Choosing a
+   family that has already died out in the chooser opens its
+   tree straight away.
+
+   `checks/my-family.sh` sets the last visit back 25 days in the
+   browser and watches the card appear, alone and together with
+   "My person", and sets a family as seen just before it died
+   out to watch the died-out card and its tree.
+
+## The checks
+
+10. Run the two checks for this part:
+
+        sh checks/my-family.sh
+        sh checks/family-rename.sh
+
+    They print, when they pass:
+
+        PASS: my-family.sh, pictures in /home/openloop/openloop-projects/openemergence-families/.git/openloop-evidence
+        PASS: family rename in the admin panel, everywhere at once, with login, surviving save, load and restart
+
+    The unit gates for the same outcomes run inside
+    `./verify.sh`:
+
+        go test ./internal/sim -run 'TestValidateFamilyName|TestAdminRenameFamily|TestRenameFamilySaveLoadReplay|TestRenameFamilyChangesNothing' -count=1 -v
+        go test ./cmd/openemergence -run 'TestAdminRenameFamilyAPI|TestAdminRenameFamilyNeedsLogin|TestFamilyNewsAPI' -count=1 -v
+
+    And the whole product, parts 1 and 2 included:
+
+        ./verify.sh
 
 ## Quit
 
-6. Close the browser tab, then stop the server in its terminal with
-   **Ctrl+C**. The server stops at once; the saved village in
-   `/tmp/families-seed1-400.json` stays on disk and `--load`
-   continues it whenever you like.
+11. Stop the serve you started in step 3 or 7, by its job or by
+    its process id:
+
+        kill %1
+
+    (or `kill <pid>` for the pid the shell printed when it
+    started). Remove the throwaway save if you like:
+
+        rm -f /tmp/day10.json
+
+    The checks clean up after themselves: each one kills the
+    servers it started, by the pid it recorded, and removes its
+    temporary directory.

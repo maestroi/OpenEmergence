@@ -59,6 +59,19 @@ are that version's section below (the release workflow extracts it verbatim).
   focus on a family row or on a villager's family-name button is
   kept while the list refreshes. No "My family" and no renaming
   yet — those come in part 3.
+- **My family and renaming a family** (part 3): next to "My
+  person" a "My family" chooser remembers a family in this browser
+  across reloads, rings its people in gold on the map, and shares
+  the away card's six lines with "My person" news; when the family
+  dies out the card says so, names the last one, and offers its
+  tree. In the admin panel a family can be given a name of its own
+  — 2 to 20 letters, accents allowed, a space, hyphen or
+  apostrophe only between letters, duplicates refused with a
+  reason on the page, behind the admin login — and the new name is
+  everywhere at once: panel, list, tree and new feed lines, for
+  living and dead alike and for children born later. Renames ride
+  the save, a load and a replay. `checks/my-family.sh` and
+  `checks/family-rename.sh` try both in a real browser.
 - **Writing and the archive**: after a workshop stands, the first loss
   of a job or of the well brings the idea of writing things down. The
   village builds an archive (20 wood, 6 stone, 30 work, 2×2), fills it

@@ -764,6 +764,37 @@ one-person family. `checks/families-keyboard.sh` tries **Tab**
 moving through every family row, living and died-out, and focus
 on a villager's family-name button surviving a refresh.
 
+**My family**: next to "My person", in the Villager tab, a
+"My family" button opens a chooser of every family in the village.
+Choosing one remembers it in this browser only, across reloads; its
+people get a gold ring on the map, and a chip over the map shows its
+name and opens its tree. After a while away the card that tells what
+happened to "My person" shares its six lines with the family's news
+— births, couples, deaths — and when the family dies out the card
+says so, names the last one and the day, and offers the tree as the
+story that is left of it. `GET /api/family-news?family=ID&since=TICK`
+is the news itself; it is watching only, like the list and the tree.
+
+**A name of your own**: in the admin panel's Families section,
+choose a family and type a name. The name is 2 to 20 letters,
+accents allowed, with a space, a hyphen or an apostrophe only
+between letters; a name another family has (or had) is refused with
+the reason on the page, and typed text is drawn as text, never as
+HTML. The rename needs the admin login where the other admin
+buttons do, and is everywhere at once: the panel's list, the
+families list, the tree and new feed lines — "admin: renamed the
+Ashford family to Willowmere" — because a person is numbered by
+family, living and dead alike, and children born later take the
+family number. The old name is kept so no other family takes it by
+itself. Renames ride the save, a load and a replay as a recorded
+admin action, and change nothing in what villagers do.
+`checks/my-family.sh` tries My family in a real browser at
+1280x800 and 390x844 — choosing it, remembering it, the ring on
+the map, the away card alone and together with "My person", and a
+family that died out; `checks/family-rename.sh` tries renaming in
+the panel the same way, with refusals, a login, and a save, a load
+and a restart.
+
 A save from before family names loads and gets them: its people are
 given names as far as the book still knows who was whose parent, and a
 couple and its children at home share one. Names and trees ride the
