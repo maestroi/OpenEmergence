@@ -1,188 +1,117 @@
-# Try it: My family and renaming a family, part 3
+# Try it: the villager's panel on Web Awesome parts, part 3
 
-This is the guide to check part 3 yourself — keeping a family
-with "My family", seeing its people on the map and hearing what
-happened to it while you were away, and giving a family a name of
-your own in the admin panel. It needs Go 1.22 or newer and a
-browser; nothing else is downloaded. The command steps below were
-run as written, and the lines quoted are the ones they printed.
-The browser steps are the ones `checks/my-family.sh` and
-`checks/family-rename.sh` drive in a real browser (headless
-Chrome) at 1280x800 and 390x844, and both checks print `PASS`
-when run — see "The checks" below.
+This is the guide to check part 3 of the panels goal yourself: the
+villager's panel and the life story rebuilt from the same Web Awesome
+3.16.0 parts, theme and list helper as the Families panel in part 2.
+It needs Go 1.22 or newer and a browser; nothing is downloaded and
+nothing is fetched from another site. The game itself is unchanged —
+the same village, the same people, the same names and texts, in the
+same order.
 
-Part 3 is outcomes 5 and 6. The family names, list, tree and the
-other outcomes are parts 1 and 2; `./verify.sh` still runs all of
-their checks.
-
-## Build
+## Build and play a village
 
 1. Build the binary:
 
-       go build -o openemergence ./cmd/openemergence
-       ./openemergence --version
+        go build -o openemergence ./cmd/openemergence
+        ./openemergence --version
 
-   You should see:
+    You should see:
 
        0.14.1
 
-## A village old enough to rename
+2. Play seed 1 for 400 days with the stub brain, then serve it:
 
-2. Play seed 1 for 10 days with the built-in brain, saving the
-   village:
+        ./openemergence run --seed 1 --ticks 57600 --llm stub --save day400.json
+        ./openemergence serve --load day400.json --port 8080 --llm stub
 
-       ./openemergence run --seed 1 --ticks 1440 --llm stub --save /tmp/day10.json
+    Open `http://localhost:8080/` in a browser.
 
-   It ends:
+## The villager's panel
 
-       survivors: 27
+3. Press **Villagers** under the map, then a row. The panel shows
+   **Follow**, **☆ My person** and **☆ My family** at the top, the
+   villager's needs and job, and below them the **Life story**: each
+   line with its day and season, newest last, then the family under
+   it, a button for every relative. Pressing a relative opens their
+   story instead, with the same buttons at the top.
 
-   (the last line before the state hash is the village's own
-   work, so yours may differ in the detail, not in the count).
+4. The family name in the heading is a button too — underlined, like
+   text. Press it and the Families panel opens on that family
+   (`7 alive · 13 died out` in all, the biggest family first).
+   Press **Escape**: the Families panel closes and the focus returns
+   to the family-name button.
 
-3. Serve that save, paused, on port 8961, from a directory you
-   can throw away:
+5. Press **☆ My family** and pick a family from the chooser — by
+   keyboard, Tab cycles through the picks (the focus starts on the
+   first one) and Enter chooses. The died-out picks wrap onto a
+   second line inside their buttons rather than running past the
+   box. Press **Escape**: the chooser
+   closes and the focus returns to the **My family** button. Choose
+   a family and it is remembered; its people get a ring on the map.
 
-       cd /tmp
-       /path/to/openemergence serve --load /tmp/day10.json --port 8961 &
-       curl -s -X POST http://localhost:8961/api/pause
+## Back one step at a time
 
-   The list of families starts:
+6. Open **Families**, press a family, then a person in the tree.
+   Their life story opens with `← Back to the family tree` at the
+   top. Press **Escape**: you go back to the list of families, with
+   the story cleared. Press **Escape** again: the list closes and
+   the focus returns to the Families button.
 
-       {"village":"ede75425d6afd88b","tick":1444,"day":10,"families":[{"id":1,"name":"Cadel","alive":3,"ever":3,"since_day":0,"died_out":false},{"id":11,"name":"Fable","alive":3,"ever":3,"since_day":0,"died_out":false},...
+7. In a villager's panel, press **Escape**: the panel goes back
+   to the list of villagers, with the focus on the villager's row.
+   Press **Escape** again, or close with the `×` button, and the
+   focus returns to the Inspector button.
 
-   Family 1 is the Cadels, with 3 alive and 3 ever.
+## Keyboard and staying put
 
-## Give a family a name of your own
+8. With the panel open, press **Tab** again and again: Follow, My
+   person, My family, the family name, then every relative — no
+   button is missed, and the focus never drops to the page behind.
+   On a phone (390x844) every one of those buttons is at least
+   44x44 pixels.
 
-4. Rename family 1 to Willowmere — the same request the admin
-   panel's Families section sends:
+9. Tab to a relative, scroll the panel halfway down, and mark some
+   text in a story line. Leave the page alone: the panel refreshes
+   every half second and the story is looked at again every ten
+   seconds, and the button you are on, the place you have scrolled
+   to and the marked text stay put.
 
-       curl -s -X POST http://localhost:8961/api/admin/families \
-         -H 'Content-Type: application/json' \
-         -d '{"id":1,"name":"Willowmere"}'
+## Check it yourself
 
-   It answers:
+10. The outcomes 3, 4 and 5 script for the villager's panel (focus,
+    scroll and marked text through 30 refreshes with the village
+    changing, 60 Tabs, Escape steps, no request to another site,
+    usable within a second):
 
-       {"id":1,"name":"Willowmere","ok":true,"old":"Cadel"}
+        sh checks/wa-villager.sh
 
-   and the state now carries it everywhere: the families list,
-   every villager of family 1 in `/api/state` (`family_name`:
-   "Willowmere"), the tree (`/api/family-tree?family=1`), and a
-   new feed line:
+    It takes about 80 seconds and ends:
 
-       renamed the Cadel family to Willowmere (renamed from the panel)
+        vendor: 495840 bytes (at most 600 KB), LICENSE present
+          focus, scroll and marked text held through 30 refreshes and 1 life-story looks
+        PASS desktop: stay-put, 60 Tabs, Escape steps and focus return, 275 requests all to this server, usable in 357ms at 1280x800
+          focus, scroll and marked text held through 30 refreshes and 1 life-story looks
+        PASS phone: stay-put, 60 Tabs, Escape steps and focus return, 275 requests all to this server, usable in 199ms at 390x844
+        PASS: wa-villager (outcomes 3, 4 and 5 for the villager panel at 1280x800 and 390x844)
 
-   A second family may not take the name:
+11. The layout check still opens every panel at both sizes, and now
+    finds nothing in either of the two panels:
 
-       curl -s -X POST http://localhost:8961/api/admin/families \
-         -H 'Content-Type: application/json' \
-         -d '{"id":2,"name":"Willowmere"}'
+        sh checks/layout-check.sh
 
-       the name "Willowmere" is already used by another family
+        PASS: layout check at 1280x800 and 390x844 — 56 known faults, all on the baseline list, self-test named every injected fault; report in /home/openloop/openloop-projects/openemergence/.git/openloop-evidence/layout-check.txt
+        PASS: layout-check.sh
 
-   In the browser the same refusal appears in the Families
-   section's note, as `refused: the name "Willowmere" is already
-   used by another family`, and a name with HTML such as
-   `<b>Bo</b>` is refused with "may only use letters" — it is
-   drawn as text, never as HTML. The name must be 2 to 20
-   letters, accents allowed, with a space, a hyphen or an
-   apostrophe only between letters.
-
-5. In the browser, open `http://localhost:8961`, press **Admin**,
-   and in the Families section choose a family, type a name and
-   press **Rename family**. The note says `renamed — done`, and
-   the families list, the tree and the feed show the new name at
-   once.
-
-6. It survives a save, a load and a restart:
-
-       curl -s -X POST http://localhost:8961/api/save
-       kill %1
-       /path/to/openemergence serve --load /tmp/day10.json --port 8961 &
-       curl -s http://localhost:8961/api/families | grep Willowmere
-
-   (`/api/save` writes back to the file the serve was loaded
-   from.) `checks/family-rename.sh` does exactly this, plus the
-   login leg below, in a real browser.
-
-## With a password, the rename needs the login
-
-7. Restart with a password set:
-
-       OPENEMERGENCE_ADMIN_PASSWORD=hunter2 \
-         /path/to/openemergence serve --load /tmp/day10.json --port 8961 &
-
-   In the admin panel, try the rename before logging in: the note
-   says `needs login — enter the admin password` and nothing
-   changes. Enter `hunter2` in the Login section and press
-   **Login**; the same rename then works. Watching — the list,
-   the tree and the map — stays open without a login.
-
-## Keep a family: My family
-
-8. Open `http://localhost:8961` in a browser. Open the Villager
-   tab (pick any villager on the map or in the Villagers list),
-   then press **My family** next to **My person** and choose a
-   family from the chooser. The button becomes `★ My family`,
-   a chip with the family's name hangs over the map and opens its
-   tree, and the family's people wear a gold ring on the map.
-   Reload the page: the family is still yours, ring and chip
-   included — the choice is kept in this browser only.
-
-9. Come back after a while. The card that tells what happened
-   to "My person" shares its six lines at most with the
-   family's news — births, couples, deaths — and closing it
-   marks everything seen. If the family has died out, the card
-   says so, names the last one and the day, and offers the
-   family tree as the story that is left of it. Choosing a
-   family that has already died out in the chooser opens its
-   tree straight away.
-
-   `checks/my-family.sh` sets the last visit back 25 days in the
-   browser and watches the card appear, alone and together with
-   "My person", and sets a family as seen just before it died
-   out to watch the died-out card and its tree.
-
-## The checks
-
-10. Run the checks for this part:
-
-        sh checks/my-family.sh
-        sh checks/family-rename.sh
-        sh checks/my-family-away-died-out.sh
-        sh checks/my-family-away-duplicate.sh
-        sh checks/families-admin-add.sh
-        sh checks/families-panel-row.sh
-        sh checks/families-here-badge.sh
-
-    They print, when they pass:
-
-        PASS: my-family.sh, pictures in /home/openloop/openloop-projects/openemergence-families/.git/openloop-evidence
-        PASS: family rename in the admin panel, everywhere at once, with login, surviving save, load and restart
-
-    The unit gates for the same outcomes run inside
-    `./verify.sh`:
-
-        go test ./internal/sim -run 'TestValidateFamilyName|TestAdminRenameFamily|TestRenameFamilySaveLoadReplay|TestRenameFamilyChangesNothing' -count=1 -v
-        go test ./cmd/openemergence -run 'TestAdminRenameFamilyAPI|TestAdminRenameFamilyNeedsLogin|TestFamilyNewsAPI' -count=1 -v
-
-    And the whole product, parts 1 and 2 included:
-
-        ./verify.sh
+    The other checks about the villager's panel — `person-page.sh`,
+    `my-family.sh`, `families-tree-life-heading.sh`,
+    `families-tree-back-relative.sh`, `wa-family-picker-keyboard.sh`
+    and `wa-family-picker-text.sh` — still pass. `web/PANELS.md` says which
+    part to use for what, how the theme and the helper work, and
+    how to add a new panel to the layout check.
 
 ## Quit
 
-11. Stop the serve you started in step 3 or 7, by its job or by
-    its process id:
-
-        kill %1
-
-    (or `kill <pid>` for the pid the shell printed when it
-    started). Remove the throwaway save if you like:
-
-        rm -f /tmp/day10.json
-
-    The checks clean up after themselves: each one kills the
-    servers it started, by the pid it recorded, and removes its
-    temporary directory.
+12. Press **Ctrl-C** in the window running `serve`. (If you started it
+    in the background, stop it by its PID: `kill %1` or
+    `kill $(cat serve.pid)` if you wrote one down.) Remove the save
+    with `rm day400.json` if you do not want to keep the village.

@@ -63,7 +63,8 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   const text = sel => run(`document.querySelector(${JSON.stringify(sel)})?.textContent || ''`);
   const click = async (find, what) => { // a real click, on what is really on top there
     const at = await run(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({block:'nearest'}); const r = e.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2;
-      return e.contains(document.elementFromPoint(x, y)) ? [x, y, r.height] : null })()`);
+      const hit = document.elementFromPoint(x, y); let root = hit; while (root && root.getRootNode && root.getRootNode() !== root && root.getRootNode().host) root = root.getRootNode().host;
+      return (e.contains(hit) || e === hit || e === root || (e.shadowRoot && e.shadowRoot.contains(hit))) ? [x, y, r.height] : null })()`);
     need(at, what + ' cannot be clicked');
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 });
     await sleep(250);
@@ -116,18 +117,18 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     await store(who.fresh, 12); await open();
     await until(`document.getElementById('away').textContent.includes('no longer alive')`, 'the news of the death');
     await picture(size + '.died');
-    await click(byText('#away button', 'Read the life story'), 'the story');
+    await click(byText('#away wa-button', 'Read the life story'), 'the story');
     await until(`/died of|no longer|exhaustion/.test(document.getElementById('life').textContent)`, 'how they died');
     await run(`document.querySelector('#life h3').scrollIntoView()`); await picture(size + '.dead');
     need((await text('#life')).includes(who.name), 'the name is not there as text');
     need(await run(`!document.querySelector('#life .xss, #away .xss, #myChip .xss')`), 'a name is HTML');
-    await click(byText('#life .kin button', who.name), 'the child');
+    await click(byText('#life .kin wa-button', who.name), 'the child');
     await until(`document.querySelector('#sel .title')?.textContent.includes(${JSON.stringify(who.name)})`, 'the child in the panel');
 
     // The card also makes that child my person.
     await store(who.fresh, 12); await open();
     await until(`!document.getElementById('away').hidden`, 'the card about the death');
-    await click(byText('#away button', 'Follow ' + who.name), 'Follow the child');
+    await click(byText('#away wa-button', 'Follow ' + who.name), 'Follow the child');
     await until(`JSON.parse(localStorage.getItem('oe-my-person')).id === ${who.kid}`, 'the child as my person');
 
     // Somebody whose grave is gone.
@@ -142,7 +143,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await until(`document.getElementById('away').textContent.includes('started again')`, 'that the village was started again');
   await until(`document.getElementById('life').textContent === ''`, 'an end to the story from the old village');
   await sleep(300); await picture('phone.again');
-  await click(byText('#away button', 'Pick somebody new'), 'Pick somebody new');
+  await click(byText('#away wa-button', 'Pick somebody new'), 'Pick somebody new');
   need(await run(`!document.getElementById('villager-list').hidden && !localStorage.getItem('oe-my-person')`), 'no list to pick from');
   need(!errors.length, 'page errors: ' + errors.join(' | '));
   console.log('PASS: person-page.sh, pictures in ' + out);
