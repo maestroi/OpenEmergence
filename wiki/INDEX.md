@@ -5,6 +5,7 @@
 - [[Admin login]] — goal-5 M4a/M4b, GOAL outcome 2, page lock disabled title "log in to change", --admin-password-file, POST /api/admin/login, oe_session cookie HttpOnly+SameSite=Strict, 401 without login, adminAuth gate, watching stays open, 429 wrong-password slowdown, --addr, watch-only 403
 - [[Checks yardstick]] — checks/M1–M8.sh + donegate.sh done-gate yardstick, goal-2 yardsticks, G6M1–G6M10 goal-6 yardsticks + sweep contract, tile-pixel census, fake model servers
 - [[School suites check]] — M1b, checks/school-suites.sh, gofmt/vet + ci.yml GOFLAGS: -timeout=30m, go test -timeout 9m ./cmd/... ./internal/llm ./internal/tune ./tools/..., internal/sim left out
+- [[School breakfast]] — M2, schoolBreakfast, hunger 90 before noon, meal before lessons, TestSchoolOutcomes12/breakfast
 - [[Version manifest]] — VERSION, --version, embed, manifest of record
 - [[Goal-6 outcome gates in CI]] — ci.yml Goal-6 outcome gates step, TestG6SweepMatchesSingleRun, TestG6NoStarvedWithFoodInStore, TestG6VillageShortForm, GOAL Done means outcomes 1/2/short 3/4
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
