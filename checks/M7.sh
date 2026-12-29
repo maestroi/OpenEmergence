@@ -43,9 +43,9 @@ ok "release.yml: tag-vs-VERSION, linux build, CHANGELOG notes"
 
 # Manifest pin re-recorded 0.5.4 -> 0.6.0 when GOAL-6 M10 bumped VERSION (the
 # old pin went red on the new manifest; the check still dies on any mismatch).
-[ "$(cat VERSION)" = "0.15.1" ] || die "VERSION says $(cat VERSION), must say 0.15.1"
+[ "$(cat VERSION)" = "0.15.2" ] || die "VERSION says $(cat VERSION), must say 0.15.2"
 grep -q '^## 0.10.0' CHANGELOG.md || die "CHANGELOG lacks the '## 0.10.0' section"
-ok "VERSION 0.15.1 + CHANGELOG section"
+ok "VERSION 0.15.2 + CHANGELOG section"
 
 for w in phone memor relational give --llm-parallel --llm-timeout llama; do
 	grep -qi -- "$w" README.md || die "README does not cover '$w'"
