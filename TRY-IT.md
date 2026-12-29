@@ -59,10 +59,15 @@ fetched from another site.
     Open `http://localhost:8949/` in a browser, then press **Pause**
     first, so the days do not run away while you look.
 
-4. Press **Villagers** under the map, then the row for **Dkezi**. Its
-   panel says `can write` — it learned at school, thirteen mornings
-   by day 180. Press **Uana** instead: its panel says `can write`
-   too, and as the teacher it says
+4. Press **Villagers** under the map, then the row for the pupil.
+   Its panel says `can write`, and its focus line says it is at
+   school.
+
+   The pupil to press is **Dkezi**.
+   The teacher this morning is **Mmoro**.
+
+   Press **Mmoro** instead: its panel says `can write` too, and as
+   the teacher it says
    `teacher: teaching at the school`.
 
 ## The old game with `school` off
@@ -112,8 +117,8 @@ fetched from another site.
    covers a hungry pupil at the school saying it is at school, not
    walking to the storehouse; `school-teacher-focus` covers the panel
    line for a teacher; `school-roof` covers the roof joining the
-   walls in the picture; `school-tryit-day180` covers step 4 above,
-   Uana teaching at 10:00 on day 180.
+   walls in the picture; `school-tryit-day180` covers step 4 above:
+   Mmoro teaching and Dkezi at school at 10:00 on day 180.
 
 ## Quit
 
