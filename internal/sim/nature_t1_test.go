@@ -29,10 +29,8 @@ func TestNatureT1LoadWorld(t *testing.T) {
 	if err := w.SetRule("tidy", 0); err != nil { // and from before the rule tidy
 		t.Fatal(err)
 	}
-	if err := w.SetRule("go_home", 0); err != nil { // and from before the rule go_home
-		t.Fatal(err)
-	}
-	w.SetBrain(llm.NewStub(1)) // run --llm stub's brain
+	w.RulesFromBefore("go_home") // and from before the rule go_home
+	w.SetBrain(llm.NewStub(1))   // run --llm stub's brain
 	for k := 0; k < 1440; k++ {
 		w.Tick()
 	}

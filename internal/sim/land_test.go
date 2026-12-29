@@ -32,12 +32,7 @@ func TestLandGround(t *testing.T) {
 			if !slices.Equal(back.Soil(), soil) || !slices.Equal(back.Stony(), stony) {
 				t.Errorf("size %d seed %d: a save has other ground", size, seed)
 			}
-			w.SetRule("land", 0)
-			w.SetRule("care", 0)       // and long lives
-			w.SetRule("real_names", 0) // and old seed names
-			w.SetRule("go_home", 0)    // and from before go_home
-			w.SetRule("life_days", 120)
-			w.SetRule("child_days", 12)
+			w.RulesFromBefore("land")
 			if len(w.Soil())+len(w.Stony()) != 0 {
 				t.Error("ground without the rule")
 			}
