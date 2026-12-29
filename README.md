@@ -1112,6 +1112,8 @@ nothing that stands changes when the rule does.
 | farmer | 2 for every farm, and 2 for the field of the first day |
 | quarrier | 1 for every loose rock, 4 for a quarry pit |
 | toolmaker | 1 for a workshop |
+| builder | 3, and one more for every 12 adults |
+| hauler | 2, and one more for every 12 adults |
 | all others | no limit |
 
 A camp keeps a tenth of its store free of food, so that stone and wood for the
@@ -1305,7 +1307,7 @@ any pace; `--day auto` runs the stub at `--day-min`.
 
 The release workflow also publishes this image as
 `ghcr.io/<owner>/<repository>:<version>` (`<version>` is the root `VERSION`
-manifest's content at the tag, e.g. `0.15.0`), so you can pull it instead of
+manifest's content at the tag, e.g. `0.15.1`), so you can pull it instead of
 building: `docker pull ghcr.io/<owner>/<repository>:<version>`.
 
 ## Running it in a swarm
@@ -1327,7 +1329,7 @@ you change are needed:
 
     export OE_HOST=village.example.com        # the Traefik Host rule
     export OE_NETWORK=oe-proxy                # the external proxy network
-    export OE_IMAGE_TAG=0.15.0                 # the image version to run
+    export OE_IMAGE_TAG=0.15.1                 # the image version to run
     export OE_LLM_URL=http://llm.example.com:8080/v1   # optional model
     export OE_LLM_MODEL=my-model                       # optional model
 
