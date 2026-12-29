@@ -423,6 +423,9 @@ func serve(args []string) int {
 	defer stop()
 	go stepWorldPaced(mu, box, 500*time.Millisecond, ctx.Done(), ctrl, tracker)
 	go autosaveLoop(mu, newAutosaver(mu, box, autosaveDir), ctx.Done()) // M7a: whole-world save at 06:00 every game day
+	if httpBrain != nil {
+		go watchModel(ctrl, panel, func() string { return httpBrain.Away(5 * time.Second) }, modelWatchEvery, ctx.Done())
+	}
 	if auto && tuneSrc != nil {
 		// M6b (GOAL.md L40): every 10 real seconds the auto day length is
 		// retuned from the model requests. The stub never tunes — auto runs

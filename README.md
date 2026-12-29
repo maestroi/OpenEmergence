@@ -295,7 +295,15 @@ its base URL (ending `/v1`) and name the model:
     llama-server -m model.gguf --port 8081    # serves /v1/chat/completions
     ./openemergence serve --llm http://localhost:8081/v1 --model my-model
 
-If the model server is down, slow or returns nonsense, that villager does a
+If the model server is off, or has another model loaded than `--model` names,
+`serve` stands still within about 20 seconds: the page says "Waiting: its AI is
+offline" or "Waiting: another AI model is loaded". The village goes on by itself
+once its model is back; Pause is not touched. It looks at the server's
+`/v1/models` every 10 seconds. A server without that list cannot tell, so the
+village plays on. Behind a gateway that lists models it cannot serve at the
+moment, `"ready": false` on the model's entry makes the village wait.
+
+If an answer fails, is slow or is nonsense, that villager does a
 safe fallback action (eat if hungry and carrying food, else sleep if it's night
 or energy is below 20, else idle), the feed says so in plain words — "The AI
 did not answer, so Mira went by habit." — with the technical error only in the

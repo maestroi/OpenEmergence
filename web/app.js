@@ -1716,7 +1716,9 @@ function poll() {
     pauseBtn.textContent = paused ? 'Play' : 'Pause';
     clock.textContent = 'Day ' + (s.day + 1) + ' — ' + s.time; // GOAL.md L7: day + time of day
     // M6a (GOAL.md L6): the panel shows the current pace, e.g. `1 day = 4 min (auto)`.
-    paceEl.textContent = (s.pace && s.pace.text) || '';
+    // while its AI is away the village stands still, and says why (model_watch.go)
+    paceEl.textContent = s.waiting ? 'Waiting: ' + s.waiting : (s.pace && s.pace.text) || '';
+    paceEl.className = s.waiting ? 'waiting' : '';
     byId('season').textContent = s.season?.text || ''; // the rule years: `winter, day 4 of 10, year 2`
     if (s.pace && s.pace.mode === 'auto' && speedSel.value !== 'auto') speedSel.value = 'auto';
     renderFeed(s); // GOAL.md L7: event feed of latest decisions with reasons

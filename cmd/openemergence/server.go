@@ -34,6 +34,7 @@ func newHandler(w *sim.World) http.Handler {
 type paceCtrl struct {
 	mu       sync.Mutex
 	paused   bool
+	waiting  string        // why the village waits for its AI model, "" when it does not (model_watch.go)
 	speed    int           // 1, 4 or 16
 	auto     bool          // M6a (GOAL.md L6): the game chooses the day length
 	fixedLen time.Duration // the fixed mode's 1× day length (serve's --day)
@@ -92,6 +93,21 @@ func (c *paceCtrl) setAutoLen(d time.Duration) {
 		c.dayLen = d
 	}
 	c.mu.Unlock()
+}
+
+// hold sets why the village waits for its AI model ("" lets it go on) and
+// returns what it was.
+func (c *paceCtrl) hold(why string) (was string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	was, c.waiting = c.waiting, why
+	return was
+}
+
+func (c *paceCtrl) waitingFor() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.waiting
 }
 
 func (c *paceCtrl) setPaused(p bool) {
@@ -208,6 +224,7 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		st.Pace = paceOfCtrl(ctrl) // M6a (GOAL.md L6): the panel shows the pace
 		if ctrl != nil {           // goal-6 pause-sync fix: the page starts synced to the server's pause
 			st.Paused, _ = ctrl.current()
+			st.Waiting = ctrl.waitingFor()
 		}
 		rw.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(rw).Encode(st)
@@ -600,7 +617,7 @@ func stepWorldPaced(mu *sync.Mutex, box *worldBox, base time.Duration, stop <-ch
 		case <-t.C:
 			if ctrl != nil {
 				paused, speed := ctrl.current()
-				if paused {
+				if paused || ctrl.waitingFor() != "" {
 					continue
 				}
 				interval := base
@@ -771,11 +788,12 @@ type stateJSON struct {
 	Day       int            `json:"day"`
 	Time      string         `json:"time"`
 	Rain      bool           `json:"rain"`
-	Paused    bool           `json:"paused"`          // goal-6 pause-sync fix: /api/state carries the server's pause so a fresh page starts synced
-	Size      int            `json:"size"`            // squares on a side of the map
-	Map       string         `json:"map"`             // names the tiles: they never change while a world lives
-	Tiles     []int          `json:"tiles,omitempty"` // left out for whoever asks with ?map= and has them
-	Soil      []int          `json:"soil,omitempty"`  // the rule land: squares of good soil and of stony ground; they go with the tiles
+	Paused    bool           `json:"paused"`            // goal-6 pause-sync fix: /api/state carries the server's pause so a fresh page starts synced
+	Waiting   string         `json:"waiting,omitempty"` // why the village waits for its AI model (model_watch.go)
+	Size      int            `json:"size"`              // squares on a side of the map
+	Map       string         `json:"map"`               // names the tiles: they never change while a world lives
+	Tiles     []int          `json:"tiles,omitempty"`   // left out for whoever asks with ?map= and has them
+	Soil      []int          `json:"soil,omitempty"`    // the rule land: squares of good soil and of stony ground; they go with the tiles
 	Stony     []int          `json:"stony,omitempty"`
 	Bushes    []bushJSON     `json:"bushes"`
 	Field     []fieldJSON    `json:"field"`
