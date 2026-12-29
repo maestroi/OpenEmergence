@@ -1,6 +1,6 @@
 # Direction
 
-**Focus:** M4b first — correct TRY-IT step 2 and pin its 28800-tick lines in `checks/school-tryit-day180.sh` (the 28800 leg is not in the check yet; the check currently proves step 4 only), proved by `sh checks/school-tryit-day180.sh`; then M4c, which uses the M4a names.
+**Focus:** M4c first — correct the CHANGELOG “The school at work” names (Uana → the M4a teacher/pupil, Mmoro/Dkezi) and remove the overnight claim, and rewrite the `school-tryit-day180` CHECKS.md bullet to describe the check without naming villagers, proved by `sh checks/school-tryit-day180.sh && ! grep -q 'Uana' CHANGELOG.md && ! grep -qi 'stays at the school overnight' CHANGELOG.md && grep -q 'school-tryit-day180' CHECKS.md`; then M5, the child's panel progress.
 **Parked:** releases, tags and version bumps; more than one school or teacher; food carried to school; schools for old saves; any new balance of food or jobs.
 **Watch:** M2 and M3 change every name, day and hash of a world with `school` 1, so record examples only after them; never loosen a limit of `TestSchoolOutcomes12`; with `school` 0 the hashes must stay; `-run` with no matching test exits 0, so grep `--- PASS`; M3 landed at `SchoolReach` 20, not 16; the recorded `discoveries-page` red is handled by M7's discovery-count corrections, not a separate fix; M5 `days` is the larger of `schoolMornings` and `writeDays / school_morning_days`, not their sum, because `writeDays` already grows by 3 per morning.
 
