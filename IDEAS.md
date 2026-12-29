@@ -7,6 +7,7 @@ The question behind it all: can an AI run a society when every villager has a mi
 
 ## Faults to fix first
 
+- **No addresses in error messages.** When the AI server doesn't answer, a villager's reason shows the whole technical error, address included, to everybody who opens the page, and it goes into the save. It should say something like "The AI didn't answer, so Mira went by habit", with the details only in the server's log. Saves from before must not show the address either.
 - **Everybody sleeps at home.** On 29 December 17 of 32 people slept in the street, up to 14 steps from home, though all had a bed.
 
 ## Small
