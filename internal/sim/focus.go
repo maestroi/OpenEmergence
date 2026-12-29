@@ -116,6 +116,10 @@ func jobReason(job string) (string, bool) {
 		return "building the house", true
 	case "hauler":
 		return "hauling materials", true
+	case "toolmaker":
+		return "making tools", true
+	case "teacher":
+		return "teaching at the school", true
 	}
 	return "", false
 }
