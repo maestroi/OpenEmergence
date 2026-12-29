@@ -6,6 +6,16 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **The land** (new rule `land`, on in a new world): some ground is good
+  soil, drawn dark, and crops grow half as fast again on it outside
+  winter; the ground around the rocks is stony, drawn grey, and a quarry
+  pit there gives half as much stone again. The village puts its farms on
+  good soil within reach and joins them into one farmland instead of
+  spreading them, and it keeps other buildings off good soil when it can.
+  It no longer opens a site across a river that is near in a straight
+  line and far on foot: such a site stayed open for good. Nothing is built
+  on a farm's field any more; only the first field was safe before. A world saved
+  before the rule goes on without it; the ground comes with a new world.
 - **The family chooser's died-out picks fit their buttons
   (fault 15)**: the text of a died-out family in "Choose my
   family" ("Fennel — 0 alive · 4 ever · died out, last was Otto,

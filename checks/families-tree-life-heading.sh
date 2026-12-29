@@ -14,7 +14,7 @@ CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go test ./cmd/openemergence -run '^TestLifeCarriesFamily$' -count=1 -v || die "the life story does not carry the family name"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
+"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"

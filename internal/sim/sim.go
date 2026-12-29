@@ -508,6 +508,7 @@ type World struct {
 	// back into a tree) and the work in flight (chop ticks per tree, quarry
 	// ticks per rock tile).
 	rockAt   map[int]int
+	grounds  [2][]bool  // land.go: good soil and stony ground, from the seed; nil until asked for in a world from a save
 	rockRng  *rand.Rand // the outcrops' own stream (the landscape rng never moves)
 	wdist    []int      // lazy BFS distance to the nearest water per tile (shore placement; never saved)
 	stumpAt  map[int]int
@@ -724,6 +725,7 @@ func NewWorldSized(seed int64, villagers int, resourceScale float64, size int) *
 			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle", Job: "none", Home: -1, workTile: -1,
 		})
 	}
+	w.makeLand()      // land.go: good soil and stony ground
 	w.initRelations() // M4b: every pair starts at 0
 	w.initAskState()  // M1b-2: the spacing clock and the met-today pairs start fresh
 	w.beginLives()

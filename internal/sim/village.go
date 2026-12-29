@@ -396,7 +396,7 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 				return false
 			}
 			if dx >= 0 && dx < fw && dy >= 0 && dy < fh {
-				if w.isField(i) {
+				if w.isField(i) || w.landOn() && w.plotFieldAt(tx, ty) { // isField knows only the field of the first day
 					return false
 				}
 			}
@@ -405,10 +405,14 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 			}
 		}
 	}
+	farms := kind == "farm_plot" && w.landOn()
 	for i := range w.buildings { // no copies: asked for every square of the map
 		b := &w.buildings[i]
 		bw, bh, _ := BuildingSpan(b.Kind)
 		if b.X <= x+fw && b.X+bw >= x && b.Y <= y+fh && b.Y+bh >= y {
+			if farms && b.Kind == kind && !(b.X < x+fw && b.X+bw > x && b.Y < y+fh && b.Y+bh > y) {
+				continue // land.go: farms stand side by side
+			}
 			return false
 		}
 	}

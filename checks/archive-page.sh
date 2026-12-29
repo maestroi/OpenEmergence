@@ -24,7 +24,7 @@ LOG=/tmp/opencode/archive-page-serve.log
 S="http://localhost:$PORT"
 trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null' EXIT
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-"$BIN" run --seed 12 --ticks 20160 --llm stub --save "$SAVE" >/dev/null 2>&1 \
+"$BIN" run --seed 12 --ticks 20160 --llm stub --rules checks/before-land.json --save "$SAVE" >/dev/null 2>&1 \
 	|| die "the saved village could not be played (seed 12, 140 days)"
 "$BIN" serve --load "$SAVE" --port "$PORT" --llm stub >"$LOG" 2>&1 &
 echo $! > "$PID"

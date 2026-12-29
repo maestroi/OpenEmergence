@@ -89,6 +89,7 @@ func TestTownPit(t *testing.T) {
 	// --- a world without rocks: the village wants a pit and builds it from wood alone ---
 	w := NewWorld(1)
 	w.Rules().Set("town", 1)
+	w.Rules().Set("land", 0) // a pit on plain ground
 	w.rockAt = map[int]int{} // a map without any rock counts as 0 stone
 	feedFields(w)
 	if !w.wantsPit() {

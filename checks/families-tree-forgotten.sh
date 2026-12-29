@@ -16,7 +16,7 @@ die() { echo "FAIL: $1"; exit 1; }
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 14400 --llm stub --save "$TMP/day100.json" >/dev/null 2>&1 || die "the day-100 village could not be played"
+"$TMP/oe" run --seed 1 --ticks 14400 --llm stub --rules checks/before-land.json --save "$TMP/day100.json" >/dev/null 2>&1 || die "the day-100 village could not be played"
 python3 - "$TMP/day100.json" "$TMP/forgotten.json" <<'PY' || die "could not prune the save to a forgotten book"
 import json, sys
 d = json.load(open(sys.argv[1]))

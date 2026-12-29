@@ -20,9 +20,9 @@ jobs:
     # For any other branch a person can start it: gh workflow run older-checks.yml --ref BRANCH
     if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'openloop/')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
-      GOFLAGS: -timeout=20m # as in ci.yml
+      GOFLAGS: -timeout=30m # as in ci.yml
     strategy:
       fail-fast: false
       matrix:

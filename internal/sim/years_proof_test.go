@@ -108,6 +108,7 @@ func TestYearsOffIsTheOldGame(t *testing.T) {
 				}
 				w.SetRule("tidy", 0)    // the proof hashes are the ones from before it
 				w.SetRule("writing", 0) // and from before writing
+				w.SetRule("land", 0)    // and from before land
 				if ticks(w, month); w.StateHash() != want.day30[i] {
 					t.Fatalf("state %016x after 30 days, was %016x", w.StateHash(), want.day30[i])
 				}

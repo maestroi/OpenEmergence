@@ -662,14 +662,14 @@ function layoutMap() {
 // takeMap gives a new state its tiles. They never change while a world lives,
 // so the server leaves them out for a page that names the map it has. False: a
 // late answer about a map that is gone.
-let mapId = '', tiles;
+let mapId = '', tiles, soil, stony;
 function takeMap(s) {
   const id = s.map || '';
   if (!s.tiles) {
-    s.tiles = tiles;
+    [s.tiles, s.soil, s.stony] = [tiles, soil, stony];
     return id === mapId;
   }
-  tiles = s.tiles;
+  [tiles, soil, stony] = [s.tiles, s.soil, s.stony];
   mapId = id;
   const size = Math.sqrt(tiles.length);
   if (size !== N) {
@@ -901,11 +901,19 @@ function terrain(s) {
   if (hasDoors(s)) roads.clear(); // the rule `layout`: only real paths, see paths()
   const bushes = new Set(s.bushes?.map(at));
   const saplings = new Set(s.saplings || []); // goal-8 M7: the sapling stands where the tree will
+  // The rule `land`: good soil is dark earth, stony ground grey with pebbles.
+  const soil = new Set(s.soil), stony = new Set(s.stony);
   s.tiles.forEach((t,i) => {
     // Stable visual variation, independent of the world's RNG.
     const n = variation(i);
     const g = meadow.grass;
-    place(mapG,meadow,g[n%100 < 6 ? 9+n%2 : n%9],px(i),foot(i),['grass','forest','river'][t]);
+    const ground = place(mapG,meadow,g[n%100 < 6 ? 9+n%2 : n%9],px(i),foot(i),['grass','forest','river'][t]);
+    const inside = set => [i-1,i+1,i-N,i+N].every(j => set.has(j)); // the edge is paler
+    if (soil.has(i)) ground.tint = inside(soil) ? 0xd2a87c : 0xe6cba8;
+    else if (stony.has(i)) {
+      ground.tint = inside(stony) ? 0xccc8d2 : 0xe2e0e6;
+      if (n%3===0) place(mapG,details,details.gravel,px(i),foot(i),'pebbles');
+    }
     if (t===1) {
       const x = i%N, y = Math.floor(i/N);
       if (saplings.has(i)) {
@@ -1210,7 +1218,7 @@ function drawMap(s) {
   }
   buildings(s);
   paths(s);
-  const key = JSON.stringify([look,s.seed,s.tiles,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),hasDoors(s),s.graveyard]);
+  const key = JSON.stringify([look,s.seed,s.tiles,s.soil,s.stony,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),hasDoors(s),s.graveyard]);
   if (key !== landscape) {
     landscape = key;
     harvest = null;
