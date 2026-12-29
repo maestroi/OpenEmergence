@@ -88,19 +88,37 @@ func (t *askTracker) end(name string) {
 	t.mu.Unlock()
 }
 
-// loadStats reads persisted totals from path (missing file = zeros).
+// persistedStats is the on-disk form: totals plus today's counts and the
+// day they belong to, so a restart on the same day keeps today's counts.
+type persistedStats struct {
+	Stats AIStats `json:"stats"`
+	Today AIStats `json:"today"`
+	Day   int     `json:"day"`
+}
+
+// loadStats reads persisted totals from path (missing file = zeros). Files
+// written before today's counts were persisted hold a bare AIStats.
 func (t *askTracker) loadStats(path string) {
 	t.statsPath = path
-	if b, err := os.ReadFile(path); err == nil {
-		_ = json.Unmarshal(b, &t.stats)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return
 	}
+	var p persistedStats
+	if err := json.Unmarshal(b, &p); err == nil && (p.Stats != (AIStats{}) || p.Today != (AIStats{}) || p.Day != 0) {
+		t.stats, t.today, t.day = p.Stats, p.Today, p.Day
+		return
+	}
+	_ = json.Unmarshal(b, &t.stats)
 }
 
 func (t *askTracker) persist() {
 	if t.statsPath == "" {
 		return
 	}
-	if b, err := json.Marshal(t.stats); err == nil {
+	// Caller holds t.mu (Requested).
+	p := persistedStats{Stats: t.stats, Today: t.today, Day: t.day}
+	if b, err := json.Marshal(p); err == nil {
 		_ = os.MkdirAll(filepath.Dir(t.statsPath), 0o755)
 		_ = os.WriteFile(t.statsPath+".tmp", b, 0o644)
 		_ = os.Rename(t.statsPath+".tmp", t.statsPath)

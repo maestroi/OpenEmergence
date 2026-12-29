@@ -523,22 +523,34 @@ func (w *World) TrimLogs(tick int) {
 // scrubSaveDoc rewrites pre-change fallback reasons that carried a technical
 // error (address/port/Go text) into the plain sentence, so an old save shows
 // no address once loaded. Reasons are display text only; the hash is unaffected.
+func scrubReason(r, villager string) string {
+	idx := strings.Index(r, "model failed (")
+	if idx < 0 {
+		return r
+	}
+	rest := r[idx+len("model failed ("):]
+	if end := strings.Index(rest, "), fallback: "); end >= 0 {
+		name := villager
+		if name == "" {
+			name = "The villager"
+		} else {
+			name = "The AI did not answer, so " + name
+		}
+		return r[:idx] + name + " went by habit. " + rest[end+len("), fallback: "):]
+	}
+	if end := strings.Index(rest, ")"); end >= 0 {
+		return r[:idx] + "The AI did not answer, so " + villager + " went by habit."
+	}
+	return r
+}
+
 func scrubSaveDoc(doc SaveDoc) SaveDoc {
 	for i := range doc.Decisions {
-		r := doc.Decisions[i].Reason
-		if idx := strings.Index(r, "model failed ("); idx >= 0 {
-			rest := r[idx+len("model failed ("):]
-			if end := strings.Index(rest, "), fallback: "); end >= 0 {
-				name := doc.Decisions[i].Villager
-				if name == "" {
-					name = "The villager"
-				} else {
-					name = "The AI did not answer, so " + name
-				}
-				doc.Decisions[i].Reason = r[:idx] + name + " went by habit. " + rest[end+len("), fallback: "):]
-			} else if end := strings.Index(rest, ")"); end >= 0 {
-				doc.Decisions[i].Reason = r[:idx] + "The AI did not answer, so " + doc.Decisions[i].Villager + " went by habit."
-			}
+		doc.Decisions[i].Reason = scrubReason(doc.Decisions[i].Reason, doc.Decisions[i].Villager)
+	}
+	for i := range doc.Villagers {
+		for j := range doc.Villagers[i].Recent {
+			doc.Villagers[i].Recent[j].Reason = scrubReason(doc.Villagers[i].Recent[j].Reason, doc.Villagers[i].Recent[j].Villager)
 		}
 	}
 	return doc

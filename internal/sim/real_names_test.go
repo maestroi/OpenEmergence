@@ -34,6 +34,43 @@ func TestRealNamesFiveHundredBirths(t *testing.T) {
 	}
 }
 
+func TestRealNamesListHasNoDuplicatesAndIsDeterministic(t *testing.T) {
+	seen := map[string]bool{}
+	for _, n := range realNames {
+		if seen[n] {
+			t.Fatalf("duplicate name %q in realNames", n)
+		}
+		seen[n] = true
+	}
+	run := func() []string {
+		living := map[string]bool{}
+		var order []string
+		for n := 0; n < 500; n++ {
+			name, ok := pickRealName(42, n, living)
+			if !ok {
+				t.Fatalf("birth %d: no name left", n)
+			}
+			living[name] = true
+			order = append(order, name)
+			if len(order) > 60 {
+				delete(living, order[0])
+				order = order[1:]
+			}
+		}
+		return order
+	}
+	// Re-run from scratch: same seed, same names again (compare, not just run).
+	first, second := run(), run()
+	if len(first) != len(second) {
+		t.Fatalf("lengths differ: %d vs %d", len(first), len(second))
+	}
+	for i := range first {
+		if first[i] != second[i] {
+			t.Fatalf("birth %d: %s vs %s", i, first[i], second[i])
+		}
+	}
+}
+
 func TestRealNamesRuleDefaults(t *testing.T) {
 	if got := NewWorld(1).Rule("real_names"); got != 1 {
 		t.Fatalf("new world real_names=%d, want 1", got)

@@ -764,14 +764,11 @@ var realNames = []string{
 	"Per", "Anna", "Johan", "Maria", "Anders", "Eva", "Lars-Erik", "Birgitta", "Sten", "Gun",
 	"Torsten", "Inger", "Bo", "Ulla", "Jan", "Margit", "Kjell", "Barbro", "Sune", "Rut",
 	"Gunnar", "Maj", "Rolf", "Kristina", "Lennart", "Susanne", "Christer", "Anita", "Mikael", "Yvonne",
-	"Peter", "Monica", "Anders", "Lena", "Stefan", "Katarina", "Jesper", "Helena", "Martin", "Anna-Lena",
-	"Daniel", "Carina", "Andreas", "Susanne", "Johan", "Elin", "Marcus", "Johanna", "Tobias", "Emelie",
-	"Simon", "Josefin", "Filip", "Elinor", "Axel", "Maja", "Oscar", "Alma", "Leo", "Saga",
-	"Vincent", "Alice", "Erik", "Molly", "Hugo", "Agnes", "Oliver", "Elsa", "Arvid", "Majken",
-	"Felix", "Clara", "Emil", "Ebba", "Noel", "Alva", "Isak", "Freja", "Albin", "Thea",
-	"Lucas", "Wilma", "Ebbe", "Astrid", "Viggo", "Maj", "Hjalmar", "Sigrid", "Rune", "Tove",
-	"Mats", "Karin", "Per", "Anna", "Johan", "Maria", "Anders", "Eva", "Lars", "Birgitta",
-	"Sten", "Gun", "Torsten", "Inger", "Bo", "Ulla", "Jan", "Margit", "Kjell", "Barbro",
+	"Peter", "Monica", "Lena", "Stefan", "Katarina", "Jesper", "Helena", "Martin", "Anna-Lena", "Daniel",
+	"Carina", "Andreas", "Marcus", "Johanna", "Tobias", "Emelie", "Simon", "Josefin", "Elinor", "Oscar",
+	"Alma", "Leo", "Saga", "Vincent", "Erik", "Molly", "Agnes", "Oliver", "Arvid", "Majken",
+	"Felix", "Clara", "Ebba", "Noel", "Alva", "Isak", "Freja", "Thea", "Lucas", "Wilma",
+	"Ebbe", "Viggo",
 }
 
 // pickRealName deterministically picks a real name not in living; ok=false

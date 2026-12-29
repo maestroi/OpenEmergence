@@ -22,4 +22,8 @@ func TestAIStatsPersistAndToday(t *testing.T) {
 	if got, _ := tr2.statsSnapshot(); got != total {
 		t.Fatalf("reloaded %v, want %v", got, total)
 	}
+	// A restart on the same day keeps today's counts too.
+	if _, today := tr2.statsSnapshot(); today != (AIStats{1, 0, 5, 2}) {
+		t.Fatalf("reloaded today %v, want {1 0 5 2}", today)
+	}
 }
