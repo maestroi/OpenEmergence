@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/rand"
 	"slices"
+	"strings"
 )
 
 // The save document (PLAN contract): {seed, tick, rng, tiles, bushes, field,
@@ -519,10 +520,34 @@ func (w *World) TrimLogs(tick int) {
 	}
 }
 
+// scrubSaveDoc rewrites pre-change fallback reasons that carried a technical
+// error (address/port/Go text) into the plain sentence, so an old save shows
+// no address once loaded. Reasons are display text only; the hash is unaffected.
+func scrubSaveDoc(doc SaveDoc) SaveDoc {
+	for i := range doc.Decisions {
+		r := doc.Decisions[i].Reason
+		if idx := strings.Index(r, "model failed ("); idx >= 0 {
+			rest := r[idx+len("model failed ("):]
+			if end := strings.Index(rest, "), fallback: "); end >= 0 {
+				name := doc.Decisions[i].Villager
+				if name == "" {
+					name = "The villager"
+				} else {
+					name = "The AI did not answer, so " + name
+				}
+				doc.Decisions[i].Reason = r[:idx] + name + " went by habit. " + rest[end+len("), fallback: "):]
+			} else if end := strings.Index(rest, ")"); end >= 0 {
+				doc.Decisions[i].Reason = r[:idx] + "The AI did not answer, so " + doc.Decisions[i].Villager + " went by habit."
+			}
+		}
+	}
+	return doc
+}
+
 // LoadSave rebuilds a world from a save document; a document that cannot
 // describe a world is an error, never a half-loaded world.
 func LoadSave(doc SaveDoc) (*World, error) {
-	doc = beforeRules(doc)
+	doc = scrubSaveDoc(beforeRules(doc))
 	size := doc.mapSize()
 	if err := CheckMapSize(size); err != nil {
 		return nil, fmt.Errorf("save: %w", err)

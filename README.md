@@ -294,8 +294,10 @@ its base URL (ending `/v1`) and name the model:
 
 If the model server is down, slow or returns nonsense, that villager does a
 safe fallback action (eat if hungry and carrying food, else sleep if it's night
-or energy is below 20, else idle), the feed says so, and the world keeps
-running. A save from a model run replays without calling the model — the save
+or energy is below 20, else idle), the feed says so in plain words — "The AI
+did not answer, so Mira went by habit." — with the technical error only in the
+server's log, and the world keeps running. A save made before this wording
+shows the plain sentence once loaded. A save from a model run replays without calling the model — the save
 holds every decision.
 
 If the server needs a key, set `OPENEMERGENCE_LLM_KEY` in the environment:

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math/rand"
 	"net/http"
 	"os"
@@ -633,6 +634,19 @@ func (c *HTTPClient) letTalk() (held bool) {
 	return held
 }
 
+// plainFailure is what a person sees when the AI does not answer: the
+// technical error goes to the server log only, never into a reason, feed or save.
+func plainFailure(name string) string {
+	if name == "" {
+		return "The AI did not answer, so the villager went by habit."
+	}
+	return "The AI did not answer, so " + name + " went by habit."
+}
+
+func logFailure(name string, err error) {
+	log.Printf("model failed for %s: %v", name, err)
+}
+
 // Decide asks the model and applies its reply. On any failure — unreachable,
 // timeout, invalid JSON, disallowed action — it answers GOAL.md L29's
 // fallback with the feed saying so ("fallback" in the reason).
@@ -646,7 +660,8 @@ func (c *HTTPClient) Decide(v sim.VillagerView) (sim.Decision, error) {
 		if errors.Is(err, ErrNoFreeSlot) {
 			fb.Reason = "no free slot, fallback: " + fb.Reason
 		} else {
-			fb.Reason = "model failed (" + err.Error() + "), fallback: " + fb.Reason
+			logFailure(v.Name, err)
+			fb.Reason = plainFailure(v.Name) + " " + fb.Reason
 		}
 		fb.Source = "fallback"
 		return fb, nil

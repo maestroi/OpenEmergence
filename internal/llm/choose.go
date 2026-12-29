@@ -154,7 +154,8 @@ func (c *HTTPClient) Choose(v sim.ChoiceView) (sim.Choice, error) {
 		fb.Why = "no free slot, fallback: " + fb.Why
 	} else {
 		atomic.AddInt64(&c.failed, 1)
-		fb.Why = "model failed (" + err.Error() + "), fallback: " + fb.Why
+		logFailure(v.Name, err)
+		fb.Why = plainFailure(v.Name) + " " + fb.Why
 	}
 	return fb, nil
 }
