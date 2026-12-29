@@ -40,6 +40,7 @@ func TestWritingOutcomes12(t *testing.T) {
 				w := sim.NewWorld(int64(s))
 				w.SetRule("care", 0)       // with long lives less is lost, and there are fewer books in 400 days
 				w.SetRule("real_names", 0) // and old seed names
+				w.SetRule("go_home", 0)    // and from before go_home
 				w.SetRule("life_days", 120)
 				w.SetRule("child_days", 12)
 				w.SetBrain(llm.NewStub(int64(s)))
@@ -153,6 +154,7 @@ func TestWritingOffGoldenHash(t *testing.T) {
 	w.SetRule("land", 0)       // the hash is from before land
 	w.SetRule("care", 0)       // and long lives
 	w.SetRule("real_names", 0) // and old seed names
+	w.SetRule("go_home", 0)    // and from before go_home
 	w.SetRule("life_days", 120)
 	w.SetRule("child_days", 12)
 	for range 14400 {
