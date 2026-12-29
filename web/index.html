@@ -120,8 +120,13 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 #model-details :is(th,td) { padding:3px 6px; border-bottom:1px solid var(--edge); text-align:right }
 #model-details th[scope=row] { text-align:left }
 #model-breakdown { margin:8px 0 0 }
+/* The table opens over the feed or the panel, not between them. */
+#model-details { position:relative }
+#model-details::part(content) { position:absolute; right:0; bottom:100%; z-index:5; width:280px; background:#122a2d; border:1px solid var(--edge); border-radius:8px }
 @media (min-width:700px) {
-  #layout:has(#model-details[open]) { --chat-min:240px }
+  /* fixed: the chat box cuts off what sticks out of it */
+  #model-details { width:280px }
+  #model-details::part(content) { position:fixed; right:auto; bottom:66px }
 }
 @media (max-width:699px) {
   #chat-bar button { min-width:44px }

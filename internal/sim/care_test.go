@@ -57,6 +57,7 @@ func TestCareWho(t *testing.T) {
 	w.village.Food = 5000
 	w.SetRule("care", 0)
 	w.SetRule("real_names", 0) // and old seed names
+	w.SetRule("go_home", 0)    // and from before go_home
 	if w.Small(kid) || w.missing(1) != 0 || w.careReserve() != 0 {
 		t.Error("the rule is off and still counts")
 	}

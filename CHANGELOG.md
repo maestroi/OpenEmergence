@@ -6,7 +6,12 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
-- The villager panel puts needs and activity first, with details you can expand. The AI footer opens to show usage.
+- **People sleep at home**: in a new village everybody with a house goes home
+  in time for the night. Before, seven in ten slept in the street, though they
+  had a house. Older saves go on as they were (the rule `go_home`).
+- **A clearer panel**: who somebody is, what they do now and why, and what is
+  wrong come first; the rest opens section by section. The numbers of the AI
+  are a small table behind a short line.
 
 ## 0.15.3
 
