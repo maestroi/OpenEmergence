@@ -1,10 +1,12 @@
 #!/bin/sh
 # checks/school-hunger.sh — routine villagers eat from the store before
-# hunger passes 90: the unit tests pin a villager below the day's eat
-# line, far from a full store, turning round for a meal, and a
-# well-fed villager keeping its walk. The live leg then serves the
+# hunger passes 90: the unit tests pin a child at eat_relief and a
+# grown-up at 80, far from a full store, turning round for a meal, and
+# well-fed villagers keeping their walk. The live leg then serves the
 # day-180 seed-1 save and polls /api/state for 288 ticks at 16x,
-# failing if anyone is above hunger 90 while food_days >= 2.
+# failing if anyone is above hunger 90 while .village.food_days >= 2,
+# and failing if no poll ever sees .village.food_days >= 2 (so the
+# live leg cannot pass vacuously on a missing field).
 set -u
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p /tmp/opencode
@@ -13,7 +15,16 @@ go test ./internal/sim -run '^TestSchoolHunger' -count=1 -v \
 	> /tmp/opencode/school-hunger-unit.log 2>&1 \
 	|| { tail -n 30 /tmp/opencode/school-hunger-unit.log; exit 1; }
 grep -q -- '--- PASS: TestSchoolHungerRoutineWalkInterrupted' /tmp/opencode/school-hunger-unit.log || exit 1
+grep -q -- '--- PASS: TestSchoolHungerParticipantWalkTurnsForMeal' /tmp/opencode/school-hunger-unit.log || exit 1
+grep -q -- '--- PASS: TestSchoolHungerAtDoorMidMorningTurnsForMeal' /tmp/opencode/school-hunger-unit.log || exit 1
+grep -q -- '--- PASS: TestSchoolHungerAtDoorEatsBeforeNoonStoreWalk' /tmp/opencode/school-hunger-unit.log || exit 1
+grep -q -- '--- PASS: TestSchoolHungerSleepingAtDoorWakesForMeal' /tmp/opencode/school-hunger-unit.log || exit 1
+grep -q -- '--- PASS: TestSchoolHungerSleeperWakesForStoreWalk' /tmp/opencode/school-hunger-unit.log || exit 1
+grep -q -- '--- PASS: TestSchoolHungerGrownUpAt80TurnsRound' /tmp/opencode/school-hunger-unit.log || exit 1
+grep -q -- '--- PASS: TestSchoolHungerGrownUpAt79KeepsWalk' /tmp/opencode/school-hunger-unit.log || exit 1
 grep -q -- '--- PASS: TestSchoolHungerWellFedWalkKeepsGoing' /tmp/opencode/school-hunger-unit.log || exit 1
+grep -q -- '--- PASS: TestSchoolHungerArchiveWriterTurnsForMeal' /tmp/opencode/school-hunger-unit.log || exit 1
+grep -q -- '--- PASS: TestSchoolHungerSchoolWalkTurnsForMeal' /tmp/opencode/school-hunger-unit.log || exit 1
 
 BIN=${BIN:-/tmp/opencode/oe}
 if [ ! -x "$BIN" ]; then
@@ -30,16 +41,27 @@ cat > /tmp/opencode/school-hunger-assert.sh <<'EOF'
 set -u
 curl -sf -X POST "$OE_PROBE_URL/api/speed" -d "16" >/dev/null || exit 1
 seen=0
+saw_food=0
 for _ in $(seq 1 600); do
 	curl -sf "$OE_PROBE_URL/api/state" > /tmp/opencode/school-hunger-state.json || exit 1
 	tick=$(jq -r '.tick' /tmp/opencode/school-hunger-state.json)
-	fails=$(jq -r '
-		if (.food_days // 0) >= 2 then
-			[.villagers[] | select(.hunger > 90) | "\(.name) \(.hunger)"]
-		else [] end | join(", ")' /tmp/opencode/school-hunger-state.json)
-	if [ -n "$fails" ]; then
-		echo "FAIL: hunger >90 beside $(jq -r '.food_days' /tmp/opencode/school-hunger-state.json) days at tick $tick: $fails"
-		exit 1
+	food_days=$(jq -r '.village.food_days // 0' /tmp/opencode/school-hunger-state.json)
+	if [ "$food_days" != "0" ]; then
+		# jq prints an integer without a decimal point; compare numerically
+		# via awk so "2" and "13.1" both count, and "1.9" does not.
+		if awk -v f="$food_days" 'BEGIN { exit !(f >= 2) }'; then
+			saw_food=1
+		fi
+	fi
+	if [ "$saw_food" = 1 ]; then
+		fails=$(jq -r '
+			if (.village.food_days // 0) >= 2 then
+				[.villagers[] | select(.hunger > 90) | "\(.name) \(.hunger)"]
+			else [] end | join(", ")' /tmp/opencode/school-hunger-state.json)
+		if [ -n "$fails" ]; then
+			echo "FAIL: hunger >90 beside $food_days days at tick $tick: $fails"
+			exit 1
+		fi
 	fi
 	seen=$((seen + 1))
 	if [ "$tick" -ge $((25980 + 288)) ]; then
@@ -49,7 +71,8 @@ for _ in $(seq 1 600); do
 done
 tick=$(jq -r '.tick' /tmp/opencode/school-hunger-state.json)
 [ "$tick" -ge $((25980 + 288)) ] || { echo "FAIL: only reached tick $tick after $seen polls, want at least $((25980 + 288))"; exit 1; }
-echo "live serve --load: no hunger >90 with food_days >= 2 over ticks 25980-$tick ($seen polls)"
+[ "$saw_food" = 1 ] || { echo "FAIL: no poll saw .village.food_days >= 2 over ticks 25980-$tick; the hunger guard never ran"; exit 1; }
+echo "live serve --load: no hunger >90 with .village.food_days >= 2 over ticks 25980-$tick ($seen polls)"
 EOF
 tools/oe-probe "$BIN" serve --load /tmp/opencode/school-hunger-day180.json \
 	--port 8961 --llm stub -- /tmp/opencode/school-hunger-assert.sh || exit 1

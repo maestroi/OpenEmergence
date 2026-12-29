@@ -311,16 +311,19 @@ func (w *World) goArchiveDoor(i int, b Building) bool {
 		return true
 	}
 	_, fh := b.Span()
-	// Goal "archive": the hunger branch of shiftStep leaves this walk alone,
-	// the way a meal walk is left alone — the archive can stand far from the
-	// store, and a hungry walker would otherwise turn back every time.
+	// Goal "archive": the hunger branch of shiftStep leaves this walk alone
+	// while a store walk from here would still land at or below the health
+	// line — the archive can stand far from the store, and a hungry walker
+	// would otherwise turn back every time. Once the projection passes,
+	// the meal comes first.
 	w.walkTo(i, b.X, b.Y+fh, "archive")
 	return false
 }
 
 // atArchiveNow reports whether villager i stands at a finished, usable
 // archive's door. The hunger branch of shiftStep leaves such a villager
-// alone: it has come to write or read, and archiveWork runs next.
+// alone while a store walk from here would still land at or below the
+// health line: it has come to write or read, and archiveWork runs next.
 func (w *World) atArchiveNow(i int) bool {
 	bi, ok := w.archive()
 	return ok && w.buildings[bi].atArchiveDoor(w.villagers[i].X, w.villagers[i].Y)

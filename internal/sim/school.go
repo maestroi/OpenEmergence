@@ -326,11 +326,28 @@ func (w *World) goSchoolDoor(i int) bool {
 // HealthHungerAt. Hunger and the ticks left rise and fall together, so
 // the sum does not change while time passes — nobody turns round
 // halfway — and a meal drops hunger, so it is false afterwards.
+// A participant already at the door also eats when it would arrive
+// above the line on a store walk started at noon (hunger at noon plus
+// the walk to the store): waiting for noon and then walking there
+// climbs past 90 on the way, as seen live on day 180 seed 1.
 func (w *World) schoolBreakfast(i int) bool {
 	if !w.schoolOpen() || !w.schoolMorningParticipant(i) {
 		return false
 	}
-	return w.villagers[i].Hunger+w.Rule("hunger_per_tick")*(schoolMorningEnd-w.tick%DayTicks) > HealthHungerAt
+	v := &w.villagers[i]
+	left := schoolMorningEnd - w.tick%DayTicks
+	if v.Hunger+w.Rule("hunger_per_tick")*left > HealthHungerAt {
+		return true
+	}
+	if w.atSchoolNow(i) && (v.atSchoolTicks >= schoolMinTicks || left <= 12) {
+		// The morning is already counted, or noon is too near for
+		// a counted morning to survive a meal walk, so leaving
+		// loses nothing; earlier, stay for the two hours.
+		if d, ok := w.ticksToStore(i); ok && v.Hunger+w.Rule("hunger_per_tick")*(left+d) >= HealthHungerAt-1 {
+			return true
+		}
+	}
+	return false
 }
 
 // schoolMorningParticipant reports whether i is teaching or attending

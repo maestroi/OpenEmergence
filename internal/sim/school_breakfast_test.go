@@ -67,13 +67,16 @@ func TestSchoolBreakfastPupilEatsThenSchool(t *testing.T) {
 }
 
 func TestSchoolBreakfastNotHungryGoesStraightToSchool(t *testing.T) {
-	w := breakfastWorld(t, 40)
+	// Hunger 30 reaches only 66 by noon and 81 on a store walk from
+	// the door, so no meal is ever needed. (Hunger 40 needs one once
+	// the counted hours are in: noon plus the store walk passes 90.)
+	w := breakfastWorld(t, 30)
 	sawMeal, sawEat, _, _ := runMorning(w, 1, schoolMorningEnd-1)
 	if sawMeal || sawEat {
-		t.Fatal("a pupil with hunger 40 at 06:00 went for a meal instead of school")
+		t.Fatal("a pupil with hunger 30 at 06:00 went for a meal instead of school")
 	}
 	if !w.atSchoolNow(1) || w.villagers[1].Action != "school" {
-		t.Fatalf("a pupil with hunger 40 at 06:00 is at (%d,%d) doing %q, want at the school's door", w.villagers[1].X, w.villagers[1].Y, w.villagers[1].Action)
+		t.Fatalf("a pupil with hunger 30 at 06:00 is at (%d,%d) doing %q, want at the school's door", w.villagers[1].X, w.villagers[1].Y, w.villagers[1].Action)
 	}
 }
 

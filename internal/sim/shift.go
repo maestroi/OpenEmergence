@@ -317,7 +317,29 @@ func (w *World) shiftStep(i int) (act, note string) {
 	atStore := w.nextToStorehouse(v.Y*w.size + v.X)
 	carried, stock := v.Carry+v.CarryFish, w.village.Food+w.village.Fish
 	if v.Sleeping {
-		starving := v.Hunger >= wakeToEatAt && carried+stock > 0 && v.Energy > 15
+		// A rested child sleeper whose store walk would reach the
+		// health line wakes now: sleeping to wakeToEatAt and then
+		// walking there climbs past 90 (seen live: Sloli slept to
+		// 92). Waking un-rested or grown-up sleepers on the
+		// projection broke a town seed, so both are kept out.
+		nearMeal := false
+		if w.schoolOn() && v.Hunger >= 85 { // school off is the old game: no projection wakes
+			if d, ok := w.ticksToStore(i); ok && d <= 5 && v.Hunger+w.Rule("hunger_per_tick")*d >= HealthHungerAt-1 {
+				nearMeal = true
+			}
+		}
+		// A child sleeper whose store walk would reach the health
+		// line wakes now, when the walk still leaves energy in
+		// hand (seen live: Uato slept to 90 beside a 7-tick walk).
+		// Waking on energy alone stranded children far from a
+		// store in a town seed, so the energy guard stays.
+		safeMeal := false
+		if v.IsChild && v.Hunger >= 70 && w.wouldPassHungerLine(i) {
+			if d, ok := w.ticksToStore(i); ok && v.Energy-d >= 15 {
+				safeMeal = true
+			}
+		}
+		starving := (v.Hunger >= wakeToEatAt || w.schoolBreakfast(i) && v.Hunger >= relief || nearMeal || safeMeal || v.Energy >= 95 && w.wouldPassHungerLine(i)) && carried+stock > 0 && v.Energy > 15
 		if !starving && (night || v.Energy < napUntil) {
 			// school.go: a school-goer (a pupil or the teacher)
 			// sleeps at home like everybody else. One who fell
@@ -340,7 +362,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 	} else if tod >= 120 {
 		eatAt = eatAtSupper
 	}
-	hungry := v.Hunger >= max(eatAt, relief) || w.schoolBreakfast(i) && v.Hunger >= relief // below relief a bite is partly wasted; a breakfast eats at relief, not at the day line
+	hungry := v.Hunger >= max(eatAt, relief) || w.schoolBreakfast(i) && v.Hunger >= relief || v.IsChild && len(v.path) == 0 && stock > 0 && carried == 0 && w.wouldPassHungerLine(i) // below relief a bite is partly wasted; a breakfast eats at relief, not at the day line; an idle child whose store walk would reach the health line eats now
 	if hungry && (carried > 0 || atStore && stock > 0) {
 		for v.Hunger >= relief && w.bite(v, atStore) {
 			v.Hunger -= relief
@@ -351,17 +373,26 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 		return "eat", ""
 	}
-	if hungry && s.Goal != "meal" && s.Goal != "archive" && (!w.schoolBreakfast(i) || s.Goal != "school") && !w.atArchiveNow(i) && (!w.schoolMorningParticipant(i) || !w.schoolOpen() || w.schoolBreakfast(i)) {
+	// The archive is exempt only while a store walk from here would still
+	// land at or below the health line: a book takes writing_work ticks,
+	// and a writer at the door climbs past 90 while writing (seen live:
+	// Vpisi at 91-97 beside a full store). Once the projection passes,
+	// the meal comes first and the book resumes afterwards.
+	if hungry && s.Goal != "meal" && (!w.schoolBreakfast(i) || s.Goal != "school") && (!w.schoolMorningParticipant(i) || !w.schoolOpen() || w.schoolBreakfast(i)) && ((s.Goal != "archive" && !w.atArchiveNow(i)) || w.wouldPassHungerLine(i)) {
 		if act, found := w.seekMeal(i, stock > 0); found {
 			return act, ""
 		}
 	}
-	if stock > 0 && carried == 0 && (v.IsChild || v.Hunger >= 80) && len(v.path) > 0 && s.Goal != "meal" && s.Goal != "archive" && !w.atArchiveNow(i) && !w.schoolMorningParticipant(i) && w.wouldPassHungerLine(i) {
-		// A walk started below the day's eat line still climbs: far
-		// from the store it would arrive above the health line, so
-		// turn round for a store meal now. School participants keep
-		// their own gates (breakfast, the morning); with school off
-		// nothing here changes.
+	if stock > 0 && carried == 0 && len(v.path) > 0 && s.Goal != "meal" && w.wouldPassHungerLine(i) {
+		// A routine walk started below the day's eat line still
+		// climbs: far from the store it would reach the health line
+		// by arrival, so turn round for a store meal now. The
+		// hunger floor for this turn-round (children at eat_relief,
+		// grown-ups at 80) lives in wouldPassHungerLine. A walk to
+		// school or to the archive turns too — the projection is
+		// about the store walk from here, not about the destination
+		// being kept — while an idle participant at school keeps
+		// its breakfast gate. With school off nothing here changes.
 		if act, found := w.seekMeal(i, true); found {
 			return act, ""
 		}
@@ -499,15 +530,29 @@ func (w *World) bite(v *Villager, atStore bool) bool {
 }
 
 // wouldPassHungerLine reports whether villager i, walking to the
-// storehouse door now, would arrive above the health hunger line
-// (with a few ticks of margin for a worn or replanned path). Hunger
-// climbs hunger_per_tick a tick; the walk takes ticksToStore ticks.
+// storehouse door now, would reach the health hunger line
+// (HealthHungerAt) by arrival. Hunger climbs hunger_per_tick a
+// tick; the walk takes ticksToStore ticks, and the tick that sets
+// the walk climbs hunger too, so arrival is one more than
+// hunger+d — the projection therefore fires at HealthHungerAt-1.
+// Only a villager already hungry enough to be worth a bite is
+// turned round: a child at eat_relief or above, a grown-up at 80
+// or above. With school off this never fires, so the old game is
+// unchanged.
 func (w *World) wouldPassHungerLine(i int) bool {
-	if !w.schoolOn() || w.villagers[i].Hunger < w.Rule("eat_relief") {
+	if !w.schoolOn() {
+		return false
+	}
+	v := &w.villagers[i]
+	floor := 80
+	if v.IsChild {
+		floor = w.Rule("eat_relief")
+	}
+	if v.Hunger < floor {
 		return false
 	}
 	d, ok := w.ticksToStore(i)
-	return ok && w.villagers[i].Hunger+w.Rule("hunger_per_tick")*d >= HealthHungerAt-1
+	return ok && v.Hunger+w.Rule("hunger_per_tick")*d >= HealthHungerAt-1
 }
 
 // ticksToStore is how many ticks villager i walks to the nearest
