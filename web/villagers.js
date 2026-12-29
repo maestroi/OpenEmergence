@@ -10,6 +10,7 @@ const villagerArt = (() => {
   const walkPoses = [0, 1, 0, 2];
   const workPoses = [3, 3, 4];
   const carryPoses = [3, 4, 3];
+  const gripOffset = [0, -1, 1, 2];
   const frameMs = [240, 180, 170, 190, 160, 200, 200];
   const poses = [];
   let peopleSource, props;
@@ -62,11 +63,11 @@ const villagerArt = (() => {
     const grave = v.action === 'grave';
     Object.assign(span.style, {
       width: w + 'px',
-      height: (grave ? w : h) + 'px',
+      height: h + 'px',
       backgroundImage: grave ? 'url(/art/gravestones.png)' : 'url(' + peopleFile + ')',
       backgroundSize: (grave ? 3 : columns) * w + 'px auto',
       backgroundPosition: -(grave ? v.id % 3 : age(v) * 20) * w + 'px ' +
-        (grave ? 0 : -look(v.id) * h) + 'px',
+        (grave ? h - w : -look(v.id) * h) + 'px',
     });
     return span;
   }
@@ -105,6 +106,8 @@ const villagerArt = (() => {
       const phase = still ? 1 : Math.floor(now / frameMs[work] + v.id * .71) % 3;
       pose = work < 5 ? workPoses[phase] : carryPoses[phase];
       if (!still && walking) pose = phase === 0 ? 1 : phase === 2 ? 2 : 3;
+      // Hands sit just outside the cheek on the wider adult sprites.
+      prop.x = !v.is_child && work < 5 ? gripOffset[figure.direction] : 0;
       const frame = props[work][figure.direction * 3 + phase];
       if (prop.texture !== frame) prop.texture = frame;
     } else if (walking && !still) {
