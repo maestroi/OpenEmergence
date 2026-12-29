@@ -1,1 +1,1 @@
-{"rules": [{"name": "land", "value": 0}]}
+{"rules": [{"name": "land", "value": 0}, {"name": "care", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}]}

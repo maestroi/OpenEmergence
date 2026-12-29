@@ -296,9 +296,9 @@ sys.exit(0 if wells and knowers else 1)
 found=""
 for idea in "" 200; do
 	if [ -n "$idea" ]; then
-		printf '{"rules": [{"name": "land", "value": 0}, {"name": "disasters", "value": 2}, {"name": "idea_chance", "value": %s}]}\n' "$idea" > "$RULES"
+		printf '{"rules": [{"name": "land", "value": 0}, {"name": "care", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "disasters", "value": 2}, {"name": "idea_chance", "value": %s}]}\n' "$idea" > "$RULES"
 	else
-		printf '{"rules": [{"name": "land", "value": 0}, {"name": "disasters", "value": 2}]}\n' > "$RULES"
+		printf '{"rules": [{"name": "land", "value": 0}, {"name": "care", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "disasters", "value": 2}]}\n' > "$RULES"
 	fi
 	for days in 200 300 400; do
 		"$BIN" run --seed 1 --ticks "$((days * 144))" --llm stub --rules "$RULES" --save "$SAVE" >/dev/null 2>&1 || continue

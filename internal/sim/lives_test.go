@@ -31,6 +31,9 @@ func TestLivesChangeNothing(t *testing.T) {
 			w := stubVillage(seed)
 			w.SetRule("writing", 0) // the pins are the ones from before writing
 			w.SetRule("land", 0)    // and from before land
+			w.SetRule("care", 0)    // and long lives
+			w.SetRule("life_days", 120)
+			w.SetRule("child_days", 12)
 			for range 130 * sim.DayTicks {
 				w.Tick()
 			}

@@ -90,6 +90,9 @@ func TestTownPit(t *testing.T) {
 	w := NewWorld(1)
 	w.Rules().Set("town", 1)
 	w.Rules().Set("land", 0) // a pit on plain ground
+	w.Rules().Set("care", 0) // and long lives
+	w.Rules().Set("life_days", 120)
+	w.Rules().Set("child_days", 12)
 	w.rockAt = map[int]int{} // a map without any rock counts as 0 stone
 	feedFields(w)
 	if !w.wantsPit() {

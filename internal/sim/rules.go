@@ -55,7 +55,7 @@ var defaultRuleTable = []Rule{
 	{Name: "shifts", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "evening_at", Unit: "tick of the day", Default: 102, Min: 60, Max: 131},
 	{Name: "material_share", Unit: "% of the store for wood and stone", Default: 40, Min: 10, Max: 90},
-	{Name: "child_days", Unit: "game days", Default: 12, Min: 1, Max: 60},
+	{Name: "child_days", Unit: "game days", Default: 80, Min: 1, Max: 200},
 	{Name: "birth_gap_days", Unit: "game days per couple", Default: 10, Min: 1, Max: 60},
 	{Name: "birth_reserve", Unit: "food, tenths of a day", Default: 20, Min: 0, Max: 100},
 	// Layout (layout.go): 1 makes buildings block walking, wears paths and
@@ -74,7 +74,7 @@ var defaultRuleTable = []Rule{
 	// Years (years.go): 1 gives the year its seasons and people an age. It
 	// needs `shifts`. The rules after it only count while it is 1.
 	{Name: "years", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
-	{Name: "life_days", Unit: "game days, 0 nobody ages", Default: 120, Min: 0, Max: 1000},
+	{Name: "life_days", Unit: "game days, 0 nobody ages", Default: 320, Min: 0, Max: 1000},
 	{Name: "winter_days", Unit: "game days, 0 no winter", Default: 10, Min: 0, Max: 20},
 	{Name: "winter_fish", Unit: "times the work for a fish in winter", Default: 15, Min: 1, Max: 50},
 	{Name: "choosy_days", Unit: "game days alone before asking less of a partner", Default: 5, Min: 1, Max: 60},
@@ -164,6 +164,13 @@ var defaultRuleTable = []Rule{
 	// jobs the places that what stands has work for. It needs `land`. 1 in a new
 	// world; a save from before the rule loads with 0.
 	{Name: "sizes", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	// Care (care.go): 1 makes children and the old cost something. It needs
+	// `years` and `people`. 1 in a new world; a save from before the rule loads
+	// with 0, and with the shorter lives of that time (layout.go shortLives).
+	{Name: "care", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "care_time", Unit: "% of somebody's work that a small child takes", Default: 40, Min: 0, Max: 100},
+	{Name: "care_food", Unit: "food in store a birth takes, tenths of a day, with a small child for every worker", Default: 100, Min: 0, Max: 500},
+	{Name: "old_work", Unit: "% of the work that an old person still does", Default: 50, Min: 10, Max: 100},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

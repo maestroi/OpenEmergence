@@ -27,6 +27,9 @@ func TestTickHashesUnchanged(t *testing.T) {
 		w.Rules().Set("tidy", 0)
 		w.Rules().Set("writing", 0) // recorded before writing
 		w.Rules().Set("land", 0)    // and before land
+		w.Rules().Set("care", 0)    // and long lives
+		w.Rules().Set("life_days", 120)
+		w.Rules().Set("child_days", 12)
 		w.SetBrain(NewStub(seed))
 		for i := 0; i < 1440; i++ {
 			w.Tick()

@@ -136,7 +136,7 @@ func (w *World) giveAges(standing bool) {
 		w.godLog = append(w.godLog, SaveGod{Tick: w.tick - 1, Action: "ages"})
 	}
 	var who, ages []int
-	life, child := w.Rule("life_days"), w.Rule("child_days")
+	life, child := w.Rule("life_days"), w.childDays()
 	span := life // in thirds of a day
 	if standing {
 		span = 3 * max(1, life*5/6-child)
@@ -295,7 +295,7 @@ func (w *World) asks(i int) int {
 		return BirthScoreMin
 	}
 	v, choosy := &w.villagers[i], w.Rule("choosy_days")*DayTicks
-	alone := w.tick - max(v.since, v.bornTick+w.Rule("child_days")*DayTicks)
+	alone := w.tick - max(v.since, v.bornTick+w.childDays()*DayTicks)
 	return max(1, min(BirthScoreMin, BirthScoreMin-BirthScoreMin*(alone-choosy)/(2*choosy)))
 }
 
@@ -317,7 +317,7 @@ func (w *World) birthReserve() int {
 	if s := w.Season(); s.Name == "winter" {
 		need += 10 * (s.Of - s.Day)
 	}
-	return need
+	return need + w.careReserve()
 }
 
 // yearRound is the food a day that fields and bushes have to give while they

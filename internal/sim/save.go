@@ -298,7 +298,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"life_days", 120}, {"child_days", 12}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -709,7 +709,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	w.adminTouched = slices.ContainsFunc(doc.God, func(g SaveGod) bool { return !isOff(g) })
 	if doc.RulesFormat == 1 {
 		for _, r := range w.Rules().List() {
-			if r.Changed && !slices.Contains(laterRules, r.Name) { // 0 in an old world; an admin's change is in the god log
+			if r.Changed && !asBefore(r.Name, r.Value) { // 0 in an old world; an admin's change is in the god log
 				w.adminTouched = true
 				break
 			}

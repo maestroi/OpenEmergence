@@ -272,7 +272,7 @@ unit, default and allowed min/max (76 rules ship):
 A world started without a rules file lives by the default values in
 `rules/thriving.json` — the shipped source of the registry's defaults
 (`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3,
-`catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town`, `people`, `tidy`, `land` and `sizes` 1, which are
+`catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town`, `people`, `tidy`, `land`, `sizes` and `care` 1, which are
 not in that file, so that an old village loaded with it goes on as it was.
 `starting_stock` is the food a new village begins with; later it changes nothing.
 An unknown name or an out-of-range value is refused with a clear message
@@ -492,7 +492,8 @@ in Docker without that file, set the same five rules in the admin panel:
   Company makes friends.
 - **Families**: two adults who both score 50 or more become a couple and share
   a house. They have children when the village holds enough food (2 days, rule
-  `birth_reserve`), at most one every 10 days. A child grows up in 12 days.
+  `birth_reserve`), at most one every 10 days. A child grows up in
+  80 days (`child_days`).
 - **Who chooses**: the built-in brain or the model, about 2.3 times a day for
   each adult, instead of about 8 model requests a day. The panel lists each
   villager's partner, children and parents.
@@ -653,8 +654,9 @@ days: spring, summer, autumn and winter, 10 days each. The top bar says
   summer on people who think with the built-in brain work ahead: more hands for
   food, more fields, storage for a season's food. `winter_days` (0 to 20) is the
   length of winter; 0 is a year without one.
-- **Age**: a child works after `child_days` (12) and people live for `life_days`
-  (120) on average, each a sixth more or less. Nobody has children after two thirds
+- **Age**: a child is grown up after `child_days` (80, and never more
+  than a quarter of a life) and people live for `life_days`
+  (320) on average, each a sixth more or less. Nobody has children after two thirds
   of that. `life_days` 0: nobody ages. The founders are young adults.
 - **Families**: whoever dies leaves what they carried to the household and the home
   to the partner, else the children, else whoever lives there. An orphan stays, eats
@@ -1118,6 +1120,29 @@ next house always fit.
 A villager is not offered a job without a free place. `GET /api/state` has the
 list as `village.jobs`: `at` is how many work there, `of` how many places it has.
 A world saved without the rule goes on with `sizes` 0, exactly as before.
+
+## Children and the old
+
+With the rule `care` on 1, as in a new world, people live long and those who
+cannot do a full day's work cost the village something. It needs `years` and
+`people`.
+
+- **Small children**, for the first half of their childhood, have to be looked
+  after. That takes 40% of somebody's work (`care_time`): a grandparent who is old
+  does it, else the parents share it, and for an orphan the old people of the
+  village. A small child eats half of what an adult eats.
+- **Older children** pick berries near by and bring them in, slowly.
+- **Old people** do half the work (`old_work`), and teach their grandchildren the
+  job they know best. A parent has less time and teaches it less than half of that.
+- **Fewer children** are born when nobody has time or food for them. A couple with
+  two small children and no old grandparent waits, and the more small children
+  there are for every worker, the more food has to be in store (`care_food`).
+- **In need**, with less than two days of food in store (`birth_reserve`),
+  everybody works as hard as they can.
+
+Choose somebody on the page to see whom they look after. A world saved without the
+rule goes on with `care` 0, a life of 120 days and a childhood of 12, exactly as
+before.
 
 ## The size of the map
 

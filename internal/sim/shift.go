@@ -48,7 +48,9 @@ type ChoiceView struct {
 	Places                 map[string]int // sizes.go: how many places a job has; only the jobs with a limit
 	Friends                []string       // warmest first
 	Partner                string
-	Children               int    // living and not grown up
+	Children               int // living and not grown up
+	Caring                 int // care.go: small children it looks after, and % of its work it does in a day
+	Works                  int
 	Closest                string // the warmest person it could become a couple with
 	ClosestAt              int    // of BirthScoreMin
 	Carry                  int    // the food it carries
@@ -323,6 +325,12 @@ func (w *World) shiftStep(i int) (act, note string) {
 	}
 	if v.IsChild { // plays near the store, where the food is
 		v.Action = "idle"
+		if act = w.helps(i); act != "" || len(v.path) > 0 { // care.go
+			return act, ""
+		}
+		if v.carryTotal() > 0 {
+			return "", ""
+		}
 		if x, y, ok := w.find(i, w.nextToStorehouse); ok && abs(x-v.X)+abs(y-v.Y) > 4 {
 			w.walkTo(i, x, y, "")
 		}
@@ -908,6 +916,8 @@ func (w *World) choiceView(i int) ChoiceView {
 	c.Reserve = w.foodReserve(c.Pop)
 	c.Carry = v.Carry
 	c.Age = w.Age(i)
+	kids, _ := w.Care(i)
+	c.Caring, c.Works = len(kids), 100-w.missing(i)
 	w.tellPerson(i, &c)
 	if s := w.Season(); s.Name == "winter" {
 		c.Season, c.WinterDays = s.Name, s.Of-s.Day+1

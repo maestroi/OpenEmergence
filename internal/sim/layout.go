@@ -550,27 +550,44 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care"}
+
+// shortLives are the days people lived and grew up in before the rule `care`.
+var shortLives = []SaveRule{{Name: "life_days", Value: 120}, {Name: "child_days", Value: 12}}
 
 // isOff reports the entry in the god log of a world that began without a rule.
 func isOff(g SaveGod) bool {
-	return slices.Contains(laterRules, g.Rule) && g == SaveGod{Action: "set_rule", Rule: g.Rule}
+	return g == SaveGod{Action: "set_rule", Rule: g.Rule, Value: g.Value} && asBefore(g.Rule, g.Value)
+}
+
+// asBefore reports whether rule name has the value it has in a world from before it.
+func asBefore(name string, value int) bool {
+	return value == 0 && slices.Contains(laterRules, name) || slices.Contains(shortLives, SaveRule{Name: name, Value: value})
 }
 
 // beforeRules gives a document from before a later rule that rule at 0, now and
 // in its history: a new world and a reset would give it the default.
 func beforeRules(doc SaveDoc) SaveDoc {
+	has := func(name string) bool {
+		return slices.ContainsFunc(doc.Rules, func(r SaveRule) bool { return r.Name == name })
+	}
+	var before []SaveRule
 	for _, name := range laterRules {
-		if slices.ContainsFunc(doc.Rules, func(r SaveRule) bool { return r.Name == name }) {
-			continue
+		if !has(name) {
+			before = append(before, SaveRule{Name: name})
 		}
-		if doc.RulesFormat == 1 { // else preChangeRuleDefaults holds it
-			doc.Rules = append(slices.Clone(doc.Rules), SaveRule{Name: name})
+	}
+	if !has("care") {
+		before = append(before, shortLives...)
+	}
+	for _, r := range before {
+		if doc.RulesFormat == 1 && !has(r.Name) { // else preChangeRuleDefaults holds it
+			doc.Rules = append(slices.Clone(doc.Rules), r)
 		}
-		god := []SaveGod{{Action: "set_rule", Rule: name}}
+		god := []SaveGod{{Action: "set_rule", Rule: r.Name, Value: r.Value}}
 		for _, g := range doc.God {
 			if god = append(god, g); g.Action == "reset_rules" {
-				god = append(god, SaveGod{Tick: g.Tick, Action: "set_rule", Rule: name})
+				god = append(god, SaveGod{Tick: g.Tick, Action: "set_rule", Rule: r.Name, Value: r.Value})
 			}
 		}
 		doc.God = god

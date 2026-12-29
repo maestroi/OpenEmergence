@@ -148,7 +148,7 @@ func (w *World) Tick() []Event {
 			continue
 		}
 		if v.Hunger < 100 {
-			v.Hunger += w.Rule("hunger_per_tick") // M3-pre: the registry's hunger per tick
+			v.Hunger += w.appetite(i) // M3-pre: the registry's hunger per tick
 			if v.Hunger > 100 {
 				v.Hunger = 100
 			}

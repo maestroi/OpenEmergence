@@ -14,6 +14,8 @@ func settled(t *testing.T, n, h int) *World {
 	if err := w.SetRule("years", 1); err != nil {
 		t.Fatal(err)
 	}
+	w.SetRule("life_days", 120) // the ages in these tests are from short lives; care_test.go has the long ones
+	w.SetRule("child_days", 12)
 	w.Tick()
 	return w
 }
@@ -399,7 +401,7 @@ func TestYearsOldSaves(t *testing.T) {
 	ticks(w, 200)
 	doc := w.Snapshot()
 	doc.Rules = slices.DeleteFunc(doc.Rules, func(r SaveRule) bool {
-		return slices.Contains([]string{"years", "life_days", "winter_days", "choosy_days", "crowd_places"}, r.Name)
+		return slices.Contains([]string{"years", "life_days", "winter_days", "choosy_days", "crowd_places", "care", "child_days"}, r.Name)
 	})
 	old, err := LoadSave(doc)
 	if err != nil {
@@ -610,6 +612,7 @@ func TestGrownUpNews(t *testing.T) {
 	for years, want := range map[int]bool{0: false, 1: true} {
 		w := village(t, 2, 1)
 		w.SetRule("years", years)
+		w.SetRule("child_days", 12)
 		w.Tick()
 		w.villagers[1].IsChild = true
 		w.villagers[1].bornTick = w.tick - 12*DayTicks
@@ -628,6 +631,8 @@ func TestAgesInAStandingVillage(t *testing.T) {
 	for _, day := range []int{60, 80, 100, 300} { // it was full by day 60, so by their birthdays 40 of 60 have nearly the same age
 		w := NewWorldSized(1, 60, 1, 64)
 		w.SetRule("years", 0)
+		w.SetRule("life_days", 120)
+		w.SetRule("child_days", 12)
 		w.tick = day * DayTicks
 		for i := range w.villagers {
 			if v := &w.villagers[i]; i >= 20 {
@@ -666,7 +671,7 @@ func TestAgesReplay(t *testing.T) {
 	brain := chooseFunc(func(v ChoiceView) Choice { return Choice{Do: v.Options[(v.Tick+len(v.Name))%len(v.Options)]} })
 	for old, want := range map[bool]uint64{true: 0x6c7ef385bfdee00b, false: 0xc5bdcf2e087ba2f2} {
 		w := NewWorld(3)
-		for name, value := range map[string]int{"years": 0, "town": 0, "nature": 0, "people": 0, "tidy": 0, "writing": 0, "land": 0, "child_days": 2, "birth_gap_days": 2} {
+		for name, value := range map[string]int{"years": 0, "town": 0, "nature": 0, "people": 0, "tidy": 0, "writing": 0, "land": 0, "care": 0, "life_days": 120, "child_days": 2, "birth_gap_days": 2} {
 			w.SetRule(name, value)
 		}
 		w.SetBrain(brain)
