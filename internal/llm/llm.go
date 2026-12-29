@@ -664,7 +664,10 @@ func (c *HTTPClient) Decide(v sim.VillagerView) (sim.Decision, error) {
 			fb.Reason = "no free slot, fallback: " + fb.Reason
 		} else {
 			logFailure(v.Name, err)
-			fb.Reason = plainFailure(v.Name) + " " + fb.Reason
+			fb.Reason = plainFailure(v.Name) + " fallback: " + fb.Reason
+			if errors.Is(err, context.DeadlineExceeded) {
+				fb.Reason += " (timed out)"
+			}
 		}
 		fb.Source = "fallback"
 		return fb, nil
@@ -1041,7 +1044,7 @@ func SourceMark(source, reason string) string {
 	case "routine":
 		return " (routine)" // GOAL: routine actions are marked (routine)
 	case "fallback":
-		if strings.Contains(reason, "deadline") || strings.Contains(reason, "timeout") {
+		if strings.Contains(reason, "deadline") || strings.Contains(reason, "timeout") || strings.Contains(reason, "timed out") {
 			return " (fallback: timeout)"
 		}
 		return " (fallback)"

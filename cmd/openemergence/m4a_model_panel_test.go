@@ -167,7 +167,7 @@ func TestModelPanel(t *testing.T) {
 		if err := json.Unmarshal(out, &sum); err != nil {
 			t.Fatalf("bad oe-mapshot output %q: %v", out, err)
 		}
-		want := "model 82% · routine 12% · fallback 6% · open 3 · waiting 2 · 250 ms"
+		want := "model 82% · routine 12% · fallback 6% · open 3 · waiting 2 · 250 ms · requests 0 (0 today) · failed 0 (0 today) · tokens in 0 (0 today) · out 0 (0 today)"
 		if got := strings.TrimSpace(sum.Texts["model"]); got != want {
 			t.Fatalf("model panel text: got %q, want %q", got, want)
 		}

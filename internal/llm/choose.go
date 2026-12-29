@@ -5,6 +5,7 @@ package llm
 // and must answer with one of the options.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -155,7 +156,10 @@ func (c *HTTPClient) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	} else {
 		atomic.AddInt64(&c.failed, 1)
 		logFailure(v.Name, err)
-		fb.Why = plainFailure(v.Name) + " " + fb.Why
+		fb.Why = plainFailure(v.Name) + " fallback: " + fb.Why
+		if errors.Is(err, context.DeadlineExceeded) {
+			fb.Why += " (timed out)"
+		}
 	}
 	return fb, nil
 }

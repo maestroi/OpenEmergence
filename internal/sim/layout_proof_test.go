@@ -199,9 +199,10 @@ func TestLayoutOffIsTheOldGame(t *testing.T) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
 			w := village(seed, "off")
-			w.SetRule("writing", 0) // the proof hashes are the ones from before writing
-			w.SetRule("land", 0)    // and from before land
-			w.SetRule("care", 0)    // and long lives
+			w.SetRule("writing", 0)    // the proof hashes are the ones from before writing
+			w.SetRule("land", 0)       // and from before land
+			w.SetRule("care", 0)       // and long lives
+			w.SetRule("real_names", 0) // and old seed names
 			w.SetRule("life_days", 120)
 			w.SetRule("child_days", 12)
 			for i := 0; i < month; i++ {
@@ -229,7 +230,7 @@ func TestVillagesWithoutRoomPlayTheSame(t *testing.T) {
 		t.Run(fmt.Sprintf("%d-seed%d-%s", c.size, c.seed, c.off), func(t *testing.T) {
 			t.Parallel()
 			w := sized(c.seed, c.size, 1)
-			for name, value := range map[string]int{"years": 0, "eat_relief": 20, "berry_regrow_ticks": 144, "writing": 0, "land": 0, "care": 0, "life_days": 120, "child_days": 12, c.off: 0} {
+			for name, value := range map[string]int{"years": 0, "eat_relief": 20, "berry_regrow_ticks": 144, "writing": 0, "land": 0, "care": 0, "real_names": 0, "life_days": 120, "child_days": 12, c.off: 0} {
 				if err := w.SetRule(name, value); err != nil {
 					t.Fatal(err)
 				}

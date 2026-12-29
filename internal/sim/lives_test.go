@@ -29,9 +29,10 @@ func TestLivesChangeNothing(t *testing.T) {
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel()
 			w := stubVillage(seed)
-			w.SetRule("writing", 0) // the pins are the ones from before writing
-			w.SetRule("land", 0)    // and from before land
-			w.SetRule("care", 0)    // and long lives
+			w.SetRule("writing", 0)    // the pins are the ones from before writing
+			w.SetRule("land", 0)       // and from before land
+			w.SetRule("care", 0)       // and long lives
+			w.SetRule("real_names", 0) // and old seed names
 			w.SetRule("life_days", 120)
 			w.SetRule("child_days", 12)
 			for range 130 * sim.DayTicks {
