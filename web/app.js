@@ -14,6 +14,7 @@ const speedSel = document.getElementById('speed');
 const feedEl = document.getElementById('feed');
 const selEl = document.getElementById('sel');
 const modelEl = document.getElementById('model');
+const versionEl = document.getElementById('version');
 const deathsEl = document.getElementById('deaths');
 const savedEl = document.getElementById('saved');
 const villageEl = document.getElementById('village-panel'); // goal-4 M3a (GOAL "How a person uses it")
@@ -252,9 +253,14 @@ function renderModel(s) {
   const m = s.model || {};
   if (m.mode === 'stub' || !m.mode) { modelEl.textContent = 'stub'; return; }
   const sh = m.shares || {};
+  const st = m.stats || {}, td = m.today || {};
   modelEl.textContent = 'model ' + (sh.model || 0) + '% · routine ' + (sh.routine || 0) +
     '% · fallback ' + (sh.fallback || 0) + '% · open ' + (m.open || 0) +
-    ' · waiting ' + (m.waiting || 0) + ' · ' + Math.round(m.avg_reply_ms || 0) + ' ms';
+    ' · waiting ' + (m.waiting || 0) + ' · ' + Math.round(m.avg_reply_ms || 0) + ' ms' +
+    ' · requests ' + (st.requests || 0) + ' (' + (td.requests || 0) + ' today) · failed ' +
+    (st.failed || 0) + ' (' + (td.failed || 0) + ' today) · tokens in ' + (st.prompt_tokens || 0) +
+    ' (' + (td.prompt_tokens || 0) + ' today) · out ' + (st.completion_tokens || 0) +
+    ' (' + (td.completion_tokens || 0) + ' today)';
 }
 
 // M5 (GOAL outcome 6): deaths stay listed in the panel — "Ana died:
@@ -1642,6 +1648,7 @@ function poll() {
     renderVillage(s); // goal-4 M3a: the village panel (stock, births/deaths, sites)
     renderVillagerList(s); // goal-4 M4: one row per villager (name, job, action, bars)
     renderModel(s); // M2a: the model panel (stub or the day's shares)
+    if (s.version) versionEl.textContent = 'v' + s.version;
     renderDeaths(s); // M5: deaths stay listed in the panel
     const chosen = s.villagers.find(v => v.id === selected);
     if (chosen && chosen.name !== selectedName) selected = null; // a child has the place of the dead one

@@ -671,7 +671,7 @@ func TestAgesReplay(t *testing.T) {
 	brain := chooseFunc(func(v ChoiceView) Choice { return Choice{Do: v.Options[(v.Tick+len(v.Name))%len(v.Options)]} })
 	for old, want := range map[bool]uint64{true: 0x6c7ef385bfdee00b, false: 0xc5bdcf2e087ba2f2} {
 		w := NewWorld(3)
-		for name, value := range map[string]int{"years": 0, "town": 0, "nature": 0, "people": 0, "tidy": 0, "writing": 0, "land": 0, "care": 0, "life_days": 120, "child_days": 2, "birth_gap_days": 2} {
+		for name, value := range map[string]int{"years": 0, "town": 0, "nature": 0, "people": 0, "tidy": 0, "writing": 0, "land": 0, "care": 0, "real_names": 0, "life_days": 120, "child_days": 2, "birth_gap_days": 2} {
 			w.SetRule(name, value)
 		}
 		w.SetBrain(brain)

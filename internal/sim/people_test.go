@@ -46,7 +46,7 @@ func TestPeopleOffIsTheOldGame(t *testing.T) {
 		for i, want := range want {
 			t.Run(fmt.Sprintf("%d-seed%d", size, i+1), func(t *testing.T) {
 				t.Parallel()
-				w := peopled(t, int64(i+1), size, map[string]int{"people": 0, "nature": 0, "disasters": 0, "tidy": 0, "writing": 0, "land": 0, "care": 0, "life_days": 120, "child_days": 12}) // from before all of them
+				w := peopled(t, int64(i+1), size, map[string]int{"people": 0, "nature": 0, "disasters": 0, "tidy": 0, "writing": 0, "land": 0, "care": 0, "real_names": 0, "life_days": 120, "child_days": 12}) // from before all of them
 				w.SetSafetyNet(true)
 				if ticks(w, month); w.StateHash() != want {
 					t.Errorf("state %016x, was %016x", w.StateHash(), want)
@@ -209,7 +209,7 @@ func alike(t *testing.T, w *sim.World) {
 // A newborn has stats and a wish from its first tick but knows nothing; when it
 // has grown up it has learned something from others, never more than level 2.
 func TestPeopleChildren(t *testing.T) {
-	w := peopled(t, 4, 64, map[string]int{"nature": 0, "care": 0, "life_days": 120, "child_days": 12})
+	w := peopled(t, 4, 64, map[string]int{"nature": 0, "care": 0, "real_names": 0, "life_days": 120, "child_days": 12})
 	seen, learned := map[string]bool{}, 0
 	was := map[string]bool{}
 	for range 45 * sim.DayTicks {

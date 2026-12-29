@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/rand"
 	"slices"
+	"strings"
 )
 
 // The save document (PLAN contract): {seed, tick, rng, tiles, bushes, field,
@@ -298,7 +299,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"life_days", 120}, {"child_days", 12}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"real_names", 0}, {"life_days", 120}, {"child_days", 12}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -519,10 +520,46 @@ func (w *World) TrimLogs(tick int) {
 	}
 }
 
+// scrubSaveDoc rewrites pre-change fallback reasons that carried a technical
+// error (address/port/Go text) into the plain sentence, so an old save shows
+// no address once loaded. Reasons are display text only; the hash is unaffected.
+func scrubReason(r, villager string) string {
+	idx := strings.Index(r, "model failed (")
+	if idx < 0 {
+		return r
+	}
+	rest := r[idx+len("model failed ("):]
+	if end := strings.Index(rest, "), fallback: "); end >= 0 {
+		name := villager
+		if name == "" {
+			name = "The villager"
+		} else {
+			name = "The AI did not answer, so " + name
+		}
+		return r[:idx] + name + " went by habit. " + rest[end+len("), fallback: "):]
+	}
+	if end := strings.Index(rest, ")"); end >= 0 {
+		return r[:idx] + "The AI did not answer, so " + villager + " went by habit."
+	}
+	return r
+}
+
+func scrubSaveDoc(doc SaveDoc) SaveDoc {
+	for i := range doc.Decisions {
+		doc.Decisions[i].Reason = scrubReason(doc.Decisions[i].Reason, doc.Decisions[i].Villager)
+	}
+	for i := range doc.Villagers {
+		for j := range doc.Villagers[i].Recent {
+			doc.Villagers[i].Recent[j].Reason = scrubReason(doc.Villagers[i].Recent[j].Reason, doc.Villagers[i].Recent[j].Villager)
+		}
+	}
+	return doc
+}
+
 // LoadSave rebuilds a world from a save document; a document that cannot
 // describe a world is an error, never a half-loaded world.
 func LoadSave(doc SaveDoc) (*World, error) {
-	doc = beforeRules(doc)
+	doc = scrubSaveDoc(beforeRules(doc))
 	size := doc.mapSize()
 	if err := CheckMapSize(size); err != nil {
 		return nil, fmt.Errorf("save: %w", err)

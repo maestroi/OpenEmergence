@@ -184,7 +184,8 @@ func TestTidyNoRoomKeepsTheOldGrave(t *testing.T) {
 func TestTidyNeatPlot(t *testing.T) {
 	w := tidyMeadow(t)
 	w.SetRule("land", 0)
-	w.SetRule("care", 0) // and long lives
+	w.SetRule("care", 0)       // and long lives
+	w.SetRule("real_names", 0) // and old seed names
 	w.SetRule("life_days", 120)
 	w.SetRule("child_days", 12)
 	x, y := w.firstBuildTile("farm_plot")

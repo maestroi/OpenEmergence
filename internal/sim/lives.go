@@ -230,7 +230,7 @@ func (w *World) beginLives() {
 		if v.Dead {
 			end := LifeEvent{Tick: w.tick, Kind: LifeDied, N: -1, What: "unknown"}
 			for _, d := range w.deaths {
-				if d.Name == v.Name && d.Cause != "unknown" {
+				if d.Name == v.Name && d.Tick >= v.bornTick && d.Cause != "unknown" {
 					end.Tick, end.What = d.Tick, d.Cause
 					if d.Age > 0 {
 						end.N = d.Age

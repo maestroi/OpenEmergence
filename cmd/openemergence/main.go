@@ -377,6 +377,8 @@ func serve(args []string) int {
 	// M5b's tracker marks the waiting villagers `thinking…` on the panel.
 	// The stub never waits and needs none of it.
 	tracker := newAskTracker()
+	// In its own hidden folder: every plain file in autosaveDir is a save.
+	tracker.loadStats(filepath.Join(autosaveDir, ".stats", "ai.json"))
 	var slotsLine string
 	var httpBrain *llm.HTTPClient // M2c: a swapped world reuses the model client
 	var tuneSrc waitObserver      // M6b: the auto tuner reads this client's request window
@@ -419,7 +421,7 @@ func serve(args []string) int {
 	ctrl := &paceCtrl{speed: 1, auto: auto, fixedLen: dayLen, dayLen: dayLen, dayMin: *dayMin, dayMax: *dayMax}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go stepWorldPaced(mu, box, 500*time.Millisecond, ctx.Done(), ctrl)
+	go stepWorldPaced(mu, box, 500*time.Millisecond, ctx.Done(), ctrl, tracker)
 	go autosaveLoop(mu, newAutosaver(mu, box, autosaveDir), ctx.Done()) // M7a: whole-world save at 06:00 every game day
 	if auto && tuneSrc != nil {
 		// M6b (GOAL.md L40): every 10 real seconds the auto day length is

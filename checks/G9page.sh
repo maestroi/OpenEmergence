@@ -296,9 +296,9 @@ sys.exit(0 if wells and knowers else 1)
 found=""
 for idea in "" 200; do
 	if [ -n "$idea" ]; then
-		printf '{"rules": [{"name": "land", "value": 0}, {"name": "care", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "disasters", "value": 2}, {"name": "idea_chance", "value": %s}]}\n' "$idea" > "$RULES"
+		printf '{"rules": [{"name": "land", "value": 0}, {"name": "care", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "real_names", "value": 0}, {"name": "disasters", "value": 2}, {"name": "idea_chance", "value": %s}]}\n' "$idea" > "$RULES"
 	else
-		printf '{"rules": [{"name": "land", "value": 0}, {"name": "care", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "disasters", "value": 2}]}\n' > "$RULES"
+		printf '{"rules": [{"name": "land", "value": 0}, {"name": "care", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "real_names", "value": 0}, {"name": "disasters", "value": 2}]}\n' > "$RULES"
 	fi
 	for days in 200 300 400; do
 		"$BIN" run --seed 1 --ticks "$((days * 144))" --llm stub --rules "$RULES" --save "$SAVE" >/dev/null 2>&1 || continue
@@ -528,6 +528,9 @@ setTimeout(async () => {
     // sprite sits under it, so every tap hits the toast and selects nothing.
     // Its text is already asserted above; hide it for the rest of the drive.
     await evalv('document.getElementById("why").style.display = "none"');
+    // So does a conversation: a tap on its sign opens a box over the village,
+    // and whether somebody talks just then is chance.
+    await evalv('document.head.insertAdjacentHTML("beforeend", "<style>#talk, .talk-sign { display: none !important }</style>")');
     // People in bed are not drawn, so the taps need the day: play to it, then
     // pick a knower and a plain villager whose sprite is actually visible.
     if (!(h => h >= 7 && h < 21)(hourOf(await state()))) {

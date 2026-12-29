@@ -41,7 +41,8 @@ For a two-minute tour, see [TRY-IT.md](TRY-IT.md).
 
 ## The page
 
-The page shows the map — lakes, a river with fords, forests, berry
+The header shows the version of the running program, small and out of the
+way. The page shows the map — lakes, a river with fords, forests, berry
 bushes and the farm field, all generated from the seed — with the villagers as
 coloured circles, their names above them. A thin bar at the top shows food,
 wood, stone, fish, how full the storehouses are (`stored 577/900`), the
@@ -91,8 +92,12 @@ shows the same priority in short (`fisher`), and headless `run` prints
 for the model, the panel says `thinking…` and it keeps doing its current
 action; the tooltip of a chat line says where the decision came from — `model`,
 `stub`, `routine` or `fallback: timeout`. A **model panel** shows the
-model's state: requests open and waiting, the average reply time, and the
-last game day's shares (`model 82% · routine 12% · fallback 6%`); without a
+model's state: requests open and waiting, the average reply time, the
+last game day's shares (`model 82% · routine 12% · fallback 6%`), and AI
+statistics — requests made, failures and tokens in and out, in total and
+for the current game day (the day follows the village, not the page, so
+   unpolled days roll over too). The totals are saved beside the autosaves and
+survive a restart, and they do not change the village; without a
 model it says `stub`.
 
 **On a phone** (a page narrower than 700 CSS pixels, e.g. an iPhone at
@@ -263,7 +268,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (76 rules ship):
+unit, default and allowed min/max (77 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -294,8 +299,10 @@ its base URL (ending `/v1`) and name the model:
 
 If the model server is down, slow or returns nonsense, that villager does a
 safe fallback action (eat if hungry and carrying food, else sleep if it's night
-or energy is below 20, else idle), the feed says so, and the world keeps
-running. A save from a model run replays without calling the model — the save
+or energy is below 20, else idle), the feed says so in plain words — "The AI
+did not answer, so Mira went by habit." — with the technical error only in the
+server's log, and the world keeps running. A save made before this wording
+shows the plain sentence once loaded. A save from a model run replays without calling the model — the save
 holds every decision.
 
 If the server needs a key, set `OPENEMERGENCE_LLM_KEY` in the environment:
@@ -453,7 +460,10 @@ A new world starts with 20 villagers, one storehouse beside the field holding
   house with a free bed while the storehouse holds ≥2 food per villager,
   have a child (at most once every 3 game days per house). A child eats but
   never works and becomes an adult with a job after 4 game days; the
-  population cap is 60.
+  population cap is 60. With the rule `real_names` on (a new world), a child
+  gets a common first name like the founders', unique among everybody still
+  in the list, living and dead alike (a name frees up when its grave is
+  cleared); a world saved before the rule keeps its old seed names.
 - **The page**: the **village panel**, the thin bar at the top, shows the stock
   (`food 34 · wood 12 · stone 5 · fish 3`), the population with births and
   deaths so far, and the open sites with progress; the **villager list**

@@ -31,8 +31,9 @@ func playDays(w *sim.World, days int) {
 // the fishing hut not found.
 func TestDiscoveriesSeed1Day100(t *testing.T) {
 	w := stubVillage(1)
-	w.SetRule("land", 0) // the days are from before land
-	w.SetRule("care", 0) // and long lives
+	w.SetRule("land", 0)       // the days are from before land
+	w.SetRule("care", 0)       // and long lives
+	w.SetRule("real_names", 0) // and old seed names
 	w.SetRule("life_days", 120)
 	w.SetRule("child_days", 12)
 	playDays(w, 100)
