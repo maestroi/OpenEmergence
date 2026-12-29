@@ -238,6 +238,40 @@ func (w *World) SchoolTeacher() (int, bool) {
 	return -1, false
 }
 
+// goesToSchool reports whether child i goes to school: the teacher job
+// is on offer (a school stands, with the rule on), i is an older child,
+// and it has either counted a morning or is at the door today.
+func (w *World) goesToSchool(i int) bool {
+	if !w.teacherOn() || !w.olderChild(i) {
+		return false
+	}
+	v := &w.villagers[i]
+	return v.schoolMornings > 0 || v.atSchoolTicks > 0
+}
+
+// SchoolLesson is how far child i is at school, for whoever watches:
+// days of need, and, for a child that can write, the job it is learning.
+// ok is goesToSchool. days is the larger of the mornings counted and
+// the home days converted back from writeDays (a morning already counts
+// in writeDays, so they are not added), never need-1 or more while the
+// child cannot write. It only reads the world.
+func (w *World) SchoolLesson(i int) (days, need int, learns string, ok bool) {
+	if !w.goesToSchool(i) {
+		return 0, 0, "", false
+	}
+	need = w.Rule("school_mornings")
+	days = max(w.villagers[i].schoolMornings, w.villagers[i].writeDays/w.Rule("school_morning_days"))
+	if !w.villagers[i].CanWrite && days > need-1 {
+		days = need - 1
+	}
+	if w.villagers[i].CanWrite {
+		if t, teaching := w.SchoolTeacher(); teaching {
+			learns = ShiftJobs[w.schoolSubject(i, t)]
+		}
+	}
+	return days, need, learns, true
+}
+
 // atSchoolDoor reports whether (x,y) is in front of the school: its door
 // is the row south of the footprint.
 func (b *Building) atSchoolDoor(x, y int) bool {
@@ -393,13 +427,12 @@ func (w *World) schoolMorningTurn() map[int]bool {
 	return taught
 }
 
-// learnFromSchool teaches child i one morning with teacher t, after it
-// can write: the job it likes best that the teacher knows well or the
-// archive has a book about, else the teacher's best job. Twice what a
-// day beside a parent teaches, with no care penalty for an old teacher,
-// never past level 2.
-func (w *World) learnFromSchool(i, t int) {
-	p, tp := &w.villagers[i].person, &w.villagers[t].person
+// schoolSubject is the index in ShiftJobs of the job child i learns from
+// teacher t, after it can write: the job it likes best that the teacher
+// knows well or the archive has a book about, else the teacher's best
+// job. It only reads the world.
+func (w *World) schoolSubject(i, t int) int {
+	tp := &w.villagers[t].person
 	_, hasArchive := w.archive()
 	book := func(job string) bool {
 		if !hasArchive {
@@ -422,6 +455,29 @@ func (w *World) learnFromSchool(i, t int) {
 	}
 	if k < 0 {
 		k = slices.Index(tp.Work[:], slices.Max(tp.Work[:]))
+	}
+	return k
+}
+
+// learnFromSchool teaches child i one morning with teacher t, after it
+// can write: the job schoolSubject names. Twice what a day beside a
+// parent teaches, with no care penalty for an old teacher, never past
+// level 2.
+func (w *World) learnFromSchool(i, t int) {
+	p, tp := &w.villagers[i].person, &w.villagers[t].person
+	k := w.schoolSubject(i, t)
+	_, hasArchive := w.archive()
+	book := func(job string) bool {
+		if !hasArchive {
+			return false
+		}
+		bi, _ := w.archive()
+		for _, bk := range w.buildings[bi].Books {
+			if bk.Subject == job {
+				return true
+			}
+		}
+		return false
 	}
 	eff := w.level(tp.Work[k])
 	if eff < skilled && book(ShiftJobs[k]) {

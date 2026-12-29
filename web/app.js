@@ -490,7 +490,7 @@ function renderSel(s) {
   // do happen.)
   const selKey = JSON.stringify([v.id, v.name, v.action, v.carry, v.job, v.home, v.age,
     !!v.is_child, !!v.old, !!v.thinking, v.focus, v.plan, v.last, v.memories, v.relations,
-    v.person, v.knows, v.can_write, !!v.tool, v.family, v.family_name, v.family_id, v.hunger, v.energy, v.health]);
+    v.person, v.knows, v.can_write, !!v.tool, v.family, v.family_name, v.family_id, v.hunger, v.energy, v.health, v.home_teacher, v.write_days, v.school]);
   if (selKey === lastSelKey) return;
   lastSelKey = selKey;
 
@@ -535,6 +535,11 @@ function renderSel(s) {
   // goal-9 M13 (GOAL "Knowledge"): the selected panel says what the villager knows.
   if (v.knows?.length) identity.appendChild(element('span', 'Knows · how to build a well', 'action'));
   if (v.can_write) identity.appendChild(element('span', 'can write', 'action')); // writing
+  if (v.school) {
+    if (!v.can_write) identity.appendChild(element('span', 'At school · ' + v.school.days + ' of ' + v.school.need + ' days, learns to write', 'action'));
+    else if (v.school.learns) identity.appendChild(element('span', 'At school · learns ' + (BOOK_SUBJECTS[v.school.learns] || v.school.learns), 'action'));
+    else identity.appendChild(element('span', 'At school', 'action'));
+  } // school
   if (v.home_teacher) identity.appendChild(element('span', 'Learns to write from ' + v.home_teacher + ' · ' + v.write_days + ' of ' + v.write_need + ' days', 'action')); // school
   if (v.tool) identity.appendChild(element('span', 'has a tool', 'action')); // goal-7 M7
   const home = v.home == null ? 'sleeps outside'
