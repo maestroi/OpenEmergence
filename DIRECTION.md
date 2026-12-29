@@ -1,6 +1,6 @@
 # Direction
 
-**Focus:** first the green test suite, then the two faults in how the village lives (breakfast, the teacher's night), then the guide, then the page.
+**Focus:** M1a first — the non-sim suites green without touching `verify.sh`, proved by `GOFLAGS=-timeout=30m go test -count=1 ./cmd/openemergence ./internal/llm ./tools/...`; then M2 breakfast, M3 teacher's sleep, then M4 re-derives TRY-IT from the real world (its current `Uana is not teaching at 10:00` failure is expected until M2/M3 land, and is M4's job, not a separate fix).
 **Parked:** releases, tags and version bumps; more than one school or teacher; food carried to school; schools for old saves; any new balance of food or jobs.
 **Watch:** M2 and M3 change every name, day and hash of a world with `school` 1, so record examples only after them; never loosen a limit of `TestSchoolOutcomes12`; with `school` 0 the hashes must stay; `-run` with no matching test exits 0, so grep `--- PASS`.
 
