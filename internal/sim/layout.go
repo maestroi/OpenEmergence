@@ -354,7 +354,13 @@ func (w *World) rate(kind string) func(x, y int) spot {
 			homeDoors = append(homeDoors, w.doorTile(b))
 		}
 	}
-	_, homeDist, _ := w.search(homeDoors, nil) // school: how far the door is from a home
+	// school: how far the door is from each home — the nearest home is
+	// not enough, for a school by one home is far from every other.
+	var homeFields [][]int32
+	for _, d := range homeDoors {
+		_, cost, _ := w.search([]int{d}, nil)
+		homeFields = append(homeFields, cost)
+	}
 	kinds := []func(t int) bool{
 		func(t int) bool { return w.fieldAt(t%w.size, t/w.size) >= 0 },
 		w.isBush,
@@ -462,13 +468,23 @@ func (w *World) rate(kind string) func(x, y int) spot {
 			}
 		case "fishing_hut":
 			s.score, s.why = far+near+covered, fmt.Sprintf("Near water (%d steps) and a store (%d).", s.far, s.near)
-		case "school": // school: the morning finds the teacher at home and the pupils at the store
+		case "school": // school: the morning finds the teacher and the pupils at home, and the rest at the store
 			home := -1
-			if homeDist[d] >= 0 {
-				home = steps(int(homeDist[d]))
+			if len(homeFields) > 0 {
+				sum, ok := 0, true
+				for _, f := range homeFields {
+					if f[d] < 0 {
+						ok = false
+						break
+					}
+					sum += int(f[d])
+				}
+				if ok {
+					home = steps(sum / len(homeFields))
+				}
 			}
 			if home < 0 && len(homeDoors) > 0 {
-				return spot{score: -1} // no home can reach it: the morning would never arrive
+				return spot{score: -1} // some home cannot reach it: the morning would never arrive
 			}
 			if home < 0 {
 				home = s.near

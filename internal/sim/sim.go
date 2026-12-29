@@ -540,6 +540,9 @@ type World struct {
 	workshopDone     int  // school.go: the tick the first workshop finished, 0 for none yet
 	teacherAnnounced bool // school.go: the feed has said who the first teacher is
 
+	openTick          int  // school.go: the tick openMemo was settled for
+	openMemo          bool // school.go: schoolOpen for openTick
+
 	// evolve.go: the stage, the move under way, the day of the last upgrade the
 	// village began by itself and the news of this tick.
 	stage    int

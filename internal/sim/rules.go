@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"sync"
+	"sync/atomic"
 )
 
 // Rule is one game number of the registry (goal-5 M2a, GOAL "Rules"): its
@@ -20,11 +21,25 @@ type Rule struct {
 	Changed bool   `json:"changed"`
 }
 
-// Ruleset holds the registry. A mutex guards it: the panel edits while the
-// pacing loop ticks the world (the world mutex also covers serve's use).
+// Ruleset holds the registry. A mutex guards the edits: the panel edits
+// while the pacing loop ticks the world (the world mutex also covers
+// serve's use). The rules never grow or reorder, so byName indexes the
+// slice once, and vals is an immutable snapshot of the values that Get
+// reads without the lock — an edit swaps a fresh snapshot in.
 type Ruleset struct {
-	mu    sync.Mutex
-	rules []Rule
+	mu     sync.Mutex
+	rules  []Rule
+	byName map[string]int
+	vals   atomic.Pointer[[]int]
+}
+
+// republish swaps in a fresh values snapshot after an edit under mu.
+func (rs *Ruleset) republish() {
+	vals := make([]int, len(rs.rules))
+	for i := range rs.rules {
+		vals[i] = rs.rules[i].Value
+	}
+	rs.vals.Store(&vals)
 }
 
 // defaultRuleTable is the registry's stock list — every game number the
@@ -188,11 +203,13 @@ var defaultRuleTable = []Rule{
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.
 func NewRuleset() *Ruleset {
-	rs := &Ruleset{rules: make([]Rule, len(defaultRuleTable))}
+	rs := &Ruleset{rules: make([]Rule, len(defaultRuleTable)), byName: make(map[string]int, len(defaultRuleTable))}
 	for i, r := range defaultRuleTable {
 		rs.rules[i] = r
 		rs.rules[i].Value = r.Default
+		rs.byName[r.Name] = i
 	}
+	rs.republish()
 	return rs
 }
 
@@ -205,16 +222,14 @@ func (rs *Ruleset) List() []Rule {
 	return out
 }
 
-// Get reports one rule's current value.
+// Get reports one rule's current value, lock-free: the snapshot is
+// immutable and the index is built once.
 func (rs *Ruleset) Get(name string) (int, bool) {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	for i := range rs.rules { // read every tick by everybody: no copies
-		if rs.rules[i].Name == name {
-			return rs.rules[i].Value, true
-		}
+	i, ok := rs.byName[name]
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	return (*rs.vals.Load())[i], true
 }
 
 // Set changes one rule while the village runs; the new value counts from
@@ -233,6 +248,7 @@ func (rs *Ruleset) Set(name string, value int) error {
 		}
 		rs.rules[i].Value = value
 		rs.rules[i].Changed = value != rs.rules[i].Default
+		rs.republish()
 		return nil
 	}
 	return fmt.Errorf("unknown rule %s", name)
@@ -253,6 +269,7 @@ func (rs *Ruleset) setPlain(name string, value int) error {
 		}
 		rs.rules[i].Value = value
 		rs.rules[i].Changed = value != rs.rules[i].Default
+		rs.republish()
 		return nil
 	}
 	return fmt.Errorf("unknown rule %s", name)
@@ -267,6 +284,7 @@ func (rs *Ruleset) Reset() {
 		rs.rules[i].Value = rs.rules[i].Default
 		rs.rules[i].Changed = false
 	}
+	rs.republish()
 }
 
 // Rules returns the world's registry, building the default one on first use

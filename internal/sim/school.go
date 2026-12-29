@@ -157,13 +157,42 @@ func (w *World) teacherOn() bool {
 }
 
 // schoolOpen reports whether school goes on this morning: a school stands,
-// the store holds two days of food or more, and no building burns.
+// the store holds two days of food or more, and no building burns. It is
+// settled once a tick: presence asks it for every villager, and a rule
+// edit counts from the next tick in any case.
 func (w *World) schoolOpen() bool {
-	return w.teacherOn() && !w.short() && w.fire == nil
+	if w.openTick == w.tick {
+		return w.openMemo
+	}
+	w.openTick, w.openMemo = w.tick, w.teacherOn() && !w.short() && w.fire == nil
+	return w.openMemo
 }
 
 // SchoolOpen is schoolOpen for whoever watches.
 func (w *World) SchoolOpen() bool { return w.schoolOpen() }
+
+// Short reports whether the food reserve holds under two days.
+func (w *World) Short() bool { return w.short() }
+
+// TeacherTaught reports whether the teacher stood at the school's door
+// for two hours or more this morning, and whether everybody who taught
+// today can write. Call it after the morning, before midnight resets
+// the door ticks.
+func (w *World) TeacherTaught() (taught, allCanWrite bool) {
+	allCanWrite = true
+	for _, v := range w.villagers {
+		if v.Dead || v.IsChild || !v.wasTeacher {
+			continue
+		}
+		if !v.CanWrite {
+			allCanWrite = false
+		}
+		if v.CanWrite && v.atSchoolTicks >= schoolMinTicks {
+			taught = true
+		}
+	}
+	return taught, allCanWrite
+}
 
 // pupils is how many older children live — the school's pupils.
 func (w *World) pupils() int {
@@ -243,11 +272,11 @@ func (w *World) schoolMorningParticipant(i int) bool {
 // schoolPresence counts one tick stood at the school's door during the
 // morning, for the midnight count of a morning.
 func (w *World) schoolPresence(i int) {
-	if !w.teacherOn() {
-		return
-	}
 	tod := w.tick % DayTicks
 	if tod < schoolMorningStart || tod >= schoolMorningEnd {
+		return
+	}
+	if !w.schoolOpen() {
 		return
 	}
 	if w.atSchoolNow(i) {
