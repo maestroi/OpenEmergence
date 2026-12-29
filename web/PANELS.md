@@ -71,13 +71,13 @@ and the life story (`#life`) from the same parts, in place: every
 pressable is a `wa-button` host keeping the id, class and `aria-*`
 attributes it had as a plain button, so the rest of the page and the
 checks find it as before (clicks bubble up from the shadow button).
-The story and the kin lists refresh through `OEList.sync`, with a
-skeleton (heading, way back, empty list) rebuilt only when the person
-changes, and the family chooser's list goes through it too. The
-panel's own drawing (`renderSel` in `app.js`) rebuilds only when a
-poll actually changed something, so focus, scroll and marked text
-survive refreshes; the one rebuild that does happen restores focus
-to the family-name button and the panel's scroll position by hand.
+The selected villager gets a stable header, action and needs, with
+`wa-details` sections for the rest. The structure is built once per
+selection. Live polls update the same text, meters and disclosure
+hosts in place, so open sections, focus and scroll position persist.
+The detail lists, life story, kin and family chooser use `OEList.sync`.
+The bottom AI status uses a persistent `wa-details` host too, with
+its short status in the summary and the usage table below it.
 
 Escape in the panel goes back one step, in the capture phase: the
 away card, then the family chooser, then the panel itself, returning

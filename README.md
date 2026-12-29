@@ -79,25 +79,24 @@ The page also has:
 - houses with somebody asleep inside are dark and say how many (`Zzz 2`): a tap
   lists them. Who sleeps outside stays on the map.
 
-Clicking a villager selects it: the panel then shows its name, its hunger,
-energy and health as bars, what it carries, its current action, **what comes
-first for it now and why** (`fisher: fishing for food, food for 3 days in
-store`; a sleeping villager at night says `sleeping: tired (energy 100)` —
-the focus line names the priority and its reason), today's
-**day plan** (goal plus steps, current step marked), its last 10 decisions
-with the reason it gave, its **memories** (newest first) and its
-**friends and rivals** with their relationship scores. The villager list
-shows the same priority in short (`fisher`), and headless `run` prints
-`focus: <Name>: <full>` for every villager the feed named. While a villager waits
-for the model, the panel says `thinking…` and it keeps doing its current
-action; the tooltip of a chat line says where the decision came from — `model`,
-`stub`, `routine` or `fallback: timeout`. A **model panel** shows the
-model's state: requests open and waiting, the average reply time, the
-last game day's shares (`model 82% · routine 12% · fallback 6%`), and AI
-statistics — requests made, failures and tokens in and out, in total and
-for the current game day (the village's day, also when nobody looks). The totals are saved beside the autosaves and
-survive a restart, and they do not change the village; without a
-model it says `stub`.
+Clicking a villager on the map or choosing a row in **Villagers** opens
+their panel. It starts with a portrait, full name, age and job. The current
+action and its reason appear next, with any urgent needs called out first,
+then numbered bars for fullness, energy and health. Open a section to see
+family, home and belongings, character and skills, knowledge, recent
+activity, memories, relationships or the day plan. Open sections stay
+open as the village runs. The villager list shows each person's priority
+in short form, and headless `run` prints `focus: <Name>: <full>` for
+every villager the feed named. While a villager waits for the model, the
+panel says `thinking…` and they keep doing their current action. The tooltip
+of a chat line shows whether the decision came from `model`, `stub`,
+`routine` or `fallback: timeout`.
+
+The bottom **AI status** shows whether the model is working, its average
+reply time and its share of decisions in the last game day. Open it for
+the request and failure counts and tokens in and out, in total and for
+the current game day. The totals are saved beside the autosaves and
+survive a restart. With the built-in brain the footer says `stub`.
 
 **On a phone** (a page narrower than 700 CSS pixels, e.g. an iPhone at
 390×844): the map fills the page width at the top, the controls (Pause/Play,

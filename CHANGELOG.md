@@ -4,6 +4,10 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## Unreleased
+
+- The villager panel puts needs and activity first, with details you can expand. The AI footer opens to show usage.
+
 ## 0.15.3
 
 - **People who look different**: everybody has an own mix of hair, hat, skin

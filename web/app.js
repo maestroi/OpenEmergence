@@ -44,6 +44,9 @@ function placePhoneControls() {
       byId('menu').appendChild(el);
     }
   }
+  const modelFooter = byId('model-footer');
+  const footerParent = byId(phone ? 'layout' : 'chat-bar');
+  if (modelFooter.parentNode !== footerParent) footerParent.appendChild(modelFooter);
   more.style.display = phone ? 'none' : '';
   // The phone header grows when the control row wraps; #admin (fixed) hangs
   // below it via this variable. Guarded: the headless shim's documentElement
@@ -246,21 +249,43 @@ function renderFeed(s) {
   feedEl.replaceChildren(...rows);
 }
 
-// M2a (GOAL "How a person uses it"): the model panel — `stub` with no model
-// URL, else the last game day's decision shares and the live request numbers
-// (open/waiting/average reply time). Updates with the rest of the page.
+const compactCount = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+const modelStats = ['requests', 'failed', 'prompt_tokens', 'completion_tokens'];
+
+function setText(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
 function renderModel(s) {
   const m = s.model || {};
-  if (m.mode === 'stub' || !m.mode) { modelEl.textContent = 'stub'; return; }
+  const stub = !m.mode || m.mode === 'stub';
+  const details = byId('model-details');
+  if (details.hidden !== stub) {
+    details.hidden = stub;
+    byId('model-stub').hidden = !stub;
+    requestAnimationFrame(layoutMap);
+  }
+  if (stub) {
+    setText(byId('model-stub'), 'stub');
+    details.open = false;
+    return;
+  }
   const sh = m.shares || {};
-  const st = m.stats || {}, td = m.today || {};
-  modelEl.textContent = 'model ' + (sh.model || 0) + '% · routine ' + (sh.routine || 0) +
-    '% · fallback ' + (sh.fallback || 0) + '% · open ' + (m.open || 0) +
-    ' · waiting ' + (m.waiting || 0) + ' · ' + Math.round(m.avg_reply_ms || 0) + ' ms' +
-    ' · requests ' + (st.requests || 0) + ' (' + (td.requests || 0) + ' today) · failed ' +
-    (st.failed || 0) + ' (' + (td.failed || 0) + ' today) · tokens in ' + (st.prompt_tokens || 0) +
-    ' (' + (td.prompt_tokens || 0) + ' today) · out ' + (st.completion_tokens || 0) +
-    ' (' + (td.completion_tokens || 0) + ' today)';
+  const open = m.open || 0, waiting = m.waiting || 0;
+  const ms = m.avg_reply_ms || 0;
+  const status = open ? 'AI working' : waiting ? 'AI waiting' : ms ? 'AI idle' : 'AI awaiting replies';
+  const speed = ms >= 1000 ? (ms / 1000).toFixed(1) + ' s avg' : ms ? Math.round(ms) + ' ms avg' : '';
+  setText(modelEl, [status, speed, 'model ' + (sh.model || 0) + '%'].filter(Boolean).join(' · '));
+  setText(byId('model-breakdown'), open + ' open · ' + waiting + ' waiting · ' +
+    (sh.routine || 0) + '% routine · ' + (sh.fallback || 0) + '% fallback');
+  for (const key of modelStats) {
+    for (const [period, stats] of [['total', m.stats], ['today', m.today]]) {
+      const value = stats?.[key] || 0;
+      const cell = byId('model-' + key + '-' + period);
+      setText(cell, compactCount.format(value));
+      cell.title = value.toLocaleString('en');
+    }
+  }
 }
 
 // M5 (GOAL outcome 6): deaths stay listed in the panel — "Ana died:
@@ -382,7 +407,11 @@ function renderVillagerList(s) {
     row.appendChild(bars);
     row.addEventListener('click', () => select(v.id));
     row.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(v.id); }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        select(v.id);
+        personView?.name.focus({ preventScroll: true });
+      }
     });
     return row;
   });
@@ -443,144 +472,232 @@ function groupedHistory(items, day, format) {
     if (!groups.has(key)) groups.set(key,{tick:item.tick,text,date,count:0});
     groups.get(key).count++;
   }
-  return [...groups.values()].map(({tick,text,date,count}) =>
-    gameTime(tick,day)+' '+text+(count>1 ? ' ×'+count+(date===day?' today':'') : ''));
+  return [...groups].map(([key, {tick,text,date,count}]) => ({
+    key, text: gameTime(tick,day)+' '+text+(count>1 ? ' ×'+count+(date===day?' today':'') : ''),
+  }));
 }
 
-// The rule people: the favourite job, the four stats and the levels.
-function personBlock(v) {
-  const box = element('div', '', 'person');
-  const stats = element('div', '', 'stats');
-  for (const s of v.person.stats) {
-    const cell = element('span', s.name + ' ', 'stat');
-    cell.appendChild(element('b', String(s.value), ''));
-    stats.appendChild(cell);
+const personSections = [
+  ['family', 'Family'],
+  ['home', 'Home and belongings'],
+  ['character', 'Character and skills'],
+  ['knowledge', 'What they know'],
+  ['activity', 'Recent activity'],
+  ['memories', 'Memories'],
+  ['relationships', 'Relationships'],
+  ['plan', 'Plan'],
+];
+
+const activities = {
+  idle: 'resting', build: 'building', chop: 'cutting wood', deliver: 'delivering materials',
+  deposit: 'putting supplies in the storehouse', eat: 'eating', fish: 'fishing',
+  gather: 'gathering berries', give: 'sharing food', harvest: 'harvesting', plant: 'planting crops',
+  plant_tree: 'planting a tree', propose: 'proposing a building', quarry: 'quarrying stone',
+  sleep: 'sleeping', take: 'taking food from the storehouse', talk: 'talking',
+  toolmake: 'making a tool', write: 'writing',
+};
+
+function sentence(text) {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) + (/[.!?]$/.test(text) ? '' : '.') : '';
+}
+
+function buildPerson() {
+  const portrait = element('span', '', 'portrait');
+  const firstName = element('span', '', '');
+  const familyName = element('wa-button', '', 'family-name');
+  familyName.id = 'familyNameBtn';
+  familyName.tabIndex = 0;
+  const name = element('h2', '', 'person-name');
+  name.tabIndex = -1;
+  name.appendChild(firstName);
+  name.appendChild(familyName);
+  const identity = element('div', '', 'person-identity');
+  const bio = element('p', '', 'person-bio');
+  identity.appendChild(name);
+  identity.appendChild(bio);
+  const title = element('div', '', 'title');
+  title.appendChild(portrait);
+  title.appendChild(identity);
+
+  const warning = element('p', '', 'person-warning');
+  const now = element('p', '', 'person-now');
+  const reason = element('p', '', 'focus');
+  const thinking = element('p', 'Waiting for an AI reply (thinking…)', 'person-thinking');
+  const needs = element('div', '', 'person-needs');
+  const atDeath = element('p', 'At death', 'person-bio');
+  const meters = ['Fullness', 'Energy', 'Health'].map(label => {
+    const row = element('div', '', 'person-need');
+    const meter = element('meter', '', '');
+    meter.id = 'person-meter-' + label.toLowerCase();
+    meter.min = 0;
+    meter.max = 100;
+    meter.low = 30;
+    meter.high = 60;
+    meter.optimum = 100;
+    meter.setAttribute('aria-label', label);
+    const number = element('span', '', '');
+    number.setAttribute('aria-hidden', 'true');
+    row.appendChild(element('span', label, ''));
+    row.appendChild(meter);
+    row.appendChild(number);
+    needs.appendChild(row);
+    return { meter, number };
+  });
+
+  const sections = Object.fromEntries(personSections.map(([key, label]) => {
+    const details = element('wa-details', '', 'person-details');
+    details.id = 'person-' + key + '-details';
+    const heading = element('h3', label, '');
+    heading.slot = 'summary';
+    const list = element('ul', '', 'person-entries');
+    details.appendChild(heading);
+    details.appendChild(list);
+    return [key, { details, list }];
+  }));
+  const row = byId('person-row');
+  selEl.replaceChildren(title, warning, now, reason, thinking, atDeath, needs, ...(row ? [row] : []),
+    ...Object.values(sections).map(section => section.details));
+  return { name, portrait, firstName, familyName, bio, warning, now, reason, thinking, atDeath, meters, sections };
+}
+
+function updatePersonSection(section, entries) {
+  const { details, list } = section;
+  details.hidden = entries.length === 0;
+  const key = JSON.stringify(entries);
+  if (key === section.key) return;
+  section.key = key;
+  const update = (row, entry) => {
+    setText(row, entry.text);
+    if (entry.current) row.setAttribute('aria-current', 'step');
+    else row.removeAttribute?.('aria-current');
+  };
+  if (window.OEList) {
+    window.OEList.sync(list, entries, {
+      key: (entry, i) => entry.key ?? i,
+      build: () => element('li', '', ''),
+      update,
+      scrollEl: byId('person'),
+    });
+  } else {
+    // The mapshot harness draws the same panel without browser components.
+    list.replaceChildren(...entries.map(entry => {
+      const row = element('li', '', '');
+      update(row, entry);
+      return row;
+    }));
   }
-  const levels = v.person.levels.map(l => l.job + ' ' + l.level).join(', ');
-  box.appendChild(element('div', (v.is_child ? 'Wants to be · ' : 'Likes best · ') + v.person.likes, 'likes'));
-  box.appendChild(stats);
-  box.appendChild(element('div', 'Levels · ' + (levels ? levels + ' (of 5)' : 'none yet'), 'levels'));
-  return box;
 }
 
-let lastSelKey;
+let personView, personID;
 function renderSel(s) {
   window.lifePanel?.(s); // person.js: the life story
   const v = (s.villagers || []).find(x => x.id === selected);
   if (!v) {
-    lastSelKey = undefined;
+    personView = undefined;
+    const row = byId('person-row');
+    if (row?.parentNode === selEl) byId('person').insertBefore(row, byId('life'));
     selEl.textContent = '';
     if (following) follow(false);
     byId('follow').hidden = true;
     return;
   }
-  // Every state poll reaches here, but only a poll that actually
-  // changed something rebuilds the panel: a rebuild destroys the
-  // focus and the marked text in it, and a rebuild with nothing new
-  // in it changes nothing a person can see. (The family-name
-  // button's focus is restored by id below, for the rebuilds that
-  // do happen.)
-  const selKey = JSON.stringify([v.id, v.name, v.action, v.carry, v.job, v.home, v.age,
-    !!v.is_child, !!v.old, !!v.thinking, v.focus, v.plan, v.last, v.memories, v.relations,
-    v.person, v.knows, v.can_write, !!v.tool, v.family, v.family_name, v.family_id, v.hunger, v.energy, v.health]);
-  if (selKey === lastSelKey) return;
-  lastSelKey = selKey;
 
-  const portrait = villagerArt.portrait(element('span', '', 'portrait'), v, 2);
-  const title = element('div', '', 'title');
-  title.appendChild(portrait);
-  const identity = element('div', v.name, '');
-  // Families, part 1: the full name, with the family name as a button
-  // that opens the families list on this family.
-  if (v.family_name) {
-    identity.appendChild(element('span', ' ', '')); // a space, as a node the shim can hold
-    const famBtn = document.createElement('wa-button');
-    famBtn.tabIndex = 0; // host, as for the other wa-buttons: the shadow button is tabbable too
-    famBtn.className = 'family-name';
-    famBtn.id = 'familyNameBtn'; // stable, so a poll rebuild can restore focus to it
-    famBtn.textContent = v.family_name;
-    famBtn.title = 'Show the ' + v.family_name + ' family';
-    famBtn.onclick = () => window.openFamilies?.(v.family_id, 'familyNameBtn');
-    identity.appendChild(famBtn);
+  const panel = byId('person');
+  const samePerson = personView && personID === v.id;
+  const keepScroll = samePerson ? panel.scrollTop : 0;
+  if (!samePerson) {
+    personView = buildPerson();
+    personID = v.id;
   }
+  const view = personView;
+  const dead = v.action === 'grave' || v.focus?.short === 'gone';
+  const death = dead ? (s.deaths || []).findLast(d => d.name === v.name) : null;
+  const age = v.age ?? death?.age;
+  const ageGroup = v.small ? 'Small child' : v.is_child ? 'Child' : v.old ? 'Old' : dead ? '' : 'Grown-up';
+  const job = v.job && v.job !== 'none' ? v.job : 'No job';
+  villagerArt.portrait(view.portrait, v, 2);
+  setText(view.firstName, v.name + (v.family_name ? ' ' : ''));
+  view.familyName.hidden = !v.family_name;
+  setText(view.familyName, v.family_name || '');
+  view.familyName.title = 'Show the ' + v.family_name + ' family';
+  view.familyName.onclick = () => window.openFamilies?.(v.family_id, 'familyNameBtn');
+  setText(view.bio, [ageGroup, age == null ? '' : age + (age === 1 ? ' day' : ' days'), job].filter(Boolean).join(' · '));
+
+  // The simulation reports needs and a priority, plus the actual action.
+  // Show both when they differ, for example when a hungry villager is still walking.
+  const concerns = [];
+  if (!dead) {
+    if (v.hunger >= 70) concerns.push('Hungry');
+    if (v.energy < 20) concerns.push('Very tired');
+    if (v.health < 30) concerns.push('Low health');
+    if (v.home == null) concerns.push('No home');
+  }
+  view.warning.hidden = concerns.length === 0;
+  setText(view.warning, concerns.length ? 'Needs attention · ' + concerns.join(' · ') : '');
+
   const latest = v.last?.at(-1);
-  const action = describe(v.action || 'idle', v.action==='move_to' && latest?.action===v.action ? latest.target : '', s, v);
-  identity.appendChild(element('span', 'Now · ' + action + (v.thinking ? ' · thinking…' : ''), 'action'));
-  // goal-6 M2b (GOAL "How a person uses it"): what comes first for this
-  // villager now and why — the full focus line, in GOAL's words.
-  if (v.focus?.full) identity.appendChild(element('span', v.focus.full, 'focus'));
-  const step = v.plan?.steps?.[v.plan.current];
-  if (step) identity.appendChild(element('span', 'Plan step ' + (v.plan.current+1) + ' · ' +
-    describe(step.action,step.target,s,v), 'action'));
-  identity.appendChild(element('span', 'Food · carry ' + v.carry, 'action'));
-  // goal-4 M7 (PLAN contract): the selected panel shows the chosen job, the
-  // home — `sleeps outside` while home is null — and the family names.
-  identity.appendChild(element('span', 'Job · ' + (v.job || 'none'), 'action'));
-  // goal-9 M13 (GOAL "Knowledge"): the selected panel says what the villager knows.
-  if (v.knows?.length) identity.appendChild(element('span', 'Knows · how to build a well', 'action'));
-  if (v.can_write) identity.appendChild(element('span', 'can write', 'action')); // writing
-  if (v.tool) identity.appendChild(element('span', 'has a tool', 'action')); // goal-7 M7
-  const home = v.home == null ? 'sleeps outside'
-    : 'home · ' + ((s.buildings || [])[v.home]?.kind || ('#' + v.home));
-  identity.appendChild(element('span', home, 'action'));
-  if (v.age != null) {
-    identity.appendChild(element('span', 'Age · ' + v.age + ' days' + (v.small ? ', a small child' : v.is_child ? ', a child' : v.old ? ', old' : ''), 'action'));
+  const action = v.action || 'idle';
+  const activity = action === 'idle' && v.focus?.short === 'playing' ? 'playing' :
+    (activities[action] || describe(action,
+    action === 'move_to' && latest?.action === action ? latest.target : '', s, v)
+    .replace(/^walk\b/, 'walking').replace(/^arrive\b/, 'arriving').replaceAll('_', ' '));
+  const priority = v.focus?.full || '';
+  const detail = priority.slice(priority.indexOf(':') + 1).trim();
+  const actionLine = v.name + ' is ' + activity;
+  const deathLine = death ? 'Died on day ' + (Math.floor(death.tick / 144) + 1) + ' (' + death.cause + ')' :
+    detail || 'Died';
+  setText(view.now, sentence(dead ? deathLine : actionLine));
+  view.thinking.hidden = dead || !v.thinking;
+
+  const why = latest?.action === action && latest.reason?.trim();
+  const context = priority.startsWith('hungry') ? 'They need food' :
+    priority.startsWith('sleeping') ? (v.energy < 20 ? 'They are low on energy' : 'It is time to rest') :
+    priority.startsWith('playing') ? 'Play comes first for children' :
+    detail ? 'Their priority is ' + (detail.startsWith('fed,') || detail.startsWith('store under')
+      ? (v.focus?.short || 'work') + ' (' + detail + ')' : detail) : '';
+  view.reason.hidden = dead || (!context && !why);
+  setText(view.reason, sentence(why || context));
+  view.atDeath.hidden = !dead;
+  [100 - v.hunger, v.energy, v.health].forEach((value, i) => {
+    const { meter, number } = view.meters[i];
+    meter.value = value;
+    setText(number, String(value));
+  });
+
+  const rows = (...texts) => texts.filter(Boolean).map(text => ({text}));
+  const home = v.home == null ? 'Has no home and sleeps outside' :
+    'Home · ' + ((s.buildings || [])[v.home]?.kind || ('#' + v.home));
+  const updates = {
+    family: rows(...(v.family || []), v.care?.length ? 'Looks after · ' + v.care.join(', ') : ''),
+    home: rows(dead && v.home == null ? 'Had no home' : home, 'Food carried · ' + v.carry, v.tool ? 'Has a tool' : ''),
+    character: v.person ? rows((v.is_child ? 'Wants to be · ' : 'Likes best · ') + v.person.likes,
+      ...v.person.stats.map(stat => stat.name + ' · ' + stat.value),
+      'Levels · ' + (v.person.levels.map(l => l.job + ' ' + l.level).join(', ') || 'none yet') +
+      (v.person.levels.length ? ' (of 5)' : '')) : [],
+    knowledge: rows(...(v.knows || []).map(k => k === 'well' ? 'How to build a well' : k), v.can_write ? 'Can write' : ''),
+    activity: [
+      ...(priority && !dead ? [{ key: 'priority', text: priority }] : []),
+      ...groupedHistory((v.last || []).slice(-10).reverse(), s.day, d =>
+        describe(d.action, d.action === 'move_to' ? d.target : '', s, v) + (d.reason ? ' · ' + d.reason : '')),
+    ],
+    memories: groupedHistory(v.memories || [], s.day, m => m.text),
+    relationships: rows(...(v.relations || []).map(r => r.kind + ' ' + r.name + ' ' + (r.score >= 0 ? '+' : '') + r.score)),
+    plan: v.plan?.goal ? [
+      { key: 'goal', text: v.plan.goal },
+      ...(v.plan.steps || []).map((step, i) => ({
+        key: i, text: (i === v.plan.current ? 'Current step · ' : '') +
+          (i + 1) + '. ' + describe(step.action, step.target, s, v) + (step.why ? ' — ' + step.why : ''),
+        current: i === v.plan.current,
+      })),
+    ] : [],
+  };
+  const focused = document.activeElement;
+  for (const [key, entries] of Object.entries(updates)) updatePersonSection(view.sections[key], entries);
+  if ((focused === view.familyName && focused.hidden) ||
+      Object.values(view.sections).some(({details}) => details === focused && details.hidden)) {
+    view.name.focus({ preventScroll: true });
   }
-  if (v.care?.length) identity.appendChild(element('span', 'Looks after · ' + v.care.join(', '), 'action'));
-  if (v.family?.length) {
-    identity.appendChild(element('span', 'Family · ' + v.family.join(', '), 'action'));
-  }
-  title.appendChild(identity);
-  const nodes = [title];
-  for (const label of ['Fullness','Energy','Health']) {
-    const row = element('div', label + ' ', 'need');
-    const value = label==='Fullness' ? 100-v.hunger : v[label.toLowerCase()];
-    const danger = value <= 15 ? ' red' : value <= 30 ? ' amber' : '';
-    row.appendChild(element('span', needBar(value), 'bar' + danger));
-    nodes.push(row);
-  }
-  if (v.person) nodes.push(personBlock(v));
-  const heading = text => nodes.push(element('div', text, 'heading'));
-  const entry = text => nodes.push(element('div', text, 'entry'));
-  if (v.plan?.goal) {
-    heading('Plan: ' + v.plan.goal);
-    (v.plan.steps || []).forEach((st,i) => {
-      const mark = i === v.plan.current ? '> ' : '  ';
-      entry(mark + (i+1) + '. ' + describe(st.action,st.target,s,v) +
-        (st.why ? ' — ' + st.why : ''));
-    });
-  }
-  if (v.last?.length) heading('Recent activity');
-  groupedHistory((v.last || []).slice(-10).reverse(), s.day, d =>
-    describe(d.action,d.action==='move_to' ? d.target : '',s,v) + (d.reason ? ' · ' + d.reason : '')).forEach(entry);
-  if (v.memories?.length) heading('Memories');
-  groupedHistory(v.memories || [],s.day,m => m.text).forEach(entry);
-  if (v.relations?.length) heading('Relationships');
-  for (const r of v.relations || []) {
-    entry(r.kind + ' ' + r.name + ' ' + (r.score >= 0 ? '+' : '') + r.score);
-  }
-  // Every state poll rebuilds this panel; a rebuild that destroys the
-  // family-name button drops its keyboard focus to the page body,
-  // as the Families list's poll did. Restore it, if it was there,
-  // and keep the panel where it was scrolled to.
-  const keepFamilyFocus = document.activeElement?.id === 'familyNameBtn';
-  const keepScroll = byId('person')?.scrollTop || 0;
-  selEl.replaceChildren(...nodes);
-  if (keepScroll) byId('person').scrollTop = keepScroll;
-  if (keepFamilyFocus) {
-    // A rebuilt wa-button renders its shadow only a moment after
-    // insertion, so focusing it at once throws (its inner button
-    // does not exist yet) and the focus drops to the body. Try
-    // again on the next frame, but only if the focus is still
-    // lost — a person who has already moved on must not be
-    // pulled back.
-    try { byId('familyNameBtn')?.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
-    requestAnimationFrame(() => {
-      if ((document.activeElement === document.body || document.activeElement === document.documentElement)) {
-        try { byId('familyNameBtn')?.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
-      }
-    });
-  }
+  if (panel.scrollTop !== keepScroll) panel.scrollTop = keepScroll;
 }
 
 pauseBtn.addEventListener('click', () => {
@@ -689,6 +806,12 @@ window.addEventListener('resize', () => {
 // The bar on top of the chat box sets its height on a desktop. The style sheet
 // keeps the height within its limits (#layout), these are only read aloud.
 const chatSize = byId('chatSize'), chatBox = byId('events');
+for (const event of ['wa-show', 'wa-hide', 'wa-after-show', 'wa-after-hide']) {
+  byId('model-details').addEventListener(event, () => requestAnimationFrame(() => {
+    sizeChat();
+    layoutMap();
+  }));
+}
 function sizeChat(px) {
   if (px) document.documentElement.style?.setProperty('--chat-h', px + 'px');
   chatSize.setAttribute('aria-valuemin', 96);
