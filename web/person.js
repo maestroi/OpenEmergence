@@ -230,11 +230,13 @@
   // (families.js: the "Back" button)
   window.leaveLife = () => { treeFamily = null; lastOpenVillager = null; window.familyTreeReturn = null; select(null); past = null; clear(); inspector(false); };
   function open(who) {
-    if (window.familyTreeReturn) { treeFamily = window.familyTreeReturn.familyId; window.familyTreeReturn = null; }
-    else if (!fromFamilyList) treeFamily = null; // a fresh look, not a relative from a tree story
+    const tree = window.familyTreeReturn ? window.familyTreeReturn.familyId
+      : fromFamilyList ? treeFamily : null; // null: a fresh look, not a relative from a tree story
+    window.familyTreeReturn = null;
     fromFamilyList = false;
     life({ person: who.id }).then(s => {
       if (!same(s, who)) return; // the village changed a moment ago; the next look tells
+      treeFamily = tree; // only now: a refresh of the story still shown would clear it meanwhile
       const at = s.person?.villager;
       if (at != null && state?.villagers.some(v => v.id === at && v.name === s.person.name)) {
         document.body.classList.remove('admin-open');
