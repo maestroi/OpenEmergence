@@ -377,7 +377,8 @@ func serve(args []string) int {
 	// M5b's tracker marks the waiting villagers `thinking…` on the panel.
 	// The stub never waits and needs none of it.
 	tracker := newAskTracker()
-	tracker.loadStats(filepath.Join(autosaveDir, "ai-stats.json"))
+	// In its own hidden folder: every plain file in autosaveDir is a save.
+	tracker.loadStats(filepath.Join(autosaveDir, ".stats", "ai.json"))
 	var slotsLine string
 	var httpBrain *llm.HTTPClient // M2c: a swapped world reuses the model client
 	var tuneSrc waitObserver      // M6b: the auto tuner reads this client's request window
