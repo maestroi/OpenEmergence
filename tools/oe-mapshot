@@ -285,6 +285,7 @@ vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(path.dirname(appPath), 'art/manifest.js'),'utf8'),sandbox);
 vm.runInContext(fs.readFileSync(path.join(path.dirname(appPath), 'art.js'),'utf8'),sandbox); // goal-4 M3b: the atlas loader the real page loads (index.html)
 vm.runInContext(fs.readFileSync(path.join(path.dirname(appPath), 'scenery.js'),'utf8'),sandbox);
+vm.runInContext(fs.readFileSync(path.join(path.dirname(appPath), 'villagers.js'),'utf8'),sandbox);
 vm.runInContext(fs.readFileSync(appPath, 'utf8'), sandbox, { filename: appPath });
 
 (async () => {
