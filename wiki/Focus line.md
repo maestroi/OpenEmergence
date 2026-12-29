@@ -45,6 +45,14 @@ villager list shows the same in short.
   it carries` (`oe run --seed 1 --ticks 720 | grep '^focus:'`);
   `TestG6M2aFocusLine` asserts the hungry format, the state JSON keys and the
   run lines (item check rc 0).
+- **our build (M1a, 2026-12-29):** commit `e531b99` (school faults) moved the
+  night rung above hunger, so a midnight state (seed 1 @1440) could never show
+  `hungry (…)` and `TestG6M2aFocusLine`/`TestG6M2bFocusPanel` failed while the
+  rest of the non-sim suites passed (4m19.6s, no timeout). Fix in the product:
+  rung order is school (daytime only) → hunger → night, restoring the
+  pre-`e531b99` order; `TestSchoolFocusHungryAtSchool` still passes. The
+  shared old-world pins (`oldWorldRules`/`pinOldWorld`) also now set
+  `school` 0 (GOAL Done means); measured a no-op at tick 1440 (same hash).
 - **our build (T3c, 2026-12-24):** `TestG6T3FocusNamesTheJob`
   (`cmd/openemergence/g6t3c_focus_job_test.go`) pins the default world's
   job-named lines (farmer + forager found in 1440 ticks; full/short shape;
