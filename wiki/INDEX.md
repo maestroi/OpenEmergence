@@ -8,6 +8,7 @@
 - [[School breakfast]] — M2, schoolBreakfast, hunger 90 before noon, meal before lessons, TestSchoolOutcomes12/breakfast
 - [[Hunger beside a full store]] — routine walk interrupted for a store meal before hunger 90, ticksToStore projection, TestSchoolHunger*, checks/school-hunger.sh
 - [[School teacher sleeps]] — M3, schoolGoer, teacher sleeps at home, SchoolReach 20, TestSchoolOutcomes12/nights
+- [[School pupil asleep]] — fix, pupil sleeping at school 08:00-12:00, napUntil/energy_routine_at in shiftStep, morning wake, TestSchoolPupilAsleepAtSchool, checks/school-pupil-asleep.sh
 - [[School lesson panel]] — M5, SchoolLesson/goesToSchool/schoolSubject, schoolJSON in /api/state, renderSel At school line, TestSchoolChildPanel
 - [[School teacher panel]] — M6, SchoolPupils, teaches in /api/state, Teaches line, afternoon helping-with-the-harvest focus, Gives pupil counts, TestSchoolTeacherPanel
 - [[Version manifest]] — VERSION, --version, embed, manifest of record

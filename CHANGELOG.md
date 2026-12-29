@@ -29,7 +29,7 @@ are that version's section below (the release workflow extracts it verbatim).
   at the school`) and the toolmaker's (`making tools`), and the
   school's roof and walls join into one whole building in the
   picture. TRY-IT's day-180 example is saved at 10:00 and names
-  Mmoro, the teacher teaching then, and Dkezi, a pupil at school
+  Lzolu, the teacher teaching then, and Tsipu, a pupil at school
   then; Oskar, who thought of writing, died on day 165.
 
 ## 0.15.0

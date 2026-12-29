@@ -340,7 +340,13 @@ func (w *World) shiftStep(i int) (act, note string) {
 			}
 		}
 		starving := (v.Hunger >= wakeToEatAt || w.schoolBreakfast(i) && v.Hunger >= relief || nearMeal || safeMeal || v.Energy >= 95 && w.wouldPassHungerLine(i)) && carried+stock > 0 && v.Energy > 15
-		if !starving && (night || v.Energy < napUntil) {
+		// school.go: the lesson runs 08:00-12:00. A morning
+		// participant rests before 08:00; from 08:00 it wakes
+		// even below the nap line, instead of sleeping through
+		// the lesson (seen live: a pupil asleep at the door at
+		// 10:00 with energy 34, napping to energy 70).
+		morning := tod >= schoolMorningStart && w.schoolOpen() && w.schoolMorningParticipant(i)
+		if !starving && !morning && (night || v.Energy < napUntil) {
 			// school.go: a school-goer (a pupil or the teacher)
 			// sleeps at home like everybody else. One who fell
 			// asleep away from home rises overnight once rested
@@ -422,6 +428,20 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 	}
 	if night || v.Energy < w.Rule("energy_routine_at") {
+		if !night && w.schoolOpen() && w.schoolMorningParticipant(i) {
+			// school.go: a tired morning participant stands at
+			// the school's door for the lesson, not asleep
+			// where it stands — a meal round trip drains
+			// energy below this line on the way back.
+			if w.goSchoolDoor(i) {
+				if v.IsChild {
+					v.Action = "school"
+				} else {
+					v.Action = "teach"
+				}
+			}
+			return "", ""
+		}
 		if night && w.teacherOn() && w.schoolGoer(i) {
 			// school.go: a school-goer sleeps at home and walks
 			// to the school at 06:00 (the branch below), never

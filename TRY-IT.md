@@ -29,25 +29,23 @@ fetched from another site.
     You should see:
 
         Oskar thought of writing things down, 40 days after the first workshop.
-        Uana learned to write at school.
-        Mmoro learned to write at school.
-        Bnimo learned to write at school.
         Tsipu learned to write at school.
-        Dkezi learned to write from Nezo.
+        Lzolu learned to write at school.
+        Bnimo learned to write at school.
+        Uana learned to write at school.
+        Sloli learned to write at school.
+        Dkapi learned to write at school.
+        Lzusu learned to write at school.
         Ctosa learned to write at school.
-        Esaka learned to write at school.
-        Czutu learned to write at school.
+        Ntelu learned to write at school.
         Lezo learned to write at school.
         Ksose learned to write at school.
-        Uato learned to write at school.
-        Lzusu learned to write at school.
         survivors: 60
-        state: 4452c6db8a1e225d
+        state: fffc4b87ef7c78ee
 
    The first line is the idea coming forty days after the first workshop
    (day 104) — nobody had lost a craft first. Most of the children then
-   learn to write at the school, ten mornings at a time; Dkezi learned
-   from Nezo at home instead.
+   learn to write at the school, ten mornings at a time.
 
 3. Save the same village on day 180 at 10:00 and serve it, so you can
    watch a school morning in full swing:
@@ -62,10 +60,10 @@ fetched from another site.
    Its panel says `can write`, and its focus line says it is at
    school.
 
-   The pupil to press is **Dkezi**.
-   The teacher this morning is **Mmoro**.
+   The pupil to press is **Tsipu**.
+   The teacher this morning is **Lzolu**.
 
-   Press **Mmoro** instead: its panel says `can write` too, and as
+   Press **Lzolu** instead: its panel says `can write` too, and as
    the teacher it says
    `teacher: teaching at the school`.
 
@@ -117,8 +115,8 @@ fetched from another site.
    walking to the storehouse; `school-teacher-focus` covers the panel
    line for a teacher; `school-roof` covers the roof joining the
    walls in the picture; `school-tryit-day180` covers steps 2 and 4
-   above: every line the 28800-tick run prints, and Mmoro teaching
-   and Dkezi at school at 10:00 on day 180.
+   above: every line the 28800-tick run prints, and Lzolu teaching
+   and Tsipu at school at 10:00 on day 180.
 
 ## Quit
 
