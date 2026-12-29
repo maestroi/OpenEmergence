@@ -6,6 +6,7 @@
 - [[Checks yardstick]] — checks/M1–M8.sh + donegate.sh done-gate yardstick, goal-2 yardsticks, G6M1–G6M10 goal-6 yardsticks + sweep contract, tile-pixel census, fake model servers
 - [[School suites check]] — M1b, checks/school-suites.sh, gofmt/vet + ci.yml GOFLAGS: -timeout=30m, go test -timeout 9m ./cmd/... ./internal/llm ./internal/tune ./tools/..., internal/sim left out
 - [[School breakfast]] — M2, schoolBreakfast, hunger 90 before noon, meal before lessons, TestSchoolOutcomes12/breakfast
+- [[School teacher sleeps]] — M3, schoolGoer, teacher sleeps at home, SchoolReach 20, TestSchoolOutcomes12/nights
 - [[Version manifest]] — VERSION, --version, embed, manifest of record
 - [[Goal-6 outcome gates in CI]] — ci.yml Goal-6 outcome gates step, TestG6SweepMatchesSingleRun, TestG6NoStarvedWithFoodInStore, TestG6VillageShortForm, GOAL Done means outcomes 1/2/short 3/4
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
