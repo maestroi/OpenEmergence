@@ -356,6 +356,16 @@ func (w *World) shiftStep(i int) (act, note string) {
 			return act, ""
 		}
 	}
+	if stock > 0 && carried == 0 && (v.IsChild || v.Hunger >= 80) && len(v.path) > 0 && s.Goal != "meal" && s.Goal != "archive" && !w.atArchiveNow(i) && !w.schoolMorningParticipant(i) && w.wouldPassHungerLine(i) {
+		// A walk started below the day's eat line still climbs: far
+		// from the store it would arrive above the health line, so
+		// turn round for a store meal now. School participants keep
+		// their own gates (breakfast, the morning); with school off
+		// nothing here changes.
+		if act, found := w.seekMeal(i, true); found {
+			return act, ""
+		}
+	}
 	if len(v.path) > 0 {
 		if night && w.teacherOn() && w.schoolGoer(i) && v.Energy < w.Rule("energy_routine_at") {
 			// school.go: a school-goer never walks itself to
@@ -486,6 +496,45 @@ func (w *World) bite(v *Villager, atStore bool) bool {
 		}
 	}
 	return false
+}
+
+// wouldPassHungerLine reports whether villager i, walking to the
+// storehouse door now, would arrive above the health hunger line
+// (with a few ticks of margin for a worn or replanned path). Hunger
+// climbs hunger_per_tick a tick; the walk takes ticksToStore ticks.
+func (w *World) wouldPassHungerLine(i int) bool {
+	if !w.schoolOn() || w.villagers[i].Hunger < w.Rule("eat_relief") {
+		return false
+	}
+	d, ok := w.ticksToStore(i)
+	return ok && w.villagers[i].Hunger+w.Rule("hunger_per_tick")*d >= HealthHungerAt-1
+}
+
+// ticksToStore is how many ticks villager i walks to the nearest
+// storehouse door, by the exact path when one can be planned.
+func (w *World) ticksToStore(i int) (int, bool) {
+	v := &w.villagers[i]
+	manhattan := -1
+	for _, b := range w.buildings {
+		if b.Kind != "storehouse" || !usable(b) {
+			continue
+		}
+		fw, fh := b.Span()
+		for x := b.X; x < b.X+fw; x++ {
+			if d := abs(x-v.X) + abs(b.Y+fh-v.Y); manhattan < 0 || d < manhattan {
+				manhattan = d
+			}
+		}
+	}
+	if manhattan < 0 {
+		return 0, false
+	}
+	if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+		if p := w.pathTo(v.X, v.Y, x, y); len(p) > 0 {
+			return len(p), true
+		}
+	}
+	return manhattan, true
 }
 
 // seekMeal sends a hungry villager to the store when it holds food, else to

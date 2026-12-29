@@ -6,6 +6,7 @@
 - [[Checks yardstick]] — checks/M1–M8.sh + donegate.sh done-gate yardstick, goal-2 yardsticks, G6M1–G6M10 goal-6 yardsticks + sweep contract, tile-pixel census, fake model servers
 - [[School suites check]] — M1b, checks/school-suites.sh, gofmt/vet + ci.yml GOFLAGS: -timeout=30m, go test -timeout 9m ./cmd/... ./internal/llm ./internal/tune ./tools/..., internal/sim left out
 - [[School breakfast]] — M2, schoolBreakfast, hunger 90 before noon, meal before lessons, TestSchoolOutcomes12/breakfast
+- [[Hunger beside a full store]] — routine walk interrupted for a store meal before hunger 90, ticksToStore projection, TestSchoolHunger*, checks/school-hunger.sh
 - [[School teacher sleeps]] — M3, schoolGoer, teacher sleeps at home, SchoolReach 20, TestSchoolOutcomes12/nights
 - [[School lesson panel]] — M5, SchoolLesson/goesToSchool/schoolSubject, schoolJSON in /api/state, renderSel At school line, TestSchoolChildPanel
 - [[School teacher panel]] — M6, SchoolPupils, teaches in /api/state, Teaches line, afternoon helping-with-the-harvest focus, Gives pupil counts, TestSchoolTeacherPanel
