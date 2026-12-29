@@ -589,7 +589,7 @@ func defaultSavePath() string {
 // button, speed selector 1x/4x/16x; serve paces 2 ticks/s at 1x, so base is
 // 500ms and 16x runs 32 ticks/s). mu serialises each step against handler
 // reads so the world is never read mid-tick.
-func stepWorldPaced(mu *sync.Mutex, box *worldBox, base time.Duration, stop <-chan struct{}, ctrl *paceCtrl) {
+func stepWorldPaced(mu *sync.Mutex, box *worldBox, base time.Duration, stop <-chan struct{}, ctrl *paceCtrl, tracker *askTracker) {
 	t := time.NewTicker(base)
 	defer t.Stop()
 	lastInterval := base
@@ -617,6 +617,9 @@ func stepWorldPaced(mu *sync.Mutex, box *worldBox, base time.Duration, stop <-ch
 			}
 			mu.Lock()
 			box.get().Tick()
+			if tracker != nil { // "today" follows the world, not the page polls
+				tracker.setDay(box.get().TickCount() / sim.DayTicks)
+			}
 			mu.Unlock()
 		}
 	}

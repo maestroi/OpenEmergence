@@ -95,7 +95,8 @@ action; the tooltip of a chat line says where the decision came from — `model`
 model's state: requests open and waiting, the average reply time, the
 last game day's shares (`model 82% · routine 12% · fallback 6%`), and AI
 statistics — requests made, failures and tokens in and out, in total and
-for the current game day. The totals are saved beside the autosaves and
+for the current game day (the day follows the village, not the page, so
+   unpolled days roll over too). The totals are saved beside the autosaves and
 survive a restart, and they do not change the village; without a
 model it says `stub`.
 

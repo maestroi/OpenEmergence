@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **AI statistics "today" follows the world**: the day counter now advances with every tick, not only when somebody polls `/api/state`, so requests made on days nobody looked at are no longer counted in "today" (and "today" is no longer 0 after an unpolled stretch).
 - **Real names no longer collide with graves**: a child's common first name is now unique among everybody still in the list, living and dead alike (it frees up only when the grave is cleared), so a grave's panel shows its own day of death and name-keyed replay stays exact. A world saved before this change goes on exactly as before.
 - **AI statistics**: the model panel now shows requests made, failures and tokens in and out, in total and for the current game day. Totals are saved beside the autosaves and survive a restart; they live outside the world, so the same seed gives the same state hash with or without them.
 - **Real names for children** (new rule `real_names`, on in a new world): children get common first names like the founders', unique among the living while names last, and the same seed gives the same names again. A world saved before the rule keeps its old seed names.

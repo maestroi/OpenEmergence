@@ -420,7 +420,7 @@ func serve(args []string) int {
 	ctrl := &paceCtrl{speed: 1, auto: auto, fixedLen: dayLen, dayLen: dayLen, dayMin: *dayMin, dayMax: *dayMax}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go stepWorldPaced(mu, box, 500*time.Millisecond, ctx.Done(), ctrl)
+	go stepWorldPaced(mu, box, 500*time.Millisecond, ctx.Done(), ctrl, tracker)
 	go autosaveLoop(mu, newAutosaver(mu, box, autosaveDir), ctx.Done()) // M7a: whole-world save at 06:00 every game day
 	if auto && tuneSrc != nil {
 		// M6b (GOAL.md L40): every 10 real seconds the auto day length is
