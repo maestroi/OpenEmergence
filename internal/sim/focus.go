@@ -63,6 +63,12 @@ func (w *World) Focus(i int) Focus {
 	if w.IsNight() || v.Energy < 20 {
 		return Focus{Full: fmt.Sprintf("sleeping: tired (energy %d)", v.Energy), Short: "sleeping"}
 	}
+	if v.IsChild && w.schoolMorningParticipant(i) && w.schoolOpen() {
+		// school: a pupil walking to or standing at the school in the
+		// morning is at school, not playing (the child rung below
+		// used to run first and name every pupil "playing").
+		return Focus{Full: "school: at school, " + store, Short: "school"}
+	}
 	if v.IsChild {
 		// goal-4 M1d: a child eats, sleeps and plays, never works.
 		return Focus{Full: "playing: a child plays, " + store, Short: "playing"}
@@ -73,7 +79,7 @@ func (w *World) Focus(i int) Focus {
 	// rungs below are the ask-driven world's order and stay for it.
 	if w.shiftsOn() {
 		if reason, ok := jobReason(v.shift.Do); ok {
-			if w.saving() && gathersFood(v.shift.Do) {
+			if w.saving() && bringsFood(v.shift.Do) {
 				reason = strings.NewReplacer(" the field", "", " for food", "").Replace(reason) + " for winter"
 			}
 			return Focus{Full: v.shift.Do + ": " + reason + ", " + store, Short: v.shift.Do}
@@ -122,6 +128,20 @@ func jobReason(job string) (string, bool) {
 		return "teaching at the school", true
 	}
 	return "", false
+}
+
+// bringsFood reports whether a job's work itself brings food in, so
+// on a saving day its focus line may say "for winter". Teaching and
+// making tools do not: a teacher's line is "teaching at the school"
+// and a toolmaker's is "making tools", with or without winter
+// coming. (gathersFood in evolve.go is looser — it also covers the
+// teacher's afternoon harvest for the haul rule — and stays as it is.)
+func bringsFood(job string) bool {
+	switch job {
+	case "farmer", "forager", "fisher":
+		return true
+	}
+	return false
 }
 
 // hungryErrand is the reason half of a hungry villager's focus line: what it
