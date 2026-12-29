@@ -182,7 +182,11 @@ func (w *World) childWriting() {
 		return
 	}
 	if w.schoolOn() {
-		w.homeWriting()
+		taught := w.schoolMorningTurn() // school.go: this morning's mornings count first
+		w.homeWriting(taught)
+		for i := range w.villagers { // the morning is over: the day's door ticks start again
+			w.villagers[i].atSchoolTicks = 0
+		}
 		return
 	}
 	for j := range w.villagers {

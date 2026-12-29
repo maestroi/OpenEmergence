@@ -18,8 +18,9 @@ var sizedSpecs = map[string]buildingSpec{
 	"well":       {4, 10, 24, 1, 1},
 	"storehouse": {15, 6, 20, 3, 3},
 	"workshop":   {20, 10, 30, 3, 2},
-	"archive":    {20, 6, 30, 3, 2}, // its cost follows the rules archive_*
-	"farm_plot":  {6, 0, 9, 2, 2},   // half as much again: it brings 12 squares, not 8
+	"archive":    {20, 6, 30, 3, 2},  // its cost follows the rules archive_*
+	"school":     {24, 10, 40, 4, 3}, // its cost follows the rules school_*
+	"farm_plot":  {6, 0, 9, 2, 2},    // half as much again: it brings 12 squares, not 8
 }
 
 const (
@@ -162,6 +163,12 @@ type JobPlace struct {
 // places is how many people have work in a job, limited false when all who want:
 // the lake, the bushes and the woods are everybody's.
 func (w *World) places(job string) (n int, limited bool) {
+	if job == "teacher" { // school.go: one teacher while a school stands
+		if w.teacherOn() {
+			return 1, true
+		}
+		return 0, false
+	}
 	if !w.sizesOn() {
 		return 0, false
 	}
@@ -187,7 +194,11 @@ func (w *World) places(job string) (n int, limited bool) {
 
 // placesOf are the places of the jobs with a limit, nil without the rule.
 func (w *World) placesOf() (out map[string]int) {
-	for _, job := range ShiftJobs {
+	jobs := slices.Clone(ShiftJobs)
+	if w.teacherOn() {
+		jobs = append(jobs, "teacher")
+	}
+	for _, job := range jobs {
 		if n, limited := w.places(job); limited {
 			if out == nil {
 				out = map[string]int{}

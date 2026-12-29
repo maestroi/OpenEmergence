@@ -160,22 +160,25 @@ type SaveVillager struct {
 	// villager helps, bucket while it carries drawn water, poured the buckets
 	// it has poured (M10 reads poured before the reset) — omitempty, so a
 	// world without a fire keeps its document as it was.
-	Fights       bool     `json:"fights,omitempty"`
-	Bucket       bool     `json:"bucket,omitempty"`
-	Poured       int      `json:"poured,omitempty"`
-	Knows        []string `json:"knows,omitempty"`        // goal-9 M10 (well.go): what the villager knows — "well"
-	WellBuilt    int      `json:"wellBuilt,omitempty"`    // goal-9 M12 (well.go): the last build tick on a well site
-	CanWrite     bool     `json:"canWrite,omitempty"`     // writing.go: can write books in the archive
-	BookWork     int      `json:"bookWork,omitempty"`     // writing.go: ticks banked on the book being written or read
-	BookSubject  string   `json:"bookSubject,omitempty"`  // writing.go: the subject of the book being written or read
-	ArchiveBuilt int      `json:"archiveBuilt,omitempty"` // writing.go: the last build tick on an archive site
-	WriteDays    int      `json:"writeDays,omitempty"`    // school.go: home-equivalent days learned to write
-	Stride       int      `json:"stride,omitempty"`       // layout: the part of a step that is left over
-	FieldWalk    bool     `json:"fieldWalk,omitempty"`    // tidy: this walk starts or ends on a field
-	Action       string   `json:"action"`
-	Dead         bool     `json:"dead"`
-	Sleeping     bool     `json:"sleeping"`
-	Path         [][2]int `json:"path"`
+	Fights         bool     `json:"fights,omitempty"`
+	Bucket         bool     `json:"bucket,omitempty"`
+	Poured         int      `json:"poured,omitempty"`
+	Knows          []string `json:"knows,omitempty"`          // goal-9 M10 (well.go): what the villager knows — "well"
+	WellBuilt      int      `json:"wellBuilt,omitempty"`      // goal-9 M12 (well.go): the last build tick on a well site
+	CanWrite       bool     `json:"canWrite,omitempty"`       // writing.go: can write books in the archive
+	BookWork       int      `json:"bookWork,omitempty"`       // writing.go: ticks banked on the book being written or read
+	BookSubject    string   `json:"bookSubject,omitempty"`    // writing.go: the subject of the book being written or read
+	ArchiveBuilt   int      `json:"archiveBuilt,omitempty"`   // writing.go: the last build tick on an archive site
+	WriteDays      int      `json:"writeDays,omitempty"`      // school.go: home-equivalent days learned to write
+	SchoolMornings int      `json:"schoolMornings,omitempty"` // school.go: mornings counted at school
+	AtSchoolTicks  int      `json:"atSchoolTicks,omitempty"`  // school.go: ticks stood at the school's door today
+	WasTeacher     bool     `json:"wasTeacher,omitempty"`     // school.go: chose teacher this morning
+	Stride         int      `json:"stride,omitempty"`         // layout: the part of a step that is left over
+	FieldWalk      bool     `json:"fieldWalk,omitempty"`      // tidy: this walk starts or ends on a field
+	Action         string   `json:"action"`
+	Dead           bool     `json:"dead"`
+	Sleeping       bool     `json:"sleeping"`
+	Path           [][2]int `json:"path"`
 	// GatherIntent is M5's walk-fulfilled model gather: the save holds the
 	// whole world state, so a resumed walker keeps finishing its gather.
 	GatherIntent bool `json:"gatherIntent,omitempty"`
@@ -232,47 +235,48 @@ type SaveBuilding struct {
 // world it rebuilds against them tick by tick and reports the first tick
 // where the state differs (GOAL.md L12/L18).
 type SaveDoc struct {
-	Seed          int64          `json:"seed"`
-	Tick          int            `json:"tick"`
-	RNG           int64          `json:"rng"`
-	RainUntil     int            `json:"rainUntil"`
-	BaseTick      int            `json:"baseTick,omitempty"`      // M7: decisions/plans/hashes cover only ticks > this (0 = full history)
-	VillagerCount int            `json:"villagerCount,omitempty"` // T1: --villagers N (0 = stock)
-	ResourceScale float64        `json:"resourceScale,omitempty"` // T1: --resource-scale F (0 = stock 1)
-	Village       Village        `json:"village"`                 // goal-4: the storehouse stock (GOAL "Storehouse")
-	Buildings     []SaveBuilding `json:"buildings,omitempty"`     // goal-4: the village's buildings (GOAL "Buildings")
-	Births        int            `json:"births,omitempty"`        // goal-4 M1d: children born so far (GOAL "Families and births")
-	BirthCooldown map[int]int    `json:"birthCooldown,omitempty"` // goal-4 M1d: building index -> tick of its last birth
-	Rocks         map[int]int    `json:"rocks,omitempty"`         // goal-4 M1b: tile -> stone held (10 each, GOAL "Stone")
-	Stumps        map[int]int    `json:"stumps,omitempty"`        // goal-4 M1b: tile -> tick it regrows into a tree
-	Saplings      map[int]bool   `json:"saplings,omitempty"`      // goal-8 M2: the tiles that are a sapling (also in Stumps, due in sapling_days)
-	HenSlain      int            `json:"henSlain,omitempty"`      // goal-8 M7: the hens slaughtered in a hungry time so far (the feed tells of the first)
-	TreeWork      map[int]int    `json:"treeWork,omitempty"`      // goal-4 M1b: chop ticks banked per tree
-	RockWork      map[int]int    `json:"rockWork,omitempty"`      // goal-4 M1b: quarry ticks banked per rock tile
-	Wear          map[int]int    `json:"wear,omitempty"`          // layout: tile -> steps, for the squares that have any
-	Size          int            `json:"size,omitempty"`          // squares on a side of the map (0 = 64, from before maps had a size)
-	Stage         int            `json:"stage,omitempty"`         // evolve: the village's stage, 0 = the first
-	Move          *Move          `json:"move,omitempty"`          // evolve: the move under way
-	Upgraded      int            `json:"upgraded,omitempty"`      // evolve: the day of the last upgrade the village began by itself
-	WorkshopDone  int            `json:"workshopDone,omitempty"`  // school.go: the tick the first workshop finished
-	Fire          *Fire          `json:"fire,omitempty"`          // goal-9 M1: the fire burning now, nil without one
-	Fires         []FireRecord   `json:"fires,omitempty"`         // goal-9 M1: the fires that are over, in order
-	Calendar      *calendar      `json:"calendar,omitempty"`      // years: where in the year the village is
-	Seasons       []SeasonStat   `json:"seasons,omitempty"`       // years: what happened in each season
-	Yard          *Graveyard     `json:"yard,omitempty"`          // tidy: the graveyard
-	Lives         *Lives         `json:"lives,omitempty"`         // what happened to everybody (lives.go)
-	Tiles         []int          `json:"tiles"`
-	Deaths        []Death        `json:"deaths,omitempty"` // everybody who died so far
-	Bushes        []SaveBush     `json:"bushes"`
-	Field         []SaveField    `json:"field"`
-	Villagers     []SaveVillager `json:"villagers"`
-	Memories      []SaveMemory   `json:"memories"`
-	Relations     []SaveRelation `json:"relations"`
-	Decisions     []SaveDecision `json:"decisions"`
-	Plans         []SavePlan     `json:"plans,omitempty"`
-	God           []SaveGod      `json:"god"`
-	Rules         []SaveRule     `json:"rules,omitempty"`       // goal-5 M2c: the changed rules (GOAL "Admin changes are part of the save"); T3b: with RulesFormat 1 every rule and its value
-	RulesFormat   int            `json:"rulesFormat,omitempty"` // T3b: 1 = the document carries the world's full rule set; 0 (absent) = a pre-change document, whose rules the load keeps (save.go)
+	Seed             int64          `json:"seed"`
+	Tick             int            `json:"tick"`
+	RNG              int64          `json:"rng"`
+	RainUntil        int            `json:"rainUntil"`
+	BaseTick         int            `json:"baseTick,omitempty"`         // M7: decisions/plans/hashes cover only ticks > this (0 = full history)
+	VillagerCount    int            `json:"villagerCount,omitempty"`    // T1: --villagers N (0 = stock)
+	ResourceScale    float64        `json:"resourceScale,omitempty"`    // T1: --resource-scale F (0 = stock 1)
+	Village          Village        `json:"village"`                    // goal-4: the storehouse stock (GOAL "Storehouse")
+	Buildings        []SaveBuilding `json:"buildings,omitempty"`        // goal-4: the village's buildings (GOAL "Buildings")
+	Births           int            `json:"births,omitempty"`           // goal-4 M1d: children born so far (GOAL "Families and births")
+	BirthCooldown    map[int]int    `json:"birthCooldown,omitempty"`    // goal-4 M1d: building index -> tick of its last birth
+	Rocks            map[int]int    `json:"rocks,omitempty"`            // goal-4 M1b: tile -> stone held (10 each, GOAL "Stone")
+	Stumps           map[int]int    `json:"stumps,omitempty"`           // goal-4 M1b: tile -> tick it regrows into a tree
+	Saplings         map[int]bool   `json:"saplings,omitempty"`         // goal-8 M2: the tiles that are a sapling (also in Stumps, due in sapling_days)
+	HenSlain         int            `json:"henSlain,omitempty"`         // goal-8 M7: the hens slaughtered in a hungry time so far (the feed tells of the first)
+	TreeWork         map[int]int    `json:"treeWork,omitempty"`         // goal-4 M1b: chop ticks banked per tree
+	RockWork         map[int]int    `json:"rockWork,omitempty"`         // goal-4 M1b: quarry ticks banked per rock tile
+	Wear             map[int]int    `json:"wear,omitempty"`             // layout: tile -> steps, for the squares that have any
+	Size             int            `json:"size,omitempty"`             // squares on a side of the map (0 = 64, from before maps had a size)
+	Stage            int            `json:"stage,omitempty"`            // evolve: the village's stage, 0 = the first
+	Move             *Move          `json:"move,omitempty"`             // evolve: the move under way
+	Upgraded         int            `json:"upgraded,omitempty"`         // evolve: the day of the last upgrade the village began by itself
+	WorkshopDone     int            `json:"workshopDone,omitempty"`     // school.go: the tick the first workshop finished
+	TeacherAnnounced bool           `json:"teacherAnnounced,omitempty"` // school.go: the first teacher has been announced
+	Fire             *Fire          `json:"fire,omitempty"`             // goal-9 M1: the fire burning now, nil without one
+	Fires            []FireRecord   `json:"fires,omitempty"`            // goal-9 M1: the fires that are over, in order
+	Calendar         *calendar      `json:"calendar,omitempty"`         // years: where in the year the village is
+	Seasons          []SeasonStat   `json:"seasons,omitempty"`          // years: what happened in each season
+	Yard             *Graveyard     `json:"yard,omitempty"`             // tidy: the graveyard
+	Lives            *Lives         `json:"lives,omitempty"`            // what happened to everybody (lives.go)
+	Tiles            []int          `json:"tiles"`
+	Deaths           []Death        `json:"deaths,omitempty"` // everybody who died so far
+	Bushes           []SaveBush     `json:"bushes"`
+	Field            []SaveField    `json:"field"`
+	Villagers        []SaveVillager `json:"villagers"`
+	Memories         []SaveMemory   `json:"memories"`
+	Relations        []SaveRelation `json:"relations"`
+	Decisions        []SaveDecision `json:"decisions"`
+	Plans            []SavePlan     `json:"plans,omitempty"`
+	God              []SaveGod      `json:"god"`
+	Rules            []SaveRule     `json:"rules,omitempty"`       // goal-5 M2c: the changed rules (GOAL "Admin changes are part of the save"); T3b: with RulesFormat 1 every rule and its value
+	RulesFormat      int            `json:"rulesFormat,omitempty"` // T3b: 1 = the document carries the world's full rule set; 0 (absent) = a pre-change document, whose rules the load keeps (save.go)
 	// T4: how the recorded run's brain answered — 1 = model-backed, 2 = a
 	// stub (non-model) world, 0 (absent) = a pre-T4 document, which keeps
 	// today's behaviour. The replay's model-first loop only consumes a
@@ -331,7 +335,8 @@ func (w *World) Snapshot() SaveDoc {
 	}
 	doc.Stage, doc.Upgraded = w.stage, w.upgraded
 	doc.WorkshopDone = w.workshopDone // school.go
-	if w.fire != nil {                // goal-9 M1: the fire and its records ride the save, slices copied
+	doc.TeacherAnnounced = w.teacherAnnounced
+	if w.fire != nil { // goal-9 M1: the fire and its records ride the save, slices copied
 		f := *w.fire
 		f.Lost, f.Died = slices.Clone(f.Lost), slices.Clone(f.Died)
 		doc.Fire = &f
@@ -381,16 +386,19 @@ func (w *World) Snapshot() SaveDoc {
 			WorkKind: v.workKind, WorkTile: v.workTile,
 			Tool:   v.Tool,
 			Fights: v.fights, Bucket: v.bucket, Poured: v.poured,
-			Knows:        slices.Clone(v.Knows),
-			WellBuilt:    v.WellBuilt,
-			CanWrite:     v.CanWrite,
-			BookWork:     v.bookWork,
-			BookSubject:  v.bookSubject,
-			ArchiveBuilt: v.ArchiveBuilt,
-			WriteDays:    v.writeDays,
-			Stride:       v.stride,
-			FieldWalk:    v.fieldWalk,
-			Action:       v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
+			Knows:          slices.Clone(v.Knows),
+			WellBuilt:      v.WellBuilt,
+			CanWrite:       v.CanWrite,
+			BookWork:       v.bookWork,
+			BookSubject:    v.bookSubject,
+			ArchiveBuilt:   v.ArchiveBuilt,
+			WriteDays:      v.writeDays,
+			SchoolMornings: v.schoolMornings,
+			AtSchoolTicks:  v.atSchoolTicks,
+			WasTeacher:     v.wasTeacher,
+			Stride:         v.stride,
+			FieldWalk:      v.fieldWalk,
+			Action:         v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
 			IsChild:      v.IsChild,
 			BornTick:     v.bornTick,
@@ -568,7 +576,8 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	}
 	w.stage, w.upgraded = doc.Stage, doc.Upgraded
 	w.workshopDone = doc.WorkshopDone // school.go (a pre-school document reads 0)
-	if doc.Fire != nil {              // goal-9 M1: a pre-fire document reads no fire
+	w.teacherAnnounced = doc.TeacherAnnounced
+	if doc.Fire != nil { // goal-9 M1: a pre-fire document reads no fire
 		f := *doc.Fire
 		f.Lost, f.Died = slices.Clone(f.Lost), slices.Clone(f.Died)
 		w.fire = &f
@@ -621,16 +630,19 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			workKind: sv.WorkKind, workTile: sv.WorkTile,
 			Tool:   sv.Tool,
 			fights: sv.Fights, bucket: sv.Bucket, poured: sv.Poured,
-			Knows:        append([]string(nil), sv.Knows...),
-			WellBuilt:    sv.WellBuilt,
-			CanWrite:     sv.CanWrite,
-			bookWork:     sv.BookWork,
-			bookSubject:  sv.BookSubject,
-			ArchiveBuilt: sv.ArchiveBuilt,
-			writeDays:    sv.WriteDays,
-			stride:       sv.Stride,
-			fieldWalk:    sv.FieldWalk,
-			Action:       sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
+			Knows:          append([]string(nil), sv.Knows...),
+			WellBuilt:      sv.WellBuilt,
+			CanWrite:       sv.CanWrite,
+			bookWork:       sv.BookWork,
+			bookSubject:    sv.BookSubject,
+			ArchiveBuilt:   sv.ArchiveBuilt,
+			writeDays:      sv.WriteDays,
+			schoolMornings: sv.SchoolMornings,
+			atSchoolTicks:  sv.AtSchoolTicks,
+			wasTeacher:     sv.WasTeacher,
+			stride:         sv.Stride,
+			fieldWalk:      sv.FieldWalk,
+			Action:         sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,

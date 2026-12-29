@@ -1531,6 +1531,9 @@ func (w *World) execute(i int, d Decision) bool {
 					}
 				}
 			}
+			if b.Kind == "school" { // school: the feed says when the school opens
+				w.say("The school is open.")
+			}
 			if b.Kind == "henhouse" { // goal-8 M4: a finished henhouse starts with 2 hens
 				b.Hens = 2
 				houses := 0 // goal-8 M7: the feed tells of the first henhouse

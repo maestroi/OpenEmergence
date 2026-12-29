@@ -1,17 +1,30 @@
 package sim
 
+import "slices"
+
 // The rule `school`: children learn to write slowly at home instead of
 // knowing it for free from a parent. It counts only while `writing` and
 // `care` do; with `school` 0 the old free inheritance (childWriting) is back
 // and nothing here runs, so the state hash keeps its old value.
 //
-// Part 1 of the goal is only the home half: an older child (the second half
-// of childhood) with a parent or an old grandparent who can write gains one
-// home-equivalent day at each midnight turn, and can write after
-// `school_home_days` of them. The count is kept in `writeDays`, in days at
-// home, so a school morning can later add three of them. The idea of writing
-// also stops waiting for ever: `school_idea_days` after the first workshop
-// was finished, the cleverest grown-up thinks of it anyway.
+// The home half: an older child (the second half of childhood) with a
+// parent or an old grandparent who can write gains one home-equivalent day
+// at each midnight turn, and can write after `school_home_days` of them.
+// The count is kept in `writeDays`, in days at home, so a school morning
+// can add `school_morning_days` of them. The idea of writing also stops
+// waiting for ever: `school_idea_days` after the first workshop was
+// finished, the cleverest grown-up thinks of it anyway.
+//
+// Part 2 is the school at work: a 4x3 building the village wants once its
+// archive stands, somebody can write and `school_children` children live;
+// a teacher job (one place, only to somebody who can write) who teaches
+// from 8:00 to 12:00; and older children who count a morning when they
+// and the teacher both stood at the school's door for two hours or more.
+// A morning first teaches writing (`school_morning_days` home days), then
+// the job the child likes best that the teacher knows well or the archive
+// has a book about, else the teacher's best job — twice what a day beside
+// a parent teaches, never past level 2. With less than two days of food in
+// store, or while a building burns, nobody goes.
 
 func (w *World) schoolOn() bool { return w.Rule("school") > 0 && w.writingOn() && w.careOn() }
 
@@ -57,14 +70,15 @@ func (w *World) HomeTeacher(i int) (name string, days, need int, ok bool) {
 
 // homeWriting is the midnight turn with the rule on: an older child beside a
 // parent or an old grandparent who can write learns one more day. At
-// `school_home_days` it can write, and the feed says so.
-func (w *World) homeWriting() {
+// `school_home_days` it can write, and the feed says so. Children taught
+// at school that morning (taught) do not also gain a home day.
+func (w *World) homeWriting(taught map[int]bool) {
 	if !w.schoolOn() {
 		return
 	}
 	for j := range w.villagers {
 		c := &w.villagers[j]
-		if c.Dead || !c.IsChild || c.CanWrite || !w.olderChild(j) {
+		if c.Dead || !c.IsChild || c.CanWrite || !w.olderChild(j) || taught[j] {
 			continue
 		}
 		t := w.homeTeacher(j)
@@ -77,6 +91,246 @@ func (w *World) homeWriting() {
 			w.say("%s learned to write from %s.", c.Name, w.villagers[t].Name)
 		}
 	}
+}
+
+// The school morning, in ticks of the day: 8:00 to 12:00. One tick is ten
+// minutes, so a counted morning needs two hours — 12 ticks — at the door.
+const (
+	schoolWalkStart    = 36 // pupils walk from the morning choice; presence counts from 8:00
+	schoolMorningStart = 48
+	schoolMorningEnd   = 72
+	schoolMinTicks     = 12
+)
+
+// school is the index of the finished, usable school, ok false when none.
+func (w *World) school() (bi int, ok bool) {
+	for i, b := range w.buildings {
+		if b.Kind == "school" && usable(b) {
+			return i, true
+		}
+	}
+	return -1, false
+}
+
+// School stands whether a finished, usable school stands.
+func (w *World) School() bool { _, ok := w.school(); return ok }
+
+// wantsSchool reports whether the village wants a school now: the rule on,
+// an archive standing, somebody living who can write, `school_children`
+// living children, and no school standing or begun. A burned school is a
+// ruin, so the village wants it again.
+func (w *World) wantsSchool() bool {
+	if !w.schoolOn() {
+		return false
+	}
+	if _, ok := w.archive(); !ok {
+		return false
+	}
+	if !w.anyCanWrite() {
+		return false
+	}
+	children := 0
+	for _, v := range w.villagers {
+		if !v.Dead && v.IsChild {
+			children++
+		}
+	}
+	if children < w.Rule("school_children") {
+		return false
+	}
+	for _, b := range w.buildings {
+		if b.Kind == "school" && b.Task != "ruin" {
+			return false
+		}
+	}
+	return true
+}
+
+// teacherOn reports whether the teacher job is on offer: the rule on and a
+// school standing.
+func (w *World) teacherOn() bool {
+	if !w.schoolOn() {
+		return false
+	}
+	_, ok := w.school()
+	return ok
+}
+
+// schoolOpen reports whether school goes on this morning: a school stands,
+// the store holds two days of food or more, and no building burns.
+func (w *World) schoolOpen() bool {
+	return w.teacherOn() && !w.short() && w.fire == nil
+}
+
+// SchoolOpen is schoolOpen for whoever watches.
+func (w *World) SchoolOpen() bool { return w.schoolOpen() }
+
+// pupils is how many older children live — the school's pupils.
+func (w *World) pupils() int {
+	n := 0
+	for j := range w.villagers {
+		if w.olderChild(j) {
+			n++
+		}
+	}
+	return n
+}
+
+// Pupils is pupils for whoever watches.
+func (w *World) Pupils() int { return w.pupils() }
+
+// SchoolMornings is how many mornings child i has counted at school.
+func (w *World) SchoolMornings(i int) int { return w.villagers[i].schoolMornings }
+
+// SchoolTeacher is the villager teaching today (it chose teacher this
+// morning), ok false when nobody is.
+func (w *World) SchoolTeacher() (int, bool) {
+	for i, v := range w.villagers {
+		if !v.Dead && !v.IsChild && v.wasTeacher {
+			return i, true
+		}
+	}
+	return -1, false
+}
+
+// atSchoolDoor reports whether (x,y) is in front of the school: its door
+// is the row south of the footprint.
+func (b *Building) atSchoolDoor(x, y int) bool {
+	fw, fh := b.Span()
+	return y == b.Y+fh && x >= b.X && x < b.X+fw
+}
+
+// atSchoolNow reports whether villager i stands at the school's door.
+func (w *World) atSchoolNow(i int) bool {
+	bi, ok := w.school()
+	return ok && w.buildings[bi].atSchoolDoor(w.villagers[i].X, w.villagers[i].Y)
+}
+
+// goSchoolDoor walks villager i to the school's door when it is not there
+// already; it reports whether it stands at the door now. Starting a walk
+// is not standing there, as with the archive.
+func (w *World) goSchoolDoor(i int) bool {
+	bi, ok := w.school()
+	if !ok {
+		return false
+	}
+	b := w.buildings[bi]
+	if b.atSchoolDoor(w.villagers[i].X, w.villagers[i].Y) {
+		return true
+	}
+	fw, fh := b.Span()
+	w.walkTo(i, b.X+i%fw, b.Y+fh, "school")
+	return false
+}
+
+// schoolMorningParticipant reports whether i is teaching or attending
+// school this morning: the teacher, or an older child, while the morning
+// walk is under way. It does not look at whether school is open (a short
+// reserve mid-morning must not send the teacher for a meal and back), but
+// a school must stand: in a world without one, nobody is a participant.
+func (w *World) schoolMorningParticipant(i int) bool {
+	tod := w.tick % DayTicks
+	if !w.teacherOn() || tod < schoolWalkStart || tod >= schoolMorningEnd {
+		return false
+	}
+	v := &w.villagers[i]
+	if v.IsChild {
+		return w.olderChild(i)
+	}
+	return v.wasTeacher
+}
+
+// schoolPresence counts one tick stood at the school's door during the
+// morning, for the midnight count of a morning.
+func (w *World) schoolPresence(i int) {
+	if !w.teacherOn() {
+		return
+	}
+	tod := w.tick % DayTicks
+	if tod < schoolMorningStart || tod >= schoolMorningEnd {
+		return
+	}
+	if w.atSchoolNow(i) {
+		w.villagers[i].atSchoolTicks++
+	}
+}
+
+// schoolMorningTurn is the midnight turn for the morning that just ended:
+// every older child and the teacher stood at the door for two hours or
+// more counts one morning. Writing first, then a job. It returns the
+// children taught at school, who do not also learn at home.
+func (w *World) schoolMorningTurn() map[int]bool {
+	taught := map[int]bool{}
+	if !w.teacherOn() {
+		return taught
+	}
+	teacher := -1
+	for i, v := range w.villagers {
+		if !v.Dead && !v.IsChild && v.wasTeacher && v.CanWrite && v.atSchoolTicks >= schoolMinTicks {
+			teacher = i
+			break
+		}
+	}
+	if teacher < 0 {
+		return taught
+	}
+	for j := range w.villagers {
+		c := &w.villagers[j]
+		if !w.olderChild(j) || c.atSchoolTicks < schoolMinTicks {
+			continue
+		}
+		c.schoolMornings++
+		taught[j] = true
+		if c.CanWrite {
+			w.learnFromSchool(j, teacher)
+			continue
+		}
+		c.writeDays += w.Rule("school_morning_days")
+		if c.writeDays >= w.Rule("school_home_days") {
+			c.CanWrite = true
+			w.say("%s learned to write at school.", c.Name)
+		}
+	}
+	return taught
+}
+
+// learnFromSchool teaches child i one morning with teacher t, after it
+// can write: the job it likes best that the teacher knows well or the
+// archive has a book about, else the teacher's best job. Twice what a
+// day beside a parent teaches, with no care penalty for an old teacher,
+// never past level 2.
+func (w *World) learnFromSchool(i, t int) {
+	p, tp := &w.villagers[i].person, &w.villagers[t].person
+	_, hasArchive := w.archive()
+	book := func(job string) bool {
+		if !hasArchive {
+			return false
+		}
+		bi, _ := w.archive()
+		for _, bk := range w.buildings[bi].Books {
+			if bk.Subject == job {
+				return true
+			}
+		}
+		return false
+	}
+	k := -1
+	for _, job := range w.tastes(i) {
+		if idx := slices.Index(ShiftJobs, job); idx >= 0 && (w.level(tp.Work[idx]) >= skilled || book(job)) {
+			k = idx
+			break
+		}
+	}
+	if k < 0 {
+		k = slices.Index(tp.Work[:], slices.Max(tp.Work[:]))
+	}
+	eff := w.level(tp.Work[k])
+	if eff < skilled && book(ShiftJobs[k]) {
+		eff = skilled
+	}
+	gain := 2 * w.Rule("teach_work") * eff * (5 + p.Stats[Intelligence]) / 10
+	most := min(tp.Work[k], w.Rule("level_work")*taught*taught)
+	p.Work[k] = max(p.Work[k], min(most, p.Work[k]+gain))
 }
 
 // cleverestAdult is who thinks of writing things down: the cleverest grown-up
@@ -134,11 +388,16 @@ func (w *World) workshopIdeaDue() {
 }
 
 // hashSchool adds what the rule knows to the state hash: when the first
-// workshop finished and every child's days of home learning. It runs only
+// workshop finished, whether the first teacher was announced, and every
+// child's days of home learning and mornings at school. It runs only
 // with the rule on.
 func (w *World) hashSchool(h *quickHash) {
 	putInt(h, int64(w.workshopDone))
+	putByte(h, b2(w.teacherAnnounced))
 	for i := range w.villagers {
 		putInt(h, int64(w.villagers[i].writeDays))
+		putInt(h, int64(w.villagers[i].schoolMornings))
+		putInt(h, int64(w.villagers[i].atSchoolTicks))
+		putByte(h, b2(w.villagers[i].wasTeacher))
 	}
 }

@@ -178,6 +178,12 @@ var defaultRuleTable = []Rule{
 	{Name: "school", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "school_home_days", Unit: "days at home to learn to write", Default: 30, Min: 1, Max: 200},
 	{Name: "school_idea_days", Unit: "days after the first workshop before somebody thinks of writing", Default: 40, Min: 0, Max: 400},
+	{Name: "school_wood", Unit: "wood for a school", Default: 24, Min: 1, Max: 100},
+	{Name: "school_stone", Unit: "stone for a school", Default: 10, Min: 0, Max: 100},
+	{Name: "school_work", Unit: "ticks to build a school", Default: 40, Min: 1, Max: 200},
+	{Name: "school_mornings", Unit: "mornings at school to learn to write", Default: 10, Min: 1, Max: 100},
+	{Name: "school_morning_days", Unit: "days at home one morning at school counts for", Default: 3, Min: 1, Max: 10},
+	{Name: "school_children", Unit: "children a village needs before it wants a school", Default: 4, Min: 1, Max: 20},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

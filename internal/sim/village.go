@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"hash/fnv"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -86,13 +87,17 @@ var buildingSpecs = map[string]buildingSpec{
 	"henhouse":    {14, 2, 18, 2, 2},  // goal-8: the hens live here (GOAL "Henhouse")
 	"well":        {4, 10, 24, 2, 2},  // goal-9 M11: the village's water (GOAL "The well")
 	"archive":     {20, 6, 30, 2, 2},  // writing: the archive (GOAL "The archive"); the rules archive_* override the cost of new sites
+	"school":      {24, 10, 40, 4, 3}, // school: the school (GOAL "The school"); the rules school_* override the cost of new sites
 }
 
-// specFor is the cost of a new site of kind: the archive's from its rules,
-// every other kind's from buildingSpecs.
+// specFor is the cost of a new site of kind: the archive's and the school's
+// from their rules, every other kind's from buildingSpecs.
 func (w *World) specFor(kind string) buildingSpec {
 	if kind == "archive" {
 		return buildingSpec{w.Rule("archive_wood"), w.Rule("archive_stone"), w.Rule("archive_work"), 2, 2}
+	}
+	if kind == "school" {
+		return buildingSpec{w.Rule("school_wood"), w.Rule("school_stone"), w.Rule("school_work"), 4, 3}
 	}
 	if s, ok := sizedSpecs[kind]; ok && w.sizesOn() {
 		return s
@@ -187,7 +192,7 @@ func parsePropose(s string) (string, int, int, bool) {
 // JobNames is GOAL "Jobs"' job names in the metrics order ("none" included —
 // naming none is the villager's choice). The metrics day rows carry one count
 // per name, so a row never omits a job.
-var JobNames = []string{"woodcutter", "quarrier", "fisher", "farmer", "forager", "builder", "hauler", "toolmaker", "none"}
+var JobNames = []string{"woodcutter", "quarrier", "fisher", "farmer", "forager", "builder", "hauler", "toolmaker", "teacher", "none"}
 
 // validJob reports whether name is one of GOAL "Jobs"' job names ("none"
 // included — naming none is the villager's choice).
@@ -457,6 +462,20 @@ func (w *World) proposeReason(kind string, x, y int) string {
 			return "a " + stages[w.stage].name + " cannot build that yet"
 		}
 		return "nobody living can write"
+	}
+	if kind == "school" && !w.allowed(kind) { // school: the school's own refusal
+		switch {
+		case !w.schoolOn():
+			return "the school is off"
+		case !w.anyCanWrite():
+			return "nobody living can write"
+		case func() bool { _, ok := w.archive(); return !ok }():
+			return "no archive stands"
+		case slices.ContainsFunc(w.buildings, func(b Building) bool { return b.Kind == "school" && b.Task != "ruin" }):
+			return "a school already stands"
+		default:
+			return "too few children for a school"
+		}
 	}
 	if !w.allowed(kind) {
 		return "a " + stages[w.stage].name + " cannot build that yet"

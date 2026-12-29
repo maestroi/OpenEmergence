@@ -325,11 +325,14 @@ type Villager struct {
 
 	WellBuilt int // goal-9 M12 (well.go): the last tick this villager did a tick of build on a well site
 
-	CanWrite     bool   // writing.go: can write books in the archive
-	bookWork     int    // writing.go: ticks banked on the book being written or read
-	bookSubject  string // writing.go: the subject of the book being written or read
-	ArchiveBuilt int    // writing.go: the last tick this villager did a tick of build on an archive site
-	writeDays    int    // school.go: home-equivalent days learned to write (one per day at home)
+	CanWrite       bool   // writing.go: can write books in the archive
+	bookWork       int    // writing.go: ticks banked on the book being written or read
+	bookSubject    string // writing.go: the subject of the book being written or read
+	ArchiveBuilt   int    // writing.go: the last tick this villager did a tick of build on an archive site
+	writeDays      int    // school.go: home-equivalent days learned to write (one per day at home)
+	schoolMornings int    // school.go: mornings counted at school
+	atSchoolTicks  int    // school.go: ticks stood at the school's door today
+	wasTeacher     bool   // school.go: chose teacher this morning (the evening choice overwrites shift.Do)
 
 	stride    int  // layout.go: the part of a step that is left over on a path
 	fieldWalk bool // tidy: this walk starts or ends on a field, so planted squares keep their usual cost
@@ -380,7 +383,7 @@ type Event struct {
 // "Relationships" adds `give`; goal-4 M1b adds the village resources —
 // chop, quarry, fish — and the storehouse's deposit/take). The metrics report
 // counts every one of them each day, zero included.
-var ActionNames = []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give", "chop", "quarry", "fish", "deposit", "take", "propose", "deliver", "build", "write", "read"}
+var ActionNames = []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give", "chop", "quarry", "fish", "deposit", "take", "propose", "deliver", "build", "write", "read", "school", "teach"}
 
 // DayStat is one game day of the metrics report (GOAL.md L16): the
 // population and the food stored (berries on the map's bushes) at the day's
@@ -534,7 +537,8 @@ type World struct {
 	henSlain int
 	anySpot  func(n int) int
 
-	workshopDone int // school.go: the tick the first workshop finished, 0 for none yet
+	workshopDone     int  // school.go: the tick the first workshop finished, 0 for none yet
+	teacherAnnounced bool // school.go: the feed has said who the first teacher is
 
 	// evolve.go: the stage, the move under way, the day of the last upgrade the
 	// village began by itself and the news of this tick.
