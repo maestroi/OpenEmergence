@@ -107,6 +107,46 @@ func TestSchoolBreakfastTeacherEatsThenTeaches(t *testing.T) {
 	}
 }
 
+func TestSchoolBreakfastClosedSchoolAtReliefEats(t *testing.T) {
+	// School closed (under two days of food): a participant whose hunger
+	// has reached eat_relief and would pass 90 before noon is sent for a
+	// meal at eat_relief — not kept at the school's door nor idling until
+	// the day's eat line (60) — and the meal walk is kept until eaten
+	// (shiftStep protects a "meal" goal from the morning drop and from a
+	// re-plan, and with the school closed it drops nothing). Hunger 55 at
+	// 06:00 reaches 91 by noon; the walk to the storehouse is short, so
+	// the tell is when the meal walk starts: at eat_relief, not at 60.
+	w := breakfastWorld(t, 55)
+	w.village.Food = 100
+	if w.schoolOpen() {
+		t.Fatal("the school is open with under two days of food in store")
+	}
+	sawMeal, sawEat, mealHunger, maxHunger := false, false, 0, 0
+	for w.tick < schoolMorningEnd-1 {
+		w.Tick()
+		v := &w.villagers[1]
+		if v.Action == "eat" {
+			sawEat = true
+		}
+		if v.shift.Goal == "meal" && !sawMeal {
+			sawMeal, mealHunger = true, v.Hunger
+		}
+		maxHunger = max(maxHunger, v.Hunger)
+	}
+	if !sawMeal {
+		t.Fatal("a pupil with hunger 55 at 06:00 and a short reserve never went for a meal")
+	}
+	if mealHunger >= eatAtDay {
+		t.Fatalf("the pupil went for a meal at hunger %d, want sent at eat_relief before the day's eat line %d", mealHunger, eatAtDay)
+	}
+	if !sawEat {
+		t.Fatal("a pupil with hunger 55 at 06:00 and a short reserve never ate")
+	}
+	if maxHunger > HealthHungerAt {
+		t.Fatalf("the pupil's hunger reached %d, want never above %d", maxHunger, HealthHungerAt)
+	}
+}
+
 func TestSchoolBreakfastWhenSchoolClosedStillEats(t *testing.T) {
 	// Under two days of food: schoolOpen is false, but a hungry child
 	// still finds its meal instead of freezing all morning.

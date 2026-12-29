@@ -330,8 +330,14 @@ func (w *World) goSchoolDoor(i int) bool {
 // above the line on a store walk started at noon (hunger at noon plus
 // the walk to the store): waiting for noon and then walking there
 // climbs past 90 on the way, as seen live on day 180 seed 1.
+// It does not ask whether the school is open: with a short reserve or a
+// fire, a participant at eat_relief whose hunger would pass 90 before
+// noon is still sent for a meal (and keeps the walk — shiftStep drops
+// nothing while the school is closed); when the school is open it goes
+// back to the door afterwards, and when it is closed it helps like
+// everybody else.
 func (w *World) schoolBreakfast(i int) bool {
-	if !w.schoolOpen() || !w.schoolMorningParticipant(i) {
+	if !w.schoolMorningParticipant(i) {
 		return false
 	}
 	v := &w.villagers[i]
