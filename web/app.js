@@ -346,19 +346,6 @@ function renderVillage(s) {
 // (needBar's glyphs), row ids `vrow-<villagerId>`, and a row click selects
 // that villager exactly like a map tap (the same select() path). Desktop: the
 // rail is always visible; phone: the #tabs Villagers tab reveals it.
-function portraitIcon(v) {
-  const p = art.people; // the synchronous manifest — like renderSel's portrait
-  const span = element('span', '', 'portrait');
-  const w = p.size[0], h = p.size[1];
-  const index = p.characters[v.id % p.characters.length] + p.down + p.idle[0];
-  Object.assign(span.style, {
-    width: w + 'px', height: h + 'px', backgroundImage: 'url(/art/' + p.file + ')',
-    backgroundSize: p.columns * w + 'px auto',
-    backgroundPosition: -(index % p.columns) * w + 'px ' + -Math.floor(index / p.columns) * h + 'px',
-  });
-  return span;
-}
-
 let lastList;
 function renderVillagerList(s) {
   const key = JSON.stringify([(s.villagers || []).map(v =>
@@ -375,11 +362,10 @@ function renderVillagerList(s) {
     row.tabIndex = 0;
     row.setAttribute('role', 'button');
     row.setAttribute('aria-label', v.name);
-    row.appendChild(portraitIcon(v));
+    row.appendChild(villagerArt.portrait(element('span', '', 'portrait'), v, 1));
     const nameEl = element('strong', v.name, '');
     // goal-4 M5 (GOAL "Families and births"): a child's row is marked —
-    // the map already draws the atlas child_* sprites (M3b); the list's
-    // lifecycle surface is this marker (the mapshot census reads it).
+    // the list's lifecycle surface is this marker (the mapshot census reads it).
     if (v.is_child) nameEl.appendChild(element('span', ' child', 'child-tag'));
     else if (v.old) nameEl.appendChild(element('span', ' old', 'child-tag'));
     row.appendChild(nameEl);
@@ -500,15 +486,7 @@ function renderSel(s) {
   if (selKey === lastSelKey) return;
   lastSelKey = selKey;
 
-  const portrait = element('span', '', 'portrait');
-  const p = art.people;
-  const index = p.characters[v.id % p.characters.length] + p.down + p.idle[0];
-  const [w,h] = p.size.map(n => n*2);
-  Object.assign(portrait.style, {
-    width:w+'px', height:h+'px', backgroundImage:'url(/art/'+p.file+')',
-    backgroundSize:p.columns*w+'px auto',
-    backgroundPosition:-(index%p.columns)*w+'px '+(-Math.floor(index/p.columns)*h)+'px'
-  });
+  const portrait = villagerArt.portrait(element('span', '', 'portrait'), v, 2);
   const title = element('div', '', 'title');
   title.appendChild(portrait);
   const identity = element('div', v.name, '');
@@ -1301,25 +1279,11 @@ function select(id) {
 
 function villagerSprite(v) {
   const c = new PIXI.Container();
-  const p = art.people;
-  const base = p.characters[v.id % p.characters.length];
   const shadow = new PIXI.Graphics();
   shadow.ellipse(0,-1,7,2).fill({color:0x303443,alpha:.35});
   c.addChild(shadow);
-  // goal-4 M3b (GOAL): children draw the atlas `child_*` sprites.
-  const child = !!v.is_child;
-  const childTex = child ? Object.fromEntries(['up','down','left','right']
-    .map(dir => [dir, art.sprite('child_' + dir + '_idle').texture])) : null;
-  const grave = v.action === 'grave';
-  const body = grave ? place(c,art.gravestones,v.id%3,0,0,'grave') : child
-    ? (() => {
-        const sprite = art.sprite('child_down_idle');
-        sprite.label = 'child';
-        sprite.anchor.set(.5, 1);
-        c.addChild(sprite);
-        return sprite;
-      })()
-    : place(c,p,base+p.down,0,0,'villager');
+  const figure = v.action === 'grave' ? null : villagerArt.create(c, v);
+  if (!figure) place(c,art.gravestones,v.id%3,0,0,'grave');
   // HUD lives above scenery and night tint. Its local units are CSS pixels.
   const badge = new PIXI.Container();
   overlay.addChild(badge);
@@ -1346,7 +1310,8 @@ function villagerSprite(v) {
   overlay.addChild(ring);
   c.eventMode = 'static';
   c.cursor = 'pointer';
-  c.hitArea = new PIXI.Rectangle(-TILE/2,-p.anchor[1],TILE,p.anchor[1]);
+  const h = art.people.anchor[1];
+  c.hitArea = new PIXI.Rectangle(-TILE/2,-h,TILE,h);
   // Repeated taps cycle through a collapsed group.
   c.addEventListener('pointertap', () => {
     const group = views.get(v.id).group;
@@ -1354,16 +1319,15 @@ function villagerSprite(v) {
   });
   c.addEventListener('pointerover', () => { c.hovered = true; });
   c.addEventListener('pointerout', () => { c.hovered = false; });
-  return {c,body,name,base,badge,pill,marker,ring,icon,labelWidth,direction:p.down,child,childTex,grave,is:who(v)};
+  return {c,figure,name,badge,pill,marker,ring,icon,labelWidth,is:who(v)};
 }
 
 // Villagers glide between tiles: each poll sets a new target and the frame
 // loop lerps the sprite's position from the last drawn spot (GOAL.md L6:
 // move smoothly). The sprites themselves are created by syncSprites when
 // the state first reports a villager.
-// A grown child, a grave, and somebody new in the place of a dead one (the rule
-// years) each need a new sprite.
-const who = v => [v.name, !!v.is_child, v.action === 'grave'].join();
+// A change of life stage or a new resident in the same slot needs a new sprite.
+const who = v => [v.name, !!v.is_child, !!v.old, v.action === 'grave'].join();
 const anim = new Map(); // villager id -> {fx, fy, tx, ty, t0}
 const POLL_MS = 500;
 // A walker takes one tile a tick, and the page sees it up to one poll late: a
@@ -1587,19 +1551,7 @@ function frame(now) {
       const dx = a.tx-a.fx, dy = a.ty-a.fy;
       view.c.x = (a.fx+dx*k)*TILE+TILE/2+view.offsetX;
       view.c.y = view.c.zIndex = (a.fy+dy*k)*TILE+TILE+view.offsetY;
-      const p = art.people;
-      if (dx || dy) view.direction = Math.abs(dx)>Math.abs(dy)
-        ? (dx>0 ? p.right : p.left) : (dy>0 ? p.down : p.up);
-      const walking = k<1 && (dx || dy);
-      const frames = walking ? p.walk : p.idle;
-      const phase = walking ? k*frames.length : now/650+v.id*.37;
-      if (view.grave) {
-        // stands still
-      } else if (view.child) {
-        view.body.texture = view.childTex[view.direction] || view.childTex.down;
-      } else {
-        view.body.texture = p.frames[view.base+view.direction+frames[Math.floor(phase)%frames.length]];
-      }
+      villagerArt.animate(view.figure, v, now, k, dx, dy);
       if (following && selected===v.id) {
         centerX = view.c.x;
         centerY = view.c.y-TILE/2;
@@ -1683,7 +1635,7 @@ app.init({
   resolution: window.devicePixelRatio || 1,
   background: '#10282b', antialias: false,
 })
-  .then(() => Promise.all([loadArt(), scenery.load()]))
+  .then(() => Promise.all([loadArt(), scenery.load(), villagerArt.load()]))
   .then(() => art.ready) // goal-4 M3b: the atlas (web/art.js) must be up before buildings draw
   .then(() => {
     mapG = new PIXI.Container();
