@@ -71,6 +71,31 @@ func TestRealNamesListHasNoDuplicatesAndIsDeterministic(t *testing.T) {
 	}
 }
 
+// A name still on a grave must not be handed to a new child, and a dead
+// villager's Focus must name its own death, not an earlier death of a
+// previous holder of the same name.
+func TestRealNamesNotReusedWhileGraveStandsAndFocusOwnDeath(t *testing.T) {
+	w := NewWorld(1)
+	w.villagers[0].Name = "Axel"
+	w.villagers[0].Dead = true
+	w.villagers[0].bornTick = 1000
+	w.deaths = []Death{
+		{Name: "Axel", Tick: 100, Cause: "old age"},
+		{Name: "Axel", Tick: 2000, Cause: "old age"},
+	}
+	if got := w.Focus(0).Full; got != "gone: died on day 13" {
+		t.Fatalf("Focus = %q, want the death at tick 2000 (day 13)", got)
+	}
+	for n := 0; n < 200; n++ {
+		w.births = n
+		if name := w.childName(); name == "Axel" {
+			t.Fatalf("birth %d: reused Axel while its grave stands", n)
+		} else if !slices.Contains(realNames, name) {
+			t.Fatalf("birth %d: %s is not a real name", n, name)
+		}
+	}
+}
+
 func TestRealNamesRuleDefaults(t *testing.T) {
 	if got := NewWorld(1).Rule("real_names"); got != 1 {
 		t.Fatalf("new world real_names=%d, want 1", got)
