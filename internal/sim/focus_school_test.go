@@ -28,6 +28,41 @@ func TestSchoolPupilFocusAtSchool(t *testing.T) {
 	}
 }
 
+// TestSchoolFocusHungryAtSchool — a hungry pupil at the school's door
+// and a hungry teacher teaching still get a school line, not the
+// hunger errand's "walking to the storehouse": the hunger rung used
+// to run before the school rung, so every hungry pupil at school
+// (seed 1, day 160, 10:00, all nine) said it. A pupil on the walk to
+// the school says it is walking to the school.
+func TestSchoolFocusHungryAtSchool(t *testing.T) {
+	w := schoolMorningWorld(t, 100) // pupil 1 at the door, tick = 8:00
+	v := &w.villagers[1]
+	v.Hunger, v.Energy, v.Action = 90, 100, "school"
+	w.tick = 60 // 10:00, inside the school morning
+	f := w.Focus(1)
+	if f.Short != "school" || !strings.HasPrefix(f.Full, "school: at school, food for ") {
+		t.Fatalf("hungry pupil at school: focus = %+v, want the school line", f)
+	}
+	// On the walk to the school, still a school line.
+	w.tick = 40 // 06:40
+	v.Action = "move_to"
+	v.shift.Goal = "school"
+	v.X, v.Y = 30, 30
+	if f := w.Focus(1); f.Short != "school" || !strings.HasPrefix(f.Full, "school: walking to the school, food for ") {
+		t.Fatalf("hungry pupil walking to school: focus = %+v, want the walking-to-school line", f)
+	}
+	// The teacher, hungry and teaching.
+	w = schoolMorningWorld(t, 100)
+	tv := &w.villagers[0]
+	tv.Hunger, tv.Energy, tv.Action = 90, 100, "teach"
+	tv.wasTeacher = true
+	tv.shift.Do = "teacher"
+	w.tick = 60
+	if f := w.Focus(0); f.Short != "teacher" || !strings.HasPrefix(f.Full, "teacher: teaching at the school, food for ") {
+		t.Fatalf("hungry teacher: focus = %+v, want the teaching line", f)
+	}
+}
+
 // TestSchoolTeacherFocusNoWinterSuffix — on a saving day (the first day
 // of summer) a teacher's line is just "teaching at the school", never
 // "teaching at the school for winter": the winter suffix belongs to

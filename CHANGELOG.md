@@ -19,12 +19,16 @@ are that version's section below (the release workflow extracts it verbatim).
   stands, a teacher job (one place, only to somebody who can write) who
   teaches from 8:00 to 12:00, and older children who count a morning
   when child and teacher both stood at the door for two hours. Ten
-  mornings teach writing, then a job up to level 2. Pupils who fell
-  asleep away from home now rise overnight once rested and walk to the
-  school's door, like the teacher, so a far home no longer costs them
-  every morning. The panel names the teacher's work (`teaching at the
+  mornings teach writing, then a job up to level 2. Pupils sleep at
+  home and rise at 04:00 for the walk to the school, so a far home
+  still reaches the door by 8:00 without sleeping in the open at the
+  school's door; the teacher stays at the school overnight. A hungry
+  pupil at the school now says it is at school, not walking to the
+  storehouse. The panel names the teacher's work (`teaching at the
   school`) and the toolmaker's (`making tools`), and the school's roof
-  and walls join into one whole building in the picture.
+  and walls join into one whole building in the picture. TRY-IT's
+  day-170 example is saved at 10:00 and names Nezo, the living
+  teacher; Oskar died on day 165.
 
 ## 0.15.0
 

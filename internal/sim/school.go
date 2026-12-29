@@ -97,6 +97,7 @@ func (w *World) homeWriting(taught map[int]bool) {
 // minutes, so a counted morning needs two hours — 12 ticks — at the door.
 const (
 	schoolWalkStart    = 36 // pupils walk from the morning choice; presence counts from 8:00
+	schoolPupilWalk    = 24 // pupils rise at 04:00, so a far home still reaches the door by 8:00
 	schoolMorningStart = 48
 	schoolMorningEnd   = 72
 	schoolMinTicks     = 12
@@ -267,6 +268,29 @@ func (w *World) schoolMorningParticipant(i int) bool {
 		return w.olderChild(i)
 	}
 	return v.wasTeacher
+}
+
+// schoolAtOrWalking reports whether i is at the school's door or on the
+// walk to it in a school morning (from the pupils' 04:00 rise to noon),
+// as opposed to merely being a pupil or yesterday's teacher. Eating
+// counts as neither: a meal is a meal.
+func (w *World) schoolAtOrWalking(i int) bool {
+	tod := w.tick % DayTicks
+	if !w.teacherOn() || tod < schoolPupilWalk || tod >= schoolMorningEnd {
+		return false
+	}
+	v := &w.villagers[i]
+	if v.Action == "eat" {
+		return false
+	}
+	if v.IsChild {
+		if !w.olderChild(i) {
+			return false
+		}
+	} else if !v.wasTeacher {
+		return false
+	}
+	return w.atSchoolNow(i) || v.shift.Goal == "school" || v.Action == "school" || v.Action == "teach"
 }
 
 // schoolPresence counts one tick stood at the school's door during the

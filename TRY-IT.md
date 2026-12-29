@@ -30,36 +30,45 @@ fetched from another site.
 
         Oskar thought of writing things down, 40 days after the first workshop.
         Uana learned to write at school.
+        Tsipu learned to write at school.
         Dkapi learned to write at school.
+        Krino learned to write at school.
+        Sloli learned to write at school.
+        Bnimo learned to write at school.
         Mmoro learned to write at school.
         Vpisi learned to write at school.
-        Tsipu learned to write at school.
-        Krino learned to write at school.
-        Bnimo learned to write at school.
-        Sloli learned to write at school.
         Dkezi learned to write at school.
+        Lzusu learned to write at school.
+        Czutu learned to write at school.
+        Ctosa learned to write at school.
+        Esaka learned to write at school.
+        Ntelu learned to write at school.
+        Lezo learned to write at school.
+        Ksose learned to write at school.
+        Ttota learned to write at school.
         survivors: 60
-        state: 8a934d8e4cb5696a
+        state: 2848d953fd4768bf
 
    The first line is the idea coming forty days after the first workshop
    (day 104) — nobody had lost a craft first. The children then learn
    to write at the school, ten mornings at a time, not because a parent
    could write.
 
-3. Save the same village on day 170 and serve it, so you can watch a
-   child halfway through learning:
+3. Save the same village on day 170 at 10:00 and serve it, so you can
+   watch a school morning in full swing:
 
-        ./openemergence run --seed 1 --ticks 24480 --llm stub --save day170.json >/dev/null 2>&1
+        ./openemergence run --seed 1 --ticks 24540 --llm stub --save day170.json >/dev/null 2>&1
         ./openemergence serve --load day170.json --port 8949 --llm stub
 
     Open `http://localhost:8949/` in a browser, then press **Pause**
     first, so the days do not run away while you look.
 
 4. Press **Villagers** under the map, then the row for **Dkezi**. Its
-   panel says `can write` — it learned at school, fifteen mornings by
-   day 170. Press **Oskar** (or **Nezo**) instead: its panel says
-   `can write` too, and the teacher's panel in the morning says
-   `teacher: teaching at the school`.
+   panel says `can write` — it learned at school, thirteen mornings
+   so far by day 170. Press **Nezo** instead: its panel says
+   `can write` too, and as the teacher it says
+   `teacher: teaching at the school`. Oskar, who thought of writing,
+   died on day 165, so his panel says `gone: died on day 165`.
 
 ## The old game with `school` off
 
@@ -97,14 +106,19 @@ fetched from another site.
 
         sh checks/school-teaches.sh
         sh checks/school-pupil-sleeps.sh
+        sh checks/school-pupil-focus-hungry.sh
         sh checks/school-teacher-focus.sh
         sh checks/school-roof.sh
         sh checks/school-art.sh
+        sh checks/school-tryit-day170.sh
 
-   `school-pupil-sleeps` covers a pupil who fell asleep away from home
-   rising overnight to the school's door; `school-teacher-focus`
-   covers the panel line for a teacher; `school-roof` covers the
-   roof joining the walls in the picture.
+   `school-pupil-sleeps` covers a pupil sleeping at home and rising
+   at 04:00 for the walk to the school; `school-pupil-focus-hungry`
+   covers a hungry pupil at the school saying it is at school, not
+   walking to the storehouse; `school-teacher-focus` covers the panel
+   line for a teacher; `school-roof` covers the roof joining the
+   walls in the picture; `school-tryit-day170` covers step 4 above,
+   Nezo teaching at 10:00 on day 170.
 
 ## Quit
 

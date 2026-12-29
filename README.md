@@ -1055,9 +1055,11 @@ older children count a morning when child and teacher both stood at
 the door for two hours. `school_mornings` (10) mornings teach writing,
 then a job up to level 2; a morning counts for `school_morning_days`
 (3) days at home, and the two add up. With less than two days of food
-in store, or while a building burns, nobody goes. A pupil who fell
-asleep away from home rises overnight once rested and walks to the
-school's door, like the teacher.
+in store, or while a building burns, nobody goes. A pupil sleeps
+at home and rises at 04:00 for the walk to the school, so a far
+home still reaches the door by 8:00; the teacher stays at the
+school overnight. A hungry pupil at the school says it is at
+school, not walking to the storehouse.
 
 ### The rules
 

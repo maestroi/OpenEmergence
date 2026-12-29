@@ -53,21 +53,29 @@ func (w *World) Focus(i int) Focus {
 	days := stockDays(w, living)
 	store := fmt.Sprintf("food for %d %s in store", days, pluralDay(days))
 
+	// Very tired villagers sleep (a starving one never reaches here).
+	if w.IsNight() || v.Energy < 20 {
+		return Focus{Full: fmt.Sprintf("sleeping: tired (energy %d)", v.Energy), Short: "sleeping"}
+	}
+	// school: a pupil or the teacher at the school's door, or on the
+	// walk to it, is at school — not on a food errand, however hungry
+	// (shiftStep keeps a school-morning participant at the school even
+	// hungry; the hunger rung below used to name every hungry pupil
+	// "walking to the storehouse").
+	if w.schoolOpen() && w.schoolAtOrWalking(i) {
+		if v.IsChild {
+			if w.atSchoolNow(i) || v.Action == "school" {
+				return Focus{Full: "school: at school, " + store, Short: "school"}
+			}
+			return Focus{Full: "school: walking to the school, " + store, Short: "school"}
+		}
+		return Focus{Full: "teacher: teaching at the school, " + store, Short: "teacher"}
+	}
 	// 1. Stay alive: the hungry villager's food errand — the source it can
 	//    reach soonest (carry, storehouse, bush, ripe field, fish).
 	if v.Hunger >= HungerRoutineAt {
 		priority := fmt.Sprintf("hungry (%d)", v.Hunger)
 		return Focus{Full: priority + ": " + w.hungryErrand(v), Short: priority}
-	}
-	// Very tired villagers sleep (a starving one never reaches here).
-	if w.IsNight() || v.Energy < 20 {
-		return Focus{Full: fmt.Sprintf("sleeping: tired (energy %d)", v.Energy), Short: "sleeping"}
-	}
-	if v.IsChild && w.schoolMorningParticipant(i) && w.schoolOpen() {
-		// school: a pupil walking to or standing at the school in the
-		// morning is at school, not playing (the child rung below
-		// used to run first and name every pupil "playing").
-		return Focus{Full: "school: at school, " + store, Short: "school"}
 	}
 	if v.IsChild {
 		// goal-4 M1d: a child eats, sleeps and plays, never works.
