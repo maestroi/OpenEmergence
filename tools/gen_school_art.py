@@ -60,7 +60,7 @@ def school(ox, oy):
         rect(ox, oy, x, 23, x, 28, ASH_D)
     # The cream walls, with three windows: desks in the side ones, a
     # bookshelf in the middle.
-    outline_rect(ox, oy, 5, 12, 26, 22, CREAM)
+    outline_rect(ox, oy, 5, 8, 26, 22, CREAM)
     for x in (11, 20):  # timber posts
         rect(ox, oy, x, 13, x, 21, WOOD_D)
     outline_rect(ox, oy, 6, 15, 10, 21, WATER)
