@@ -1,4 +1,4 @@
 # References
-- https://webawesome.com/docs/ : the parts, their settings, and how to make a theme
-- https://www.npmjs.com/package/@awesome.me/webawesome : the package, version 3.16.0; `LICENSE.md` in it is the MIT licence
-- `dist-cdn/skills/webawesome/SKILL.md` and `references/` in the package: the guide for AI tools
+- `README.md`, the chapters "Writing and the archive", "Building sizes and places in a job" and "Children and the old": what the rules do today
+- `ARCHITECTURE.md`: where each rule lives and what a save and the state hash hold
+- `web/PANELS.md`: how a panel of the page is built
