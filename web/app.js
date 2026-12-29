@@ -1434,6 +1434,21 @@ function arrangeVillagers(s) {
 function badges(s, now) {
   const occupied = [];
   const visible = [];
+  // Buildings are obstacles too: a villager standing at a door has its
+  // head inside the building's sprite (the door row is one tile south
+  // of the footprint), so a label laid at its head covers the roof
+  // and front — on a phone, where a crowd at the school door makes
+  // the dark "x4" pill, the whole building. A label that would land
+  // on a building moves up past it (or below its villager), like
+  // one that would land on another label.
+  const buildingRects = [];
+  const addBuildingRect = b => {
+    const w = (b.w || 2) * TILE * mapScale, h = (b.h || 2) * TILE * mapScale;
+    buildingRects.push({x: app.stage.x + b.x * TILE * mapScale + w / 2,
+      y: app.stage.y + b.y * TILE * mapScale + h / 2, w, h});
+  };
+  for (const b of s.buildings || []) if (b.done) addBuildingRect(b);
+  for (const b of s.village?.sites || []) addBuildingRect(b);
   for (const {zzz,count} of houses.values()) {
     if (!count) continue;
     const text = (mapScale < .75 ? '' : 'Zzz\n') + count; // a small house has room for the number only
@@ -1483,11 +1498,15 @@ function badges(s, now) {
     const w = priority ? labelWidth+gap : 20, h = priority ? 24 : 20;
     const cx = Math.round(Math.max(w/2,Math.min(width-w/2,x)));
     let bottom = Math.round(y-art.people.anchor[1]*mapScale-3);
-    const collides = () => occupied.some(r => Math.abs(r.x-cx)<(r.w+w)/2 &&
-      Math.abs(r.y-bottom+h/2)<(r.h+h)/2);
-    const limit = priority ? 2 : 1;
+    const overlaps = r => Math.abs(r.x-cx)<(r.w+w)/2 && Math.abs(r.y-bottom+h/2)<(r.h+h)/2;
+    const collides = () => occupied.some(overlaps) || buildingRects.some(overlaps);
+    // A label keeps moving up until it clears other labels and
+    // buildings alike (two steps used to leave a door-row label on a
+    // tall building at phone scale); if it runs off the top, a
+    // named/group label goes below its villager and a plain action
+    // icon hides rather than covering.
     let attempts = 0;
-    while (attempts<limit && collides()) { bottom -= h+2; attempts++; }
+    while (collides() && bottom-h >= 0 && attempts < 99) { bottom -= h+2; attempts++; }
     if (bottom<h || collides()) {
       if (!priority) continue;
       bottom = Math.min(height,y+h+6);
