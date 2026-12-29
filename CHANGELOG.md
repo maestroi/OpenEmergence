@@ -4,7 +4,7 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## Unreleased
+## 0.15.4
 
 - **People sleep at home**: in a new village everybody with a house goes home
   in time for the night. Before, seven in ten slept in the street, though they
