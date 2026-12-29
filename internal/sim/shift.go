@@ -319,9 +319,11 @@ func (w *World) shiftStep(i int) (act, note string) {
 	if v.Sleeping {
 		starving := v.Hunger >= wakeToEatAt && carried+stock > 0 && v.Energy > 15
 		if !starving && (night || v.Energy < napUntil) {
-			// school.go: the teacher rises overnight once rested and
-			// walks to the school, so the morning finds it there.
-			if !(night && v.wasTeacher && w.teacherOn() && v.Energy >= napUntil) {
+			// school.go: the teacher and the pupils rise overnight
+			// once rested and walk to the school, so the morning
+			// finds them there however far home (or the store, where
+			// a tired child may have fallen asleep) is.
+			if !(night && w.teacherOn() && v.Energy >= napUntil && (v.wasTeacher || w.olderChild(i))) {
 				return "", ""
 			}
 		}
@@ -373,6 +375,26 @@ func (w *World) shiftStep(i int) (act, note string) {
 			if !w.goSchoolDoor(i) {
 				return "", ""
 			}
+			v.Sleeping, v.Action = true, "sleep"
+			return "sleep", ""
+		}
+		if night && w.teacherOn() && w.olderChild(i) {
+			// school.go: a pupil stays at the school overnight, like
+			// the teacher, so the morning finds it at the door
+			// however far home is. A short reserve at nightfall does
+			// not send it home; the morning still closes when the
+			// reserve is short. The walk is only taken when the
+			// energy lasts to the door and back above the health
+			// line — a tired pupil sleeps where it stands and
+			// rises rested overnight instead.
+			if w.goSchoolDoor(i) {
+				v.Sleeping, v.Action = true, "sleep"
+				return "sleep", ""
+			}
+			if len(v.path) > 0 && len(v.path) <= v.Energy-HealthEnergyAt {
+				return "", ""
+			}
+			v.path, v.shift.Goal = nil, ""
 			v.Sleeping, v.Action = true, "sleep"
 			return "sleep", ""
 		}

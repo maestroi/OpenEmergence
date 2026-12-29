@@ -1047,7 +1047,17 @@ ever: if still nobody can write `school_idea_days` (40) days after the
 first workshop was finished, the cleverest grown-up thinks of it anyway
 — "Mira thought of writing things down, 40 days after the first
 workshop." A save from before the rule loads with `school` 0, and the
-village goes on as before.
+village goes on as before. Once the archive stands, somebody can write
+and at least `school_children` (4) children live, the village also
+builds a 4×3 school and offers a teacher job (one place, only to
+somebody who can write): the teacher teaches from 8:00 to 12:00 and
+older children count a morning when child and teacher both stood at
+the door for two hours. `school_mornings` (10) mornings teach writing,
+then a job up to level 2; a morning counts for `school_morning_days`
+(3) days at home, and the two add up. With less than two days of food
+in store, or while a building burns, nobody goes. A pupil who fell
+asleep away from home rises overnight once rested and walks to the
+school's door, like the teacher.
 
 ### The rules
 
@@ -1062,6 +1072,12 @@ village goes on as before.
 | `school` | 1 | children learn to write at home instead of for free, and the idea does not wait for ever (only while `writing` and `care` are on) |
 | `school_home_days` | 30 | days at home to learn to write |
 | `school_idea_days` | 40 | days after the first workshop before somebody thinks of writing anyway |
+| `school_wood` | 24 | wood for a school |
+| `school_stone` | 10 | stone for a school |
+| `school_work` | 40 | ticks to build a school |
+| `school_mornings` | 10 | mornings at school to learn to write |
+| `school_morning_days` | 3 | days at home one morning at school counts for |
+| `school_children` | 4 | children a village needs before it wants a school |
 
 ## A tidy village
 

@@ -15,6 +15,16 @@ are that version's section below (the release workflow extracts it verbatim).
   `school_idea_days` (40) days after the first workshop was finished,
   with a feed line. A save from before the rule loads with `school` 0
   and goes on as before.
+- **The school at work**: a 4×3 school a village wants once its archive
+  stands, a teacher job (one place, only to somebody who can write) who
+  teaches from 8:00 to 12:00, and older children who count a morning
+  when child and teacher both stood at the door for two hours. Ten
+  mornings teach writing, then a job up to level 2. Pupils who fell
+  asleep away from home now rise overnight once rested and walk to the
+  school's door, like the teacher, so a far home no longer costs them
+  every morning. The panel names the teacher's work (`teaching at the
+  school`) and the toolmaker's (`making tools`), and the school's roof
+  and walls join into one whole building in the picture.
 
 ## 0.15.0
 

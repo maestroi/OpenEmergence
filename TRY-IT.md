@@ -24,18 +24,26 @@ fetched from another site.
 2. Play seed 1 for 200 days with the built-in brain, and keep only the
    lines about writing:
 
-        ./openemergence run --seed 1 --ticks 28800 --llm stub 2>/dev/null | grep -E 'thought of writing things down|learned to write from|^(survivors|state):'
+        ./openemergence run --seed 1 --ticks 28800 --llm stub 2>/dev/null | grep -E 'thought of writing things down|learned to write|^(survivors|state):'
 
     You should see:
 
         Oskar thought of writing things down, 40 days after the first workshop.
-        Dkezi learned to write from Nezo.
+        Uana learned to write at school.
+        Dkapi learned to write at school.
+        Mmoro learned to write at school.
+        Vpisi learned to write at school.
+        Tsipu learned to write at school.
+        Krino learned to write at school.
+        Bnimo learned to write at school.
+        Sloli learned to write at school.
+        Dkezi learned to write at school.
         survivors: 60
-        state: 44e671fb35e8c67a
+        state: 8a934d8e4cb5696a
 
    The first line is the idea coming forty days after the first workshop
-   (day 104) — nobody had lost a craft first. The second is a child who
-   has learned to write at home after 30 days, not because its parent
+   (day 104) — nobody had lost a craft first. The children then learn
+   to write at the school, ten mornings at a time, not because a parent
    could write.
 
 3. Save the same village on day 170 and serve it, so you can watch a
@@ -48,11 +56,10 @@ fetched from another site.
     first, so the days do not run away while you look.
 
 4. Press **Villagers** under the map, then the row for **Dkezi**. Its
-   panel says:
-
-        Learns to write from Nezo · 17 of 30 days
-
-   Press **Oskar** (or **Nezo**) instead: its panel says `can write`.
+   panel says `can write` — it learned at school, fifteen mornings by
+   day 170. Press **Oskar** (or **Nezo**) instead: its panel says
+   `can write` too, and the teacher's panel in the morning says
+   `teacher: teaching at the school`.
 
 ## The old game with `school` off
 
@@ -86,7 +93,18 @@ fetched from another site.
    `school-day200` covers somebody who can write by day 200 in all 12
    villages; `school-old` covers the state above and old saves;
    `school-save` covers a child partly taught at home surviving a save
-   and a load exactly.
+   and a load exactly. The school at work has its own checks:
+
+        sh checks/school-teaches.sh
+        sh checks/school-pupil-sleeps.sh
+        sh checks/school-teacher-focus.sh
+        sh checks/school-roof.sh
+        sh checks/school-art.sh
+
+   `school-pupil-sleeps` covers a pupil who fell asleep away from home
+   rising overnight to the school's door; `school-teacher-focus`
+   covers the panel line for a teacher; `school-roof` covers the
+   roof joining the walls in the picture.
 
 ## Quit
 
