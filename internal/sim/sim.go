@@ -329,6 +329,7 @@ type Villager struct {
 	bookWork     int    // writing.go: ticks banked on the book being written or read
 	bookSubject  string // writing.go: the subject of the book being written or read
 	ArchiveBuilt int    // writing.go: the last tick this villager did a tick of build on an archive site
+	writeDays    int    // school.go: home-equivalent days learned to write (one per day at home)
 
 	stride    int  // layout.go: the part of a step that is left over on a path
 	fieldWalk bool // tidy: this walk starts or ends on a field, so planted squares keep their usual cost
@@ -532,6 +533,8 @@ type World struct {
 	// the save, so it is not told again after loading).
 	henSlain int
 	anySpot  func(n int) int
+
+	workshopDone int // school.go: the tick the first workshop finished, 0 for none yet
 
 	// evolve.go: the stage, the move under way, the day of the last upgrade the
 	// village began by itself and the news of this tick.
@@ -1198,6 +1201,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.writingOn() {
 		w.hashWriting(h) // writing.go: books, can-write and work in flight ride the hash only with the rule on
+	}
+	if w.schoolOn() {
+		w.hashSchool(h) // school.go: the first workshop's finish and home learning ride the hash only with the rule on
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

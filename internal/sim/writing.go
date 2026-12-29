@@ -149,24 +149,9 @@ func (w *World) writingIdea(i int) {
 	if !loss {
 		return
 	}
-	var adults []int
-	for j := range w.villagers {
-		if !w.villagers[j].Dead && !w.villagers[j].IsChild {
-			adults = append(adults, j)
-		}
-	}
-	if len(adults) == 0 {
+	best := w.cleverestAdult() // school.go
+	if best < 0 {
 		return
-	}
-	best := adults[0]
-	if w.peopleOn() {
-		for _, j := range adults[1:] {
-			if w.ideaPoints(j) > w.ideaPoints(best) {
-				best = j // ties to the lowest index
-			}
-		}
-	} else {
-		best = adults[w.dice(len(adults), "writing idea", w.tick)]
 	}
 	w.villagers[best].CanWrite = true
 	w.say("%s thought of writing things down.", w.villagers[best].Name)
@@ -188,10 +173,16 @@ func (w *World) lifeNote(i int, kind string, who int, what, by string) {
 	}
 }
 
-// childWriting is the midnight turn beside childKnowledge: a child with a
-// living parent who can write can write, without a line.
+// childWriting is the midnight turn beside childKnowledge. With the rule
+// `school` on, an older child learns slowly at home instead (school.go);
+// with it off, a child with a living parent who can write can write, without
+// a line — the old game, unchanged.
 func (w *World) childWriting() {
 	if !w.writingOn() {
+		return
+	}
+	if w.schoolOn() {
+		w.homeWriting()
 		return
 	}
 	for j := range w.villagers {
@@ -226,7 +217,7 @@ func (w *World) archiveBuildTick(i, si int) {
 		b.WriterBuilt = true
 		return
 	}
-	if b.WriterBuilt {
+	if b.WriterBuilt && !v.IsChild { // children learn at home or school, not on a site
 		v.CanWrite = true
 	}
 }

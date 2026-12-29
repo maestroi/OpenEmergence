@@ -1023,19 +1023,31 @@ well, or a job up to the level at which somebody counts as skilled —
 never more, so a master is still made by work. The feed says "Ada
 learned how to build a well from Tom's book." Who can write spreads like
 the well: whoever had the idea, whoever has worked on the archive
-beside somebody who can, whoever has read or written in it, and a child
-of a living parent who can. If the last person who can write dies before
-an archive stands, or after it has burned, the idea comes again with the
-next loss. The archive burns like other buildings, and its books with
-it; what living people know can be written again. Selecting a villager
-shows `can write` beside what else it knows, and its life story tells of
-the idea, the books it wrote and what it learned from one. The archive
-is also one of the discoveries: the **Discoveries** list shows "Archive"
-with the hint that after a loss somebody might keep what the village
-knows, and "Books keep what nobody living knows any more." once it
-stands. A save from before the rule loads with `writing` 0 and goes on
-as before; switching `writing` on in the admin panel makes it work from
-then on.
+beside somebody who can, and whoever has read or written in it. If the
+last person who can write dies before an archive stands, or after it
+has burned, the idea comes again with the next loss. The archive burns
+like other buildings, and its books with it; what living people know
+can be written again. Selecting a villager shows `can write` beside
+what else it knows, and its life story tells of the idea, the books it
+wrote and what it learned from one. The archive is also one of the
+discoveries: the **Discoveries** list shows "Archive" with the hint that
+after a loss somebody might keep what the village knows, and "Books
+keep what nobody living knows any more." once it stands. A save from
+before the rule loads with `writing` 0 and goes on as before; switching
+`writing` on in the admin panel makes it work from then on.
+
+With the rule `school` on 1, as in a new world, a child no longer knows
+how to write because a parent can. It counts only while `writing` and
+`care` do. An older child — the second half of childhood — learns it at
+home from a parent or an old grandparent who can write, one day a day:
+`school_home_days` (30) days in all, and the feed says "Yati learned to
+write from Mira." until then the child's panel says "Learns to write
+from Mira · 7 of 30 days". The idea of writing also stops waiting for
+ever: if still nobody can write `school_idea_days` (40) days after the
+first workshop was finished, the cleverest grown-up thinks of it anyway
+— "Mira thought of writing things down, 40 days after the first
+workshop." A save from before the rule loads with `school` 0, and the
+village goes on as before.
 
 ### The rules
 
@@ -1047,6 +1059,9 @@ then on.
 | `archive_work` | 30 | ticks to build an archive |
 | `writing_work` | 72 | ticks to write or read a book |
 | `writing_wood` | 1 | wood for a book |
+| `school` | 1 | children learn to write at home instead of for free, and the idea does not wait for ever (only while `writing` and `care` are on) |
+| `school_home_days` | 30 | days at home to learn to write |
+| `school_idea_days` | 40 | days after the first workshop before somebody thinks of writing anyway |
 
 ## A tidy village
 

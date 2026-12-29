@@ -535,6 +535,7 @@ function renderSel(s) {
   // goal-9 M13 (GOAL "Knowledge"): the selected panel says what the villager knows.
   if (v.knows?.length) identity.appendChild(element('span', 'Knows · how to build a well', 'action'));
   if (v.can_write) identity.appendChild(element('span', 'can write', 'action')); // writing
+  if (v.home_teacher) identity.appendChild(element('span', 'Learns to write from ' + v.home_teacher + ' · ' + v.write_days + ' of ' + v.write_need + ' days', 'action')); // school
   if (v.tool) identity.appendChild(element('span', 'has a tool', 'action')); // goal-7 M7
   const home = v.home == null ? 'sleeps outside'
     : 'home · ' + ((s.buildings || [])[v.home]?.kind || ('#' + v.home));

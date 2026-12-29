@@ -4,6 +4,18 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## Unreleased
+
+- **Learning to write at home** (new rule `school`, on in a new world,
+  only while `writing` and `care` are on): a child no longer knows how
+  to write because a parent can. An older child learns it at home from
+  a parent or an old grandparent who can write, `school_home_days` (30)
+  days in all, and the panel says "Learns to write from Mira · 7 of 30
+  days" until it can write. The idea of writing comes at latest
+  `school_idea_days` (40) days after the first workshop was finished,
+  with a feed line. A save from before the rule loads with `school` 0
+  and goes on as before.
+
 ## 0.15.0
 
 - **Longer lives** (new rule `care`, on in a new world): people live for

@@ -169,6 +169,7 @@ type SaveVillager struct {
 	BookWork     int      `json:"bookWork,omitempty"`     // writing.go: ticks banked on the book being written or read
 	BookSubject  string   `json:"bookSubject,omitempty"`  // writing.go: the subject of the book being written or read
 	ArchiveBuilt int      `json:"archiveBuilt,omitempty"` // writing.go: the last build tick on an archive site
+	WriteDays    int      `json:"writeDays,omitempty"`    // school.go: home-equivalent days learned to write
 	Stride       int      `json:"stride,omitempty"`       // layout: the part of a step that is left over
 	FieldWalk    bool     `json:"fieldWalk,omitempty"`    // tidy: this walk starts or ends on a field
 	Action       string   `json:"action"`
@@ -253,6 +254,7 @@ type SaveDoc struct {
 	Stage         int            `json:"stage,omitempty"`         // evolve: the village's stage, 0 = the first
 	Move          *Move          `json:"move,omitempty"`          // evolve: the move under way
 	Upgraded      int            `json:"upgraded,omitempty"`      // evolve: the day of the last upgrade the village began by itself
+	WorkshopDone  int            `json:"workshopDone,omitempty"`  // school.go: the tick the first workshop finished
 	Fire          *Fire          `json:"fire,omitempty"`          // goal-9 M1: the fire burning now, nil without one
 	Fires         []FireRecord   `json:"fires,omitempty"`         // goal-9 M1: the fires that are over, in order
 	Calendar      *calendar      `json:"calendar,omitempty"`      // years: where in the year the village is
@@ -298,7 +300,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"life_days", 120}, {"child_days", 12}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"school", 0}, {"life_days", 120}, {"child_days", 12}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -328,7 +330,8 @@ func (w *World) Snapshot() SaveDoc {
 		doc.Buildings = append(doc.Buildings, SaveBuilding{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Burn: b.Burn, Wet: b.Wet, Ruined: b.Ruined, Why: b.Why, Books: slices.Clone(b.Books), WriterBuilt: b.WriterBuilt, Level: b.Level, Task: b.Task, Moved: b.Moved, Sized: b.Sized, Corner: b.Corner})
 	}
 	doc.Stage, doc.Upgraded = w.stage, w.upgraded
-	if w.fire != nil { // goal-9 M1: the fire and its records ride the save, slices copied
+	doc.WorkshopDone = w.workshopDone // school.go
+	if w.fire != nil {                // goal-9 M1: the fire and its records ride the save, slices copied
 		f := *w.fire
 		f.Lost, f.Died = slices.Clone(f.Lost), slices.Clone(f.Died)
 		doc.Fire = &f
@@ -384,6 +387,7 @@ func (w *World) Snapshot() SaveDoc {
 			BookWork:     v.bookWork,
 			BookSubject:  v.bookSubject,
 			ArchiveBuilt: v.ArchiveBuilt,
+			WriteDays:    v.writeDays,
 			Stride:       v.stride,
 			FieldWalk:    v.fieldWalk,
 			Action:       v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
@@ -563,7 +567,8 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Burn: b.Burn, Wet: b.Wet, Ruined: b.Ruined, Why: b.Why, Books: slices.Clone(b.Books), WriterBuilt: b.WriterBuilt, Level: b.Level, Task: b.Task, Moved: b.Moved, Sized: b.Sized, Corner: b.Corner})
 	}
 	w.stage, w.upgraded = doc.Stage, doc.Upgraded
-	if doc.Fire != nil { // goal-9 M1: a pre-fire document reads no fire
+	w.workshopDone = doc.WorkshopDone // school.go (a pre-school document reads 0)
+	if doc.Fire != nil {              // goal-9 M1: a pre-fire document reads no fire
 		f := *doc.Fire
 		f.Lost, f.Died = slices.Clone(f.Lost), slices.Clone(f.Died)
 		w.fire = &f
@@ -622,6 +627,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			bookWork:     sv.BookWork,
 			bookSubject:  sv.BookSubject,
 			ArchiveBuilt: sv.ArchiveBuilt,
+			writeDays:    sv.WriteDays,
 			stride:       sv.Stride,
 			fieldWalk:    sv.FieldWalk,
 			Action:       sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,

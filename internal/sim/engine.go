@@ -663,9 +663,10 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		} else {
 			events = append(events, w.dayTurnVillage()...) // goal-4 M1d: children grow, qualifying houses birth
 		}
-		w.henDay()         // goal-8 M4: the henhouses eat, lay and multiply at the day's turn
-		w.childKnowledge() // goal-9 M12: a child with a living parent who knows learns at midnight
-		w.childWriting()   // writing: a child with a living parent who can write can write
+		w.henDay()          // goal-8 M4: the henhouses eat, lay and multiply at the day's turn
+		w.childKnowledge()  // goal-9 M12: a child with a living parent who knows learns at midnight
+		w.childWriting()    // writing: a child with a living parent who can write can write (school.go: slowly at home)
+		w.workshopIdeaDue() // school: the idea of writing does not wait for ever past the first workshop
 	}
 	w.peopleTick()
 	for _, ev := range w.keepLives() {
@@ -1520,9 +1521,12 @@ func (w *World) execute(i int, d Decision) bool {
 				return true
 			}
 			b.Done = true
+			if b.Kind == "workshop" && w.workshopDone == 0 { // school: the first workshop's finish starts the idea's deadline
+				w.workshopDone = w.tick
+			}
 			if b.Kind == "archive" && b.WriterBuilt { // writing: everyone who built on the site learns, even those who built before the writer arrived
 				for j := range w.villagers {
-					if !w.villagers[j].Dead && w.villagers[j].ArchiveBuilt > 0 {
+					if !w.villagers[j].Dead && !w.villagers[j].IsChild && w.villagers[j].ArchiveBuilt > 0 {
 						w.villagers[j].CanWrite = true
 					}
 				}
