@@ -555,6 +555,24 @@ var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people
 // shortLives are the days people lived and grew up in before the rule `care`.
 var shortLives = []SaveRule{{Name: "life_days", Value: 120}, {Name: "child_days", Value: 12}}
 
+// RulesFromBefore switches off the rule `first` and every later one, as in a
+// world from before it. Tests that replay an old village use it, so a new rule
+// only has to be added to laterRules.
+func (w *World) RulesFromBefore(first string) {
+	at := slices.Index(laterRules, first)
+	if at < 0 {
+		panic("no such later rule: " + first)
+	}
+	for _, name := range laterRules[at:] {
+		w.SetRule(name, 0)
+	}
+	if at <= slices.Index(laterRules, "care") {
+		for _, r := range shortLives {
+			w.SetRule(r.Name, r.Value)
+		}
+	}
+}
+
 // isOff reports the entry in the god log of a world that began without a rule.
 func isOff(g SaveGod) bool {
 	return g == SaveGod{Action: "set_rule", Rule: g.Rule, Value: g.Value} && asBefore(g.Rule, g.Value)

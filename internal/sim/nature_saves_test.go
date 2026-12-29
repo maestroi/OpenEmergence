@@ -105,7 +105,7 @@ func TestNatureSaves(t *testing.T) {
 		if err := w.SetRule("nature", 1); err != nil {
 			t.Fatal(err)
 		}
-		w.SetRule("go_home", 0) // seed 9 has all three at once only without it
+		w.RulesFromBefore("go_home") // seed 9 has all three at once only without it
 		w.SetBrain(llm.NewStub(9))
 		const budget = 150 * sim.DayTicks
 		var hs []uint64 // the never-saved world's hash after every tick

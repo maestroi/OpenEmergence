@@ -22,7 +22,7 @@ func TestG7PageState(t *testing.T) {
 	if err := w.SetRule("disasters", 0); err != nil { // and before fires (M14)
 		t.Fatal(err)
 	}
-	w.SetRule("go_home", 0) // seed 512 is a town by day 140 only without it
+	w.RulesFromBefore("go_home")            // seed 512 is a town by day 140 only without it
 	brain, err := newBrain("stub", "", 512) // the run command's own wiring
 	if err != nil {
 		t.Fatal(err)

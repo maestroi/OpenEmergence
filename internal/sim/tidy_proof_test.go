@@ -32,13 +32,7 @@ func TestTidyOffIsTheOldGame(t *testing.T) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
 			w := tidyWorld(seed, 0)
-			w.SetRule("writing", 0)    // the proof hashes are the ones from before writing
-			w.SetRule("land", 0)       // and from before land
-			w.SetRule("care", 0)       // and long lives
-			w.SetRule("real_names", 0) // and old seed names
-			w.SetRule("go_home", 0)    // and from before go_home
-			w.SetRule("life_days", 120)
-			w.SetRule("child_days", 12)
+			w.RulesFromBefore("writing")
 			for i := 0; i < 30*sim.DayTicks; i++ {
 				w.Tick()
 			}
@@ -126,12 +120,7 @@ type tidyScore struct {
 
 func playTidy(seed int64, tidy, days int) tidyScore {
 	w := tidyWorld(seed, tidy)
-	w.SetRule("land", 0)       // it needs tidy: compare tidy alone
-	w.SetRule("care", 0)       // and long lives
-	w.SetRule("real_names", 0) // and old seed names
-	w.SetRule("go_home", 0)    // and from before go_home
-	w.SetRule("life_days", 120)
-	w.SetRule("child_days", 12)
+	w.RulesFromBefore("land")
 	var sum, n int
 	for d := 0; d < days; d++ {
 		for i := 0; i < sim.DayTicks; i++ {
