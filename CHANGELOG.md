@@ -37,6 +37,8 @@ are that version's section below (the release workflow extracts it verbatim).
   line and far on foot: such a site stayed open for good. Nothing is built
   on a farm's field any more; only the first field was safe before. A world saved
   before the rule goes on without it; the ground comes with a new world.
+- **Back to the family tree**: a story opened from the family tree sometimes
+  came without its button back, when the page refreshed just then.
 - **The family chooser's died-out picks fit their buttons
   (fault 15)**: the text of a died-out family in "Choose my
   family" ("Fennel — 0 alive · 4 ever · died out, last was Otto,
