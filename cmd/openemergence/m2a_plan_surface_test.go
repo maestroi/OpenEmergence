@@ -253,20 +253,20 @@ func TestPlanSurface(t *testing.T) {
 		if err := json.Unmarshal(out, &sum); err != nil {
 			t.Fatalf("bad oe-mapshot output %q: %v", out, err)
 		}
-		sel := sum.Texts["sel"]
-		if !strings.Contains(sel, "Plan: stock up berries for Ana") {
+		sel := sum.Texts["person-plan-details"]
+		if !strings.Contains(sel, "stock up berries for Ana") {
 			t.Errorf("selected panel must show the plan's goal line: got %q", sel)
 		}
-		if !strings.Contains(sel, "> 2. harvest field") {
+		if !strings.Contains(sel, "Current step · 2. harvest field") {
 			t.Errorf("selected panel must mark the current step (step 2, harvest): got %q", sel)
 		}
-		if !strings.Contains(sel, "  1. walk to the field") || strings.Contains(sel, "> 1. ") {
+		if !strings.Contains(sel, "1. walk to the field") || strings.Count(sel, "Current step · ") != 1 {
 			t.Errorf("selected panel must mark only the current step: got %q", sel)
 		}
-		if !strings.Contains(sel, "  3. gather 31,18") {
+		if !strings.Contains(sel, "3. gather 31,18") {
 			t.Errorf("selected panel must list every step: got %q", sel)
 		}
-		if m := strings.TrimSpace(sum.Texts["model"]); m != "stub" {
+		if m := strings.TrimSpace(sum.Texts["model-stub"]); m != "stub" {
 			t.Errorf("model panel with no model URL must say stub: got %q", m)
 		}
 	})

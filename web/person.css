@@ -1,31 +1,32 @@
-/* "My person" and the life stories (person.js).
-   The story goes after the needs and before today's plan: #sel is drawn anew twice
-   a second, so the story stands beside it and the order is made here. The
-   pressables are Web Awesome buttons (see web/PANELS.md): the host keeps
-   the id, class and aria-* attributes, and the inside is styled with
-   ::part(button). Heights come from the one theme (wa-theme.css), above
-   the 44px a phone needs. */
-/* overflow-anchor:none: the panel restores scrollTop itself after a
-   rebuild (app.js renderSel, person.js show and OEList.sync), but a
-   rebuilt wa-button renders its shadow only a moment later, and the
-   browser's scroll anchoring then shifted the panel by that height
-   on every poll. With anchoring off, the restored position stands. */
-#person:not([hidden]) { display:flex; flex-direction:column; overflow-anchor:none }
-#person > *, #sel > * { flex:none }
-#sel { display:contents }
-#sel .need + .need { margin-top:0 }
-#life { order:1 }
-#sel .heading, #sel .entry { order:2 }
+/* Keep the inspector's scroll position when the live values change. */
+#person { overflow-anchor:none }
 #person.past #sel:empty::before { display:none }
-#person-row { order:-1; display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px }
-/* The row now holds three buttons; shrinking them to share a narrow
-   panel wrapped "Follow" and the star labels onto two lines that ran
-   over the buttons' top and bottom edges. Keep each button whole:
-   it never shrinks and its label never wraps, and the row wraps
-   whole buttons to a second line instead. */
-#person-row wa-button { flex:none; white-space:nowrap }
+#sel .title { display:flex; align-items:center; gap:12px; margin:0 0 14px }
+#sel .portrait { display:block }
+.person-identity { min-width:0 }
+.person-name { margin:0; color:var(--gold); font-size:22px; line-height:1.2 }
+.person-bio { margin:3px 0 0; color:var(--muted); font-size:13px }
+.person-warning { margin:0 0 10px; padding:8px 10px; border-left:3px solid #ffbf55;
+  background:var(--wa-color-warning-fill-quiet); color:var(--ink); font-weight:700 }
+.person-now { margin:0 0 4px; color:var(--ink); font-size:17px; line-height:1.4; font-weight:650 }
+#sel .focus, .person-thinking { margin:0 0 6px; color:var(--muted); font-size:14px; line-height:1.4 }
+.person-needs { display:grid; gap:6px; margin:14px 0 18px }
+.person-need { display:grid; grid-template-columns:4.5em minmax(0,1fr) 3ch; align-items:center;
+  gap:8px; font-size:13px; font-variant-numeric:tabular-nums }
+.person-need meter { width:100%; height:12px }
+.person-need span:last-child { text-align:right }
+.person-details { display:block; margin:0 0 6px; --spacing:10px }
+.person-details::part(header) { min-height:44px }
+.person-details h3 { pointer-events:none; margin:0; font-size:14px; font-weight:650 }
+.person-entries { margin:0; padding:0; list-style:none; color:var(--ink); line-height:1.45 }
+.person-entries li + li { margin-top:6px }
+.person-entries [aria-current] { font-weight:700; color:var(--gold) }
+#person-row { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 12px }
+/* Let the buttons move to the next line as a unit. Exceptionally long
+   family names can wrap within their button. */
+#person-row wa-button { flex:none; max-width:100%; white-space:nowrap }
 #person-row #follow { margin:0 }
-#person-row wa-button::part(button) { font-size:13px }
+#person-row wa-button::part(button) { font-size:13px; white-space:normal; overflow-wrap:anywhere }
 #person-row #follow::part(button) { color:var(--gold) }
 #mine[aria-pressed=true]::part(button), #myFamily[aria-pressed=true]::part(button) { border-color:var(--gold); color:var(--gold) }
 #life h3, #life h4 { margin:17px 0 4px; padding-top:14px; border-top:1px solid var(--edge); color:var(--gold); font-size:14px; font-weight:650 }
@@ -33,9 +34,9 @@
 /* The family name sits in a heading as text, so its button reads as
    text: underlined, in the ink colour, not a box. On a phone it is
    still a 44px-high target. */
-#life h3 .family-name, #sel .family-name { display:inline-block; min-height:36px; color:var(--ink);
+#life h3 .family-name, #sel .family-name { display:inline-block; min-height:36px; max-width:100%; vertical-align:middle; color:var(--ink);
   text-decoration:underline; text-decoration-color:var(--gold); text-decoration-thickness:1px; text-underline-offset:3px }
-#life h3 .family-name::part(button), #sel .family-name::part(button) { display:inline; height:auto; min-height:36px; padding:0 6px; border:none;
+#life h3 .family-name::part(button), #sel .family-name::part(button) { height:auto; min-height:36px; padding:0 6px; white-space:normal; overflow-wrap:anywhere; border:none;
   background:none; font:inherit; color:var(--ink); font-weight:650; cursor:pointer;
   text-decoration:underline; text-decoration-color:var(--gold); text-decoration-thickness:1px; text-underline-offset:3px }
 #life h3 .family-name::part(button):hover, #sel .family-name::part(button):hover { background:#ffffff14 }
@@ -44,8 +45,9 @@
 #life li { padding:5px 0; color:#d5e0d7 }
 #life time, #away time { color:var(--muted); font-size:12px; margin-right:8px; white-space:nowrap }
 .kin { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px }
-.kin wa-button { min-height:36px }
-.kin wa-button::part(button) { display:flex; gap:8px; height:auto; min-height:36px; padding:6px 10px; font-size:13px }
+.kin > :is(h4,p) { flex-basis:100% }
+.kin wa-button { min-height:36px; max-width:100% }
+.kin wa-button::part(button) { display:flex; gap:8px; height:auto; min-height:36px; padding:6px 10px; font-size:13px; white-space:normal; overflow-wrap:anywhere }
 .kin small { color:var(--muted); font-weight:400 }
 /* Over the map: who is mine, and the card. */
 #myChip, #myFamilyChip { position:absolute; z-index:1; max-width:calc(100% - 20px); font-size:13px }
@@ -91,8 +93,8 @@
 #away .do { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
 #treeBack::part(button) { min-height:44px }
 @media (max-width:699px) {
-  #life h3 .family-name, #sel .family-name { display:inline-block; min-height:44px; padding:0 8px; vertical-align:middle }
-  #life h3 .family-name::part(button), #sel .family-name::part(button) { min-height:44px; padding:0 8px }
+  #life h3 .family-name, #sel .family-name { min-width:44px; min-height:44px }
+  #life h3 .family-name::part(button), #sel .family-name::part(button) { min-width:44px; min-height:44px; padding:0 6px }
   #panel:not([hidden]):has(#person.past) #personTab { display:flex }
   #mine, #myFamily, #person-row #follow, #myChip, #myFamilyChip, .kin wa-button, #away .shut, #away .do wa-button, #familyPicker .shut, #familyPicker .family-pick wa-button, #familyPicker .do wa-button { min-height:44px }
   /* The host's min-height does not stretch the inner button: the

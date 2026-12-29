@@ -82,12 +82,8 @@ canvas:active { cursor:grabbing }
 section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transparent }
 #follow { margin:0 0 12px; height:30px; color:var(--gold); font-size:13px }
 #sel:empty::before { content:"Select a villager on the map to see their day."; color:var(--muted) }
-#sel .title { display:flex; align-items:center; gap:12px; font-size:16px; font-weight:650; color:var(--gold); margin:0 0 18px }
 .portrait { flex:none; image-rendering:pixelated; background-repeat:no-repeat }
-.need { display:flex; align-items:center; justify-content:space-between; margin:9px 0; font-size:13px }
 .bar { font:13px monospace; letter-spacing:2px; color:#addc95 }
-#sel .entry { padding:7px 0; font-size:13px; color:#d5e0d7 }
-#sel .heading { margin-top:17px; padding-top:14px; border-top:1px solid var(--edge); color:var(--gold); font-weight:650 }
 /* The village bar: icons are the atlas frames icon_food … icon_fish.
    It wraps instead of scrolling: a fixed-height row with a hidden
    scrollbar cut the stock and the "for a …" values off at the right
@@ -115,8 +111,29 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 #chat-bar button { height:26px; padding:0 12px; font-size:12px }
 #chat-bar [aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
 #chatNew { position:absolute; left:50%; bottom:calc(100% + 6px); transform:translateX(-50%); border-color:var(--gold); color:var(--gold); box-shadow:0 2px 8px #0008 }
-#model { margin-left:auto; text-align:right }
-#model::before { content:"Model · " }
+#model-footer { flex:none; margin-left:auto; color:var(--muted); font-size:12px }
+#model-details { --spacing:8px; min-width:0 }
+#model-details::part(header) { min-height:36px }
+#model { pointer-events:none }
+#model-stub:not(:empty)::before { content:"Model · " }
+#model-details table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums }
+#model-details :is(th,td) { padding:3px 6px; border-bottom:1px solid var(--edge); text-align:right }
+#model-details th[scope=row] { text-align:left }
+#model-breakdown { margin:8px 0 0 }
+/* The table opens over the feed or the panel, not between them. */
+#model-details { position:relative }
+#model-details::part(content) { position:absolute; right:0; bottom:100%; z-index:5; width:280px; background:#122a2d; border:1px solid var(--edge); border-radius:8px }
+@media (min-width:700px) {
+  /* fixed: the chat box cuts off what sticks out of it */
+  #model-details { width:280px }
+  #model-details::part(content) { position:fixed; right:auto; bottom:66px }
+}
+@media (max-width:699px) {
+  #chat-bar button { min-width:44px }
+  #model-footer { margin:0; padding:4px 8px; border-top:1px solid var(--edge); background:#122a2d }
+  #model-details::part(header) { min-height:44px }
+  #model-details { --show-duration:0ms; --hide-duration:0ms }
+}
 #deaths { display:none; color:#ffb696; white-space:pre-line }
 /* Newest line at the bottom: rows arrive newest first, and a reversed column
    keeps the scroll at the end by itself. */
@@ -134,21 +151,7 @@ section { overflow:auto; padding:16px 18px; scrollbar-color:var(--edge) transpar
 #feed .news { color:#a0e9ce }
 #feed .moment { margin:6px 0; padding:8px 10px; border:1px solid var(--gold); border-radius:6px; font-size:16px; font-weight:650; color:var(--gold) }
 .character { padding:0 0 12px; font-size:13px; line-height:1.45; color:var(--muted) }
-.person { margin-top:12px; font-size:13px; color:#d5e0d7 }
-.person .likes { color:var(--gold); font-size:14px }
-.person .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:4px 14px; margin:6px 0 }
-.person .stat { display:flex; justify-content:space-between; color:var(--muted) }
-.person .stat b { color:#d5e0d7 }
-.context,.action { color:var(--muted); font-size:12px; font-weight:400; display:block }
-.action { font-size:14px; margin-top:2px }
-#sel .title { font-size:20px }
-/* The family name is a wa-button now: person.css styles its
-   ::part(button) to read as underlined text. */
-#sel .family-name { display:inline-block; min-height:0; color:var(--ink);
-  text-decoration:underline; text-decoration-color:var(--gold); text-decoration-thickness:1px; text-underline-offset:3px }
 #feed:empty::before { content:"Waiting for village news…"; color:var(--muted) }
-.bar.amber { color:#ffbf55 }
-.bar.red { color:#ff736b }
 .speech-line {
   position:absolute; transform:translate(-50%,-100%); pointer-events:none;
   padding:0 10px; border-radius:10px; background:#162431; color:#fff6ce;
@@ -208,7 +211,7 @@ body:not(.admin-open) #admin { display:none }
 .rule-meta { grid-column:1 / -1; color:var(--muted); font-size:11px }
 .rule-changed { color:var(--gold); font-weight:650 }
 @media (min-width:700px) {
-  #layout { display:grid; grid-template:minmax(0,1fr) clamp(96px,var(--chat-h,clamp(130px,24vh,210px)),max(96px,100vh - 256px)) / minmax(0,1fr) auto }
+  #layout { display:grid; grid-template:minmax(0,1fr) clamp(var(--chat-min,96px),var(--chat-h,clamp(130px,24vh,210px)),max(96px,100vh - 256px)) / minmax(0,1fr) auto }
   #mapwrap { grid-area:1/1 }
   #events { grid-area:2/1; border-top:2px solid var(--edge) }
   #village-shell { grid-area:1/2/3/3; min-height:0 }
@@ -266,9 +269,6 @@ body:not(.admin-open) #admin { display:none }
   #village-panel > div { gap:4px 10px }
   #village-panel [class*=icon-] .key { font-size:0 } /* the icon says it; still read aloud */
   button,select,summary { min-height: 44px; padding:0 8px }
-  /* The family name sits in the heading as text, so its own rule above
-     sets min-height:0 and would defeat the 44px rule for it alone. */
-  #sel .family-name { display:inline-block; min-height:44px; padding:0 8px; vertical-align:middle }
   body:not(.admin-open) #admin { display:none }
   body.admin-open #admin { position:fixed; top:var(--header-h,104px); left:0; right:0; bottom:0; z-index:6; border-left:0 }
   #pause { width:88px }
@@ -457,7 +457,22 @@ body:not(.admin-open) #admin { display:none }
       <button id="chatPeople" aria-pressed="false">Villagers</button>
       <button id="chatNews" aria-pressed="false">News</button>
       <button id="chatNew" hidden>New lines ↓</button>
-      <div id="model">stub</div>
+      <div id="model-footer">
+        <span id="model-stub"></span>
+        <wa-details id="model-details" hidden>
+          <span slot="summary" id="model"></span>
+          <table aria-label="AI usage">
+            <thead><tr><th scope="col">AI usage</th><th scope="col">Total</th><th scope="col">Today</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Requests</th><td id="model-requests-total"></td><td id="model-requests-today"></td></tr>
+              <tr><th scope="row">Failed</th><td id="model-failed-total"></td><td id="model-failed-today"></td></tr>
+              <tr><th scope="row">Tokens in</th><td id="model-prompt_tokens-total"></td><td id="model-prompt_tokens-today"></td></tr>
+              <tr><th scope="row">Tokens out</th><td id="model-completion_tokens-total"></td><td id="model-completion_tokens-today"></td></tr>
+            </tbody>
+          </table>
+          <p id="model-breakdown"></p>
+        </wa-details>
+      </div>
     </div>
   </section>
 </div>
@@ -466,12 +481,12 @@ body:not(.admin-open) #admin { display:none }
 <script src="/art.js"></script>
 <script src="/scenery.js"></script>
 <script src="/villagers.js"></script>
+<script type="module" src="/wa.js"></script>
+<script src="/list-helper.js"></script>
 <script src="/app.js"></script>
 <script src="/talk.js"></script>
 <script src="/person.js"></script>
 <script src="/discoveries.js"></script>
-<script type="module" src="/wa.js"></script>
-<script src="/list-helper.js"></script>
 <script src="/families.js"></script>
 <script>
 // goal-5 M1 walking skeleton + M2b World actions + M2c new world and saves:

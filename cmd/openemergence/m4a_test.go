@@ -154,7 +154,7 @@ func TestM4aPanelFeedAndSelectHeadless(t *testing.T) {
 	if f := sum.Texts["feed"]; !strings.Contains(f, "Mira hungry") {
 		t.Errorf("panel feed must show the latest decisions with reasons: got %q", f)
 	}
-	if s := sum.Texts["sel"]; !strings.Contains(s, "Mira") || !strings.Contains(s, "gather") || !strings.Contains(s, "carry 3") {
+	if s := sum.Texts["sel"]; !strings.Contains(s, "Mira") || !strings.Contains(s, "gathering berries") || !strings.Contains(s, "Food carried · 3") {
 		t.Errorf("clicking the villager must select it and show name, action and carry: got %q", s)
 	}
 }
