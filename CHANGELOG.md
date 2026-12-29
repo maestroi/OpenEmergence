@@ -4,7 +4,7 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## Unreleased
+## 0.15.1
 
 - **Fewer haulers** (rule `sizes`): builders and haulers have places too,
   three and two and one more of each for every twelve adults. With a real
