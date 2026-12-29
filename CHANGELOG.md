@@ -19,18 +19,18 @@ are that version's section below (the release workflow extracts it verbatim).
   stands, a teacher job (one place, only to somebody who can write) who
   teaches from 8:00 to 12:00, and older children who count a morning
   when child and teacher both stood at the door for two hours. Ten
-  mornings teach writing, then a job up to level 2. Pupils sleep at
-  home and walk to the school at 06:00; one who fell asleep away
-  from home rises overnight once rested and walks home first, and a
-  tired pupil at night sleeps where it stands instead of walking
-  itself to energy 0. The teacher stays at the school overnight. A
+  mornings teach writing, then a job up to level 2. Pupils and the
+  teacher sleep at home and walk to the school at 06:00; one who
+  fell asleep away from home rises overnight once rested and walks
+  home first, and a tired pupil at night sleeps where it stands
+  instead of walking itself to energy 0. A
   hungry pupil at the school now says it is at school, not walking
   to the storehouse. The panel names the teacher's work (`teaching
   at the school`) and the toolmaker's (`making tools`), and the
   school's roof and walls join into one whole building in the
   picture. TRY-IT's day-180 example is saved at 10:00 and names
-  Uana, the teacher teaching then; Oskar, who thought of writing,
-  died on day 165.
+  Mmoro, the teacher teaching then, and Dkezi, a pupil at school
+  then; Oskar, who thought of writing, died on day 165.
 
 ## 0.15.0
 
