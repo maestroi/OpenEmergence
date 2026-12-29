@@ -33,6 +33,7 @@ func TestDiscoveriesAPI(t *testing.T) {
 	w.SetRule("land", 0)       // the days are from before land
 	w.SetRule("care", 0)       // and long lives
 	w.SetRule("real_names", 0) // and old seed names
+	w.SetRule("go_home", 0)    // and from before go_home
 	w.SetRule("life_days", 120)
 	w.SetRule("child_days", 12)
 	w.SetBrain(llm.NewStub(1))

@@ -175,6 +175,11 @@ var defaultRuleTable = []Rule{
 	// among the living while names last. 1 in a new world; a save from
 	// before the rule loads with 0 (laterRules, preChangeRuleDefaults).
 	{Name: "real_names", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	// Go home (shift.go): 1 sends a villager with a standing house to its
+	// front door at night or on low energy instead of sleeping where it
+	// stands. 1 in a new world; a save from before the rule loads with 0
+	// (laterRules, preChangeRuleDefaults).
+	{Name: "go_home", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.
