@@ -6,14 +6,22 @@ check took. For each check that passes, one line `OPENLOOP-CHECK ok <sha256 of i
 skips exactly those on its own machine and runs the rest there. A check with a `here` runs only there, for that reason."""
 import hashlib, json, os, signal, subprocess, sys, tempfile, time
 
-LIMIT = 2700  # seconds for one check; two of them run verify.sh and much more, each on a machine of its own
+LIMIT = 2700  # seconds for one check
+VERIFY = " && ./verify.sh"  # checks that end in it go to one part, where it runs once for all of them
+ALL_TESTS = " && go test ./... -count=1"  # right before it: verify.sh runs the same tests
 
 
 def parts(checks, n):
     """Longest first, each to the part with the least work, so the parts end at about the same time."""
     load, out = [0] * n, [[] for _ in range(n)]
+    whole = None
     for c in sorted(checks, key=lambda c: (-c["secs"], c["cmd"])):
         k = load.index(min(load))
+        if c["cmd"].endswith(VERIFY):
+            if whole is not None:
+                out[whole].append(c)
+                continue
+            whole = k
         load[k] += c["secs"] + 2
         out[k].append(c)
     return out
@@ -36,6 +44,22 @@ def run(cmd):
         return ok, log.read().decode(errors="replace")
 
 
+verified = None
+
+
+def check(cmd):
+    """As run, but verify.sh at the end of a check runs once. Its own part of the check always runs."""
+    global verified
+    if not cmd.endswith(VERIFY):
+        return run(cmd)
+    ok, out = run(cmd[:-len(VERIFY)].removesuffix(ALL_TESTS))
+    if not ok:
+        return ok, out
+    if not (verified and verified[0]):
+        verified = run("./verify.sh")
+    return verified[0], out + verified[1]
+
+
 def main():
     k, n = int(sys.argv[1]), int(sys.argv[2])
     with open("checks/ci-list.json") as f:
@@ -45,10 +69,10 @@ def main():
     failed = []
     for c in mine:
         t = time.time()
-        ok, out = run(c["cmd"])
+        ok, out = check(c["cmd"])
         if not ok and not tagged:  # a check of the release passes only with its tag, which comes after the merge
             subprocess.run(["git", "tag", tag])
-            ok, again = run(c["cmd"])
+            ok, again = check(c["cmd"])
             out += "\nonce more with the tag " + tag + ":\n" + again
             subprocess.run(["git", "tag", "-d", tag], stdout=subprocess.DEVNULL)
         print("%s %4ds  %s" % ("pass" if ok else "FAIL", time.time() - t, c["name"]), flush=True)
