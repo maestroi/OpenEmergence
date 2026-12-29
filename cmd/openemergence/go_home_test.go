@@ -9,16 +9,11 @@ import (
 
 // TestGoHomeCountsSleepers plays seed 5 to the night of day 40 with the
 // built-in brain and counts, at 23:00, 02:00 and 05:00, the sleepers with
-// a standing house who lie more than one step from their house's corner.
-// At least 95 of 100 must sleep at home. Without the go_home repair the
-// night routine sleeps walkers where they stand, and most fail.
-func intAbs(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
-}
-
+// a standing house who do not lie at their house's front door (the row
+// just south of the footprint, over its squares — where the page shows
+// someone asleep inside). At least 95 of 100 must sleep at the door.
+// Without the go_home repair the night routine sleeps walkers where they
+// stand, and most fail.
 func TestGoHomeCountsSleepers(t *testing.T) {
 	w := sim.NewWorld(5)
 	w.SetBrain(llm.NewStub(5))
@@ -36,13 +31,14 @@ func TestGoHomeCountsSleepers(t *testing.T) {
 				continue
 			}
 			sleepers++
-			if intAbs(v.X-b.X)+intAbs(v.Y-b.Y) > 1 {
+			fw, fh := b.Span()
+			if !(v.Y == b.Y+fh && v.X >= b.X && v.X < b.X+fw) {
 				street++
 			}
 		}
-		t.Logf("%s: %d sleepers, %d in the street", label, sleepers, street)
+		t.Logf("%s: %d sleepers, %d not at the door", label, sleepers, street)
 		if sleepers > 0 && street*20 > sleepers { // more than 5 in 100
-			t.Errorf("%s: %d of %d sleepers lie more than one step from their house, want at most 5 in 100", label, street, sleepers)
+			t.Errorf("%s: %d of %d sleepers do not lie at their house's front door, want at most 5 in 100", label, street, sleepers)
 		}
 	}
 	// Step to 23:00 of day 40, then on to 02:00 and 05:00.

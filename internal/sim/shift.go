@@ -284,7 +284,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 		if !starving && (night || v.Energy < napUntil) {
 			// Rule go_home: a nap that runs into the night does not stay
 			// where it fell — wake and walk home instead. At home
-			// (within one step) goHomeToSleep says no and the sleep holds.
+			// (at the door) goHomeToSleep says no and the sleep holds.
 			if w.Rule("go_home") == 1 && v.Energy >= 5 && (night || tod >= 120 && w.homeFar(i, 138-tod)) && w.goHomeToSleep(i) {
 				return "", ""
 			}
@@ -451,44 +451,55 @@ func (w *World) goHome(i, near int) bool {
 	return w.visit(i, w.buildings[v.Home], near)
 }
 
-// homeFar reports whether villager i's house is more than budget steps
-// away (straight-line, so a real walk is never shorter).
-func (w *World) homeFar(i, budget int) bool {
+// doorDist is the straight-line steps from villager i to the nearest
+// square at its house's front door (the row just south of the footprint,
+// over its squares), so a real walk is never shorter.
+func (w *World) doorDist(i int) (int, bool) {
 	v := &w.villagers[i]
 	if v.Home < 0 || v.Home >= len(w.buildings) || !usable(w.buildings[v.Home]) {
-		return false
+		return 0, false
 	}
 	b := w.buildings[v.Home]
-	return abs(v.X-b.X)+abs(v.Y-b.Y) > budget
+	fw, fh := b.Span()
+	dx := 0
+	if v.X < b.X {
+		dx = b.X - v.X
+	} else if v.X >= b.X+fw {
+		dx = v.X - (b.X + fw - 1)
+	}
+	return dx + abs(v.Y-(b.Y+fh)), true
 }
 
-// goHomeToSleep walks villager i to a tile one step from its house's
-// corner, where it can sleep at home. The door is two steps from the
-// corner, so sleeping at the door still counts as sleeping in the street;
-// the north and west tiles beside the corner are the ones that count.
-// Returns false when already there, when there is no standing house, or
-// when no such tile can be reached (the caller then sleeps where it is).
+// homeFar reports whether villager i's front door is more than budget
+// steps away.
+func (w *World) homeFar(i, budget int) bool {
+	d, ok := w.doorDist(i)
+	return ok && d > budget
+}
+
+// goHomeToSleep walks villager i to a square at its house's front door,
+// where the page shows it asleep inside. Returns false when already at
+// the door, when there is no standing house, or when no door square can
+// be reached (the caller then sleeps where it is).
 func (w *World) goHomeToSleep(i int) bool {
 	v := &w.villagers[i]
 	if v.Home < 0 || v.Home >= len(w.buildings) || !usable(w.buildings[v.Home]) {
 		return false
 	}
 	b := w.buildings[v.Home]
-	if abs(v.X-b.X)+abs(v.Y-b.Y) <= 1 {
+	if b.atDoor(v.X, v.Y) {
 		return false
 	}
-	if v.Energy <= abs(v.X-b.X)+abs(v.Y-b.Y) {
+	if d, ok := w.doorDist(i); !ok || v.Energy <= d {
 		return false // the walk would spend the last of its strength; sleep where it is
 	}
-	for _, t := range [][2]int{{b.X, b.Y - 1}, {b.X - 1, b.Y}} {
-		if t[0] < 0 || t[1] < 0 || t[0] >= w.size || t[1] >= w.size {
-			continue
-		}
-		if w.walkTo(i, t[0], t[1], "") {
+	fw, fh := b.Span()
+	for x := b.X; x < b.X+fw; x++ {
+		if w.walkTo(i, x, b.Y+fh, "") {
 			return true
 		}
 	}
-	return w.goHome(i, 2) // no tile beside the corner: the door is nearer than the street
+	return w.goHome(i, 2) // no door square reachable: nearer than the street
 }
 
 // claimed reports whether another living villager is walking to (x,y).
