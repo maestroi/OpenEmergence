@@ -4,6 +4,12 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.15.5
+
+- **The village waits for its AI**: when the AI server is off, or has another
+  model loaded, the village stands still and the page says why. It goes on by
+  itself when its own model is back. A village you paused stays paused.
+
 ## 0.15.4
 
 - **People sleep at home**: in a new village everybody with a house goes home
