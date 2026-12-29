@@ -41,7 +41,8 @@ For a two-minute tour, see [TRY-IT.md](TRY-IT.md).
 
 ## The page
 
-The page shows the map — lakes, a river with fords, forests, berry
+The header shows the version of the running program, small and out of the
+way. The page shows the map — lakes, a river with fords, forests, berry
 bushes and the farm field, all generated from the seed — with the villagers as
 coloured circles, their names above them. A thin bar at the top shows food,
 wood, stone, fish, how full the storehouses are (`stored 577/900`), the

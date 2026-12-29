@@ -14,6 +14,7 @@ const speedSel = document.getElementById('speed');
 const feedEl = document.getElementById('feed');
 const selEl = document.getElementById('sel');
 const modelEl = document.getElementById('model');
+const versionEl = document.getElementById('version');
 const deathsEl = document.getElementById('deaths');
 const savedEl = document.getElementById('saved');
 const villageEl = document.getElementById('village-panel'); // goal-4 M3a (GOAL "How a person uses it")
@@ -1642,6 +1643,7 @@ function poll() {
     renderVillage(s); // goal-4 M3a: the village panel (stock, births/deaths, sites)
     renderVillagerList(s); // goal-4 M4: one row per villager (name, job, action, bars)
     renderModel(s); // M2a: the model panel (stub or the day's shares)
+    if (s.version) versionEl.textContent = 'v' + s.version;
     renderDeaths(s); // M5: deaths stay listed in the panel
     const chosen = s.villagers.find(v => v.id === selected);
     if (chosen && chosen.name !== selectedName) selected = null; // a child has the place of the dead one

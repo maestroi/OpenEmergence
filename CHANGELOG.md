@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The version on the page**: the header shows the running program's version (from the `VERSION` manifest), small and out of the way, on desktop and phone.
 - **No addresses in what people see**: when the AI server does not answer, a villager's reason now reads "The AI did not answer, so Mira went by habit." instead of the technical error with the server's address; the technical error goes to the server log only. Saves made before this change are cleaned up when loaded.
 
 Sections are keyed to the root `VERSION` file — the manifest of record. A

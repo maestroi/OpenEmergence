@@ -28,6 +28,7 @@ header { background:var(--pine); box-shadow:0 2px #12282855; z-index:1; display:
 #time { gap:12px; font-variant-numeric:tabular-nums }
 #clock { font-weight:700; font-size:16px; color:var(--gold); white-space:nowrap }
 #pace,#model,#season { color:var(--muted); font-size:12px }
+#version { flex:none; color:var(--muted); font-size:11px; white-space:nowrap }
 #sun { width:32px; height:32px; fill:var(--gold); shape-rendering:crispEdges }
 #time.night #sun { fill:#c6defc }
 #time.night .day, #time:not(.night) .moon { display:none }
@@ -323,6 +324,7 @@ body:not(.admin-open) #admin { display:none }
         <button id="save" {{OE_LOCK}}title="Write the world to world-save.json">Save</button>
       </div>
     </details>
+    <span id="version" aria-label="Version"></span>
   </nav>
 </header>
 <!-- Stock, people and building sites in one thin row (app.js renderVillage). -->

@@ -760,6 +760,7 @@ type fieldJSON struct {
 }
 
 type stateJSON struct {
+	Version   string         `json:"version"`
 	Seed      int64          `json:"seed"`
 	Tick      int            `json:"tick"`
 	Day       int            `json:"day"`
@@ -942,18 +943,19 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		fmt.Fprint(id, soil, stony)
 	}
 	st := stateJSON{
-		Seed:   w.Seed(),
-		Size:   w.Size(),
-		Map:    fmt.Sprintf("%016x", id.Sum64()),
-		Tick:   tick,
-		Day:    tick / sim.DayTicks,
-		Time:   fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
-		Rain:   w.IsRaining(), // GOAL.md L9: the page shows when it rains
-		Tiles:  tiles,
-		Soil:   soil,
-		Stony:  stony,
-		Feed:   []string{},
-		Deaths: []deathJSON{}, // M5: the deaths[] list is always there, empty while nobody died
+		Version: strings.TrimSpace(openemergence.Version),
+		Seed:    w.Seed(),
+		Size:    w.Size(),
+		Map:     fmt.Sprintf("%016x", id.Sum64()),
+		Tick:    tick,
+		Day:     tick / sim.DayTicks,
+		Time:    fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
+		Rain:    w.IsRaining(), // GOAL.md L9: the page shows when it rains
+		Tiles:   tiles,
+		Soil:    soil,
+		Stony:   stony,
+		Feed:    []string{},
+		Deaths:  []deathJSON{}, // M5: the deaths[] list is always there, empty while nobody died
 		// goal-4 M1a: the village block the panel reads — the storehouse
 		// stock, the population with births and deaths so far, everyone
 		// sleeping outside (no houses yet) and no open sites (M1c).
