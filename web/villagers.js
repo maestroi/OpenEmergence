@@ -29,6 +29,24 @@ const villagerArt = (() => {
     return new PIXI.Texture({source, frame: new PIXI.Rectangle(x, y, w, h)});
   }
 
+  function propTexture(source, column, row) {
+    const size = 28;
+    const facingLeft = Math.floor(column / 3) === left;
+    const load = row >= 5;
+    // Leave the transparent half of each tool cell out of the drawn quad.
+    // orig keeps the sprite's bottom-centre anchor at the full cell's anchor.
+    const x = facingLeft ? (load ? 5 : 0) : (load ? 9 : 14);
+    const y = load ? 8 : 4;
+    const w = (facingLeft ? 15 : load ? 23 : size) - x;
+    const h = (load ? 22 : size) - y;
+    return new PIXI.Texture({
+      source,
+      frame: new PIXI.Rectangle(column * size + x, row * size + y, w, h),
+      orig: new PIXI.Rectangle(0, 0, size, size),
+      trim: new PIXI.Rectangle(x, y, w, h),
+    });
+  }
+
   async function load() {
     const [people, work] = await Promise.all([
       PIXI.Assets.load(peopleFile), PIXI.Assets.load('/art/people-work.png'),
@@ -36,7 +54,7 @@ const villagerArt = (() => {
     peopleSource = people.source;
     peopleSource.scaleMode = work.source.scaleMode = 'nearest';
     props = Array.from({length: 7}, (_, y) =>
-      Array.from({length: 12}, (_, x) => texture(work.source, x * 28, y * 28, 28, 28)));
+      Array.from({length: 12}, (_, x) => propTexture(work.source, x, y)));
   }
 
   function portrait(span, v, scale) {
