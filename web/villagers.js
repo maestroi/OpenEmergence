@@ -108,7 +108,9 @@ const villagerArt = (() => {
       const frame = props[work][figure.direction * 3 + phase];
       if (prop.texture !== frame) prop.texture = frame;
     } else if (walking && !still) {
-      pose = walkPoses[Math.floor(k * walkPoses.length)];
+      // A stream of new targets can reset the glide before it reaches 1.
+      // Keep the stride clock running so both feet step during long walks.
+      pose = walkPoses[Math.floor(now / 140 + v.id * .71) % walkPoses.length];
     }
     const frame = textures[figure.direction * posesPerDirection + pose];
     if (body.texture !== frame) body.texture = frame;
