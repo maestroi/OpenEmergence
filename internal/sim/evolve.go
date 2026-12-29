@@ -97,7 +97,19 @@ func (w *World) Gives(i int) string {
 		}
 		return fmt.Sprintf("%d books kept here.", len(b.Books))
 	case "school": // school: the pupils learn here in the morning
-		return fmt.Sprintf("%d pupils learn here in the morning.", w.pupils())
+		n := 0
+		for i := range w.villagers {
+			if w.goesToSchool(i) {
+				n++
+			}
+		}
+		switch n {
+		case 0:
+			return "No pupils now."
+		case 1:
+			return "1 pupil learns here in the morning."
+		}
+		return fmt.Sprintf("%d pupils learn here in the morning.", n)
 	}
 	return ""
 }

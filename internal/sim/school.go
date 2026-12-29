@@ -238,6 +238,23 @@ func (w *World) SchoolTeacher() (int, bool) {
 	return -1, false
 }
 
+// SchoolPupils names, in villagers order, the children who go to
+// school — for today's teacher only, and only while a school stands.
+// It only reads the world.
+func (w *World) SchoolPupils(t int) []string {
+	teacher, teaching := w.SchoolTeacher()
+	if !teaching || t != teacher || !w.teacherOn() {
+		return nil
+	}
+	var out []string
+	for i := range w.villagers {
+		if w.goesToSchool(i) {
+			out = append(out, w.villagers[i].Name)
+		}
+	}
+	return out
+}
+
 // goesToSchool reports whether child i goes to school: the teacher job
 // is on offer (a school stands, with the rule on), i is an older child,
 // and it has either counted a morning or is at the door today.

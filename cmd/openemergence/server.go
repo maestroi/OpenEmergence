@@ -682,6 +682,8 @@ type villagerJSON struct {
 	// school: a child at school — how far it is of the mornings to
 	// learn to write, and the job it learns once it can write.
 	School *schoolJSON `json:"school,omitempty"`
+	// school: the teacher's pupils by name, for today's teacher only.
+	Teaches []string `json:"teaches,omitempty"`
 	// years: the age in days, and whether it is too old for children
 	Age *int `json:"age,omitempty"`
 	Old bool `json:"old,omitempty"`
@@ -1098,6 +1100,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		} else if n, d, need, ok := w.HomeTeacher(i); ok {
 			homeTeacher, writeDays, writeNeed = n, d, need
 		}
+		teaches := w.SchoolPupils(i) // nil unless i is today's teacher
 		st.Villagers = append(st.Villagers, villagerJSON{
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			FamilyName: familyName, FamilyID: familyID,
@@ -1119,6 +1122,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			WriteDays:   writeDays,
 			WriteNeed:   writeNeed,
 			School:      school,
+			Teaches:     teaches,
 			Home:        homeOf(v.Home),
 			Family:      w.Family(i),
 			Age:         known(age),

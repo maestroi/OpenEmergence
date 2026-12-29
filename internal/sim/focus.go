@@ -89,6 +89,11 @@ func (w *World) Focus(i int) Focus {
 	// `farmer: harvesting the field, food for 3 days in store`. The GOAL
 	// rungs below are the ask-driven world's order and stay for it.
 	if w.shiftsOn() {
+		if v.shift.Do == "teacher" && w.tick%DayTicks >= schoolMorningEnd {
+			// After noon nobody teaches: the teacher helps with the
+			// harvest for the rest of the day.
+			return Focus{Full: "teacher: helping with the harvest, " + store, Short: "teacher"}
+		}
 		if reason, ok := jobReason(v.shift.Do); ok {
 			if w.saving() && bringsFood(v.shift.Do) {
 				reason = strings.NewReplacer(" the field", "", " for food", "").Replace(reason) + " for winter"

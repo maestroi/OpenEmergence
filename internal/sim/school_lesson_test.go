@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestSchoolLesson — SchoolLesson, the child's panel progress: the
 // larger of the mornings counted and the home days converted back
@@ -125,5 +128,107 @@ func TestSchoolLesson(t *testing.T) {
 	}
 	if days, need, learns, ok := loaded.SchoolLesson(1); days != wantDays || need != wantNeed || learns != wantLearns || ok != wantOK {
 		t.Fatalf("loaded SchoolLesson = %d of %d, learns %q, ok %v; want %d of %d, learns %q, ok %v", days, need, learns, ok, wantDays, wantNeed, wantLearns, wantOK)
+	}
+}
+
+// TestSchoolPupilsOfTeacher — SchoolPupils names, in villagers order,
+// the children who go to school, and only for today's teacher while a
+// school stands: not for anybody else, not after the teacher dies in
+// the morning, not after the school burns, not with the rule off, and
+// the old teacher loses the line when somebody else teaches the next
+// morning. It also pins the afternoon focus line and Gives.
+func TestSchoolPupilsOfTeacher(t *testing.T) {
+	equalNames := func(got, want []string) bool {
+		if len(got) != len(want) {
+			return false
+		}
+		for i := range got {
+			if got[i] != want[i] {
+				return false
+			}
+		}
+		return true
+	}
+	// The teacher's pupils, and only the teacher's.
+	w := schoolMorningWorld(t, 100)
+	w.villagers[0].wasTeacher = true
+	w.villagers[1].schoolMornings = 1
+	if got := w.SchoolPupils(0); !equalNames(got, []string{w.villagers[1].Name}) {
+		t.Fatalf("SchoolPupils(teacher) = %v, want [%s]", got, w.villagers[1].Name)
+	}
+	if got := w.SchoolPupils(1); got != nil {
+		t.Fatalf("SchoolPupils(pupil) = %v, want nil", got)
+	}
+	if got := w.SchoolPupils(2); got != nil {
+		t.Fatalf("SchoolPupils(other) = %v, want nil", got)
+	}
+	// The teacher dies in the morning: nobody teaches.
+	w.villagers[0].Dead = true
+	if got := w.SchoolPupils(0); got != nil {
+		t.Fatalf("SchoolPupils(dead teacher) = %v, want nil", got)
+	}
+	// The school burns down.
+	w = schoolMorningWorld(t, 100)
+	w.villagers[0].wasTeacher = true
+	w.villagers[1].schoolMornings = 1
+	w.buildings[len(w.buildings)-1].Task = "ruin"
+	w.buildings[len(w.buildings)-1].Burn = 1
+	if got := w.SchoolPupils(0); got != nil {
+		t.Fatalf("SchoolPupils after the school burned = %v, want nil", got)
+	}
+	// The next morning somebody else is the teacher: the old one
+	// loses the line, the new one gets it.
+	w = schoolMorningWorld(t, 100)
+	w.villagers[0].wasTeacher = true
+	w.villagers[1].schoolMornings = 1
+	w.villagers[0].wasTeacher = false
+	w.villagers[2].wasTeacher = true
+	if got := w.SchoolPupils(0); got != nil {
+		t.Fatalf("SchoolPupils(old teacher) = %v, want nil", got)
+	}
+	if got := w.SchoolPupils(2); !equalNames(got, []string{w.villagers[1].Name}) {
+		t.Fatalf("SchoolPupils(new teacher) = %v, want [%s]", got, w.villagers[1].Name)
+	}
+	// The rule off.
+	w = schoolMorningWorld(t, 100)
+	w.villagers[0].wasTeacher = true
+	w.villagers[1].schoolMornings = 1
+	if err := w.SetRule("school", 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.SchoolPupils(0); got != nil {
+		t.Fatalf("SchoolPupils with the school rule off = %v, want nil", got)
+	}
+	// After noon nobody teaches: the teacher helps with the harvest.
+	// Before noon the teaching line stays.
+	w = schoolMorningWorld(t, 100)
+	tv := &w.villagers[0]
+	tv.Hunger, tv.Energy = 0, 100
+	tv.wasTeacher = true
+	tv.shift.Do = "teacher"
+	w.tick = 60
+	if f := w.Focus(0); f.Short != "teacher" || !strings.HasPrefix(f.Full, "teacher: teaching at the school, food for ") {
+		t.Fatalf("teacher before noon: focus = %+v, want the teaching line", f)
+	}
+	w.tick = 80 // 13:20, past schoolMorningEnd
+	if f := w.Focus(0); f.Short != "teacher" || !strings.HasPrefix(f.Full, "teacher: helping with the harvest, food for ") {
+		t.Fatalf("teacher after noon: focus = %+v, want the helping-with-the-harvest line", f)
+	}
+	// Gives: one pupil, two pupils, none.
+	w = schoolMorningWorld(t, 100)
+	w.villagers[1].schoolMornings = 1
+	if got := w.Gives(len(w.buildings) - 1); got != "1 pupil learns here in the morning." {
+		t.Fatalf("Gives with one pupil = %q, want %q", got, "1 pupil learns here in the morning.")
+	}
+	w.villagers[2].IsChild = true
+	w.villagers[2].bornTick = -50 * DayTicks
+	w.villagers[2].schoolMornings = 1
+	if got := w.Gives(len(w.buildings) - 1); got != "2 pupils learn here in the morning." {
+		t.Fatalf("Gives with two pupils = %q, want %q", got, "2 pupils learn here in the morning.")
+	}
+	w.villagers[1].schoolMornings, w.villagers[1].atSchoolTicks = 0, 0
+	w.villagers[2].schoolMornings, w.villagers[2].atSchoolTicks = 0, 0
+	if got := w.Gives(len(w.buildings) - 1); got != "No pupils now." {
+		t.Fatalf("Gives with no pupils = %q, want %q", got, "No pupils now.")
 	}
 }

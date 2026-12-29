@@ -490,7 +490,7 @@ function renderSel(s) {
   // do happen.)
   const selKey = JSON.stringify([v.id, v.name, v.action, v.carry, v.job, v.home, v.age,
     !!v.is_child, !!v.old, !!v.thinking, v.focus, v.plan, v.last, v.memories, v.relations,
-    v.person, v.knows, v.can_write, !!v.tool, v.family, v.family_name, v.family_id, v.hunger, v.energy, v.health, v.home_teacher, v.write_days, v.school]);
+    v.person, v.knows, v.can_write, !!v.tool, v.family, v.family_name, v.family_id, v.hunger, v.energy, v.health, v.home_teacher, v.write_days, v.school, v.teaches]);
   if (selKey === lastSelKey) return;
   lastSelKey = selKey;
 
@@ -532,6 +532,7 @@ function renderSel(s) {
   // goal-4 M7 (PLAN contract): the selected panel shows the chosen job, the
   // home — `sleeps outside` while home is null — and the family names.
   identity.appendChild(element('span', 'Job · ' + (v.job || 'none'), 'action'));
+  if (v.teaches?.length) identity.appendChild(element('span', 'Teaches · ' + v.teaches.join(', '), 'action'));
   // goal-9 M13 (GOAL "Knowledge"): the selected panel says what the villager knows.
   if (v.knows?.length) identity.appendChild(element('span', 'Knows · how to build a well', 'action'));
   if (v.can_write) identity.appendChild(element('span', 'can write', 'action')); // writing
