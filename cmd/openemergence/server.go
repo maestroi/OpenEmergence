@@ -835,6 +835,8 @@ type villageJSON struct {
 	Decline  string   `json:"decline,omitempty"`
 	// people: what the people here are like, and what that means for the village
 	Character string `json:"character,omitempty"`
+	// sizes: who works in each job and how many places it has; "of" is left out for a job without a limit
+	Jobs []sim.JobPlace `json:"jobs,omitempty"`
 }
 
 // stageJSON is the village's stage under the rule evolve, the next one and
@@ -855,6 +857,8 @@ type siteJSON struct {
 	Need     string `json:"need"`
 	Name     string `json:"name"`
 	Task     string `json:"task,omitempty"` // evolve: upgrade, move or demolish
+	W        int    `json:"w,omitempty"`    // sizes: as in buildingJSON
+	H        int    `json:"h,omitempty"`
 }
 
 // bookJSON is one book of an archive (writing): what it is about, who
@@ -872,6 +876,8 @@ type buildingJSON struct {
 	X    int    `json:"x"`
 	Y    int    `json:"y"`
 	Done bool   `json:"done"`
+	W    int    `json:"w,omitempty"` // sizes: the squares it covers, left out for a building from before the rule
+	H    int    `json:"h,omitempty"`
 	// layout: the squares at the door, and in one line why it stands there
 	Doors []int  `json:"doors,omitempty"`
 	Why   string `json:"why"`
@@ -980,6 +986,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	}
 	st.Village.SleepingOutside = sleepingOutside
 	st.Village.Character = w.Character()
+	st.Village.Jobs = w.JobPlaces()
 	if name, next, missing := w.Stage(); name != "" {
 		st.Village.Stage = &stageJSON{Name: name, Next: next, Missing: missing}
 	}
@@ -991,6 +998,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	}
 	for i, b := range w.Buildings() {
 		bj := buildingJSON{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, Doors: w.Doors(i), Why: w.Reason(i), Name: w.Name(i), Gives: w.Gives(i), Task: b.Task, Hens: b.Hens, Eggs: b.Eggs}
+		bj.W, bj.H = w.SizeOf(i)
 		for _, bk := range b.Books {
 			bj.Books = append(bj.Books, bookJSON{Subject: bk.Subject, Author: bk.Author, Day: bk.Day, Known: w.SubjectKnown(bk.Subject)})
 		}
@@ -1008,7 +1016,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			if b.WoodNeed > 0 || b.StoneNeed > 0 {
 				need = fmt.Sprintf("wood %d, stone %d", b.WoodNeed, b.StoneNeed)
 			}
-			st.Village.Sites = append(st.Village.Sites, siteJSON{Kind: b.Kind, X: b.X, Y: b.Y, Progress: w.Progress(i), Need: need, Name: w.Name(i), Task: b.Task})
+			st.Village.Sites = append(st.Village.Sites, siteJSON{Kind: b.Kind, X: b.X, Y: b.Y, Progress: w.Progress(i), Need: need, Name: w.Name(i), Task: b.Task, W: bj.W, H: bj.H})
 		}
 	}
 	deaths := w.Deaths()

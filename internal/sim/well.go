@@ -128,7 +128,7 @@ func (w *World) wellNear(x, y, d int) bool {
 		if b.Kind != "well" || !b.Done {
 			continue
 		}
-		fw, fh, _ := BuildingSpan(b.Kind)
+		fw, fh := b.Span()
 		for oy := b.Y; oy < b.Y+fh; oy++ {
 			for ox := b.X; ox < b.X+fw; ox++ {
 				if abs(x-ox)+abs(y-oy) <= d {
@@ -157,7 +157,7 @@ func (w *World) nextToWell(i int) bool {
 			if b.Kind != "well" || !b.Done {
 				continue
 			}
-			fw, fh, _ := BuildingSpan(b.Kind)
+			fw, fh := b.Span()
 			if nx >= b.X && nx < b.X+fw && ny >= b.Y && ny < b.Y+fh {
 				return true
 			}
@@ -172,7 +172,7 @@ func (w *World) nextToWell(i int) bool {
 // distance to the spot.
 func (w *World) rateWell() func(x, y int) spot {
 	wd := w.waterDistMap()
-	fw, fh, _ := BuildingSpan("well")
+	fw, fh, _ := w.newSpan("well")
 	const unreachable = 1 << 20
 	return func(x, y int) spot {
 		total := 0
@@ -180,7 +180,7 @@ func (w *World) rateWell() func(x, y int) spot {
 			if !burns(b) {
 				continue // a quarry pit, a farm plot or a well asks nothing
 			}
-			bf, bh, _ := BuildingSpan(b.Kind)
+			bf, bh := b.Span()
 			best := unreachable
 			for by := b.Y; by < b.Y+bh; by++ {
 				for bx := b.X; bx < b.X+bf; bx++ {
@@ -192,7 +192,7 @@ func (w *World) rateWell() func(x, y int) spot {
 						if o.Kind != "well" || !o.Done {
 							continue
 						}
-						of, oh, _ := BuildingSpan(o.Kind)
+						of, oh := o.Span()
 						for oy := o.Y; oy < o.Y+oh; oy++ {
 							for ox := o.X; ox < o.X+of; ox++ {
 								if dd := abs(bx-ox) + abs(by-oy); dd < d {
@@ -237,7 +237,7 @@ func (w *World) wellBuildTick(i, si int) {
 		return
 	}
 	b := &w.buildings[si]
-	fw, fh, _ := BuildingSpan(b.Kind)
+	fw, fh := b.Span()
 	for j := range w.villagers {
 		o := &w.villagers[j]
 		if j == i || o.Dead || o.IsChild || !w.knowsWell(j) || o.WellBuilt <= 0 {

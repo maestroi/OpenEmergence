@@ -300,7 +300,7 @@ func (w *World) archiveBuildWork(i int) (act, note string) {
 
 // atArchiveDoor reports whether villager i stands at the archive's door.
 func (b *Building) atArchiveDoor(x, y int) bool {
-	_, fh, _ := BuildingSpan(b.Kind)
+	_, fh := b.Span()
 	return y == b.Y+fh && x >= b.X && x < b.X+2
 }
 
@@ -315,7 +315,7 @@ func (w *World) goArchiveDoor(i int, b Building) bool {
 	if b.atArchiveDoor(v.X, v.Y) {
 		return true
 	}
-	_, fh, _ := BuildingSpan(b.Kind)
+	_, fh := b.Span()
 	// Goal "archive": the hunger branch of shiftStep leaves this walk alone,
 	// the way a meal walk is left alone — the archive can stand far from the
 	// store, and a hungry walker would otherwise turn back every time.

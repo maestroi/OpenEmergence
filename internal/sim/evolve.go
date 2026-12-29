@@ -80,7 +80,7 @@ func (w *World) Gives(i int) string {
 	case "storehouse":
 		return fmt.Sprintf("Holds %d goods.", w.holds(b))
 	case "farm_plot":
-		return fmt.Sprintf("Has %d field squares.", PlotFieldTiles)
+		return fmt.Sprintf("Has %d field squares.", b.fields())
 	case "fishing_hut":
 		return "Faster fishing nearby."
 	case "quarry_pit":
@@ -103,6 +103,9 @@ func (w *World) Gives(i int) string {
 // cost is what building b takes to build from nothing at its level.
 func (b Building) cost() buildingSpec {
 	c := buildingSpecs[b.Kind]
+	if s, ok := sizedSpecs[b.Kind]; ok && b.Sized {
+		c = s
+	}
 	for _, s := range stages[1 : b.Level+1] {
 		u := s.upgrades[b.Kind]
 		c.wood, c.stone, c.work = c.wood+u.wood, c.stone+u.stone, c.work+u.work
@@ -157,6 +160,9 @@ func (w *World) unclaimed() (wood, stone int) {
 // wood and stone that the rule material_share gives them.
 func (w *World) foodRoom(free int) int {
 	if w.stage == 0 || !w.evolveOn() {
+		if w.sizesOn() { // a camp keeps a tenth: with the store full of food no stone came in, so no house and no child
+			return min(free, w.villageCapacity()*9/10-w.village.Food-w.village.Fish)
+		}
 		return free
 	}
 	return min(free, w.villageCapacity()*(100-w.Rule("material_share"))/100-w.village.Food-w.village.Fish)
@@ -515,8 +521,11 @@ func (w *World) rehome(old int, do bool) bool {
 
 // plotFields lists the places in w.field of the squares farm plot i brought.
 func (w *World) plotFields(i int) (out []int) {
+	if w.buildings[i].Sized {
+		return w.farmFields(i)
+	}
 	beside := func(b Building, f FieldTile) bool {
-		fw, fh, _ := BuildingSpan(b.Kind)
+		fw, fh := b.Span()
 		row, col := f.Y >= b.Y && f.Y < b.Y+fh, f.X >= b.X && f.X < b.X+fw
 		return row && (f.X == b.X-1 || f.X == b.X+fw) || col && (f.Y == b.Y-1 || f.Y == b.Y+fh)
 	}
@@ -725,9 +734,9 @@ func (w *World) makeRoom(kind string) {
 		return
 	}
 	// the new spot must leave the cleared one free, with a square around it
-	fw, fh, _ := BuildingSpan(kind)
+	fw, fh, _ := w.newSpan(kind)
 	b := all[best]
-	bw, bh, _ := BuildingSpan(b.Kind)
+	bw, bh := b.Span()
 	nx, ny, _ := w.bestOf(b.Kind, w.rate(b.Kind), func(x, y int) bool {
 		return x > bx+fw || x+bw < bx || y > by+fh || y+bh < by
 	})
@@ -744,7 +753,7 @@ func (w *World) beginMove(i, x, y int, why, room string) {
 	}
 	c := b.cost()
 	w.buildings = append(w.buildings, Building{
-		Kind: b.Kind, X: x, Y: y, Level: b.Level, Task: "move",
+		Kind: b.Kind, X: x, Y: y, Level: b.Level, Task: "move", Sized: w.sizesOn(),
 		WoodNeed: c.wood, StoneNeed: c.stone, Why: "Moving: " + why + ".",
 	})
 	w.move = &Move{Old: i, New: len(w.buildings) - 1, For: room}

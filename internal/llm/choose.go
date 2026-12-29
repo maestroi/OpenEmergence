@@ -104,7 +104,7 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 		if job == v.Failed {
 			continue
 		}
-		if job == "toolmaker" && !slices.Contains(v.Options, job) { // not on offer: never answer it
+		if (job == "toolmaker" || noPlace(v, job)) && !slices.Contains(v.Options, job) { // not on offer: never answer it
 			continue
 		}
 		score := -50
@@ -249,6 +249,12 @@ const (
 	taskHaulers  = 1
 )
 
+// noPlace reports whether a job has a limit (the rule sizes) and no place left.
+func noPlace(v sim.ChoiceView, job string) bool {
+	n, limited := v.Places[job]
+	return limited && v.Jobs[job] >= n
+}
+
 // handsFor is how many people each job can use now. The lake has room for all.
 func handsFor(v sim.ChoiceView) map[string]int {
 	hands := map[string]int{"farmer": (v.Ripe + v.Bare + 9) / 10, "forager": v.Berries / 10}
@@ -288,7 +294,7 @@ func NeededJob(v sim.ChoiceView) string {
 	hands, best, most := handsFor(v), "fisher", 0
 	for _, job := range sim.ShiftJobs {
 		building := job == "builder" || job == "woodcutter" || job == "quarrier" || job == "hauler"
-		if n := hands[job]; n > 0 && !(building && v.Reserve < reserveShort) {
+		if n := hands[job]; n > 0 && !noPlace(v, job) && !(building && v.Reserve < reserveShort) {
 			if gap := 100 * (n - v.Jobs[job]) / n; gap > most {
 				best, most = job, gap
 			}
@@ -320,6 +326,10 @@ func jobLines(b *strings.Builder, v sim.ChoiceView) {
 	var full, idle []string
 	for _, j := range jobs {
 		n, at := hands[j.job], v.Jobs[j.job]
+		if noPlace(v, j.job) { // not on offer
+			fmt.Fprintf(b, "- %s: all %d places taken\n", j.job, v.Places[j.job])
+			continue
+		}
 		food := j.job == "farmer" || j.job == "forager" || j.job == "fisher"
 		if len(v.Tastes) > 0 && at >= n && j.job != "fisher" && (food || !short) { // people: off the list, but still allowed
 			if n > 0 {

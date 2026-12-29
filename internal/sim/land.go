@@ -193,8 +193,9 @@ func (w *World) farmland() []bool {
 	}
 	for i := range w.buildings {
 		if b := &w.buildings[i]; b.Kind == "farm_plot" {
-			for t := range 8 {
-				out[(b.Y+t/4)*w.size+b.X+t%4] = true
+			fw, fh := b.Span()
+			for t := range fw * fh {
+				out[(b.Y+t/fw)*w.size+b.X+t%fw] = true
 			}
 		}
 	}
@@ -205,6 +206,13 @@ func (w *World) farmland() []bool {
 // farmland is worth 12 steps, and eight squares of good soil are too.
 func (w *World) rateFarm(x, y, near int, farmland []bool) spot {
 	_, good, touch, ok := w.farm(x, y, farmland)
+	if w.sizesOn() {
+		squares, _, g, n := w.farmhouse(x, y, farmland)
+		if len(squares) < farmSquares {
+			return spot{score: -1}
+		}
+		good, touch, ok = g*PlotFieldTiles/farmSquares, n, true
+	}
 	if !ok {
 		return spot{score: 1000 + near, near: near, why: fmt.Sprintf("Near a store (%d steps).", near)}
 	}

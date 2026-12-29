@@ -183,6 +183,7 @@ func TestTidyNoRoomKeepsTheOldGrave(t *testing.T) {
 
 func TestTidyNeatPlot(t *testing.T) {
 	w := tidyMeadow(t)
+	w.SetRule("land", 0)
 	x, y := w.firstBuildTile("farm_plot")
 	if x < 0 {
 		t.Fatal("no spot for a farm plot")

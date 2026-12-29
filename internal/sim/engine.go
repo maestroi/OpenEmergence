@@ -1446,7 +1446,7 @@ func (w *World) execute(i int, d Decision) bool {
 			return false
 		}
 		spec := w.specFor(kind)
-		b := Building{Kind: kind, X: px, Y: py, WoodNeed: spec.wood, StoneNeed: spec.stone}
+		b := Building{Kind: kind, X: px, Y: py, WoodNeed: spec.wood, StoneNeed: spec.stone, Sized: w.sizesOn()}
 		if w.layoutOn() {
 			b.Why = w.rate(kind)(px, py).why
 		}
@@ -1831,7 +1831,7 @@ func (w *World) view(i int) VillagerView {
 		best, bestSite := 1<<30, -1
 		for _, si := range sites {
 			b := w.buildings[si]
-			fw, fh, _ := BuildingSpan(b.Kind)
+			fw, fh := b.Span()
 			// the walkable tile beside the footprint nearest the villager
 			for dy := -1; dy <= fh; dy++ {
 				for dx := -1; dx <= fw; dx++ {

@@ -6,6 +6,19 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Building sizes** (new rule `sizes`, on in a new world): a well is one
+  square, new storehouses are 3×3, workshops and archives 3×2, and a farm
+  is a red farmhouse with twelve field squares around it, instead of a
+  building as big as its field. Buildings that stand keep their size.
+- **Places per job** (same rule): two farmers for every farm and two for
+  the first field, one quarrier for every loose rock and four for a pit,
+  one toolmaker for a workshop. A job without a free place is no longer
+  on offer, the village's AI is told so, and the list of villagers begins
+  with who works where: "farmers 4 of 18". Fishing, berries, wood,
+  building and hauling are open to everybody.
+- **A full store no longer stops a camp** (same rule): with nothing but food
+  in it no stone fitted, so no house was built and no child was born. A
+  tenth of the store now stays free for wood and stone.
 - **The land** (new rule `land`, on in a new world): some ground is good
   soil, drawn dark, and crops grow half as fast again on it outside
   winter; the ground around the rocks is stony, drawn grey, and a quarry

@@ -474,5 +474,47 @@
     "y": 32,
     "w": 32,
     "h": 32
+  },
+  "farm": {
+    "sheet": "farm.png",
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 32
+  },
+  "winter_farm": {
+    "sheet": "farm.png",
+    "x": 32,
+    "y": 0,
+    "w": 32,
+    "h": 32
+  },
+  "farm_site": {
+    "sheet": "farm.png",
+    "x": 0,
+    "y": 32,
+    "w": 32,
+    "h": 32
+  },
+  "small_well": {
+    "sheet": "farm.png",
+    "x": 64,
+    "y": 0,
+    "w": 16,
+    "h": 16
+  },
+  "winter_small_well": {
+    "sheet": "farm.png",
+    "x": 80,
+    "y": 0,
+    "w": 16,
+    "h": 16
+  },
+  "small_well_site": {
+    "sheet": "farm.png",
+    "x": 64,
+    "y": 16,
+    "w": 16,
+    "h": 16
   }
 }

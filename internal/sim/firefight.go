@@ -20,7 +20,7 @@ func (w *World) fitHelper(i int) bool {
 // square of building j.
 func (w *World) fireDistance(i, j int) int {
 	v, b := &w.villagers[i], &w.buildings[j]
-	fw, fh, _ := BuildingSpan(b.Kind)
+	fw, fh := b.Span()
 	best := -1
 	for y := b.Y; y < b.Y+fh; y++ {
 		for x := b.X; x < b.X+fw; x++ {
@@ -89,7 +89,7 @@ func (w *World) callHelpers() {
 // inside its footprint, and not on the door row the fire has closed.
 func (w *World) besideBurning(x, y, j int) bool {
 	b := &w.buildings[j]
-	fw, fh, _ := BuildingSpan(b.Kind)
+	fw, fh := b.Span()
 	if x >= b.X && x < b.X+fw && y >= b.Y && y < b.Y+fh {
 		return false
 	}

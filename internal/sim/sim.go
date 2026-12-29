@@ -1174,6 +1174,7 @@ func (w *World) StateHash() uint64 {
 	if w.layoutOn() {
 		w.hashLayout(h)
 	}
+	w.hashSizes(h)
 	if w.Rule("evolve") > 0 {
 		w.hashEvolve(h)
 	}

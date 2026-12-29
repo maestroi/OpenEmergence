@@ -15,20 +15,20 @@ import (
 func (w *World) layoutOn() bool { return w.Rule("layout") > 0 }
 
 func (b *Building) covers(x, y int) bool {
-	fw, fh, _ := BuildingSpan(b.Kind)
+	fw, fh := b.Span()
 	return x >= b.X && x < b.X+fw && y >= b.Y && y < b.Y+fh
 }
 
 // atDoor reports whether (x,y) is in front of the building: its door is drawn in
 // the middle of the south side, over both squares.
 func (b *Building) atDoor(x, y int) bool {
-	_, fh, _ := BuildingSpan(b.Kind)
+	_, fh := b.Span()
 	return y == b.Y+fh && b.covers(x, b.Y)
 }
 
 // doorTile is the first of the squares at the door.
 func (w *World) doorTile(b Building) int {
-	_, fh, _ := BuildingSpan(b.Kind)
+	_, fh := b.Span()
 	return (b.Y+fh)*w.size + b.X
 }
 
@@ -44,7 +44,7 @@ func (w *World) blocked() []bool {
 		if b.Kind == "farm_plot" {
 			continue
 		}
-		fw, fh, _ := BuildingSpan(b.Kind)
+		fw, fh := b.Span()
 		for y := b.Y; y < b.Y+fh; y++ {
 			for x := b.X; x < b.X+fw; x++ {
 				out[y*w.size+x] = true
@@ -63,7 +63,7 @@ func (w *World) blocked() []bool {
 // without the rule.
 func (w *World) Doors(i int) (out []int) {
 	b := w.buildings[i]
-	fw, _, _ := BuildingSpan(b.Kind)
+	fw, _ := b.Span()
 	for x := 0; x < fw && b.Kind != "farm_plot" && w.layoutOn(); x++ {
 		out = append(out, w.doorTile(b)+x)
 	}
@@ -304,10 +304,13 @@ func (w *World) clearTheWay() {
 // anybody from a square they can walk to now (a person, a building, food or
 // material), or could not be reached itself.
 func (w *World) cutsOff(kind string, x, y int) bool {
-	b := Building{Kind: kind, X: x, Y: y}
+	b := Building{Kind: kind, X: x, Y: y, Sized: w.sizesOn()}
 	for _, o := range w.buildings {
-		if d := w.doorTile(o); o.Kind != "farm_plot" && (b.covers(d%w.size, d/w.size) || b.covers(d%w.size+1, d/w.size)) { // a farm has no door
-			return true
+		fw, _ := o.Span()
+		for d := w.doorTile(o); fw > 0 && o.Kind != "farm_plot"; d, fw = d+1, fw-1 { // a farm has no door
+			if b.covers(d%w.size, d/w.size) {
+				return true
+			}
 		}
 	}
 	_, before, _ := w.search([]int{w.doorTile(b)}, nil)
@@ -395,14 +398,14 @@ func (w *World) rate(kind string) func(x, y int) spot {
 		work, today = append(work, ways), append(today, now)
 	}
 	speed, worn := w.Rule("path_speed"), w.Rule("path_steps")
-	fw, fh, _ := BuildingSpan(kind)
+	fw, fh, _ := w.newSpan(kind)
 	steps := func(cost int) int { return (cost + speed/2) / speed }
 	var farmland []bool
 	if kind == "farm_plot" && w.landOn() {
 		farmland = w.farmland()
 	}
 	return func(x, y int) spot {
-		b := Building{Kind: kind, X: x, Y: y}
+		b := Building{Kind: kind, X: x, Y: y, Sized: w.sizesOn()}
 		d := w.doorTile(b)
 		if store[d] < 0 || w.landOn() && int(store[d]) > footRange*speed {
 			return spot{score: -1}
@@ -477,12 +480,12 @@ func (w *World) bestSpot(kind string) (int, int) {
 // w.rate, which searches the map some 100 times for a store: only when there is
 // a spot to judge, because without one every builder asks again on every tick).
 func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int) bool) (int, int, spot) {
-	fw, fh, _ := BuildingSpan(kind)
+	fw, fh, _ := w.newSpan(kind)
 	var spots [][2]int
 	for y := 0; y <= len(w.tiles)/w.size-fh; y++ {
 		for x := 0; x <= w.size-fw; x++ {
 			if (fits == nil || fits(x, y)) && w.buildDist(kind, x, y) <= BuildStorehouseRange && w.clearFootprint(kind, x, y) {
-				if w.tidyOn() && kind == "farm_plot" {
+				if w.tidyOn() && kind == "farm_plot" && !w.sizesOn() { // sizes.go: rateFarm asks for the whole field
 					if !w.hasPlotBlock(x, y) {
 						continue
 					}
@@ -547,7 +550,7 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes"}
 
 // isOff reports the entry in the god log of a world that began without a rule.
 func isOff(g SaveGod) bool {

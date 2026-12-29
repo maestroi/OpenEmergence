@@ -45,6 +45,7 @@ type ChoiceView struct {
 	Task                   string         // evolve: the site is a building that stands, and this is done to it: there is no hurry
 	Lacks                  string         // the building the village lacks most, "" when none or a site is open
 	Jobs                   map[string]int // what the other adults do now
+	Places                 map[string]int // sizes.go: how many places a job has; only the jobs with a limit
 	Friends                []string       // warmest first
 	Partner                string
 	Children               int    // living and not grown up
@@ -236,7 +237,7 @@ func (w *World) slotOptions(slot string) []string {
 // stays due and is asked again.
 func (w *World) applyChoice(i int, c Choice) []Event {
 	v, s := &w.villagers[i], &w.villagers[i].shift
-	if v.Dead || !s.Need || !slices.Contains(w.slotOptions(s.Slot), c.Do) {
+	if v.Dead || !s.Need || !slices.Contains(w.openJobs(i, w.slotOptions(s.Slot)), c.Do) {
 		return nil
 	}
 	s.Need, s.Failed = false, ""
@@ -897,7 +898,7 @@ func (w *World) foodReserve(n int) int {
 func (w *World) choiceView(i int) ChoiceView {
 	v, s := &w.villagers[i], &w.villagers[i].shift
 	c := ChoiceView{
-		Name: v.Name, Personality: v.Personality, Slot: s.Slot, Options: w.slotOptions(s.Slot), Tick: w.tick,
+		Name: v.Name, Personality: v.Personality, Slot: s.Slot, Options: w.openJobs(i, w.slotOptions(s.Slot)), Places: w.placesOf(), Tick: w.tick,
 		Hunger: v.Hunger, Energy: v.Energy, Health: v.Health, Home: v.Home >= 0, Last: s.Last, Failed: s.Failed,
 		Food: w.village.Food + w.village.Fish, Wood: w.village.Wood, Stone: w.village.Stone,
 		Free: w.villageFree(), Cap: w.villageCapacity(), Tiles: len(w.field), Lacks: w.lacks(), Jobs: map[string]int{},
