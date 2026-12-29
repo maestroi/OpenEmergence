@@ -253,6 +253,20 @@ func (w *World) goSchoolDoor(i int) bool {
 	return false
 }
 
+// schoolBreakfast reports whether participant i would pass the health
+// hunger line before noon and so eats first: with hunger climbing
+// `hunger_per_tick` a tick, it loses health before noon exactly when
+// Hunger + hunger_per_tick*(schoolMorningEnd - tick of the day) >
+// HealthHungerAt. Hunger and the ticks left rise and fall together, so
+// the sum does not change while time passes — nobody turns round
+// halfway — and a meal drops hunger, so it is false afterwards.
+func (w *World) schoolBreakfast(i int) bool {
+	if !w.schoolOpen() || !w.schoolMorningParticipant(i) {
+		return false
+	}
+	return w.villagers[i].Hunger+w.Rule("hunger_per_tick")*(schoolMorningEnd-w.tick%DayTicks) > HealthHungerAt
+}
+
 // schoolMorningParticipant reports whether i is teaching or attending
 // school this morning: the teacher, or an older child, while the morning
 // walk is under way. It does not look at whether school is open (a short
@@ -293,8 +307,8 @@ func (w *World) schoolAtOrWalking(i int) bool {
 		return false
 	}
 	v := &w.villagers[i]
-	if v.Action == "eat" {
-		return false
+	if v.Action == "eat" || v.shift.Goal == "meal" {
+		return false // a meal is a meal, not a walk to school
 	}
 	if v.IsChild {
 		if !w.olderChild(i) {

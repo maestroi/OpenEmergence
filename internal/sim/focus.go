@@ -72,7 +72,7 @@ func (w *World) Focus(i int) Focus {
 	//    reach soonest (carry, storehouse, bush, ripe field, fish).
 	//    Above the night rung: a starving villager wakes at night too,
 	//    and its line is the food errand, not sleep.
-	if v.Hunger >= HungerRoutineAt {
+	if v.Hunger >= HungerRoutineAt || w.schoolBreakfast(i) && v.Hunger >= w.Rule("eat_relief") {
 		priority := fmt.Sprintf("hungry (%d)", v.Hunger)
 		return Focus{Full: priority + ": " + w.hungryErrand(v), Short: priority}
 	}
@@ -223,7 +223,7 @@ func (w *World) walkErrand(x, y int) string {
 			continue
 		}
 		fw, fh := b.Span()
-		if dx >= b.X && dx < b.X+fw && dy >= b.Y && dy < b.Y+fh {
+		if dx >= b.X && dx < b.X+fw && dy >= b.Y && dy <= b.Y+fh { // footprint or door row: the meal walk ends at the door
 			return fmt.Sprintf("walking to the storehouse, %d food there", w.edibleStock())
 		}
 	}

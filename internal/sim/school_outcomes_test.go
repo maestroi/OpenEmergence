@@ -19,13 +19,14 @@ import (
 // starved deaths.
 func TestSchoolOutcomes12(t *testing.T) {
 	type outcome struct {
-		firstWriter, firstSchool int
-		qualifying, taught       int
-		badTeachers              int
-		grown, grownWrite        int
-		freeWriting              int
-		pop                      [3]int // survivors at days 200, 300, 400
-		starved                  int
+		firstWriter, firstSchool       int
+		qualifying, taught             int
+		badTeachers                    int
+		grown, grownWrite              int
+		freeWriting                    int
+		breakfastSeen, breakfastHungry int    // at 10:00 with school open: Action "school", and of those hunger > 90
+		pop                            [3]int // survivors at days 200, 300, 400
+		starved                        int
 	}
 	results := make([]outcome, 12)
 	offResults := make([]outcome, 12)
@@ -63,6 +64,16 @@ func TestSchoolOutcomes12(t *testing.T) {
 							}
 							if taught {
 								o.taught++
+							}
+						}
+						if school && tod == 60 && w.SchoolOpen() {
+							for _, v := range w.Villagers() {
+								if v.Action == "school" {
+									o.breakfastSeen++
+									if v.Hunger > 90 {
+										o.breakfastHungry++
+									}
+								}
 							}
 						}
 						if tod == sim.DayTicks-1 {
@@ -135,10 +146,12 @@ func TestSchoolOutcomes12(t *testing.T) {
 		t.Logf("seed %d: writer day %d, school day %d, taught %d of %d, grown %d/%d, pop %v", s+1, o.firstWriter, o.firstSchool, o.taught, o.qualifying, o.grownWrite, o.grown, o.pop)
 	}
 	schools, qualifying, taught, grown, grownWrite, onPop, offPop, onStarved, offStarved := 0, 0, 0, 0, 0, 0, 0, 0, 0
+	breakfastSeen, breakfastHungry := 0, 0
 	for s, o := range results {
 		if o.firstSchool >= 0 && o.firstSchool <= 250 {
 			schools++
 		}
+		breakfastSeen, breakfastHungry = breakfastSeen+o.breakfastSeen, breakfastHungry+o.breakfastHungry
 		qualifying, taught, grown, grownWrite = qualifying+o.qualifying, taught+o.taught, grown+o.grown, grownWrite+o.grownWrite
 		for _, p := range o.pop {
 			onPop += p
@@ -186,6 +199,14 @@ func TestSchoolOutcomes12(t *testing.T) {
 		}
 		if qualifying == 0 || float64(taught) < 0.8*float64(qualifying) {
 			t.Errorf("a teacher teaches on %d of %d qualifying mornings, want at least 80%%", taught, qualifying)
+		}
+	})
+	t.Run("breakfast", func(t *testing.T) {
+		if breakfastSeen == 0 {
+			t.Error("no pupil was seen at school at 10:00 with the school open")
+		}
+		if float64(breakfastHungry) > 0.02*float64(breakfastSeen) {
+			t.Errorf("%d of %d pupils at school at 10:00 have hunger above 90, want at most 2%%", breakfastHungry, breakfastSeen)
 		}
 	})
 	t.Run("outcome5", func(t *testing.T) {

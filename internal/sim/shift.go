@@ -339,7 +339,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 	} else if tod >= 120 {
 		eatAt = eatAtSupper
 	}
-	hungry := v.Hunger >= max(eatAt, relief) // below relief a bite is partly wasted
+	hungry := v.Hunger >= max(eatAt, relief) || w.schoolBreakfast(i) && v.Hunger >= relief // below relief a bite is partly wasted; a breakfast eats at relief, not at the day line
 	if hungry && (carried > 0 || atStore && stock > 0) {
 		for v.Hunger >= relief && w.bite(v, atStore) {
 			v.Hunger -= relief
@@ -350,7 +350,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 		return "eat", ""
 	}
-	if hungry && s.Goal != "meal" && s.Goal != "archive" && s.Goal != "school" && !w.atArchiveNow(i) && !w.schoolMorningParticipant(i) {
+	if hungry && s.Goal != "meal" && s.Goal != "archive" && (!w.schoolBreakfast(i) || s.Goal != "school") && !w.atArchiveNow(i) && (!w.schoolMorningParticipant(i) || !w.schoolOpen() || w.schoolBreakfast(i)) {
 		if act, found := w.seekMeal(i, stock > 0); found {
 			return act, ""
 		}
@@ -363,10 +363,11 @@ func (w *World) shiftStep(i int) (act, note string) {
 			// that walks all night dies of hunger and tiredness.
 			v.Sleeping, v.Action = true, "sleep"
 			return "sleep", ""
-		} else if w.schoolMorningParticipant(i) && s.Goal != "school" {
+		} else if w.schoolOpen() && w.schoolMorningParticipant(i) && s.Goal != "school" && s.Goal != "meal" {
 			// school.go: the morning belongs to the school; a walk
 			// started before the walk began does not keep the teacher
-			// or a pupil away from the door.
+			// or a pupil away from the door. A walk to a meal goes on
+			// (a breakfast), and with the school closed a walk is a walk.
 			v.path, s.Goal = nil, ""
 		} else {
 			w.walk(i)
