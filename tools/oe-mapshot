@@ -192,7 +192,10 @@ const PIXI = {
       return { source: { url, width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) } };
     },
   },
-  Sprite: class extends PixiObj { constructor(texture) { super(); this.texture=texture; } },
+  Sprite: class extends PixiObj {
+    constructor(texture) { super(); this.texture = texture; }
+    setSize(w, h) { this._w = w; this._h = h; return this; } // sized buildings (school, storehouse, …)
+  },
   Texture: class { constructor(opts) { Object.assign(this,opts); } },
   Application: PixiApplication, Graphics: PixiGraphics,
   Text: PixiText, Container: PixiContainer,

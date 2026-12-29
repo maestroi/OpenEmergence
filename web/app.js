@@ -1145,6 +1145,7 @@ const BUILDING_NAMES = {
   henhouse: 'henhouse', // goal-8 M7
   well: 'well', // goal-9 M11
   archive: 'archive', // writing
+  school: 'school', // school
 };
 // The rule `sizes`: a building it made has its size in squares (w, h).
 const nameOf = b => b.w && b.kind==='farm_plot' ? 'farm' : b.name || BUILDING_NAMES[b.kind] || b.kind;

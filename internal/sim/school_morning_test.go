@@ -113,6 +113,32 @@ func TestSchoolTenMorningsTeachWriting(t *testing.T) {
 	}
 }
 
+func TestSchoolMorningsRuleTeachesWriting(t *testing.T) {
+	// A morning counts one home day here, so ten mornings are ten home
+	// days — well under `school_home_days` (30). The `school_mornings`
+	// rule alone must still make the pupil able to write at ten.
+	w := schoolMorningWorld(t, 100)
+	if err := w.SetRule("school_morning_days", 1); err != nil {
+		t.Fatal(err)
+	}
+	for morning := 1; morning <= 10; morning++ {
+		w.villagers[0].wasTeacher = true
+		standCounts(w, 0, 12)
+		standCounts(w, 1, 12)
+		w.schoolMorningTurn()
+		w.villagers[0].atSchoolTicks, w.villagers[1].atSchoolTicks = 0, 0
+		if morning < 10 && w.villagers[1].CanWrite {
+			t.Fatalf("the pupil can write after %d mornings, want %d", morning, w.Rule("school_mornings"))
+		}
+	}
+	if !w.villagers[1].CanWrite {
+		t.Fatal("the pupil cannot write after school_mornings mornings")
+	}
+	if got := w.villagers[1].writeDays; got != 10 {
+		t.Fatalf("writeDays %d, want 10 (one home day a morning)", got)
+	}
+}
+
 func TestSchoolMorningAndHomeAddUp(t *testing.T) {
 	w := schoolMorningWorld(t, 100)
 	// Two mornings (6 home days) and twenty-four days at home: writing.
@@ -142,7 +168,7 @@ func TestSchoolTeachesJobAfterWriting(t *testing.T) {
 	w := schoolMorningWorld(t, 250) // an old teacher: no care penalty
 	w.villagers[1].CanWrite = true
 	w.villagers[1].person.Likes = "farmer" // the job the child likes best
-	w.villagers[0].person.Work[0] = 600   // the teacher knows farming well (level 2)
+	w.villagers[0].person.Work[0] = 600    // the teacher knows farming well (level 2)
 	if got := w.level(w.villagers[0].person.Work[0]); got != skilled {
 		t.Fatalf("teacher farming level %d, want skilled (%d)", got, skilled)
 	}
@@ -189,7 +215,10 @@ func TestNoSchoolWhenShortOrBurning(t *testing.T) {
 		t.Fatal("a morning counted while a building burns")
 	}
 	// What was learned stays: a morning counted before the fire stands.
+	// The fire goes out on the next tick: schoolOpen is settled once a
+	// tick, so the next tick sees the school open again.
 	w.fire = nil
+	w.tick++
 	w.villagers[0].wasTeacher = true
 	standCounts(w, 0, 12)
 	standCounts(w, 1, 12)

@@ -315,7 +315,11 @@ func (w *World) schoolMorningTurn() map[int]bool {
 			continue
 		}
 		c.writeDays += w.Rule("school_morning_days")
-		if c.writeDays >= w.Rule("school_home_days") {
+		// Writing at school takes `school_mornings` mornings; the same
+		// mornings also count as home days, so a child partly taught at
+		// home and partly at school reaches `school_home_days` first
+		// when the two rules do not line up.
+		if c.writeDays >= w.Rule("school_home_days") || c.schoolMornings >= w.Rule("school_mornings") {
 			c.CanWrite = true
 			w.say("%s learned to write at school.", c.Name)
 		}

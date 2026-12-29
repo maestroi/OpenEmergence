@@ -132,18 +132,6 @@ func TestSchoolOutcomes12(t *testing.T) {
 	}
 	wg.Wait()
 	for s, o := range results {
-		if o.firstWriter < 0 || o.firstWriter > 200 {
-			t.Errorf("seed %d: first writer on day %d, want by day 200", s+1, o.firstWriter)
-		}
-		if o.freeWriting > 0 {
-			t.Errorf("seed %d: %d people can write without 30 days of learning", s+1, o.freeWriting)
-		}
-		if o.badTeachers > 0 {
-			t.Errorf("seed %d: %d mornings taught by somebody who cannot write", s+1, o.badTeachers)
-		}
-		if o.grown > 0 && float64(o.grownWrite) < 0.5*float64(o.grown) {
-			t.Errorf("seed %d: %d of %d children with a school all their second half can write, want at least half", s+1, o.grownWrite, o.grown)
-		}
 		t.Logf("seed %d: writer day %d, school day %d, taught %d of %d, grown %d/%d, pop %v", s+1, o.firstWriter, o.firstSchool, o.taught, o.qualifying, o.grownWrite, o.grown, o.pop)
 	}
 	schools, qualifying, taught, grown, grownWrite, onPop, offPop, onStarved, offStarved := 0, 0, 0, 0, 0, 0, 0, 0, 0
@@ -161,19 +149,51 @@ func TestSchoolOutcomes12(t *testing.T) {
 		}
 		offStarved += offResults[s].starved
 	}
-	if schools < 11 {
-		t.Errorf("%d villages have a school by day 250, want at least 11", schools)
-	}
-	if qualifying == 0 || float64(taught) < 0.8*float64(qualifying) {
-		t.Errorf("a teacher teaches on %d of %d qualifying mornings, want at least 80%%", taught, qualifying)
-	}
-	if grown == 0 || float64(grownWrite) < 0.8*float64(grown) {
-		t.Errorf("%d of %d children with a school all their second half can write, want at least 80%%", grownWrite, grown)
-	}
-	if float64(onPop) < 0.95*float64(offPop) {
-		t.Errorf("with the school the villages have %d people at days 200/300/400, want at least 95%% of the %d without", onPop, offPop)
-	}
-	if extra := onStarved - offStarved; extra > 5 {
-		t.Errorf("with the school %d starved deaths, %d more than the %d without", onStarved, extra, offStarved)
-	}
+	// One subtest per GOAL outcome, so each has its own check; the
+	// twelve villages above run once for all of them.
+	t.Run("outcome1", func(t *testing.T) {
+		for s, o := range results {
+			if o.firstWriter < 0 || o.firstWriter > 200 {
+				t.Errorf("seed %d: first writer on day %d, want by day 200", s+1, o.firstWriter)
+			}
+		}
+		if schools < 11 {
+			t.Errorf("%d villages have a school by day 250, want at least 11", schools)
+		}
+	})
+	t.Run("outcome2", func(t *testing.T) {
+		for s, o := range results {
+			if o.freeWriting > 0 {
+				t.Errorf("seed %d: %d people can write without 30 days of learning", s+1, o.freeWriting)
+			}
+		}
+	})
+	t.Run("outcome3", func(t *testing.T) {
+		for s, o := range results {
+			if o.grown > 0 && float64(o.grownWrite) < 0.5*float64(o.grown) {
+				t.Errorf("seed %d: %d of %d children with a school all their second half can write, want at least half", s+1, o.grownWrite, o.grown)
+			}
+		}
+		if grown == 0 || float64(grownWrite) < 0.8*float64(grown) {
+			t.Errorf("%d of %d children with a school all their second half can write, want at least 80%%", grownWrite, grown)
+		}
+	})
+	t.Run("outcome4", func(t *testing.T) {
+		for s, o := range results {
+			if o.badTeachers > 0 {
+				t.Errorf("seed %d: %d mornings taught by somebody who cannot write", s+1, o.badTeachers)
+			}
+		}
+		if qualifying == 0 || float64(taught) < 0.8*float64(qualifying) {
+			t.Errorf("a teacher teaches on %d of %d qualifying mornings, want at least 80%%", taught, qualifying)
+		}
+	})
+	t.Run("outcome5", func(t *testing.T) {
+		if float64(onPop) < 0.95*float64(offPop) {
+			t.Errorf("with the school the villages have %d people at days 200/300/400, want at least 95%% of the %d without", onPop, offPop)
+		}
+		if extra := onStarved - offStarved; extra > 5 {
+			t.Errorf("with the school %d starved deaths, %d more than the %d without", onStarved, extra, offStarved)
+		}
+	})
 }

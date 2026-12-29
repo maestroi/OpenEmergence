@@ -382,15 +382,17 @@ func (w *World) shiftStep(i int) (act, note string) {
 		v.Sleeping, v.Action = true, "sleep"
 		return "sleep", ""
 	}
-	if !v.IsChild && s.Do == "teacher" && w.teacherOn() && tod < schoolMorningEnd {
+	if !v.IsChild && s.Do == "teacher" && w.teacherOn() && w.schoolOpen() && tod < schoolMorningEnd {
 		// school.go: the teacher goes to the school when chosen, so the
 		// morning finds it there and no empty work asks for another job.
+		// When the school is not open (short food, a building burning)
+		// the teacher helps like everybody else instead.
 		if w.goSchoolDoor(i) {
 			v.Action = "teach"
 		}
 		return "", ""
 	}
-	if w.teacherOn() && tod >= schoolWalkStart && tod < schoolMorningEnd {
+	if w.teacherOn() && w.schoolOpen() && tod >= schoolWalkStart && tod < schoolMorningEnd {
 		if v.IsChild && w.olderChild(i) { // school.go: pupils go to school
 			if w.goSchoolDoor(i) {
 				v.Action = "school"
