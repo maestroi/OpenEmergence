@@ -319,15 +319,16 @@ func (w *World) shiftStep(i int) (act, note string) {
 	if v.Sleeping {
 		starving := v.Hunger >= wakeToEatAt && carried+stock > 0 && v.Energy > 15
 		if !starving && (night || v.Energy < napUntil) {
-			// school.go: the teacher rises overnight once rested and
-			// walks to the school, so the morning finds it there. A
-			// pupil sleeps at home: one who fell asleep away from
-			// home rises overnight once rested and walks home, so
-			// the 06:00 walk to the school starts from home (a
-			// school is placed near homes) instead of from the
-			// store, where a tired child may have fallen asleep.
-			pupilRise := night && w.olderChild(i) && w.farFromHome(i)
-			if !(night && w.teacherOn() && v.Energy >= napUntil && (v.wasTeacher || pupilRise)) {
+			// school.go: a school-goer (a pupil or the teacher)
+			// sleeps at home like everybody else. One who fell
+			// asleep away from home rises overnight once rested
+			// and walks home, so the 06:00 walk to the school
+			// starts from home (a school is placed near homes)
+			// instead of from the store, where a tired child may
+			// have fallen asleep. A school-goer asleep at home
+			// stays asleep until 06:00.
+			homeRise := night && w.schoolGoer(i) && w.farFromHome(i)
+			if !(w.teacherOn() && v.Energy >= napUntil && homeRise) {
 				return "", ""
 			}
 		}
@@ -356,11 +357,12 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 	}
 	if len(v.path) > 0 {
-		if night && w.teacherOn() && w.olderChild(i) && v.Energy < w.Rule("energy_routine_at") {
-			// school.go: a pupil never walks itself to energy 0 at
-			// night on a daytime errand. It sleeps where it stands
-			// and keeps its path, resuming it rested — a pupil
-			// that walks all night dies of hunger and tiredness.
+		if night && w.teacherOn() && w.schoolGoer(i) && v.Energy < w.Rule("energy_routine_at") {
+			// school.go: a school-goer never walks itself to
+			// energy 0 at night on a daytime errand. It sleeps
+			// where it stands and keeps its path, resuming it
+			// rested — a school-goer that walks all night dies
+			// of hunger and tiredness.
 			v.Sleeping, v.Action = true, "sleep"
 			return "sleep", ""
 		} else if w.schoolOpen() && w.schoolMorningParticipant(i) && s.Goal != "school" && s.Goal != "meal" {
@@ -379,23 +381,13 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 	}
 	if night || v.Energy < w.Rule("energy_routine_at") {
-		if night && v.wasTeacher && w.teacherOn() {
-			// school.go: the teacher stays at the school overnight, so
-			// the morning finds it there however far home is. A short
-			// reserve at nightfall does not send it home; the morning
-			// still closes when the reserve is short.
-			if !w.goSchoolDoor(i) {
-				return "", ""
-			}
-			v.Sleeping, v.Action = true, "sleep"
-			return "sleep", ""
-		}
-		if night && w.teacherOn() && w.olderChild(i) {
-			// school.go: a pupil sleeps at home and walks to the
-			// school at 06:00 (the branch below), never at the
-			// school's door overnight. At night it walks home,
-			// or sleeps where it stands when home is near or
-			// there is none.
+		if night && w.teacherOn() && w.schoolGoer(i) {
+			// school.go: a school-goer sleeps at home and walks
+			// to the school at 06:00 (the branch below), never
+			// at the school's door overnight. At night it walks
+			// home, or sleeps where it stands when home is near
+			// or there is none — a teacher without a home, or
+			// whose home burns, sleeps where it stands.
 			if w.goHome(i, 2) {
 				return "", ""
 			}
@@ -1052,7 +1044,7 @@ func (w *World) choiceView(i int) ChoiceView {
 		doorX, doorY := b.X, b.Y+fh
 		c.SchoolDist = abs(v.X-doorX) + abs(v.Y-doorY)
 		for j, o := range w.villagers {
-			if j != i && !o.Dead && !o.IsChild && o.CanWrite && w.Old(j) && abs(o.X-doorX)+abs(o.Y-doorY) <= 16 {
+			if j != i && !o.Dead && !o.IsChild && o.CanWrite && w.Old(j) && abs(o.X-doorX)+abs(o.Y-doorY) <= SchoolReach {
 				c.NearWriter = true
 			}
 		}

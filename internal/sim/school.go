@@ -35,6 +35,17 @@ func (w *World) olderChild(j int) bool {
 	return !v.Dead && v.IsChild && !w.Small(j)
 }
 
+// schoolGoer reports whether villager j goes to school in the morning:
+// an older child, or a living grown-up who chose to be the teacher.
+// It is who sleeps at home overnight like everybody else.
+func (w *World) schoolGoer(i int) bool {
+	if w.olderChild(i) {
+		return true
+	}
+	v := &w.villagers[i]
+	return !v.Dead && !v.IsChild && v.wasTeacher
+}
+
 // homeTeacher is who teaches older child c to write at home: an old
 // grandparent who can write, else a parent who can write. -1 when nobody
 // who can write is close enough.
@@ -102,6 +113,10 @@ const (
 	schoolMorningEnd   = 72
 	schoolMinTicks     = 12
 )
+
+// SchoolReach is how far, in squares, the built-in brain accepts a
+// writer from the school's door before it will take the teacher's job.
+const SchoolReach = 20
 
 // school is the index of the finished, usable school, ok false when none.
 func (w *World) school() (bi int, ok bool) {

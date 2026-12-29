@@ -25,6 +25,7 @@ func TestSchoolOutcomes12(t *testing.T) {
 		grown, grownWrite              int
 		freeWriting                    int
 		breakfastSeen, breakfastHungry int    // at 10:00 with school open: Action "school", and of those hunger > 90
+		nightsSeen, nightsAway         int    // at 02:40 with a school: yesterday's teacher asleep, with a done, unburning home, more than 6 squares from it
 		pop                            [3]int // survivors at days 200, 300, 400
 		starved                        int
 	}
@@ -72,6 +73,28 @@ func TestSchoolOutcomes12(t *testing.T) {
 									o.breakfastSeen++
 									if v.Hunger > 90 {
 										o.breakfastHungry++
+									}
+								}
+							}
+						}
+						if school && tod == 16 && w.School() {
+							if ti, ok := w.SchoolTeacher(); ok {
+								vs := w.Villagers()
+								if ti >= 0 && ti < len(vs) {
+									v := vs[ti]
+									bs := w.Buildings()
+									if v.Sleeping && v.Home >= 0 && v.Home < len(bs) && bs[v.Home].Done && bs[v.Home].Burn == 0 {
+										o.nightsSeen++
+										dx, dy := v.X-bs[v.Home].X, v.Y-bs[v.Home].Y
+										if dx < 0 {
+											dx = -dx
+										}
+										if dy < 0 {
+											dy = -dy
+										}
+										if dx+dy > 6 {
+											o.nightsAway++
+										}
 									}
 								}
 							}
@@ -146,12 +169,13 @@ func TestSchoolOutcomes12(t *testing.T) {
 		t.Logf("seed %d: writer day %d, school day %d, taught %d of %d, grown %d/%d, pop %v", s+1, o.firstWriter, o.firstSchool, o.taught, o.qualifying, o.grownWrite, o.grown, o.pop)
 	}
 	schools, qualifying, taught, grown, grownWrite, onPop, offPop, onStarved, offStarved := 0, 0, 0, 0, 0, 0, 0, 0, 0
-	breakfastSeen, breakfastHungry := 0, 0
+	breakfastSeen, breakfastHungry, nightsSeen, nightsAway := 0, 0, 0, 0
 	for s, o := range results {
 		if o.firstSchool >= 0 && o.firstSchool <= 250 {
 			schools++
 		}
 		breakfastSeen, breakfastHungry = breakfastSeen+o.breakfastSeen, breakfastHungry+o.breakfastHungry
+		nightsSeen, nightsAway = nightsSeen+o.nightsSeen, nightsAway+o.nightsAway
 		qualifying, taught, grown, grownWrite = qualifying+o.qualifying, taught+o.taught, grown+o.grown, grownWrite+o.grownWrite
 		for _, p := range o.pop {
 			onPop += p
@@ -207,6 +231,14 @@ func TestSchoolOutcomes12(t *testing.T) {
 		}
 		if float64(breakfastHungry) > 0.02*float64(breakfastSeen) {
 			t.Errorf("%d of %d pupils at school at 10:00 have hunger above 90, want at most 2%%", breakfastHungry, breakfastSeen)
+		}
+	})
+	t.Run("nights", func(t *testing.T) {
+		if nightsSeen == 0 {
+			t.Error("no night with a sleeping teacher and a done, unburning home was seen")
+		}
+		if float64(nightsAway) > 0.05*float64(nightsSeen) {
+			t.Errorf("the teacher is away from home on %d of %d nights, want at most 5%%", nightsAway, nightsSeen)
 		}
 	})
 	t.Run("outcome5", func(t *testing.T) {

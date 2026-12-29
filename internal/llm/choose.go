@@ -94,7 +94,7 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	if v.ToolsWanted { // goal-7 M3, GOAL "The new job": one toolmaker while tools are short
 		put("toolmaker", 1)
 	}
-	if v.TeacherWanted && v.CanWrite && v.Failed != "teacher" && slices.Contains(v.Options, "teacher") && v.Jobs["teacher"] == 0 && (v.SchoolDist < 0 || v.SchoolDist <= 16) && (v.Old || !v.NearWriter) {
+	if v.TeacherWanted && v.CanWrite && v.Failed != "teacher" && slices.Contains(v.Options, "teacher") && v.Jobs["teacher"] == 0 && (v.SchoolDist < 0 || v.SchoolDist <= sim.SchoolReach) && (v.Old || !v.NearWriter) {
 		// school: somebody teaches whenever there are pupils, an old
 		// person first — a writer too far from the school does not walk
 		// there and miss the morning, and a young writer waits while an
