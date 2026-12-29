@@ -574,7 +574,7 @@ func (w *World) Tick() []Event {
 				events = append(events, w.survivalErrand(i)...)
 			}
 		}
-		if w.Rule("go_home") == 1 && !v.Sleeping && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.Rule("energy_routine_at")) && w.goHomeToSleep(i) {
+		if w.goHomeOn() && !v.Sleeping && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.Rule("energy_routine_at")) && w.goHomeToSleep(i) {
 			// Rule go_home (shifts off): turn for home before the routine
 			// sleep drops the villager where it stands; the walk is taken
 			// by the walkers loop next tick.

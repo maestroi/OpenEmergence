@@ -144,6 +144,7 @@ func TestLifeForgottenTreePerson(t *testing.T) {
 	w := sim.NewWorld(1)
 	w.SetRule("care", 0)       // from before long lives
 	w.SetRule("real_names", 0) // and old seed names
+	w.SetRule("go_home", 0)    // and from before go_home
 	w.SetRule("life_days", 120)
 	w.SetRule("child_days", 12)
 	w.SetBrain(llm.NewStub(1))
@@ -213,6 +214,7 @@ func TestLifeForgottenTreePerson(t *testing.T) {
 func TestLifeFromBefore(t *testing.T) {
 	t.Parallel()
 	w := sim.NewWorld(5)
+	w.SetRule("go_home", 0) // person 1 has news in days 41 to 50 only without it
 	w.SetBrain(llm.NewStub(5))
 	for range 40 * sim.DayTicks {
 		w.Tick()

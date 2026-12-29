@@ -92,6 +92,7 @@ func TestTownPit(t *testing.T) {
 	w.Rules().Set("land", 0)       // a pit on plain ground
 	w.Rules().Set("care", 0)       // and long lives
 	w.Rules().Set("real_names", 0) // and old seed names
+	w.Rules().Set("go_home", 0)    // and from before go_home
 	w.Rules().Set("life_days", 120)
 	w.Rules().Set("child_days", 12)
 	w.rockAt = map[int]int{} // a map without any rock counts as 0 stone

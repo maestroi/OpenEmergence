@@ -285,7 +285,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 			// Rule go_home: a nap that runs into the night does not stay
 			// where it fell — wake and walk home instead. At home
 			// (at the door) goHomeToSleep says no and the sleep holds.
-			if w.Rule("go_home") == 1 && v.Energy >= 5 && (night || tod >= 120 && w.homeFar(i, 138-tod)) && w.goHomeToSleep(i) {
+			if w.goHomeOn() && v.Energy >= 5 && (night || tod >= 120 && w.homeFar(i, 138-tod)) && w.goHomeToSleep(i) {
 				return "", ""
 			}
 			return "", ""
@@ -319,7 +319,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 	// started in the day must not carry it past bedtime and drop it where
 	// it stands. Only at the very end of its strength (energy below 5)
 	// may it fall asleep where it is.
-	if w.Rule("go_home") == 1 && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.Rule("energy_routine_at") || tod >= 120 && w.homeFar(i, 138-tod)) && w.goHomeToSleep(i) {
+	if w.goHomeOn() && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.Rule("energy_routine_at") || tod >= 120 && w.homeFar(i, 138-tod)) && w.goHomeToSleep(i) {
 		return "", ""
 	}
 	if len(v.path) > 0 {
@@ -331,10 +331,10 @@ func (w *World) shiftStep(i int) (act, note string) {
 		return "", ""
 	}
 	if night || v.Energy < w.Rule("energy_routine_at") {
-		if w.Rule("go_home") == 1 && v.Energy >= 5 && w.goHomeToSleep(i) {
+		if w.goHomeOn() && v.Energy >= 5 && w.goHomeToSleep(i) {
 			return "", ""
 		}
-		if w.Rule("go_home") == 0 && night && v.Energy >= 5 && v.Energy < 95 && w.goHome(i, 2) {
+		if !w.goHomeOn() && night && v.Energy >= 5 && v.Energy < 95 && w.goHome(i, 2) {
 			return "", ""
 		}
 		v.Sleeping, v.Action = true, "sleep"
@@ -450,6 +450,9 @@ func (w *World) goHome(i, near int) bool {
 	}
 	return w.visit(i, w.buildings[v.Home], near)
 }
+
+// goHomeOn: the rule needs doors to go to, so it counts only with `layout`.
+func (w *World) goHomeOn() bool { return w.Rule("go_home") == 1 && w.layoutOn() }
 
 // doorDist is the straight-line steps from villager i to the nearest
 // square at its house's front door (the row just south of the footprint,
