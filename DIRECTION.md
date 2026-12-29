@@ -15,3 +15,5 @@
 - Examples in TRY-IT are read by their check from the guide itself; no check has a villager's name written into it.
 - An item's check tests what the item adds. `./verify.sh` and the older checks run at the end; `internal/sim` alone takes over 8 minutes, so no item's check runs that whole package.
 - GOAL.md asks for no release, so M9 is a docs item and there is no release prep. The branch ends ready for a pull request.
+
+- [architect] The lead's first change to the plan was put back: M5's new formula for `days` counts school mornings twice. `writeDays` already grows by `school_morning_days` (3) for each morning at school (`internal/sim/school.go:354`), so `schoolMornings + writeDays/3` shows 8 of 10 after 4 mornings, and 15 home days plus 2 mornings give 2 + 21/3 = 9, not the 
