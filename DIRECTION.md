@@ -1,8 +1,8 @@
 # Direction
 
-**Focus:** M4c first — correct the CHANGELOG “The school at work” names (Uana → the M4a teacher/pupil, Mmoro/Dkezi) and remove the overnight claim, and rewrite the `school-tryit-day180` CHECKS.md bullet to describe the check without naming villagers, proved by `sh checks/school-tryit-day180.sh && ! grep -q 'Uana' CHANGELOG.md && ! grep -qi 'stays at the school overnight' CHANGELOG.md && grep -q 'school-tryit-day180' CHECKS.md`; then M5, the child's panel progress.
+**Focus:** M6 first — the teacher's panel names its pupils (`Teaches · Ana, Lio`, `teachers 1 of 1`, afternoon helping line), proved by `sh checks/school-teacher-panel.sh`; then the first-real-play `[ux]` item, then M7, the school discovery.
 **Parked:** releases, tags and version bumps; more than one school or teacher; food carried to school; schools for old saves; any new balance of food or jobs.
-**Watch:** M2 and M3 change every name, day and hash of a world with `school` 1, so record examples only after them; never loosen a limit of `TestSchoolOutcomes12`; with `school` 0 the hashes must stay; `-run` with no matching test exits 0, so grep `--- PASS`; M3 landed at `SchoolReach` 20, not 16; the recorded `discoveries-page` red is handled by M7's discovery-count corrections, not a separate fix; M5 `days` is the larger of `schoolMornings` and `writeDays / school_morning_days`, not their sum, because `writeDays` already grows by 3 per morning.
+**Watch:** M2 and M3 change every name, day and hash of a world with `school` 1, so record examples only after them; never loosen a limit of `TestSchoolOutcomes12`; with `school` 0 the hashes must stay; `-run` with no matching test exits 0, so grep `--- PASS`; M3 landed at `SchoolReach` 20, not 16; M5 `days` is the larger of `schoolMornings` and `writeDays / school_morning_days`, not their sum, because `writeDays` already grows by 3 per morning; the recorded `discoveries-page` red is stale — re-run 2026-12-29 it passes (rc 0), and M7 alone corrects its counts when it adds the school discovery.
 
 **Rulings:**
 - The plan's items are to be built as they stand and not reopened, split or reordered without a failing check.
@@ -15,3 +15,4 @@
 - Examples in TRY-IT are read by their check from the guide itself; no check has a villager's name written into it.
 - An item's check tests what the item adds. `./verify.sh` and the older checks run at the end; `internal/sim` alone takes over 8 minutes, so no item's check runs that whole package.
 - GOAL.md asks for no release, so M9 is a docs item and there is no release prep. The branch ends ready for a pull request.
+- The recorded `discoveries-page` failure (day-100 leg, 14h47m old at the 2026-12-29 lead review) was stale: re-run once, `sh checks/discoveries-page.sh` passes rc 0 with the current tree. No separate fix; M7 still corrects its `of 10` counts when it adds the school discovery, and that change must be re-verified then.
