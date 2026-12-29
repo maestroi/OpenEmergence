@@ -7,20 +7,20 @@ The question behind it all: can an AI run a society when every villager has a mi
 
 ## Faults to fix first
 
-- **No addresses in error messages.** When the AI server doesn't answer, a villager's reason shows the whole technical error, address included, to everybody who opens the page, and it goes into the save. It should say something like "The AI didn't answer, so Mira went by habit", with the details only in the server's log. Saves from before must not show the address either.
-- **Everybody sleeps at home.** On 29 December 17 of 32 people slept in the street, up to 14 steps from home, though all had a bed.
+- **Nobody very hungry beside a full store.** In the released game (0.15.5, built-in brain, day 180) 8 to 19 villagers pass hunger 90 with food for 11 days in store. The school goal repairs part of it.
 
-## Small
+## First: the AI has room for more
 
-- **The version on the page**: which version of the game this village runs.
-- **AI statistics**: requests, failures and tokens, in total and per day.
-- **Real names**: common first names and surnames in one style. Children born in the village now get names like "Nriotuo".
-- **An easier villager panel**: what matters first, and better to read.
+The AI has nothing to do for most of a day: everybody asks at the same moment in the morning, once more in the evening, and routine does the rest.
+
+- **A day that is spread out**: people get up, eat and start work at different times, early birds and late risers, so the village looks alive and the questions don't all come at once. Do this before more people.
+- **More people**: the limit is 60 now. Let a village grow to 100 or more, as far as food, homes and the map allow. Needs balance runs, and the page has to stay fast.
+- **More conversations in the day**: people who work side by side or meet at the storehouse talk. It hardly touches food and work.
+- **People react to what happens**: a birth, a death, a fire, a nearly empty store.
+- **Plans of their own** that last for days: "I want to become a teacher", "I want to live near my sister".
 
 ## Next
 
-- **People who look different**: hair, clothes, age and job, so you know somebody without reading the name.
-- **You see the work**: people fish, farm, chop and build with their own animation.
 - **Stone paths**: a busy path becomes a stone one, for stone and work, and people walk faster on it. Worn paths, 20% faster, exist.
 - **Bridges**: the village builds one where the water makes ways long, and gets new land that way.
 - **Fish and food differ**: now both fill the same hunger. For example fish spoils sooner, or eating both keeps people healthier.
@@ -29,7 +29,6 @@ The question behind it all: can an AI run a society when every villager has a mi
 ## Big
 
 - **The mayor**: a smarter AI steers the village, with a suggestion box for whoever watches.
-- **Real conversations**: the AI writes what people say to each other while somebody watches.
 - **Family money and better jobs**: people earn something, so a choice matters more.
 - **Resources with an unknown use**: the village finds out what they are for.
 - **More discoveries**, each shown as `???` with a small hint.
