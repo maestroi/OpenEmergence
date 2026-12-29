@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Real names for children** (new rule `real_names`, on in a new world): children get common first names like the founders', unique among the living while names last, and the same seed gives the same names again. A world saved before the rule keeps its old seed names.
 - **The version on the page**: the header shows the running program's version (from the `VERSION` manifest), small and out of the way, on desktop and phone.
 - **No addresses in what people see**: when the AI server does not answer, a villager's reason now reads "The AI did not answer, so Mira went by habit." instead of the technical error with the server's address; the technical error goes to the server log only. Saves made before this change are cleaned up when loaded.
 

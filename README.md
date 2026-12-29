@@ -264,7 +264,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (76 rules ship):
+unit, default and allowed min/max (77 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -456,7 +456,9 @@ A new world starts with 20 villagers, one storehouse beside the field holding
   house with a free bed while the storehouse holds ≥2 food per villager,
   have a child (at most once every 3 game days per house). A child eats but
   never works and becomes an adult with a job after 4 game days; the
-  population cap is 60.
+  population cap is 60. With the rule `real_names` on (a new world), a child
+  gets a common first name like the founders', unique among the living while
+  names last; a world saved before the rule keeps its old seed names.
 - **The page**: the **village panel**, the thin bar at the top, shows the stock
   (`food 34 · wood 12 · stone 5 · fish 3`), the population with births and
   deaths so far, and the open sites with progress; the **villager list**
