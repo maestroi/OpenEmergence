@@ -1,8 +1,8 @@
 # Direction
 
-**Focus:** The hunger queue first, in PLAN order: rework the routine hunger-before-90 gate so `checks/school-hunger.sh` is live (`.village.food_days`, non-vacuous), then breakfast participants, then no-one-above-90 on seed 7 too, then a pupil asleep at school; proved by `go build -o /tmp/opencode/oe ./cmd/openemergence && BIN=/tmp/opencode/oe sh checks/school-hunger.sh`.
-**Parked:** M7 (school discovery) and everything after it until the four hunger fixes and the re-check close — the hunger faults were reproduced live and twice timed out when bundled, so they queue ahead of the discovery.
-**Watch:** Hunger work timed out twice when one item tried to fix gate, check and outcomes together — keep the split, one gate at a time, and never loosen a limit of `TestSchoolOutcomes12`; `checks/school-pupil-asleep.sh` does not exist yet, the pupil-asleep item must create it.
+**Focus:** One thing next: a pupil must not sleep through the morning. Create `checks/school-pupil-asleep.sh` and fix the cause, proved by `go build -o /tmp/opencode/oe ./cmd/openemergence && BIN=/tmp/opencode/oe sh checks/school-pupil-asleep.sh`, then the `[ux]` re-check; M7 waits.
+**Parked:** M7 and everything after it until the pupil-asleep fix and re-check close — the hunger queue is closed, but the pupil-asleep fault was seen live at day 180 10:00 and its check does not exist yet. The seed-7 hunger fault in LATER.md stays set aside.
+**Watch:** Hunger work timed out twice when bundled and a NOTES claim that `checks/school-pupil-asleep.sh` had been run is false — the file is absent from the tree, so create it fresh; `checks/discoveries-page.sh` re-verified green 2026-12-29 (rc 0), its recorded failure is stale.
 
 **Rulings:**
 - The part built by the quick sessions stays. Only what the items name is redone.
