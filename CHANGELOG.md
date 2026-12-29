@@ -4,6 +4,15 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.15.3
+
+- **People who look different**: everybody has an own mix of hair, hat, skin
+  and clothes, the same on the map, in the list and in the panel. Old people
+  are grey, some with a beard or a stick; children differ too, and walk.
+- **You see the work**: fishing, farming, chopping, quarrying, building and
+  carrying each have their own animation. With reduced motion on, people
+  hold a still pose.
+
 ## 0.15.2
 
 - **No addresses in what people see**: when the AI does not answer, a

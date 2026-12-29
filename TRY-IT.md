@@ -17,7 +17,7 @@ same order.
 
     You should see:
 
-       0.15.2
+       0.15.3
 
 2. Play seed 1 for 400 days with the stub brain, then serve it:
 

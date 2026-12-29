@@ -29,7 +29,7 @@ func TestM7VersionFlagPrintsCurrentManifest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("--version failed: %v (output %q)", err, got)
 	}
-	if string(got) != "0.15.2\n" {
-		t.Errorf("--version output %q, want %q (VERSION says 0.15.2)", got, "0.15.2\n")
+	if string(got) != "0.15.3\n" {
+		t.Errorf("--version output %q, want %q (VERSION says 0.15.3)", got, "0.15.3\n")
 	}
 }
