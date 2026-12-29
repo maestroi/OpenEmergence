@@ -23,12 +23,13 @@ button,select,summary { font:inherit; font-weight:600; color:inherit; cursor:poi
    cluster. The time column's content is far narrower than its track,
    so the nav takes the larger share; a column gap keeps a space
    between the zoom cluster and the nav. */
-header { background:var(--pine); box-shadow:0 2px #12282855; z-index:1; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1.75fr); column-gap:10px; align-items:center; flex:none; height:64px; padding:0 18px }
+header { position:relative; background:var(--pine); box-shadow:0 2px #12282855; z-index:1; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1.75fr); column-gap:10px; align-items:center; flex:none; height:64px; padding:0 18px }
 #time,#controls,#camera,nav,#tabs { display:flex; align-items:center; gap:6px }
 #time { gap:12px; font-variant-numeric:tabular-nums }
 #clock { font-weight:700; font-size:16px; color:var(--gold); white-space:nowrap }
 #pace,#model,#season { color:var(--muted); font-size:12px }
-#version { flex:none; color:var(--muted); font-size:11px; white-space:nowrap }
+/* Out of the row: the buttons have no pixel to spare at 1280 wide. */
+#version { position:absolute; right:4px; bottom:1px; pointer-events:none; color:var(--muted); font-size:10px; line-height:1; white-space:nowrap }
 #sun { width:32px; height:32px; fill:var(--gold); shape-rendering:crispEdges }
 #time.night #sun { fill:#c6defc }
 #time.night .day, #time:not(.night) .moon { display:none }
@@ -324,8 +325,8 @@ body:not(.admin-open) #admin { display:none }
         <button id="save" {{OE_LOCK}}title="Write the world to world-save.json">Save</button>
       </div>
     </details>
-    <span id="version" aria-label="Version"></span>
   </nav>
+  <span id="version" aria-label="Version"></span>
 </header>
 <!-- Stock, people and building sites in one thin row (app.js renderVillage). -->
 <section id="village-panel" aria-label="Village"></section>
