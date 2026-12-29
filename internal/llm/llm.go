@@ -514,6 +514,9 @@ type Reporter interface {
 	Waiting(delta int)
 	Open(delta int)
 	Replied(d time.Duration)
+	// Requested records one sent request: failed (not a 503 no-free-slot),
+	// and the token counts the server reported (0 on failure).
+	Requested(failed bool, promptTokens, completionTokens int)
 }
 
 // SetReporter wires the model panel's live counts (M4a).
@@ -780,7 +783,10 @@ func (c *HTTPClient) chatAfterTalk(system, user string, maxTokens int, priority,
 		}
 	}()
 	defer release()
-	content, err := c.send(ctx, body)
+	content, usage, err := c.send(ctx, body)
+	if c.Reporter != nil {
+		c.Reporter.Requested(err != nil && !errors.Is(err, ErrNoFreeSlot), usage.Prompt, usage.Completion)
+	}
 	if errors.Is(err, ErrNoFreeSlot) {
 		// M3b (GOAL "Model server"): a 503 is the server saying its
 		// slots are taken — counted as "no free slot" for auto speed,
@@ -800,12 +806,15 @@ func (c *HTTPClient) chatAfterTalk(system, user string, maxTokens int, priority,
 	return content, nil
 }
 
-// send posts one chat-completions request and returns the reply's content.
-func (c *HTTPClient) send(ctx context.Context, body []byte) (string, error) {
+type tokenUsage struct{ Prompt, Completion int }
+
+// send posts one chat-completions request and returns the reply's content
+// and the server's token usage.
+func (c *HTTPClient) send(ctx context.Context, body []byte) (string, tokenUsage, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		strings.TrimRight(c.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
-		return "", err
+		return "", tokenUsage{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	// GOAL.md L28: the model key comes from OPENEMERGENCE_LLM_KEY and rides
@@ -817,14 +826,14 @@ func (c *HTTPClient) send(ctx context.Context, body []byte) (string, error) {
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return "", err
+		return "", tokenUsage{}, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusServiceUnavailable {
-		return "", fmt.Errorf("%w (HTTP 503)", ErrNoFreeSlot)
+		return "", tokenUsage{}, fmt.Errorf("%w (HTTP 503)", ErrNoFreeSlot)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
+		return "", tokenUsage{}, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	var env struct {
 		Choices []struct {
@@ -832,14 +841,18 @@ func (c *HTTPClient) send(ctx context.Context, body []byte) (string, error) {
 				Content string `json:"content"`
 			} `json:"message"`
 		} `json:"choices"`
+		Usage struct {
+			PromptTokens     int `json:"prompt_tokens"`
+			CompletionTokens int `json:"completion_tokens"`
+		} `json:"usage"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&env); err != nil {
-		return "", err
+		return "", tokenUsage{}, err
 	}
 	if len(env.Choices) == 0 {
-		return "", fmt.Errorf("no choices in reply")
+		return "", tokenUsage{}, fmt.Errorf("no choices in reply")
 	}
-	return env.Choices[0].Message.Content, nil
+	return env.Choices[0].Message.Content, tokenUsage{env.Usage.PromptTokens, env.Usage.CompletionTokens}, nil
 }
 
 func allowedAction(a string) bool {

@@ -92,8 +92,11 @@ shows the same priority in short (`fisher`), and headless `run` prints
 for the model, the panel says `thinking…` and it keeps doing its current
 action; the tooltip of a chat line says where the decision came from — `model`,
 `stub`, `routine` or `fallback: timeout`. A **model panel** shows the
-model's state: requests open and waiting, the average reply time, and the
-last game day's shares (`model 82% · routine 12% · fallback 6%`); without a
+model's state: requests open and waiting, the average reply time, the
+last game day's shares (`model 82% · routine 12% · fallback 6%`), and AI
+statistics — requests made, failures and tokens in and out, in total and
+for the current game day. The totals are saved beside the autosaves and
+survive a restart, and they do not change the village; without a
 model it says `stub`.
 
 **On a phone** (a page narrower than 700 CSS pixels, e.g. an iPhone at

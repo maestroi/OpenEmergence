@@ -133,7 +133,7 @@ func (c *HTTPClient) askBehind(ctx context.Context, system, user string, heat fl
 		if err != nil {
 			return "", err
 		}
-		content, err := c.send(mine, body)
+		content, _, err := c.send(mine, body)
 		stopped := mine.Err() != nil && ctx.Err() == nil // a decision took the slot: wait for another
 		release()
 		if err == nil || !stopped {

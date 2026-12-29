@@ -253,9 +253,14 @@ function renderModel(s) {
   const m = s.model || {};
   if (m.mode === 'stub' || !m.mode) { modelEl.textContent = 'stub'; return; }
   const sh = m.shares || {};
+  const st = m.stats || {}, td = m.today || {};
   modelEl.textContent = 'model ' + (sh.model || 0) + '% · routine ' + (sh.routine || 0) +
     '% · fallback ' + (sh.fallback || 0) + '% · open ' + (m.open || 0) +
-    ' · waiting ' + (m.waiting || 0) + ' · ' + Math.round(m.avg_reply_ms || 0) + ' ms';
+    ' · waiting ' + (m.waiting || 0) + ' · ' + Math.round(m.avg_reply_ms || 0) + ' ms' +
+    ' · requests ' + (st.requests || 0) + ' (' + (td.requests || 0) + ' today) · failed ' +
+    (st.failed || 0) + ' (' + (td.failed || 0) + ' today) · tokens in ' + (st.prompt_tokens || 0) +
+    ' (' + (td.prompt_tokens || 0) + ' today) · out ' + (st.completion_tokens || 0) +
+    ' (' + (td.completion_tokens || 0) + ' today)';
 }
 
 // M5 (GOAL outcome 6): deaths stay listed in the panel — "Ana died:

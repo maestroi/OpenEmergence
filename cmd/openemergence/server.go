@@ -723,6 +723,8 @@ type modelJSON struct {
 	Waiting    int        `json:"waiting"`
 	AvgReplyMS float64    `json:"avg_reply_ms"`
 	Shares     sharesJSON `json:"shares"`
+	Stats      AIStats    `json:"stats"`
+	Today      AIStats    `json:"today"`
 }
 
 // relationJSON is one side of a pair's score (M4b): the other villager's
@@ -1046,6 +1048,8 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			st.Model.Mode = "model"
 		}
 		st.Model.Open, st.Model.Waiting, st.Model.AvgReplyMS = tracker.snapshot()
+		tracker.setDay(st.Day)
+		st.Model.Stats, st.Model.Today = tracker.statsSnapshot()
 	}
 	everybody := w.Villagers()
 	for i, v := range everybody {
