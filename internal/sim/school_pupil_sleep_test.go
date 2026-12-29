@@ -3,12 +3,13 @@ package sim
 import "testing"
 
 // TestSchoolPupilSleepsAtHome — pupils sleep at home, not at the
-// school's door: at nightfall a pupil walks home, a pupil asleep
-// before 04:00 stays asleep where it fell, and a rested pupil rises
-// at 04:00 and walks to the school, so a far home still reaches the
-// door by 8:00 for the two hours a morning needs. The old behaviour
-// sent pupils to sleep at the door overnight (seed 1, day 160, 02:40:
-// nine pupils asleep in the open at the school door).
+// school's door: at nightfall a pupil walks home, a pupil asleep at
+// home stays asleep until 06:00, and a pupil who fell asleep away
+// from home rises overnight once rested and walks home, so the 06:00
+// walk to the school starts from home (a school is placed near
+// homes) instead of from the store, where a tired child may have
+// fallen asleep. Seed 1, day 160, 02:40 used to show nine pupils
+// asleep in the open at the school door.
 func TestSchoolPupilSleepsAtHome(t *testing.T) {
 	// schoolPupilHomeWorld puts pupil 1 at (30,30), a school at
 	// (20,20) and a house at (40,30) that is the pupil's home.
@@ -43,29 +44,39 @@ func TestSchoolPupilSleepsAtHome(t *testing.T) {
 		t.Fatal("a pupil at nightfall walks to the school instead of home")
 	}
 
-	// Asleep before 04:00: stays asleep, away from the school door.
+	// Asleep away from home, rested: rises overnight and walks home,
+	// not to the school.
 	w = schoolPupilHomeWorld(t)
 	w.villagers[1].Sleeping, w.villagers[1].Action = true, "sleep"
 	w.villagers[1].Energy = 80
 	w.tick = 16 // 02:40
 	w.shiftStep(1)
-	if !w.villagers[1].Sleeping {
-		t.Fatal("a pupil rose at 02:40 and walked away from home")
+	if w.villagers[1].Sleeping {
+		t.Fatal("a rested pupil asleep away from home stayed asleep at 02:40")
 	}
-	if len(w.villagers[1].path) > 0 {
-		t.Fatal("a pupil asleep at 02:40 started a walk")
+	if len(w.villagers[1].path) == 0 || w.villagers[1].shift.Goal == "school" {
+		t.Fatalf("a rested pupil at 02:40 did not walk home: path=%d goal=%q", len(w.villagers[1].path), w.villagers[1].shift.Goal)
+	}
+	if w.villagers[1].shift.TX != 41 || w.villagers[1].shift.TY != 32 {
+		t.Fatalf("a rested pupil at 02:40 walks to (%d,%d), want its home's door (41,32)", w.villagers[1].shift.TX, w.villagers[1].shift.TY)
 	}
 
-	// Rested at 04:00: rises and walks to the school.
+	// Asleep at home: stays asleep until 06:00, then walks to school.
 	w = schoolPupilHomeWorld(t)
+	w.villagers[1].X, w.villagers[1].Y = 41, 32 // at its home's door
 	w.villagers[1].Sleeping, w.villagers[1].Action = true, "sleep"
 	w.villagers[1].Energy = 80
-	w.tick = 24 // 04:00
+	w.tick = 16 // 02:40
+	w.shiftStep(1)
+	if !w.villagers[1].Sleeping {
+		t.Fatal("a pupil asleep at home rose at 02:40")
+	}
+	w.tick = 36 // 06:00
 	w.shiftStep(1)
 	if w.villagers[1].Sleeping {
-		t.Fatal("a rested pupil stayed asleep at 04:00")
+		t.Fatal("a pupil at home stayed asleep at 06:00")
 	}
 	if len(w.villagers[1].path) == 0 || w.villagers[1].shift.Goal != "school" {
-		t.Fatalf("a rested pupil at 04:00 did not walk to the school: path=%d goal=%q", len(w.villagers[1].path), w.villagers[1].shift.Goal)
+		t.Fatalf("a pupil at home at 06:00 did not walk to the school: path=%d goal=%q", len(w.villagers[1].path), w.villagers[1].shift.Goal)
 	}
 }

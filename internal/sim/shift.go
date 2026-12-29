@@ -321,11 +321,12 @@ func (w *World) shiftStep(i int) (act, note string) {
 		if !starving && (night || v.Energy < napUntil) {
 			// school.go: the teacher rises overnight once rested and
 			// walks to the school, so the morning finds it there. A
-			// pupil sleeps at home and rises only at schoolPupilWalk
-			// (04:00), still early enough for a far home to reach
-			// the door by 8:00 — rising overnight to sleep at the
-			// school's door put pupils asleep in the open at night.
-			pupilRise := night && tod >= schoolPupilWalk && tod < 36 && w.olderChild(i)
+			// pupil sleeps at home: one who fell asleep away from
+			// home rises overnight once rested and walks home, so
+			// the 06:00 walk to the school starts from home (a
+			// school is placed near homes) instead of from the
+			// store, where a tired child may have fallen asleep.
+			pupilRise := night && w.olderChild(i) && w.farFromHome(i)
 			if !(night && w.teacherOn() && v.Energy >= napUntil && (v.wasTeacher || pupilRise)) {
 				return "", ""
 			}
@@ -355,7 +356,14 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 	}
 	if len(v.path) > 0 {
-		if w.schoolMorningParticipant(i) && s.Goal != "school" {
+		if night && w.teacherOn() && w.olderChild(i) && v.Energy < w.Rule("energy_routine_at") {
+			// school.go: a pupil never walks itself to energy 0 at
+			// night on a daytime errand. It sleeps where it stands
+			// and keeps its path, resuming it rested — a pupil
+			// that walks all night dies of hunger and tiredness.
+			v.Sleeping, v.Action = true, "sleep"
+			return "sleep", ""
+		} else if w.schoolMorningParticipant(i) && s.Goal != "school" {
 			// school.go: the morning belongs to the school; a walk
 			// started before the walk began does not keep the teacher
 			// or a pupil away from the door.
@@ -383,15 +391,10 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 		if night && w.teacherOn() && w.olderChild(i) {
 			// school.go: a pupil sleeps at home and walks to the
-			// school in the morning. Before schoolPupilWalk it
-			// walks home (or sleeps where it stands when home is
-			// near or there is none); from 04:00 to 06:00 it
-			// walks to the school's door and stands there — it
-			// never sleeps at the door.
-			if tod >= schoolPupilWalk && tod < 36 {
-				w.goSchoolDoor(i)
-				return "", ""
-			}
+			// school at 06:00 (the branch below), never at the
+			// school's door overnight. At night it walks home,
+			// or sleeps where it stands when home is near or
+			// there is none.
 			if w.goHome(i, 2) {
 				return "", ""
 			}

@@ -20,15 +20,17 @@ are that version's section below (the release workflow extracts it verbatim).
   teaches from 8:00 to 12:00, and older children who count a morning
   when child and teacher both stood at the door for two hours. Ten
   mornings teach writing, then a job up to level 2. Pupils sleep at
-  home and rise at 04:00 for the walk to the school, so a far home
-  still reaches the door by 8:00 without sleeping in the open at the
-  school's door; the teacher stays at the school overnight. A hungry
-  pupil at the school now says it is at school, not walking to the
-  storehouse. The panel names the teacher's work (`teaching at the
-  school`) and the toolmaker's (`making tools`), and the school's roof
-  and walls join into one whole building in the picture. TRY-IT's
-  day-170 example is saved at 10:00 and names Nezo, the living
-  teacher; Oskar died on day 165.
+  home and walk to the school at 06:00; one who fell asleep away
+  from home rises overnight once rested and walks home first, and a
+  tired pupil at night sleeps where it stands instead of walking
+  itself to energy 0. The teacher stays at the school overnight. A
+  hungry pupil at the school now says it is at school, not walking
+  to the storehouse. The panel names the teacher's work (`teaching
+  at the school`) and the toolmaker's (`making tools`), and the
+  school's roof and walls join into one whole building in the
+  picture. TRY-IT's day-180 example is saved at 10:00 and names
+  Uana, the teacher teaching then; Oskar, who thought of writing,
+  died on day 165.
 
 ## 0.15.0
 

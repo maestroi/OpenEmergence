@@ -30,45 +30,40 @@ fetched from another site.
 
         Oskar thought of writing things down, 40 days after the first workshop.
         Uana learned to write at school.
-        Tsipu learned to write at school.
         Dkapi learned to write at school.
+        Tsipu learned to write at school.
+        Sloli learned to write from Oskar.
         Krino learned to write at school.
-        Sloli learned to write at school.
-        Bnimo learned to write at school.
-        Mmoro learned to write at school.
-        Vpisi learned to write at school.
         Dkezi learned to write at school.
+        Uato learned to write at school.
+        Bnimo learned to write at school.
         Lzusu learned to write at school.
-        Czutu learned to write at school.
         Ctosa learned to write at school.
         Esaka learned to write at school.
-        Ntelu learned to write at school.
-        Lezo learned to write at school.
+        Czutu learned to write at school.
         Ksose learned to write at school.
-        Ttota learned to write at school.
         survivors: 60
-        state: 2848d953fd4768bf
+        state: 5b8ff4cb7e2edda8
 
    The first line is the idea coming forty days after the first workshop
    (day 104) — nobody had lost a craft first. The children then learn
    to write at the school, ten mornings at a time, not because a parent
    could write.
 
-3. Save the same village on day 170 at 10:00 and serve it, so you can
+3. Save the same village on day 180 at 10:00 and serve it, so you can
    watch a school morning in full swing:
 
-        ./openemergence run --seed 1 --ticks 24540 --llm stub --save day170.json >/dev/null 2>&1
-        ./openemergence serve --load day170.json --port 8949 --llm stub
+        ./openemergence run --seed 1 --ticks 25980 --llm stub --save day180.json >/dev/null 2>&1
+        ./openemergence serve --load day180.json --port 8949 --llm stub
 
     Open `http://localhost:8949/` in a browser, then press **Pause**
     first, so the days do not run away while you look.
 
 4. Press **Villagers** under the map, then the row for **Dkezi**. Its
    panel says `can write` — it learned at school, thirteen mornings
-   so far by day 170. Press **Nezo** instead: its panel says
-   `can write` too, and as the teacher it says
-   `teacher: teaching at the school`. Oskar, who thought of writing,
-   died on day 165, so his panel says `gone: died on day 165`.
+   by day 180. Press **Uana** instead: its panel says `can write`
+   too, and as the teacher it says
+   `teacher: teaching at the school`.
 
 ## The old game with `school` off
 
@@ -110,19 +105,19 @@ fetched from another site.
         sh checks/school-teacher-focus.sh
         sh checks/school-roof.sh
         sh checks/school-art.sh
-        sh checks/school-tryit-day170.sh
+        sh checks/school-tryit-day180.sh
 
-   `school-pupil-sleeps` covers a pupil sleeping at home and rising
-   at 04:00 for the walk to the school; `school-pupil-focus-hungry`
+   `school-pupil-sleeps` covers a pupil sleeping at home and
+   walking home overnight if it fell asleep away from home; `school-pupil-focus-hungry`
    covers a hungry pupil at the school saying it is at school, not
    walking to the storehouse; `school-teacher-focus` covers the panel
    line for a teacher; `school-roof` covers the roof joining the
-   walls in the picture; `school-tryit-day170` covers step 4 above,
-   Nezo teaching at 10:00 on day 170.
+   walls in the picture; `school-tryit-day180` covers step 4 above,
+   Uana teaching at 10:00 on day 180.
 
 ## Quit
 
 7. Go back to the terminal running `serve` and press **Ctrl+C**. The
    server stops and the port closes. The files `openemergence` and
-   `day170.json` are build and save artifacts — delete them when you
+   `day180.json` are build and save artifacts — delete them when you
    are done.
