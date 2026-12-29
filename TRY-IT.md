@@ -30,25 +30,24 @@ fetched from another site.
 
         Oskar thought of writing things down, 40 days after the first workshop.
         Uana learned to write at school.
-        Dkapi learned to write at school.
-        Tsipu learned to write at school.
-        Sloli learned to write from Oskar.
-        Krino learned to write at school.
-        Dkezi learned to write at school.
-        Uato learned to write at school.
+        Mmoro learned to write at school.
         Bnimo learned to write at school.
-        Lzusu learned to write at school.
+        Tsipu learned to write at school.
+        Dkezi learned to write from Nezo.
         Ctosa learned to write at school.
         Esaka learned to write at school.
         Czutu learned to write at school.
+        Lezo learned to write at school.
         Ksose learned to write at school.
+        Uato learned to write at school.
+        Lzusu learned to write at school.
         survivors: 60
-        state: 5b8ff4cb7e2edda8
+        state: 4452c6db8a1e225d
 
    The first line is the idea coming forty days after the first workshop
-   (day 104) — nobody had lost a craft first. The children then learn
-   to write at the school, ten mornings at a time, not because a parent
-   could write.
+   (day 104) — nobody had lost a craft first. Most of the children then
+   learn to write at the school, ten mornings at a time; Dkezi learned
+   from Nezo at home instead.
 
 3. Save the same village on day 180 at 10:00 and serve it, so you can
    watch a school morning in full swing:
@@ -117,8 +116,9 @@ fetched from another site.
    covers a hungry pupil at the school saying it is at school, not
    walking to the storehouse; `school-teacher-focus` covers the panel
    line for a teacher; `school-roof` covers the roof joining the
-   walls in the picture; `school-tryit-day180` covers step 4 above:
-   Mmoro teaching and Dkezi at school at 10:00 on day 180.
+   walls in the picture; `school-tryit-day180` covers steps 2 and 4
+   above: every line the 28800-tick run prints, and Mmoro teaching
+   and Dkezi at school at 10:00 on day 180.
 
 ## Quit
 

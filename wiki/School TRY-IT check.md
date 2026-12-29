@@ -4,3 +4,4 @@
 - **our build**: `checks/school-tryit-day180.sh` reads the ticks, the `--save` file and both names from TRY-IT.md itself (sed), so a wrong guide fails; on a deliberately wrong pupil name it fails and prints who really teaches.
 - Step 2's printed lines are M4b's leg; the check covers step 4 only.
 Related: [[School teacher sleeps]], [[School breakfast]]
+- **our build**: step 2 at 28800 ticks, seed 1, `--llm stub` prints 15 filtered lines ending `survivors: 60` / `state: 4452c6db8a1e225d` (Mmoro and Lezo learned at school; Dkezi learned from Nezo at home) — measured with the TRY-IT command itself. `checks/school-tryit-day180.sh` now `grep -qF` each such line against TRY-IT.md and fails on no output or a missing line (negative control: corrupting the state line fails rc 1).

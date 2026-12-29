@@ -5,7 +5,9 @@
 # two sentences in step 4. A wrong guide fails here, not just a
 # wrong world. The save is played, served paused and read back:
 # the named teacher teaches, the named pupil is a child at school
-# who can write and is not too hungry. Step 2 is M4b's leg.
+# who can write and is not too hungry. The step-2 leg runs the
+# 28800-tick command with its own filter and requires every line it
+# prints to appear, exactly, in TRY-IT.md.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p /tmp/opencode
@@ -22,6 +24,20 @@ TEACHER=$(sed -n 's/.*The teacher this morning is \*\*\([^*][^*]*\)\*\*.*/\1/p' 
 echo "TRY-IT step 4: ticks=$TICKS save=$SAVE_FILE pupil=$PUPIL teacher=$TEACHER"
 
 go build -o /tmp/opencode/oe-school-tryit ./cmd/openemergence || exit 1
+
+# Step 2: every line the 28800-tick run prints under its filter must
+# be in TRY-IT.md, exactly (grep -qF per line); no output fails too.
+STEP2_OUT=/tmp/opencode/school-tryit-step2.txt
+/tmp/opencode/oe-school-tryit run --seed 1 --ticks 28800 --llm stub 2>/dev/null \
+	| grep -E 'thought of writing things down|learned to write|^(survivors|state):' \
+	> "$STEP2_OUT" || { echo "FAIL: step-2 28800-tick run printed nothing under its filter"; exit 1; }
+[ -s "$STEP2_OUT" ] || { echo "FAIL: step-2 28800-tick run printed nothing under its filter"; exit 1; }
+while IFS= read -r line; do
+	grep -qF -- "$line" TRY-IT.md \
+		|| { echo "FAIL: step-2 line missing from TRY-IT.md: $line"; exit 1; }
+done < "$STEP2_OUT"
+echo "TRY-IT step 2: $(wc -l < "$STEP2_OUT" | tr -d ' ') lines all present in TRY-IT.md"
+
 /tmp/opencode/oe-school-tryit run --seed 1 --ticks "$TICKS" --llm stub \
 	--save "/tmp/opencode/school-tryit-$SAVE_FILE" >/tmp/opencode/school-tryit-run.log 2>&1 \
 	|| { tail -n 20 /tmp/opencode/school-tryit-run.log; exit 1; }
