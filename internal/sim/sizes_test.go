@@ -110,3 +110,22 @@ func TestSizesPlaces(t *testing.T) {
 		t.Error("places without the rule")
 	}
 }
+
+// A brain that wants everybody to haul gets a few haulers: the others find
+// other work, so the store fills before winter.
+func TestSizesFewHaulers(t *testing.T) {
+	w := NewWorld(1)
+	w.Rules().Set("shifts", 1)
+	for i := range w.villagers {
+		w.villagers[i].shift.Need, w.villagers[i].shift.Slot = true, "morning"
+		w.applyChoice(i, Choice{Do: "hauler"})
+	}
+	_, adults, _ := w.people()
+	if n, want := w.workersIn("hauler", -1), haulerPlaces+adults/12; n != want {
+		t.Errorf("%d of %d adults haul, want %d", n, adults, want)
+	}
+	w.SetRule("sizes", 0)
+	if _, limited := w.places("hauler"); limited {
+		t.Error("a limit without the rule")
+	}
+}

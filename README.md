@@ -1112,6 +1112,8 @@ nothing that stands changes when the rule does.
 | farmer | 2 for every farm, and 2 for the field of the first day |
 | quarrier | 1 for every loose rock, 4 for a quarry pit |
 | toolmaker | 1 for a workshop |
+| builder | 3, and one more for every 12 adults |
+| hauler | 2, and one more for every 12 adults |
 | all others | no limit |
 
 A camp keeps a tenth of its store free of food, so that stone and wood for the
