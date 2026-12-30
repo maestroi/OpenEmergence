@@ -38,3 +38,7 @@
 ## Items
 
 - [x] prerequisite for the re-check below: create `checks/school-fresh-day200.sh`, a live fresh-seed day-200 poll that does not exist yet (`checks/school-day200.sh` is Go tests only). Play a fresh seed (42) with default rules to 28800 ticks (day 200), serve it paused with `serve --load` through `tools/oe-probe` as `checks/school-pupil-asleep.sh` does, and poll `/api/state` at 16x for a full day from midnight, failing on any pupil (`is_child` with a school action/lesson) with action `sleep` at tod 48-71 (08:00-12:00), and failing if no poll ever sees a pupil in that window so the leg cannot pass vacuously. Hunger is out of scope here (the re-check's hunger scope is the seed-1 days); add its `CHECKS.md` bullet in the same item. (check: go build -o /tmp/opencode/oe ./cmd/openemergence && BIN=/tmp/opencode/oe sh checks/school-fresh-day200.sh)
+
+## Items
+
+- [x] [ux] re-check: hunger >90 beside a full store and a pupil asleep at school in the morning (the two faults above, shown by live `serve --load` polling and the day-180 10:00 state); re-play seed-1 day 150/180 and a fresh seed to day 200 at 1280x800 and 390x844 and confirm no hunger >90 with food_days >= 2 on the seed-1 days (the hunger check's world; the seed-7 hunger fault is set aside in LATER.md, do not re-file it) and no pupil asleep 08:00-12:00 on any of them, with the feed, panels and after-noon behaviour still as before.
