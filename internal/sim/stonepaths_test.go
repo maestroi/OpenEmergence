@@ -62,7 +62,7 @@ func TestStonePathPavesAndDiscovers(t *testing.T) {
 }
 
 func TestStonePathAnyAdultStarts(t *testing.T) {
-	// Paving is last-resort work, not a builder/hauler shift: a fisher
+	// Paving is last-resort work, not a particular shift: a fisher
 	// with stone in hand paves, or it would only run while building
 	// work exists — exactly when stoneWanted gates it off.
 	w := stoneMeadow(t)

@@ -12,7 +12,7 @@ const art = {
   meadow: { file: 'meadow.png', size: [16,16], anchor: [8,16], columns: 16,
     grass: [0,1,2,3,4,5,6,7,8,9,10], bare: 11, ripe: 12, across: 13, along: 14 },
   edges: { file: 'edges.png', size: [16,16], anchor: [8,8], columns: 16,
-    path: 0, water: 16 }, // add corner mask NW=1 NE=2 SW=4 SE=8
+    path: 0, water: 16, stone: 32 }, // add corner mask NW=1 NE=2 SW=4 SE=8
   grove: { file: 'grove.png', size: [32,40], anchor: [16,40], columns: 6,
     trees: [0,1,2,3], bush: 4, berries: 5 },
   people: { file: 'villagers.png', size: [16,24], anchor: [8,24], columns: 4,

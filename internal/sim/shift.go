@@ -548,6 +548,14 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 	}
 	act, note = w.workAs(i)
+	if act == "" && len(v.path) == 0 {
+		// The work ran out: paving is the last thing a village does, but
+		// before picking berries or hauling, which almost always find
+		// something and would starve it out.
+		if act = w.stoneWork(i); act != "" || len(v.path) > 0 {
+			return act, note
+		}
+	}
 	if act == "" && len(v.path) == 0 && s.Do != "" && !s.Need {
 		// The work ran out: ask for something else and pick berries meanwhile.
 		s.Failed = s.Do
@@ -557,10 +565,6 @@ func (w *World) shiftStep(i int) (act, note string) {
 		if act = w.forage(i, 5, ""); act == "" && len(v.path) == 0 {
 			act = w.haul(i)
 		}
-	}
-	if act == "" && len(v.path) == 0 {
-		// Nothing else to do: paving is the last thing a village does.
-		act = w.stoneWork(i)
 	}
 	return act, note
 }

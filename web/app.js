@@ -1108,20 +1108,24 @@ function paths(s) {
   if (key === pathsKey) return;
   pathsKey = key;
   pathL.removeChildren().forEach(o => o.destroy());
-  const corners = new Map();
-  for (const i of s.paths || []) {
-    for (const [dx,dy,bit] of [[0,0,8],[1,0,4],[0,1,2],[1,1,1]]) {
-      const at = [i%N+dx, Math.floor(i/N)+dy].join();
-      corners.set(at, corners.get(at) | bit);
+  const drawCorners = (tiles, base, label) => {
+    const corners = new Map();
+    for (const i of tiles || []) {
+      for (const [dx,dy,bit] of [[0,0,8],[1,0,4],[0,1,2],[1,1,1]]) {
+        const at = [i%N+dx, Math.floor(i/N)+dy].join();
+        corners.set(at, corners.get(at) | bit);
+      }
     }
-  }
-  for (const [at,mask] of corners) {
-    const [x,y] = at.split(',');
-    place(pathL,art.edges,art.edges.path+mask,x*TILE,y*TILE,'path');
-  }
-  // Stone paths: the gravel square tinted blue-grey, so a street reads
-  // as stone and not as dirt, and not as a doorstep (untinted gravel).
-  for (const i of s.stone_paths || []) place(pathL,art.details,art.details.gravel,px(i),foot(i),'stone').tint = 0x8fa3c8;
+    for (const [at,mask] of corners) {
+      const [x,y] = at.split(',');
+      place(pathL,art.edges,base+mask,x*TILE,y*TILE,label);
+    }
+  };
+  drawCorners(s.paths, art.edges.path, 'path');
+  // Stone paths: the same corner quarters as a worn path, in grey stone,
+  // drawn over it, so the whole width of the street is stone, joined
+  // square to square with the same soft edges and corners.
+  drawCorners(s.stone_paths, art.edges.stone, 'stone');
   for (const i of doors) place(pathL,art.details,art.details.gravel,px(i),foot(i),'door');
 }
 

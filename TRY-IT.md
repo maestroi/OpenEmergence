@@ -150,7 +150,7 @@ nothing is downloaded and nothing is fetched from another site.
         The first stone path is laid.
 
     Serve the same village and look at the map: the paved squares are
-    blue-grey, different from the worn paths, and people walk faster over
+    grey, different from the worn paths, and people walk faster over
     them. Open **Discoveries** in the header: `Stone paths` is found,
     with the day the first square was laid.
 
