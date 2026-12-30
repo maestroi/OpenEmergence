@@ -1,0 +1,7 @@
+# School page check
+
+`checks/school-page.sh` (World A only; M8 extends it with World B) — the browser proof for GOAL outcome 6's school part.
+
+- **our build: verified** (2026-12-30): seed 1, default rules, played to the ticks TRY-IT.md names (25980, read as `checks/school-tryit-day180.sh` does), served paused on port 8952, driven over CDP (9351 desktop, 9352 phone) at 1280x800 and 390x844. Asserts a sprite labelled `school`, a child with action "school" in the door row (door y from the building's `doors` indices, `floor(d/size)`), pupil panel `At school · `, teacher panel `Job · teacher` / `Teaches · `, feed rendering, no horizontal overflow (document and `#sel`), no page errors, and after playing to 13:00 (tod 78) no morning teacher/pupil on `school`/`teach` with feed lines rendered. Evidence PNGs (morning/pupil/teacher/afternoon per size) go to `.git/openloop-evidence/school-page.*.png`, never the repo.
+- **our build: verified**: the check fails on a wrong world — the first run failed the exact-tick guard (serve starts playing at 2 ticks/s, so the guard now pauses as soon as `/api/state` answers and allows any morning tick), and the second failed the phone leg with "no child … at tick 25999" because the desktop leg had already played the shared server past noon; a fresh paused server per viewport fixes it.
+- **ruled out**: no `web/app.js`/stylesheet fix needed on this tree — both viewports passed on the first correct run, so no rule or page change was made.
