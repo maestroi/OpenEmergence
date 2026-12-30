@@ -22,8 +22,14 @@ command -v jq >/dev/null 2>&1 || die "jq missing"
 BIN=/tmp/opencode/oe-g7town
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 W=/tmp/opencode
-printf '{"rules": [{"name": "town", "value": 0}, {"name": "nature", "value": 0}]}\n' > "$W/g7town-town0.json"
-printf '{"rules": [{"name": "nature", "value": 0}]}\n' > "$W/g7town-nature0.json"
+# The outcome is goal-7's, so the world is goal-7's: pin every later
+# default that moves a village (care, go_home, life_days, child_days,
+# real_names from the main merge; disasters and school from goals 9 and
+# 10), as checks/G7page.sh does. With only nature 0 the seeds are one
+# person or one stone bank short of the stage on the current defaults.
+PIN='{"name": "care", "value": 0}, {"name": "go_home", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "real_names", "value": 0}, {"name": "disasters", "value": 0}, {"name": "school", "value": 0}'
+printf '{"rules": [{"name": "town", "value": 0}, {"name": "nature", "value": 0}, %s]}\n' "$PIN" > "$W/g7town-town0.json"
+printf '{"rules": [{"name": "nature", "value": 0}, %s]}\n' "$PIN" > "$W/g7town-nature0.json"
 
 # play TAG SEED TICKS [RULESFILE] — one run with its metrics file.
 play() {
