@@ -115,8 +115,9 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   console.log('  focus, scroll and marked text held through ' + panels + ' refreshes and ' + fetches + ' life-story looks');
   // Outcome 4: 60 Tabs reach every button of the panel, never the body.
   const want = await run(`[...document.querySelectorAll('#person wa-button, #person-row wa-button')].map(e => e.id).filter(Boolean)`);
-  const seen = new Set(['follow']);
-  await run(`document.getElementById('follow').focus()`);
+  const first = await run(`[...document.querySelectorAll('#person wa-button')].find(e => e.id && e.getClientRects().length).id`);
+  const seen = new Set([first]);
+  await run(`document.getElementById(${JSON.stringify(first)}).focus()`);
   for (let i = 0; i < 60; i++) {
     await key('Tab', 'Tab', 9);
     await sleep(100);

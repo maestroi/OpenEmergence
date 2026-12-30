@@ -18,7 +18,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -167,9 +166,20 @@ func TestModelPanel(t *testing.T) {
 		if err := json.Unmarshal(out, &sum); err != nil {
 			t.Fatalf("bad oe-mapshot output %q: %v", out, err)
 		}
-		want := "model 82% · routine 12% · fallback 6% · open 3 · waiting 2 · 250 ms"
-		if got := strings.TrimSpace(sum.Texts["model"]); got != want {
-			t.Fatalf("model panel text: got %q, want %q", got, want)
+		want := "AI working · 250 ms avg · model 82%"
+		if got := sum.Texts["model"]; got != want {
+			t.Fatalf("model summary: got %q, want %q", got, want)
+		}
+		want = "3 open · 2 waiting · 12% routine · 6% fallback"
+		if got := sum.Texts["model-breakdown"]; got != want {
+			t.Fatalf("model breakdown: got %q, want %q", got, want)
+		}
+		for _, stat := range []string{"requests", "failed", "prompt_tokens", "completion_tokens"} {
+			for _, period := range []string{"total", "today"} {
+				if got := sum.Texts["model-"+stat+"-"+period]; got != "0" {
+					t.Errorf("model %s %s: got %q, want zero", stat, period, got)
+				}
+			}
 		}
 
 		if !headlessChrome() {
@@ -218,28 +228,29 @@ try {
     {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
   await send("Page.navigate", {url});
   const modelText = () => evalv("document.querySelector('#model').textContent");
+  const breakdown = () => evalv("document.querySelector('#model-breakdown').textContent");
   for (let i = 0; i < 60; i++) {
-    if (String(await modelText() || "").includes("waiting 0")) break;
+    if (await modelText()) break;
     await sleep(100);
   }
   const first = String(await modelText() || "");
-  if (!first.includes("model 0% · routine 0% · fallback 0% · open 0 · waiting 0 · 0 ms")) {
+  if (first !== "AI awaiting replies · model 0%" ||
+      await breakdown() !== "0 open · 0 waiting · 0% routine · 0% fallback") {
     console.error("fresh page model panel: " + first); ok = 1;
   } else {
     ok = 0;
   }
   await fetch(url + "/__test_wait?n=1", {method: "POST"});
   for (let i = 0; i < 40; i++) {
-    if (String(await modelText() || "").includes("waiting 1")) break;
+    if (String(await breakdown() || "").includes("1 waiting")) break;
     await sleep(100);
   }
   const second = String(await modelText() || "");
-  if (!second.includes("waiting 1")) {
+  if (!second.includes("AI waiting") || !String(await breakdown()).includes("1 waiting")) {
     console.error("panel did not update on poll: " + second); ok = 1;
   }
-  // PR #5 merged the inspector: on the phone #model lives in the Feed tab of
-  // a closed panel, so open it (default tab is events) before measuring.
-  await evalv("document.querySelector('#inspect').click()");
+  // The model summary stays at the bottom with the inspector closed.
+  await evalv("document.querySelector('#model-details').shadowRoot.querySelector('summary').click()");
   await sleep(300);
   const geo = await evalv(` + "`" + `(() => {
     const r = document.querySelector('#model').getBoundingClientRect();

@@ -76,9 +76,7 @@ func TestChoicesMatter(t *testing.T) {
 			if err := w.SetRule("tidy", 0); err != nil { // and from before the rule tidy
 				t.Fatal(err)
 			}
-			w.SetRule("care", 0) // from before long lives
-			w.SetRule("life_days", 120)
-			w.SetRule("child_days", 12)
+			w.RulesFromBefore("care")
 			if w.SetBrain(llm.NewStub(seed)); random {
 				w.SetBrain(randomBrain{llm.NewStub(seed), rand.New(rand.NewSource(seed))})
 			}

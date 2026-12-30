@@ -19,11 +19,22 @@ package main
 // this surface reports.
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
 	"openemergence/internal/sim"
 )
+
+// AIStats are the model panel's cumulative counts (persisted, world-free).
+type AIStats struct {
+	Requests   int `json:"requests"`
+	Failed     int `json:"failed"`
+	Prompt     int `json:"prompt_tokens"`
+	Completion int `json:"completion_tokens"`
+}
 
 type askTracker struct {
 	mu          sync.Mutex
@@ -34,6 +45,10 @@ type askTracker struct {
 	gateOpen    int  // requests open at the model (sent, waiting its reply)
 	gateWaiting int  // requests waiting for a free slot (the llm client's gate)
 	hasReporter bool // the HTTP client reports open/waiting/reply times (M4a)
+	stats       AIStats
+	today       AIStats
+	day         int
+	statsPath   string
 }
 
 func newAskTracker() *askTracker {
@@ -71,6 +86,75 @@ func (t *askTracker) end(name string) {
 	}
 	delete(t.in, name)
 	t.mu.Unlock()
+}
+
+// persistedStats is the on-disk form: totals plus today's counts and the
+// day they belong to, so a restart on the same day keeps today's counts.
+type persistedStats struct {
+	Stats AIStats `json:"stats"`
+	Today AIStats `json:"today"`
+	Day   int     `json:"day"`
+}
+
+// loadStats reads persisted totals from path (missing file = zeros). Files
+// written before today's counts were persisted hold a bare AIStats.
+func (t *askTracker) loadStats(path string) {
+	t.statsPath = path
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	var p persistedStats
+	if err := json.Unmarshal(b, &p); err == nil && (p.Stats != (AIStats{}) || p.Today != (AIStats{}) || p.Day != 0) {
+		t.stats, t.today, t.day = p.Stats, p.Today, p.Day
+		return
+	}
+	_ = json.Unmarshal(b, &t.stats)
+}
+
+func (t *askTracker) persist() {
+	if t.statsPath == "" {
+		return
+	}
+	// Caller holds t.mu (Requested).
+	p := persistedStats{Stats: t.stats, Today: t.today, Day: t.day}
+	if b, err := json.Marshal(p); err == nil {
+		_ = os.MkdirAll(filepath.Dir(t.statsPath), 0o755)
+		_ = os.WriteFile(t.statsPath+".tmp", b, 0o644)
+		_ = os.Rename(t.statsPath+".tmp", t.statsPath)
+	}
+}
+
+// Requested implements llm.Reporter: one sent request and its token usage.
+func (t *askTracker) Requested(failed bool, prompt, completion int) {
+	t.mu.Lock()
+	t.stats.Requests++
+	t.today.Requests++
+	if failed {
+		t.stats.Failed++
+		t.today.Failed++
+	}
+	t.stats.Prompt += prompt
+	t.stats.Completion += completion
+	t.today.Prompt += prompt
+	t.today.Completion += completion
+	t.persist()
+	t.mu.Unlock()
+}
+
+// setDay resets today's counts when the village's day changes.
+func (t *askTracker) setDay(day int) {
+	t.mu.Lock()
+	if day != t.day {
+		t.day, t.today = day, AIStats{}
+	}
+	t.mu.Unlock()
+}
+
+func (t *askTracker) statsSnapshot() (AIStats, AIStats) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.stats, t.today
 }
 
 // useReporter marks that an HTTPClient attaches its live counts (M4a): the

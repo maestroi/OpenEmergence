@@ -41,7 +41,8 @@ For a two-minute tour, see [TRY-IT.md](TRY-IT.md).
 
 ## The page
 
-The page shows the map — lakes, a river with fords, forests, berry
+The header shows the version of the running program, small and out of the
+way. The page shows the map — lakes, a river with fords, forests, berry
 bushes and the farm field, all generated from the seed — with the villagers as
 coloured circles, their names above them. A thin bar at the top shows food,
 wood, stone, fish, how full the storehouses are (`stored 577/900`), the
@@ -78,22 +79,24 @@ The page also has:
 - houses with somebody asleep inside are dark and say how many (`Zzz 2`): a tap
   lists them. Who sleeps outside stays on the map.
 
-Clicking a villager selects it: the panel then shows its name, its hunger,
-energy and health as bars, what it carries, its current action, **what comes
-first for it now and why** (`fisher: fishing for food, food for 3 days in
-store`; a sleeping villager at night says `sleeping: tired (energy 100)` —
-the focus line names the priority and its reason), today's
-**day plan** (goal plus steps, current step marked), its last 10 decisions
-with the reason it gave, its **memories** (newest first) and its
-**friends and rivals** with their relationship scores. The villager list
-shows the same priority in short (`fisher`), and headless `run` prints
-`focus: <Name>: <full>` for every villager the feed named. While a villager waits
-for the model, the panel says `thinking…` and it keeps doing its current
-action; the tooltip of a chat line says where the decision came from — `model`,
-`stub`, `routine` or `fallback: timeout`. A **model panel** shows the
-model's state: requests open and waiting, the average reply time, and the
-last game day's shares (`model 82% · routine 12% · fallback 6%`); without a
-model it says `stub`.
+Clicking a villager on the map or choosing a row in **Villagers** opens
+their panel. It starts with a portrait, full name, age and job. The current
+action and its reason appear next, with any urgent needs called out first,
+then numbered bars for fullness, energy and health. Open a section to see
+family, home and belongings, character and skills, knowledge, recent
+activity, memories, relationships or the day plan. Open sections stay
+open as the village runs. The villager list shows each person's priority
+in short form, and headless `run` prints `focus: <Name>: <full>` for
+every villager the feed named. While a villager waits for the model, the
+panel says `thinking…` and they keep doing their current action. The tooltip
+of a chat line shows whether the decision came from `model`, `stub`,
+`routine` or `fallback: timeout`.
+
+The bottom **AI status** shows whether the model is working, its average
+reply time and its share of decisions in the last game day. Open it for
+the request and failure counts and tokens in and out, in total and for
+the current game day. The totals are saved beside the autosaves and
+survive a restart. With the built-in brain the footer says `stub`.
 
 **On a phone** (a page narrower than 700 CSS pixels, e.g. an iPhone at
 390×844): the map fills the page width at the top, the controls (Pause/Play,
@@ -265,7 +268,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (99 rules ship):
+unit, default and allowed min/max (101 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -294,10 +297,20 @@ its base URL (ending `/v1`) and name the model:
     llama-server -m model.gguf --port 8081    # serves /v1/chat/completions
     ./openemergence serve --llm http://localhost:8081/v1 --model my-model
 
-If the model server is down, slow or returns nonsense, that villager does a
+If the model server is off, or has another model loaded than `--model` names,
+`serve` stands still within about 20 seconds: the page says "Waiting: its AI is
+offline" or "Waiting: another AI model is loaded". The village goes on by itself
+once its model is back; Pause is not touched. It looks at the server's
+`/v1/models` every 10 seconds. A server without that list cannot tell, so the
+village plays on. Behind a gateway that lists models it cannot serve at the
+moment, `"ready": false` on the model's entry makes the village wait.
+
+If an answer fails, is slow or is nonsense, that villager does a
 safe fallback action (eat if hungry and carrying food, else sleep if it's night
-or energy is below 20, else idle), the feed says so, and the world keeps
-running. A save from a model run replays without calling the model — the save
+or energy is below 20, else idle), the feed says so in plain words — "The AI
+did not answer, so Mira went by habit." — with the technical error only in the
+server's log, and the world keeps running. A save made before this wording
+shows the plain sentence once loaded. A save from a model run replays without calling the model — the save
 holds every decision.
 
 If the server needs a key, set `OPENEMERGENCE_LLM_KEY` in the environment:
@@ -455,7 +468,10 @@ A new world starts with 20 villagers, one storehouse beside the field holding
   house with a free bed while the storehouse holds ≥2 food per villager,
   have a child (at most once every 3 game days per house). A child eats but
   never works and becomes an adult with a job after 4 game days; the
-  population cap is 60.
+  population cap is 60. With the rule `real_names` on (a new world), a child
+  gets a common first name like the founders', unique among everybody still
+  in the list, living and dead alike (a name frees up when its grave is
+  cleared); a world saved before the rule keeps its old seed names.
 - **The page**: the **village panel**, the thin bar at the top, shows the stock
   (`food 34 · wood 12 · stone 5 · fish 3`), the population with births and
   deaths so far, and the open sites with progress; the **villager list**
@@ -1029,7 +1045,7 @@ beside somebody who can, and whoever has read or written in it. If the
 last person who can write dies before an archive stands, or after it
 has burned, the idea comes again with the next loss. The archive burns
 like other buildings, and its books with it; what living people know
-can be written again. Selecting a villager shows `can write` beside
+can be written again. Selecting a villager shows `Can write` beside
 what else it knows, and its life story tells of the idea, the books it
 wrote and what it learned from one. The archive is also one of the
 discoveries: the **Discoveries** list shows "Archive" with the hint that
@@ -1060,7 +1076,7 @@ write from …" when a child can write. A pupil's panel says "At school ·
 4 of 10 days, learns to write" while it learns to write, and "At school
 · learns farming" (the job's name) once it can write; a child taught at
 home says "Learns to write from Mira · 7 of 30 days". The teacher's
-panel says "Job · teacher" and then "Teaches · …" with its pupils by
+panel says "teacher" behind the age and "Teaches · …" with its pupils by
 name, and the list of villagers shows the jobs in one "At work:"
 line, with "teachers 1 of 1" last. The
 school is a building of its own on the map, and it is in Discoveries
@@ -1077,7 +1093,8 @@ burns like any building, and is then wanted again.
 
 The morning: the teacher teaches from 8:00 to 12:00, and the older
 children — the second half of childhood — walk to the school at 06:00
-and stand at its door. A morning counts when child and teacher were
+and stand at its door. Who is hungry and rested has breakfast at the
+storehouse from 04:00, as everybody sleeps at home, often far from it. A morning counts when child and teacher were
 both there for two hours or more. `school_mornings` (10) mornings teach
 writing, then the job the child likes best that the teacher knows well
 or the archive has a book about, otherwise the teacher's own best job;
@@ -1189,6 +1206,8 @@ nothing that stands changes when the rule does.
 | farmer | 2 for every farm, and 2 for the field of the first day |
 | quarrier | 1 for every loose rock, 4 for a quarry pit |
 | toolmaker | 1 for a workshop |
+| builder | 3, and one more for every 12 adults |
+| hauler | 2, and one more for every 12 adults |
 | all others | no limit |
 
 A camp keeps a tenth of its store free of food, so that stone and wood for the
@@ -1382,7 +1401,7 @@ any pace; `--day auto` runs the stub at `--day-min`.
 
 The release workflow also publishes this image as
 `ghcr.io/<owner>/<repository>:<version>` (`<version>` is the root `VERSION`
-manifest's content at the tag, e.g. `0.15.0`), so you can pull it instead of
+manifest's content at the tag, e.g. `0.15.5`), so you can pull it instead of
 building: `docker pull ghcr.io/<owner>/<repository>:<version>`.
 
 ## Running it in a swarm
@@ -1404,7 +1423,7 @@ you change are needed:
 
     export OE_HOST=village.example.com        # the Traefik Host rule
     export OE_NETWORK=oe-proxy                # the external proxy network
-    export OE_IMAGE_TAG=0.15.0                 # the image version to run
+    export OE_IMAGE_TAG=0.15.5                 # the image version to run
     export OE_LLM_URL=http://llm.example.com:8080/v1   # optional model
     export OE_LLM_MODEL=my-model                       # optional model
 

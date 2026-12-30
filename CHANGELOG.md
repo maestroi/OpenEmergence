@@ -22,10 +22,56 @@ are that version's section below (the release workflow extracts it verbatim).
   of the day. Children and the teacher walk to the school at 06:00
   and sleep at home; one who fell asleep away from home rises
   overnight once rested and walks home first, and a hungry pupil eats
-  before school instead of walking to the storehouse in the lesson.
+  before school, from 04:00, instead of walking to the storehouse in
+  the lesson.
   The school shows on the map and in the list of jobs as
   "teachers 1 of 1", and TRY-IT's day-180 example is saved at 10:00
   in the middle of a school morning.
+
+## 0.15.5
+
+- **The village waits for its AI**: when the AI server is off, or has another
+  model loaded, the village stands still and the page says why. It goes on by
+  itself when its own model is back. A village you paused stays paused.
+
+## 0.15.4
+
+- **People sleep at home**: in a new village everybody with a house goes home
+  in time for the night. Before, seven in ten slept in the street, though they
+  had a house. Older saves go on as they were (the rule `go_home`).
+- **A clearer panel**: who somebody is, what they do now and why, and what is
+  wrong come first; the rest opens section by section. The numbers of the AI
+  are a small table behind a short line.
+
+## 0.15.3
+
+- **People who look different**: everybody has an own mix of hair, hat, skin
+  and clothes, the same on the map, in the list and in the panel. Old people
+  are grey, some with a beard or a stick; children differ too, and walk.
+- **You see the work**: fishing, farming, chopping, quarrying, building and
+  carrying each have their own animation. With reduced motion on, people
+  hold a still pose.
+
+## 0.15.2
+
+- **No addresses in what people see**: when the AI does not answer, a
+  villager's reason says "The AI did not answer, so Mira went by habit."
+  The technical error goes to the server's log only. A save from before is
+  cleaned when it is loaded.
+- **The version on the page**, small in the header's corner.
+- **Real names for children** (new rule `real_names`, on in a new world):
+  common first names like the founders'. A name comes free again when its
+  grave is cleared. A world saved before the rule keeps its old names.
+- **AI statistics**: requests, failures and tokens in and out, in total and
+  for the village's current day. They survive a restart and do not change
+  the village.
+
+## 0.15.1
+
+- **Fewer haulers** (rule `sizes`): builders and haulers have places too,
+  three and two and one more of each for every twelve adults. With a real
+  model half the village went hauling every day, and a new village could
+  starve in its first winter.
 
 ## 0.15.0
 

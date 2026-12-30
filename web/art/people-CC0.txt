@@ -1,0 +1,7 @@
+people-poses.png and people-work.png are original OpenEmergence pixel art
+dedicated to the public domain under CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The people sheet builds on the project's ten original villagers and the
+existing child idle and step art.
+Regenerate the two sheets with python3 tools/gen_villager_art.py (Pillow).

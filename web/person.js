@@ -84,8 +84,7 @@
   const familyBtn = button('☆ My family', openFamilyPicker, { id: 'myFamily', title: 'Choose a family to keep an eye on: the page remembers it, marks its people on the map and tells you what happened when you come back' });
   const row = make('div', { id: 'person-row' }, byId('follow'), mineBtn, familyBtn);
   const box = make('div', { id: 'life' });
-  person.prepend(row);
-  person.append(box);
+  person.append(row, box);
   const chip = button('', () => mine && open(mine), { id: 'myChip', hidden: true });
   const familyChip = button('', () => myFamily && window.showFamilyTree?.(myFamily.id), { id: 'myFamilyChip', hidden: true });
   const card = make('section', { id: 'away', hidden: true });
@@ -283,41 +282,51 @@
     person.classList.remove('past');
     drawButtons();
   }
-  const pickButton = () => make('div', { className: 'kin' }, button('Pick somebody new', pickNew));
   function pickNew() {
     past = null;
     document.body.classList.remove('admin-open');
     select(null);
     inspector(true, 'list');
   }
-  function kinButtons(list, s) {
-    return make('div', { className: 'kin' }, ...list.map(k => {
-      const b = button(k.name + ' ', () => { fromFamilyList = true; open({ village: s.village, id: k.id, name: k.name }); }, { id: 'kin-' + k.id });
-      b.append(make('small', {}, k.as + (k.alive ? '' : ', died')));
-      return b;
-    }));
-  }
   function renderKin(s) {
     const living = s.family.filter(k => k.alive), dead = s.family.filter(k => !k.alive);
-    const sig = JSON.stringify([s.person.alive, living.map(k => [k.id, k.name, k.as]), dead.map(k => [k.id, k.name, k.as])]);
-    if (sig === lastKin && kinBox) return; // the same relatives: leave their buttons alone
+    const sig = JSON.stringify([s.person.alive, living, dead]);
+    if (sig === lastKin) return;
     lastKin = sig;
-    const keepFocus = document.activeElement?.id?.startsWith('kin-') ? document.activeElement.id : null;
-    const out = [];
-    if (living.length) out.push(make('h4', {}, s.person.alive ? 'Family' : 'Who to follow next'), kinButtons(living, s));
-    else if (!s.person.alive) out.push(make('h4', {}, 'Who to follow next'), make('p', {}, 'No relatives are left in the village.'), pickButton());
-    if (dead.length) out.push(make('h4', {}, 'Family who died'), kinButtons(dead, s));
-    kinBox.replaceChildren(...out);
-    if (keepFocus) {
-      // A rebuilt wa-button throws on focus() until its shadow has
-      // rendered, so retry on the next frame if the focus was lost.
-      try { document.getElementById(keepFocus)?.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
-      requestAnimationFrame(() => {
-        if ((document.activeElement === document.body || document.activeElement === document.documentElement)) {
-          try { document.getElementById(keepFocus)?.focus({ preventScroll: true }); } catch { /* not rendered yet */ }
-        }
-      });
+
+    const rows = [];
+    if (living.length || !s.person.alive) {
+      rows.push({ key: 'living', tag: 'h4', text: s.person.alive ? 'Family' : 'Who to follow next' });
+      rows.push(...living.map(kin => ({ key: 'kin:' + kin.id, kin })));
+      if (!living.length) {
+        rows.push({ key: 'no-kin', tag: 'p', text: 'No relatives are left in the village.' }, { key: 'pick' });
+      }
     }
+    if (dead.length) {
+      rows.push({ key: 'dead', tag: 'h4', text: 'Family who died' });
+      rows.push(...dead.map(kin => ({ key: 'kin:' + kin.id, kin })));
+    }
+    window.OEList.sync(kinBox, rows, {
+      scrollEl: person,
+      build(row) {
+        if (row.tag) return make(row.tag);
+        if (!row.kin) return button('Pick somebody new', pickNew);
+        const b = button('', null, { id: 'kin-' + row.kin.id });
+        b.append(make('span'), make('small'));
+        return b;
+      },
+      update(node, row) {
+        if (row.tag) setText(node, row.text);
+        if (!row.kin) return;
+        const k = row.kin;
+        setText(node.firstElementChild, k.name + ' ');
+        setText(node.lastElementChild, k.as + (k.alive ? '' : ', died'));
+        node.onclick = () => {
+          fromFamilyList = true;
+          open({ village: s.village, id: k.id, name: k.name });
+        };
+      },
+    });
   }
 
   function show(s) {
@@ -358,7 +367,7 @@
       }
       if (!s.person.alive) nodes.push(make('p', {}, ending(s.person)));
       storyOl = make('ol', {});
-      kinBox = make('div', {});
+      kinBox = make('div', { className: 'kin' });
       nodes.push(storyOl, kinBox);
       box.replaceChildren(...nodes);
       if (keepScroll) person.scrollTop = keepScroll;

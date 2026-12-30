@@ -339,7 +339,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 				safeMeal = true
 			}
 		}
-		starving := (v.Hunger >= wakeToEatAt || w.schoolBreakfast(i) && v.Hunger >= relief || nearMeal || safeMeal || v.Energy >= 95 && w.wouldPassHungerLine(i)) && carried+stock > 0 && v.Energy > 15
+		starving := (v.Hunger >= wakeToEatAt || w.schoolBreakfast(i) && v.Hunger >= relief || nearMeal || safeMeal || w.earlyBreakfast(i) || v.Energy >= 95 && w.wouldPassHungerLine(i)) && carried+stock > 0 && v.Energy > 15
 		// school.go: the lesson runs 08:00-12:00. A morning
 		// participant rests before 08:00; from 08:00 it wakes
 		// even below the nap line, instead of sleeping through
@@ -347,6 +347,12 @@ func (w *World) shiftStep(i int) (act, note string) {
 		// 10:00 with energy 34, napping to energy 70).
 		morning := tod >= schoolMorningStart && w.schoolOpen() && w.schoolMorningParticipant(i)
 		if !starving && !morning && (night || v.Energy < napUntil) {
+			// Rule go_home: a nap that runs into the night does not stay
+			// where it fell — wake and walk home instead. At home
+			// (at the door) goHomeToSleep says no and the sleep holds.
+			if w.goHomeOn() && v.Energy >= 5 && (night || tod >= 120 && w.homeFar(i, 138-tod)) && w.goHomeToSleep(i) {
+				return "", ""
+			}
 			// school.go: a school-goer (a pupil or the teacher)
 			// sleeps at home like everybody else. One who fell
 			// asleep away from home rises overnight once rested
@@ -368,7 +374,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 	} else if tod >= 120 {
 		eatAt = eatAtSupper
 	}
-	hungry := v.Hunger >= max(eatAt, relief) || w.schoolBreakfast(i) && v.Hunger >= relief || v.IsChild && len(v.path) == 0 && stock > 0 && carried == 0 && w.wouldPassHungerLine(i) // below relief a bite is partly wasted; a breakfast eats at relief, not at the day line; an idle child whose store walk would reach the health line eats now
+	hungry := v.Hunger >= max(eatAt, relief) || w.schoolBreakfast(i) && v.Hunger >= relief || w.earlyBreakfast(i) || v.IsChild && len(v.path) == 0 && stock > 0 && carried == 0 && w.wouldPassHungerLine(i) // below relief a bite is partly wasted; a breakfast eats at relief, not at the day line; an idle child whose store walk would reach the health line eats now
 	if hungry && (carried > 0 || atStore && stock > 0) {
 		for v.Hunger >= relief && w.bite(v, atStore) {
 			v.Hunger -= relief
@@ -402,6 +408,15 @@ func (w *World) shiftStep(i int) (act, note string) {
 		if act, found := w.seekMeal(i, true); found {
 			return act, ""
 		}
+	}
+	// Rule go_home: at night or on low energy, a villager with a standing
+	// house turns for home before it walks any further — a work walk that
+	// started in the day must not carry it past bedtime and drop it where
+	// it stands. Only at the very end of its strength (energy below 5)
+	// may it fall asleep where it is. A pupil or the teacher finishes a walk
+	// to a meal, and by day stays with the open school.
+	if w.goHomeOn() && !(s.Goal == "meal" && w.teacherOn() && w.schoolGoer(i)) && !(w.schoolOpen() && w.schoolMorningParticipant(i)) && !w.schoolEarly(i) && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.Rule("energy_routine_at") || tod >= 120 && w.homeFar(i, 138-tod)) && w.goHomeToSleep(i) {
+		return "", ""
 	}
 	if len(v.path) > 0 {
 		if night && w.teacherOn() && w.schoolGoer(i) && v.Energy < w.Rule("energy_routine_at") {
@@ -442,7 +457,14 @@ func (w *World) shiftStep(i int) (act, note string) {
 			}
 			return "", ""
 		}
-		if night && w.teacherOn() && w.schoolGoer(i) {
+		if night && w.schoolEarly(i) { // school.go: had breakfast, waits for 06:00
+			v.Action = "idle"
+			return "", ""
+		}
+		if w.goHomeOn() && v.Energy >= 5 && w.goHomeToSleep(i) {
+			return "", ""
+		}
+		if !w.goHomeOn() && night && w.teacherOn() && w.schoolGoer(i) {
 			// school.go: a school-goer sleeps at home and walks
 			// to the school at 06:00 (the branch below), never
 			// at the school's door overnight. At night it walks
@@ -455,7 +477,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 			v.Sleeping, v.Action = true, "sleep"
 			return "sleep", ""
 		}
-		if night && v.Energy >= 5 && v.Energy < 95 && w.goHome(i, 2) {
+		if !w.goHomeOn() && night && v.Energy >= 5 && v.Energy < 95 && w.goHome(i, 2) {
 			return "", ""
 		}
 		v.Sleeping, v.Action = true, "sleep"
@@ -641,6 +663,60 @@ func (w *World) goHome(i, near int) bool {
 		return false
 	}
 	return w.visit(i, w.buildings[v.Home], near)
+}
+
+// goHomeOn: the rule needs doors to go to, so it counts only with `layout`.
+func (w *World) goHomeOn() bool { return w.Rule("go_home") == 1 && w.layoutOn() }
+
+// doorDist is the straight-line steps from villager i to the nearest
+// square at its house's front door (the row just south of the footprint,
+// over its squares), so a real walk is never shorter.
+func (w *World) doorDist(i int) (int, bool) {
+	v := &w.villagers[i]
+	if v.Home < 0 || v.Home >= len(w.buildings) || !usable(w.buildings[v.Home]) {
+		return 0, false
+	}
+	b := w.buildings[v.Home]
+	fw, fh := b.Span()
+	dx := 0
+	if v.X < b.X {
+		dx = b.X - v.X
+	} else if v.X >= b.X+fw {
+		dx = v.X - (b.X + fw - 1)
+	}
+	return dx + abs(v.Y-(b.Y+fh)), true
+}
+
+// homeFar reports whether villager i's front door is more than budget
+// steps away.
+func (w *World) homeFar(i, budget int) bool {
+	d, ok := w.doorDist(i)
+	return ok && d > budget
+}
+
+// goHomeToSleep walks villager i to a square at its house's front door,
+// where the page shows it asleep inside. Returns false when already at
+// the door, when there is no standing house, or when no door square can
+// be reached (the caller then sleeps where it is).
+func (w *World) goHomeToSleep(i int) bool {
+	v := &w.villagers[i]
+	if v.Home < 0 || v.Home >= len(w.buildings) || !usable(w.buildings[v.Home]) {
+		return false
+	}
+	b := w.buildings[v.Home]
+	if b.atDoor(v.X, v.Y) {
+		return false
+	}
+	if d, ok := w.doorDist(i); !ok || v.Energy <= d {
+		return false // the walk would spend the last of its strength; sleep where it is
+	}
+	fw, fh := b.Span()
+	for x := b.X; x < b.X+fw; x++ {
+		if w.walkTo(i, x, b.Y+fh, "") {
+			return true
+		}
+	}
+	return w.goHome(i, 2) // no door square reachable: nearer than the street
 }
 
 // claimed reports whether another living villager is walking to (x,y).

@@ -11,13 +11,13 @@ import (
 
 // TestSchoolOffIsTheOldGame is GOAL outcome 7 with the school rule off:
 // `run -seed 1 -ticks 14400` ends in the state of the version before this
-// goal. The hashes were recorded on the untouched tree with default rules
+// goal. The hashes are those of version 0.15.5 (main) with default rules
 // and the built-in brain; `school` is the only rule set to 0 here.
 func TestSchoolOffIsTheOldGame(t *testing.T) {
 	for seed, want := range map[int64]uint64{
-		1: 0x0c3681977970e78a,
-		2: 0xcd396b28c7bae567,
-		3: 0x335639846bf26d88,
+		1: 0x15f923006e48f5fb,
+		2: 0xe480e5beef6feca9,
+		3: 0x9bee45c63c94becd,
 	} {
 		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
 			t.Parallel()

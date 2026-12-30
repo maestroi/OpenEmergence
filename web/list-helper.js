@@ -28,20 +28,23 @@ window.OEList = {
     for (const child of [...container.children]) {
       if (child.dataset && child.dataset.oeKey !== undefined) byKey.set(child.dataset.oeKey, child);
     }
-    const wanted = new Set();
+    const keys = items.map((item, index) => String(keyOf(item, index)));
+    const wanted = new Set(keys);
+    for (const [k, row] of byKey) if (!wanted.has(k)) row.remove();
+    let next = container.firstElementChild;
     for (let index = 0; index < items.length; index++) {
       const item = items[index];
-      const k = String(keyOf(item, index));
-      wanted.add(k);
+      const k = keys[index];
       let row = byKey.get(k);
       if (!row) {
         row = opts.build(item);
         row.dataset.oeKey = k;
+        byKey.set(k, row);
       }
       update(row, item);
-      container.append(row); // append moves an existing row into place
+      if (row === next) next = next.nextElementSibling;
+      else container.insertBefore(row, next);
     }
-    for (const [k, row] of byKey) if (!wanted.has(k)) row.remove();
     if (scrollEl.scrollTop !== keepScroll) scrollEl.scrollTop = keepScroll;
     if (focusId) {
       const row = document.getElementById(focusId);

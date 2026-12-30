@@ -153,7 +153,7 @@ setTimeout(async () => {
     await evalv(`select(${writer.id})`);
     await sleep(800);
     const panel = await evalv(`document.getElementById("sel").textContent`);
-    if (!/can write/.test(panel)) return fail(size + ": " + writer.name + "'s panel never says it can write: " + panel.slice(0, 200));
+    if (!/can write/i.test(panel)) return fail(size + ": " + writer.name + "'s panel never says it can write: " + panel.slice(0, 200));
     console.log(size + ": " + writer.name + " can write");
     await shot("person");
     if (errors.length) return fail(size + ": page errors: " + errors.join(" ; "));

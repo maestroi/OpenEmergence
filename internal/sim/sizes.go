@@ -29,6 +29,11 @@ const (
 	farmPlaces   = 2 // farmers a farm has work for, and the field from the first day too
 	pitPlaces    = 4 // quarriers at a pit; a loose rock has one place
 	toolmakersAt = 1 // toolmakers in a workshop
+
+	// Builders and haulers, and one more of each for every 12 adults. A real model sent 8 to 12 of 20 adults hauling,
+	// day after day, and the first winter took half the village (seed 3, 2026-12-29).
+	builderPlaces = 3
+	haulerPlaces  = 2
 )
 
 // sizesOn needs land: that rule knows farms of four by four.
@@ -188,6 +193,12 @@ func (w *World) places(job string) (n int, limited bool) {
 	case "quarrier":
 		rocks := (w.pitStone() + RockStonePerTile - 1) / RockStonePerTile
 		return rocks + pitPlaces*count("quarry_pit"), true
+	case "builder", "hauler": // one site at a time gives no more of them work
+		_, adults, _ := w.people()
+		if job == "builder" {
+			return builderPlaces + adults/12, true
+		}
+		return haulerPlaces + adults/12, true
 	}
 	return 0, false
 }

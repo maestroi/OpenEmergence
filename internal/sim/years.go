@@ -475,7 +475,9 @@ func (w *World) settle(v Villager) int {
 // parents names villager i's parents for the panel, the dead ones too.
 func (w *World) parents(i int) (out []string) {
 	for _, p := range w.villagers[i].from {
-		if j := w.villagerByName(p); p != "" && j >= 0 && !w.villagers[j].Dead {
+		// A parent's name can be reused by somebody born after this
+		// child; only a person born no later than the child can be one.
+		if j := w.villagerByName(p); p != "" && j >= 0 && !w.villagers[j].Dead && w.villagers[j].bornTick <= w.villagers[i].bornTick {
 			out = append(out, p+" (parent)")
 		} else if p != "" {
 			out = append(out, p+" (parent, died)")

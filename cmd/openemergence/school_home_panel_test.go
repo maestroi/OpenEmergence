@@ -65,7 +65,7 @@ func TestSchoolHomePanelLine(t *testing.T) {
 	if got := runMapshot(st.Villagers[0].ID); !strings.Contains(got, "Learns to write from Mira · 7 of 30 days") {
 		t.Errorf("child panel must show the home-learning line; got %q", got)
 	}
-	if got := runMapshot(st.Villagers[1].ID); !strings.Contains(got, "can write") {
+	if got := runMapshot(st.Villagers[1].ID); !strings.Contains(got, "Can write") {
 		t.Errorf("writer panel must show can write; got %q", got)
 	}
 }

@@ -43,7 +43,13 @@ func m4Fixture(t *testing.T) string {
 	return statePath
 }
 
-func m4SelText(t *testing.T, statePath string) string {
+type panelMeter struct {
+	Value int `json:"value"`
+	Min   int `json:"min"`
+	Max   int `json:"max"`
+}
+
+func m4Sel(t *testing.T, statePath string) (string, map[string]panelMeter) {
 	t.Helper()
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -58,30 +64,26 @@ func m4SelText(t *testing.T, statePath string) string {
 		t.Fatalf("oe-mapshot: %v\n%s", err, out)
 	}
 	var sum struct {
-		Texts map[string]string `json:"texts"`
+		Texts  map[string]string     `json:"texts"`
+		Meters map[string]panelMeter `json:"meters"`
 	}
 	if err := json.Unmarshal(out, &sum); err != nil {
 		t.Fatalf("bad oe-mapshot output %q: %v", out, err)
 	}
-	return sum.Texts["sel"]
+	return sum.Texts["sel"], sum.Meters
 }
 
-// TestM4PanelBarsHeadless: GOAL.md L8 — the selected villager's hunger,
-// energy and health show as bars. The bar is 10 cells, filled = value/10
-// (GOAL.md L24: needs are 0–100), so the fixture's 70/60/100 must render
-// exactly 3 (fullness), 6 and 10 filled cells.
+// TestM4PanelBarsHeadless pins the three bars and their values for hunger 70,
+// energy 60 and health 100, on the full 0–100 scale.
 func TestM4PanelBarsHeadless(t *testing.T) {
-	sel := m4SelText(t, m4Fixture(t))
-	for _, want := range []string{
-		"███░░░░░░░ 30",  // fullness at hunger 70
-		"██████░░░░ 60",  // energy
-		"██████████ 100", // health
-	} {
-		if !strings.Contains(sel, want) {
-			t.Errorf("selected panel must show the need as a bar %q: got %q", want, sel)
+	sel, meters := m4Sel(t, m4Fixture(t))
+	for id, value := range map[string]int{"fullness": 30, "energy": 60, "health": 100} {
+		want := panelMeter{Value: value, Min: 0, Max: 100}
+		if got := meters["person-meter-"+id]; got != want {
+			t.Errorf("%s meter: got %+v, want %+v", id, got, want)
 		}
 	}
-	if !strings.Contains(sel, "Mira") || !strings.Contains(sel, "gather") || !strings.Contains(sel, "carry 3") {
+	if !strings.Contains(sel, "Mira") || !strings.Contains(sel, "gathering berries") || !strings.Contains(sel, "Food carried · 3") {
 		t.Errorf("selection must keep name, action and carry: got %q", sel)
 	}
 }
@@ -90,7 +92,7 @@ func TestM4PanelBarsHeadless(t *testing.T) {
 // decisions with the reason given; a 12-entry history must render only the
 // newest 10 (reason02..reason11 present, reason00/reason01 gone).
 func TestM4PanelLastTenHeadless(t *testing.T) {
-	sel := m4SelText(t, m4Fixture(t))
+	sel, _ := m4Sel(t, m4Fixture(t))
 	for i := 2; i < 12; i++ {
 		want := fmt.Sprintf("reason%02d", i)
 		if !strings.Contains(sel, want) {
@@ -129,8 +131,8 @@ func TestSpectatorHistoryAndDestination(t *testing.T) {
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	got := m4SelText(t, path)
-	for _, want := range []string{"Now · eat", "Plan step 1 · walk to the berry bushes (west)", "06:00 gather · stocking the pantry ×2 today", "Fullness"} {
+	got, _ := m4Sel(t, path)
+	for _, want := range []string{"Mira is eating", "Current step · 1. walk to the berry bushes (west)", "06:00 gather · stocking the pantry ×2 today", "Fullness"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in %q", want, got)
 		}

@@ -77,8 +77,7 @@ class H(BaseHTTPRequestHandler):
         with LOCK:
             STATE["cur"] -= 1
         if MODE == "slow":
-            msg = json.dumps({"action": "idle", "target": "", "say": "",
-                              "reason": "model said so"})
+            msg = json.dumps({"do": "forager", "why": "model said so"})
         else:
             msg = "sure thing, I am idle"  # prose, not JSON -> fallback
         out = json.dumps({"choices": [{"message": {"content": msg}}]}).encode()
@@ -140,7 +139,7 @@ ok "clock keeps running against the 3 s model ($d ticks in 5 s at 1x, ~2 ticks/s
 curl -sf -X POST "http://localhost:$PORT/api/speed" -d "16" >/dev/null 2>&1 \
 	|| die "POST /api/speed 16 failed"
 curl -sf -X POST "http://localhost:$PROSE_PORT/api/speed" -d "16" >/dev/null 2>&1 || true
-wait_feed "$PORT" "model" 25 || die "no model-marked decision within 25 s at 16x"
+wait_feed "$PORT" "model\)" 25 || die "no model-marked decision within 25 s at 16x"
 ok "decisions arrive from the model and are marked (model)"
 
 stats=$(curl -sf "http://localhost:$FAKE/" 2>/dev/null) \

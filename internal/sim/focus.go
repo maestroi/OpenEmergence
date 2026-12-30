@@ -27,11 +27,13 @@ type Focus struct {
 func (w *World) Focus(i int) Focus {
 	v := &w.villagers[i]
 	if v.Dead {
+		// A name can be reused after its grave is cleared, so take the
+		// death that happened after this person was born, not the first
+		// death carrying the name.
 		day := 0
 		for _, d := range w.deaths {
-			if d.Name == v.Name {
+			if d.Name == v.Name && d.Tick >= v.bornTick {
 				day = d.Tick / DayTicks
-				break
 			}
 		}
 		return Focus{Full: fmt.Sprintf("gone: died on day %d", day), Short: "gone"}

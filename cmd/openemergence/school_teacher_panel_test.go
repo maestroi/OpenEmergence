@@ -67,7 +67,7 @@ func TestSchoolTeacherPanel(t *testing.T) {
 		}
 		return sum.Texts
 	}
-	if got := runMapshot("vrow-" + strconv.Itoa(st.Villagers[0].ID))["sel"]; !strings.Contains(got, "Job · teacher") || !strings.Contains(got, "Teaches · Ana, Lio") {
+	if got := runMapshot("vrow-" + strconv.Itoa(st.Villagers[0].ID))["sel"]; !strings.Contains(got, " · teacher\n") || !strings.Contains(got, "Teaches · Ana, Lio") {
 		t.Errorf("teacher panel must show Job · teacher and Teaches · Ana, Lio; got %q", got)
 	}
 	if got := runMapshot("vrow-" + strconv.Itoa(st.Villagers[1].ID))["sel"]; strings.Contains(got, "Teaches ·") {

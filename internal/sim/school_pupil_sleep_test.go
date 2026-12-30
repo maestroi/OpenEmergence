@@ -37,8 +37,8 @@ func TestSchoolPupilSleepsAtHome(t *testing.T) {
 	if len(v.path) == 0 {
 		t.Fatal("a pupil at nightfall did not walk anywhere")
 	}
-	if v.shift.TX != 41 || v.shift.TY != 32 {
-		t.Fatalf("a pupil at nightfall walks to (%d,%d), want its home's door (41,32)", v.shift.TX, v.shift.TY)
+	if !w.buildings[v.Home].atDoor(v.shift.TX, v.shift.TY) {
+		t.Fatalf("a pupil at nightfall walks to (%d,%d), want its home's door (40 or 41,32)", v.shift.TX, v.shift.TY)
 	}
 	if v.shift.Goal == "school" {
 		t.Fatal("a pupil at nightfall walks to the school instead of home")
@@ -57,7 +57,7 @@ func TestSchoolPupilSleepsAtHome(t *testing.T) {
 	if len(w.villagers[1].path) == 0 || w.villagers[1].shift.Goal == "school" {
 		t.Fatalf("a rested pupil at 02:40 did not walk home: path=%d goal=%q", len(w.villagers[1].path), w.villagers[1].shift.Goal)
 	}
-	if w.villagers[1].shift.TX != 41 || w.villagers[1].shift.TY != 32 {
+	if s := w.villagers[1].shift; !w.buildings[w.villagers[1].Home].atDoor(s.TX, s.TY) {
 		t.Fatalf("a rested pupil at 02:40 walks to (%d,%d), want its home's door (41,32)", w.villagers[1].shift.TX, w.villagers[1].shift.TY)
 	}
 

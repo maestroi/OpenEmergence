@@ -16,7 +16,7 @@ nothing is downloaded and nothing is fetched from another site.
 
     You should see:
 
-        0.15.0
+        0.15.5
 
 ## Watch a child learn at home
 
@@ -27,23 +27,22 @@ nothing is downloaded and nothing is fetched from another site.
 
     You should see:
 
-        Oskar thought of writing things down, 40 days after the first workshop.
-        Tsipu learned to write at school.
-        Lzolu learned to write at school.
-        Bnimo learned to write at school.
-        Uana learned to write at school.
-        Sloli learned to write at school.
-        Dkapi learned to write at school.
-        Lzusu learned to write at school.
-        Ctosa learned to write at school.
-        Ntelu learned to write at school.
-        Lezo learned to write at school.
-        Ksose learned to write at school.
+        Per thought of writing things down.
+        Peter learned to write at school.
+        Freja learned to write at school.
+        Emelie learned to write at school.
+        Sven learned to write at school.
+        Leo learned to write at school.
+        Albin learned to write at school.
+        Ebbe learned to write at school.
+        Maria learned to write at school.
+        Katarina learned to write at school.
+        Margit learned to write at school.
         survivors: 60
-        state: fffc4b87ef7c78ee
+        state: fba4711e82a03d89
 
-   The first line is the idea coming forty days after the first workshop
-   (day 104) — nobody had lost a craft first. Most of the children then
+   The first line is the idea: it comes on day 165, when the last skilled
+   quarrier dies and the village loses that craft. The children then
    learn to write at the school, ten mornings at a time.
 
 3. Save the same village on day 180 at 10:00 and serve it, so you can
@@ -56,23 +55,21 @@ nothing is downloaded and nothing is fetched from another site.
     first, so the days do not run away while you look.
 
 4. Press **Villagers** under the map, then the row for the pupil.
-   Its panel says `can write`, and its focus line says it is at
-   school.
+   It is at school. Open **What they know** in its panel: it says
+   `Can write`.
 
-   The pupil to press is **Tsipu**.
-   The teacher this morning is **Lzolu**.
+   The pupil to press is **Leo**.
+   The teacher this morning is **Peter**.
 
-   Press **Lzolu** instead: its panel says `can write` too, and as
-   the teacher it says
-   `teacher: teaching at the school`.
+   Press **Peter** instead: **What they know** says `Can write` too, and
+   **Recent activity** starts with `teacher: teaching at the school`.
 
-5. Look at the pupil's line. Press **Tsipu** again: its panel says
-   `can write`, and below it `At school · learns …` — the job it is
-   learning now. A pupil still learning to write says `At school ·
+5. Look at the pupil's line. Press **Leo** again: near the top its panel
+   says `At school · learns …`, the job it is learning now. A pupil still learning to write says `At school ·
    N of 10 days, learns to write` instead.
 
-6. Look at the teacher's pupils. Press **Lzolu** again: its panel says
-   `Job · teacher`, and next `Teaches · …` with the names of the
+6. Look at the teacher's pupils. Press **Peter** again: its panel says
+   `teacher` behind the age, and `Teaches · …` with the names of the
    pupils it teaches this morning.
 
 7. Find the school on the map. It is a building of its own, different
@@ -95,9 +92,9 @@ nothing is downloaded and nothing is fetched from another site.
 
     You should see:
 
-        state: 0c3681977970e78a
+        state: 15f923006e48f5fb
 
-   That is the state of the version before this goal.
+   That is the state of version 0.15.5, which had no school.
 
 ## The checks
 
@@ -137,8 +134,8 @@ nothing is downloaded and nothing is fetched from another site.
    walking to the storehouse; `school-teacher-focus` covers the panel
    line for a teacher; `school-roof` covers the roof joining the
    walls in the picture; `school-tryit-day180` covers steps 2 and 4
-   above: every line the 28800-tick run prints, and Lzolu teaching
-   and Tsipu at school at 10:00 on day 180.
+   above: every line the 28800-tick run prints, and Peter teaching
+   and Leo at school at 10:00 on day 180.
 
 13. Families on day 400. Play seed 1 for 400 days with the rules of a
     world from before the school, and serve it paused:

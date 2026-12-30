@@ -734,7 +734,7 @@ func (w *World) dayTurnVillage() []Event {
 // personality, sleeping outside, never working (GOAL "Families and births").
 // It returns the birth's feed event.
 func (w *World) birth(bi, i, j int) Event {
-	name := birthName(w.seed, w.births, w.taken())
+	name := w.childName()
 	personality := personalityFor(w.seed, name)
 	parents := &w.villagers[i]
 	kids := &w.villagers[j]
@@ -754,6 +754,59 @@ func (w *World) birth(bi, i, j int) Event {
 	}
 	w.pushFeed(ev)
 	return ev
+}
+
+// childName picks a child's first name: with real_names on, a common name
+// unique among everybody still in the list, living and dead alike — a name
+// shared with a grave would make name-keyed lookups (decisions, plans,
+// Focus) pick the wrong person. A name frees up only when clearGraves
+// takes the grave away, so the pool still lasts for hundreds of births.
+// Otherwise the old seed name.
+func (w *World) childName() string {
+	if w.Rule("real_names") == 1 {
+		taken := map[string]bool{}
+		for _, v := range w.villagers {
+			if v.Name != "" {
+				taken[v.Name] = true
+			}
+		}
+		if name, ok := pickRealName(w.seed, w.births, taken); ok {
+			return name
+		}
+	}
+	return birthName(w.seed, w.births, w.taken())
+}
+
+// realNames are common first names in the founders' style.
+var realNames = []string{
+	"Mira", "Tomas", "Ana", "Kiran", "Bea", "Oskar", "Nila", "Remy", "Juno", "Pia",
+	"Luna", "Isla", "Dina", "Rosa", "Ada", "Hugo", "Kaya", "Eero", "Otto", "Nils",
+	"Elin", "Sven", "Freya", "Lars", "Ingrid", "Bjorn", "Astrid", "Emil", "Sofia", "Noah",
+	"Elias", "Maja", "Albin", "Selma", "Viktor", "Hanna", "Olle", "Liv", "Axel", "Elsa",
+	"Filip", "Emma", "Gustav", "Alice", "Hjalmar", "Sigrid", "Rune", "Tove", "Mats", "Karin",
+	"Per", "Anna", "Johan", "Maria", "Anders", "Eva", "Lars-Erik", "Birgitta", "Sten", "Gun",
+	"Torsten", "Inger", "Bo", "Ulla", "Jan", "Margit", "Kjell", "Barbro", "Sune", "Rut",
+	"Gunnar", "Maj", "Rolf", "Kristina", "Lennart", "Susanne", "Christer", "Anita", "Mikael", "Yvonne",
+	"Peter", "Monica", "Lena", "Stefan", "Katarina", "Jesper", "Helena", "Martin", "Anna-Lena", "Daniel",
+	"Carina", "Andreas", "Marcus", "Johanna", "Tobias", "Emelie", "Simon", "Josefin", "Elinor", "Oscar",
+	"Alma", "Leo", "Saga", "Vincent", "Erik", "Molly", "Agnes", "Oliver", "Arvid", "Majken",
+	"Felix", "Clara", "Ebba", "Noel", "Alva", "Isak", "Freja", "Thea", "Lucas", "Wilma",
+	"Ebbe", "Viggo",
+}
+
+// pickRealName deterministically picks a real name not in living; ok=false
+// when every name is taken by a living person.
+func pickRealName(seed int64, n int, living map[string]bool) (string, bool) {
+	h := fnv.New64a()
+	_, _ = fmt.Fprintf(h, "%d:%d", seed, n)
+	sum := h.Sum64()
+	for attempt := 0; attempt < len(realNames)*4; attempt++ {
+		s := sum ^ uint64(attempt)*0x9E3779B97F4A7C15
+		if name := realNames[s%uint64(len(realNames))]; !living[name] {
+			return name, true
+		}
+	}
+	return "", false
 }
 
 // birthName derives a child's name from the seed and the birth count — a pure

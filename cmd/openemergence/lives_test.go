@@ -142,9 +142,7 @@ func TestLifeCarriesFamily(t *testing.T) {
 func TestLifeForgottenTreePerson(t *testing.T) {
 	t.Parallel()
 	w := sim.NewWorld(1)
-	w.SetRule("care", 0) // from before long lives
-	w.SetRule("life_days", 120)
-	w.SetRule("child_days", 12)
+	w.RulesFromBefore("care")
 	w.SetBrain(llm.NewStub(1))
 	for range 100 * sim.DayTicks {
 		w.Tick()
@@ -212,6 +210,7 @@ func TestLifeForgottenTreePerson(t *testing.T) {
 func TestLifeFromBefore(t *testing.T) {
 	t.Parallel()
 	w := sim.NewWorld(5)
+	w.RulesFromBefore("go_home") // person 1 has news in days 41 to 50 only without it
 	w.SetBrain(llm.NewStub(5))
 	for range 40 * sim.DayTicks {
 		w.Tick()

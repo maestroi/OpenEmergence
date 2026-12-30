@@ -107,6 +107,7 @@ func (w *World) homeWriting(taught map[int]bool) {
 // The school morning, in ticks of the day: 8:00 to 12:00. One tick is ten
 // minutes, so a counted morning needs two hours — 12 ticks — at the door.
 const (
+	schoolEarlyStart   = 24 // breakfast from 04:00 (schoolEarly)
 	schoolWalkStart    = 36 // pupils walk from the morning choice; presence counts from 8:00
 	schoolPupilWalk    = 36 // pupils walk from home at 06:00, like the morning choice
 	schoolMorningStart = 48
@@ -371,6 +372,31 @@ func (w *World) schoolMorningParticipant(i int) bool {
 		return w.olderChild(i)
 	}
 	return v.wasTeacher
+}
+
+// schoolEarly reports whether i has breakfast before the 06:00 walk: an
+// older child, or a grown-up who can write and so may be asked to teach.
+// Everybody sleeps at home (rule go_home), often far from the store, and a
+// breakfast after 06:00 ends the walk to school too late for the morning to
+// count. Somebody tired sleeps on.
+func (w *World) schoolEarly(i int) bool {
+	tod := w.tick % DayTicks
+	if tod < schoolEarlyStart || tod >= schoolWalkStart || !w.goHomeOn() || !w.schoolOpen() {
+		return false
+	}
+	v := &w.villagers[i]
+	if v.Sleeping && v.Energy < napUntil || v.Energy < 50 {
+		return false
+	}
+	return w.olderChild(i) || !v.IsChild && v.CanWrite && w.pupils() > 0
+}
+
+// earlyBreakfast reports whether i, up before 06:00 for school, needs a meal
+// to last until noon.
+func (w *World) earlyBreakfast(i int) bool {
+	v := &w.villagers[i]
+	return w.schoolEarly(i) && v.Hunger >= w.Rule("eat_relief") &&
+		v.Hunger+w.Rule("hunger_per_tick")*(schoolMorningEnd-w.tick%DayTicks) > HealthHungerAt
 }
 
 // farFromHome reports whether villager i stands more than two squares

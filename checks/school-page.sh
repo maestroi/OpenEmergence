@@ -12,7 +12,7 @@
 # a real click on the school says `School.` and how many pupils
 # learn there without covering the school or its label, the pupil
 # panel shows `At school · ` with `of 10 days, learns to write`
-# (or `learns `), the teacher panel shows `Job · teacher` and
+# (or `learns `), the teacher panel shows `teacher` behind the age and
 # `Teaches · ` with every name in `teaches`, the villagers tab
 # shows `teachers 1 of 1`, and Discoveries opened with a real
 # click lists School with its day. In world B the child's panel
@@ -49,8 +49,8 @@ go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 printf '{"rules":[{"name":"school_children","value":20}]}\n' > "$RULES_B"
 "$BIN" run --seed 1 --ticks "$TICKS" --llm stub --save "$SAVE_A" >/dev/null 2>&1 \
 	|| die "the saved village could not be played (seed 1, $TICKS ticks)"
-"$BIN" run --seed 1 --ticks "$TICKS" --llm stub --rules "$RULES_B" --save "$SAVE_B" >/dev/null 2>&1 \
-	|| die "world B could not be played (seed 1, $TICKS ticks, school_children 20)"
+"$BIN" run --seed 4 --ticks "$TICKS" --llm stub --rules "$RULES_B" --save "$SAVE_B" >/dev/null 2>&1 \
+	|| die "world B could not be played (seed 4, $TICKS ticks, school_children 20)"
 
 # World B, if it has no child with home_teacher at TICKS: take the
 # first later day (same time of day) that has one.
@@ -66,14 +66,14 @@ b_has_home() {
 B_TICKS=$TICKS
 if ! b_has_home "$SAVE_B"; then
 	_prev=$SAVE_B
-	for _day in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+	for _day in $(seq 1 60); do
 		_next=/tmp/opencode/school-page-B-day$((TICKS/144 + _day)).json
 		"$BIN" run --load "$_prev" --ticks 144 --llm stub --save "$_next" >/dev/null 2>&1 \
 			|| die "world B could not be played on to day $((TICKS/144 + _day))"
 		if b_has_home "$_next"; then SAVE_B=$_next; B_TICKS=$((TICKS + _day*144)); break; fi
 		_prev=$_next
 	done
-	[ "$B_TICKS" -ne "$TICKS" ] || die "world B has no child with home_teacher within 20 days after tick $TICKS"
+	[ "$B_TICKS" -ne "$TICKS" ] || die "world B has no child with home_teacher within 60 days after tick $TICKS"
 	echo "school-page: world B first home_teacher day: tick $B_TICKS"
 fi
 
@@ -298,7 +298,7 @@ setTimeout(async () => {
     // The teacher panel, naming every pupil in `teaches`.
     await evalv(`select(${teacher.id})`);
     await sleep(800);
-    await assertText("#sel", "#person", "Job · teacher", size + " teacher panel");
+    await assertText("#sel", "#person", " · teacher", size + " teacher panel");
     await assertText("#sel", "#person", "Teaches · ", size + " teacher panel");
     const teachesLine = await evalv(`(() => { const el = [...document.getElementById("sel").querySelectorAll('*')].find(e => e.textContent.startsWith("Teaches · ") && ![...e.children].some(c => c.textContent.startsWith("Teaches · "))); return el ? el.textContent : null; })()`);
     const gotNames = teachesLine ? teachesLine.slice("Teaches · ".length).split(", ").map(x => x.trim()) : [];

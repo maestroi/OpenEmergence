@@ -73,7 +73,7 @@ func TestSchoolChildPanel(t *testing.T) {
 	if got := runMapshot(st.Villagers[0].ID); !strings.Contains(got, "At school · 4 of 10 days, learns to write") {
 		t.Errorf("child at school must show the days line; got %q", got)
 	}
-	if got := runMapshot(st.Villagers[1].ID); !strings.Contains(got, "can write") || !strings.Contains(got, "At school · learns farming") {
+	if got := runMapshot(st.Villagers[1].ID); !strings.Contains(got, "Can write") || !strings.Contains(got, "At school · learns farming") {
 		t.Errorf("writing child must show can write and learns farming; got %q", got)
 	}
 	if got := runMapshot(st.Villagers[2].ID); !strings.Contains(got, "At school") || strings.Contains(got, "learns") {

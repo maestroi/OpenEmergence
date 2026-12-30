@@ -31,10 +31,7 @@ func playDays(w *sim.World, days int) {
 // the fishing hut not found.
 func TestDiscoveriesSeed1Day100(t *testing.T) {
 	w := stubVillage(1)
-	w.SetRule("land", 0) // the days are from before land
-	w.SetRule("care", 0) // and long lives
-	w.SetRule("life_days", 120)
-	w.SetRule("child_days", 12)
+	w.RulesFromBefore("land")
 	playDays(w, 100)
 	want := map[string]int{
 		"house": 3, "farm_plot": 8, "stone_village": 38, "town": 39,

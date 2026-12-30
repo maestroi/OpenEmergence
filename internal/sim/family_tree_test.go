@@ -287,10 +287,7 @@ func TestFamilyTreeSaveLoadReplay(t *testing.T) {
 func TestFamilyTreeOldBookPartnersBeside(t *testing.T) {
 	t.Parallel()
 	w := stubVillage(1)
-	w.SetRule("land", 0) // the Nym family is from before land
-	w.SetRule("care", 0) // and long lives
-	w.SetRule("life_days", 120)
-	w.SetRule("child_days", 12)
+	w.RulesFromBefore("land")
 	for range 100 * sim.DayTicks {
 		w.Tick()
 	}
