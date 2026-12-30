@@ -113,6 +113,13 @@ type SaveField struct {
 	Roots   bool `json:"roots,omitempty"` // goal-8 M3: the crop is roots
 }
 
+// SaveBridge is one bridge as saved (bridges.go): its squares in order.
+type SaveBridge struct {
+	Tiles []int `json:"tiles"`
+	Done  bool  `json:"done,omitempty"`
+	Saved int   `json:"saved,omitempty"`
+}
+
 // copyIntMap copies a tile-keyed resource map for the save document.
 func copyIntMap(m map[int]int) map[int]int {
 	out := map[int]int{}
@@ -154,7 +161,8 @@ type SaveVillager struct {
 	// villager keeps working at its work.
 	WorkKind  string `json:"workKind,omitempty"`
 	WorkTile  int    `json:"workTile,omitempty"`
-	StoneTile int    `json:"stoneTile,omitempty"` // stonepaths.go: the square being paved
+	StoneTile  int    `json:"stoneTile,omitempty"`  // stonepaths.go: the square being paved
+	BridgeTile int    `json:"bridgeTile,omitempty"` // bridges.go: the water square being built
 	// goal-7 M4 (GOAL "Tools"): the uses left on the carried tool, 0 for none
 	// — omitempty, so a town-0 world's document is the one from before this goal.
 	Tool int `json:"tool,omitempty"`
@@ -257,6 +265,8 @@ type SaveDoc struct {
 	Wear             map[int]int    `json:"wear,omitempty"`             // layout: tile -> steps, for the squares that have any
 	StonePaths       map[int]bool   `json:"stonePaths,omitempty"`       // stonepaths.go: the paved squares
 	StoneWork        map[int]int    `json:"stoneWork,omitempty"`        // stonepaths.go: work banked on squares being paved
+	Bridges          []SaveBridge   `json:"bridges,omitempty"`          // bridges.go: finished and planned bridges
+	BridgeWork       map[int]int    `json:"bridgeWork,omitempty"`       // bridges.go: work banked on squares being built
 	Size             int            `json:"size,omitempty"`             // squares on a side of the map (0 = 64, from before maps had a size)
 	Stage            int            `json:"stage,omitempty"`            // evolve: the village's stage, 0 = the first
 	Move             *Move          `json:"move,omitempty"`             // evolve: the move under way
@@ -308,7 +318,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"real_names", 0}, {"go_home", 0}, {"school", 0}, {"stone_paths", 0}, {"life_days", 120}, {"child_days", 12}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"real_names", 0}, {"go_home", 0}, {"school", 0}, {"stone_paths", 0}, {"bridges", 0}, {"life_days", 120}, {"child_days", 12}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -364,6 +374,13 @@ func (w *World) Snapshot() SaveDoc {
 	doc.Wear = copyIntMap(w.wear)
 	doc.StonePaths = copyTileSet(w.stonePaths)
 	doc.StoneWork = copyIntMap(w.stoneBank)
+	for _, b := range w.bridges {
+		doc.Bridges = append(doc.Bridges, SaveBridge{Tiles: slices.Clone(b.Tiles), Done: b.Done, Saved: b.Saved})
+	}
+	if w.bridge != nil {
+		doc.Bridges = append(doc.Bridges, SaveBridge{Tiles: slices.Clone(w.bridge.Tiles), Done: w.bridge.Done, Saved: w.bridge.Saved})
+	}
+	doc.BridgeWork = copyIntMap(w.bridgeWorkBank)
 	doc.Deaths = w.Deaths()
 	doc.Lives = w.lives.copy()
 	// goal-4 M1b: the resource overlays and the work in flight ride the save
@@ -389,7 +406,7 @@ func (w *World) Snapshot() SaveDoc {
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health, Carry: v.Carry,
 			CarryWood: v.CarryWood, CarryStone: v.CarryStone, CarryFish: v.CarryFish,
 			FishWork: v.fishWork,
-			WorkKind: v.workKind, WorkTile: v.workTile, StoneTile: v.stoneTile,
+			WorkKind: v.workKind, WorkTile: v.workTile, StoneTile: v.stoneTile, BridgeTile: v.bridgeTile,
 			Tool:   v.Tool,
 			Fights: v.fights, Bucket: v.bucket, Poured: v.poured,
 			Knows:          slices.Clone(v.Knows),
@@ -614,6 +631,22 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		wear:          copyIntMap(doc.Wear),
 		stonePaths:    copyTileSet(doc.StonePaths),
 		stoneBank:     copyIntMap(doc.StoneWork),
+		bridgeWorkBank: copyIntMap(doc.BridgeWork),
+	}
+	for _, sb := range doc.Bridges { // bridges.go: done bridges stand, the plan resumes
+		b := Bridge{Tiles: slices.Clone(sb.Tiles), Done: sb.Done, Saved: sb.Saved}
+		if b.Done {
+			w.bridges = append(w.bridges, b)
+			if w.bridgeTiles == nil {
+				w.bridgeTiles = map[int]bool{}
+			}
+			for _, t := range b.Tiles {
+				w.bridgeTiles[t] = true
+			}
+		} else if w.bridge == nil {
+			bb := b
+			w.bridge = &bb
+		}
 	}
 	for _, b := range doc.Buildings {
 		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Burn: b.Burn, Wet: b.Wet, Ruined: b.Ruined, Why: b.Why, Books: slices.Clone(b.Books), WriterBuilt: b.WriterBuilt, Level: b.Level, Task: b.Task, Moved: b.Moved, Sized: b.Sized, Corner: b.Corner})
@@ -671,7 +704,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			Hunger: sv.Hunger, Energy: sv.Energy, Health: sv.Health, Carry: sv.Carry,
 			CarryWood: sv.CarryWood, CarryStone: sv.CarryStone, CarryFish: sv.CarryFish,
 			fishWork: sv.FishWork,
-			workKind: sv.WorkKind, workTile: sv.WorkTile, stoneTile: sv.StoneTile,
+			workKind: sv.WorkKind, workTile: sv.WorkTile, stoneTile: sv.StoneTile, bridgeTile: sv.BridgeTile,
 			Tool:   sv.Tool,
 			fights: sv.Fights, bucket: sv.Bucket, poured: sv.Poured,
 			Knows:          append([]string(nil), sv.Knows...),

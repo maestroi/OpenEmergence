@@ -427,7 +427,7 @@ func (w *World) clearGraves() {
 		if !v.Dead || v.Name == "" || w.tick-v.since < graveDays*DayTicks {
 			continue
 		}
-		*v = Villager{ID: i, Dead: true, Home: -1, Action: "gone", Job: "none", workTile: -1, stoneTile: -1, planIdx: -1}
+		*v = Villager{ID: i, Dead: true, Home: -1, Action: "gone", Job: "none", workTile: -1, stoneTile: -1, bridgeTile: -1, planIdx: -1}
 		w.forget(i)
 	}
 }
@@ -450,6 +450,9 @@ func (w *World) forget(i int) {
 // settle gives a new villager a place in the lists, one that is free or a new
 // one at the end, and returns it.
 func (w *World) settle(v Villager) int {
+	if v.workKind != "bridge" { // a fresh villager holds no bridge claim (bridges.go)
+		v.bridgeTile = -1
+	}
 	v.since = w.tick
 	for i := range w.villagers {
 		if w.Gone(i) {

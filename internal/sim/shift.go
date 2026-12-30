@@ -542,6 +542,11 @@ func (w *World) shiftStep(i int) (act, note string) {
 	if act, note = w.archiveWork(i); act != "" || len(v.path) > 0 {
 		return act, note
 	}
+	if v.workKind == "bridge" || v.workKind == "" && v.bridgeTile >= 0 { // in flight: finish the square before other work; bridgeTile is the claim, kept through hunger errands that clear workKind
+		if act = w.bridgeWork(i); act != "" || len(v.path) > 0 {
+			return act, ""
+		}
+	}
 	if v.workKind == "stone" { // in flight: finish the square before other work
 		if act = w.stoneWork(i); act != "" || len(v.path) > 0 {
 			return act, ""
@@ -549,9 +554,12 @@ func (w *World) shiftStep(i int) (act, note string) {
 	}
 	act, note = w.workAs(i)
 	if act == "" && len(v.path) == 0 {
-		// The work ran out: paving is the last thing a village does, but
+		// The work ran out: bridges come before stone paths, and both
 		// before picking berries or hauling, which almost always find
-		// something and would starve it out.
+		// something and would starve them out.
+		if act = w.bridgeWork(i); act != "" || len(v.path) > 0 {
+			return act, note
+		}
 		if act = w.stoneWork(i); act != "" || len(v.path) > 0 {
 			return act, note
 		}

@@ -73,7 +73,7 @@ func (w *World) Doors(i int) (out []int) {
 // Paths lists the squares worn to a path, in order; none without the rule.
 func (w *World) Paths() (out []int) {
 	for t := range w.wear {
-		if w.layoutOn() && w.isPath(t) {
+		if w.layoutOn() && w.isPath(t) && !w.bridgeDone(t) {
 			out = append(out, t)
 		}
 	}
@@ -135,6 +135,15 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 			enter[t] = stone
 		}
 	}
+	// A finished bridge is walked like a path; one being measured is too.
+	if w.bridgesOn() {
+		for t := range w.bridgeTiles {
+			enter[t] = 100
+		}
+	}
+	for t := range w.bridgeHyp {
+		enter[t] = 100
+	}
 	// A step costs one of three numbers (stone < path < grass), so three
 	// plain queues stay in order by themselves.
 	stones, paths, rest := w.queues[0][:0], w.queues[1][:0], w.queues[2][:0]
@@ -169,8 +178,9 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 				continue
 			}
 			u := y*size + x
-			// out of a building is allowed, into one is not
-			if cost[u] >= 0 || tiles[u] != Grass || walls[u] && !walls[t] {
+			// out of a building is allowed, into one is not; a finished
+			// bridge (or one being measured) is water that may be walked
+			if cost[u] >= 0 || tiles[u] != Grass && !w.bridgeDone(u) && !w.bridgeTry(u) || walls[u] && !walls[t] {
 				continue
 			}
 			cost[u], prev[u] = cost[t]+enter[u], int32(t)
@@ -252,7 +262,9 @@ func (w *World) walk(i int) {
 	}
 	for v.stride += speed; len(v.path) > 0; v.path = v.path[1:] {
 		t, cost := v.path[0][1]*w.size+v.path[0][0], speed
-		if w.stonePathsOn() && w.stonePaths[t] {
+		if w.bridgeDone(t) {
+			cost = 100
+		} else if w.stonePathsOn() && w.stonePaths[t] {
 			cost = w.Rule("stone_speed")
 		} else if w.wear[t] >= worn {
 			cost = 100
@@ -265,7 +277,9 @@ func (w *World) walk(i int) {
 		}
 		v.stride -= cost
 		v.X, v.Y = v.path[0][0], v.path[0][1]
-		w.wear[t] = min(w.wear[t]+1, 3*worn) // so that a busy path is gone some days after its last step
+		if !w.bridgeDone(t) { // a bridge is built, not worn
+			w.wear[t] = min(w.wear[t]+1, 3*worn) // so that a busy path is gone some days after its last step
+		}
 		w.dayWalked++
 	}
 	v.stride = 0
@@ -600,7 +614,7 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school", "stone_paths"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school", "stone_paths", "bridges"}
 
 // shortLives are the days people lived and grew up in before the rule `care`.
 var shortLives = []SaveRule{{Name: "life_days", Value: 120}, {Name: "child_days", Value: 12}}

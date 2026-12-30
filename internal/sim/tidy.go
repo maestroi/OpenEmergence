@@ -240,7 +240,7 @@ func (w *World) oldestGrave() (int, bool) {
 
 func (w *World) clearGrave(i int) {
 	id := w.villagers[i].ID
-	w.villagers[i] = Villager{ID: id, Dead: true, Home: -1, Action: "gone", Job: "none", workTile: -1, stoneTile: -1, planIdx: -1}
+	w.villagers[i] = Villager{ID: id, Dead: true, Home: -1, Action: "gone", Job: "none", workTile: -1, stoneTile: -1, bridgeTile: -1, planIdx: -1}
 	w.forget(i)
 }
 
@@ -525,6 +525,14 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 			enter[t] = stone
 		}
 	}
+	if w.bridgesOn() {
+		for t := range w.bridgeTiles {
+			enter[t] = 100
+		}
+	}
+	for t := range w.bridgeHyp {
+		enter[t] = 100
+	}
 	if w.tidyOn() && !w.fieldDest {
 		for t, on := range planted {
 			if on && !w.stonePaths[t] {
@@ -578,7 +586,7 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 				continue
 			}
 			u := y*size + x
-			if cost[u] >= 0 || tiles[u] != Grass || walls[u] && !walls[t] {
+			if cost[u] >= 0 || tiles[u] != Grass && !w.bridgeDone(u) && !w.bridgeTry(u) || walls[u] && !walls[t] {
 				continue
 			}
 			cost[u], prev[u] = cost[t]+enter[u], int32(t)

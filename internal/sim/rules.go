@@ -216,6 +216,20 @@ var defaultRuleTable = []Rule{
 	{Name: "stone_speed", Unit: "% of the speed on grass", Default: 50, Min: 10, Max: 100},
 	{Name: "stone_reserve", Unit: "stone kept in store", Default: 60, Min: 0, Max: 1000},
 	{Name: "stone_workers", Unit: "people paving at a time", Default: 4, Min: 1, Max: 10},
+	// Bridges (bridges.go): 1 in a new world; a save from before the rule
+	// loads with 0 (laterRules, preChangeRuleDefaults). It counts only
+	// from the stone village stage on, while `layout` and `evolve` do,
+	// and goes before stone paths.
+	{Name: "bridges", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "bridge_max", Unit: "squares long, at most", Default: 4, Min: 1, Max: 8},
+	{Name: "bridge_wood", Unit: "wood per square", Default: 1, Min: 1, Max: 10},
+	{Name: "bridge_stone", Unit: "stone per square", Default: 1, Min: 0, Max: 10},
+	{Name: "bridge_work", Unit: "ticks to build one square", Default: 12, Min: 1, Max: 100},
+	{Name: "bridge_min_saved", Unit: "steps saved, at least", Default: 100, Min: 1, Max: 1000},
+	{Name: "bridge_wood_reserve", Unit: "wood kept in store", Default: 20, Min: 0, Max: 1000},
+	{Name: "bridge_workers", Unit: "people building at a time", Default: 3, Min: 1, Max: 10},
+	{Name: "bridge_gap", Unit: "squares between two bridges", Default: 6, Min: 0, Max: 32},
+	{Name: "bridge_max_total", Unit: "bridges in all", Default: 3, Min: 0, Max: 20},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.
