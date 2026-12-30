@@ -392,6 +392,7 @@ func serve(args []string) int {
 			return 2
 		}
 		tracker.setModel() // M2a: the model panel shows shares, not stub
+		c.Auto = auto      // goal-3 L40: in auto mode the timeout runs from slot acquisition
 		httpBrain = c
 		// goal-5 M5b (GOAL.md L10): the panel routes every ask — the village
 		// starts on the model, /api/admin/brain switches it or one villager.
