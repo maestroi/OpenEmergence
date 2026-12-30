@@ -14,8 +14,8 @@ die() { echo "FAIL: $1"; exit 1; }
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-# Day 3 minus 33 ticks: the first house has not finished yet.
-"$TMP/oe" run --seed 1 --ticks 300 --llm stub --save "$TMP/early.json" >/dev/null 2>&1 || die "the early village could not be played"
+# 31 ticks before the first house finishes (tick 231).
+"$TMP/oe" run --seed 1 --ticks 200 --llm stub --save "$TMP/early.json" >/dev/null 2>&1 || die "the early village could not be played"
 "$TMP/oe" run --seed 1 --ticks 14400 --llm stub --rules checks/before-land.json --save "$TMP/day100.json" >/dev/null 2>&1 || die "the day-100 village could not be played"
 start() { # $1 = save file
   "$TMP/oe" serve --load "$1" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
@@ -71,7 +71,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await blank(); await run('localStorage.clear()'); await open();
   need(await run(`document.getElementById('discoveries').hidden`), 'the list is open on arrival');
   // Live: open the list on a paused village, then let it play. The first
-  // house finishes 33 ticks on, and the entry changes by itself.
+  // house finishes 31 ticks on, and the entry changes by itself.
   need(await click(`document.getElementById('discoveriesBtn')`, 'the Discoveries button') >= 30, 'the Discoveries button is too small');
   await until(`document.getElementById('discoveriesCount').textContent === '0 of 11'`, '0 of 11 before the house');
   await run(`fetch('/api/speed', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({speed:16})}).then(r=>r.json())`);
@@ -140,7 +140,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     need(await click(`document.getElementById('discoveriesBtn')`, 'the Discoveries button') >= (mobile ? 44 : 30), 'the Discoveries button is too small');
     await until(`!document.getElementById('discoveries').hidden`, 'the list');
     const list = await text('#discoveriesList');
-    for (const want of ['House', 'Day 3', 'Farm plot', 'Day 8', 'Stone village', 'Day 38', 'Town', 'Day 39', 'Henhouse', 'Quarry pit', 'Workshop', 'Day 40', 'Well', 'Day 75', 'Stone paths', 'Day 42', 'Bridges', 'Day 43', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
+    for (const want of ['House', 'Day 2', 'Farm plot', 'Day 9', 'Stone village', 'Day 50', 'Town', 'Day 51', 'Henhouse', 'Quarry pit', 'Workshop', 'Day 52', 'Well', 'Day 75', 'Stone paths', 'Day 51', 'Bridges', 'Day 61', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
     need(!/fishing hut|archive/i.test(list), size + ': the list names an unfound one: ' + list);
     need((await run(`document.querySelectorAll('#discoveriesList li.unfound').length`)) === 2, size + ': not two ???');
     need(await run(`document.querySelectorAll('#discoveriesList .new').length === 0`), size + ': a first look marks things new');
