@@ -1,8 +1,8 @@
 # Direction
 
-**Focus:** M9 docs: `sh checks/school-docs.sh && grep -q '7 alive · 13 died out' TRY-IT.md && ! grep -q '9 alive · 11 died out' TRY-IT.md` (checks/school-docs.sh does not exist yet; TRY-IT.md currently lacks the day-400 line, failing families-wa-fixes on that grep only).
-**Parked:** M10 until M9 closes. The M1 economy ratchet's full `go test ./internal/sim ./internal/llm -count=1` leg stays as a DONE-gate bullet (hours allowed there) — do not weaken it to fit a 10m item check. The seed-7 hunger fault in LATER.md stays set aside.
-**Watch:** G3M6 sits in its documented 45% flake band, but two consecutive failures mean file one fix, not another bare re-run. Docs rewrites drop lines other checks need: the school TRY-IT rewrite dropped `7 alive · 13 died out`, failing `families-wa-fixes` on the doc grep only (its day-400 counts leg passed) — M9 now restores it.
+**Focus:** M10 release play only: build as the README says, follow TRY-IT.md step by step at 1280x800 and 390x844, then play a new village until a school stands and a child has learned to write there. Pre-play gate: `go build -o /tmp/opencode/oe ./cmd/openemergence && sh checks/school-page.sh && sh checks/school-docs.sh`; every fault found becomes a `- [ ] fix: ...` item with its own check, run before the play repeats.
+**Parked:** The M1 economy ratchet's full `go test ./internal/sim ./internal/llm -count=1` leg stays as a DONE-gate bullet (hours allowed there) — do not weaken it to fit a 10m item check. The seed-7 hunger fault and top-level help fault in LATER.md stay set aside. No release, tag or version bump (GOAL.md asks for none).
+**Watch:** Recorded failures go stale: families-wa-fixes, G3M6 and school-docs all failed in the loop's last record and all passed on this review's single re-run, after their fixes landed. Re-run a recorded failure once before filing anything on it — and never file a bare re-run for a near-threshold flake like G3M6.
 
 **Rulings:**
 - The teacher sleeps at home like everybody else; sleeping at the school is ruled out, also when mornings get tight. M3 lists what may be tried instead, in order.
