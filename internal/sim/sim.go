@@ -303,6 +303,7 @@ type Villager struct {
 	fishWork     int    // fish ticks banked toward the next fish (per villager)
 	workKind     string // M1e (GOAL "Fish"/"Resources"/"Buildings"): the multi-tick work this villager is mid-way through ("fish", "chop", "quarry", "build") — the work advances a tick at a time while the villager stays at it, without spending an ask per work tick
 	workTile     int    // the tile the work targets (tree/rock index, site index; -1 for fish)
+	stoneTile    int    // stonepaths.go: the square being paved while workKind is "stone" (a map tile, not a building index)
 	Action       string
 	Job          string // goal-4 jobs (GOAL "Jobs"): "none" until a job is named (M2)
 	Dead         bool
@@ -736,7 +737,7 @@ func NewWorldSized(seed int64, villagers int, resourceScale float64, size int) *
 		j := starts[i]
 		w.villagers = append(w.villagers, Villager{
 			ID: i, Name: name, Personality: personalityFor(seed, name), X: j % w.size, Y: j / w.size,
-			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle", Job: "none", Home: -1, workTile: -1,
+			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle", Job: "none", Home: -1, workTile: -1, stoneTile: -1,
 		})
 	}
 	w.makeLand()      // land.go: good soil and stony ground

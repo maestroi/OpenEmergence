@@ -212,10 +212,10 @@ var defaultRuleTable = []Rule{
 	// rule loads with 0 (laterRules, preChangeRuleDefaults). It counts only
 	// from the stone village stage on, while `layout` and `evolve` do.
 	{Name: "stone_paths", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
-	{Name: "stone_work", Unit: "ticks to pave one square", Default: 8, Min: 1, Max: 200},
+	{Name: "stone_work", Unit: "ticks to pave one square", Default: 12, Min: 1, Max: 200},
 	{Name: "stone_speed", Unit: "% of the speed on grass", Default: 50, Min: 10, Max: 100},
 	{Name: "stone_reserve", Unit: "stone kept in store", Default: 60, Min: 0, Max: 1000},
-	{Name: "stone_workers", Unit: "people paving at a time", Default: 3, Min: 1, Max: 10},
+	{Name: "stone_workers", Unit: "people paving at a time", Default: 2, Min: 1, Max: 10},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

@@ -427,7 +427,7 @@ func (w *World) clearGraves() {
 		if !v.Dead || v.Name == "" || w.tick-v.since < graveDays*DayTicks {
 			continue
 		}
-		*v = Villager{ID: i, Dead: true, Home: -1, Action: "gone", Job: "none", workTile: -1, planIdx: -1}
+		*v = Villager{ID: i, Dead: true, Home: -1, Action: "gone", Job: "none", workTile: -1, stoneTile: -1, planIdx: -1}
 		w.forget(i)
 	}
 }

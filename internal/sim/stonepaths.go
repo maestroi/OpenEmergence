@@ -70,14 +70,20 @@ func (w *World) stoneWorkersNow() int {
 func (w *World) stoneTarget(i int) int {
 	v := &w.villagers[i]
 	walls := w.blocked()
+	tiles := make([]int, 0, len(w.wear))
+	for t := range w.wear {
+		tiles = append(tiles, t)
+	}
+	slices.Sort(tiles) // map order is random: ties must go to the lowest tile
 	best, bestScore := -1, -1
-	for t, steps := range w.wear {
+	for _, t := range tiles {
+		steps := w.wear[t]
 		if steps < w.Rule("path_steps") || w.stonePaths[t] || w.tiles[t] != Grass || walls[t] {
 			continue
 		}
 		claimed := false
 		for j := range w.villagers {
-			if j != i && !w.villagers[j].Dead && w.villagers[j].workKind == "stone" && w.villagers[j].workTile == t {
+			if j != i && !w.villagers[j].Dead && w.villagers[j].workKind == "stone" && w.villagers[j].stoneTile == t {
 				claimed = true
 				break
 			}
@@ -108,12 +114,12 @@ func (w *World) stoneWork(i int) (act string) {
 	v := &w.villagers[i]
 	if v.IsChild || (v.shift.Do != "builder" && v.shift.Do != "hauler") {
 		if v.workKind == "stone" { // the job changed: free the worker slot, banked work stays
-			v.workKind, v.workTile = "", -1
+			v.workKind, v.stoneTile = "", -1
 		}
 		return ""
 	}
-	if v.workKind == "stone" && v.workTile >= 0 && !w.stonePaths[v.workTile] && w.tiles[v.workTile] == Grass {
-		t := v.workTile
+	if v.workKind == "stone" && v.stoneTile >= 0 && !w.stonePaths[v.stoneTile] && w.tiles[v.stoneTile] == Grass {
+		t := v.stoneTile
 		if v.CarryStone <= 0 {
 			return w.stoneTake(i) // from wherever it stands: walk to the store, take, walk back
 		}
@@ -130,7 +136,7 @@ func (w *World) stoneWork(i int) (act string) {
 					w.stonePaths = map[int]bool{}
 				}
 				w.stonePaths[t] = true
-				v.workKind, v.workTile = "", -1
+				v.workKind, v.stoneTile = "", -1
 				if len(w.stonePaths) == 1 {
 					w.say("The first stone path is laid.")
 					w.recordFound("stone_paths", w.tick)
@@ -143,12 +149,12 @@ func (w *World) stoneWork(i int) (act string) {
 			} else {
 			}
 		} else {
-			v.workKind, v.workTile = "", -1
+			v.workKind, v.stoneTile = "", -1
 		}
 		return ""
 	}
 	if v.workKind == "stone" { // the square is paved or gone: start over
-		v.workKind, v.workTile = "", -1
+		v.workKind, v.stoneTile = "", -1
 	}
 	if !w.stoneWanted() {
 		return "" // starting a new square is the last thing a village does
@@ -159,7 +165,7 @@ func (w *World) stoneWork(i int) (act string) {
 	if v.CarryStone > 0 {
 		// Stone in hand: pave the best square, or carry it back if none.
 		if t := w.stoneTarget(i); t >= 0 {
-			v.workKind, v.workTile = "stone", t
+			v.workKind, v.stoneTile = "stone", t
 			if v.Y*w.size+v.X == t {
 				return w.stoneWork(i)
 			}
@@ -171,7 +177,7 @@ func (w *World) stoneWork(i int) (act string) {
 		return w.haul(i)
 	}
 	if t := w.stoneTarget(i); t >= 0 {
-		v.workKind, v.workTile = "stone", t
+		v.workKind, v.stoneTile = "stone", t
 		if v.Y*w.size+v.X == t {
 			return w.stoneTake(i)
 		}

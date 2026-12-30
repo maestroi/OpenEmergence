@@ -154,6 +154,7 @@ type SaveVillager struct {
 	// villager keeps working at its work.
 	WorkKind string `json:"workKind,omitempty"`
 	WorkTile int    `json:"workTile,omitempty"`
+	StoneTile int   `json:"stoneTile,omitempty"` // stonepaths.go: the square being paved
 	// goal-7 M4 (GOAL "Tools"): the uses left on the carried tool, 0 for none
 	// — omitempty, so a town-0 world's document is the one from before this goal.
 	Tool int `json:"tool,omitempty"`
@@ -388,7 +389,7 @@ func (w *World) Snapshot() SaveDoc {
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health, Carry: v.Carry,
 			CarryWood: v.CarryWood, CarryStone: v.CarryStone, CarryFish: v.CarryFish,
 			FishWork: v.fishWork,
-			WorkKind: v.workKind, WorkTile: v.workTile,
+			WorkKind: v.workKind, WorkTile: v.workTile, StoneTile: v.stoneTile,
 			Tool:   v.Tool,
 			Fights: v.fights, Bucket: v.bucket, Poured: v.poured,
 			Knows:          slices.Clone(v.Knows),
@@ -670,7 +671,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			Hunger: sv.Hunger, Energy: sv.Energy, Health: sv.Health, Carry: sv.Carry,
 			CarryWood: sv.CarryWood, CarryStone: sv.CarryStone, CarryFish: sv.CarryFish,
 			fishWork: sv.FishWork,
-			workKind: sv.WorkKind, workTile: sv.WorkTile,
+			workKind: sv.WorkKind, workTile: sv.WorkTile, stoneTile: sv.StoneTile,
 			Tool:   sv.Tool,
 			fights: sv.Fights, bucket: sv.Bucket, poured: sv.Poured,
 			Knows:          append([]string(nil), sv.Knows...),

@@ -240,7 +240,7 @@ func (w *World) oldestGrave() (int, bool) {
 
 func (w *World) clearGrave(i int) {
 	id := w.villagers[i].ID
-	w.villagers[i] = Villager{ID: id, Dead: true, Home: -1, Action: "gone", Job: "none", workTile: -1, planIdx: -1}
+	w.villagers[i] = Villager{ID: id, Dead: true, Home: -1, Action: "gone", Job: "none", workTile: -1, stoneTile: -1, planIdx: -1}
 	w.forget(i)
 }
 
