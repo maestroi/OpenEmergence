@@ -12,6 +12,7 @@
 - [[School lesson panel]] — M5, SchoolLesson/goesToSchool/schoolSubject, schoolJSON in /api/state, renderSel At school line, TestSchoolChildPanel
 - [[School teacher panel]] — M6, SchoolPupils, teaches in /api/state, Teaches line, afternoon helping-with-the-harvest focus, Gives pupil counts, TestSchoolTeacherPanel
 - [[School discovery]] — M7, school as last discoveryCatalog entry, schoolOn && townOn gate, TestSchoolDiscovery, checks/school-discovery.sh, of 10 vs of 11
+- [[School docs]] — M9, README school chapter, ARCHITECTURE school.go entry, checks/school-docs.sh, TRY-IT whole goal, 99 rules, Discoveries 3 of 11
 - [[School page check]] — checks/school-page.sh, World A seed 1 day 180 paused, CDP 9351/9352 port 8952, school sprite, door-row pupil, pupil/teacher panels, after-noon work, evidence PNGs
 - [[Version manifest]] — VERSION, --version, embed, manifest of record
 - [[Goal-6 outcome gates in CI]] — ci.yml Goal-6 outcome gates step, TestG6SweepMatchesSingleRun, TestG6NoStarvedWithFoodInStore, TestG6VillageShortForm, GOAL Done means outcomes 1/2/short 3/4
