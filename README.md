@@ -1400,9 +1400,13 @@ any pace; `--day auto` runs the stub at `--day-min`.
     docker run --rm -p 8080:8080 openemergence serve --seed 1
 
 The release workflow also publishes this image as
-`ghcr.io/<owner>/<repository>:<version>` (`<version>` is the root `VERSION`
-manifest's content at the tag, e.g. `0.15.5`), so you can pull it instead of
+`ghcr.io/<owner>/<repository>:<version>` (`<version>` is the version in the file `VERSION` at the tag), so you can pull it instead of
 building: `docker pull ghcr.io/<owner>/<repository>:<version>`.
+
+**Releasing**: a release changes only the `VERSION` file and adds a
+`## <version>` section to `CHANGELOG.md` (the version in `VERSION`); tests
+and checks read `VERSION`, so nothing else needs re-recording. Tag the
+commit `v<version>` and the release workflow publishes the image.
 
 ## Running it in a swarm
 
@@ -1423,7 +1427,7 @@ you change are needed:
 
     export OE_HOST=village.example.com        # the Traefik Host rule
     export OE_NETWORK=oe-proxy                # the external proxy network
-    export OE_IMAGE_TAG=0.15.5                 # the image version to run
+    export OE_IMAGE_TAG=1.2.3                 # example: the version in VERSION
     export OE_LLM_URL=http://llm.example.com:8080/v1   # optional model
     export OE_LLM_MODEL=my-model                       # optional model
 

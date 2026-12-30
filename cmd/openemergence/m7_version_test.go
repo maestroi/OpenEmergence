@@ -1,21 +1,23 @@
 package main
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 )
 
 // TestM7VersionFlagPrintsCurrentManifest pins the manifest of record against
-// the built binary's `--version` output — a literal expectation, not the
-// VERSION file itself (that tautology is version_test.go's job). Re-recorded
-// 0.4.0 → 0.5.0 when GOAL-5 M8 bumped the manifest (the re-recorded pin went
-// red on the old manifest first: output "0.4.0", want "0.5.0\n"); before that,
-// 0.3.0 → 0.4.0 at GOAL-4 M8.
+// the built binary's `--version` output: it reads VERSION, so a release
+// changes only that file.
 func TestM7VersionFlagPrintsCurrentManifest(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
+	}
+	manifest, err := os.ReadFile(filepath.Join(root, "VERSION"))
+	if err != nil {
+		t.Fatalf("read VERSION: %v", err)
 	}
 
 	bin := filepath.Join(t.TempDir(), "openemergence")
@@ -29,7 +31,7 @@ func TestM7VersionFlagPrintsCurrentManifest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("--version failed: %v (output %q)", err, got)
 	}
-	if string(got) != "0.15.5\n" {
-		t.Errorf("--version output %q, want %q (VERSION says 0.15.5)", got, "0.15.5\n")
+	if want := string(manifest); string(got) != want {
+		t.Errorf("--version output %q, want %q (VERSION)", got, want)
 	}
 }

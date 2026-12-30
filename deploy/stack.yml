@@ -14,7 +14,9 @@
 # Variables (all with example.com examples, GOAL Constraints — no real hosts):
 #   OE_HOST       the village's host name      (default village.example.com)
 #   OE_NETWORK    the external Traefik network (default oe-proxy)
-#   OE_IMAGE_TAG  the image version            (default 0.15.5)
+#   OE_IMAGE_TAG  the image version (required: the version in VERSION;
+#                 no default, so an unset tag fails loudly instead of
+#                 silently pulling a stale version)
 #   OE_LLM_URL    the model's address, a base URL ending /v1
 #                 (default http://llm.example.com:8080/v1)
 #   OE_LLM_MODEL  the model name               (default example-model)
@@ -25,7 +27,7 @@ services:
   openemergence:
     # The image the release workflow publishes (ghcr.io/<owner>/<repository>),
     # version from the VERSION manifest; override with OE_IMAGE_TAG.
-    image: ghcr.io/example/openemergence:${OE_IMAGE_TAG:-0.15.5}
+    image: ghcr.io/example/openemergence:${OE_IMAGE_TAG:?set OE_IMAGE_TAG to the version in VERSION}
     # ENTRYPOINT is openemergence, CMD serve (Dockerfile); `command` replaces
     # only the CMD. OPENEMERGENCE_ADDR=0.0.0.0 comes from the image ENV, so
     # the container is reachable through the shared network. The password rides

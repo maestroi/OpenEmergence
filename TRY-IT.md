@@ -14,9 +14,7 @@ nothing is downloaded and nothing is fetched from another site.
         go build -o openemergence ./cmd/openemergence
         ./openemergence --version
 
-    You should see:
-
-        0.15.5
+    You should see the version in the file `VERSION`:
 
 ## Watch a child learn at home
 

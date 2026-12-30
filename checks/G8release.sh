@@ -1,12 +1,12 @@
 #!/bin/sh
-# checks/G8release.sh — goal-8 M8: the 0.15.5 release, proven locally.
-# PLAN M8: VERSION says 0.15.5, every pin the bump re-recorded in the same
-# increment carries 0.15.5, CHANGELOG carries the `## 0.10.0` section (the
+# checks/G8release.sh — goal-8 M8: the release, proven locally.
+# PLAN M8: VERSION is the version in VERSION, every pin the bump re-recorded in the same
+# increment carries <version>, CHANGELOG carries the `## 0.10.0` section (the
 # release workflow extracts it verbatim as the release notes), ci.yml runs the
 # nature yardstick (`sh checks/G8nature.sh 1 512`) after the goal-7 step, and
-# a fresh build's `--version` prints 0.15.5. Nothing here pushes a tag or
+# a fresh build's `--version` prints the version in VERSION. Nothing here pushes a tag or
 # publishes a release (a human act, proven locally only; the suggested tag
-# v0.15.5 rides NOTES.md). Headless; artifacts under /tmp/opencode; report to
+# v<version> rides NOTES.md). Headless; artifacts under /tmp/opencode; report to
 # $(git rev-parse --git-dir)/openloop-evidence/G8release.txt.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -20,25 +20,13 @@ die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
 
 # The manifest of record.
 V=$(cat VERSION)
-[ "$V" = "0.15.5" ] || die "VERSION says $V, must say 0.15.5 (M8 bumped the manifest)"
-ok "VERSION says 0.15.5"
-
-# The pins M8 re-recorded in the same bump: every one carries 0.15.5, so no
-# pin still reads 0.9.0.
-for f in cmd/openemergence/m7_version_test.go \
-	cmd/openemergence/m8b_version_bump_test.go \
-	checks/M7.sh checks/G3M8.sh checks/G4M8.sh checks/G5M8.sh \
-	checks/G6M10.sh checks/G7release.sh deploy/stack.yml \
-	TRY-IT.md README.md; do
-	test -f "$f" || die "the version pin file $f is missing"
-	grep -q '0\.15\.5' "$f" || die "the version pin $f does not carry 0.15.5 (VERSION is $V)"
-done
-ok "the eleven pins M8 re-recorded carry 0.15.5"
+grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' VERSION || die "VERSION says $V, not three numbers with dots"
+ok "VERSION says $V"
 
 # The release notes: the section the workflow extracts verbatim.
-grep -q '^## 0.10.0' CHANGELOG.md \
-	|| die "CHANGELOG lacks the '## 0.10.0' section (the release notes the workflow extracts)"
-ok "CHANGELOG carries the '## 0.10.0' section"
+grep -q "^## $V" CHANGELOG.md \
+	|| die "CHANGELOG lacks the '## $V' section (the release notes the workflow extracts)"
+ok "CHANGELOG carries the '## $V' section"
 
 # The workflows parse (actionlint is not installed on this box), and ci.yml
 # runs the nature yardstick AFTER the goal-7 town step — the line order is
@@ -58,8 +46,8 @@ ok "ci.yml runs 'sh checks/G8nature.sh 1 512' (line $ny) after the goal-7 step (
 BIN=/tmp/opencode/oe-g8-release
 go build -o "$BIN" ./cmd/openemergence || die "the build fails"
 got=$("$BIN" --version)
-[ "$got" = "0.15.5" ] || die "openemergence --version prints '$got', want 0.15.5"
+[ "$got" = "$V" ] || die "openemergence --version prints '$got', want $V"
 rm -f "$BIN"
-ok "openemergence --version prints 0.15.5"
+ok "openemergence --version prints $V"
 
 printf 'G8release.sh: PASS (all checks)\n' | tee -a "$R"

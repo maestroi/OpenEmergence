@@ -49,10 +49,10 @@ ok "ci.yml: verify + Terrain + SlowServer + literal outcome gates 1/3/4/6/7/8, n
 # 0.4.0 -> 0.5.0 in the same increment, as GOAL-4 M8 did for 0.3.0 -> 0.4.0
 # and goal-3 M8 for 0.2.0 -> 0.3.0).
 v=$(cat VERSION)
-[ "$v" = "0.15.5" ] || die "VERSION says $v, must say 0.15.5 (goal-6 M10 bumps the manifest)"
-awk '/^## 0\.8\.0/{f=1;next} f&&/^## /{f=0} f' CHANGELOG.md | grep -q . \
-	|| die "CHANGELOG lacks a non-empty ## 0.10.0 section"
-ok "VERSION 0.15.5 + CHANGELOG ## 0.10.0 section"
+grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' VERSION || die "VERSION says $v, not three numbers with dots"
+awk -v h="## $v" '/^## /{on=($0==h)} on' CHANGELOG.md | grep -q . \
+	|| die "CHANGELOG lacks a non-empty ## $v section"
+ok "VERSION $v + CHANGELOG ## $v section"
 
 # Release workflow steps, reproduced locally (PLAN Rulings: no tag is pushed).
 grep -q 'tags:' .github/workflows/release.yml || die "release.yml lacks the tag trigger"

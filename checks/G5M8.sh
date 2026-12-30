@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/G5M8.sh — goal-5 M8 yardstick: release artifacts proven locally
-# (ACCEPTANCE M8 + PLAN.md M8 item and §Rulings): VERSION says 0.15.5 and the
+# (ACCEPTANCE M8 + PLAN.md M8 item and §Rulings): VERSION is the version in VERSION and the
 # local build prints it; the README carries chapters on the admin panel, on
 # compare and on running it in a swarm (making the secret, setting the
 # variables, deploying, updating, going back a version); no real hostnames in
@@ -19,8 +19,8 @@ die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
 
 # 1. The manifest version.
 v=$(cat VERSION)
-[ "$v" = "0.15.5" ] || die "VERSION says $v, must say 0.15.5 (ACCEPTANCE M8)"
-ok "VERSION says 0.15.5"
+grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' VERSION || die "VERSION says $v, not three numbers with dots"
+ok "VERSION says $v"
 
 # 2. The local build prints the manifest version (the release proof stands
 #    here; the pushed tag and the image publish are human acts).
