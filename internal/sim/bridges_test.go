@@ -48,7 +48,7 @@ func TestBridgeCandidatesRiver(t *testing.T) {
 	// The four-square line down the river, plus a one-square crossing
 	// at each square east-west.
 	want := append([][]int{riverLine()}, [][]int{
-		{28 * MapSize + 32}, {29 * MapSize + 32}, {30 * MapSize + 32}, {31 * MapSize + 32},
+		{28*MapSize + 32}, {29*MapSize + 32}, {30*MapSize + 32}, {31*MapSize + 32},
 	}...)
 	if len(cands) != len(want) {
 		t.Fatalf("candidates %v, want %v", cands, want)
@@ -87,12 +87,12 @@ func TestBridgeGates(t *testing.T) {
 		t.Fatal("ready meadow does not want a bridge")
 	}
 	for name, mutate := range map[string]func(*World){
-		"rule off":        func(w *World) { w.SetRule("bridges", 0) },
-		"before village":  func(w *World) { w.stage = 0 },
-		"house wanted":    func(w *World) { w.buildings = append(w.buildings, Building{Kind: "house", X: 10, Y: 40}) },
-		"wood at reserve": func(w *World) { w.village.Wood = w.Rule("bridge_wood_reserve") },
+		"rule off":         func(w *World) { w.SetRule("bridges", 0) },
+		"before village":   func(w *World) { w.stage = 0 },
+		"house wanted":     func(w *World) { w.buildings = append(w.buildings, Building{Kind: "house", X: 10, Y: 40}) },
+		"wood at reserve":  func(w *World) { w.village.Wood = w.Rule("bridge_wood_reserve") },
 		"stone at reserve": func(w *World) { w.village.Stone = w.Rule("stone_reserve") },
-		"max built":       func(w *World) { w.SetRule("bridge_max_total", 0) },
+		"max built":        func(w *World) { w.SetRule("bridge_max_total", 0) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := bridgeMeadow(t)
@@ -291,7 +291,7 @@ func TestBridgeSaveLoadHash(t *testing.T) {
 	if got := back.Bridges(); len(got) != 1 || !slices.Equal(got[0], riverLine()) {
 		t.Fatalf("loaded Bridges() %v, want the river line", got)
 	}
-	if back.bridge == nil || !slices.Equal(back.bridge.Tiles, []int{40 * MapSize + 32}) {
+	if back.bridge == nil || !slices.Equal(back.bridge.Tiles, []int{40*MapSize + 32}) {
 		t.Fatalf("loaded plan %+v, want it resumed", back.bridge)
 	}
 	if back.bridgeWorkBank[40*MapSize+32] != 2 {
