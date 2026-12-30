@@ -1,0 +1,21 @@
+DONE — school and teacher goal (ACCEPTANCE M1-M10 all [x] in PLAN.md / PLAN-archive.md; no unchecked or blocked items)
+
+Evidence on current HEAD (911dae3, archive commit 2dfd616 on top, clean tree), from the QA pass of the last done-gate regression increment (2026-12-30) — the loop's latest recorded results stand in for re-running them (306 pass):
+
+- GOFLAGS=-timeout=30m ./verify.sh -> RC=0, "verify: OK" (cmd 278.9s, llm 14.5s, rest cached)
+- sh checks/G7town.sh -> RC=0: seeds 512/612/621/650 towns by day 38-47, 5/5 seeds 1-5 towns, outcomes 1/2/6 PASS
+- sh checks/G7page.sh -> RC=0 PASS desktop+phone
+- sh checks/G9page.sh well -> PASS desktop+phone (crop pairs 0.62-0.96)
+- sh checks/G3M8.sh -> PASS (README 'model panel', VERSION 0.15.5)
+- node panel check (job/home/family via innerText) -> jobhomefamily:true rc 0
+- sh checks/school-page.sh -> PASS at 1280x800 and 390x844 (school sprite, door-row pupil, pupil and teacher panels, after-noon work, no overflow/errors)
+- sh checks/school-docs.sh && grep -q '7 alive · 13 died out' TRY-IT.md && ! grep -q '9 alive · 11 died out' TRY-IT.md -> PASS
+- sh checks/school-tryit-day180.sh -> PASS (ticks=25980 pupil=Tsipu teacher=Lzolu)
+- sh checks/school-hunger.sh / school-pupil-asleep.sh / school-fresh-day200.sh -> PASS (day 180 / fresh seed 42)
+
+Fresh this session:
+- ./openemergence --version -> 0.15.5, matching VERSION (0.15.5); git status clean.
+
+The 5 checks in .git/openloop-gate-failures-1.md that failed the previous DONE claim (G3M8, jobhomefamily node check, G7page, G7town, G9page well) were fixed in the regression increment closed just before this HEAD and QA-verified above; that failure file predates the fix.
+
+Set aside in LATER.md, not this goal: seed-7 hunger fault and top-level --help fault (present before this goal). No release, tag or version bump (GOAL.md asks for none). The DONE gate re-runs every CHECKS.md bullet.
