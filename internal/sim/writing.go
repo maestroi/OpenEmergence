@@ -10,7 +10,7 @@ import "slices"
 // skilled, never more. Everything here asks writingOn() first; with the rule
 // off nothing changes and the state hash keeps its old value.
 
-func (w *World) writingOn() bool { return w.Rule("writing") > 0 }
+func (w *World) writingOn() bool { return w.ruleAt(ruleWriting) > 0 }
 
 // Book is one book kept in an archive: one per subject at a time.
 type Book struct {

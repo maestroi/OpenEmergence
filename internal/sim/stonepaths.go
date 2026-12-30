@@ -16,7 +16,7 @@ import "slices"
 // and the game is the one before this change.
 
 func (w *World) stonePathsOn() bool {
-	return w.Rule("stone_paths") > 0 && w.layoutOn() && w.evolveOn() && w.stage >= 1
+	return w.ruleAt(ruleStonePaths) > 0 && w.layoutOn() && w.evolveOn() && w.stage >= 1
 }
 
 // StonePaths lists the squares paved with stone, in order; none without the rule.

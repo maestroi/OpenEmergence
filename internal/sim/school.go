@@ -26,7 +26,7 @@ import "slices"
 // a parent teaches, never past level 2. With less than two days of food in
 // store, or while a building burns, nobody goes.
 
-func (w *World) schoolOn() bool { return w.Rule("school") > 0 && w.writingOn() && w.careOn() }
+func (w *World) schoolOn() bool { return w.ruleAt(ruleSchool) > 0 && w.writingOn() && w.careOn() }
 
 // olderChild reports whether villager j is a child in the second half of its
 // childhood — the age home learning starts at.
@@ -212,13 +212,21 @@ func (w *World) TeacherTaught() (taught, allCanWrite bool) {
 }
 
 // pupils is how many older children live — the school's pupils.
+// Settled once per tick and childhood length: nobody grows up,
+// dies or is born inside a tick (households and the day turn run
+// at midnight, after the shift steps that ask), and a rule edit
+// that moves the childhood length changes the key.
 func (w *World) pupils() int {
+	if w.pupilsTick == w.tick && w.pupilsDays == w.childDays() {
+		return w.pupilsMemo
+	}
 	n := 0
 	for j := range w.villagers {
 		if w.olderChild(j) {
 			n++
 		}
 	}
+	w.pupilsTick, w.pupilsDays, w.pupilsMemo = w.tick, w.childDays(), n
 	return n
 }
 
@@ -343,14 +351,14 @@ func (w *World) schoolBreakfast(i int) bool {
 	}
 	v := &w.villagers[i]
 	left := schoolMorningEnd - w.tick%DayTicks
-	if v.Hunger+w.Rule("hunger_per_tick")*left > HealthHungerAt {
+	if v.Hunger+w.ruleAt(ruleHungerTick)*left > HealthHungerAt {
 		return true
 	}
 	if w.atSchoolNow(i) && (v.atSchoolTicks >= schoolMinTicks || left <= 12) {
 		// The morning is already counted, or noon is too near for
 		// a counted morning to survive a meal walk, so leaving
 		// loses nothing; earlier, stay for the two hours.
-		if d, ok := w.ticksToStore(i); ok && v.Hunger+w.Rule("hunger_per_tick")*(left+d) >= HealthHungerAt-1 {
+		if d, ok := w.ticksToStore(i); ok && v.Hunger+w.ruleAt(ruleHungerTick)*(left+d) >= HealthHungerAt-1 {
 			return true
 		}
 	}
@@ -364,7 +372,7 @@ func (w *World) schoolBreakfast(i int) bool {
 // a school must stand: in a world without one, nobody is a participant.
 func (w *World) schoolMorningParticipant(i int) bool {
 	tod := w.tick % DayTicks
-	if !w.teacherOn() || tod < schoolWalkStart || tod >= schoolMorningEnd {
+	if tod < schoolWalkStart || tod >= schoolMorningEnd || !w.teacherOn() {
 		return false
 	}
 	v := &w.villagers[i]
@@ -395,8 +403,8 @@ func (w *World) schoolEarly(i int) bool {
 // to last until noon.
 func (w *World) earlyBreakfast(i int) bool {
 	v := &w.villagers[i]
-	return w.schoolEarly(i) && v.Hunger >= w.Rule("eat_relief") &&
-		v.Hunger+w.Rule("hunger_per_tick")*(schoolMorningEnd-w.tick%DayTicks) > HealthHungerAt
+	return w.schoolEarly(i) && v.Hunger >= w.ruleAt(ruleEatRelief) &&
+		v.Hunger+w.ruleAt(ruleHungerTick)*(schoolMorningEnd-w.tick%DayTicks) > HealthHungerAt
 }
 
 // farFromHome reports whether villager i stands more than two squares

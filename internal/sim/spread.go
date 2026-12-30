@@ -16,10 +16,10 @@ import (
 // a child follows a parent it lives with (underlyingShift). Questions are also
 // capped at five a tick (shift.go choices), the rest staying due.
 
-func (w *World) spreadOn() bool { return w.shiftsOn() && w.Rule("spread_day") == 1 }
+func (w *World) spreadOn() bool { return w.shiftsOn() && w.ruleAt(ruleSpreadDay) == 1 }
 
 // spreadMax is the Rule("spread_max") value; spreadRaw memoises by it.
-func (w *World) spreadMax() int { return w.Rule("spread_max") }
+func (w *World) spreadMax() int { return w.ruleAt(ruleSpreadMax) }
 
 // spreadRaw is a name's shift in [-spread_max, spread_max], from the seed
 // and the name alone.
@@ -103,12 +103,22 @@ func (w *World) spreadExtra(i int, slot string, n int) int {
 	if !w.spreadOn() || n <= 0 {
 		return 0
 	}
+	// A pure draw from seed, name and slot: cache it, or eveningStagger
+	// would hash it for every villager on every tick.
+	key := w.villagers[i].Name + "\x00" + slot
+	if s, ok := w.spreadAskMemo[key]; ok {
+		return int(s % uint64(n))
+	}
 	h := fnv.New64a()
 	fmt.Fprintf(h, "%d:%s:%s:ask", w.seed, w.villagers[i].Name, slot)
 	s := h.Sum64()
 	s = (s ^ (s >> 30)) * 0xbf58476d1ce4e5b9
 	s = (s ^ (s >> 27)) * 0x94d049bb133111eb
 	s ^= s >> 31
+	if w.spreadAskMemo == nil {
+		w.spreadAskMemo = map[string]uint64{}
+	}
+	w.spreadAskMemo[key] = s
 	return int(s % uint64(n))
 }
 
