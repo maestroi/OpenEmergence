@@ -92,7 +92,7 @@ panel says `thinking…` and they keep doing their current action. The tooltip
 of a chat line shows whether the decision came from `model`, `stub`,
 `routine` or `fallback: timeout`.
 
-The bottom **AI status** shows whether the model is working, its average
+The bottom **model panel** (AI status) shows whether the model is working, its average
 reply time and its share of decisions in the last game day. Open it for
 the request and failure counts and tokens in and out, in total and for
 the current game day. The totals are saved beside the autosaves and
@@ -609,7 +609,7 @@ never runs out of stone for good:
 All of it is rules — `town`, `pit_work`, `pit_at`, `tool_wood`, `tool_stone`,
 `tool_work`, `tool_uses`, `tool_speed` — in the admin panel with the other 53.
 The top bar shows the tools in store beside stone once the village has a
-workshop or a tool; a villager's panel says `has a tool`; the feed tells of the
+workshop or a tool; a villager's panel says `Has a tool`; the feed tells of the
 first pit, the town and the first tool; `run` prints the
 tools in store each day, and `--metrics` writes `stage`, `stone_in` and `tools`
 per day.
