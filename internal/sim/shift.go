@@ -132,6 +132,16 @@ func (w *World) Shift(i int) ShiftState { return w.villagers[i].shift }
 
 func (w *World) shiftsOn() bool { return w.Rule("shifts") == 1 }
 
+// eveningStagger spreads the evening choice over 8 ticks, or by a
+// per-person offset with spread_day on (spread.go): the evening keeps
+// its time, only the asking is widened.
+func eveningStagger(w *World, i int) int {
+	if w.spreadOn() {
+		return w.spreadExtra(i, "evening", 24)
+	}
+	return i % 8
+}
+
 // The body's needs, in points of 100.
 const (
 	eatAtDay     = 60
@@ -158,8 +168,8 @@ func (w *World) shiftTick(events []Event) []Event {
 			continue
 		}
 		morn := 36 + i%8
-		if w.spreadOn() && !(w.teacherOn() && w.pupils() > 0 && v.CanWrite) { // spread.go: the teacher's pick keeps the common hour, so a lesson still starts on time
-			morn += w.ShiftOf(i)
+		if w.spreadOn() && !(w.teacherOn() && w.pupils() > 0 && v.CanWrite) { // the teacher's pick keeps the common hour, so a lesson still starts on time
+			morn = 36 + w.ShiftOf(i) + i%8 // spread.go: the wake hour, plus the old eight-tick stagger
 		}
 		switch { // spread over 8 ticks, so that a model never gets 20 requests at once
 		case tod == morn, s.Do == "" && !s.Need && tod >= morn+8 && tod < evening:
@@ -168,7 +178,7 @@ func (w *World) shiftTick(events []Event) []Event {
 			}
 			v.wasTeacher = false // school.go: yesterday's teacher is over
 			s.Do, s.Failed, s.Slot, s.Need = "", "", "morning", true
-		case tod == evening+i%8 && !v.Sleeping:
+		case tod == evening+eveningStagger(w, i) && !v.Sleeping:
 			s.Slot, s.Need = "evening", true
 		}
 	}
@@ -226,12 +236,19 @@ func (w *World) choices() []Event {
 			apply(a.Name, a.Choice)
 		}
 	}
+	asked := 0
 	for i := range w.villagers {
 		v := &w.villagers[i]
+		// spread.go: with the rule on, at most five questions land in
+		// one tick; the rest stay due and are asked on the next tick.
+		if w.spreadOn() && asked >= 5 {
+			break
+		}
 		if v.Dead || v.Sleeping || !v.shift.Need || late != nil && late.Waiting(v.Name) {
 			continue
 		}
 		if c, err := ch.Choose(w.choiceView(i)); err == nil {
+			asked++
 			apply(v.Name, c)
 		}
 	}
@@ -572,7 +589,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 	if act == "" && len(v.path) == 0 && s.Do != "" && !s.Need {
 		// The work ran out: ask for something else and pick berries meanwhile.
 		s.Failed = s.Do
-		if w.tick-s.AskedAt >= againEvery {
+		if w.tick-s.AskedAt >= againEvery && w.tick-s.AskedAt >= againEvery+w.spreadExtra(i, "again", 24) { // spread.go: re-asks spread like the rest
 			s.Need, s.Slot, s.AskedAt = true, "again", w.tick
 		}
 		if act = w.forage(i, 5, ""); act == "" && len(v.path) == 0 {

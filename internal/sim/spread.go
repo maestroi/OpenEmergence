@@ -13,16 +13,38 @@ import (
 // less or more than before. Most people sit near the middle; the draw
 // is the sum of two uniforms, a triangle peaked at zero. School keeps
 // its hours (shift.go, school.go), as do evening company choices, and
-// a child follows the first parent it lives with.
+// a child follows the first parent it lives with. Questions are also
+// capped at five a tick (shift.go choices), the rest staying due.
 
-func (w *World) spreadOn() bool { return w.shiftsOn() && w.Rule("spread_day") == 1 }
+func (w *World) spreadOn() bool {
+	if w.spreadOnTick == w.tick {
+		return w.spreadOnVal
+	}
+	w.spreadOnTick, w.spreadOnVal = w.tick, w.shiftsOn() && w.Rule("spread_day") == 1
+	return w.spreadOnVal
+}
+
+// spreadMax is the Rule("spread_max") value, read once a tick: ShiftOf
+// runs for every villager in the state hash.
+func (w *World) spreadMax() int {
+	if w.spreadMaxTick == w.tick {
+		return w.spreadMaxVal
+	}
+	w.spreadMaxTick, w.spreadMaxVal = w.tick, w.Rule("spread_max")
+	return w.spreadMaxVal
+}
 
 // spreadRaw is a name's shift in [-spread_max, spread_max], from the seed
 // and the name alone.
 func (w *World) spreadRaw(name string) int {
-	lim := w.Rule("spread_max")
+	lim := w.spreadMax()
 	if lim <= 0 {
 		return 0
+	}
+	if w.spreadMemo != nil && w.spreadMemoMax == lim {
+		if s, ok := w.spreadMemo[name]; ok {
+			return s
+		}
 	}
 	h := fnv.New64a()
 	fmt.Fprintf(h, "%d:%s:spread", w.seed, name)
@@ -35,10 +57,15 @@ func (w *World) spreadRaw(name string) int {
 		return float64(s>>11) / float64(1<<53)
 	}
 	x := float64(lim) * (next() + next() - 1)
-	if x >= 0 {
-		return max(0, min(lim, int(x+0.5)))
+	out := max(-lim, min(lim, int(x+0.5)))
+	if x < 0 {
+		out = max(-lim, min(0, int(x-0.5)))
 	}
-	return max(-lim, min(0, int(x-0.5)))
+	if w.spreadMemo == nil || w.spreadMemoMax != lim {
+		w.spreadMemo, w.spreadMemoMax = map[string]int{}, lim
+	}
+	w.spreadMemo[name] = out
+	return out
 }
 
 // ShiftOf is villager i's fixed shift in ticks, negative for an early
@@ -49,7 +76,7 @@ func (w *World) ShiftOf(i int) int {
 		return 0
 	}
 	v := &w.villagers[i]
-	if w.schoolMorningParticipant(i) {
+	if tod := w.tick % DayTicks; tod >= schoolWalkStart && tod < schoolMorningEnd && w.schoolMorningParticipant(i) {
 		return 0
 	}
 	if v.IsChild {
@@ -62,11 +89,37 @@ func (w *World) ShiftOf(i int) int {
 	return w.spreadRaw(v.Name)
 }
 
+// spreadExtra is a per-person, per-slot offset in [0,n) ticks, drawn
+// from the seed, the name and the slot alone. The morning and evening
+// asks take it on top of the person's shift, so the ask hour is a sum
+// of two independent draws and does not clump where the shift peaks.
+func (w *World) spreadExtra(i int, slot string, n int) int {
+	if !w.spreadOn() || n <= 0 {
+		return 0
+	}
+	h := fnv.New64a()
+	fmt.Fprintf(h, "%d:%s:%s:ask", w.seed, w.villagers[i].Name, slot)
+	s := h.Sum64()
+	s = (s ^ (s >> 30)) * 0xbf58476d1ce4e5b9
+	s = (s ^ (s >> 27)) * 0x94d049bb133111eb
+	s ^= s >> 31
+	return int(s % uint64(n))
+}
+
 // spreadNight reports night for villager i with its bedtime and waking
 // moved by its shift, the length of the night unchanged. School
-// participants keep the common night.
+// participants keep the common night, and so do pupils and possible
+// teachers before the walk: a late parent's hour must not cost a
+// pupil the breakfast window or the morning.
 func (w *World) spreadNight(i int) bool {
-	if !w.spreadOn() || w.schoolMorningParticipant(i) {
+	if !w.spreadOn() {
+		return w.IsNight()
+	}
+	if tod := w.tick % DayTicks; tod >= schoolWalkStart && tod < schoolMorningEnd && w.schoolMorningParticipant(i) {
+		return w.IsNight()
+	}
+	v := &w.villagers[i]
+	if w.teacherOn() && (w.olderChild(i) || !v.IsChild && v.CanWrite && w.pupils() > 0) {
 		return w.IsNight()
 	}
 	bed, wake := 132+w.ShiftOf(i), 36+w.ShiftOf(i)
@@ -80,9 +133,9 @@ func (w *World) DayTrait(i int) string {
 	if !w.spreadOn() {
 		return ""
 	}
-	if s := w.ShiftOf(i); s <= -max(1, w.Rule("spread_max")/2) {
+	if s := w.ShiftOf(i); s <= -max(1, w.spreadMax()/2) {
 		return "an early bird"
-	} else if s >= max(1, w.Rule("spread_max")/2) {
+	} else if s >= max(1, w.spreadMax()/2) {
 		return "a late riser"
 	}
 	return ""

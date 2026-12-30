@@ -12,7 +12,8 @@ are that version's section below (the release workflow extracts it verbatim).
   middle and a few up to an hour and a half each way. It moves
   waking, bedtime, the clock meals and the morning choice — never
   how long anybody sleeps — so the village no longer wakes, eats
-  and asks the AI all at the same moment. School keeps its hours,
+  and asks the AI all at the same moment; at most five questions land
+  in one tick, the rest staying due for the next tick. School keeps its hours,
   evening company keeps its time, and a child follows the parent
   it lives with. The panel says "an early bird" or "a late riser"
   for the far-out ones. A save from before the rule loads with

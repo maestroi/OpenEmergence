@@ -490,6 +490,12 @@ type World struct {
 	lastDayRouts   int            // M2a: routine actions in the last completed game day
 	classCounts    map[string]int // M1a: run totals of the four action classes (GOAL outcome 2)
 	askCounts      map[string]int // M1a: asks by kind (GOAL outcome 1)
+	spreadMemo     map[string]int // spread.go: raw shifts by name, for the spread_max it was drawn with
+	spreadMemoMax  int            // the spread_max spreadMemo was drawn with
+	spreadOnTick   int            // spread.go: tick spreadOnVal was read for (rules change between ticks)
+	spreadOnVal    bool
+	spreadMaxTick  int // spread.go: tick spreadMaxVal was read for
+	spreadMaxVal   int
 	lastAsk        []int          // M1b-2: tick of each villager's last model ask (the 6-tick spacing)
 	metToday       [][]bool       // M1b-2: met[i][j] — i came next to j today (the meeting rule)
 	memoryOff      bool           // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
