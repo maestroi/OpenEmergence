@@ -1,8 +1,8 @@
 # Direction
 
-**Focus:** M10 release play only: build as the README says, follow TRY-IT.md step by step at 1280x800 and 390x844, then play a new village until a school stands and a child has learned to write there. Pre-play gate: `go build -o /tmp/opencode/oe ./cmd/openemergence && sh checks/school-page.sh && sh checks/school-docs.sh`; every fault found becomes a `- [ ] fix: ...` item with its own check, run before the play repeats.
+**Focus:** Nothing left to plan: PLAN.md has no unchecked or blocked items (M1-M10 all closed) and `DONE` records this session's re-runs — `sh checks/G3M6.sh` PASS, `sh checks/families-wa-fixes.sh` PASS, `GOFLAGS=-timeout=30m ./verify.sh` -> verify: OK. The DONE gate re-runs every CHECKS.md bullet with hours to spare.
 **Parked:** The M1 economy ratchet's full `go test ./internal/sim ./internal/llm -count=1` leg stays as a DONE-gate bullet (hours allowed there) — do not weaken it to fit a 10m item check. The seed-7 hunger fault and top-level help fault in LATER.md stay set aside. No release, tag or version bump (GOAL.md asks for none).
-**Watch:** Recorded failures go stale: families-wa-fixes, G3M6 and school-docs all failed in the loop's last record and all passed on this review's single re-run, after their fixes landed. Re-run a recorded failure once before filing anything on it — and never file a bare re-run for a near-threshold flake like G3M6.
+**Watch:** Recorded failures go stale: on 2026-12-30 G3M6 and families-wa-fixes both passed on a single clean re-run after their fixes landed (as families-wa-fixes, G3M6 and school-docs did before). Re-run a recorded failure once before filing anything on it — and never file a bare re-run for a near-threshold flake like G3M6.
 
 **Rulings:**
 - The teacher sleeps at home like everybody else; sleeping at the school is ruled out, also when mornings get tight. M3 lists what may be tried instead, in order.
