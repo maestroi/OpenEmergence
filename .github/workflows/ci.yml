@@ -219,7 +219,7 @@ jobs:
       # healthcheck, mem/CPU limits, Traefik labels on an external network,
       # example.com variables and the single-village note live in the file.
       - name: Swarm stack validates (outcome 7)
-        run: docker stack config -c deploy/stack.yml > /dev/null
+        run: OE_IMAGE_TAG="$(cat VERSION)" docker stack config -c deploy/stack.yml > /dev/null
       # The same stack file as a running container: the image builds under the
       # name the release gives it, the non-root user can write the volume, and
       # a replaced container goes on with the same village.

@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/G5M8.sh — goal-5 M8 yardstick: release artifacts proven locally
-# (ACCEPTANCE M8 + PLAN.md M8 item and §Rulings): VERSION is the version in VERSION and the
+# (ACCEPTANCE M8 + PLAN.md M8 item and §Rulings): VERSION holds a version and the
 # local build prints it; the README carries chapters on the admin panel, on
 # compare and on running it in a swarm (making the secret, setting the
 # variables, deploying, updating, going back a version); no real hostnames in

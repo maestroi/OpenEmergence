@@ -1400,7 +1400,8 @@ any pace; `--day auto` runs the stub at `--day-min`.
     docker run --rm -p 8080:8080 openemergence serve --seed 1
 
 The release workflow also publishes this image as
-`ghcr.io/<owner>/<repository>:<version>` (`<version>` is the version in the file `VERSION` at the tag), so you can pull it instead of
+`ghcr.io/<owner>/<repository>:<version>` (`<version>` is what the
+file `VERSION` says at the tag), so you can pull it instead of
 building: `docker pull ghcr.io/<owner>/<repository>:<version>`.
 
 **Releasing**: a release changes only the `VERSION` file and adds a

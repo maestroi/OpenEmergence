@@ -20,7 +20,7 @@ die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
 # 1. The example stack validates (daemon-less; the PLAN ruling verified the
 #    command rc 0 without a daemon).
 test -f deploy/stack.yml || die "deploy/stack.yml is missing (ACCEPTANCE M7)"
-docker stack config -c deploy/stack.yml > /tmp/opencode/oe-g5-m7-stack.out 2>&1 \
+OE_IMAGE_TAG="$(cat VERSION)" docker stack config -c deploy/stack.yml > /tmp/opencode/oe-g5-m7-stack.out 2>&1 \
 	|| { sed -n '1,5p' /tmp/opencode/oe-g5-m7-stack.out >> "$R"; die "docker stack config -c deploy/stack.yml exited non-zero"; }
 ok "deploy/stack.yml validates with docker stack config (daemon-less)"
 

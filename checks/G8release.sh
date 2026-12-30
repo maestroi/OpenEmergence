@@ -1,7 +1,6 @@
 #!/bin/sh
 # checks/G8release.sh — goal-8 M8: the release, proven locally.
-# PLAN M8: VERSION is the version in VERSION, every pin the bump re-recorded in the same
-# increment carries <version>, CHANGELOG carries the `## 0.10.0` section (the
+# PLAN M8: VERSION holds a version, CHANGELOG carries that version's section (the
 # release workflow extracts it verbatim as the release notes), ci.yml runs the
 # nature yardstick (`sh checks/G8nature.sh 1 512`) after the goal-7 step, and
 # a fresh build's `--version` prints the version in VERSION. Nothing here pushes a tag or

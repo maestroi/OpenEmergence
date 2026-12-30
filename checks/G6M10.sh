@@ -1,8 +1,6 @@
 #!/bin/sh
 # checks/G6M10.sh — goal-6 M10 yardstick: release and docs local-ready
-# (ACCEPTANCE M10 + PLAN §Rulings). VERSION is the version in VERSION with its pins
-# re-recorded in the same increment (m7_version_test.go, checks/M7.sh,
-# checks/G3M8.sh, checks/G4M8.sh, checks/G5M8.sh); ci.yml carries the
+# (ACCEPTANCE M10 + PLAN §Rulings). VERSION holds a version; ci.yml carries the
 # goal-6 outcome gates (GOAL "Done means": outcomes 1, 2 and 8 and a short
 # form of 3 and 4 — outcome 8 rides the repo suites ci.yml already runs);
 # the local build prints the version in VERSION; the README explains the order of needs and
