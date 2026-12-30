@@ -27,4 +27,16 @@ Our build's measurements, 2026-12-25 (stub, default rules, map 64):
   not the deposit decision, carries most stone in a real run. **verified**
   (negative control, worktree copy).
 
+- **our build (2026-12-30): the check pins the goal-7 world.** On the
+  current defaults (main-merge `care`/`go_home`/`life_days` 320/
+  `child_days` 80, goal-9 `disasters` 2, goal-10 `school` 1) seed 621 ends a
+  wooden camp with only 6 stone (peak 35, never 40 while the people
+  requirement holds — stone is spent on houses, storehouses and wells as
+  the village grows) and seed 512 ends one person short (43 needed, 42
+  now). With the goal-7 pins (`care`, `go_home`, `disasters`, `school` 0,
+  `life_days` 120, `child_days` 12, `real_names` 0 — the same pins
+  `checks/G7page.sh` carries) all four seeds are a town by day 47 and the
+  full check passes in ~15s. **verified** (our build: `sh checks/G7town.sh`
+  rc 0, 2026-12-30).
+
 Related: [[Quarry pit]], [[Town stage]], [[Town saves and old worlds]].
