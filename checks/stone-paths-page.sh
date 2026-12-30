@@ -9,21 +9,22 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1
-EV="$GITDIR/openloop-evidence"; mkdir -p "$EV" /tmp/opencode
+EV="$GITDIR/openloop-evidence"; mkdir -p "$EV"
+TMP=$(mktemp -d) || exit 1
 R="$EV/stone-paths-page.txt"; : > "$R"
 ok()  { printf 'PASS: %s\n' "$1" | tee -a "$R"; }
 die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
 
 PORT=8961
-BIN=/tmp/opencode/oe-stone-paths-page
-PID=/tmp/opencode/stone-paths-page-serve.pid
-LOG=/tmp/opencode/stone-paths-page-serve.log
+BIN="$TMP/oe-stone-paths-page"
+PID="$TMP/stone-paths-page-serve.pid"
+LOG="$TMP/stone-paths-page-serve.log"
 S="http://localhost:$PORT"
-trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null' EXIT
+trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -rf "$TMP"' EXIT
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-"$BIN" run --seed 1 --ticks 28872 --llm stub --save /tmp/opencode/stone-page-200.json >/dev/null 2>&1 \
+"$BIN" run --seed 1 --ticks 28872 --llm stub --save "$TMP/stone-page-200.json" >/dev/null 2>&1 \
 	|| die "day-200 village could not be played"
-"$BIN" run --seed 1 --ticks 27432 --llm stub --save /tmp/opencode/stone-page-190.json >/dev/null 2>&1 \
+"$BIN" run --seed 1 --ticks 27432 --llm stub --save "$TMP/stone-page-190.json" >/dev/null 2>&1 \
 	|| die "day-190 village could not be played"
 
 start_serve() {
@@ -44,7 +45,7 @@ stop_serve() { [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -f "$PID"; 
 NODE=$(command -v node) || die "node not available"
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell not found at $CHROME"
-DRIVER=/tmp/opencode/stone-paths-page-driver.js
+DRIVER="$TMP/stone-paths-page-driver.js"
 cat > "$DRIVER" <<'EOF'
 // One viewport: Fit, pause, screenshot, and report the page
 // coordinates of the centres of one `stone`, one `path` and one
@@ -53,7 +54,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const [shell, cdpPort, url, ev, size, W, H, mobile] = process.argv.slice(2);
 const ch = spawn(shell, ["--no-sandbox", "--remote-debugging-port=" + cdpPort,
-  "--user-data-dir=/tmp/opencode/stone-paths-page-profile", "about:blank"], { stdio: "ignore" });
+  "--user-data-dir=" + require("path").join(__dirname, "profile-" + cdpPort), "about:blank"], { stdio: "ignore" });
 const sleep = ms => new Promise(x => setTimeout(x, ms));
 setTimeout(async () => {
   try {
@@ -109,7 +110,7 @@ EOF
 
 # Sample every sprite rect in the screenshot PNG, once decoded.
 # $1 = png, $2 = centres JSON file; prints "kind idx grey sand other".
-cat > /tmp/opencode/stone-paths-sample.py <<'PY'
+cat > "$TMP/stone-paths-sample.py" <<'PY'
 import zlib, struct, sys, json
 d = open(sys.argv[1], 'rb').read(); pos = 8; idat = b''; w = h = None; ct = None
 while pos < len(d):
@@ -157,8 +158,8 @@ check_view() { # $1 = save, $2 = label, $3 = cdp port, $4 = W, $5 = H, $6 = mobi
 	shot="$EV/stone-paths-page.$2.png"
 	[ -s "$shot" ] || die "no screenshot for $2"
 	label=$2
-	printf '%s' "$centres" > /tmp/opencode/stone-paths-centres.json
-	sampled=$(python3 /tmp/opencode/stone-paths-sample.py "$shot" /tmp/opencode/stone-paths-centres.json) || die "$label: sampling failed"
+	printf '%s' "$centres" > "$TMP/stone-paths-centres.json"
+	sampled=$(python3 -I "$TMP/stone-paths-sample.py" "$shot" "$TMP/stone-paths-centres.json") || die "$label: sampling failed"
 	# Corner quarters are mostly transparent by design, so judge the
 	# whole street: all stone rects together vs all worn-path rects.
 	for kind in stone path door; do
@@ -172,8 +173,8 @@ check_view() { # $1 = save, $2 = label, $3 = cdp port, $4 = W, $5 = H, $6 = mobi
 	done
 }
 
-check_view /tmp/opencode/stone-page-200.json desktop-200 9361 1280 800 0
-check_view /tmp/opencode/stone-page-200.json phone-200 9362 390 844 1
-check_view /tmp/opencode/stone-page-190.json desktop-190 9363 1280 800 0
-check_view /tmp/opencode/stone-page-190.json phone-190 9364 390 844 1
+check_view "$TMP/stone-page-200.json" desktop-200 9361 1280 800 0
+check_view "$TMP/stone-page-200.json" phone-200 9362 390 844 1
+check_view "$TMP/stone-page-190.json" desktop-190 9363 1280 800 0
+check_view "$TMP/stone-page-190.json" phone-190 9364 390 844 1
 ok "stone sprites mostly grey and worn path sprites mostly sand in real screenshots at Fit zoom, desktop and phone, spring (day 200) and winter (day 190); doorsteps not grey"
