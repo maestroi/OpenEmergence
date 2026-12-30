@@ -42,7 +42,7 @@ func (w *World) bridgesOn() bool {
 }
 
 // bridgeDone reports whether t is a square of a finished bridge.
-func (w *World) bridgeDone(t int) bool { return w.bridgesOn() && w.bridgeTiles[t] }
+func (w *World) bridgeDone(t int) bool { return w.bridgeTiles[t] && w.bridgesOn() }
 
 // bridgeTry reports whether t is a square of the bridge being measured
 // (nil between measurements).

@@ -12,7 +12,7 @@ import (
 // Blocked squares and doors always follow from the buildings that stand now, so
 // a building that goes or changes frees its squares by itself.
 
-func (w *World) layoutOn() bool { return w.Rule("layout") > 0 }
+func (w *World) layoutOn() bool { return w.ruleAt(ruleLayout) > 0 }
 
 func (b *Building) covers(x, y int) bool {
 	fw, fh := b.Span()

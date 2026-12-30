@@ -130,7 +130,7 @@ type ShiftState struct {
 // Shift returns villager i's shift state.
 func (w *World) Shift(i int) ShiftState { return w.villagers[i].shift }
 
-func (w *World) shiftsOn() bool { return w.Rule("shifts") == 1 }
+func (w *World) shiftsOn() bool { return w.ruleAt(ruleShifts) == 1 }
 
 // eveningStagger spreads the evening choice over 8 ticks, or by a
 // per-person offset with spread_day on (spread.go): the evening keeps

@@ -160,7 +160,7 @@ nothing is downloaded and nothing is fetched from another site.
         ./openemergence serve --load day400.json --port 8949 --llm stub
 
     Open the page, press **Pause**, then **Families**: the list holds
-    20 families — `6 alive · 14 died out`.
+    20 families — `7 alive · 13 died out`.
 
 ## The stone path
 

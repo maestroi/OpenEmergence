@@ -523,6 +523,7 @@ function buildPerson() {
   const now = element('p', '', 'person-now');
   const reason = element('p', '', 'focus');
   const school = element('p', '', 'person-bio');
+  const facts = element('p', '', 'person-bio');
   const thinking = element('p', 'Waiting for an AI reply (thinking…)', 'person-thinking');
   const needs = element('div', '', 'person-needs');
   const atDeath = element('p', 'At death', 'person-bio');
@@ -556,9 +557,9 @@ function buildPerson() {
     return [key, { details, list }];
   }));
   const row = byId('person-row');
-  selEl.replaceChildren(title, warning, now, reason, school, thinking, atDeath, needs, ...(row ? [row] : []),
+  selEl.replaceChildren(title, warning, now, reason, school, facts, thinking, atDeath, needs, ...(row ? [row] : []),
     ...Object.values(sections).map(section => section.details));
-  return { name, portrait, firstName, familyName, bio, warning, now, reason, school, thinking, atDeath, meters, sections };
+  return { name, portrait, firstName, familyName, bio, warning, now, reason, school, facts, thinking, atDeath, meters, sections };
 }
 
 function updatePersonSection(section, entries) {
@@ -679,6 +680,9 @@ function renderSel(s) {
   const rows = (...texts) => texts.filter(Boolean).map(text => ({text}));
   const home = v.home == null ? 'Has no home and sleeps outside' :
     'Home · ' + ((s.buildings || [])[v.home]?.kind || ('#' + v.home));
+  // The job and the home stand in the header, not only inside the closed
+  // Home section: a watcher who has not opened a section still sees them.
+  setText(view.facts, 'Job · ' + job + ' · ' + home);
   const updates = {
     family: rows(...(v.family || []), v.care?.length ? 'Looks after · ' + v.care.join(', ') : ''),
     home: rows(dead && v.home == null ? 'Had no home' : home, 'Food carried · ' + v.carry, v.tool ? 'Has a tool' : ''),
@@ -686,7 +690,7 @@ function renderSel(s) {
       ...v.person.stats.map(stat => stat.name + ' · ' + stat.value),
       'Levels · ' + (v.person.levels.map(l => l.job + ' ' + l.level).join(', ') || 'none yet') +
       (v.person.levels.length ? ' (of 5)' : '')] : [])),
-    knowledge: rows(...(v.knows || []).map(k => k === 'well' ? 'How to build a well' : k), v.can_write ? 'Can write' : ''),
+    knowledge: rows(...(v.knows || []).map(k => k === 'well' ? 'Knows · how to build a well' : k), v.can_write ? 'Can write' : ''),
     activity: [
       ...(priority && !dead ? [{ key: 'priority', text: priority }] : []),
       ...groupedHistory((v.last || []).slice(-10).reverse(), s.day, d =>

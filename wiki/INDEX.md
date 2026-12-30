@@ -107,3 +107,4 @@
 - [[PR36 merge]] — done-gate regression 2026-12-27: local git merge of origin/main (PR #31-#36: small-faults, tidy-village, scenery, model-options, your-person, conversations) into the goal-9 branch, 6c65880+5ac7ba0, union conflict resolutions (76 rules), scenery.js names win app.js, TestLivesChangeNothing pins re-recorded
 - [[Done-gate merge check regressions]] — goal-9 2026-12-27: the three page/yardstick checks the merge reddened — M5 response_format schema (type is the requirement), G9page well #why toast over the phone knower + house-site day search, G3M6 tidy-1 unpinned in the slow-fake oldworld rules (share 47→38; pin tidy 0)
 - [[School TRY-IT check]] — M4a, checks/school-tryit-day180.sh reads ticks/save/names from TRY-IT.md, day-180 10:00 teacher Mmoro pupil Dkezi
+- [[Family tree back]] — families-tree-back-relative, treeFamily/fromFamilyList/familyTreeReturn, stale /api/life ask clearing Kaya's story, asks++ in open(), taskset repro

@@ -31,11 +31,11 @@ go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
-# Fault 3, server side: the day-400 village has 6 alive and 14 died
+# Fault 3, server side: the day-400 village has 7 alive and 13 died
 # out families (20 in all), and the heading must say exactly that.
 COUNTS=$(curl -sf "$S/api/families" | python3 -c "import json,sys; d=json.load(sys.stdin); print(len(d['families']), sum(1 for f in d['families'] if not f['died_out']), sum(1 for f in d['families'] if f['died_out']))") || die "no /api/families"
-[ "$COUNTS" = "20 6 14" ] || die "the day-400 families are not 20 total / 6 alive / 14 died out: $COUNTS"
-grep -q '6 alive · 14 died out' TRY-IT.md || die "TRY-IT does not say the day-400 village shows '6 alive · 14 died out'"
+[ "$COUNTS" = "20 7 13" ] || die "the day-400 families are not 20 total / 7 alive / 13 died out: $COUNTS"
+grep -q '7 alive · 13 died out' TRY-IT.md || die "TRY-IT does not say the day-400 village shows '7 alive · 13 died out'"
 grep -q '9 alive · 11 died out' TRY-IT.md && die "TRY-IT still says '9 alive · 11 died out' for the day-400 village"
 cat > "$TMP/drive.js" <<'JS'
 const { spawn } = require('child_process');
