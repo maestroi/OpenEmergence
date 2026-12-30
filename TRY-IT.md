@@ -1,12 +1,11 @@
-# Try it: learning to write at home (school, part 1)
+# Try it: the school and the teacher
 
-This is the guide to check part 1 of the school goal yourself: the rule
-`school`, the idea of writing coming at latest 40 days after the first
-workshop, and older children learning to write at home in 30 days from a
-parent or an old grandparent who can write. The school building and the
-teacher come in part 2, so this guide does not show them yet. It needs
-Go 1.22 or newer and a browser; nothing is downloaded and nothing is
-fetched from another site.
+This is the guide to check the school goal yourself: the rule `school`,
+the idea of writing coming at latest 40 days after the first workshop,
+children learning to write at school in ten mornings or at home in 30
+days from a parent or an old grandparent who can write, the teacher,
+and the school on the map. It needs Go 1.22 or newer and a browser;
+nothing is downloaded and nothing is fetched from another site.
 
 ## Build
 
@@ -67,9 +66,28 @@ fetched from another site.
    the teacher it says
    `teacher: teaching at the school`.
 
+5. Look at the pupil's line. Press **Tsipu** again: its panel says
+   `can write`, and below it `At school · learns …` — the job it is
+   learning now. A pupil still learning to write says `At school ·
+   N of 10 days, learns to write` instead.
+
+6. Look at the teacher's pupils. Press **Lzolu** again: its panel says
+   `Job · teacher`, and next `Teaches · …` with the names of the
+   pupils it teaches this morning.
+
+7. Find the school on the map. It is a building of its own, different
+   from every other building. Click it: it says `School.` and how many
+   pupils learn there in the morning.
+
+8. Open **Discoveries** in the header. It lists `School`, with the day
+   the first school stood.
+
+9. Check the list of jobs. Press **Villagers** under the map: the list
+   begins with `teachers 1 of 1`, with the other jobs below it.
+
 ## The old game with `school` off
 
-5. A world saved before the rule, or one played with `school` 0, goes on
+10. A world saved before the rule, or one played with `school` 0, goes on
    exactly as before. Make a rules file and play seed 1 for 100 days:
 
         printf '{"rules":[{"name":"school","value":0}]}\n' > /tmp/school-off.json
@@ -81,9 +99,9 @@ fetched from another site.
 
    That is the state of the version before this goal.
 
-## The checks for this part
+## The checks
 
-6. Run the four checks for the outcomes that hold after part 1:
+11. Run the checks for the school goal:
 
         sh checks/school-home.sh
         sh checks/school-day200.sh
@@ -105,6 +123,10 @@ fetched from another site.
         sh checks/school-pupil-sleeps.sh
         sh checks/school-pupil-focus-hungry.sh
         sh checks/school-teacher-focus.sh
+        sh checks/school-discovery.sh
+        sh checks/school-child-panel.sh
+        sh checks/school-teacher-panel.sh
+        sh checks/school-page.sh
         sh checks/school-roof.sh
         sh checks/school-art.sh
         sh checks/school-tryit-day180.sh
@@ -118,9 +140,18 @@ fetched from another site.
    above: every line the 28800-tick run prints, and Lzolu teaching
    and Tsipu at school at 10:00 on day 180.
 
+13. Families on day 400. Play seed 1 for 400 days with the rules of a
+    world from before the school, and serve it paused:
+
+        ./openemergence run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save day400.json >/dev/null 2>&1
+        ./openemergence serve --load day400.json --port 8949 --llm stub
+
+    Open the page, press **Pause**, then **Families**: the list holds
+    20 families — `7 alive · 13 died out`.
+
 ## Quit
 
-7. Go back to the terminal running `serve` and press **Ctrl+C**. The
-   server stops and the port closes. The files `openemergence` and
-   `day180.json` are build and save artifacts — delete them when you
-   are done.
+14. Go back to the terminal running `serve` and press **Ctrl+C**. The
+    server stops and the port closes. The files `openemergence`,
+    `day180.json` and `day400.json` are build and save artifacts —
+    delete them when you are done.

@@ -6,31 +6,26 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
-- **Learning to write at home** (new rule `school`, on in a new world,
-  only while `writing` and `care` are on): a child no longer knows how
-  to write because a parent can. An older child learns it at home from
-  a parent or an old grandparent who can write, `school_home_days` (30)
-  days in all, and the panel says "Learns to write from Mira · 7 of 30
-  days" until it can write. The idea of writing comes at latest
-  `school_idea_days` (40) days after the first workshop was finished,
-  with a feed line. A save from before the rule loads with `school` 0
-  and goes on as before.
-- **The school at work**: a 4×3 school a village wants once its archive
-  stands, a teacher job (one place, only to somebody who can write) who
-  teaches from 8:00 to 12:00, and older children who count a morning
-  when child and teacher both stood at the door for two hours. Ten
-  mornings teach writing, then a job up to level 2. Pupils and the
-  teacher sleep at home and walk to the school at 06:00; one who
-  fell asleep away from home rises overnight once rested and walks
-  home first, and a tired pupil at night sleeps where it stands
-  instead of walking itself to energy 0. A
-  hungry pupil at the school now says it is at school, not walking
-  to the storehouse. The panel names the teacher's work (`teaching
-  at the school`) and the toolmaker's (`making tools`), and the
-  school's roof and walls join into one whole building in the
-  picture. TRY-IT's day-180 example is saved at 10:00 and names
-  Lzolu, the teacher teaching then, and Tsipu, a pupil at school
-  then; Oskar, who thought of writing, died on day 165.
+- **Children learn to write, at school or at home** (new rule `school`,
+  on in a new world, only while `writing` and `care` are on): a child
+  no longer knows how to write because a parent can. Older children
+  learn it at school, ten mornings to writing and then a job, or at
+  home from a parent or an old grandparent who can write, in 30 days;
+  the panels say how far along a child is, and the teacher's panel
+  names its pupils. The idea of writing comes at latest 40 days after
+  the first workshop was finished, with a feed line, and the school
+  is a new discovery. A save from before the rule loads with
+  `school` 0 and goes on as before.
+- **The school at work**: once an archive stands, a village wants a
+  school and offers a teacher job (one place, only to somebody who
+  can write) who teaches from 8:00 to 12:00 and helps with the rest
+  of the day. Children and the teacher walk to the school at 06:00
+  and sleep at home; one who fell asleep away from home rises
+  overnight once rested and walks home first, and a hungry pupil eats
+  before school instead of walking to the storehouse in the lesson.
+  The school shows on the map and in the list of jobs as
+  "teachers 1 of 1", and TRY-IT's day-180 example is saved at 10:00
+  in the middle of a school morning.
 
 ## 0.15.0
 
