@@ -46,7 +46,7 @@ func TestDiscoveriesSeed1Day100(t *testing.T) {
 			possible++
 		}
 		if !d.Found {
-			if d.Key != "fishing_hut" && d.Key != "archive" {
+			if d.Key != "fishing_hut" && d.Key != "archive" && d.Key != "school" {
 				t.Errorf("%s not found, want day %d", d.Key, want[d.Key])
 			}
 			if d.Hint == "" {

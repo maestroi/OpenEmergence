@@ -1,0 +1,5 @@
+# School discovery
+
+- **verified** (our build): `school` is the last entry of `discoveryCatalog` in `internal/sim/discoveries.go` — name `School`, hint `Children want to learn more than their parents can show them.`, description `Children learn to write here, and then a job.`. `discoveryPossible("school")` is `schoolOn() && townOn()`; `discoveryKeyForNews` maps the building `school`. Finishing a school records it via `keepNews` on the next tick; the finding stays after a burn-down, a rule switch-off, and save/load. `TestSchoolDiscovery` / `checks/school-discovery.sh`.
+- **verified** (our build): worlds with `care` 0 (`checks/before-land.json`, `TestDiscoveriesSeed1Day100`) stay at "of 10" — `schoolOn()` needs `care`, so school is impossible there; `World.Discoveries()` still lists it (unfound), so the sim test adds `school` to the may-be-unfound names, but `GET /api/discoveries` omits impossible unfound entries, so the day-100 page still shows two `???`. Default-rule worlds count 11 (`TestDiscoveriesRulesGateAPI`, `discoveries-page.sh`, `discoveries-live-new.sh`, `discoveries-phone-button.sh`).
+- Related: [[School teacher panel]], [[School page check]].

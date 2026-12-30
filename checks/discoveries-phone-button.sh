@@ -61,13 +61,13 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   for (const [size, width, height, mobile, minHeight] of [['desktop', 1280, 800, false, 30], ['phone', 390, 844, true, 44]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
     await send('Page.navigate', { url });
-    await until(`!!state && !!document.getElementById('discoveriesBtn') && /of 10/.test(document.getElementById('discoveriesCount').textContent)`, size + ': the page with its count');
+    await until(`!!state && !!document.getElementById('discoveriesBtn') && /of 11/.test(document.getElementById('discoveriesCount').textContent)`, size + ': the page with its count');
     await sleep(300);
     const m = await run(measure);
     console.log(size + ': ' + JSON.stringify(m));
     need(m.word === 'Discoveries', size + ': the button shows no "Discoveries" word (text: ' + JSON.stringify(m.text) + ', word: ' + JSON.stringify(m.word) + ')');
     need(m.fontSize > 0 && m.countFontSize > 0, size + ': the Discoveries word is not rendered (font-size ' + m.fontSize + 'px)');
-    need(/of 10/.test(m.text), size + ': the button shows no count beside the word');
+    need(/of 11/.test(m.text), size + ': the button shows no count beside the word');
     need(m.width > m.countWidth + 30, size + ': the button is only as wide as the count (' + m.width + ' vs ' + m.countWidth + ')');
     need(m.height >= minHeight, size + ': the button is ' + m.height + 'px high, want at least ' + minHeight);
     need(m.centreInside, size + ': the button centre is not hit by the button');

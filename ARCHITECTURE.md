@@ -18,7 +18,7 @@ exactly as listed).
 - **Conversations** — for whoever watches, never part of the world. `internal/sim/talk.go`: `chat` (shift.go) notes who has just talked in `World.talks`, a field that neither the save nor the state hash knows; `Talks()` are the conversations going on now, `TalkView(t)` all that is true about one (no random draw, no write). `internal/llm/talk_lines.go`: the subjects and `BuiltInTalk(v)`; `internal/llm/talk.go`: `HTTPClient.Talk(ctx, v)` — two true lines to begin with, then the model writes the next 2–4 by a plan and a JSON schema, and `unfounded` refuses words that say what is not so. `talkSlot`/`stopTalk`: behind every decision and day plan, and stopped when a decision needs the slot. `cmd/openemergence/talk.go`: `GET /api/talk?a=ID&b=ID` → `{lines:[{who,words}]}` (empty when the two don't talk; 400 for anything but numbers), one writer per conversation shared by all pages, 2 at once, 10 a minute, 15 s, then the built-in lines; the world lock is held only while the facts are read. `web/talk.js` + `talk.css`: the signs and the box; the words go in as text. Read samples with `TALK_PROOF=URL go test ./internal/llm -run TestTalkProof -v`; `checks/talkpage.sh` drives the page.
 - `internal/sim/discoveries.go` — the discoveries. `Lives.Found` (saved
   `found`, cloned in `Lives.copy`) keeps the earliest finding of each of
-  the nine discoveries — the first building of a kind (`VillageHas`, by
+  the eleven discoveries — the first building of a kind (`VillageHas`, by
   the entry's name, so an upgraded house counts as the house) and every
   new stage (`VillageStage`) — recorded in `keepNews`, seeded from the
   news and from what already stands (`seedFound`, tick −1 = before the
