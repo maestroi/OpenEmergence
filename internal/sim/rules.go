@@ -230,6 +230,12 @@ var defaultRuleTable = []Rule{
 	{Name: "bridge_workers", Unit: "people building at a time", Default: 3, Min: 1, Max: 10},
 	{Name: "bridge_gap", Unit: "squares between two bridges", Default: 6, Min: 0, Max: 32},
 	{Name: "bridge_max_total", Unit: "bridges in all", Default: 3, Min: 0, Max: 20},
+	// Spread day (spread.go): 1 in a new world; a save from before the rule
+	// loads with 0 (laterRules, preChangeRuleDefaults). Counts only while
+	// `shifts` does. Each person wakes, eats, works and goes to bed a few
+	// ticks before or after the old hour, by spread_max ticks at most.
+	{Name: "spread_day", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "spread_max", Unit: "ticks each way, at most", Default: 9, Min: 0, Max: 36},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

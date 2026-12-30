@@ -622,7 +622,7 @@ function renderSel(s) {
   setText(view.familyName, v.family_name || '');
   view.familyName.title = 'Show the ' + v.family_name + ' family';
   view.familyName.onclick = () => window.openFamilies?.(v.family_id, 'familyNameBtn');
-  setText(view.bio, [ageGroup, age == null ? '' : age + (age === 1 ? ' day' : ' days'), job].filter(Boolean).join(' · '));
+  setText(view.bio, [ageGroup, age == null ? '' : age + (age === 1 ? ' day' : ' days'), job, v.trait].filter(Boolean).join(' · '));
 
   // The simulation reports needs and a priority, plus the actual action.
   // Show both when they differ, for example when a hungry villager is still walking.

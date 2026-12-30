@@ -709,6 +709,9 @@ type villagerJSON struct {
 	Old bool `json:"old,omitempty"`
 	// people: stats, levels and favourite job
 	Person *personJSON `json:"person,omitempty"`
+	// spread_day: "an early bird" or "a late riser", when the person's
+	// shift is far enough from the middle.
+	Trait string `json:"trait,omitempty"`
 }
 
 // schoolJSON is a child's progress at school (sim.SchoolLesson).
@@ -1161,6 +1164,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Age:         known(age),
 			Old:         age >= 0 && w.Old(i),
 			Person:      personOf(w, i),
+			Trait:       w.DayTrait(i),
 		})
 	}
 	st.FeedTicks = []int{}

@@ -157,8 +157,12 @@ func (w *World) shiftTick(events []Event) []Event {
 		if v.Dead || v.IsChild {
 			continue
 		}
+		morn := 36 + i%8
+		if w.spreadOn() && !(w.teacherOn() && w.pupils() > 0 && v.CanWrite) { // spread.go: the teacher's pick keeps the common hour, so a lesson still starts on time
+			morn += w.ShiftOf(i)
+		}
 		switch { // spread over 8 ticks, so that a model never gets 20 requests at once
-		case tod == 36+i%8, s.Do == "" && !s.Need && tod >= 44 && tod < evening:
+		case tod == morn, s.Do == "" && !s.Need && tod >= morn+8 && tod < evening:
 			if slices.Contains(ShiftJobs, s.Do) || s.Do == "teacher" {
 				s.Last = s.Do
 			}
@@ -313,7 +317,8 @@ func (w *World) shiftStep(i int) (act, note string) {
 		return "carry_water", ""
 	}
 	v, s := &w.villagers[i], &w.villagers[i].shift
-	tod, night, relief := w.tick%DayTicks, w.IsNight(), w.Rule("eat_relief")
+	sh := w.ShiftOf(i) // spread.go: this person's hours, 0 with the rule off
+	tod, night, relief := w.tick%DayTicks, w.spreadNight(i), w.Rule("eat_relief")
 	atStore := w.nextToStorehouse(v.Y*w.size + v.X)
 	carried, stock := v.Carry+v.CarryFish, w.village.Food+w.village.Fish
 	if v.Sleeping {
@@ -350,7 +355,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 			// Rule go_home: a nap that runs into the night does not stay
 			// where it fell — wake and walk home instead. At home
 			// (at the door) goHomeToSleep says no and the sleep holds.
-			if w.goHomeOn() && v.Energy >= 5 && (night || tod >= 120 && w.homeFar(i, 138-tod)) && w.goHomeToSleep(i) {
+			if w.goHomeOn() && v.Energy >= 5 && (night || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
 				return "", ""
 			}
 			// school.go: a school-goer (a pupil or the teacher)
@@ -371,7 +376,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 	eatAt := eatAtDay
 	if night {
 		eatAt = eatAtNight
-	} else if tod >= 120 {
+	} else if tod >= 120+sh { // spread.go: supper hangs on the person's clock
 		eatAt = eatAtSupper
 	}
 	hungry := v.Hunger >= max(eatAt, relief) || w.schoolBreakfast(i) && v.Hunger >= relief || w.earlyBreakfast(i) || v.IsChild && len(v.path) == 0 && stock > 0 && carried == 0 && w.wouldPassHungerLine(i) // below relief a bite is partly wasted; a breakfast eats at relief, not at the day line; an idle child whose store walk would reach the health line eats now
@@ -415,7 +420,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 	// it stands. Only at the very end of its strength (energy below 5)
 	// may it fall asleep where it is. A pupil or the teacher finishes a walk
 	// to a meal, and by day stays with the open school.
-	if w.goHomeOn() && !(s.Goal == "meal" && w.teacherOn() && w.schoolGoer(i)) && !(w.schoolOpen() && w.schoolMorningParticipant(i)) && !w.schoolEarly(i) && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.Rule("energy_routine_at") || tod >= 120 && w.homeFar(i, 138-tod)) && w.goHomeToSleep(i) {
+	if w.goHomeOn() && !(s.Goal == "meal" && w.teacherOn() && w.schoolGoer(i)) && !(w.schoolOpen() && w.schoolMorningParticipant(i)) && !w.schoolEarly(i) && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.Rule("energy_routine_at") || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
 		return "", ""
 	}
 	if len(v.path) > 0 {

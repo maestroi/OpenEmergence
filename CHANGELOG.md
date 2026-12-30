@@ -6,6 +6,17 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **A day that is spread out** (new rules `spread_day`, 1 in a new
+  world, and `spread_max`, 9 ticks): each person has a fixed shift,
+  drawn from the world's seed and their name alone, most near the
+  middle and a few up to an hour and a half each way. It moves
+  waking, bedtime, the clock meals and the morning choice — never
+  how long anybody sleeps — so the village no longer wakes, eats
+  and asks the AI all at the same moment. School keeps its hours,
+  evening company keeps its time, and a child follows the parent
+  it lives with. The panel says "an early bird" or "a late riser"
+  for the far-out ones. A save from before the rule loads with
+  `spread_day` 0 and goes on as before.
 - **Bridges** (new rule `bridges`, 1 in a new world, only from the
   stone village stage on while `layout` and `evolve` are on): a
   village builds one straight line of water squares with land at both

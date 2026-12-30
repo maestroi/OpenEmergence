@@ -1234,6 +1234,9 @@ func (w *World) StateHash() uint64 {
 	if w.bridgesOn() {
 		w.hashBridges(h) // bridges.go: bridges and work in flight ride the hash only with the rule on
 	}
+	if w.spreadOn() {
+		w.hashSpread(h) // spread.go: the rule and every person's shift ride the hash only with the rule on
+	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))
 	}
