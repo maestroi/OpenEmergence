@@ -28,17 +28,17 @@ nothing is downloaded and nothing is fetched from another site.
         Per thought of writing things down, 40 days after the first workshop.
         Freja learned to write at school.
         Emelie learned to write at school.
-        Albin learned to write at school.
+        Albin learned to write from Ada.
         Ebbe learned to write at school.
         Maria learned to write at school.
         Sven learned to write at school.
         Leo learned to write at school.
         Molly learned to write at school.
-        Katarina learned to write from Ada.
-        Margit learned to write at school.
+        Katarina learned to write at school.
         Filip learned to write from Ada.
+        Margit learned to write at school.
         survivors: 60
-        state: 3c6c04d3d4a6a23e
+        state: fd22ed1564831959
 
    The first line is the idea. The children then learn to write at the
    school, ten mornings at a time, or at home from a parent or an old
@@ -143,7 +143,7 @@ nothing is downloaded and nothing is fetched from another site.
         ./openemergence serve --load day400.json --port 8949 --llm stub
 
     Open the page, press **Pause**, then **Families**: the list holds
-    20 families — `6 alive · 14 died out`.
+    20 families — `7 alive · 13 died out`.
 
 ## The stone path
 
