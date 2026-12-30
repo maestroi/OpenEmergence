@@ -538,7 +538,7 @@ type World struct {
 	bridgeWorkBank   map[int]int
 	bridgeHyp        map[int]bool
 	bridgeChecked    int
-	bridgeWantedTick int
+	bridgeWantedTick int // -1 until bridgesWanted computes once
 	bridgeWantedVal  bool
 	// dayStoneIn is the stone brought into the store today (goal-7 M6: the
 	// metrics row carries it; endTick resets it with the day's counters).
@@ -687,7 +687,7 @@ func NewWorldSized(seed int64, villagers int, resourceScale float64, size int) *
 		bushCap = 1
 	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, size: size, tiles: make([]int, size*size), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, saplings: map[int]bool{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
+	w := &World{seed: seed, rng: rng, size: size, tiles: make([]int, size*size), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, saplings: map[int]bool{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers, bridgeWantedTick: -1, bridgeChecked: -3 * DayTicks}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()

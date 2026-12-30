@@ -6,6 +6,25 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Bridges** (new rule `bridges`, 1 in a new world, only from the
+  stone village stage on while `layout` and `evolve` are on): a
+  village builds one straight line of water squares with land at both
+  ends where the water makes ways long — at most `bridge_max` squares,
+  `bridge_wood` wood and `bridge_stone` stone and `bridge_work` ticks
+  per square, worked from the land beside it. Where is measured, not
+  guessed: each crossing is judged by the steps it saves on ways from
+  house and store doors to fields, bushes, rocks, trees and shores,
+  below `bridge_min_saved` steps there is no bridge, never two within
+  `bridge_gap`, and at most `bridge_max_total` in all. Bridges are the
+  last thing a village spends wood and stone on, before stone paths:
+  only when food is not short, no home, store, well, archive or
+  school is wanted or being built, and the store keeps
+  `bridge_wood_reserve` wood and `stone_reserve` stone. A finished
+  bridge is walked like a path, and the quickest-way search and the
+  land pieces know it at once; nothing is built on it. The map draws
+  built bridges with posts, the feed says once when the first one is
+  built, and Discoveries gains `Bridges`. A save from before the rule
+  loads with `bridges` 0 and goes on as before.
 - **Stone paths** (new rule `stone_paths`, 1 in a new world, only from
   the stone village stage on while `layout` and `evolve` are on):
   any adult paves the busiest worn paths with stone, square

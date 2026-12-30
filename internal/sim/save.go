@@ -159,8 +159,8 @@ type SaveVillager struct {
 	// M1e: the multi-tick work the villager is mid-way through ("" when none)
 	// and its target tile — the save holds the whole world state, so a resumed
 	// villager keeps working at its work.
-	WorkKind  string `json:"workKind,omitempty"`
-	WorkTile  int    `json:"workTile,omitempty"`
+	WorkKind   string `json:"workKind,omitempty"`
+	WorkTile   int    `json:"workTile,omitempty"`
 	StoneTile  int    `json:"stoneTile,omitempty"`  // stonepaths.go: the square being paved
 	BridgeTile int    `json:"bridgeTile,omitempty"` // bridges.go: the water square being built
 	// goal-7 M4 (GOAL "Tools"): the uses left on the carried tool, 0 for none
@@ -615,22 +615,24 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		resScale:  1,
 		// goal-5 M2c: the spawn population rides the document, so a loaded
 		// world re-saved for replay rebuilds the same world (0 = the stock 20).
-		spawnCount: doc.VillagerCount,
-		village:    doc.Village, // goal-4: the storehouse stock (zero for a pre-storehouse document)
+		spawnCount:       doc.VillagerCount,
+		bridgeWantedTick: -1,            // bridges.go: the wanted answer is recomputed on load
+		bridgeChecked:    -3 * DayTicks, // bridges.go: the first plan may be measured at once
+		village:          doc.Village,   // goal-4: the storehouse stock (zero for a pre-storehouse document)
 		// goal-4 M1b: every map NewWorld holds, initialised (a nil map panics
 		// on the first chop/quarry of a resumed world — LESSONS).
-		stumpAt:       copyIntMap(doc.Stumps),
-		saplings:      copyTileSet(doc.Saplings), // goal-8 M2 (a pre-M2 document reads no saplings)
-		henSlain:      doc.HenSlain,              // goal-8 M7 (a pre-M7 document reads no counter)
-		treeWork:      copyIntMap(doc.TreeWork),
-		rockWork:      copyIntMap(doc.RockWork),
-		rockAt:        copyIntMap(doc.Rocks),
-		birthCooldown: copyIntMap(doc.BirthCooldown), // goal-4 M1d (a pre-M1d document reads no cooldown)
-		births:        doc.Births,
-		deaths:        slices.Clone(doc.Deaths),
-		wear:          copyIntMap(doc.Wear),
-		stonePaths:    copyTileSet(doc.StonePaths),
-		stoneBank:     copyIntMap(doc.StoneWork),
+		stumpAt:        copyIntMap(doc.Stumps),
+		saplings:       copyTileSet(doc.Saplings), // goal-8 M2 (a pre-M2 document reads no saplings)
+		henSlain:       doc.HenSlain,              // goal-8 M7 (a pre-M7 document reads no counter)
+		treeWork:       copyIntMap(doc.TreeWork),
+		rockWork:       copyIntMap(doc.RockWork),
+		rockAt:         copyIntMap(doc.Rocks),
+		birthCooldown:  copyIntMap(doc.BirthCooldown), // goal-4 M1d (a pre-M1d document reads no cooldown)
+		births:         doc.Births,
+		deaths:         slices.Clone(doc.Deaths),
+		wear:           copyIntMap(doc.Wear),
+		stonePaths:     copyTileSet(doc.StonePaths),
+		stoneBank:      copyIntMap(doc.StoneWork),
 		bridgeWorkBank: copyIntMap(doc.BridgeWork),
 	}
 	for _, sb := range doc.Bridges { // bridges.go: done bridges stand, the plan resumes

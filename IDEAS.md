@@ -22,7 +22,6 @@ The AI has nothing to do for most of a day: everybody asks at the same moment in
 ## Next
 
 - **Stone paths**: a busy path becomes a stone one, for stone and work, and people walk faster on it. Worn paths, 20% faster, exist.
-- **Bridges**: the village builds one where the water makes ways long, and gets new land that way.
 - **Fish and food differ**: now both fill the same hunger. For example fish spoils sooner, or eating both keeps people healthier.
 - **Better storehouses**: more steps than the one that exists (half as much room again, from the stone village on), such as a cellar where food keeps.
 

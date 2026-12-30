@@ -176,7 +176,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await run(`fetch('/api/admin/world', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ seed: 1, villagers: 20 }) })`);
   await until(`document.getElementById('discoveriesCount').textContent === '0 of 11'`, '0 of 11 in the new world');
   await click(`document.getElementById('discoveriesBtn')`, 'the Discoveries button in the new world');
-  await until(`document.querySelectorAll('#discoveriesList li.unfound').length === 11`, 'eleven ??? in the new world');
+  await until(`document.querySelectorAll('#discoveriesList li.unfound').length === 13`, 'thirteen ??? in the new world');
   need(await run(`document.querySelectorAll('#discoveriesList .new').length === 0`), 'new marks from the old village');
   await picture('new-world');
   need(!errors.length, 'page errors: ' + errors.join(' | '));

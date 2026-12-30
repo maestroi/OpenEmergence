@@ -978,6 +978,13 @@ function crossings(tiles) {
 
 function trails(s) {
   const roads = new Set(), bridges = crossings(s.tiles), crops = new Set(s.field?.map(at));
+  // Built bridges (bridges.go): the real ones over the water, a straight
+  // line of squares, across when they run east-west, along when north-south.
+  for (const line of s.bridges || []) {
+    if (!line.length) continue;
+    const frame = line.length > 1 && line[0] % N !== line[1] % N ? art.meadow.across : art.meadow.along;
+    for (const i of line) bridges.set(i, frame);
+  }
   const open = i => s.tiles[i] === 0 && !crops.has(i);
   s.tiles.forEach((t,i) => {
     if (!open(i)) return;
@@ -1357,7 +1364,7 @@ function drawMap(s) {
   }
   buildings(s);
   paths(s);
-  const key = JSON.stringify([look,s.seed,s.tiles,s.soil,s.stony,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),hasDoors(s),s.graveyard]);
+  const key = JSON.stringify([look,s.seed,s.tiles,s.soil,s.stony,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),hasDoors(s),s.graveyard,s.bridges]);
   if (key !== landscape) {
     landscape = key;
     harvest = null;
