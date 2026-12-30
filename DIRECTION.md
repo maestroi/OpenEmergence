@@ -1,8 +1,8 @@
 # Direction
 
-**Focus:** One thing next: a pupil must not sleep through the morning. Create `checks/school-pupil-asleep.sh` and fix the cause, proved by `go build -o /tmp/opencode/oe ./cmd/openemergence && BIN=/tmp/opencode/oe sh checks/school-pupil-asleep.sh`, then the `[ux]` re-check; M7 waits.
-**Parked:** M7 and everything after it until the pupil-asleep fix and re-check close — the hunger queue is closed, but the pupil-asleep fault was seen live at day 180 10:00 and its check does not exist yet. The seed-7 hunger fault in LATER.md stays set aside.
-**Watch:** Hunger work timed out twice when bundled and a NOTES claim that `checks/school-pupil-asleep.sh` had been run is false — the file is absent from the tree, so create it fresh; `checks/discoveries-page.sh` re-verified green 2026-12-29 (rc 0), its recorded failure is stale.
+**Focus:** One thing next: create `checks/school-page.sh` (World A only, the prerequisite above), proved by `sh checks/school-page.sh`, then `checks/school-fresh-day200.sh` proved by `go build -o /tmp/opencode/oe ./cmd/openemergence && BIN=/tmp/opencode/oe sh checks/school-fresh-day200.sh`, then the `[ux]` re-check; M7 waits. The pupil-asleep and hunger fixes are closed — do not re-open them.
+**Parked:** M7 and everything after it until the two prerequisites and the `[ux]` re-check close. Also parked: a fix for `checks/G3M6.sh` (M6 auto day-length) — re-ran failing 2026-12-30 (`FAIL: slow fake auto: day did not lengthen or model share < 45`), a second consecutive failure, but no fix item while the `[ux]` re-check is unchecked; file exactly one next review, above M7, once the re-check closes. The seed-7 hunger fault in LATER.md stays set aside.
+**Watch:** The `[ux]` re-check was reopened twice by QA because it stood on unscripted play; the split into the two prerequisite checks above is the fix for that pattern — the re-check now stands on scripted legs, not on another narrative. G3M6's slow-fake share sits at the documented 45% flake band (wiki/Auto pace: re-run clean before attacking code), but two consecutive failures now mean the next review files one fix item rather than another bare re-run.
 
 **Rulings:**
 - The part built by the quick sessions stays. Only what the items name is redone.
