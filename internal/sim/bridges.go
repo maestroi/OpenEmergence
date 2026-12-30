@@ -23,9 +23,14 @@ type Bridge struct {
 //
 // Where: measured, not guessed. A candidate is judged by the steps it saves
 // on ways people really walk — from every house and store door to field,
-// bush, rock, tree and shore squares — against the same costs without it.
-// Below `bridge_min_saved` steps there is no bridge, never two bridges
-// within `bridge_gap`, and at most `bridge_max_total` bridges. Bridges are
+// bush and rock squares, and to the nearest tree and shore square —
+// against the same costs without it. Field, bush and rock squares are
+// distinct errands worth summing over; tree and shore squares are not:
+// people walk to the nearest tree or shore, so only the nearest of each
+// counts, else a crossing scores for hundreds of empty shoreline
+// squares nobody ever walks to. Below `bridge_min_saved` steps there
+// is no bridge, never two bridges within `bridge_gap`, and at most
+// `bridge_max_total` bridges. Bridges are
 // the last thing a village spends wood and stone on: only with food not
 // short, no home, store, well, archive or school wanted or being built, and
 // the store above `bridge_wood_reserve` wood and `stone_reserve` stone,
@@ -202,31 +207,52 @@ func (w *World) bridgeAnchors() (out []int) {
 	return out
 }
 
-// bridgeDestinations marks the squares people really walk to: field
-// squares, bushes, rocks, tree and shore squares.
-func (w *World) bridgeDestinations() []bool {
-	dest := make([]bool, len(w.tiles))
+// bridgeDestinations marks, by kind, the squares people really walk to:
+// field squares, bushes, rocks, grass next to a tree, and shore squares.
+// The first three kinds are summed over; tree and shore are measured to
+// the nearest square only (see bridgeRank).
+func (w *World) bridgeDestinations() (kinds [][]bool) {
+	mark := func() []bool { return make([]bool, len(w.tiles)) }
+	field, bush, rock, tree, shore := mark(), mark(), mark(), mark(), mark()
 	for _, f := range w.field {
-		dest[f.Y*w.size+f.X] = true
+		field[f.Y*w.size+f.X] = true
 	}
 	for t := range w.bushAt {
-		dest[t] = true
+		bush[t] = true
 	}
 	for t := range w.rockAt {
-		dest[t] = true
+		rock[t] = true
 	}
 	for t := range w.tiles {
-		if w.tiles[t] == Grass && (w.adjacentTree(t) >= 0 || w.nextToWater(t)) {
-			dest[t] = true
+		if w.tiles[t] == Grass {
+			if w.adjacentTree(t) >= 0 {
+				tree[t] = true
+			}
+			if w.nextToWater(t) {
+				shore[t] = true
+			}
 		}
 	}
-	return dest
+	return [][]bool{field, bush, rock, tree, shore}
+}
+
+// nearestCost is the cheapest cost to any square of dest, or -1 when
+// none is reachable.
+func nearestCost(cost []int32, dest []bool) int32 {
+	best := int32(-1)
+	for t, d := range dest {
+		if d && cost[t] >= 0 && (best < 0 || cost[t] < best) {
+			best = cost[t]
+		}
+	}
+	return best
 }
 
 // bridgeRank measures every candidate against the costs without a bridge
-// and returns them best first: steps saved on ways from house and store
-// doors to field, bush, rock, tree and shore squares, then fewer squares,
-// then the lowest first square.
+// and returns them best first: steps saved from house and store doors to
+// field, bush and rock squares (summed over every square) and to the
+// nearest tree and shore square, then fewer squares, then the lowest
+// first square. Tree and shore kinds are last in bridgeDestinations.
 func (w *World) bridgeRank() []Bridge {
 	anchors := w.bridgeAnchors()
 	if len(anchors) == 0 {
@@ -234,9 +260,15 @@ func (w *World) bridgeRank() []Bridge {
 	}
 	dest := w.bridgeDestinations()
 	var base [][]int32
+	var baseMins [][]int32 // nearest cost without a bridge, for tree/shore kinds
 	for _, a := range anchors {
 		_, c, _ := w.search([]int{a}, nil)
 		base = append(base, slices.Clone(c))
+		mins := make([]int32, 2) // tree, shore: the last two kinds
+		for k := range mins {
+			mins[k] = nearestCost(c, dest[len(dest)-2+k])
+		}
+		baseMins = append(baseMins, mins)
 	}
 	w.bridgeHyp = map[int]bool{}
 	defer func() { w.bridgeHyp = nil }()
@@ -246,9 +278,16 @@ func (w *World) bridgeRank() []Bridge {
 		}
 		for _, ai := range use {
 			_, c, _ := w.search([]int{anchors[ai]}, nil)
-			for t, d := range dest {
-				if d && base[ai][t] >= 0 && c[t] >= 0 && c[t] < base[ai][t] {
-					saved += int(base[ai][t] - c[t])
+			for k := 0; k < len(dest)-2; k++ { // field, bush, rock: every square
+				for t, d := range dest[k] {
+					if d && base[ai][t] >= 0 && c[t] >= 0 && c[t] < base[ai][t] {
+						saved += int(base[ai][t] - c[t])
+					}
+				}
+			}
+			for k, d := range dest[len(dest)-2:] { // tree, shore: nearest only
+				if hyp := nearestCost(c, d); baseMins[ai][k] >= 0 && hyp >= 0 && hyp < baseMins[ai][k] {
+					saved += int(baseMins[ai][k] - hyp)
 				}
 			}
 		}

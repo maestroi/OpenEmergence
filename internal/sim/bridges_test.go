@@ -126,8 +126,36 @@ func buildSquare(t *testing.T, w *World, tile int) {
 	}
 }
 
+// A crossing whose far side holds only empty shore squares is not
+// planned: people walk to the nearest shore, which is already on the
+// home side, and no bush, rock or field lies across.
+func TestBridgeNoPlanForEmptyShore(t *testing.T) {
+	w := bridgeMeadow(t)
+	for t := range w.bushAt {
+		if t%MapSize >= 32 { // keep only the west bushes
+			delete(w.bushAt, t)
+		}
+	}
+	w.buildings[len(w.buildings)-1].X = 20 // the house stands west too
+	if plan := w.planBridge(); plan != nil {
+		t.Fatalf("plan %+v over an empty shore, want none", plan)
+	}
+}
+
 func TestBridgePlansAndBuilds(t *testing.T) {
 	w := bridgeMeadow(t)
+	// The nearest bush must lie across the river: with the west bushes
+	// gone, the nearest bush is on the far shore and a crossing really
+	// shortens the walk to it.
+	for t := range w.bushAt {
+		if t/MapSize == 5 && t%MapSize < 32 {
+			delete(w.bushAt, t)
+		}
+	}
+	w.bushes = w.bushes[:0]
+	for t := range w.bushAt {
+		w.bushes = append(w.bushes, Bush{X: t % MapSize, Y: t / MapSize, Berries: 3})
+	}
 	plan := w.planBridge()
 	if plan == nil || plan.Saved <= 0 {
 		t.Fatalf("plan %+v, want a measured plan saving steps", plan)
