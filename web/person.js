@@ -265,7 +265,10 @@
       // Stale answer for a person open() has already replaced: drop
       // it, do not clear the story open() put up (clear() would
       // drop `past` too, and lifePanel would never fetch it again).
-      if (past && !same(s, past)) return;
+      if (past && !same(s, past)) {
+        if (s.village !== past.village) clear(); // started again: that story is over
+        return;
+      }
       show(s);
     }).catch(() => { asked = ''; });
   }

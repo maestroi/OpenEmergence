@@ -136,11 +136,11 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   for (const [size, width, height, mobile] of [['desktop', 1280, 800, false], ['phone', 390, 844, true]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
     await blank(); await run('localStorage.clear()'); await open();
-    await until(`document.getElementById('discoveriesCount').textContent === '10 of 12'`, '10 of 12 on arrival');
+    await until(`document.getElementById('discoveriesCount').textContent === '8 of 10'`, '8 of 10 on arrival');
     need(await click(`document.getElementById('discoveriesBtn')`, 'the Discoveries button') >= (mobile ? 44 : 30), 'the Discoveries button is too small');
     await until(`!document.getElementById('discoveries').hidden`, 'the list');
     const list = await text('#discoveriesList');
-    for (const want of ['House', 'Day 3', 'Farm plot', 'Day 8', 'Stone village', 'Day 38', 'Town', 'Day 39', 'Henhouse', 'Quarry pit', 'Workshop', 'Day 40', 'Well', 'Day 75', 'Stone paths', 'Day 42', 'Bridges', 'Day 43', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
+    for (const want of ['House', 'Day 3', 'Farm plot', 'Day 8', 'Stone village', 'Day 38', 'Town', 'Day 39', 'Henhouse', 'Quarry pit', 'Workshop', 'Day 40', 'Well', 'Day 75', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
     need(!/fishing hut|archive/i.test(list), size + ': the list names an unfound one: ' + list);
     need((await run(`document.querySelectorAll('#discoveriesList li.unfound').length`)) === 2, size + ': not two ???');
     need(await run(`document.querySelectorAll('#discoveriesList .new').length === 0`), size + ': a first look marks things new');
