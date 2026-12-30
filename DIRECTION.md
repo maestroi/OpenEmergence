@@ -1,6 +1,6 @@
 # Direction
 
-**Focus:** Nothing left to plan: PLAN.md has no unchecked or blocked items (M1-M10 all closed, plus the last done-gate regression fixed and QA-verified at 911dae3 — verify: OK, G7town/G7page/G9page well/G3M8/jobhomefamily all pass). DONE records the evidence and `./openemergence --version` prints 0.15.5 = VERSION; the DONE gate re-runs every CHECKS.md bullet with hours to spare.
+**Focus:** DONE claimed: PLAN.md has no unchecked or blocked items (M1-M10 closed, done-gate regressions and the CI regression QA-verified after the first DONE claim). DONE records the evidence (306 loop-recorded checks pass) and `./openemergence --version` prints 0.15.5 = VERSION; the DONE gate re-runs every CHECKS.md bullet with hours to spare.
 **Parked:** The seed-7 hunger fault and top-level help fault in LATER.md stay set aside. No release, tag or version bump (GOAL.md asks for none).
 **Watch:** Recorded gate failures go stale fast: the `.git/openloop-gate-failures-*.md` files predate the CHECKS.md retirements and the main merge, so their `survivors: 10` / whole-package-test legs can no longer hold on the correct product. Spot-check the cheap legs on current HEAD before filing anything on a recorded failure.
 
