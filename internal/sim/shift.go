@@ -179,7 +179,11 @@ func (w *World) shiftTick(events []Event) []Event {
 			}
 			v.wasTeacher = false // school.go: yesterday's teacher is over
 			s.Do, s.Failed, s.Slot, s.Need = "", "", "morning", true
-		case tod == evening+eveningStagger(w, i) && !v.Sleeping:
+		case tod == evening+eveningStagger(w, i) && !v.Sleeping && !(w.spreadOn() && len(v.path) > 0 && (s.Do == "quarrier" || s.Do == "woodcutter")):
+			// With spread on, a quarrier or woodcutter still walking
+			// to a far rock or tree at the evening hour keeps its
+			// job and its path: asking would reset both, and a
+			// walk started late in the day never finishes.
 			s.Slot, s.Need = "evening", true
 		}
 	}

@@ -126,6 +126,22 @@ func TestSpreadTraitStableAllDay(t *testing.T) {
 	}
 }
 
+// A quarrier still walking to a far rock at the evening hour keeps
+// its job and its path with spread on: the evening choice would
+// reset both, and a walk started late in the day never finishes.
+func TestSpreadEveningKeepsWalk(t *testing.T) {
+	w := NewWorld(4)
+	v := &w.villagers[0]
+	v.IsChild, v.Sleeping, v.Energy = false, false, 90
+	v.shift.Do = "quarrier"
+	v.path = [][2]int{{v.X + 1, v.Y}}
+	w.tick = w.Rule("evening_at") + eveningStagger(w, 0)
+	w.shiftTick(nil)
+	if v.shift.Do != "quarrier" || v.shift.Need {
+		t.Fatalf("evening hour reset a walking quarrier: Do=%q Need=%v", v.shift.Do, v.shift.Need)
+	}
+}
+
 // Far-out people get a word in the panel; the middle gets none.
 func TestSpreadTraits(t *testing.T) {
 	w := NewWorld(1)
