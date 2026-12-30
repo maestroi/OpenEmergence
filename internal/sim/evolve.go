@@ -36,7 +36,7 @@ type Move struct {
 	For string `json:"for,omitempty"`
 }
 
-func (w *World) evolveOn() bool { return w.Rule("evolve") > 0 && w.layoutOn() && w.shiftsOn() }
+func (w *World) evolveOn() bool { return w.ruleAt(ruleEvolve) > 0 && w.layoutOn() && w.shiftsOn() }
 
 // say puts a line of the village in the feed.
 func (w *World) say(format string, args ...any) {

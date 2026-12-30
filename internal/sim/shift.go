@@ -130,7 +130,7 @@ type ShiftState struct {
 // Shift returns villager i's shift state.
 func (w *World) Shift(i int) ShiftState { return w.villagers[i].shift }
 
-func (w *World) shiftsOn() bool { return w.Rule("shifts") == 1 }
+func (w *World) shiftsOn() bool { return w.ruleAt(ruleShifts) == 1 }
 
 // The body's needs, in points of 100.
 const (

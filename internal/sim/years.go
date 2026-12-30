@@ -31,7 +31,7 @@ type calendar struct {
 	Ages  bool `json:"ages"`  // everybody has an age
 }
 
-func (w *World) yearsOn() bool { return w.Rule("years") > 0 && w.shiftsOn() }
+func (w *World) yearsOn() bool { return w.ruleAt(ruleYears) > 0 && w.shiftsOn() }
 
 // Season is the time of the year. Until is the days before winter: 0 in winter,
 // -1 when there is none.
@@ -262,7 +262,7 @@ func (w *World) dueToDie(i int) bool {
 // parentAge reports whether villager i is young enough to have children: under
 // two thirds of the average life. Later it is old.
 func (w *World) parentAge(i int) bool {
-	life := w.Rule("life_days") * DayTicks
+	life := w.ruleAt(ruleLife) * DayTicks
 	return life == 0 || !w.yearsOn() || w.tick-w.villagers[i].bornTick < life*2/3
 }
 

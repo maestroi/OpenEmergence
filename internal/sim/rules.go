@@ -337,6 +337,30 @@ func (w *World) Rule(name string) int {
 	return 0
 }
 
+// The on/off rules the engine asks for the most, by their place in the table:
+// looking them up by name was a quarter of a village's computing time.
+var (
+	ruleShifts = ruleIndex("shifts")
+	ruleLayout = ruleIndex("layout")
+	ruleEvolve = ruleIndex("evolve")
+	ruleYears  = ruleIndex("years")
+	rulePeople = ruleIndex("people")
+	ruleCare   = ruleIndex("care")
+	ruleLife   = ruleIndex("life_days")
+)
+
+func ruleIndex(name string) int {
+	for i, r := range defaultRuleTable {
+		if r.Name == name {
+			return i
+		}
+	}
+	panic("no rule " + name)
+}
+
+// ruleAt is Rule by one of the places above.
+func (w *World) ruleAt(i int) int { return (*w.Rules().vals.Load())[i] }
+
 // LogAdmin appends one admin feed line — every panel action appears in the
 // feed (`admin: …`, GOAL "How a person uses it") so a watcher can tell it
 // from the village's own work.
