@@ -13,7 +13,7 @@ import (
 // less or more than before. Most people sit near the middle; the draw
 // is the sum of two uniforms, a triangle peaked at zero. School keeps
 // its hours (shift.go, school.go), as do evening company choices, and
-// a child follows the first parent it lives with. Questions are also
+// a child follows a parent it lives with (underlyingShift). Questions are also
 // capped at five a tick (shift.go choices), the rest staying due.
 
 func (w *World) spreadOn() bool { return w.shiftsOn() && w.Rule("spread_day") == 1 }
@@ -56,20 +56,39 @@ func (w *World) spreadRaw(name string) int {
 }
 
 // ShiftOf is villager i's fixed shift in ticks, negative for an early
-// bird and positive for a late riser. A child follows its first
-// recorded parent; school participants keep the common hour.
+// bird and positive for a late riser. School participants keep the
+// common hour in the morning window; every other hour it is the
+// underlying shift, which DayTrait reads so the trait never flickers.
 func (w *World) ShiftOf(i int) int {
 	if !w.spreadOn() {
 		return 0
 	}
-	v := &w.villagers[i]
 	if tod := w.tick % DayTicks; tod >= schoolWalkStart && tod < schoolMorningEnd && w.schoolMorningParticipant(i) {
 		return 0
 	}
+	return w.underlyingShift(i)
+}
+
+// underlyingShift is i's shift apart from the school-morning exception:
+// a child follows the first parent it lives with — alive, in the same
+// house (Home >= 0) — else the first grown-up living in its own house,
+// else its own name's shift. A grown-up always uses its own name's
+// shift, so growing up can move its hours to the shift its name draws.
+func (w *World) underlyingShift(i int) int {
+	v := &w.villagers[i]
 	if v.IsChild {
 		for _, p := range v.shift.Parents {
-			if p > 0 {
-				return w.spreadRaw(w.villagers[p-1].Name)
+			if p > 0 && p-1 != i {
+				if o := &w.villagers[p-1]; !o.Dead && o.Home >= 0 && o.Home == v.Home {
+					return w.spreadRaw(o.Name)
+				}
+			}
+		}
+		if v.Home >= 0 {
+			for j, o := range w.villagers {
+				if j != i && !o.Dead && !o.IsChild && o.Home == v.Home {
+					return w.spreadRaw(o.Name)
+				}
 			}
 		}
 	}
@@ -130,7 +149,9 @@ func (w *World) DayTrait(i int) string {
 	if !w.spreadOn() {
 		return ""
 	}
-	if s := w.ShiftOf(i); s <= -max(1, w.spreadMax()/2) {
+	// The underlying shift, not ShiftOf: the school morning zeroes the
+	// latter for participants, and a trait must be the same at every hour.
+	if s := w.underlyingShift(i); s <= -max(1, w.spreadMax()/2) {
 		return "an early bird"
 	} else if s >= max(1, w.spreadMax()/2) {
 		return "a late riser"

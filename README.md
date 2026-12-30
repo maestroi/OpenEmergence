@@ -507,9 +507,14 @@ in Docker without that file, set the same five rules in the admin panel:
   hour and a half) each way, most near the middle. It moves waking, going
   to bed, the clock meals and the morning choice, so nobody sleeps less
   or more and the questions do not all come at once; the panel says
-  "an early bird" or "a late riser" for the far-out ones. School keeps
-  its hours, evening company keeps its time, and a child follows the
-  parent it lives with. A save from before the rule loads with it off.
+  "an early bird" or "a late riser" for the far-out ones, the same
+  words at every hour of the day. School keeps its hours, evening
+  company keeps its time, and a child follows a parent it lives with
+  — a living parent in its own house; if no parent is at home, a
+  grown-up in its house, and with nobody at home its own hours. When
+  a child grows up it stops following its house and uses the hours
+  its own name draws, so growing up can change its waking, meals and
+  bedtime. A save from before the rule loads with it off.
 - **Work**: each morning a villager chooses a job (farmer, forager, fisher,
   woodcutter, quarrier or builder), and the engine works on it all day. When
   the work runs out, the villager chooses again.

@@ -14,9 +14,10 @@ are that version's section below (the release workflow extracts it verbatim).
   how long anybody sleeps — so the village no longer wakes, eats
   and asks the AI all at the same moment; at most five questions land
   in one tick, the rest staying due for the next tick. School keeps its hours,
-  evening company keeps its time, and a child follows the parent
-  it lives with. The panel says "an early bird" or "a late riser"
-  for the far-out ones. A save from before the rule loads with
+  evening company keeps its time, and a child follows a living parent
+  in its own house, else a grown-up in its house, else its own hours;
+  growing up switches it to its own hours. The panel says "an early bird"
+  or "a late riser" for the far-out ones, the same all day. A save from before the rule loads with
   `spread_day` 0 and goes on as before.
 - **Bridges** (new rule `bridges`, 1 in a new world, only from the
   stone village stage on while `layout` and `evolve` are on): a

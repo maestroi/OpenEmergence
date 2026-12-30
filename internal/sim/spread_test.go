@@ -35,15 +35,94 @@ func TestSpreadShiftDerivation(t *testing.T) {
 	}
 }
 
-// A child follows the first parent it lives with.
+// A child follows a parent it lives with: a parent in another house, or
+// a dead parent, does not count. With no parent at home it follows a
+// grown-up in its own house, and with nobody at home its own shift.
 func TestSpreadChildFollowsParent(t *testing.T) {
 	w := NewWorld(1)
 	parent := &w.villagers[0]
-	kid := Villager{Name: "Kidling", IsChild: true}
+	parent.Home = 3
+	kid := Villager{Name: "Kidling", IsChild: true, Home: 3}
 	kid.shift.Parents = [2]int{1, 0}
 	w.villagers = append(w.villagers, kid)
-	if got, want := w.ShiftOf(len(w.villagers)-1), w.spreadRaw(parent.Name); got != want {
+	ki := len(w.villagers) - 1
+	if got, want := w.ShiftOf(ki), w.spreadRaw(parent.Name); got != want {
 		t.Fatalf("child shift %d, want its parent's %d", got, want)
+	}
+	// The parent moved out: the child follows the grown-up left at home.
+	w.villagers[0].Home = 4
+	other := &w.villagers[1]
+	other.Home = 3
+	if got, want := w.ShiftOf(ki), w.spreadRaw(other.Name); got != want {
+		t.Fatalf("child shift %d after parent moved, want housemate's %d", got, want)
+	}
+	// The parent is dead and the house holds no grown-up: its own shift.
+	w.villagers[0].Dead, other.Home = true, 4
+	if got, want := w.ShiftOf(ki), w.spreadRaw("Kidling"); got != want {
+		t.Fatalf("child shift %d with no grown-up at home, want its own %d", got, want)
+	}
+	// No house at all: its own shift, even though a parent lives.
+	w.villagers[0].Dead, w.villagers[0].Home, w.villagers[ki].Home = false, -1, -1
+	if got, want := w.ShiftOf(ki), w.spreadRaw("Kidling"); got != want {
+		t.Fatalf("houseless child shift %d, want its own %d", got, want)
+	}
+	// The second parent at home counts when the first is not.
+	w.villagers[0].Home, w.villagers[ki].Home = 5, 5
+	second := &w.villagers[1]
+	second.Home = 5
+	w.villagers[ki].shift.Parents = [2]int{2, 1}
+	if got, want := w.ShiftOf(ki), w.spreadRaw(second.Name); got != want {
+		t.Fatalf("child shift %d, want second parent's %d", got, want)
+	}
+}
+
+// Growing up ends the following: an adult uses its own name's shift.
+func TestSpreadGrownUpUsesOwnShift(t *testing.T) {
+	w := NewWorld(1)
+	w.villagers[0].Home, w.villagers[1].Home = 3, 3
+	kid := Villager{Name: "Kidling", IsChild: true, Home: 3}
+	kid.shift.Parents = [2]int{1, 0}
+	w.villagers = append(w.villagers, kid)
+	ki := len(w.villagers) - 1
+	if got := w.ShiftOf(ki); got != w.spreadRaw(w.villagers[0].Name) {
+		t.Fatalf("child shift %d, want its parent's %d", got, w.spreadRaw(w.villagers[0].Name))
+	}
+	w.villagers[ki].IsChild = false
+	if got, want := w.ShiftOf(ki), w.spreadRaw("Kidling"); got != want {
+		t.Fatalf("grown-up shift %d, want its own %d", got, want)
+	}
+}
+
+// The trait is the same at every hour of the day, including the school
+// morning, when ShiftOf is 0 for a participant.
+func TestSpreadTraitStableAllDay(t *testing.T) {
+	w := schoolMorningWorld(t, 100)
+	w.villagers[0].wasTeacher = true
+	// Find a far-out grown-up to teach, so the window really would
+	// have hidden its trait through ShiftOf.
+	teacher := -1
+	for i := range w.villagers {
+		if !w.villagers[i].Dead && !w.villagers[i].IsChild && w.DayTrait(i) != "" {
+			teacher = i
+			break
+		}
+	}
+	if teacher < 0 {
+		t.Fatal("no far-out grown-up in the school world to test the trait on")
+	}
+	w.villagers[teacher].wasTeacher = true
+	want := w.DayTrait(teacher)
+	if want == "" {
+		t.Fatal("chosen teacher has no trait")
+	}
+	for tod := 0; tod < DayTicks; tod++ {
+		w.tick = tod
+		if got := w.DayTrait(teacher); got != want {
+			t.Fatalf("trait %q at %02d:00, want %q all day", got, tod/6, want)
+		}
+		if tod >= schoolWalkStart && tod < schoolMorningEnd && w.ShiftOf(teacher) != 0 {
+			t.Fatalf("ShiftOf %d at %02d:00, want the common hour 0 for a participant", w.ShiftOf(teacher), tod/6)
+		}
 	}
 }
 
