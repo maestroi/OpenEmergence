@@ -64,7 +64,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList .family-row').length > 0`, 'the families list');
   const want = await run(`[...document.querySelectorAll('#familiesList .family-row')].map(e => e.id)`);
   need(want.length === 20, 'the list does not have 20 family rows: ' + JSON.stringify(want));
-  need(await run(`document.querySelectorAll('#familiesList li.died-out').length === 13`), 'the list does not have 13 died-out families');
+  need(await run(`document.querySelectorAll('#familiesList li.died-out').length === 14`), 'the list does not have 14 died-out families');
   need(await run(`document.activeElement.id === 'familiesClose'`), 'opening the list did not focus the close button');
   const got = [];
   for (let i = 0; i < want.length; i++) {

@@ -27,20 +27,28 @@ nothing is downloaded and nothing is fetched from another site.
 
         Per thought of writing things down, 40 days after the first workshop.
         Freja learned to write at school.
-        Margit learned to write at school.
+        Emelie learned to write at school.
+        Albin learned to write at school.
+        Ebbe learned to write at school.
         Maria learned to write at school.
+        Sven learned to write at school.
+        Leo learned to write at school.
+        Molly learned to write at school.
+        Katarina learned to write from Ada.
+        Margit learned to write at school.
+        Filip learned to write from Ada.
         survivors: 60
-        state: b0132ac52148ceaa
+        state: 3c6c04d3d4a6a23e
 
    The first line is the idea. The children then learn to write at the
    school, ten mornings at a time, or at home from a parent or an old
    grandparent who can write.
 
-3. Save the same village on day 180 at 10:00 and serve it, so you can
+3. Save the same village on day 181 at 10:00 and serve it, so you can
    watch a school morning in full swing:
 
-        ./openemergence run --seed 1 --ticks 25980 --llm stub --save day180.json >/dev/null 2>&1
-        ./openemergence serve --load day180.json --port 8949 --llm stub
+        ./openemergence run --seed 1 --ticks 26124 --llm stub --save day181.json >/dev/null 2>&1
+        ./openemergence serve --load day181.json --port 8949 --llm stub
 
     Open `http://localhost:8949/` in a browser, then press **Pause**
     first, so the days do not run away while you look.
@@ -49,17 +57,17 @@ nothing is downloaded and nothing is fetched from another site.
    It is at school. Open **What they know** in its panel: it says
    `Can write`.
 
-   The pupil to press is **Leo**.
-   The teacher this morning is **Per**.
+   The pupil to press is **Freja**.
+   The teacher this morning is **Tove**.
 
-   Press **Per** instead: **What they know** says `Can write` too, and
+   Press **Tove** instead: **What they know** says `Can write` too, and
    **Recent activity** starts with `teacher: teaching at the school`.
 
-5. Look at the pupil's line. Press **Leo** again: near the top its panel
+5. Look at the pupil's line. Press **Freja** again: near the top its panel
    says `At school · learns …`, the job it is learning now. A pupil still learning to write says `At school ·
    N of 10 days, learns to write` instead.
 
-6. Look at the teacher's pupils. Press **Per** again: its panel says
+6. Look at the teacher's pupils. Press **Tove** again: its panel says
    `teacher` behind the age, and `Teaches · …` with the names of the
    pupils it teaches this morning.
 
@@ -125,8 +133,8 @@ nothing is downloaded and nothing is fetched from another site.
    walking to the storehouse; `school-teacher-focus` covers the panel
    line for a teacher; `school-roof` covers the roof joining the
    walls in the picture; `school-tryit-day180` covers steps 2 and 4
-   above: every line the 28800-tick run prints, and Per teaching
-   and Leo at school at 10:00 on day 180.
+   above: every line the 28800-tick run prints, and Tove teaching
+   and Freja at school at 10:00 on day 181.
 
 13. Families on day 400. Play seed 1 for 400 days with the rules of a
     world from before the school, and serve it paused:
@@ -135,7 +143,7 @@ nothing is downloaded and nothing is fetched from another site.
         ./openemergence serve --load day400.json --port 8949 --llm stub
 
     Open the page, press **Pause**, then **Families**: the list holds
-    20 families — `7 alive · 13 died out`.
+    20 families — `6 alive · 14 died out`.
 
 ## The stone path
 
@@ -154,9 +162,26 @@ nothing is downloaded and nothing is fetched from another site.
     them. Open **Discoveries** in the header: `Stone paths` is found,
     with the day the first square was laid.
 
+## The bridge
+
+15. From the stone village stage on, the village builds a bridge over
+    water where it saves the most steps on ways people really walk.
+    Play seed 1 for 200 days and keep only the first bridge:
+
+        ./openemergence run --seed 1 --ticks 28800 --llm stub 2>/dev/null | grep 'first bridge'
+
+    You should see:
+
+        The first bridge is built.
+
+    Serve the same village and look at the map: the bridge is wood,
+    like the ones at natural crossings, and people cross it. Open
+    **Discoveries** in the header: `Bridges` is found, with the day
+    the first bridge stood.
+
 ## Quit
 
-15. Go back to the terminal running `serve` and press **Ctrl+C**. The
+16. Go back to the terminal running `serve` and press **Ctrl+C**. The
     server stops and the port closes. The files `openemergence`,
-    `day180.json` and `day400.json` are build and save artifacts —
+    `day181.json` and `day400.json` are build and save artifacts —
     delete them when you are done.
