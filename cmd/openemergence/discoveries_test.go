@@ -80,6 +80,7 @@ func TestDiscoveriesAPI(t *testing.T) {
 // the count follow the rules, and a finding survives a switch-off.
 func TestDiscoveriesRulesGateAPI(t *testing.T) {
 	w := sim.NewWorld(1)
+	w.SetRule("spread_day", 0) // pins the unspread day's discovery timings
 	w.SetBrain(llm.NewStub(1))
 	for range 10 * sim.DayTicks {
 		w.Tick()

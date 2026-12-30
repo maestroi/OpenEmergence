@@ -21,6 +21,9 @@ import (
 func shortLives(t *testing.T, days int) *sim.World {
 	t.Helper()
 	w := sim.NewWorld(1)
+	if err := w.SetRule("spread_day", 0); err != nil { // pinning the unspread day's births and deaths
+		t.Fatal(err)
+	}
 	if err := w.SetRule("life_days", 48); err != nil {
 		t.Fatal(err)
 	}

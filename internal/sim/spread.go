@@ -16,23 +16,10 @@ import (
 // a child follows the first parent it lives with. Questions are also
 // capped at five a tick (shift.go choices), the rest staying due.
 
-func (w *World) spreadOn() bool {
-	if w.spreadOnTick == w.tick {
-		return w.spreadOnVal
-	}
-	w.spreadOnTick, w.spreadOnVal = w.tick, w.shiftsOn() && w.Rule("spread_day") == 1
-	return w.spreadOnVal
-}
+func (w *World) spreadOn() bool { return w.shiftsOn() && w.Rule("spread_day") == 1 }
 
-// spreadMax is the Rule("spread_max") value, read once a tick: ShiftOf
-// runs for every villager in the state hash.
-func (w *World) spreadMax() int {
-	if w.spreadMaxTick == w.tick {
-		return w.spreadMaxVal
-	}
-	w.spreadMaxTick, w.spreadMaxVal = w.tick, w.Rule("spread_max")
-	return w.spreadMaxVal
-}
+// spreadMax is the Rule("spread_max") value; spreadRaw memoises by it.
+func (w *World) spreadMax() int { return w.Rule("spread_max") }
 
 // spreadRaw is a name's shift in [-spread_max, spread_max], from the seed
 // and the name alone.
@@ -117,6 +104,16 @@ func (w *World) spreadNight(i int) bool {
 	}
 	if tod := w.tick % DayTicks; tod >= schoolWalkStart && tod < schoolMorningEnd && w.schoolMorningParticipant(i) {
 		return w.IsNight()
+	}
+	// The common-night exception can only matter near the bed/wake
+	// hours, where a shift flips night; elsewhere the shifted and
+	// common nights agree, and pupils() scans everybody.
+	tod := w.tick % DayTicks
+	lim := w.spreadMax()
+	if d := tod - 36; d < -lim || d > lim {
+		if d := tod - 132; d < -lim || d > lim {
+			return w.IsNight() // shifted and common nights agree here
+		}
 	}
 	v := &w.villagers[i]
 	if w.teacherOn() && (w.olderChild(i) || !v.IsChild && v.CanWrite && w.pupils() > 0) {

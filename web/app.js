@@ -622,7 +622,7 @@ function renderSel(s) {
   setText(view.familyName, v.family_name || '');
   view.familyName.title = 'Show the ' + v.family_name + ' family';
   view.familyName.onclick = () => window.openFamilies?.(v.family_id, 'familyNameBtn');
-  setText(view.bio, [ageGroup, age == null ? '' : age + (age === 1 ? ' day' : ' days'), job, v.trait].filter(Boolean).join(' · '));
+  setText(view.bio, [ageGroup, age == null ? '' : age + (age === 1 ? ' day' : ' days'), job].filter(Boolean).join(' · '));
 
   // The simulation reports needs and a priority, plus the actual action.
   // Show both when they differ, for example when a hungry villager is still walking.
@@ -682,10 +682,10 @@ function renderSel(s) {
   const updates = {
     family: rows(...(v.family || []), v.care?.length ? 'Looks after · ' + v.care.join(', ') : ''),
     home: rows(dead && v.home == null ? 'Had no home' : home, 'Food carried · ' + v.carry, v.tool ? 'Has a tool' : ''),
-    character: v.person ? rows((v.is_child ? 'Wants to be · ' : 'Likes best · ') + v.person.likes,
+    character: rows(v.trait, ...(v.person ? [(v.is_child ? 'Wants to be · ' : 'Likes best · ') + v.person.likes,
       ...v.person.stats.map(stat => stat.name + ' · ' + stat.value),
       'Levels · ' + (v.person.levels.map(l => l.job + ' ' + l.level).join(', ') || 'none yet') +
-      (v.person.levels.length ? ' (of 5)' : '')) : [],
+      (v.person.levels.length ? ' (of 5)' : '')] : [])),
     knowledge: rows(...(v.knows || []).map(k => k === 'well' ? 'How to build a well' : k), v.can_write ? 'Can write' : ''),
     activity: [
       ...(priority && !dead ? [{ key: 'priority', text: priority }] : []),

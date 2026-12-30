@@ -18,6 +18,7 @@ func TestBuiltInTalkIsTrue(t *testing.T) {
 	n := 0
 	for seed := int64(1); seed <= 3; seed++ {
 		w := sim.NewWorld(seed)
+		w.SetRule("spread_day", 0) // pinning the talk lines of the unspread day
 		w.SetBrain(NewStub(seed))
 		for w.CurrentTick() < 25*sim.DayTicks {
 			w.Tick()
