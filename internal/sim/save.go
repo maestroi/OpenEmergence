@@ -254,6 +254,8 @@ type SaveDoc struct {
 	TreeWork         map[int]int    `json:"treeWork,omitempty"`         // goal-4 M1b: chop ticks banked per tree
 	RockWork         map[int]int    `json:"rockWork,omitempty"`         // goal-4 M1b: quarry ticks banked per rock tile
 	Wear             map[int]int    `json:"wear,omitempty"`             // layout: tile -> steps, for the squares that have any
+	StonePaths       map[int]bool   `json:"stonePaths,omitempty"`       // stonepaths.go: the paved squares
+	StoneWork        map[int]int    `json:"stoneWork,omitempty"`        // stonepaths.go: work banked on squares being paved
 	Size             int            `json:"size,omitempty"`             // squares on a side of the map (0 = 64, from before maps had a size)
 	Stage            int            `json:"stage,omitempty"`            // evolve: the village's stage, 0 = the first
 	Move             *Move          `json:"move,omitempty"`             // evolve: the move under way
@@ -305,7 +307,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"real_names", 0}, {"go_home", 0}, {"school", 0}, {"life_days", 120}, {"child_days", 12}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"real_names", 0}, {"go_home", 0}, {"school", 0}, {"stone_paths", 0}, {"life_days", 120}, {"child_days", 12}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -359,6 +361,8 @@ func (w *World) Snapshot() SaveDoc {
 		doc.Yard = &y
 	}
 	doc.Wear = copyIntMap(w.wear)
+	doc.StonePaths = copyTileSet(w.stonePaths)
+	doc.StoneWork = copyIntMap(w.stoneBank)
 	doc.Deaths = w.Deaths()
 	doc.Lives = w.lives.copy()
 	// goal-4 M1b: the resource overlays and the work in flight ride the save
@@ -607,6 +611,8 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		births:        doc.Births,
 		deaths:        slices.Clone(doc.Deaths),
 		wear:          copyIntMap(doc.Wear),
+		stonePaths:    copyTileSet(doc.StonePaths),
+		stoneBank:     copyIntMap(doc.StoneWork),
 	}
 	for _, b := range doc.Buildings {
 		w.buildings = append(w.buildings, Building{Kind: b.Kind, X: b.X, Y: b.Y, Done: b.Done, WoodNeed: b.WoodNeed, StoneNeed: b.StoneNeed, Work: b.Work, Dug: b.Dug, Hens: b.Hens, Eggs: b.Eggs, Burn: b.Burn, Wet: b.Wet, Ruined: b.Ruined, Why: b.Why, Books: slices.Clone(b.Books), WriterBuilt: b.WriterBuilt, Level: b.Level, Task: b.Task, Moved: b.Moved, Sized: b.Sized, Corner: b.Corner})

@@ -6,6 +6,19 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Stone paths** (new rule `stone_paths`, 1 in a new world, only from
+  the stone village stage on while `layout` and `evolve` are on):
+  builders and haulers pave the busiest worn paths with stone, square
+  by square — one stone from the store and `stone_work` ticks of work,
+  last priority: never while food is short, a home, store, well,
+  archive or school is wanted or being built, or the store would fall
+  below `stone_reserve`, and at most `stone_workers` people at a time.
+  A stone path never fades, walks at `stone_speed` percent, and the
+  quickest-way search knows it; a building placed on one takes the
+  stone with it. The map draws stone paths grey, the feed says once
+  when the first one is laid, and Discoveries gains `Stone paths`. A
+  save from before the rule loads with `stone_paths` 0 and goes on as
+  before.
 - **Children learn to write, at school or at home** (new rule `school`,
   on in a new world, only while `writing` and `care` are on): a child
   no longer knows how to write because a parent can. Older children

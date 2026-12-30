@@ -1104,7 +1104,7 @@ const hasDoors = s => !!s.buildings?.some(b => b.doors);
 // the art of the roads. Like there every square paints a quarter of four tiles.
 function paths(s) {
   const doors = (s.buildings || []).flatMap(b => b.doors || []);
-  const key = JSON.stringify([s.paths, doors]);
+  const key = JSON.stringify([s.paths, s.stone_paths, doors]);
   if (key === pathsKey) return;
   pathsKey = key;
   pathL.removeChildren().forEach(o => o.destroy());
@@ -1119,6 +1119,9 @@ function paths(s) {
     const [x,y] = at.split(',');
     place(pathL,art.edges,art.edges.path+mask,x*TILE,y*TILE,'path');
   }
+  // Stone paths: grey gravel squares over the worn path, so a street reads
+  // as stone and not as dirt.
+  for (const i of s.stone_paths || []) place(pathL,art.details,art.details.gravel,px(i),foot(i),'stone');
   for (const i of doors) place(pathL,art.details,art.details.gravel,px(i),foot(i),'door');
 }
 

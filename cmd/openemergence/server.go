@@ -831,6 +831,8 @@ type stateJSON struct {
 	LastAnswer string  `json:"last_answer"`
 	// layout: the squares worn to a path
 	Paths []int `json:"paths,omitempty"`
+	// stonepaths.go: the squares paved with stone
+	StonePaths []int `json:"stone_paths,omitempty"`
 	// tidy: the graveyard, once the first death has found room for it
 	Graveyard *sim.Graveyard `json:"graveyard,omitempty"`
 	// years
@@ -1035,6 +1037,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		st.Village.Stage = &stageJSON{Name: name, Next: next, Missing: missing}
 	}
 	st.Paths = w.Paths()
+	st.StonePaths = w.StonePaths()
 	st.Talks = talksOf(w)
 	st.Saplings = w.Saplings() // goal-8 M7: the page draws the saplings where they stand
 	if g, ok := w.Graveyard(); ok {

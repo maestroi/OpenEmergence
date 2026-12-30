@@ -268,7 +268,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (101 rules ship):
+unit, default and allowed min/max (106 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -534,7 +534,15 @@ With the rule `layout` on 1, as in a new world, the place of a building matters:
 - **Paths**: a square with `path_steps` steps (30) on it becomes a path, where
   walking goes at `path_speed` percent (120). Every day takes `path_fade` steps
   (5) off again, so a path nobody uses goes away. People take the quickest way,
-  not the shortest.
+  not the shortest. From the stone village stage on, with the rule
+  `stone_paths` (1 in a new world), builders and haulers pave the busiest
+  worn paths with stone, square by square: one stone from the store and
+  `stone_work` ticks of work, only when food is not short, no home, store,
+  well, archive or school is wanted or being built, and the store keeps
+  `stone_reserve` stone. A stone path never fades and walks at
+  `stone_speed` percent (50); a building placed on one takes the stone
+  with it. The map draws stone paths grey, and Discoveries lists
+  `Stone paths`.
 - **The spot**: a new building goes where it asks for the least walking: a house
   near a store and work, a farm plot near a store, a fishing hut near water and
   a store, a storehouse where it shortens the way from work to a store the most.

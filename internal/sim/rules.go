@@ -208,6 +208,14 @@ var defaultRuleTable = []Rule{
 	{Name: "school_mornings", Unit: "mornings at school to learn to write", Default: 10, Min: 1, Max: 100},
 	{Name: "school_morning_days", Unit: "days at home one morning at school counts for", Default: 3, Min: 1, Max: 10},
 	{Name: "school_children", Unit: "children a village needs before it wants a school", Default: 4, Min: 1, Max: 20},
+	// Stone paths (stonepaths.go): 1 in a new world; a save from before the
+	// rule loads with 0 (laterRules, preChangeRuleDefaults). It counts only
+	// from the stone village stage on, while `layout` and `evolve` do.
+	{Name: "stone_paths", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "stone_work", Unit: "ticks to pave one square", Default: 8, Min: 1, Max: 200},
+	{Name: "stone_speed", Unit: "% of the speed on grass", Default: 50, Min: 10, Max: 100},
+	{Name: "stone_reserve", Unit: "stone kept in store", Default: 60, Min: 0, Max: 1000},
+	{Name: "stone_workers", Unit: "people paving at a time", Default: 3, Min: 1, Max: 10},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.

@@ -774,6 +774,7 @@ func (w *World) beginMove(i, x, y int, why, room string) {
 		WoodNeed: c.wood, StoneNeed: c.stone, Why: "Moving: " + why + ".",
 	})
 	w.move = &Move{Old: i, New: len(w.buildings) - 1, For: room}
+	w.clearStoneUnder(w.buildings[len(w.buildings)-1])
 	w.clearTheWay()
 	w.say("A %s moves: %s.", b.name(), why)
 }

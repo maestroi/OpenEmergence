@@ -1456,6 +1456,7 @@ func (w *World) execute(i int, d Decision) bool {
 			b.Why = w.rate(kind)(px, py).why
 		}
 		w.buildings = append(w.buildings, b)
+		w.clearStoneUnder(b)
 		w.clearTheWay() // nothing is in it without the rule
 		v.Action = "propose"
 		v.Sleeping = false

@@ -43,7 +43,7 @@ func TestDiscoveriesSeed1Day100(t *testing.T) {
 			possible++
 		}
 		if !d.Found {
-			if d.Key != "fishing_hut" && d.Key != "archive" && d.Key != "school" {
+			if d.Key != "fishing_hut" && d.Key != "archive" && d.Key != "school" && d.Key != "stone_paths" { // stone_paths is off in a world from before land
 				t.Errorf("%s not found, want day %d", d.Key, want[d.Key])
 			}
 			if d.Hint == "" {

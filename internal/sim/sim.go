@@ -524,6 +524,10 @@ type World struct {
 	// today, and what picks among the allowed spots (only the proof sets it).
 	wear      map[int]int
 	dayWalked int
+	// stonepaths.go: squares paved with stone, and work banked on squares
+	// being paved (nil until the first stone work).
+	stonePaths map[int]bool
+	stoneBank  map[int]int
 	// dayStoneIn is the stone brought into the store today (goal-7 M6: the
 	// metrics row carries it; endTick resets it with the day's counters).
 	dayStoneIn int
@@ -1211,6 +1215,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.schoolOn() {
 		w.hashSchool(h) // school.go: the first workshop's finish and home learning ride the hash only with the rule on
+	}
+	if w.stonePathsOn() {
+		w.hashStonePaths(h) // stonepaths.go: paved squares and work in flight ride the hash only with the rule on
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

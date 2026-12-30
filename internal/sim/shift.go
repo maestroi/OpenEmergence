@@ -542,6 +542,9 @@ func (w *World) shiftStep(i int) (act, note string) {
 	if act, note = w.archiveWork(i); act != "" || len(v.path) > 0 {
 		return act, note
 	}
+	if act = w.stoneWork(i); act != "" || len(v.path) > 0 {
+		return act, ""
+	}
 	act, note = w.workAs(i)
 	if act == "" && len(v.path) == 0 && s.Do != "" && !s.Need {
 		// The work ran out: ask for something else and pick berries meanwhile.
