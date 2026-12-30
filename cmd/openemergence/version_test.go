@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"testing"
 )
 
@@ -20,8 +21,8 @@ func TestVersionFlagPrintsManifest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VERSION manifest missing: %v", err)
 	}
-	if len(want) == 0 {
-		t.Fatal("VERSION manifest is empty")
+	if !regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+\n?$`).Match(want) {
+		t.Fatalf("VERSION manifest %q is not three numbers with dots", want)
 	}
 
 	bin := filepath.Join(t.TempDir(), "openemergence")

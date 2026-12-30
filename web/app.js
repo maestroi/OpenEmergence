@@ -982,6 +982,13 @@ function crossings(tiles) {
 
 function trails(s) {
   const roads = new Set(), bridges = crossings(s.tiles), crops = new Set(s.field?.map(at));
+  // Built bridges (bridges.go): the real ones over the water, a straight
+  // line of squares, across when they run east-west, along when north-south.
+  for (const line of s.bridges || []) {
+    if (!line.length) continue;
+    const frame = line.length > 1 && line[0] % N !== line[1] % N ? art.meadow.across : art.meadow.along;
+    for (const i of line) bridges.set(i, frame);
+  }
   const open = i => s.tiles[i] === 0 && !crops.has(i);
   s.tiles.forEach((t,i) => {
     if (!open(i)) return;
@@ -1108,21 +1115,28 @@ const hasDoors = s => !!s.buildings?.some(b => b.doors);
 // the art of the roads. Like there every square paints a quarter of four tiles.
 function paths(s) {
   const doors = (s.buildings || []).flatMap(b => b.doors || []);
-  const key = JSON.stringify([s.paths, doors]);
+  const key = JSON.stringify([s.paths, s.stone_paths, doors]);
   if (key === pathsKey) return;
   pathsKey = key;
   pathL.removeChildren().forEach(o => o.destroy());
-  const corners = new Map();
-  for (const i of s.paths || []) {
-    for (const [dx,dy,bit] of [[0,0,8],[1,0,4],[0,1,2],[1,1,1]]) {
-      const at = [i%N+dx, Math.floor(i/N)+dy].join();
-      corners.set(at, corners.get(at) | bit);
+  const drawCorners = (tiles, base, label) => {
+    const corners = new Map();
+    for (const i of tiles || []) {
+      for (const [dx,dy,bit] of [[0,0,8],[1,0,4],[0,1,2],[1,1,1]]) {
+        const at = [i%N+dx, Math.floor(i/N)+dy].join();
+        corners.set(at, corners.get(at) | bit);
+      }
     }
-  }
-  for (const [at,mask] of corners) {
-    const [x,y] = at.split(',');
-    place(pathL,art.edges,art.edges.path+mask,x*TILE,y*TILE,'path');
-  }
+    for (const [at,mask] of corners) {
+      const [x,y] = at.split(',');
+      place(pathL,art.edges,base+mask,x*TILE,y*TILE,label);
+    }
+  };
+  drawCorners(s.paths, art.edges.path, 'path');
+  // Stone paths: the same corner quarters as a worn path, in grey stone,
+  // drawn over it, so the whole width of the street is stone, joined
+  // square to square with the same soft edges and corners.
+  drawCorners(s.stone_paths, art.edges.stone, 'stone');
   for (const i of doors) place(pathL,art.details,art.details.gravel,px(i),foot(i),'door');
 }
 
@@ -1354,7 +1368,7 @@ function drawMap(s) {
   }
   buildings(s);
   paths(s);
-  const key = JSON.stringify([look,s.seed,s.tiles,s.soil,s.stony,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),hasDoors(s),s.graveyard]);
+  const key = JSON.stringify([look,s.seed,s.tiles,s.soil,s.stony,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),hasDoors(s),s.graveyard,s.bridges]);
   if (key !== landscape) {
     landscape = key;
     harvest = null;

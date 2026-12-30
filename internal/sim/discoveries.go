@@ -16,7 +16,7 @@ type FoundEntry struct {
 	Tick int    `json:"tick"` // -1: it stood there when the book began
 }
 
-// Discovery is one of the eleven things a village can find.
+// Discovery is one of the thirteen things a village can find.
 type Discovery struct {
 	Key         string
 	Name        string
@@ -30,7 +30,7 @@ type Discovery struct {
 	Description string // found only: one line on what it gives the village
 }
 
-// discoveryCatalog is the eleven discoveries, in the order the page lists
+// discoveryCatalog is the thirteen discoveries, in the order the page lists
 // them. The storehouse stands from the first day, so it is not one.
 var discoveryCatalog = []struct {
 	key, name, hint, description string
@@ -46,9 +46,11 @@ var discoveryCatalog = []struct {
 	{"workshop", "Workshop", "A grown village makes tools.", "Makes tools from wood and stone."},
 	{"archive", "Archive", "After a loss, somebody might keep what the village knows.", "Books keep what nobody living knows any more."},
 	{"school", "School", "Children want to learn more than their parents can show them.", "Children learn to write here, and then a job."},
+	{"stone_paths", "Stone paths", "The busiest worn paths might last longer.", "Stone paths never fade and are faster to walk."},
+	{"bridges", "Bridges", "The water makes some ways long.", "People cross the water, and land opens on the far side."},
 }
 
-// Discoveries lists the eleven discoveries, the found ones with their day.
+// Discoveries lists the thirteen discoveries, the found ones with their day.
 // A found one stays in the list whatever the rules are now; only what
 // could not happen is left out of Possible.
 func (w *World) Discoveries() []Discovery {
@@ -104,6 +106,10 @@ func (w *World) discoveryPossible(key string) bool {
 		return w.writingOn() && w.townOn()
 	case "school":
 		return w.schoolOn() && w.townOn()
+	case "stone_paths":
+		return w.stonePathsOn()
+	case "bridges":
+		return w.bridgesOn()
 	}
 	return false
 }

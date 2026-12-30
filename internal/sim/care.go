@@ -19,7 +19,7 @@ const (
 	fromOld    = 3
 )
 
-func (w *World) careOn() bool { return w.Rule("care") > 0 && w.yearsOn() && w.peopleOn() }
+func (w *World) careOn() bool { return w.ruleAt(ruleCare) > 0 && w.yearsOn() && w.peopleOn() }
 
 // childDays is how long a childhood is: with the rule at most a quarter of a
 // life, or a village that is given short lives dies before anybody is grown up.

@@ -49,7 +49,7 @@ type Person struct {
 // jobStat is the stat that helps in each job, in the order of ShiftJobs.
 var jobStat = [8]int{Intelligence, Dexterity, Dexterity, Strength, Strength, Intelligence, Charisma, Dexterity}
 
-func (w *World) peopleOn() bool { return w.Rule("people") > 0 && w.shiftsOn() }
+func (w *World) peopleOn() bool { return w.ruleAt(rulePeople) > 0 && w.shiftsOn() }
 
 // Person returns what villager i is like; false when the rule is off.
 func (w *World) Person(i int) (Person, bool) {

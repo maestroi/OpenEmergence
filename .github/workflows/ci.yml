@@ -22,6 +22,25 @@ permissions:
   contents: read
 
 jobs:
+  # verify.sh again, side by side, each time with a share of the tests by the
+  # first letter of their name. A letter here is skipped in the job below, so
+  # that every test runs in exactly one place.
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        letters: [F, MS, DLNW]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: the tests of these letters
+        run: ./verify.sh
+        env:
+          GOFLAGS: -timeout=30m -run=^Test[${{ matrix.letters }}]
   verify:
     runs-on: ubuntu-latest
     steps:
@@ -41,8 +60,8 @@ jobs:
             ${{ runner.os }}-go-
       - name: verify (gofmt, go vet, go build, go test)
         run: ./verify.sh
-        env: # the 24 villages of 400 days of TestWritingOutcomes12 take most of go test's own 10 minutes on a runner
-          GOFLAGS: -timeout=30m
+        env: # the tests are half an hour of work on a slow runner: the job "tests" runs the ones skipped here
+          GOFLAGS: -timeout=30m -skip=^Test[DFLMNSW]
       # GOAL "Done means": outcome 1 on seeds 512 and 650 — the village gets
       # there (a stone village or a town) with the quarry pit. The script
       # plays both seeds side by side with --metrics and reads the outcomes
@@ -219,7 +238,7 @@ jobs:
       # healthcheck, mem/CPU limits, Traefik labels on an external network,
       # example.com variables and the single-village note live in the file.
       - name: Swarm stack validates (outcome 7)
-        run: docker stack config -c deploy/stack.yml > /dev/null
+        run: OE_IMAGE_TAG="$(cat VERSION)" docker stack config -c deploy/stack.yml > /dev/null
       # The same stack file as a running container: the image builds under the
       # name the release gives it, the non-root user can write the volume, and
       # a replaced container goes on with the same village.

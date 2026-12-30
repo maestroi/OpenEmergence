@@ -12,7 +12,7 @@ import (
 // Blocked squares and doors always follow from the buildings that stand now, so
 // a building that goes or changes frees its squares by itself.
 
-func (w *World) layoutOn() bool { return w.Rule("layout") > 0 }
+func (w *World) layoutOn() bool { return w.ruleAt(ruleLayout) > 0 }
 
 func (b *Building) covers(x, y int) bool {
 	fw, fh := b.Span()
@@ -73,7 +73,7 @@ func (w *World) Doors(i int) (out []int) {
 // Paths lists the squares worn to a path, in order; none without the rule.
 func (w *World) Paths() (out []int) {
 	for t := range w.wear {
-		if w.layoutOn() && w.isPath(t) {
+		if w.layoutOn() && w.isPath(t) && !w.bridgeDone(t) {
 			out = append(out, t)
 		}
 	}
@@ -121,6 +121,7 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 	}
 	cost, prev, enter := buf[:n], buf[n:2*n], buf[2*n:]
 	grass, worn := int32(w.Rule("path_speed")), w.Rule("path_steps")
+	stone := int32(w.Rule("stone_speed"))
 	for t := range enter {
 		enter[t], cost[t] = grass, -1
 	}
@@ -129,25 +130,43 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 			enter[t] = 100
 		}
 	}
-	// A step costs one of two numbers, so two plain queues stay in order by
-	// themselves: the squares reached over a path and those over grass.
-	paths, rest := w.queues[0][:0], w.queues[1][:0]
+	if w.stonePathsOn() {
+		for t := range w.stonePaths {
+			enter[t] = stone
+		}
+	}
+	// A finished bridge is walked like a path; one being measured is too.
+	if w.bridgesOn() {
+		for t := range w.bridgeTiles {
+			enter[t] = 100
+		}
+	}
+	for t := range w.bridgeHyp {
+		enter[t] = 100
+	}
+	// A step costs one of three numbers (stone < path < grass), so three
+	// plain queues stay in order by themselves.
+	stones, paths, rest := w.queues[0][:0], w.queues[1][:0], w.queues[2][:0]
 	w.queues = [3][]int32{} // fits may search too
-	defer func(p, r *[]int32) { w.queues[0], w.queues[1] = *p, *r }(&paths, &rest)
-	nextP, nextR := 0, 0
+	defer func(s, p, r *[]int32) { w.queues = [3][]int32{*s, *p, *r} }(&stones, &paths, &rest)
+	nextS, nextP, nextR := 0, 0, 0
 	for _, t := range from {
 		cost[t] = 0
 		paths = append(paths, int32(t))
 	}
 	size, tiles := w.size, w.tiles
-	for nextP < len(paths) || nextR < len(rest) {
+	for nextS < len(stones) || nextP < len(paths) || nextR < len(rest) {
 		var t int
-		if nextP == len(paths) || nextR < len(rest) && cost[rest[nextR]] < cost[paths[nextP]] {
-			t = int(rest[nextR])
-			nextR++
-		} else {
+		switch {
+		case nextS < len(stones) && (nextP >= len(paths) || cost[stones[nextS]] <= cost[paths[nextP]]) && (nextR >= len(rest) || cost[stones[nextS]] <= cost[rest[nextR]]):
+			t = int(stones[nextS])
+			nextS++
+		case nextP < len(paths) && (nextR >= len(rest) || cost[paths[nextP]] <= cost[rest[nextR]]):
 			t = int(paths[nextP])
 			nextP++
+		default:
+			t = int(rest[nextR])
+			nextR++
 		}
 		if fits != nil && cost[t] > 0 && fits(t) {
 			return t, cost, prev
@@ -159,14 +178,18 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 				continue
 			}
 			u := y*size + x
-			// out of a building is allowed, into one is not
-			if cost[u] >= 0 || tiles[u] != Grass || walls[u] && !walls[t] {
+			// out of a building is allowed, into one is not; a finished
+			// bridge (or one being measured) is water that may be walked
+			if cost[u] >= 0 || tiles[u] != Grass && !w.bridgeDone(u) && !w.bridgeTry(u) || walls[u] && !walls[t] {
 				continue
 			}
 			cost[u], prev[u] = cost[t]+enter[u], int32(t)
-			if enter[u] == 100 {
+			switch enter[u] {
+			case stone:
+				stones = append(stones, int32(u))
+			case 100:
 				paths = append(paths, int32(u))
-			} else {
+			default:
 				rest = append(rest, int32(u))
 			}
 		}
@@ -239,7 +262,11 @@ func (w *World) walk(i int) {
 	}
 	for v.stride += speed; len(v.path) > 0; v.path = v.path[1:] {
 		t, cost := v.path[0][1]*w.size+v.path[0][0], speed
-		if w.wear[t] >= worn {
+		if w.bridgeDone(t) {
+			cost = 100
+		} else if w.stonePathsOn() && w.stonePaths[t] {
+			cost = w.Rule("stone_speed")
+		} else if w.wear[t] >= worn {
 			cost = 100
 		}
 		if w.tidyOn() && w.planted(t) && !v.fieldWalk && w.Rule("crop_cost") != w.Rule("path_speed") {
@@ -250,7 +277,9 @@ func (w *World) walk(i int) {
 		}
 		v.stride -= cost
 		v.X, v.Y = v.path[0][0], v.path[0][1]
-		w.wear[t] = min(w.wear[t]+1, 3*worn) // so that a busy path is gone some days after its last step
+		if !w.bridgeDone(t) { // a bridge is built, not worn
+			w.wear[t] = min(w.wear[t]+1, 3*worn) // so that a busy path is gone some days after its last step
+		}
 		w.dayWalked++
 	}
 	v.stride = 0
@@ -585,7 +614,7 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school", "stone_paths", "bridges"}
 
 // shortLives are the days people lived and grew up in before the rule `care`.
 var shortLives = []SaveRule{{Name: "life_days", Value: 120}, {Name: "child_days", Value: 12}}

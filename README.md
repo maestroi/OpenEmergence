@@ -183,7 +183,7 @@ The **Discoveries** button in the header opens what the village has found
 so far, with the count beside it — `3 of 11` on a day-100 seed-1 village.
 Each found entry says the name, the day and season, and one line on what
 it gives the village: House on day 3, Farm plot on day 9 and Well on
-day 90. The school is the last of the eleven: it is possible only while
+day 90. The school is the last of the thirteen: it is possible only while
 `school`, `writing`, `care` and `town` are on, so a world saved before
 the school rule, and a world with `care` off, still counts of 10.
 What has not been found yet shows as `???` with one hint — what kind of
@@ -268,7 +268,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (101 rules ship):
+unit, default and allowed min/max (116 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -534,7 +534,31 @@ With the rule `layout` on 1, as in a new world, the place of a building matters:
 - **Paths**: a square with `path_steps` steps (30) on it becomes a path, where
   walking goes at `path_speed` percent (120). Every day takes `path_fade` steps
   (5) off again, so a path nobody uses goes away. People take the quickest way,
-  not the shortest.
+  not the shortest. From the stone village stage on, with the rule
+  `stone_paths` (1 in a new world), any adult paves the busiest
+  worn paths with stone, square by square: one stone from the store and
+  `stone_work` ticks of work, only when food is not short, no home, store,
+  well, archive or school is wanted or being built, and the store keeps
+  `stone_reserve` stone. A stone path never fades and walks at
+  `stone_speed` percent (50); a building placed on one takes the stone
+  with it. The map draws stone paths grey, and Discoveries lists
+  `Stone paths`.
+- **Bridges**: from the stone village stage on, with the rule `bridges`
+  (1 in a new world), a village builds a bridge where the water makes
+  ways long: one straight line of water squares with land at both ends,
+  at most `bridge_max` squares, costing `bridge_wood` wood and
+  `bridge_stone` stone and `bridge_work` ticks of work per square. Where
+  is measured, not guessed: each crossing is judged by the steps it
+  saves on ways from house and store doors to fields, bushes, rocks,
+  trees and shores, and below `bridge_min_saved` steps there is no
+  bridge, never two within `bridge_gap`, and at most `bridge_max_total`
+  in all. Bridges are the last thing a village spends wood and stone
+  on, before stone paths: only when food is not short, no home, store,
+  well, archive or school is wanted or being built, and the store keeps
+  `bridge_wood_reserve` wood and `stone_reserve` stone. A finished
+  bridge is walked like a path, and the land on the far side joins the
+  near side at once. The map draws built bridges with posts, and
+  Discoveries lists `Bridges`.
 - **The spot**: a new building goes where it asks for the least walking: a house
   near a store and work, a farm plot near a store, a fishing hut near water and
   a store, a storehouse where it shortens the way from work to a store the most.
@@ -1125,7 +1149,7 @@ as before. When there is no school — with less than two days of food
 in store, while a building burns, or when no school stands — nobody
 goes; children and the teacher help like everybody else, and what was
 learned stays. A save from before the rule loads with `school` 0, and
-the village goes on as before; new worlds have eleven discoveries,
+the village goes on as before; new worlds have thirteen discoveries,
 old saves stay at ten.
 
 ### The rules
@@ -1400,9 +1424,14 @@ any pace; `--day auto` runs the stub at `--day-min`.
     docker run --rm -p 8080:8080 openemergence serve --seed 1
 
 The release workflow also publishes this image as
-`ghcr.io/<owner>/<repository>:<version>` (`<version>` is the root `VERSION`
-manifest's content at the tag, e.g. `0.15.5`), so you can pull it instead of
+`ghcr.io/<owner>/<repository>:<version>` (`<version>` is what the
+file `VERSION` says at the tag), so you can pull it instead of
 building: `docker pull ghcr.io/<owner>/<repository>:<version>`.
+
+**Releasing**: a release changes only the `VERSION` file and adds a
+`## <version>` section to `CHANGELOG.md` (the version in `VERSION`); tests
+and checks read `VERSION`, so nothing else needs re-recording. Tag the
+commit `v<version>` and the release workflow publishes the image.
 
 ## Running it in a swarm
 
@@ -1423,7 +1452,7 @@ you change are needed:
 
     export OE_HOST=village.example.com        # the Traefik Host rule
     export OE_NETWORK=oe-proxy                # the external proxy network
-    export OE_IMAGE_TAG=0.15.5                 # the image version to run
+    export OE_IMAGE_TAG=1.2.3                 # example: the version in VERSION
     export OE_LLM_URL=http://llm.example.com:8080/v1   # optional model
     export OE_LLM_MODEL=my-model                       # optional model
 

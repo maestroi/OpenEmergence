@@ -15,7 +15,7 @@ docker build -q -t "$img" . >/dev/null
 printf 'only-for-this-check' >"$tmp/pw"
 chmod 755 "$tmp" && chmod 644 "$tmp/pw"
 # the stack's own arguments, one per line; the fake model address is never needed for a save
-docker stack config -c deploy/stack.yml | awk '
+OE_IMAGE_TAG="$(cat VERSION)" docker stack config -c deploy/stack.yml | awk '
 	/^    command:/ { on = 1; next }
 	on && /^ +- / { sub(/^ +- /, ""); print; next }
 	on { exit }' >"$tmp/args"

@@ -1,15 +1,13 @@
 #!/bin/sh
-# checks/G9release.sh — goal-9 M18: the 0.15.5 release, proven locally.
-# PLAN M18 after checks/G8release.sh: VERSION says 0.15.5, every pin the bump
-# re-recorded in the same increment carries 0.15.5 (the escaped form
-# `0\.15\.5` in the scripts included), the CHANGELOG's `## 0.11.0` section —
+# checks/G9release.sh — goal-9 M18: the release, proven locally.
+# PLAN M18 after checks/G8release.sh: VERSION is the manifest of record, the CHANGELOG's `## 0.11.0` section —
 # taken out the way .github/workflows/release.yml does it, with the same awk —
 # is not empty and names the well, ci.yml and release.yml parse as YAML,
 # release.yml runs on `v*` tags and builds the linux x86_64 binary and the
 # image, and a fresh `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build` prints
-# 0.15.5 for `--version`. Nothing here pushes a tag, publishes a release or
+# <version> for `--version`. Nothing here pushes a tag, publishes a release or
 # needs the network (the release is a human act, proven locally only; the
-# suggested tag v0.15.5 rides NOTES.md). Headless; artifacts under
+# suggested tag v<version> rides NOTES.md). Headless; artifacts under
 # /tmp/opencode; report to $(git rev-parse --git-dir)/openloop-evidence/G9release.txt.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -23,21 +21,8 @@ die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
 
 # The manifest of record.
 V=$(cat VERSION)
-[ "$V" = "0.15.5" ] || die "VERSION says $V, must say 0.15.5 (M18 bumped the manifest)"
-ok "VERSION says 0.15.5"
-
-# The pins M18 re-recorded in the same bump: every one carries 0.15.5, so no
-# pin still reads 0.10.0.
-for f in cmd/openemergence/m7_version_test.go \
-	cmd/openemergence/m8b_version_bump_test.go \
-	cmd/openemergence/m8_version_0100_test.go \
-	checks/M7.sh checks/G3M8.sh checks/G4M8.sh checks/G5M8.sh \
-	checks/G6M10.sh checks/G7release.sh checks/G8release.sh \
-	deploy/stack.yml TRY-IT.md README.md ARCHITECTURE.md; do
-	test -f "$f" || die "the version pin file $f is missing"
-	grep -q '0\.15\.5' "$f" || die "the version pin $f does not carry 0.15.5 (VERSION is $V)"
-done
-ok "the fourteen pins M18 re-recorded carry 0.15.5"
+grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' VERSION || die "VERSION says $V, not three numbers with dots"
+ok "VERSION says $V"
 
 # The release notes: the section the workflow extracts verbatim, with the
 # workflow's own awk, must not be empty, and the 0.11.0 one names the well
@@ -80,8 +65,8 @@ BIN=/tmp/opencode/oe-g9-release
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$BIN" ./cmd/openemergence \
 	|| die "the fresh build fails"
 got=$("$BIN" --version)
-[ "$got" = "0.15.5" ] || die "openemergence --version prints '$got', want 0.15.5"
+[ "$got" = "$V" ] || die "openemergence --version prints '$got', want $V"
 rm -f "$BIN"
-ok "a fresh CGO_ENABLED=0 GOOS=linux GOARCH=amd64 build prints 0.15.5 (no tag pushed)"
+ok "a fresh CGO_ENABLED=0 GOOS=linux GOARCH=amd64 build prints $V (no tag pushed)"
 
 printf 'G9release.sh: PASS (all checks)\n' | tee -a "$R"

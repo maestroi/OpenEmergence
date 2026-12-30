@@ -303,6 +303,8 @@ type Villager struct {
 	fishWork     int    // fish ticks banked toward the next fish (per villager)
 	workKind     string // M1e (GOAL "Fish"/"Resources"/"Buildings"): the multi-tick work this villager is mid-way through ("fish", "chop", "quarry", "build") — the work advances a tick at a time while the villager stays at it, without spending an ask per work tick
 	workTile     int    // the tile the work targets (tree/rock index, site index; -1 for fish)
+	stoneTile    int    // stonepaths.go: the square being paved while workKind is "stone" (a map tile, not a building index)
+	bridgeTile   int    // bridges.go: the water square being built while workKind is "bridge"
 	Action       string
 	Job          string // goal-4 jobs (GOAL "Jobs"): "none" until a job is named (M2)
 	Dead         bool
@@ -524,6 +526,20 @@ type World struct {
 	// today, and what picks among the allowed spots (only the proof sets it).
 	wear      map[int]int
 	dayWalked int
+	// stonepaths.go: squares paved with stone, and work banked on squares
+	// being paved (nil until the first stone work).
+	stonePaths map[int]bool
+	stoneBank  map[int]int
+	// bridges.go: finished bridges, the one being planned, its squares
+	// and work in flight, and the squares being measured.
+	bridges          []Bridge
+	bridge           *Bridge
+	bridgeTiles      map[int]bool
+	bridgeWorkBank   map[int]int
+	bridgeHyp        map[int]bool
+	bridgeChecked    int
+	bridgeWantedTick int // -1 until bridgesWanted computes once
+	bridgeWantedVal  bool
 	// dayStoneIn is the stone brought into the store today (goal-7 M6: the
 	// metrics row carries it; endTick resets it with the day's counters).
 	dayStoneIn int
@@ -671,7 +687,7 @@ func NewWorldSized(seed int64, villagers int, resourceScale float64, size int) *
 		bushCap = 1
 	}
 	rng := rand.New(rand.NewSource(seed))
-	w := &World{seed: seed, rng: rng, size: size, tiles: make([]int, size*size), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, saplings: map[int]bool{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers}
+	w := &World{seed: seed, rng: rng, size: size, tiles: make([]int, size*size), fordAt: map[int]bool{}, bushAt: map[int]int{}, dayActions: map[string]int{}, sourceCounts: map[string]int{}, daySources: map[string]int{}, lastDaySrc: map[string]int{}, classCounts: map[string]int{}, askCounts: map[string]int{}, stumpAt: map[int]int{}, saplings: map[int]bool{}, treeWork: map[int]int{}, rockWork: map[int]int{}, birthCooldown: map[int]int{}, fieldSize: fieldSide, bushCap: bushCap, resScale: resourceScale, spawnCount: villagers, bridgeWantedTick: -1, bridgeChecked: -3 * DayTicks}
 	// The landscape first (terrain.go); the field carve below then keeps the
 	// field tiles grass, and features never enter the field's margin.
 	w.generateRiver()
@@ -732,7 +748,7 @@ func NewWorldSized(seed int64, villagers int, resourceScale float64, size int) *
 		j := starts[i]
 		w.villagers = append(w.villagers, Villager{
 			ID: i, Name: name, Personality: personalityFor(seed, name), X: j % w.size, Y: j / w.size,
-			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle", Job: "none", Home: -1, workTile: -1,
+			Hunger: 20, Energy: 80, Health: 100, Carry: 3, Action: "idle", Job: "none", Home: -1, workTile: -1, stoneTile: -1, bridgeTile: -1,
 		})
 	}
 	w.makeLand()      // land.go: good soil and stony ground
@@ -1211,6 +1227,12 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.schoolOn() {
 		w.hashSchool(h) // school.go: the first workshop's finish and home learning ride the hash only with the rule on
+	}
+	if w.stonePathsOn() {
+		w.hashStonePaths(h) // stonepaths.go: paved squares and work in flight ride the hash only with the rule on
+	}
+	if w.bridgesOn() {
+		w.hashBridges(h) // bridges.go: bridges and work in flight ride the hash only with the rule on
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

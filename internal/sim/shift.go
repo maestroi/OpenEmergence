@@ -130,7 +130,7 @@ type ShiftState struct {
 // Shift returns villager i's shift state.
 func (w *World) Shift(i int) ShiftState { return w.villagers[i].shift }
 
-func (w *World) shiftsOn() bool { return w.Rule("shifts") == 1 }
+func (w *World) shiftsOn() bool { return w.ruleAt(ruleShifts) == 1 }
 
 // The body's needs, in points of 100.
 const (
@@ -542,7 +542,28 @@ func (w *World) shiftStep(i int) (act, note string) {
 	if act, note = w.archiveWork(i); act != "" || len(v.path) > 0 {
 		return act, note
 	}
+	if v.workKind == "bridge" || v.workKind == "" && v.bridgeTile >= 0 { // in flight: finish the square before other work; bridgeTile is the claim, kept through hunger errands that clear workKind
+		if act = w.bridgeWork(i); act != "" || len(v.path) > 0 {
+			return act, ""
+		}
+	}
+	if v.workKind == "stone" { // in flight: finish the square before other work
+		if act = w.stoneWork(i); act != "" || len(v.path) > 0 {
+			return act, ""
+		}
+	}
 	act, note = w.workAs(i)
+	if act == "" && len(v.path) == 0 {
+		// The work ran out: bridges come before stone paths, and both
+		// before picking berries or hauling, which almost always find
+		// something and would starve them out.
+		if act = w.bridgeWork(i); act != "" || len(v.path) > 0 {
+			return act, note
+		}
+		if act = w.stoneWork(i); act != "" || len(v.path) > 0 {
+			return act, note
+		}
+	}
 	if act == "" && len(v.path) == 0 && s.Do != "" && !s.Need {
 		// The work ran out: ask for something else and pick berries meanwhile.
 		s.Failed = s.Do

@@ -31,7 +31,7 @@ type calendar struct {
 	Ages  bool `json:"ages"`  // everybody has an age
 }
 
-func (w *World) yearsOn() bool { return w.Rule("years") > 0 && w.shiftsOn() }
+func (w *World) yearsOn() bool { return w.ruleAt(ruleYears) > 0 && w.shiftsOn() }
 
 // Season is the time of the year. Until is the days before winter: 0 in winter,
 // -1 when there is none.
@@ -262,7 +262,7 @@ func (w *World) dueToDie(i int) bool {
 // parentAge reports whether villager i is young enough to have children: under
 // two thirds of the average life. Later it is old.
 func (w *World) parentAge(i int) bool {
-	life := w.Rule("life_days") * DayTicks
+	life := w.ruleAt(ruleLife) * DayTicks
 	return life == 0 || !w.yearsOn() || w.tick-w.villagers[i].bornTick < life*2/3
 }
 
@@ -427,7 +427,7 @@ func (w *World) clearGraves() {
 		if !v.Dead || v.Name == "" || w.tick-v.since < graveDays*DayTicks {
 			continue
 		}
-		*v = Villager{ID: i, Dead: true, Home: -1, Action: "gone", Job: "none", workTile: -1, planIdx: -1}
+		*v = Villager{ID: i, Dead: true, Home: -1, Action: "gone", Job: "none", workTile: -1, stoneTile: -1, bridgeTile: -1, planIdx: -1}
 		w.forget(i)
 	}
 }
@@ -450,6 +450,9 @@ func (w *World) forget(i int) {
 // settle gives a new villager a place in the lists, one that is free or a new
 // one at the end, and returns it.
 func (w *World) settle(v Villager) int {
+	if v.workKind != "bridge" { // a fresh villager holds no bridge claim (bridges.go)
+		v.bridgeTile = -1
+	}
 	v.since = w.tick
 	for i := range w.villagers {
 		if w.Gone(i) {

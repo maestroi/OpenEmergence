@@ -1456,6 +1456,7 @@ func (w *World) execute(i int, d Decision) bool {
 			b.Why = w.rate(kind)(px, py).why
 		}
 		w.buildings = append(w.buildings, b)
+		w.clearStoneUnder(b)
 		w.clearTheWay() // nothing is in it without the rule
 		v.Action = "propose"
 		v.Sleeping = false
@@ -2199,12 +2200,13 @@ func (w *World) isBush(i int) bool {
 }
 
 // passable reports whether a villager can stand on (x,y): grass, water and
-// trees block (GOAL.md L26: paths avoid water and trees).
+// trees block (GOAL.md L26: paths avoid water and trees), except a square
+// of a finished bridge, which is walkable over the water.
 func (w *World) passable(x, y int) bool {
 	if x < 0 || y < 0 || x >= w.size || y >= w.size {
 		return false
 	}
-	return w.tiles[y*w.size+x] == Grass
+	return w.tiles[y*w.size+x] == Grass || w.bridgeDone(y*w.size+x)
 }
 
 // gatherRefusal explains a refused gather for the feed: an empty bush stands

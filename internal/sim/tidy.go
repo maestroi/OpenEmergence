@@ -240,7 +240,7 @@ func (w *World) oldestGrave() (int, bool) {
 
 func (w *World) clearGrave(i int) {
 	id := w.villagers[i].ID
-	w.villagers[i] = Villager{ID: id, Dead: true, Home: -1, Action: "gone", Job: "none", workTile: -1, planIdx: -1}
+	w.villagers[i] = Villager{ID: id, Dead: true, Home: -1, Action: "gone", Job: "none", workTile: -1, stoneTile: -1, bridgeTile: -1, planIdx: -1}
 	w.forget(i)
 }
 
@@ -510,6 +510,7 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 	}
 	cost, prev, enter := buf[:n], buf[n:2*n], buf[2*n:]
 	grass, worn, crop := int32(w.Rule("path_speed")), w.Rule("path_steps"), int32(w.Rule("crop_cost"))
+	stone := int32(w.Rule("stone_speed"))
 	planted := w.plantedMap()
 	for t := range enter {
 		enter[t], cost[t] = grass, -1
@@ -519,38 +520,56 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 			enter[t] = 100
 		}
 	}
+	if w.stonePathsOn() {
+		for t := range w.stonePaths {
+			enter[t] = stone
+		}
+	}
+	if w.bridgesOn() {
+		for t := range w.bridgeTiles {
+			enter[t] = 100
+		}
+	}
+	for t := range w.bridgeHyp {
+		enter[t] = 100
+	}
 	if w.tidyOn() && !w.fieldDest {
 		for t, on := range planted {
-			if on {
+			if on && !w.stonePaths[t] {
 				enter[t] = crop
 			}
 		}
 	}
 	paths, rest, crops := w.queues[0][:0], w.queues[1][:0], w.queues[2][:0]
+	var stones []int32      // stone < path < grass < crop; only when stone paths exist
 	w.queues = [3][]int32{} // fits may search too
 	defer func(p, r, c *[]int32) { w.queues = [3][]int32{*p, *r, *c} }(&paths, &rest, &crops)
-	nextP, nextR, nextC := 0, 0, 0
+	nextS, nextP, nextR, nextC := 0, 0, 0, 0
 	for _, t := range from {
 		cost[t] = 0
 		paths = append(paths, int32(t))
 	}
 	size, tiles := w.size, w.tiles
-	for nextP < len(paths) || nextR < len(rest) || nextC < len(crops) {
+	for nextS < len(stones) || nextP < len(paths) || nextR < len(rest) || nextC < len(crops) {
 		which, best := -1, int32(0)
 		take := func(q []int32, next, id int) {
 			if next < len(q) && (which < 0 || cost[q[next]] < best) {
 				which, best = id, cost[q[next]]
 			}
 		}
-		take(paths, nextP, 0)
-		take(rest, nextR, 1)
-		take(crops, nextC, 2)
+		take(stones, nextS, 0)
+		take(paths, nextP, 1)
+		take(rest, nextR, 2)
+		take(crops, nextC, 3)
 		var t int
 		switch which {
 		case 0:
+			t = int(stones[nextS])
+			nextS++
+		case 1:
 			t = int(paths[nextP])
 			nextP++
-		case 1:
+		case 2:
 			t = int(rest[nextR])
 			nextR++
 		default:
@@ -567,11 +586,13 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 				continue
 			}
 			u := y*size + x
-			if cost[u] >= 0 || tiles[u] != Grass || walls[u] && !walls[t] {
+			if cost[u] >= 0 || tiles[u] != Grass && !w.bridgeDone(u) && !w.bridgeTry(u) || walls[u] && !walls[t] {
 				continue
 			}
 			cost[u], prev[u] = cost[t]+enter[u], int32(t)
 			switch enter[u] {
+			case stone:
+				stones = append(stones, int32(u))
 			case 100:
 				paths = append(paths, int32(u))
 			case crop:
