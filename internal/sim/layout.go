@@ -348,6 +348,19 @@ func (w *World) rate(kind string) func(x, y int) spot {
 		}
 	}
 	_, store, _ := w.search(doors, nil)
+	var homeDoors []int
+	for _, b := range w.buildings {
+		if b.Kind == "house" && b.Done {
+			homeDoors = append(homeDoors, w.doorTile(b))
+		}
+	}
+	// school: how far the door is from each home — the nearest home is
+	// not enough, for a school by one home is far from every other.
+	var homeFields [][]int32
+	for _, d := range homeDoors {
+		_, cost, _ := w.search([]int{d}, nil)
+		homeFields = append(homeFields, cost)
+	}
 	kinds := []func(t int) bool{
 		func(t int) bool { return w.fieldAt(t%w.size, t/w.size) >= 0 },
 		w.isBush,
@@ -455,6 +468,28 @@ func (w *World) rate(kind string) func(x, y int) spot {
 			}
 		case "fishing_hut":
 			s.score, s.why = far+near+covered, fmt.Sprintf("Near water (%d steps) and a store (%d).", s.far, s.near)
+		case "school": // school: the morning finds the teacher and the pupils at home, and the rest at the store
+			home := -1
+			if len(homeFields) > 0 {
+				sum, ok := 0, true
+				for _, f := range homeFields {
+					if f[d] < 0 {
+						ok = false
+						break
+					}
+					sum += int(f[d])
+				}
+				if ok {
+					home = steps(sum / len(homeFields))
+				}
+			}
+			if home < 0 && len(homeDoors) > 0 {
+				return spot{score: -1} // some home cannot reach it: the morning would never arrive
+			}
+			if home < 0 {
+				home = s.near
+			}
+			s.score, s.why = max(home, s.near)+covered, fmt.Sprintf("Near homes (%d steps) and a store (%d).", home, s.near)
 		default:
 			s.score, s.why = far+2*near+covered, fmt.Sprintf("Near a store (%d steps) and work (%d on average).", s.near, s.far)
 		}
@@ -550,7 +585,7 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school"}
 
 // shortLives are the days people lived and grew up in before the rule `care`.
 var shortLives = []SaveRule{{Name: "life_days", Value: 120}, {Name: "child_days", Value: 12}}

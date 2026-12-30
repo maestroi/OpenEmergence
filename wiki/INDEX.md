@@ -4,6 +4,16 @@
 - [[Rules registry]] — goal-5 M2a/M3a, internal/sim/rules.go, 13 rules, World.Rule, admin/rules API, openemergence rules command
 - [[Admin login]] — goal-5 M4a/M4b, GOAL outcome 2, page lock disabled title "log in to change", --admin-password-file, POST /api/admin/login, oe_session cookie HttpOnly+SameSite=Strict, 401 without login, adminAuth gate, watching stays open, 429 wrong-password slowdown, --addr, watch-only 403
 - [[Checks yardstick]] — checks/M1–M8.sh + donegate.sh done-gate yardstick, goal-2 yardsticks, G6M1–G6M10 goal-6 yardsticks + sweep contract, tile-pixel census, fake model servers
+- [[School suites check]] — M1b, checks/school-suites.sh, gofmt/vet + ci.yml GOFLAGS: -timeout=30m, go test -timeout 9m ./cmd/... ./internal/llm ./internal/tune ./tools/..., internal/sim left out
+- [[School breakfast]] — M2, schoolBreakfast, hunger 90 before noon, meal before lessons, TestSchoolOutcomes12/breakfast
+- [[Hunger beside a full store]] — routine walk interrupted for a store meal before hunger 90, ticksToStore projection, TestSchoolHunger*, checks/school-hunger.sh
+- [[School teacher sleeps]] — M3, schoolGoer, teacher sleeps at home, SchoolReach 20, TestSchoolOutcomes12/nights
+- [[School pupil asleep]] — fix, pupil sleeping at school 08:00-12:00, napUntil/energy_routine_at in shiftStep, morning wake, TestSchoolPupilAsleepAtSchool, checks/school-pupil-asleep.sh
+- [[School lesson panel]] — M5, SchoolLesson/goesToSchool/schoolSubject, schoolJSON in /api/state, renderSel At school line, TestSchoolChildPanel
+- [[School teacher panel]] — M6, SchoolPupils, teaches in /api/state, Teaches line, afternoon helping-with-the-harvest focus, Gives pupil counts, TestSchoolTeacherPanel
+- [[School discovery]] — M7, school as last discoveryCatalog entry, schoolOn && townOn gate, TestSchoolDiscovery, checks/school-discovery.sh, of 10 vs of 11
+- [[School docs]] — M9, README school chapter, ARCHITECTURE school.go entry, checks/school-docs.sh, TRY-IT whole goal, 99 rules, Discoveries 3 of 11
+- [[School page check]] — checks/school-page.sh, World A seed 1 day 180 paused, CDP 9351/9352 port 8952, school sprite, door-row pupil, pupil/teacher panels, after-noon work, evidence PNGs
 - [[Version manifest]] — VERSION, --version, embed, manifest of record
 - [[Goal-6 outcome gates in CI]] — ci.yml Goal-6 outcome gates step, TestG6SweepMatchesSingleRun, TestG6NoStarvedWithFoodInStore, TestG6VillageShortForm, GOAL Done means outcomes 1/2/short 3/4
 - [[Headless run]] — M2a, M2 metrics, run --seed --ticks --metrics, event ticks, BFS paths, berry economy, state hash
@@ -96,3 +106,5 @@
 - [[CI guards fire and the well]] — goal-9 M17, G9fire.sh ci mode (200 days, levels 0/2/3, seeds as args, D200 cache), seeds 5 15 20 measured with room, TestFireQuestions countStub (Decide+Choose+Plan), checks/G9ci.sh ci.yml guard
 - [[PR36 merge]] — done-gate regression 2026-12-27: local git merge of origin/main (PR #31-#36: small-faults, tidy-village, scenery, model-options, your-person, conversations) into the goal-9 branch, 6c65880+5ac7ba0, union conflict resolutions (76 rules), scenery.js names win app.js, TestLivesChangeNothing pins re-recorded
 - [[Done-gate merge check regressions]] — goal-9 2026-12-27: the three page/yardstick checks the merge reddened — M5 response_format schema (type is the requirement), G9page well #why toast over the phone knower + house-site day search, G3M6 tidy-1 unpinned in the slow-fake oldworld rules (share 47→38; pin tidy 0)
+- [[School TRY-IT check]] — M4a, checks/school-tryit-day180.sh reads ticks/save/names from TRY-IT.md, day-180 10:00 teacher Mmoro pupil Dkezi
+- [[Family tree back]] — families-tree-back-relative, treeFamily/fromFamilyList/familyTreeReturn, stale /api/life ask clearing Kaya's story, asks++ in open(), taskset repro

@@ -516,5 +516,19 @@
     "y": 16,
     "w": 16,
     "h": 16
+  },
+  "school": {
+    "sheet": "school.png",
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 32
+  },
+  "school_site": {
+    "sheet": "school.png",
+    "x": 0,
+    "y": 32,
+    "w": 32,
+    "h": 32
   }
 }

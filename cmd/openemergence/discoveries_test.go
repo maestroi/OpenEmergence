@@ -86,8 +86,8 @@ func TestDiscoveriesRulesGateAPI(t *testing.T) {
 	}
 	box := newWorldBox(w)
 	out, _ := askDiscoveries(t, box)
-	if out.Possible != 10 {
-		t.Fatalf("possible %d, want 10", out.Possible)
+	if out.Possible != 11 {
+		t.Fatalf("possible %d, want 11", out.Possible)
 	}
 	w.Rules().Set("town", 0)
 	out, _ = askDiscoveries(t, box)
@@ -104,8 +104,8 @@ func TestDiscoveriesRulesGateAPI(t *testing.T) {
 	}
 	w.Rules().Set("town", 1)
 	w.Rules().Set("nature", 0)
-	if out, _ = askDiscoveries(t, box); out.Possible != 9 {
-		t.Errorf("nature 0: possible %d, want 9", out.Possible)
+	if out, _ = askDiscoveries(t, box); out.Possible != 10 {
+		t.Errorf("nature 0: possible %d, want 10", out.Possible)
 	}
 	w.Rules().Set("nature", 1)
 	w.Rules().Set("evolve", 0)

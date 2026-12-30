@@ -143,7 +143,7 @@ setTimeout(async () => {
       await click(row[0], row[1]);
       await sleep(400);
       const sel = await evalv(`document.getElementById("sel").textContent`);
-      if (!sel.includes("has a tool")) return fail(name + ": the villager panel does not say \"has a tool\" (got: " + sel.slice(0, 160) + ")");
+      if (!sel.includes("Has a tool")) return fail(name + ": the villager panel does not say \"Has a tool\" (got: " + sel.slice(0, 160) + ")");
       // 5. a picture of this size
       const shot = await send("Page.captureScreenshot", { format: "png" });
       fs.writeFileSync(ev + "/G7page." + name + ".png", Buffer.from(shot.data, "base64"));

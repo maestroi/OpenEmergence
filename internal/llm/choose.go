@@ -95,6 +95,13 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	if v.ToolsWanted { // goal-7 M3, GOAL "The new job": one toolmaker while tools are short
 		put("toolmaker", 1)
 	}
+	if v.TeacherWanted && v.CanWrite && v.Failed != "teacher" && slices.Contains(v.Options, "teacher") && v.Jobs["teacher"] == 0 && (v.SchoolDist < 0 || v.SchoolDist <= sim.SchoolReach) && (v.Old || !v.NearWriter) {
+		// school: somebody teaches whenever there are pupils, an old
+		// person first — a writer too far from the school does not walk
+		// there and miss the morning, and a young writer waits while an
+		// old writer within reach of the school lives.
+		return sim.Choice{Do: "teacher", Why: "teaches the children in the morning", Source: "stub"}, nil
+	}
 	if job := favourite(v, want, build, good); job != "" {
 		return sim.Choice{Do: job, Why: lovesWork, Source: "stub"}, nil
 	}
@@ -233,6 +240,9 @@ func choicePrompt(v sim.ChoiceView) string {
 			}
 			others = append(others, fmt.Sprintf("%s %d", job, v.Jobs[job]))
 		}
+		if v.TeacherOn { // school: the teacher counts with the others
+			others = append(others, fmt.Sprintf("teacher %d", v.Jobs["teacher"]))
+		}
 		fmt.Fprintf(&b, "Others today: %s.\n", strings.Join(others, ", "))
 	} else {
 		jobLines(&b, v)
@@ -295,6 +305,9 @@ func handsFor(v sim.ChoiceView) map[string]int {
 	if v.ToolsWanted { // goal-7 M3: one toolmaker while tools are wanted
 		hands["toolmaker"] = 1
 	}
+	if v.TeacherOn { // school: one teacher while a school stands
+		hands["teacher"] = 1
+	}
 	return hands
 }
 
@@ -332,6 +345,9 @@ func jobLines(b *strings.Builder, v sim.ChoiceView) {
 	}
 	if v.ToolsWanted { // goal-7 M3, PLAN M3: one more line for the job and nothing else
 		jobs = append(jobs, struct{ job, note string }{"toolmaker", "makes tools in the workshop from wood and stone"})
+	}
+	if v.TeacherOn && slices.Contains(v.Options, "teacher") { // school: one more line, only when on offer
+		jobs = append(jobs, struct{ job, note string }{"teacher", "teaches the older children from 8:00 to noon, then harvests or picks berries"})
 	}
 	var full, idle []string
 	for _, j := range jobs {

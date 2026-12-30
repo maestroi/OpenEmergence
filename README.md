@@ -92,7 +92,7 @@ panel says `thinking…` and they keep doing their current action. The tooltip
 of a chat line shows whether the decision came from `model`, `stub`,
 `routine` or `fallback: timeout`.
 
-The bottom **AI status** shows whether the model is working, its average
+The bottom **model panel** (AI status) shows whether the model is working, its average
 reply time and its share of decisions in the last game day. Open it for
 the request and failure counts and tokens in and out, in total and for
 the current game day. The totals are saved beside the autosaves and
@@ -180,19 +180,21 @@ box's edge, and the box never scrolls sideways
 ### Discoveries
 
 The **Discoveries** button in the header opens what the village has found
-so far, with the count beside it — `8 of 9` on a day-100 seed-1 village.
+so far, with the count beside it — `3 of 11` on a day-100 seed-1 village.
 Each found entry says the name, the day and season, and one line on what
-it gives the village: House on day 3, Farm plot on day 8, Stone village
-on day 38, Town, Henhouse and Quarry pit on day 39, Workshop on day 40
-and Well on day 75. What has not been found yet shows as `???` with one
-hint — what kind of trouble or growth leads there, never the name. The
-list updates while it is open, and a finding that came since your last
-look is marked **New** until you close it; the mark is remembered in
-this browser only, and a new world starts with an empty list. The
-storehouse stands from the first day, so it is not a discovery, and
-only what the current rules can bring is listed — turn `town` off and
-the quarry pit, workshop and town leave the list, though what was
-found before stays. The server writes the findings down with the life
+it gives the village: House on day 3, Farm plot on day 9 and Well on
+day 90. The school is the last of the eleven: it is possible only while
+`school`, `writing`, `care` and `town` are on, so a world saved before
+the school rule, and a world with `care` off, still counts of 10.
+What has not been found yet shows as `???` with one hint — what kind of
+trouble or growth leads there, never the name. The list updates while
+it is open, and a finding that came since your last look is marked
+**New** until you close it; the mark is remembered in this browser
+only, and a new world starts with an empty list. The storehouse stands
+from the first day, so it is not a discovery, and only what the current
+rules can bring is listed — turn `town` off and the quarry pit,
+workshop, town and school leave the list, though what was found before
+stays. The server writes the findings down with the life
 stories, so they survive a save, a restart and a burned-down building;
 a save from before the stories started says `before day N` for what
 already stood there.
@@ -266,7 +268,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (77 rules ship):
+unit, default and allowed min/max (101 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -607,7 +609,7 @@ never runs out of stone for good:
 All of it is rules — `town`, `pit_work`, `pit_at`, `tool_wood`, `tool_stone`,
 `tool_work`, `tool_uses`, `tool_speed` — in the admin panel with the other 53.
 The top bar shows the tools in store beside stone once the village has a
-workshop or a tool; a villager's panel says `has a tool`; the feed tells of the
+workshop or a tool; a villager's panel says `Has a tool`; the feed tells of the
 first pit, the town and the first tool; `run` prints the
 tools in store each day, and `--metrics` writes `stage`, `stone_in` and `tools`
 per day.
@@ -1039,19 +1041,18 @@ well, or a job up to the level at which somebody counts as skilled —
 never more, so a master is still made by work. The feed says "Ada
 learned how to build a well from Tom's book." Who can write spreads like
 the well: whoever had the idea, whoever has worked on the archive
-beside somebody who can, whoever has read or written in it, and a child
-of a living parent who can. If the last person who can write dies before
-an archive stands, or after it has burned, the idea comes again with the
-next loss. The archive burns like other buildings, and its books with
-it; what living people know can be written again. Selecting a villager
-shows `can write` beside what else it knows, and its life story tells of
-the idea, the books it wrote and what it learned from one. The archive
-is also one of the discoveries: the **Discoveries** list shows "Archive"
-with the hint that after a loss somebody might keep what the village
-knows, and "Books keep what nobody living knows any more." once it
-stands. A save from before the rule loads with `writing` 0 and goes on
-as before; switching `writing` on in the admin panel makes it work from
-then on.
+beside somebody who can, and whoever has read or written in it. If the
+last person who can write dies before an archive stands, or after it
+has burned, the idea comes again with the next loss. The archive burns
+like other buildings, and its books with it; what living people know
+can be written again. Selecting a villager shows `Can write` beside
+what else it knows, and its life story tells of the idea, the books it
+wrote and what it learned from one. The archive is also one of the
+discoveries: the **Discoveries** list shows "Archive" with the hint that
+after a loss somebody might keep what the village knows, and "Books
+keep what nobody living knows any more." once it stands. A save from
+before the rule loads with `writing` 0 and goes on as before; switching
+`writing` on in the admin panel makes it work from then on.
 
 ### The rules
 
@@ -1063,6 +1064,83 @@ then on.
 | `archive_work` | 30 | ticks to build an archive |
 | `writing_work` | 72 | ticks to write or read a book |
 | `writing_wood` | 1 | wood for a book |
+
+## The school and the teacher
+
+With the rule `school` on 1, as in a new world, a child no longer knows
+how to write because a parent can. It counts only while `writing` and
+`care` do. What a person sees: the feed says "The school is open." when
+the school is finished, "… is the first teacher." when somebody takes
+the job first, and "… learned to write at school." or "… learned to
+write from …" when a child can write. A pupil's panel says "At school ·
+4 of 10 days, learns to write" while it learns to write, and "At school
+· learns farming" (the job's name) once it can write; a child taught at
+home says "Learns to write from Mira · 7 of 30 days". The teacher's
+panel says "teacher" behind the age and "Teaches · …" with its pupils by
+name, and the list of villagers shows the jobs in one "At work:"
+line, with "teachers 1 of 1" last. The
+school is a building of its own on the map, and it is in Discoveries
+as "School", with the hint "Children want to learn more than their
+parents can show them." and, once it stands, "Children learn to write
+here, and then a job."
+
+When a school is wanted: once the archive stands, somebody living can
+write, and at least `school_children` (4) children live. Food, homes,
+stores, wells and the archive go first; a village wants only one
+school. It is 4×3 squares and costs `school_wood` (24) wood,
+`school_stone` (10) stone and `school_work` (40) ticks of work. It
+burns like any building, and is then wanted again.
+
+The morning: the teacher teaches from 8:00 to 12:00, and the older
+children — the second half of childhood — walk to the school at 06:00
+and stand at its door. Who is hungry and rested has breakfast at the
+storehouse from 04:00, as everybody sleeps at home, often far from it. A morning counts when child and teacher were
+both there for two hours or more. `school_mornings` (10) mornings teach
+writing, then the job the child likes best that the teacher knows well
+or the archive has a book about, otherwise the teacher's own best job;
+a morning teaches twice what a day beside a parent does, never past
+level 2. After noon the teacher helps with the harvest or picks
+berries, like everybody else. Before school, a pupil or the teacher
+who would pass hunger 90 before noon eats a breakfast first, instead
+of going straight to the school. Everybody sleeps at home: at nightfall
+a pupil or the teacher walks home, and one who fell asleep away from
+home rises overnight once rested and walks home first, so the 06:00
+walk starts from home; a tired pupil at night sleeps where it stands
+instead of walking itself to energy 0, and a morning participant who
+is asleep at the door wakes at 08:00 instead of sleeping through the
+lesson. A hungry pupil at the school says it is at school, not walking
+to the storehouse.
+
+Learning at home: an older child that does not go to school learns to
+write from a parent or an old grandparent who can, one day a day,
+`school_home_days` (30) days in all. Days at school and at home add
+up: a morning at school counts for `school_morning_days` (3) days at
+home, and a child that has been at school shows the school line,
+never both lines. The idea of writing also stops waiting for ever:
+if still nobody can write `school_idea_days` (40) days after the first
+workshop was finished, the cleverest grown-up thinks of it anyway —
+"…" thought of writing things down, 40 days after the first
+workshop." Grown-ups still learn it by building the archive together,
+as before. When there is no school — with less than two days of food
+in store, while a building burns, or when no school stands — nobody
+goes; children and the teacher help like everybody else, and what was
+learned stays. A save from before the rule loads with `school` 0, and
+the village goes on as before; new worlds have eleven discoveries,
+old saves stay at ten.
+
+### The rules
+
+| rule | default | what it is |
+|---|---|---|
+| `school` | 1 | children learn to write at school or at home instead of for free, and the idea does not wait for ever (only while `writing` and `care` are on) |
+| `school_home_days` | 30 | days at home to learn to write |
+| `school_idea_days` | 40 | days after the first workshop before somebody thinks of writing anyway |
+| `school_wood` | 24 | wood for a school |
+| `school_stone` | 10 | stone for a school |
+| `school_work` | 40 | ticks to build a school |
+| `school_mornings` | 10 | mornings at school to learn to write |
+| `school_morning_days` | 3 | days at home one morning at school counts for |
+| `school_children` | 4 | children a village needs before it wants a school |
 
 ## A tidy village
 

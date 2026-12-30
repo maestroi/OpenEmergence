@@ -55,13 +55,30 @@ func (w *World) Focus(i int) Focus {
 	days := stockDays(w, living)
 	store := fmt.Sprintf("food for %d %s in store", days, pluralDay(days))
 
+	// school: a pupil or the teacher at the school's door, or on the
+	// walk to it, is at school — not on a food errand, however hungry
+	// (shiftStep keeps a school-morning participant at the school even
+	// hungry; the hunger rung below used to name every hungry pupil
+	// "walking to the storehouse"). School mornings are daytime, so
+	// this sits above both hunger and the night rung.
+	if w.schoolOpen() && w.schoolAtOrWalking(i) {
+		if v.IsChild {
+			if w.atSchoolNow(i) || v.Action == "school" {
+				return Focus{Full: "school: at school, " + store, Short: "school"}
+			}
+			return Focus{Full: "school: walking to the school, " + store, Short: "school"}
+		}
+		return Focus{Full: "teacher: teaching at the school, " + store, Short: "teacher"}
+	}
 	// 1. Stay alive: the hungry villager's food errand — the source it can
 	//    reach soonest (carry, storehouse, bush, ripe field, fish).
-	if v.Hunger >= HungerRoutineAt {
+	//    Above the night rung: a starving villager wakes at night too,
+	//    and its line is the food errand, not sleep.
+	if v.Hunger >= HungerRoutineAt || w.schoolBreakfast(i) && v.Hunger >= w.Rule("eat_relief") {
 		priority := fmt.Sprintf("hungry (%d)", v.Hunger)
 		return Focus{Full: priority + ": " + w.hungryErrand(v), Short: priority}
 	}
-	// Very tired villagers sleep (a starving one never reaches here).
+	// Very tired villagers sleep.
 	if w.IsNight() || v.Energy < 20 {
 		return Focus{Full: fmt.Sprintf("sleeping: tired (energy %d)", v.Energy), Short: "sleeping"}
 	}
@@ -74,8 +91,13 @@ func (w *World) Focus(i int) Focus {
 	// `farmer: harvesting the field, food for 3 days in store`. The GOAL
 	// rungs below are the ask-driven world's order and stay for it.
 	if w.shiftsOn() {
+		if v.shift.Do == "teacher" && w.tick%DayTicks >= schoolMorningEnd {
+			// After noon nobody teaches: the teacher helps with the
+			// harvest for the rest of the day.
+			return Focus{Full: "teacher: helping with the harvest, " + store, Short: "teacher"}
+		}
 		if reason, ok := jobReason(v.shift.Do); ok {
-			if w.saving() && gathersFood(v.shift.Do) {
+			if w.saving() && bringsFood(v.shift.Do) {
 				reason = strings.NewReplacer(" the field", "", " for food", "").Replace(reason) + " for winter"
 			}
 			return Focus{Full: v.shift.Do + ": " + reason + ", " + store, Short: v.shift.Do}
@@ -118,8 +140,26 @@ func jobReason(job string) (string, bool) {
 		return "building the house", true
 	case "hauler":
 		return "hauling materials", true
+	case "toolmaker":
+		return "making tools", true
+	case "teacher":
+		return "teaching at the school", true
 	}
 	return "", false
+}
+
+// bringsFood reports whether a job's work itself brings food in, so
+// on a saving day its focus line may say "for winter". Teaching and
+// making tools do not: a teacher's line is "teaching at the school"
+// and a toolmaker's is "making tools", with or without winter
+// coming. (gathersFood in evolve.go is looser — it also covers the
+// teacher's afternoon harvest for the haul rule — and stays as it is.)
+func bringsFood(job string) bool {
+	switch job {
+	case "farmer", "forager", "fisher":
+		return true
+	}
+	return false
 }
 
 // hungryErrand is the reason half of a hungry villager's focus line: what it
@@ -190,7 +230,7 @@ func (w *World) walkErrand(x, y int) string {
 			continue
 		}
 		fw, fh := b.Span()
-		if dx >= b.X && dx < b.X+fw && dy >= b.Y && dy < b.Y+fh {
+		if dx >= b.X && dx < b.X+fw && dy >= b.Y && dy <= b.Y+fh { // footprint or door row: the meal walk ends at the door
 			return fmt.Sprintf("walking to the storehouse, %d food there", w.edibleStock())
 		}
 	}

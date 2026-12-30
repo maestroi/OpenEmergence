@@ -235,6 +235,7 @@
     fromFamilyList = false;
     life({ person: who.id }).then(s => {
       if (!same(s, who)) return; // the village changed a moment ago; the next look tells
+      asks++; // an answer for the story still shown is under way: it must not clear this one
       treeFamily = tree; // only now: a refresh of the story still shown would clear it meanwhile
       const at = s.person?.villager;
       if (at != null && state?.villagers.some(v => v.id === at && v.name === s.person.name)) {
@@ -261,8 +262,11 @@
     asked = JSON.stringify(query);
     life(query).then(s => {
       if (n !== asks) return;
-      if (past && !same(s, past)) clear();
-      else show(s);
+      // Stale answer for a person open() has already replaced: drop
+      // it, do not clear the story open() put up (clear() would
+      // drop `past` too, and lifePanel would never fetch it again).
+      if (past && !same(s, past)) return;
+      show(s);
     }).catch(() => { asked = ''; });
   }
 

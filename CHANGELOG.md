@@ -4,6 +4,30 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## Unreleased
+
+- **Children learn to write, at school or at home** (new rule `school`,
+  on in a new world, only while `writing` and `care` are on): a child
+  no longer knows how to write because a parent can. Older children
+  learn it at school, ten mornings to writing and then a job, or at
+  home from a parent or an old grandparent who can write, in 30 days;
+  the panels say how far along a child is, and the teacher's panel
+  names its pupils. The idea of writing comes at latest 40 days after
+  the first workshop was finished, with a feed line, and the school
+  is a new discovery. A save from before the rule loads with
+  `school` 0 and goes on as before.
+- **The school at work**: once an archive stands, a village wants a
+  school and offers a teacher job (one place, only to somebody who
+  can write) who teaches from 8:00 to 12:00 and helps with the rest
+  of the day. Children and the teacher walk to the school at 06:00
+  and sleep at home; one who fell asleep away from home rises
+  overnight once rested and walks home first, and a hungry pupil eats
+  before school, from 04:00, instead of walking to the storehouse in
+  the lesson.
+  The school shows on the map and in the list of jobs as
+  "teachers 1 of 1", and TRY-IT's day-180 example is saved at 10:00
+  in the middle of a school morning.
+
 ## 0.15.5
 
 - **The village waits for its AI**: when the AI server is off, or has another

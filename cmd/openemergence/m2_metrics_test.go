@@ -26,7 +26,7 @@ var feedLine = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*: [a-z_]+ \(.+\)$`)
 func oldWorldRules(t *testing.T) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "old-world.json")
-	if err := os.WriteFile(p, []byte(`{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0},{"name":"disasters","value":0}]}`), 0o644); err != nil {
+	if err := os.WriteFile(p, []byte(`{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0},{"name":"disasters","value":0},{"name":"school","value":0}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return p
@@ -40,7 +40,7 @@ func pinOldWorld(t *testing.T, w *sim.World) {
 	for _, r := range []struct {
 		name string
 		val  int
-	}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"disasters", 0}} { // disasters 0: the pinned world predates fires (M14)
+	}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"disasters", 0}, {"school", 0}} { // disasters 0: the pinned world predates fires (M14); school 0: predates the school (GOAL: older tests set school to 0)
 		if err := w.Rules().Set(r.name, r.val); err != nil {
 			t.Fatal(err)
 		}
@@ -115,10 +115,11 @@ func TestRunMetricsPerDayReport(t *testing.T) {
 		t.Fatalf("want 3 day rows for 300 ticks, got %d", len(doc.Days))
 	}
 	// GOAL.md goal 4 M1c adds the village construction (propose/deliver/
-	// build): the metrics now carry exactly the seventeen (fourteen until
-	// M1c, nine until M1b, eight before that).
+	// build): the metrics now carry exactly the twenty-one (nineteen until
+	// the school, which adds school and teach; fourteen until M1c, nine
+	// until M1b, eight before that).
 	wantActions := []string{"move_to", "gather", "plant", "harvest", "eat", "sleep", "talk", "idle", "give",
-		"chop", "quarry", "fish", "deposit", "take", "propose", "deliver", "build", "write", "read"}
+		"chop", "quarry", "fish", "deposit", "take", "propose", "deliver", "build", "write", "read", "school", "teach"}
 	total := 0
 	for i, d := range doc.Days {
 		if d.Day != i {

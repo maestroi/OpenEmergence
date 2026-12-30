@@ -694,11 +694,28 @@ type villagerJSON struct {
 	Knows []string `json:"knows,omitempty"`
 	// writing: can write books in the archive.
 	CanWrite bool `json:"can_write,omitempty"`
+	// school: a child learning to write at home — who teaches it, and how
+	// many days it has learned of how many it needs.
+	HomeTeacher string `json:"home_teacher,omitempty"`
+	WriteDays   int    `json:"write_days,omitempty"`
+	WriteNeed   int    `json:"write_need,omitempty"`
+	// school: a child at school — how far it is of the mornings to
+	// learn to write, and the job it learns once it can write.
+	School *schoolJSON `json:"school,omitempty"`
+	// school: the teacher's pupils by name, for today's teacher only.
+	Teaches []string `json:"teaches,omitempty"`
 	// years: the age in days, and whether it is too old for children
 	Age *int `json:"age,omitempty"`
 	Old bool `json:"old,omitempty"`
 	// people: stats, levels and favourite job
 	Person *personJSON `json:"person,omitempty"`
+}
+
+// schoolJSON is a child's progress at school (sim.SchoolLesson).
+type schoolJSON struct {
+	Days   int    `json:"days"`
+	Need   int    `json:"need"`
+	Learns string `json:"learns,omitempty"`
 }
 
 // planStepJSON is one step of a villager's day plan (M2a, GOAL "Day plan
@@ -1101,28 +1118,43 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		for _, k := range kids {
 			care = append(care, everybody[k].Name)
 		}
+		homeTeacher, writeDays, writeNeed := "", 0, 0 // school: learning to write at home
+		var school *schoolJSON
+		if d, need, learns, ok := w.SchoolLesson(i); ok {
+			// A child with a lesson shows the school way only: no
+			// home_teacher, write_days or write_need beside it.
+			school = &schoolJSON{Days: d, Need: need, Learns: learns}
+		} else if n, d, need, ok := w.HomeTeacher(i); ok {
+			homeTeacher, writeDays, writeNeed = n, d, need
+		}
+		teaches := w.SchoolPupils(i) // nil unless i is today's teacher
 		st.Villagers = append(st.Villagers, villagerJSON{
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			FamilyName: familyName, FamilyID: familyID,
 			Hunger: v.Hunger, Energy: v.Energy, Health: v.Health,
 			Carry: v.Carry, Action: v.Action, Last: last,
-			Thinking:  tracker != nil && tracker.waiting(v.Name),
-			Memories:  memoriesOf(w, i),
-			Relations: relationsOf(w, i),
-			Plan:      plan,
-			Focus:     focusOf(w, i),
-			Job:       v.Job,
-			Small:     w.Small(i),
-			Care:      care,
-			IsChild:   v.IsChild,  // goal-4 M1d: children are born (GOAL "Families and births")
-			Tool:      v.Tool > 0, // goal-7 M7: the panel says "has a tool"
-			Knows:     v.Knows,    // goal-9 M10: the panel says what the villager knows
-			CanWrite:  v.CanWrite, // writing: the panel says it can write
-			Home:      homeOf(v.Home),
-			Family:    w.Family(i),
-			Age:       known(age),
-			Old:       age >= 0 && w.Old(i),
-			Person:    personOf(w, i),
+			Thinking:    tracker != nil && tracker.waiting(v.Name),
+			Memories:    memoriesOf(w, i),
+			Relations:   relationsOf(w, i),
+			Plan:        plan,
+			Focus:       focusOf(w, i),
+			Job:         v.Job,
+			Small:       w.Small(i),
+			Care:        care,
+			IsChild:     v.IsChild,  // goal-4 M1d: children are born (GOAL "Families and births")
+			Tool:        v.Tool > 0, // goal-7 M7: the panel says "has a tool"
+			Knows:       v.Knows,    // goal-9 M10: the panel says what the villager knows
+			CanWrite:    v.CanWrite, // writing: the panel says it can write
+			HomeTeacher: homeTeacher,
+			WriteDays:   writeDays,
+			WriteNeed:   writeNeed,
+			School:      school,
+			Teaches:     teaches,
+			Home:        homeOf(v.Home),
+			Family:      w.Family(i),
+			Age:         known(age),
+			Old:         age >= 0 && w.Old(i),
+			Person:      personOf(w, i),
 		})
 	}
 	st.FeedTicks = []int{}

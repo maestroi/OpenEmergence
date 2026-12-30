@@ -494,7 +494,7 @@ const activities = {
   gather: 'gathering berries', give: 'sharing food', harvest: 'harvesting', plant: 'planting crops',
   plant_tree: 'planting a tree', propose: 'proposing a building', quarry: 'quarrying stone',
   sleep: 'sleeping', take: 'taking food from the storehouse', talk: 'talking',
-  toolmake: 'making a tool', write: 'writing',
+  toolmake: 'making a tool', write: 'writing', school: 'at school', teach: 'teaching',
 };
 
 function sentence(text) {
@@ -522,6 +522,8 @@ function buildPerson() {
   const warning = element('p', '', 'person-warning');
   const now = element('p', '', 'person-now');
   const reason = element('p', '', 'focus');
+  const school = element('p', '', 'person-bio');
+  const facts = element('p', '', 'person-bio');
   const thinking = element('p', 'Waiting for an AI reply (thinking…)', 'person-thinking');
   const needs = element('div', '', 'person-needs');
   const atDeath = element('p', 'At death', 'person-bio');
@@ -555,9 +557,9 @@ function buildPerson() {
     return [key, { details, list }];
   }));
   const row = byId('person-row');
-  selEl.replaceChildren(title, warning, now, reason, thinking, atDeath, needs, ...(row ? [row] : []),
+  selEl.replaceChildren(title, warning, now, reason, school, facts, thinking, atDeath, needs, ...(row ? [row] : []),
     ...Object.values(sections).map(section => section.details));
-  return { name, portrait, firstName, familyName, bio, warning, now, reason, thinking, atDeath, meters, sections };
+  return { name, portrait, firstName, familyName, bio, warning, now, reason, school, facts, thinking, atDeath, meters, sections };
 }
 
 function updatePersonSection(section, entries) {
@@ -653,10 +655,21 @@ function renderSel(s) {
   const context = priority.startsWith('hungry') ? 'They need food' :
     priority.startsWith('sleeping') ? (v.energy < 20 ? 'They are low on energy' : 'It is time to rest') :
     priority.startsWith('playing') ? 'Play comes first for children' :
+    v.focus?.short === 'school' ? 'Children learn in the morning' :
+    action === 'teach' ? 'The children learn in the morning' :
     detail ? 'Their priority is ' + (detail.startsWith('fed,') || detail.startsWith('store under')
       ? (v.focus?.short || 'work') + ' (' + detail + ')' : detail) : '';
   view.reason.hidden = dead || (!context && !why);
   setText(view.reason, sentence(why || context));
+  // school: how far a child is, or whom the teacher teaches, without opening a section
+  const lesson = [
+    v.school ? 'At school' + (!v.can_write ? ' · ' + v.school.days + ' of ' + v.school.need + ' days, learns to write' :
+      v.school.learns ? ' · learns ' + (BOOK_SUBJECTS[v.school.learns] || v.school.learns) : '') : '',
+    v.home_teacher ? 'Learns to write from ' + v.home_teacher + ' · ' + v.write_days + ' of ' + v.write_need + ' days' : '',
+    v.teaches?.length ? 'Teaches · ' + v.teaches.join(', ') : '',
+  ].filter(Boolean).join(' · ');
+  view.school.hidden = dead || !lesson;
+  setText(view.school, lesson);
   view.atDeath.hidden = !dead;
   [100 - v.hunger, v.energy, v.health].forEach((value, i) => {
     const { meter, number } = view.meters[i];
@@ -667,6 +680,9 @@ function renderSel(s) {
   const rows = (...texts) => texts.filter(Boolean).map(text => ({text}));
   const home = v.home == null ? 'Has no home and sleeps outside' :
     'Home · ' + ((s.buildings || [])[v.home]?.kind || ('#' + v.home));
+  // The job and the home stand in the header, not only inside the closed
+  // Home section: a watcher who has not opened a section still sees them.
+  setText(view.facts, 'Job · ' + job + ' · ' + home);
   const updates = {
     family: rows(...(v.family || []), v.care?.length ? 'Looks after · ' + v.care.join(', ') : ''),
     home: rows(dead && v.home == null ? 'Had no home' : home, 'Food carried · ' + v.carry, v.tool ? 'Has a tool' : ''),
@@ -674,7 +690,7 @@ function renderSel(s) {
       ...v.person.stats.map(stat => stat.name + ' · ' + stat.value),
       'Levels · ' + (v.person.levels.map(l => l.job + ' ' + l.level).join(', ') || 'none yet') +
       (v.person.levels.length ? ' (of 5)' : '')) : [],
-    knowledge: rows(...(v.knows || []).map(k => k === 'well' ? 'How to build a well' : k), v.can_write ? 'Can write' : ''),
+    knowledge: rows(...(v.knows || []).map(k => k === 'well' ? 'Knows · how to build a well' : k), v.can_write ? 'Can write' : ''),
     activity: [
       ...(priority && !dead ? [{ key: 'priority', text: priority }] : []),
       ...groupedHistory((v.last || []).slice(-10).reverse(), s.day, d =>
@@ -1251,6 +1267,7 @@ const BUILDING_NAMES = {
   henhouse: 'henhouse', // goal-8 M7
   well: 'well', // goal-9 M11
   archive: 'archive', // writing
+  school: 'school', // school
 };
 // The rule `sizes`: a building it made has its size in squares (w, h).
 const nameOf = b => b.w && b.kind==='farm_plot' ? 'farm' : b.name || BUILDING_NAMES[b.kind] || b.kind;
@@ -1525,6 +1542,21 @@ function arrangeVillagers(s) {
 function badges(s, now) {
   const occupied = [];
   const visible = [];
+  // Buildings are obstacles too: a villager standing at a door has its
+  // head inside the building's sprite (the door row is one tile south
+  // of the footprint), so a label laid at its head covers the roof
+  // and front — on a phone, where a crowd at the school door makes
+  // the dark "x4" pill, the whole building. A label that would land
+  // on a building moves up past it (or below its villager), like
+  // one that would land on another label.
+  const buildingRects = [];
+  const addBuildingRect = b => {
+    const w = (b.w || 2) * TILE * mapScale, h = (b.h || 2) * TILE * mapScale;
+    buildingRects.push({x: app.stage.x + b.x * TILE * mapScale + w / 2,
+      y: app.stage.y + b.y * TILE * mapScale + h / 2, w, h});
+  };
+  for (const b of s.buildings || []) if (b.done) addBuildingRect(b);
+  for (const b of s.village?.sites || []) addBuildingRect(b);
   for (const {zzz,count} of houses.values()) {
     if (!count) continue;
     const text = (mapScale < .75 ? '' : 'Zzz\n') + count; // a small house has room for the number only
@@ -1574,11 +1606,15 @@ function badges(s, now) {
     const w = priority ? labelWidth+gap : 20, h = priority ? 24 : 20;
     const cx = Math.round(Math.max(w/2,Math.min(width-w/2,x)));
     let bottom = Math.round(y-art.people.anchor[1]*mapScale-3);
-    const collides = () => occupied.some(r => Math.abs(r.x-cx)<(r.w+w)/2 &&
-      Math.abs(r.y-bottom+h/2)<(r.h+h)/2);
-    const limit = priority ? 2 : 1;
+    const overlaps = r => Math.abs(r.x-cx)<(r.w+w)/2 && Math.abs(r.y-bottom+h/2)<(r.h+h)/2;
+    const collides = () => occupied.some(overlaps) || buildingRects.some(overlaps);
+    // A label keeps moving up until it clears other labels and
+    // buildings alike (two steps used to leave a door-row label on a
+    // tall building at phone scale); if it runs off the top, a
+    // named/group label goes below its villager and a plain action
+    // icon hides rather than covering.
     let attempts = 0;
-    while (attempts<limit && collides()) { bottom -= h+2; attempts++; }
+    while (collides() && bottom-h >= 0 && attempts < 99) { bottom -= h+2; attempts++; }
     if (bottom<h || collides()) {
       if (!priority) continue;
       bottom = Math.min(height,y+h+6);

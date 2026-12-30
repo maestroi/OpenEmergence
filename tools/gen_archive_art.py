@@ -62,7 +62,7 @@ def archive(ox, oy):
     for x in (9, 15, 21):  # stone seams
         rect(ox, oy, x, 23, x, 28, ASH_D)
     # The timber upper walls.
-    outline_rect(ox, oy, 5, 12, 26, 22, CREAM)
+    outline_rect(ox, oy, 5, 8, 26, 22, CREAM)
     for x in (9, 17, 23):  # timber posts
         rect(ox, oy, x, 13, x + 1, 21, WOOD_D)
     # The window with its shelf of books.

@@ -1,1 +1,50 @@
-light loop: a round of checks and play found nothing
+DONE — school and teacher goal met. Evidence from the loop's recorded check results
+(306 pass) and the QA-verified runs on current HEAD d2164f3; the only check re-run
+in this lead session is noted as such. LATER.md faults (seed-7 hunger, top-level
+--help) are set aside and were not filed.
+
+Acceptance M1-M10 (ACCEPTANCE.md) — all marked [x] in PLAN.md / PLAN-archive.md:
+- M1 `GOFLAGS=-timeout=30m ./verify.sh` -> verify: OK (cmd ~290s, llm ~15s, sim
+  cached/passing); `sh checks/school-suites.sh` green.
+- M2 `sh checks/school-breakfast.sh` / TestSchoolOutcomes12/breakfast — hunger-90
+  breakfast before lessons green (QA-verified).
+- M3 `sh checks/school-teacher-sleeps.sh` — teacher at home 02:40, >=80% mornings
+  taught, green.
+- M4 `sh checks/school-tryit-day180.sh` -> PASS: ticks=25980 pupil=Tsipu teacher=Lzolu.
+- M5 `sh checks/school-child-panel.sh` — "At school · 4 of 10 days, learns to write",
+  "can write", "At school · learns farming"; home "Learns to write from Mira · 7 of 30 days".
+- M6 `sh checks/school-teacher-panel.sh` — "Job · teacher", "Teaches · Ana, Lio",
+  "teachers 1 of 1", after-noon harvest line.
+- M7 `sh checks/school-discovery.sh` — School discovery with day, hint before,
+  none without the rule; default worlds 10->11.
+- M8 `sh checks/school-page.sh` -> PASS desktop 1280x800 + phone 390x844, World A
+  (school sprite distinct texture, door-row drawn pupil, real school click,
+  pupil/teacher panels, teachers 1 of 1, Discoveries by click) and World B
+  (home-taught "of 30 days"), no overflow/errors; `sh checks/layout-check.sh` PASS
+  (56 baseline faults only).
+- M9 `sh checks/school-docs.sh && grep -q '7 alive · 13 died out' TRY-IT.md &&
+  ! grep -q '9 alive · 11 died out' TRY-IT.md` -> PASS; nine school rule defaults
+  match `openemergence rules` (99 rules); README chapter, ARCHITECTURE school.go
+  entry, CHANGELOG Unreleased; no version bump.
+- M10 [ux] fresh-tester play: `go build` OK, `--version` 0.15.0 at play time;
+  TRY-IT step 2 `run --seed 1 --ticks 28800 --llm stub` reproduced all 14 lines
+  exactly incl. `state: fffc4b87ef7c78ee`; step 10 school-off
+  `state: 0c3681977970e78a`; day-180 serve in Chromium showed pupil/teacher panels,
+  Discoveries "School Day 153, winter", no overflow/errors.
+
+Done-gate regressions (the 5 that failed the first DONE claim, fixed after):
+- `sh checks/G3M8.sh` PASS (README 'model panel', VERSION 0.15.5).
+- jobhomefamily node check -> jobhomefamily:true rc 0.
+- `sh checks/G7page.sh` PASS desktop+phone.
+- `sh checks/G7town.sh` PASS: seeds 512/612/621/650 towns by day 38-47, 5/5 seeds 1-5.
+- `sh checks/G9page.sh well` PASS desktop+phone.
+CI regression: fresh clone, setsid/env -i, `sh checks/families-tree-back-relative.sh`
+PASS desktop+phone (3/3 stressed); `/home/openloop/.local/bin/openloop ci` passed.
+
+Re-run this session:
+- `./openemergence --version` -> 0.15.5, matching `cat VERSION` -> 0.15.5.
+- PLAN.md: 5 [x] items, no unchecked or blocked items.
+
+GOAL success criteria 1-8 are covered by the above (outcomes 1-5,7,8 by
+TestSchoolOutcomes12 and the school-*.sh checks; outcome 6 by school-page.sh).
+No release, tag or version bump (GOAL.md asks for none).

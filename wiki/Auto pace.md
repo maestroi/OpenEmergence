@@ -42,16 +42,19 @@ and the panel shows the current pace (`1 day = 4 min (auto)`).
   TakeWindow()` measures the longest slot wait, live waiting/open, slots,
   503 count; ci.yml carries the literal `TestAutoTune` gate.
 
-- G3M6's slow-fake share leg is **red on this tree, pre-existing** (our
-  build, measured 2026-12-25): `sh checks/G3M6.sh` fails
-  `FAIL: model share 0 < 45 against the slow fake` on the pace-fix HEAD
-  AND on HEAD~1 (fresh worktree build) — not caused by the pace change;
-  the day still lengthens (98.9 s) and the fake receives asks (12 POSTs
-  in 75 s; `/api/state` shares `{model:0, routine:62, fallback:37}`).
-  **theory** (unpursued, out of the pace item's scope): the jobs engine's
-  idle replies / ask routing no longer credit model decisions to
-  `daySources["model"]`; the 47-51 plateau predates it. Needs its own
-  item.
+- G3M6's slow-fake share leg was **red on the pinned world** (our build,
+  2026-12-30, re-run clean: `FAIL: model share 39 < 45`, day lengthened).
+  Root cause **verified** (our build, sampled live leg, 5 s fake, 2 slots,
+  10 villagers, pre-T3a pin): `chat()` started the 10 s request timeout
+  *before* slot acquisition, so asks queued behind the two 5 s replies
+  expired in the queue and landed as `fallback` — shares sat at
+  model 34–43 / routine 22–28 / fallback 30–34 while the day lengthened
+  past 1000 s. Fix: `HTTPClient.Auto` (serve `--day auto`) runs the
+  timeout from slot acquisition — queueing is slowness, not a timeout
+  (goal-3 GOAL.md L40: in auto, no fallback for slowness). Post-fix live
+  leg: model 52–68%, fallback 0, day lengthened; `TestAutoTimeoutRunsFromSlotAcquisition`
+  pins both shapes; `sh checks/G3M6.sh` PASS (`best 47%`, ceiling 88.9
+  unchanged). Non-auto keeps the queue-included timeout (outcome 5).
 
 - G3M6's slow-fake share clause (`shares.model > 90`) is **ruled out** as
   unreachable on a correct product — arithmetic, not just measurement

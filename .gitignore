@@ -14,6 +14,7 @@ __pycache__/
 core
 .DS_Store
 /openemergence
+*.test
 world-save.json
 
 autosave/

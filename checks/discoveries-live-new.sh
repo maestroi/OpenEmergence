@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks/discoveries-live-new.sh — a finding that arrives soon after the
 # Discoveries list is opened is marked New. The list is opened on a paused
-# day-2 village (0 of 10) and the village is played at 16x at once; no
+# day-2 village (0 of 11) and the village is played at 16x at once; no
 # discoveries response is allowed to reach the server until the first house
 # has finished (33 ticks on), so the first response after opening already
 # includes it. A snapshot taken from that first response swallows the New
@@ -64,7 +64,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await until(`location.pathname === '/healthz' && document.readyState === 'complete'`, 'the blank page');
   await run('localStorage.clear()');
   await send('Page.navigate', { url });
-  await until(`!!state && !!document.querySelector('canvas') && /of 10/.test(document.getElementById('discoveriesCount').textContent)`, 'the page with its count');
+  await until(`!!state && !!document.querySelector('canvas') && /of 11/.test(document.getElementById('discoveriesCount').textContent)`, 'the page with its count');
   await sleep(300);
   // Pause every discoveries response at the browser: nothing reaches the
   // server until the house has finished, however the polls line up.
@@ -78,7 +78,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   for (const requestId of paused) await send('Fetch.continueRequest', { requestId });
   paused.length = 0;
   await until(`document.getElementById('discoveriesList').textContent.includes('House')`, 'the house arriving');
-  await until(`document.getElementById('discoveriesCount').textContent === '1 of 10'`, '1 of 10 after the house');
+  await until(`document.getElementById('discoveriesCount').textContent === '1 of 11'`, '1 of 11 after the house');
   need(await run(`document.querySelectorAll('#discoveriesList .new').length === 1`), 'the arrival soon after opening is not marked new');
   need((await run(`document.querySelector('#discoveriesList li.found')?.textContent || ''`)).includes('New'), 'the house entry has no New mark');
   fs.writeFileSync(`${out}/discoveries.live-new.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));

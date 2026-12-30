@@ -27,4 +27,16 @@ panel with the bars and the decision history.
   rendering; the M4.sh grep-only panel proxy is backed by these headless
   tests).
 
+- **our build (2026-12-30): job and home stand in the header.** The
+  panels rework moved job/home/tool/knowledge into closed `wa-details`
+  sections, whose content `innerText` does not report (only
+  `textContent` does) — so a watcher who opened no section saw no job or
+  home. `renderSel` now sets an always-visible facts line
+  (`Job · <job> · <Home · kind | Has no home and sleeps outside>`) below
+  the school line, and the knowledge entry is again
+  `Knows · how to build a well`. The Home-section tool line is
+  sentence-case `Has a tool`. **verified** (our build: the node panel
+  check `jobhomefamily:true` rc 0, `sh checks/G7page.sh` and
+  `sh checks/G9page.sh well` rc 0).
+
 Related: [[Event feed and selection]], [[M3 MVP panel]], [[Map render]].

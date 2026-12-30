@@ -445,6 +445,13 @@ type HTTPClient struct {
 	// MaxTokens is the decision limit (--llm-max-tokens); 0 uses the
 	// default 300 for a decision and 600 (twice that) for a day plan.
 	MaxTokens int
+	// Auto marks serve's --day auto mode (goal-3 GOAL.md L40): a request
+	// queued for a free slot is slow, not timed out, so the request
+	// timeout runs from slot acquisition — a villager never falls back
+	// because the model is slow, only on a timeout of the reply itself
+	// or an invalid reply. Outside auto the timeout includes the queue
+	// wait (GOAL outcome 5's fallback-for-slowness leg).
+	Auto bool
 	// Reporter receives the model panel's live counts (M4a): requests
 	// waiting for a free slot, requests open at the model, and reply times.
 	Reporter Reporter
@@ -740,8 +747,15 @@ func (c *HTTPClient) chatAfterTalk(system, user string, maxTokens int, priority,
 	if timeout <= 0 {
 		timeout = 10 * time.Second
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
+	// In auto mode the timeout runs from slot acquisition (see Auto):
+	// queueing behind slower replies is slowness, not a timeout. Outside
+	// auto it starts now, queue wait included.
+	var ctx context.Context
+	var cancel context.CancelFunc
+	if !c.Auto {
+		ctx, cancel = context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+	}
 	// M5 (GOAL outcome 5): never more than Parallel requests open at once —
 	// callers that need a decision while the gate is full wait here (their
 	// villager keeps its current action meanwhile). M2a: a decision ask is
@@ -772,6 +786,10 @@ func (c *HTTPClient) chatAfterTalk(system, user string, maxTokens int, priority,
 		c.mu.Lock()
 		c.openNow++
 		c.mu.Unlock()
+	}
+	if c.Auto {
+		ctx, cancel = context.WithTimeout(context.Background(), timeout)
+		defer cancel()
 	}
 	started := time.Now()
 	defer func() {

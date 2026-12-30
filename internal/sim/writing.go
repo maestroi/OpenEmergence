@@ -149,24 +149,9 @@ func (w *World) writingIdea(i int) {
 	if !loss {
 		return
 	}
-	var adults []int
-	for j := range w.villagers {
-		if !w.villagers[j].Dead && !w.villagers[j].IsChild {
-			adults = append(adults, j)
-		}
-	}
-	if len(adults) == 0 {
+	best := w.cleverestAdult() // school.go
+	if best < 0 {
 		return
-	}
-	best := adults[0]
-	if w.peopleOn() {
-		for _, j := range adults[1:] {
-			if w.ideaPoints(j) > w.ideaPoints(best) {
-				best = j // ties to the lowest index
-			}
-		}
-	} else {
-		best = adults[w.dice(len(adults), "writing idea", w.tick)]
 	}
 	w.villagers[best].CanWrite = true
 	w.say("%s thought of writing things down.", w.villagers[best].Name)
@@ -188,10 +173,20 @@ func (w *World) lifeNote(i int, kind string, who int, what, by string) {
 	}
 }
 
-// childWriting is the midnight turn beside childKnowledge: a child with a
-// living parent who can write can write, without a line.
+// childWriting is the midnight turn beside childKnowledge. With the rule
+// `school` on, an older child learns slowly at home instead (school.go);
+// with it off, a child with a living parent who can write can write, without
+// a line — the old game, unchanged.
 func (w *World) childWriting() {
 	if !w.writingOn() {
+		return
+	}
+	if w.schoolOn() {
+		taught := w.schoolMorningTurn() // school.go: this morning's mornings count first
+		w.homeWriting(taught)
+		for i := range w.villagers { // the morning is over: the day's door ticks start again
+			w.villagers[i].atSchoolTicks = 0
+		}
 		return
 	}
 	for j := range w.villagers {
@@ -226,7 +221,7 @@ func (w *World) archiveBuildTick(i, si int) {
 		b.WriterBuilt = true
 		return
 	}
-	if b.WriterBuilt {
+	if b.WriterBuilt && !v.IsChild { // children learn at home or school, not on a site
 		v.CanWrite = true
 	}
 }
@@ -316,16 +311,19 @@ func (w *World) goArchiveDoor(i int, b Building) bool {
 		return true
 	}
 	_, fh := b.Span()
-	// Goal "archive": the hunger branch of shiftStep leaves this walk alone,
-	// the way a meal walk is left alone — the archive can stand far from the
-	// store, and a hungry walker would otherwise turn back every time.
+	// Goal "archive": the hunger branch of shiftStep leaves this walk alone
+	// while a store walk from here would still land at or below the health
+	// line — the archive can stand far from the store, and a hungry walker
+	// would otherwise turn back every time. Once the projection passes,
+	// the meal comes first.
 	w.walkTo(i, b.X, b.Y+fh, "archive")
 	return false
 }
 
 // atArchiveNow reports whether villager i stands at a finished, usable
 // archive's door. The hunger branch of shiftStep leaves such a villager
-// alone: it has come to write or read, and archiveWork runs next.
+// alone while a store walk from here would still land at or below the
+// health line: it has come to write or read, and archiveWork runs next.
 func (w *World) atArchiveNow(i int) bool {
 	bi, ok := w.archive()
 	return ok && w.buildings[bi].atArchiveDoor(w.villagers[i].X, w.villagers[i].Y)

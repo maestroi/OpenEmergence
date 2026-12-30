@@ -1,14 +1,13 @@
-# Try it: the villager's panel on Web Awesome parts, part 3
+# Try it: the school and the teacher
 
-This is the guide to check part 3 of the panels goal yourself: the
-villager's panel and the life story rebuilt from the same Web Awesome
-3.16.0 parts, theme and list helper as the Families panel in part 2.
-It needs Go 1.22 or newer and a browser; nothing is downloaded and
-nothing is fetched from another site. The game itself is unchanged —
-the same village, the same people, the same names and texts, in the
-same order.
+This is the guide to check the school goal yourself: the rule `school`,
+the idea of writing coming at latest 40 days after the first workshop,
+children learning to write at school in ten mornings or at home in 30
+days from a parent or an old grandparent who can write, the teacher,
+and the school on the map. It needs Go 1.22 or newer and a browser;
+nothing is downloaded and nothing is fetched from another site.
 
-## Build and play a village
+## Build
 
 1. Build the binary:
 
@@ -17,101 +16,139 @@ same order.
 
     You should see:
 
-       0.15.5
+        0.15.5
 
-2. Play seed 1 for 400 days with the stub brain, then serve it:
+## Watch a child learn at home
 
-        ./openemergence run --seed 1 --ticks 57600 --llm stub --save day400.json
-        ./openemergence serve --load day400.json --port 8080 --llm stub
+2. Play seed 1 for 200 days with the built-in brain, and keep only the
+   lines about writing:
 
-    Open `http://localhost:8080/` in a browser.
+        ./openemergence run --seed 1 --ticks 28800 --llm stub 2>/dev/null | grep -E 'thought of writing things down|learned to write|^(survivors|state):'
 
-## The villager's panel
+    You should see:
 
-3. Press **Villagers** under the map, then a row. The panel shows
-   **Follow**, **☆ My person** and **☆ My family** at the top, the
-   villager's needs and job, and below them the **Life story**: each
-   line with its day and season, newest last, then the family under
-   it, a button for every relative. Pressing a relative opens their
-   story instead, with the same buttons at the top.
+        Per thought of writing things down.
+        Peter learned to write at school.
+        Freja learned to write at school.
+        Emelie learned to write at school.
+        Sven learned to write at school.
+        Leo learned to write at school.
+        Albin learned to write at school.
+        Ebbe learned to write at school.
+        Maria learned to write at school.
+        Katarina learned to write at school.
+        Margit learned to write at school.
+        survivors: 60
+        state: fba4711e82a03d89
 
-4. The family name in the heading is a button too — underlined, like
-   text. Press it and the Families panel opens on that family
-   (`7 alive · 13 died out` in all, the biggest family first).
-   Press **Escape**: the Families panel closes and the focus returns
-   to the family-name button.
+   The first line is the idea: it comes on day 165, when the last skilled
+   quarrier dies and the village loses that craft. The children then
+   learn to write at the school, ten mornings at a time.
 
-5. Press **☆ My family** and pick a family from the chooser — by
-   keyboard, Tab cycles through the picks (the focus starts on the
-   first one) and Enter chooses. The died-out picks wrap onto a
-   second line inside their buttons rather than running past the
-   box. Press **Escape**: the chooser
-   closes and the focus returns to the **My family** button. Choose
-   a family and it is remembered; its people get a ring on the map.
+3. Save the same village on day 180 at 10:00 and serve it, so you can
+   watch a school morning in full swing:
 
-## Back one step at a time
+        ./openemergence run --seed 1 --ticks 25980 --llm stub --save day180.json >/dev/null 2>&1
+        ./openemergence serve --load day180.json --port 8949 --llm stub
 
-6. Open **Families**, press a family, then a person in the tree.
-   Their life story opens with `← Back to the family tree` at the
-   top. Press **Escape**: you go back to the list of families, with
-   the story cleared. Press **Escape** again: the list closes and
-   the focus returns to the Families button.
+    Open `http://localhost:8949/` in a browser, then press **Pause**
+    first, so the days do not run away while you look.
 
-7. In a villager's panel, press **Escape**: the panel goes back
-   to the list of villagers, with the focus on the villager's row.
-   Press **Escape** again, or close with the `×` button, and the
-   focus returns to the Inspector button.
+4. Press **Villagers** under the map, then the row for the pupil.
+   It is at school. Open **What they know** in its panel: it says
+   `Can write`.
 
-## Keyboard and staying put
+   The pupil to press is **Leo**.
+   The teacher this morning is **Peter**.
 
-8. With the panel open, press **Tab** again and again: Follow, My
-   person, My family, the family name, then every relative — no
-   button is missed, and the focus never drops to the page behind.
-   On a phone (390x844) every one of those buttons is at least
-   44x44 pixels.
+   Press **Peter** instead: **What they know** says `Can write` too, and
+   **Recent activity** starts with `teacher: teaching at the school`.
 
-9. Tab to a relative, scroll the panel halfway down, and mark some
-   text in a story line. Leave the page alone: the panel refreshes
-   every half second and the story is looked at again every ten
-   seconds, and the button you are on, the place you have scrolled
-   to and the marked text stay put.
+5. Look at the pupil's line. Press **Leo** again: near the top its panel
+   says `At school · learns …`, the job it is learning now. A pupil still learning to write says `At school ·
+   N of 10 days, learns to write` instead.
 
-## Check it yourself
+6. Look at the teacher's pupils. Press **Peter** again: its panel says
+   `teacher` behind the age, and `Teaches · …` with the names of the
+   pupils it teaches this morning.
 
-10. The outcomes 3, 4 and 5 script for the villager's panel (focus,
-    scroll and marked text through 30 refreshes with the village
-    changing, 60 Tabs, Escape steps, no request to another site,
-    usable within a second):
+7. Find the school on the map. It is a building of its own, different
+   from every other building. Click it: it says `School.` and how many
+   pupils learn there in the morning.
 
-        sh checks/wa-villager.sh
+8. Open **Discoveries** in the header. It lists `School`, with the day
+   the first school stood.
 
-    It takes about 80 seconds and ends:
+9. Check the list of jobs. Press **Villagers** under the map: the list
+   shows the jobs in one `At work:` line, with `teachers 1 of 1` last.
 
-        vendor: 495840 bytes (at most 600 KB), LICENSE present
-          focus, scroll and marked text held through 30 refreshes and 1 life-story looks
-        PASS desktop: stay-put, 60 Tabs, Escape steps and focus return, 275 requests all to this server, usable in 357ms at 1280x800
-          focus, scroll and marked text held through 30 refreshes and 1 life-story looks
-        PASS phone: stay-put, 60 Tabs, Escape steps and focus return, 275 requests all to this server, usable in 199ms at 390x844
-        PASS: wa-villager (outcomes 3, 4 and 5 for the villager panel at 1280x800 and 390x844)
+## The old game with `school` off
 
-11. The layout check still opens every panel at both sizes, and now
-    finds nothing in either of the two panels:
+10. A world saved before the rule, or one played with `school` 0, goes on
+   exactly as before. Make a rules file and play seed 1 for 100 days:
 
-        sh checks/layout-check.sh
+        printf '{"rules":[{"name":"school","value":0}]}\n' > /tmp/school-off.json
+        ./openemergence run --seed 1 --ticks 14400 --llm stub --rules /tmp/school-off.json 2>/dev/null | grep '^state:'
 
-        PASS: layout check at 1280x800 and 390x844 — 56 known faults, all on the baseline list, self-test named every injected fault; report in /home/openloop/openloop-projects/openemergence/.git/openloop-evidence/layout-check.txt
-        PASS: layout-check.sh
+    You should see:
 
-    The other checks about the villager's panel — `person-page.sh`,
-    `my-family.sh`, `families-tree-life-heading.sh`,
-    `families-tree-back-relative.sh`, `wa-family-picker-keyboard.sh`
-    and `wa-family-picker-text.sh` — still pass. `web/PANELS.md` says which
-    part to use for what, how the theme and the helper work, and
-    how to add a new panel to the layout check.
+        state: 15f923006e48f5fb
+
+   That is the state of version 0.15.5, which had no school.
+
+## The checks
+
+11. Run the checks for the school goal:
+
+        sh checks/school-home.sh
+        sh checks/school-day200.sh
+        sh checks/school-old.sh
+        sh checks/school-save.sh
+
+   Each should end with its `PASS` line, for example:
+
+        school-home: PASS
+
+   `school-home` covers a child learning at home in 30 days, the
+   teacher being a parent or an old grandparent, and the panel lines;
+   `school-day200` covers somebody who can write by day 200 in all 12
+   villages; `school-old` covers the state above and old saves;
+   `school-save` covers a child partly taught at home surviving a save
+   and a load exactly. The school at work has its own checks:
+
+        sh checks/school-teaches.sh
+        sh checks/school-pupil-sleeps.sh
+        sh checks/school-pupil-focus-hungry.sh
+        sh checks/school-teacher-focus.sh
+        sh checks/school-discovery.sh
+        sh checks/school-child-panel.sh
+        sh checks/school-teacher-panel.sh
+        sh checks/school-page.sh
+        sh checks/school-roof.sh
+        sh checks/school-art.sh
+        sh checks/school-tryit-day180.sh
+
+   `school-pupil-sleeps` covers a pupil sleeping at home and
+   walking home overnight if it fell asleep away from home; `school-pupil-focus-hungry`
+   covers a hungry pupil at the school saying it is at school, not
+   walking to the storehouse; `school-teacher-focus` covers the panel
+   line for a teacher; `school-roof` covers the roof joining the
+   walls in the picture; `school-tryit-day180` covers steps 2 and 4
+   above: every line the 28800-tick run prints, and Peter teaching
+   and Leo at school at 10:00 on day 180.
+
+13. Families on day 400. Play seed 1 for 400 days with the rules of a
+    world from before the school, and serve it paused:
+
+        ./openemergence run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save day400.json >/dev/null 2>&1
+        ./openemergence serve --load day400.json --port 8949 --llm stub
+
+    Open the page, press **Pause**, then **Families**: the list holds
+    20 families — `7 alive · 13 died out`.
 
 ## Quit
 
-12. Press **Ctrl-C** in the window running `serve`. (If you started it
-    in the background, stop it by its PID: `kill %1` or
-    `kill $(cat serve.pid)` if you wrote one down.) Remove the save
-    with `rm day400.json` if you do not want to keep the village.
+14. Go back to the terminal running `serve` and press **Ctrl+C**. The
+    server stops and the port closes. The files `openemergence`,
+    `day180.json` and `day400.json` are build and save artifacts —
+    delete them when you are done.

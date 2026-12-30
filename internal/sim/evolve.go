@@ -96,6 +96,20 @@ func (w *World) Gives(i int) string {
 			return "1 book kept here."
 		}
 		return fmt.Sprintf("%d books kept here.", len(b.Books))
+	case "school": // school: the pupils learn here in the morning
+		n := 0
+		for i := range w.villagers {
+			if w.goesToSchool(i) {
+				n++
+			}
+		}
+		switch n {
+		case 0:
+			return "No pupils now."
+		case 1:
+			return "1 pupil learns here in the morning."
+		}
+		return fmt.Sprintf("%d pupils learn here in the morning.", n)
 	}
 	return ""
 }
@@ -225,6 +239,9 @@ func (w *World) allowed(kind string) bool {
 	}
 	if kind == "archive" { // writing: a town and somebody living who can write
 		return w.writingOn() && w.stage >= 2 && w.anyCanWrite()
+	}
+	if kind == "school" { // school: an archive stands, somebody can write, enough children
+		return w.wantsSchool()
 	}
 	return !w.evolveOn() || w.wish(kind) != nil
 }
