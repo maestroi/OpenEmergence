@@ -1,6 +1,6 @@
 # Direction
 
-**Focus:** Nothing left to plan: PLAN.md has no unchecked or blocked items (M1-M10 all closed, both stale done-gate regression items deleted) and this run re-verified on current HEAD — `GOFLAGS=-timeout=30m ./verify.sh` -> verify: OK (sim 576s), the M1 economy ratchet CHECKS version passes in 1.4s (survivors 39, house >= 1), and the prebuilt `./openemergence` serves and prints `VERSION`. The DONE gate re-runs every CHECKS.md bullet with hours to spare.
+**Focus:** Nothing left to plan: PLAN.md has no unchecked or blocked items (M1-M10 all closed) and this session re-verified the two live recorded failures on current HEAD — the trimmed M1 economy ratchet passes in 2.3s (survivors 39, house max 10) and the prebuilt `./openemergence` serves and prints `VERSION` (0.15.5). DONE records the evidence; the DONE gate re-runs every CHECKS.md bullet with hours to spare.
 **Parked:** The seed-7 hunger fault and top-level help fault in LATER.md stay set aside. No release, tag or version bump (GOAL.md asks for none).
 **Watch:** Recorded gate failures go stale fast: the `.git/openloop-gate-failures-*.md` files predate the CHECKS.md retirements and the main merge, so their `survivors: 10` / whole-package-test legs can no longer hold on the correct product. Spot-check the cheap legs on current HEAD before filing anything on a recorded failure.
 
