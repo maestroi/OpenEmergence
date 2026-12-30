@@ -83,7 +83,7 @@ nothing is downloaded and nothing is fetched from another site.
    the first school stood.
 
 9. Check the list of jobs. Press **Villagers** under the map: the list
-   begins with `teachers 1 of 1`, with the other jobs below it.
+   shows the jobs in one `At work:` line, with `teachers 1 of 1` last.
 
 ## The old game with `school` off
 

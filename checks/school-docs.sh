@@ -65,6 +65,22 @@ grep -qi 'part 1' TRY-IT.md \
 	&& die "TRY-IT.md still talks about 'part 1'"
 ok "TRY-IT.md is written for the whole goal, not 'part 1'"
 
+# The jobs are one "At work:" line in ShiftJobs order, with the
+# teacher appended last (internal/sim/sizes.go placesOf).
+for file in README.md TRY-IT.md; do
+	grep -qi 'begins with.*teachers 1 of 1' "$file" \
+		&& die "$file says the jobs list begins with teachers"
+	grep -qi 'other jobs below it' "$file" \
+		&& die "$file says the other jobs are below teachers"
+	grep -qF 'teachers 1 of 1' "$file" \
+		&& grep -qi 'At work' "$file" \
+		|| die "$file does not put teachers 1 of 1 last in the At work line"
+done
+grep -qi 'with "teachers 1 of 1" last' README.md \
+	&& grep -qi 'with `teachers 1 of 1` last' TRY-IT.md \
+	|| die "README.md / TRY-IT.md do not say teachers is last in the At work line"
+ok "README.md and TRY-IT.md put teachers 1 of 1 last in the At work line"
+
 for check in $(grep -o 'checks/[A-Za-z0-9_.-]*\.sh' TRY-IT.md | sort -u); do
 	[ -f "$check" ] || die "TRY-IT.md names $check, which does not exist"
 done

@@ -1061,7 +1061,8 @@ write from …" when a child can write. A pupil's panel says "At school ·
 · learns farming" (the job's name) once it can write; a child taught at
 home says "Learns to write from Mira · 7 of 30 days". The teacher's
 panel says "Job · teacher" and then "Teaches · …" with its pupils by
-name, and the list of villagers begins with "teachers 1 of 1". The
+name, and the list of villagers shows the jobs in one "At work:"
+line, with "teachers 1 of 1" last. The
 school is a building of its own on the map, and it is in Discoveries
 as "School", with the hint "Children want to learn more than their
 parents can show them." and, once it stands, "Children learn to write
