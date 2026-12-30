@@ -237,7 +237,17 @@ func (w *World) choices() []Event {
 		}
 	}
 	asked := 0
-	for i := range w.villagers {
+	// With spread_day on, start the scan at tick % len: the cap of
+	// five a tick then falls on different people each tick, so nobody
+	// always waits longest. The start comes from the tick alone, so
+	// a save and load changes nothing and no random numbers are used.
+	// With it off the scan starts at 0, exactly the old game.
+	start := 0
+	if w.spreadOn() && len(w.villagers) > 0 {
+		start = w.tick % len(w.villagers)
+	}
+	for off := range len(w.villagers) {
+		i := (start + off) % len(w.villagers)
 		v := &w.villagers[i]
 		// spread.go: with the rule on, at most five questions land in
 		// one tick; the rest stay due and are asked on the next tick.
