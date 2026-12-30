@@ -152,9 +152,9 @@ type SaveVillager struct {
 	// M1e: the multi-tick work the villager is mid-way through ("" when none)
 	// and its target tile — the save holds the whole world state, so a resumed
 	// villager keeps working at its work.
-	WorkKind string `json:"workKind,omitempty"`
-	WorkTile int    `json:"workTile,omitempty"`
-	StoneTile int   `json:"stoneTile,omitempty"` // stonepaths.go: the square being paved
+	WorkKind  string `json:"workKind,omitempty"`
+	WorkTile  int    `json:"workTile,omitempty"`
+	StoneTile int    `json:"stoneTile,omitempty"` // stonepaths.go: the square being paved
 	// goal-7 M4 (GOAL "Tools"): the uses left on the carried tool, 0 for none
 	// — omitempty, so a town-0 world's document is the one from before this goal.
 	Tool int `json:"tool,omitempty"`

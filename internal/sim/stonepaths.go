@@ -4,13 +4,16 @@ import "slices"
 
 // The rule `stone_paths`: from the stone village stage on, the busiest worn
 // paths are paved with stone, square by square. A square costs 1 stone from
-// the store and `stone_work` ticks of work by a builder or hauler, who takes
-// the stone the way building work does. It is the last thing a village spends
-// work and stone on: only with no open site, nothing wanted, food not short
-// and the store's stone above `stone_reserve`, and at most `stone_workers`
-// people at a time. A stone path never fades and walks faster than a worn
-// path; a building placed on one takes the stone with it. With the rule 0
-// nothing here runs and the game is the one before this change.
+// the store and `stone_work` ticks of work, who takes the stone the way
+// building work does. It is the last thing a village spends work and stone
+// on: only with no open site, nothing wanted, food not short and the store's
+// stone above `stone_reserve`, and at most `stone_workers` people at a time.
+// Any adult may start it once their own work is done (shiftStep calls it
+// after workAs); a builder or hauler shift is not required, or paving would
+// only happen while building work exists — exactly when it is gated off.
+// A stone path never fades and walks faster than a worn path; a building
+// placed on one takes the stone with it. With the rule 0 nothing here runs
+// and the game is the one before this change.
 
 func (w *World) stonePathsOn() bool {
 	return w.Rule("stone_paths") > 0 && w.layoutOn() && w.evolveOn() && w.stage >= 1
@@ -112,8 +115,8 @@ func (w *World) stoneTarget(i int) int {
 // action done, or "" with a path when a walk has begun, like buildWork.
 func (w *World) stoneWork(i int) (act string) {
 	v := &w.villagers[i]
-	if v.IsChild || (v.shift.Do != "builder" && v.shift.Do != "hauler") {
-		if v.workKind == "stone" { // the job changed: free the worker slot, banked work stays
+	if v.IsChild || v.shift.Do == "teacher" || v.Job == "teacher" {
+		if v.workKind == "stone" { // free the worker slot, banked work stays
 			v.workKind, v.stoneTile = "", -1
 		}
 		return ""
@@ -193,7 +196,7 @@ func (w *World) stoneWork(i int) (act string) {
 // keeping the store above the reserve. "" with a path when not beside one.
 func (w *World) stoneTake(i int) string {
 	v := &w.villagers[i]
-	if !w.nextToStorehouse(v.Y*w.size+v.X) {
+	if !w.nextToStorehouse(v.Y*w.size + v.X) {
 		if x, y, ok := w.find(i, w.nextToStorehouse); ok {
 			w.walkTo(i, x, y, "")
 		} else {
@@ -207,9 +210,10 @@ func (w *World) stoneTake(i int) string {
 	if w.village.Stone <= w.Rule("stone_reserve") {
 		return ""
 	}
-	n := min(room, w.village.Stone-w.Rule("stone_reserve"))
-	w.village.Stone -= n
-	v.CarryStone += n
+	// One stone per square: hoarding a full carry above the reserve
+	// starves a building that becomes wanted while the stone is carried.
+	w.village.Stone--
+	v.CarryStone++
 	v.Action = "take"
 	return "take"
 }

@@ -1119,9 +1119,9 @@ function paths(s) {
     const [x,y] = at.split(',');
     place(pathL,art.edges,art.edges.path+mask,x*TILE,y*TILE,'path');
   }
-  // Stone paths: grey gravel squares over the worn path, so a street reads
-  // as stone and not as dirt.
-  for (const i of s.stone_paths || []) place(pathL,art.details,art.details.gravel,px(i),foot(i),'stone');
+  // Stone paths: the gravel square tinted blue-grey, so a street reads
+  // as stone and not as dirt, and not as a doorstep (untinted gravel).
+  for (const i of s.stone_paths || []) place(pathL,art.details,art.details.gravel,px(i),foot(i),'stone').tint = 0x8fa3c8;
   for (const i of doors) place(pathL,art.details,art.details.gravel,px(i),foot(i),'door');
 }
 

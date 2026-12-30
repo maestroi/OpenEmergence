@@ -26,24 +26,15 @@ nothing is downloaded and nothing is fetched from another site.
     You should see:
 
         Per thought of writing things down, 40 days after the first workshop.
-        Sven learned to write at school.
         Freja learned to write at school.
-        Emelie learned to write at school.
-        Leo learned to write at school.
-        Albin learned to write at school.
-        Maria learned to write at school.
-        Ebbe learned to write at school.
-        Molly learned to write at school.
-        Katarina learned to write at school.
         Margit learned to write at school.
-        Filip learned to write from Ada.
+        Maria learned to write at school.
         survivors: 60
-        state: 181283a3a0478c77
+        state: b0132ac52148ceaa
 
-   The first line is the idea: it comes 40 days after the first workshop
-   was finished. The children then learn to write at the school, ten
-   mornings at a time, or at home from a parent or an old grandparent
-   who can write.
+   The first line is the idea. The children then learn to write at the
+   school, ten mornings at a time, or at home from a parent or an old
+   grandparent who can write.
 
 3. Save the same village on day 180 at 10:00 and serve it, so you can
    watch a school morning in full swing:
@@ -59,16 +50,16 @@ nothing is downloaded and nothing is fetched from another site.
    `Can write`.
 
    The pupil to press is **Leo**.
-   The teacher this morning is **Tove**.
+   The teacher this morning is **Per**.
 
-   Press **Tove** instead: **What they know** says `Can write` too, and
+   Press **Per** instead: **What they know** says `Can write` too, and
    **Recent activity** starts with `teacher: teaching at the school`.
 
 5. Look at the pupil's line. Press **Leo** again: near the top its panel
    says `At school · learns …`, the job it is learning now. A pupil still learning to write says `At school ·
    N of 10 days, learns to write` instead.
 
-6. Look at the teacher's pupils. Press **Tove** again: its panel says
+6. Look at the teacher's pupils. Press **Per** again: its panel says
    `teacher` behind the age, and `Teaches · …` with the names of the
    pupils it teaches this morning.
 
@@ -134,7 +125,7 @@ nothing is downloaded and nothing is fetched from another site.
    walking to the storehouse; `school-teacher-focus` covers the panel
    line for a teacher; `school-roof` covers the roof joining the
    walls in the picture; `school-tryit-day180` covers steps 2 and 4
-   above: every line the 28800-tick run prints, and Tove teaching
+   above: every line the 28800-tick run prints, and Per teaching
    and Leo at school at 10:00 on day 180.
 
 13. Families on day 400. Play seed 1 for 400 days with the rules of a
@@ -148,7 +139,7 @@ nothing is downloaded and nothing is fetched from another site.
 
 ## The stone path
 
-14. From the stone village stage on, builders and haulers pave the
+14. From the stone village stage on, any adult whose own work is done paves the
     busiest worn paths with stone, one square at a time. Play seed 1
     for 200 days and keep only the first stone path:
 
@@ -159,7 +150,7 @@ nothing is downloaded and nothing is fetched from another site.
         The first stone path is laid.
 
     Serve the same village and look at the map: the paved squares are
-    grey, different from the worn paths, and people walk faster over
+    blue-grey, different from the worn paths, and people walk faster over
     them. Open **Discoveries** in the header: `Stone paths` is found,
     with the day the first square was laid.
 

@@ -533,7 +533,7 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 		}
 	}
 	paths, rest, crops := w.queues[0][:0], w.queues[1][:0], w.queues[2][:0]
-	var stones []int32 // stone < path < grass < crop; only when stone paths exist
+	var stones []int32      // stone < path < grass < crop; only when stone paths exist
 	w.queues = [3][]int32{} // fits may search too
 	defer func(p, r, c *[]int32) { w.queues = [3][]int32{*p, *r, *c} }(&paths, &rest, &crops)
 	nextS, nextP, nextR, nextC := 0, 0, 0, 0

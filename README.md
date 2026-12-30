@@ -535,7 +535,7 @@ With the rule `layout` on 1, as in a new world, the place of a building matters:
   walking goes at `path_speed` percent (120). Every day takes `path_fade` steps
   (5) off again, so a path nobody uses goes away. People take the quickest way,
   not the shortest. From the stone village stage on, with the rule
-  `stone_paths` (1 in a new world), builders and haulers pave the busiest
+  `stone_paths` (1 in a new world), any adult paves the busiest
   worn paths with stone, square by square: one stone from the store and
   `stone_work` ticks of work, only when food is not short, no home, store,
   well, archive or school is wanted or being built, and the store keeps

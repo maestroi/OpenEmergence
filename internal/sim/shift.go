@@ -542,8 +542,10 @@ func (w *World) shiftStep(i int) (act, note string) {
 	if act, note = w.archiveWork(i); act != "" || len(v.path) > 0 {
 		return act, note
 	}
-	if act = w.stoneWork(i); act != "" || len(v.path) > 0 {
-		return act, ""
+	if v.workKind == "stone" { // in flight: finish the square before other work
+		if act = w.stoneWork(i); act != "" || len(v.path) > 0 {
+			return act, ""
+		}
 	}
 	act, note = w.workAs(i)
 	if act == "" && len(v.path) == 0 && s.Do != "" && !s.Need {
@@ -555,6 +557,10 @@ func (w *World) shiftStep(i int) (act, note string) {
 		if act = w.forage(i, 5, ""); act == "" && len(v.path) == 0 {
 			act = w.haul(i)
 		}
+	}
+	if act == "" && len(v.path) == 0 {
+		// Nothing else to do: paving is the last thing a village does.
+		act = w.stoneWork(i)
 	}
 	return act, note
 }

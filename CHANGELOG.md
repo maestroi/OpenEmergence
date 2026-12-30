@@ -8,7 +8,7 @@ are that version's section below (the release workflow extracts it verbatim).
 
 - **Stone paths** (new rule `stone_paths`, 1 in a new world, only from
   the stone village stage on while `layout` and `evolve` are on):
-  builders and haulers pave the busiest worn paths with stone, square
+  any adult paves the busiest worn paths with stone, square
   by square — one stone from the store and `stone_work` ticks of work,
   last priority: never while food is short, a home, store, well,
   archive or school is wanted or being built, or the store would fall

@@ -61,6 +61,21 @@ func TestStonePathPavesAndDiscovers(t *testing.T) {
 	}
 }
 
+func TestStonePathAnyAdultStarts(t *testing.T) {
+	// Paving is last-resort work, not a builder/hauler shift: a fisher
+	// with stone in hand paves, or it would only run while building
+	// work exists — exactly when stoneWanted gates it off.
+	w := stoneMeadow(t)
+	tile := 10*MapSize + 20
+	w.wear = map[int]int{tile: w.Rule("path_steps") + 5}
+	v := &w.villagers[0]
+	v.X, v.Y, v.CarryStone = 20, 10, 1
+	v.shift.Do = "fisher"
+	if act := w.stoneWork(0); act != "stone" {
+		t.Fatalf("fisher with stone: act %q, want stone", act)
+	}
+}
+
 func TestStonePathGates(t *testing.T) {
 	setup := func() *World {
 		w := stoneMeadow(t)
