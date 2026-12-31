@@ -421,8 +421,8 @@ type DayStat struct {
 	// (GOAL outcome 1: "how many villagers hold each job"; every job name in
 	// ActionJobs, so a row never omits a job).
 	Jobs map[string]int
-	// Walked counts the squares everybody walked that day; Layout is the rule.
-	Walked, Layout int
+	// Walked counts the squares everybody walked that day.
+	Walked int
 	// goal-8 M6 (PLAN M6): the metrics have, per day, the standing trees
 	// (tile Tree, not a stump), the saplings planted, the roots harvested,
 	// the finished henhouses, the hens living in them and the eggs the
@@ -1106,7 +1106,7 @@ func (w *World) daySnapshot(day int) DayStat {
 			}
 		}
 	}
-	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs, Fires: fires, Wells: wells, Knowers: knowers, Ruins: ruins, OldestRuin: oldest}
+	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs, Fires: fires, Wells: wells, Knowers: knowers, Ruins: ruins, OldestRuin: oldest}
 	w.yearsRow(&row)
 	return row
 }
@@ -1205,9 +1205,7 @@ func (w *World) StateHash() uint64 {
 			putInt(h, int64(w.relations[i][j]))
 		}
 	}
-	if w.layoutOn() {
-		w.hashLayout(h)
-	}
+	w.hashLayout(h)
 	w.hashSizes(h)
 	w.hashEvolve(h)
 	if w.shiftsOn() {

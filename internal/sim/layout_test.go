@@ -7,7 +7,7 @@ import (
 )
 
 // meadow is plain grass with a storehouse at 30,30, one person at 20,20,
-// material for many buildings, and the rule `layout` on.
+// material for many buildings.
 func meadow(t *testing.T) *World {
 	t.Helper()
 	w := NewWorld(1)

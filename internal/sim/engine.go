@@ -29,9 +29,7 @@ func (w *World) Tick() []Event {
 	w.tick++
 	w.burned = nil // goal-9 M8b: last tick's burns are spent, never saved
 	w.yearsTick()
-	if w.layoutOn() {
-		w.clearTheWay()
-	}
+	w.clearTheWay()
 	w.fireTick()    // goal-9 M1: the fire burns and goes out, also with shifts off
 	w.callHelpers() // goal-9 M4: the adults near a fire answer its call, every tick of it
 	w.fireDay()     // goal-9 M5: fires come by themselves, once a day at the hour the dice picks
@@ -434,10 +432,7 @@ func (w *World) Tick() []Event {
 					if v.Dead || v.IsChild || v.Home != bi || len(v.path) > 0 || v.Hunger >= HealthHungerAt {
 						continue
 					}
-					tx, ty := b.X+(k%2), b.Y+(k/2)
-					if w.layoutOn() {
-						ty = w.doorTile(b) / w.size
-					}
+					tx, ty := b.X+(k%2), w.doorTile(b)/w.size
 					k++
 					if v.X == tx && v.Y == ty {
 						continue // already home
@@ -645,9 +640,7 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		w.dayWalked = 0
 		w.dayStoneIn = 0
 		w.daySaplings, w.dayRoots, w.dayEggs = 0, 0, 0 // goal-8 M6: the nature counters start fresh
-		if w.layoutOn() {
-			w.fadePaths()
-		}
+		w.fadePaths()
 		// M2a: the day's source shares become the model panel's last-day
 		// shares, and the counters start fresh for the new day.
 		w.lastDaySrc = make(map[string]int, len(w.daySources))
@@ -1451,13 +1444,10 @@ func (w *World) execute(i int, d Decision) bool {
 			return false
 		}
 		spec := w.specFor(kind)
-		b := Building{Kind: kind, X: px, Y: py, WoodNeed: spec.wood, StoneNeed: spec.stone, Sized: true}
-		if w.layoutOn() {
-			b.Why = w.rate(kind)(px, py).why
-		}
+		b := Building{Kind: kind, X: px, Y: py, WoodNeed: spec.wood, StoneNeed: spec.stone, Sized: true, Why: w.rate(kind)(px, py).why}
 		w.buildings = append(w.buildings, b)
 		w.clearStoneUnder(b)
-		w.clearTheWay() // nothing is in it without the rule
+		w.clearTheWay()
 		v.Action = "propose"
 		v.Sleeping = false
 		return true
@@ -1953,7 +1943,7 @@ func (w *World) view(i int) VillagerView {
 				// 12-tile rule binds placement, not walking (NOTES 2026-12-22,
 				// twelfth session), and the shore commute is the fish ledger's
 				// wall (thirteenth session).
-				buildX, buildY = w.firstBuildTileShore(buildKind)
+				buildX, buildY = w.firstBuildTile(buildKind)
 			} else {
 				buildX, buildY = w.firstBuildTile(buildKind)
 			}
@@ -2147,28 +2137,19 @@ func (w *World) nearFishingHut(i int) bool {
 	return false
 }
 
-// nextToStorehouse reports whether the villager stands orthogonally adjacent
-// to a finished storehouse's footprint — the tiles deposit/take and the
+// nextToStorehouse reports whether the villager stands at the door
+// of a finished storehouse — the tiles deposit/take and the
 // routine storehouse meal work from (GOAL "Storehouse").
 func (w *World) nextToStorehouse(i int) bool {
-	x, y, layout := i%w.size, i/w.size, w.layoutOn()
+	x, y := i%w.size, i/w.size
 	for _, b := range w.buildings {
 		if b.Kind != "storehouse" || !usable(b) {
 			continue
 		}
-		if layout {
-			// atDoor, with one Span call instead of two: the door is
-			// the row south of the footprint, over its squares.
-			if fw, fh := b.Span(); fh > 0 && y == b.Y+fh && x >= b.X && x < b.X+fw {
-				return true
-			}
-			continue
-		}
-		for _, d := range dirs {
-			nx, ny := x+d[0], y+d[1]
-			if nx >= b.X && nx <= b.X+1 && ny >= b.Y && ny <= b.Y+1 {
-				return true
-			}
+		// atDoor, with one Span call instead of two: the door is
+		// the row south of the footprint, over its squares.
+		if fw, fh := b.Span(); fh > 0 && y == b.Y+fh && x >= b.X && x < b.X+fw {
+			return true
 		}
 	}
 	return false
@@ -2313,36 +2294,14 @@ func (w *World) gatherable(x, y int) bool {
 	return false
 }
 
-// nearestGatherTile breadth-first searches passable tiles for the nearest
+// nearestGatherTile searches the reachable squares for the nearest
 // one adjacent to a bush holding berries; -1,-1 when none is reachable.
 func (w *World) nearestGatherTile(x0, y0 int) (int, int) {
-	if w.layoutOn() {
-		x, y, _ := w.nearest(x0, y0, w.gatherable)
-		return x, y
-	}
-	type pt struct{ x, y int }
-	seen := make([]bool, len(w.tiles))
-	seen[y0*w.size+x0] = true
-	queue := append(make([]pt, 0, 512), pt{x0, y0})
-	for len(queue) > 0 {
-		p := queue[0]
-		queue = queue[1:]
-		for _, d := range dirs {
-			q := pt{p.x + d[0], p.y + d[1]}
-			if !w.passable(q.x, q.y) || seen[q.y*w.size+q.x] {
-				continue
-			}
-			seen[q.y*w.size+q.x] = true
-			if w.gatherable(q.x, q.y) {
-				return q.x, q.y
-			}
-			queue = append(queue, q)
-		}
-	}
-	return -1, -1
+	x, y, _ := w.nearest(x0, y0, w.gatherable)
+	return x, y
 }
 
-// nearestGatherTileFor breadth-first searches passable tiles for villager i's
+// nearestGatherTileFor searches the reachable squares for villager i's
 // nearest tile beside a bush holding berries that no other villager is
 // already walking to (villagers waking together would otherwise all walk to
 // the same nearest bush and strip it, leaving the late ones without food).
@@ -2372,32 +2331,10 @@ func (w *World) nearestGatherTileFor(i int) (int, int) {
 	return w.nearestGatherTile(v.X, v.Y)
 }
 
-// gatherTileMatching breadth-first searches passable tiles from (x0,y0) for
+// gatherTileMatching searches the reachable squares from (x0,y0) for
 // the nearest one matching; -1,-1,false when none is reachable.
 func (w *World) gatherTileMatching(x0, y0 int, match func(x, y int) bool) (int, int, bool) {
-	if w.layoutOn() {
-		return w.nearest(x0, y0, match)
-	}
-	type pt struct{ x, y int }
-	seen := make([]bool, len(w.tiles))
-	seen[y0*w.size+x0] = true
-	queue := append(make([]pt, 0, 512), pt{x0, y0})
-	for len(queue) > 0 {
-		p := queue[0]
-		queue = queue[1:]
-		for _, d := range dirs {
-			q := pt{p.x + d[0], p.y + d[1]}
-			if !w.passable(q.x, q.y) || seen[q.y*w.size+q.x] {
-				continue
-			}
-			seen[q.y*w.size+q.x] = true
-			if match(q.x, q.y) {
-				return q.x, q.y, true
-			}
-			queue = append(queue, q)
-		}
-	}
-	return -1, -1, false
+	return w.nearest(x0, y0, match)
 }
 
 // nearestFieldTileFor is the view's nearest actionable field tile for
@@ -2429,7 +2366,7 @@ func (w *World) nearestFieldTileFor(i int) (int, int) {
 	return w.nearestFieldTile(v.X, v.Y)
 }
 
-// nearestFieldTile breadth-first searches passable tiles for the nearest farm
+// nearestFieldTile searches the reachable squares for the nearest farm
 // field tile a villager can act on — a ripe one first (harvest), else a bare
 // one (plant); -1,-1 when the whole field is growing or nothing is reachable.
 func (w *World) nearestFieldTile(x0, y0 int) (int, int) {
@@ -2440,32 +2377,10 @@ func (w *World) nearestFieldTile(x0, y0 int) (int, int) {
 	return x, y
 }
 
-// nearestFieldTileMatching breadth-first searches passable tiles for the
+// nearestFieldTileMatching searches the reachable squares for the
 // nearest farm field tile matching; -1,-1,false when none is reachable.
 func (w *World) nearestFieldTileMatching(x0, y0 int, match func(FieldTile) bool) (int, int, bool) {
-	if w.layoutOn() {
-		return w.nearestField(x0, y0, match)
-	}
-	type pt struct{ x, y int }
-	seen := make([]bool, len(w.tiles))
-	seen[y0*w.size+x0] = true
-	queue := append(make([]pt, 0, 512), pt{x0, y0})
-	for len(queue) > 0 {
-		p := queue[0]
-		queue = queue[1:]
-		for _, d := range dirs {
-			q := pt{p.x + d[0], p.y + d[1]}
-			if !w.passable(q.x, q.y) || seen[q.y*w.size+q.x] {
-				continue
-			}
-			seen[q.y*w.size+q.x] = true
-			if fi := w.fieldAt(q.x, q.y); fi >= 0 && match(w.field[fi]) {
-				return q.x, q.y, true
-			}
-			queue = append(queue, q)
-		}
-	}
-	return -1, -1, false
+	return w.nearestField(x0, y0, match)
 }
 
 // pathTo returns the steps from (x0,y0) to (x1,y1), one tile each, avoiding
@@ -2474,41 +2389,7 @@ func (w *World) pathTo(x0, y0, x1, y1 int) [][2]int {
 	if !w.passable(x1, y1) {
 		return nil
 	}
-	if w.layoutOn() {
-		return w.route(x0, y0, x1, y1)
-	}
-	type pt struct{ x, y int }
-	start := pt{x0, y0}
-	prev := make([]pt, len(w.tiles))
-	seen := make([]bool, len(w.tiles))
-	seen[y0*w.size+x0] = true
-	queue := append(make([]pt, 0, 512), start)
-	for len(queue) > 0 {
-		p := queue[0]
-		queue = queue[1:]
-		if p.x == x1 && p.y == y1 {
-			var steps [][2]int
-			cur := pt{x1, y1}
-			for cur != start {
-				steps = append(steps, [2]int{cur.x, cur.y})
-				cur = prev[cur.y*w.size+cur.x]
-			}
-			for i, j := 0, len(steps)-1; i < j; i, j = i+1, j-1 {
-				steps[i], steps[j] = steps[j], steps[i]
-			}
-			return steps
-		}
-		for _, d := range dirs {
-			q := pt{p.x + d[0], p.y + d[1]}
-			if !w.passable(q.x, q.y) || seen[q.y*w.size+q.x] {
-				continue
-			}
-			seen[q.y*w.size+q.x] = true
-			prev[q.y*w.size+q.x] = p
-			queue = append(queue, q)
-		}
-	}
-	return nil
+	return w.route(x0, y0, x1, y1)
 }
 
 func (w *World) adjacent(i, j int) bool {
@@ -2529,7 +2410,7 @@ func (w *World) isHomeWalk(i int) bool {
 		return false
 	}
 	p := v.path[len(v.path)-1]
-	return abs(p[0]-b.X)+abs(p[1]-b.Y) <= 2 || w.layoutOn() && b.atDoor(p[0], p[1])
+	return abs(p[0]-b.X)+abs(p[1]-b.Y) <= 2 || b.atDoor(p[0], p[1])
 }
 
 func wasAdjacent(pos [][2]int, i, j int) bool {

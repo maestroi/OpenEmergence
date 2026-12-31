@@ -181,7 +181,7 @@ func (w *World) yardFits(x, y, fw, fh int, reach []int32) bool {
 			if _, rock := w.rockAt[t]; rock || w.isStump(t) {
 				return false
 			}
-			if w.layoutOn() && w.isPath(t) || doors[t] {
+			if w.isPath(t) || doors[t] {
 				return false
 			}
 			for _, b := range w.buildings {

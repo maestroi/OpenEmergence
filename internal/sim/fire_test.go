@@ -310,7 +310,7 @@ func TestFireKeepsOut(t *testing.T) {
 			fw, fh, _ := BuildingSpan(b.Kind)
 			on := func(x, y int) bool {
 				return x >= b.X && x < b.X+fw &&
-					((y >= b.Y && y < b.Y+fh) || (w.layoutOn() && y == b.Y+fh))
+					((y >= b.Y && y < b.Y+fh) || (y == b.Y+fh))
 			}
 			for i := range w.villagers {
 				v := &w.villagers[i]

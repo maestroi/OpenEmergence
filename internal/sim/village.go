@@ -495,7 +495,7 @@ func (w *World) proposeReason(kind string, x, y int) string {
 	if w.buildDist(kind, x, y) > BuildStorehouseRange {
 		return "far from the storehouse"
 	}
-	if w.layoutOn() && w.cutsOff(kind, x, y) {
+	if w.cutsOff(kind, x, y) {
 		return "it would block a door or cut somebody off"
 	}
 	spec := w.specFor(kind)
@@ -505,12 +505,10 @@ func (w *World) proposeReason(kind string, x, y int) string {
 	return ""
 }
 
-// firstBuildTile returns the tile where kind may open a site closest to the
-// storehouse (row-major on ties), -1,-1 when none does — the village builds
-// at its centre, where the hauls are short (the stub's proposal target).
+// firstBuildTile returns the tile where kind may open a site and stands best
+// (bestSpot), -1,-1 when there is none.
 func (w *World) firstBuildTile(kind string) (int, int) {
-	fw, fh, ok := w.newSpan(kind)
-	if !ok {
+	if _, _, ok := w.newSpan(kind); !ok {
 		return -1, -1
 	}
 	// what proposeReason asks of the village is the same for every tile; a
@@ -524,18 +522,7 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 	if sp := w.specFor(kind); open >= SiteCap || w.village.Wood < sp.wood || w.village.Stone < sp.stone {
 		return -1, -1
 	}
-	if w.layoutOn() {
-		return w.bestSpot(kind)
-	}
-	bestX, bestY, bestDist := -1, -1, BuildStorehouseRange+1
-	for y := 0; y <= w.size-fh; y++ {
-		for x := 0; x <= w.size-fw; x++ {
-			if d := w.buildDist(kind, x, y); d < bestDist && w.clearFootprint(kind, x, y) {
-				bestX, bestY, bestDist = x, y, d
-			}
-		}
-	}
-	return bestX, bestY
+	return w.bestSpot(kind)
 }
 
 // waterDistMap returns the BFS distance to the nearest water tile for every
@@ -574,40 +561,6 @@ func (w *World) waterDistMap() []int {
 	}
 	w.wdist = dist
 	return dist
-}
-
-// firstBuildTileShore returns the legal tile for kind whose footprint sits
-// closest to water (the M1 chain's shore-side placement: a storehouse within
-// BuildStorehouseRange of the water the hut scales, GOAL L36/L37/L40).
-func (w *World) firstBuildTileShore(kind string) (int, int) {
-	fw, fh, ok := w.newSpan(kind)
-	if !ok {
-		return -1, -1
-	}
-	if w.layoutOn() {
-		return w.firstBuildTile(kind)
-	}
-	dist := w.waterDistMap()
-	bestX, bestY, bestD := -1, -1, 1<<30
-	for y := 0; y <= w.size-fh; y++ {
-		for x := 0; x <= w.size-fw; x++ {
-			if w.proposeReason(kind, x, y) != "" {
-				continue
-			}
-			d := 1 << 30
-			for dy := 0; dy < fh; dy++ {
-				for dx := 0; dx < fw; dx++ {
-					if v := dist[(y+dy)*w.size+(x+dx)]; v >= 0 && v < d {
-						d = v
-					}
-				}
-			}
-			if d < bestD {
-				bestX, bestY, bestD = x, y, d
-			}
-		}
-	}
-	return bestX, bestY
 }
 
 // assignBeds gives the finished building's beds to the villagers who sleep

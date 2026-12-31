@@ -217,7 +217,7 @@ func (w *World) lightUp(i int) {
 		}
 		p := v.path[len(v.path)-1]
 		inside := p[0] >= b.X && p[0] < b.X+fw && p[1] >= b.Y && p[1] < b.Y+fh
-		door := w.layoutOn() && p[1] == b.Y+fh && p[0] >= b.X && p[0] < b.X+fw
+		door := p[1] == b.Y+fh && p[0] >= b.X && p[0] < b.X+fw
 		if inside || door {
 			v.path, v.shift.Goal, v.workKind = nil, "", ""
 		}

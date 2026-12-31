@@ -774,10 +774,7 @@ func (w *World) find(i int, fits func(tile int) bool) (int, int, bool) {
 	if fits(v.Y*w.size + v.X) {
 		return v.X, v.Y, true
 	}
-	if w.layoutOn() {
-		return w.nearestSquare(v.Y*w.size+v.X, fits)
-	}
-	return w.gatherTileMatching(v.X, v.Y, func(x, y int) bool { return fits(y*w.size + x) })
+	return w.nearestSquare(v.Y*w.size+v.X, fits)
 }
 
 // goWork walks villager i to the nearest tile that fits and nobody else walks to.
@@ -1216,11 +1213,11 @@ func (w *World) lacks() string {
 	case w.wantsPit(): // town.go: the loose rocks it can reach are nearly used up
 		return "quarry_pit"
 	case w.villageCapacity() < 3*need && stores < 1+all/12,
-		w.layoutOn() && stores < min(2, 1+all/12): // the second one shortens the ways the most
+		stores < min(2, 1+all/12): // the second one shortens the ways the most
 		return "storehouse"
 	case (outside > 0 || w.homesShort()) && !w.homesEmpty() && w.toUpgrade("house") < 0 && !w.upgrading("house"):
 		return "house"
-	case w.layoutOn() && stores < 1+all/12, !w.roomForWinter(stores, all, need): // also with room left, for the ways
+	case stores < 1+all/12, !w.roomForWinter(stores, all, need): // also with room left, for the ways
 		return "storehouse"
 	case supply*10 < crops*16:
 		return "farm_plot"

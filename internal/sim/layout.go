@@ -6,13 +6,11 @@ import (
 	"strings"
 )
 
-// The rule `layout`: it matters where a building stands. Buildings block
+// Layout: it matters where a building stands. Buildings block
 // walking and are used from their door, squares that people often walk on
 // become paths, and a new building goes where it saves the most walking.
 // Blocked squares and doors always follow from the buildings that stand now, so
 // a building that goes or changes frees its squares by itself.
-
-func (w *World) layoutOn() bool { return w.ruleAt(ruleLayout) > 0 }
 
 func (b *Building) covers(x, y int) bool {
 	fw, fh := b.Span()
@@ -37,9 +35,6 @@ func (w *World) doorTile(b Building) int {
 // burning building and of a ruin (goal-9 M3: no path leads through the flames).
 func (w *World) blocked() []bool {
 	out := make([]bool, len(w.tiles))
-	if !w.layoutOn() {
-		return out
-	}
 	for _, b := range w.buildings {
 		if b.Kind == "farm_plot" {
 			continue
@@ -59,21 +54,20 @@ func (w *World) blocked() []bool {
 	return out
 }
 
-// Doors lists the squares at the door of building i, none for a farm plot or
-// without the rule.
+// Doors lists the squares at the door of building i, none for a farm plot.
 func (w *World) Doors(i int) (out []int) {
 	b := w.buildings[i]
 	fw, _ := b.Span()
-	for x := 0; x < fw && b.Kind != "farm_plot" && w.layoutOn(); x++ {
+	for x := 0; x < fw && b.Kind != "farm_plot"; x++ {
 		out = append(out, w.doorTile(b)+x)
 	}
 	return out
 }
 
-// Paths lists the squares worn to a path, in order; none without the rule.
+// Paths lists the squares worn to a path, in order.
 func (w *World) Paths() (out []int) {
 	for t := range w.wear {
-		if w.layoutOn() && w.isPath(t) && !w.bridgeDone(t) {
+		if w.isPath(t) && !w.bridgeDone(t) {
 			out = append(out, t)
 		}
 	}
@@ -236,11 +230,6 @@ func (w *World) route(x0, y0, x1, y1 int) (steps [][2]int) {
 // percent of that on a path. Every step wears the square.
 func (w *World) walk(i int) {
 	v := &w.villagers[i]
-	if !w.layoutOn() {
-		v.X, v.Y, v.path = v.path[0][0], v.path[0][1], v.path[1:]
-		w.dayWalked++
-		return
-	}
 	if w.wear == nil {
 		w.wear = map[int]int{}
 	}
@@ -570,23 +559,18 @@ func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int
 	return best[0], best[1], low
 }
 
-// visit walks villager i to building b, to its door under the rule, when it is
+// visit walks villager i to building b, to its door, when it is
 // more than near squares away.
 func (w *World) visit(i int, b Building, near int) bool {
-	v, x, y := &w.villagers[i], b.X+i%2, b.Y+i/2%2
-	if w.layoutOn() {
-		y = w.doorTile(b) / w.size
-		b.Y = y
-	}
-	return abs(v.X-b.X)+abs(v.Y-b.Y) > near && w.walkTo(i, x, y, "")
+	v, x, y := &w.villagers[i], b.X+i%2, w.doorTile(b)/w.size
+	return abs(v.X-b.X)+abs(v.Y-y) > near && w.walkTo(i, x, y, "")
 }
 
-// eveningStore is where villager i spends the evening: the first one, and
-// under the rule the nearest.
+// eveningStore is where villager i spends the evening: the nearest one.
 func (w *World) eveningStore(i int) Building {
 	v, best := &w.villagers[i], w.buildings[0]
 	for _, b := range w.buildings {
-		if w.layoutOn() && b.Kind == "storehouse" && usable(b) && (best.Kind != "storehouse" || !usable(best) || abs(v.X-b.X)+abs(v.Y-b.Y) < abs(v.X-best.X)+abs(v.Y-best.Y)) {
+		if b.Kind == "storehouse" && usable(b) && (best.Kind != "storehouse" || !usable(best) || abs(v.X-b.X)+abs(v.Y-b.Y) < abs(v.X-best.X)+abs(v.Y-best.Y)) {
 			best = b
 		}
 	}

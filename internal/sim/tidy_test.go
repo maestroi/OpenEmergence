@@ -76,7 +76,7 @@ func TestTidyGraveyardRows(t *testing.T) {
 	if w.fieldAt(g[0].X, g[0].Y) >= 0 {
 		t.Error("a grave stands on a field")
 	}
-	if w.layoutOn() && w.isPath(g[0].Y*w.size+g[0].X) {
+	if w.isPath(g[0].Y*w.size + g[0].X) {
 		t.Error("a grave stands on a path")
 	}
 	for i := range w.buildings {
@@ -321,7 +321,7 @@ func dijkstra(w *World, from int) []int32 {
 		if fi := w.fieldAt(t%w.size, t/w.size); fi >= 0 && w.field[fi].Planted {
 			return int32(w.Rule("crop_cost"))
 		}
-		if w.layoutOn() && w.isPath(t) {
+		if w.isPath(t) {
 			return 100
 		}
 		return int32(w.Rule("path_speed"))

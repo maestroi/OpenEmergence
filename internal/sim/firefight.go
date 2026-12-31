@@ -93,7 +93,7 @@ func (w *World) besideBurning(x, y, j int) bool {
 	if x >= b.X && x < b.X+fw && y >= b.Y && y < b.Y+fh {
 		return false
 	}
-	if w.layoutOn() && y == b.Y+fh && x >= b.X && x < b.X+fw {
+	if y == b.Y+fh && x >= b.X && x < b.X+fw {
 		return false
 	}
 	for _, d := range dirs {
