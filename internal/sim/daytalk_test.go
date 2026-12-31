@@ -33,6 +33,45 @@ func TestDayTalkBeginsAtWork(t *testing.T) {
 	}
 }
 
+// A day talk is listed for day_talk_ticks ticks, and no longer: the
+// evening pause (talkPause) is for evening talks, which are re-noted
+// as they go on, while a day talk is noted once when it begins.
+func TestDayTalkLastsOnlyRuleTicks(t *testing.T) {
+	w := NewWorld(1)
+	w.villagers[0].X, w.villagers[0].Y = 10, 10
+	w.villagers[1].X, w.villagers[1].Y = 11, 10
+	w.tick = 100
+	w.noteChat(0, 1, 1, true)
+	seen := func() bool {
+		for _, talk := range w.Talks() {
+			if talk.Day && talk.Since == 100 {
+				return true
+			}
+		}
+		return false
+	}
+	for d := 0; d < w.Rule("day_talk_ticks"); d++ {
+		w.tick = 100 + d
+		if !seen() {
+			t.Fatalf("day talk not listed at tick %d, within its %d ticks", w.tick, w.Rule("day_talk_ticks"))
+		}
+	}
+	w.tick = 100 + w.Rule("day_talk_ticks")
+	if seen() {
+		t.Fatalf("day talk still listed at tick %d, %d ticks after it began", w.tick, w.Rule("day_talk_ticks"))
+	}
+	// An evening talk noted once still follows the evening pause.
+	w.tick = 200
+	w.noteChat(0, 1, 1, false)
+	w.tick = 200 + talkPause
+	for _, talk := range w.Talks() {
+		if !talk.Day && talk.Since == 200 {
+			return
+		}
+	}
+	t.Fatalf("evening talk missing at the end of the evening pause")
+}
+
 // With day_talk off, the same village talks no day talks at all.
 func TestDayTalkOff(t *testing.T) {
 	w := shiftWorld(t, 4, 60, always("farmer"))

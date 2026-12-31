@@ -21,6 +21,9 @@ type Talk struct {
 	Since, Last int  // ticks
 	Closer      bool // they like each other better for it
 	Day         bool // begun by day (daytalk.go), not in the evening
+	Until       int  // day talks only: the tick the talk runs to (Since +
+	// day_talk_ticks). Evening talks have no Until; they end by
+	// talkPause after their last word instead.
 }
 
 // nearEnough reports whether villagers i and j can talk.
@@ -31,7 +34,25 @@ func (w *World) nearEnough(i, j int) bool {
 
 // noteChat keeps that i has just talked to j.
 func (w *World) noteChat(i, j, warmth int, day bool) {
-	w.talks = slices.DeleteFunc(w.talks, func(t Talk) bool { return w.tick-t.Last > talkPause })
+	w.talks = slices.DeleteFunc(w.talks, func(t Talk) bool {
+		if t.Day && t.Until > 0 {
+			return w.tick >= t.Until
+		}
+		return w.tick-t.Last > talkPause
+	})
+	if day {
+		// A day talk is noted once, when it begins, and lasts
+		// day_talk_ticks ticks (daytalk.go sets the same end on
+		// dayTalkUntil). Start a fresh entry for the pair so an
+		// older entry keeps neither its Since nor its evening
+		// pause: Talks() must not list a day talk for talkPause
+		// ticks after it began.
+		w.talks = slices.DeleteFunc(w.talks, func(t Talk) bool {
+			return t.A == i && t.B == j || t.A == j && t.B == i
+		})
+		w.talks = append(w.talks, Talk{A: i, B: j, Since: w.tick, Last: w.tick, Closer: warmth > 0, Day: true, Until: w.tick + w.ruleAt(ruleDayTalkLen)})
+		return
+	}
 	for k := range w.talks {
 		if t := &w.talks[k]; t.A == i && t.B == j || t.A == j && t.B == i {
 			t.Last, t.Closer = w.tick, warmth > 0
@@ -48,7 +69,7 @@ func (w *World) Talks() []Talk {
 	busy := map[int]bool{}
 	for _, t := range w.talks {
 		a, b := &w.villagers[t.A], &w.villagers[t.B]
-		if w.tick-t.Last > talkPause || busy[t.A] || busy[t.B] || a.Dead || b.Dead || a.IsChild || b.IsChild ||
+		if (t.Day && t.Until > 0 && w.tick >= t.Until) || w.tick-t.Last > talkPause || busy[t.A] || busy[t.B] || a.Dead || b.Dead || a.IsChild || b.IsChild ||
 			a.Sleeping || b.Sleeping || !w.nearEnough(t.A, t.B) {
 			continue
 		}
