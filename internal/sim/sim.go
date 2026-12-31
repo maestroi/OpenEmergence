@@ -1230,9 +1230,7 @@ func (w *World) StateHash() uint64 {
 	if w.tidyOn() {
 		w.hashTidy(h)
 	}
-	if w.writingOn() {
-		w.hashWriting(h) // writing.go: books, can-write and work in flight ride the hash only with the rule on
-	}
+	w.hashWriting(h)
 	if w.schoolOn() {
 		w.hashSchool(h) // school.go: the first workshop's finish and home learning ride the hash only with the rule on
 	}

@@ -160,10 +160,7 @@ var defaultRuleTable = []Rule{
 	// the rule loads with 0 (laterRules, preChangeRuleDefaults).
 	{Name: "tidy", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "crop_cost", Unit: "walk cost of a planted square", Default: 250, Min: 150, Max: 400},
-	// Writing (writing.go): 1 in a new world; a save from before the rule
-	// loads with 0 (laterRules, preChangeRuleDefaults). The archive's cost
-	// and the writing/reading work count while it is on.
-	{Name: "writing", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	// Writing (writing.go): the archive's cost and the work on a book.
 	{Name: "archive_wood", Unit: "wood for an archive", Default: 20, Min: 1, Max: 100},
 	{Name: "archive_stone", Unit: "stone for an archive", Default: 6, Min: 0, Max: 100},
 	{Name: "archive_work", Unit: "ticks to build an archive", Default: 30, Min: 1, Max: 200},
@@ -310,7 +307,6 @@ var (
 	ruleStoneSpeed = ruleIndex("stone_speed")
 	ruleCropCost   = ruleIndex("crop_cost")
 	ruleTidy       = ruleIndex("tidy")
-	ruleWriting    = ruleIndex("writing")
 	ruleSpreadDay  = ruleIndex("spread_day")
 	ruleSpreadMax  = ruleIndex("spread_max")
 )

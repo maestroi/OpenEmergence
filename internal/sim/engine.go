@@ -1605,7 +1605,7 @@ func (w *World) execute(i int, d Decision) bool {
 		// short of food or fighting a fire. Writing takes writing_wood and
 		// somebody who knows the subject well; reading only a subject
 		// nobody living knows well, and gives it back up to skilled.
-		if !w.writingOn() || w.short() || w.fire != nil || !slices.Contains(bookSubjects, d.Target) {
+		if w.short() || w.fire != nil || !slices.Contains(bookSubjects, d.Target) {
 			v.Action = "idle"
 			return false
 		}

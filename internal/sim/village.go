@@ -458,7 +458,7 @@ func (w *World) proposeReason(kind string, x, y int) string {
 		return "nobody knows how to build a well"
 	}
 	if kind == "archive" && !w.allowed(kind) { // writing: the archive's own refusal
-		if !w.writingOn() || w.stage < 2 {
+		if w.stage < 2 {
 			return "a " + stages[w.stage].name + " cannot build that yet"
 		}
 		return "nobody living can write"

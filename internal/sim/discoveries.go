@@ -94,7 +94,7 @@ func (w *World) discoveryPossible(key string) bool {
 	case "well":
 		return w.disastersOn()
 	case "archive":
-		return w.writingOn() && w.townOn()
+		return w.townOn()
 	case "school":
 		return w.schoolOn() && w.townOn()
 	case "stone_paths":

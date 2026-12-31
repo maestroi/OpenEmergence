@@ -10,8 +10,6 @@ import "slices"
 // skilled, never more. Everything here asks writingOn() first; with the rule
 // off nothing changes and the state hash keeps its old value.
 
-func (w *World) writingOn() bool { return w.ruleAt(ruleWriting) > 0 }
-
 // Book is one book kept in an archive: one per subject at a time.
 type Book struct {
 	Subject string `json:"subject"` // a ShiftJobs job, or "well"
@@ -102,7 +100,7 @@ func (w *World) workshopStands() bool {
 // wantsArchive reports whether the village wants an archive now: the rule on,
 // a town, somebody living who can write, and none standing or begun.
 func (w *World) wantsArchive() bool {
-	if !w.writingOn() || w.stage < 2 || !w.anyCanWrite() {
+	if w.stage < 2 || !w.anyCanWrite() {
 		return false
 	}
 	for _, b := range w.buildings {
@@ -131,7 +129,7 @@ func (w *World) archive() (bi int, ok bool) {
 // things down for certain. With `people` 0 any adult may be chosen, by the
 // seed.
 func (w *World) writingIdea(i int) {
-	if !w.writingOn() || !w.workshopStands() || w.anyCanWrite() {
+	if !w.workshopStands() || w.anyCanWrite() {
 		return
 	}
 	dead := &w.villagers[i]
@@ -177,9 +175,6 @@ func (w *World) lifeNote(i int, kind string, who int, what, by string) {
 // learns slowly at home or at school (school.go). Without shifts there is no
 // school, and a child with a living parent who can write can write.
 func (w *World) childWriting() {
-	if !w.writingOn() {
-		return
-	}
 	if w.schoolOn() {
 		taught := w.schoolMorningTurn() // school.go: this morning's mornings count first
 		w.homeWriting(taught)
@@ -210,9 +205,6 @@ func (w *World) childWriting() {
 // writer who builds once and walks away still teaches the builders who
 // work on it afterwards.
 func (w *World) archiveBuildTick(i, si int) {
-	if !w.writingOn() {
-		return
-	}
 	v := &w.villagers[i]
 	v.ArchiveBuilt = w.tick
 	b := &w.buildings[si]
@@ -245,7 +237,7 @@ func (w *World) openArchiveSite() int {
 // like archiveWork; when there is no open archive site or the villager
 // cannot write it reports nothing and the day's job carries on.
 func (w *World) archiveBuildWork(i int) (act, note string) {
-	if !w.writingOn() || !w.villagers[i].CanWrite {
+	if !w.villagers[i].CanWrite {
 		return "", ""
 	}
 	si := w.openArchiveSite()
@@ -344,7 +336,7 @@ func (w *World) busyWith(j int, bi int) string {
 // no book is written. Never while the village is short of food or fighting
 // a fire, and one person at a time on a subject.
 func (w *World) archiveWork(i int) (act, note string) {
-	if !w.writingOn() || w.short() || w.fire != nil {
+	if w.short() || w.fire != nil {
 		return "", ""
 	}
 	bi, ok := w.archive()

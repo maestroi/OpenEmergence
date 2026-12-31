@@ -236,7 +236,7 @@ func (w *World) allowed(kind string) bool {
 		return w.anyKnowsWell()
 	}
 	if kind == "archive" { // writing: a town and somebody living who can write
-		return w.writingOn() && w.stage >= 2 && w.anyCanWrite()
+		return w.stage >= 2 && w.anyCanWrite()
 	}
 	if kind == "school" { // school: an archive stands, somebody can write, enough children
 		return w.wantsSchool()
