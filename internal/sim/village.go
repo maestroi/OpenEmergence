@@ -756,23 +756,21 @@ func (w *World) birth(bi, i, j int) Event {
 	return ev
 }
 
-// childName picks a child's first name: with real_names on, a common name
+// childName picks a child's first name: a common name
 // unique among everybody still in the list, living and dead alike — a name
 // shared with a grave would make name-keyed lookups (decisions, plans,
 // Focus) pick the wrong person. A name frees up only when clearGraves
 // takes the grave away, so the pool still lasts for hundreds of births.
-// Otherwise the old seed name.
+// After that a name is made from the seed.
 func (w *World) childName() string {
-	if w.Rule("real_names") == 1 {
-		taken := map[string]bool{}
-		for _, v := range w.villagers {
-			if v.Name != "" {
-				taken[v.Name] = true
-			}
+	taken := map[string]bool{}
+	for _, v := range w.villagers {
+		if v.Name != "" {
+			taken[v.Name] = true
 		}
-		if name, ok := pickRealName(w.seed, w.births, taken); ok {
-			return name
-		}
+	}
+	if name, ok := pickRealName(w.seed, w.births, taken); ok {
+		return name
 	}
 	return birthName(w.seed, w.births, w.taken())
 }
