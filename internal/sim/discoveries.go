@@ -22,10 +22,9 @@ type Discovery struct {
 	Name        string
 	Hint        string // for what is not found yet: no name of the thing
 	Found       bool
-	Tick        int // the tick it was found, -1 when that is not known
-	Day         int // the day it was found, counted from day 1; 0 when not known
+	Tick        int // the tick it was found
+	Day         int // the day it was found, counted from day 1
 	Season      string
-	BeforeDay   int // when Tick is -1: it was found before this day
 	Possible    bool
 	Description string // found only: one line on what it gives the village
 }
@@ -71,16 +70,8 @@ func (w *World) Discoveries() []Discovery {
 			case "well":
 				d.Description = "Water to put out fires; fields within " + strconv.Itoa(WellRange) + " steps grow " + strconv.Itoa(w.Rule("well_growth")) + "% faster outside winter."
 			}
-			if f.Tick >= 0 {
-				d.Day = f.Tick/DayTicks + 1
-				d.Season = w.SeasonOn(f.Tick / DayTicks).Name
-			} else {
-				before := w.lives.From
-				if before <= 0 {
-					before = w.tick
-				}
-				d.BeforeDay = before/DayTicks + 1
-			}
+			d.Day = f.Tick/DayTicks + 1
+			d.Season = w.SeasonOn(f.Tick / DayTicks).Name
 		}
 		out = append(out, d)
 	}
@@ -95,17 +86,17 @@ func (w *World) discoveryPossible(key string) bool {
 	case "house", "farm_plot", "fishing_hut":
 		return true
 	case "quarry_pit", "workshop", "town":
-		return w.townOn()
+		return w.shiftsOn()
 	case "stone_village":
-		return w.evolveOn()
+		return w.shiftsOn()
 	case "henhouse":
-		return w.natureOn()
+		return w.shiftsOn()
 	case "well":
 		return w.disastersOn()
 	case "archive":
-		return w.writingOn() && w.townOn()
+		return w.shiftsOn()
 	case "school":
-		return w.schoolOn() && w.townOn()
+		return w.schoolOn() && w.shiftsOn()
 	case "stone_paths":
 		return w.stonePathsOn()
 	case "bridges":
@@ -158,33 +149,4 @@ func (w *World) recordFound(key string, tick int) {
 		}
 	}
 	w.lives.Found = append(w.lives.Found, FoundEntry{Key: key, Tick: tick})
-}
-
-// seedFound builds the finding list for a book that has none yet: the
-// earliest news first, then what already stands, which was found before
-// the book began, and the stage the village is already at. A save from
-// before life stories existed is told this way.
-func (w *World) seedFound() {
-	if len(w.lives.Found) > 0 {
-		return
-	}
-	for _, e := range w.lives.News {
-		if key, ok := discoveryKeyForNews(e); ok {
-			w.recordFound(key, e.Tick)
-		}
-	}
-	for _, b := range w.buildings {
-		if !b.Done {
-			continue
-		}
-		if key, ok := discoveryKeyForNews(LifeEvent{Kind: VillageHas, What: b.name()}); ok {
-			w.recordFound(key, -1)
-		}
-	}
-	if w.stage >= 1 {
-		w.recordFound("stone_village", -1)
-	}
-	if w.stage >= 2 {
-		w.recordFound("town", -1)
-	}
 }

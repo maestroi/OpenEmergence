@@ -1,15 +1,13 @@
 package sim
 
 import (
-	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 )
 
 // meadow is plain grass with a storehouse at 30,30, one person at 20,20,
-// material for many buildings, and the rule `layout` on.
+// material for many buildings.
 func meadow(t *testing.T) *World {
 	t.Helper()
 	w := NewWorld(1)
@@ -22,14 +20,16 @@ func meadow(t *testing.T) *World {
 	w.villagers[0].X, w.villagers[0].Y, w.villagers[0].Hunger = 20, 20, 0
 	w.village = Village{Food: 200, Wood: 500, Stone: 500}
 	w.SetBrain(always("none"))
-	if err := w.SetRule("layout", 1); err != nil {
-		t.Fatal(err)
-	}
-	w.SetRule("years", 0)
-	w.SetRule("town", 0)   // the meadow pins the world before the town rule (M5)
-	w.SetRule("nature", 0) // and before the nature rule (goal-8 M5)
-	w.SetRule("tidy", 0)
+	w.SetRule("pit_at", 0) // nobody misses the rocks
 	return w
+}
+
+// coops stands the henhouses that a stone village wants before anything else, in
+// a far corner.
+func coops(w *World) {
+	for k := range 2 {
+		w.buildings = append(w.buildings, Building{Kind: "henhouse", X: 50 + 4*k, Y: 55, Done: true})
+	}
 }
 
 func addBush(w *World, x, y int) {
@@ -43,7 +43,7 @@ func propose(w *World, target string) bool {
 
 func TestLayoutRules(t *testing.T) {
 	w := NewWorld(1)
-	for name, want := range map[string]int{"layout": 1, "path_speed": 120, "path_steps": 30, "path_fade": 5} {
+	for name, want := range map[string]int{"path_speed": 120, "path_steps": 30, "path_fade": 5} {
 		if got, ok := w.Rules().Get(name); !ok || got != want {
 			t.Errorf("rule %s = %d (known %v), want %d", name, got, ok, want)
 		}
@@ -51,7 +51,7 @@ func TestLayoutRules(t *testing.T) {
 	for _, bad := range []struct {
 		name string
 		v    int
-	}{{"layout", 2}, {"layout", -1}, {"path_speed", 99}, {"path_steps", 0}} {
+	}{{"path_speed", 99}, {"path_steps", 0}} {
 		if err := w.SetRule(bad.name, bad.v); err == nil || !strings.Contains(err.Error(), "outside") {
 			t.Errorf("%s = %d: %v, want it refused as out of range", bad.name, bad.v, err)
 		}
@@ -116,12 +116,6 @@ func TestLayoutDoors(t *testing.T) {
 	if !w.goHome(1, 2) || !w.isHomeWalk(1) {
 		t.Error("the walk to the other half of the door does not count as the walk home")
 	}
-	if err := w.SetRule("layout", 0); err != nil {
-		t.Fatal(err)
-	}
-	if !atStore(30, 29) || len(w.pathTo(29, 30, 32, 30)) != 3 {
-		t.Error("layout 0: the store must be open on every side and walkable, as before")
-	}
 }
 
 func TestLayoutMakesRoomForASite(t *testing.T) {
@@ -185,12 +179,6 @@ func TestLayoutRefusesToCutOff(t *testing.T) {
 	}
 	if x, _ := w.firstBuildTile("house"); x < 0 || x > 40 {
 		t.Errorf("the chosen spot has x %d, want one on this side of the water", x)
-	}
-	if err := w.SetRule("layout", 0); err != nil {
-		t.Fatal(err)
-	}
-	if !propose(w, "house,44,30") {
-		t.Errorf("layout 0 refuses a spot it took before: %s", w.proposeRefusal)
 	}
 }
 
@@ -283,66 +271,12 @@ func TestLayoutChoosesTheSpot(t *testing.T) {
 	w.buildings = w.buildings[:1]
 
 	w.tiles[30*MapSize+20] = Water
-	if x, y := w.firstBuildTile("fishing_hut"); x > 24 {
-		t.Errorf("the hut goes to %d,%d, want it by the water at 20,30", x, y)
+	if x, y := w.firstBuildTile("fishing_hut"); x < 20 || x > 30 || y < 24 || y > 34 {
+		t.Errorf("the hut goes to %d,%d, want it between the water at 20,30 and the store", x, y)
 	}
 	w.village.Wood = 0
 	if x, _ := w.firstBuildTile("house"); x >= 0 {
 		t.Error("a spot without the material for it")
-	}
-}
-
-// oldDoc is doc as a build without the layout rules wrote it.
-func oldDoc(doc SaveDoc) SaveDoc {
-	doc.Rules = slices.DeleteFunc(slices.Clone(doc.Rules), func(r SaveRule) bool {
-		return r.Name == "layout" || strings.HasPrefix(r.Name, "path_")
-	})
-	return doc
-}
-
-func TestLayoutOldSavesUnchanged(t *testing.T) {
-	w := NewWorld(1)
-	if err := w.Rules().setPlain("layout", 0); err != nil { // as if the rule had never been there
-		t.Fatal(err)
-	}
-	w.SetBrain(always("builder"))
-	ticks(w, 200)
-	w.godLog = append(w.godLog, SaveGod{Tick: w.tick, Action: "reset_rules"}) // an old build's reset knew no layout
-	ticks(w, 200)
-	doc := oldDoc(w.Snapshot())
-	if b, _ := json.Marshal(doc); strings.Contains(string(b), "wear") || strings.Contains(string(b), "stride") {
-		t.Error("a world without the layout saves something new")
-	}
-	old, err := LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if old.Rule("layout") != 0 {
-		t.Fatal("a world saved without the rule loads with it on")
-	}
-	if r := ReplaySave(doc); !r.OK {
-		t.Errorf("the old save does not replay: tick %d %v", r.DifferTick, r.Err)
-	}
-	old.SetBrain(always("builder"))
-	ticks(old, 200)
-	ticks(w, 200)
-	if old.StateHash() != w.StateHash() {
-		t.Error("the loaded world went another way")
-	}
-	if r := ReplaySave(old.Snapshot()); !r.OK {
-		t.Errorf("saved again it does not replay: tick %d %v", r.DifferTick, r.Err)
-	}
-
-	quiet := NewWorld(1)
-	quiet.Rules().setPlain("layout", 0)
-	quiet.SetBrain(always("builder"))
-	ticks(quiet, 5)
-	for i, doc := 0, oldDoc(quiet.Snapshot()); i < 2; i++ {
-		l, err := LoadSave(doc)
-		if err != nil || l.AdminTouched() {
-			t.Fatalf("load %d marks an old world as touched by an admin (%v)", i+1, err)
-		}
-		doc = l.Snapshot()
 	}
 }
 
@@ -369,17 +303,13 @@ func TestLayoutInTheStateHash(t *testing.T) {
 		}
 		check(r)
 	}
-	if err := w.SetRule("layout", 0); err != nil {
-		t.Fatal(err)
-	}
-	check("layout 0")
 }
 
 // Under the rule a second store goes up at once, because it saves the most
 // walking; the later ones wait until everybody has a home.
 func TestLayoutStoresAndHomes(t *testing.T) {
 	w := NewWorld(1)
-	w.rules.Set("years", 0)         // no winter to store food for
+	w.SetRule("winter_days", 0)     // no winter to store food for
 	w.rules.Set("harvest_food", 10) // food is no reason to build now
 	want := func(what, when string) {
 		t.Helper()

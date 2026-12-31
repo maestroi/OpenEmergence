@@ -7,7 +7,7 @@ package sim
 // without any rock counts as 0); a quarrier works at a rock as before and at
 // the pit's door only when findRock finds none; every pit_work ticks at the
 // door give 1 stone (Building.Dug, saved); rate() judges a pit like a farm
-// plot; and with town 0 nobody wants a pit.
+// plot; and with shifts 0 nobody wants a pit.
 
 import (
 	"encoding/json"
@@ -88,8 +88,6 @@ func TestTownPit(t *testing.T) {
 
 	// --- a world without rocks: the village wants a pit and builds it from wood alone ---
 	w := NewWorld(1)
-	w.Rules().Set("town", 1)
-	w.RulesFromBefore("land")
 	w.rockAt = map[int]int{} // a map without any rock counts as 0 stone
 	feedFields(w)
 	if !w.wantsPit() {
@@ -105,27 +103,27 @@ func TestTownPit(t *testing.T) {
 	if w.Name(pi) != "quarry pit" {
 		t.Fatalf("Name %q, want \"quarry pit\"", w.Name(pi))
 	}
-	if got := w.Gives(pi); got != "Stone, every 10 ticks." {
-		t.Fatalf("Gives %q, want \"Stone, every 10 ticks.\"", got)
+	if got := w.Gives(pi); got != "Stone, every 6 ticks." {
+		t.Fatalf("Gives %q, want \"Stone, every 6 ticks.\"", got)
 	}
 
-	// --- the quarrier works at the pit's door: every pit_work ticks 1 stone ---
+	// --- the quarrier works at the pit's door: 1 stone every so many ticks ---
 	b := &w.buildings[pi]
 	v := stand(w, (b.Y+2)*w.size+b.X) // the door tile
 	v.Carry, v.CarryWood, v.CarryStone, v.CarryFish = 0, 0, 0, 0
-	for k := 0; k < 9; k++ {
+	for k := 0; k < 5; k++ { // the pit went to stony ground (land.go): 6 ticks a stone, not 10
 		if !decide(w, "quarry") {
 			t.Fatalf("pit quarry %d: refused", k+1)
 		}
 	}
-	if v.CarryStone != 0 || b.Dug != 9 {
-		t.Fatalf("after 9 pit ticks carry %d dug %d, want 0 and 9", v.CarryStone, b.Dug)
+	if v.CarryStone != 0 || b.Dug != 5 {
+		t.Fatalf("after 5 pit ticks carry %d dug %d, want 0 and 5", v.CarryStone, b.Dug)
 	}
 	if !decide(w, "quarry") {
-		t.Fatal("the 10th pit tick was refused")
+		t.Fatal("the 6th pit tick was refused")
 	}
 	if v.CarryStone != 1 || b.Dug != 0 {
-		t.Fatalf("10 pit ticks: carry %d dug %d, want 1 and 0 (pit_work 10)", v.CarryStone, b.Dug)
+		t.Fatalf("6 pit ticks: carry %d dug %d, want 1 and 0", v.CarryStone, b.Dug)
 	}
 	for k := 0; k < 3; k++ {
 		if !decide(w, "quarry") {
@@ -167,7 +165,6 @@ func TestTownPit(t *testing.T) {
 
 	// --- a world with 5 stone left: loose rocks go first ---
 	w2 := NewWorld(1)
-	w2.Rules().Set("town", 1)
 	land := w2.lands()
 	anchor := land[w2.buildings[0].Y*w2.size+w2.buildings[0].X]
 	rock := -1
@@ -237,7 +234,6 @@ func TestTownPit(t *testing.T) {
 
 	// --- no rock at all: the quarrier walks to the pit's door ---
 	w3 := NewWorld(1)
-	w3.Rules().Set("town", 1)
 	w3.rockAt = map[int]int{}
 	pi3 := buildPitFromWood(t, w3)
 	b3 := w3.buildings[pi3]
@@ -266,26 +262,26 @@ func TestTownPit(t *testing.T) {
 		t.Fatalf("cut walked to %d,%d, not the pit's door", last3[0], last3[1])
 	}
 
-	// --- with town 0 nobody wants a pit ---
+	// --- with shifts 0 nobody wants a pit ---
 	w4 := NewWorld(1)
-	w4.Rules().Set("town", 0)
+	w4.Rules().Set("shifts", 0)
 	w4.rockAt = map[int]int{}
 	feedFields(w4)
 	if w4.wantsPit() {
-		t.Fatal("town 0: the village wants a pit")
+		t.Fatal("shifts 0: the village wants a pit")
 	}
 	if got := w4.lacks(); got == "quarry_pit" {
-		t.Fatal("town 0: lacks() names a quarry_pit")
+		t.Fatal("shifts 0: lacks() names a quarry_pit")
 	}
-	w4.Rules().Set("town", 1)
+	w4.Rules().Set("shifts", 1)
 	w4.village.Wood = 12
 	x4, y4 := w4.firstBuildTile("quarry_pit")
 	if x4 < 0 {
-		t.Fatal("no quarry_pit tile offered with town 1")
+		t.Fatal("no quarry_pit tile offered with shifts 1")
 	}
-	w4.Rules().Set("town", 0)
+	w4.Rules().Set("shifts", 0)
 	if r := w4.proposeReason("quarry_pit", x4, y4); r == "" {
-		t.Fatal("town 0: a quarry_pit proposal was accepted")
+		t.Fatal("shifts 0: a quarry_pit proposal was accepted")
 	}
 }
 
@@ -299,29 +295,17 @@ func townHamlet(t *testing.T, n, stage int) *World {
 		if i%5 == 0 {
 			w.buildings = append(w.buildings, Building{Kind: "house", X: 20 + 4*(i/5), Y: 24, Done: true, Work: 12})
 		}
-		w.villagers = append(w.villagers, Villager{ID: i, Name: fmt.Sprintf("v%d", i), Health: 100, X: 30, Y: 32, Home: len(w.buildings) - 1, Hunger: 0, Energy: 100})
-	}
-	// the appended villagers ride the relations square too (M3: a tick over
-	// this world hashes it, StateHash walks every pair)
-	if len(w.relations) < n {
-		sq := make([][]int, n)
-		for i := range sq {
-			sq[i] = make([]int, n)
-			if i < len(w.relations) {
-				copy(sq[i], w.relations[i])
-			}
-		}
-		w.relations = sq
+		w.AdminAddVillager()
+		v := &w.villagers[i]
+		v.X, v.Y, v.Home, v.Hunger, v.Energy, v.Carry = 30, 32, len(w.buildings)-1, 0, 100, 0
 	}
 	return w
 }
 
 // TestTownStage — goal-7 M2 (GOAL.md "Town"/"Workshop", PLAN M2): the third
 // stage entry (town: 45 people, food 40 tenths, 100 wood, 60 stone, one
-// workshop wanted), the workshop spec {20 wood, 10 stone, 30 work, 2x2}, the
-// last stage a village can reach (2 without townOn(), so Stage() shows nothing
-// missing there and nobody moves on), and wished() never naming a workshop
-// without townOn(). A prepared stone village names what is missing, becomes a
+// workshop wanted), the workshop spec {20 wood, 10 stone, 30 work, 2x2}, and
+// wished() never naming a workshop without shifts. A prepared stone village names what is missing, becomes a
 // town when it has everything, then wants and builds exactly one workshop; a
 // wooden camp that has everything becomes a stone village first.
 func TestTownStage(t *testing.T) {
@@ -336,7 +320,6 @@ func TestTownStage(t *testing.T) {
 
 	// --- a prepared stone village names what is missing for the town ---
 	w := townHamlet(t, 45, 1)
-	w.Rules().Set("town", 1)
 	name, next, missing := w.Stage()
 	if name != "stone village" || next != "town" || len(missing) != 1 || !strings.Contains(missing[0], "food") {
 		t.Fatalf("stage %q on its way to %q, missing %q, want the food line only", name, next, missing)
@@ -358,7 +341,8 @@ func TestTownStage(t *testing.T) {
 		t.Fatalf("the town %q is on its way to %q — the town is the last stage a village can reach", name, next)
 	}
 
-	// --- it wants and builds exactly one workshop ---
+	// --- it wants and builds exactly one workshop, once its henhouses stand ---
+	coops(w)
 	if got := w.wished(); got != "workshop" {
 		t.Fatalf("wished() %q, want workshop", got)
 	}
@@ -407,24 +391,24 @@ func TestTownStage(t *testing.T) {
 		t.Fatalf("wished() %q after the one workshop, want \"\"", got)
 	}
 
-	// --- with town 0 it stays a stone village, and wished() never names
-	// a workshop without townOn() ---
-	w2 := townHamlet(t, 45, 1) // town defaults to 0
-	if name, next, missing := w2.Stage(); name != "stone village" || next != "" || len(missing) != 0 {
-		t.Fatalf("town 0: stage %q shows %q missing %q, want no next and nothing missing", name, next, missing)
+	// --- with shifts 0 it stays a stone village, and wished() never names
+	// a workshop without shiftsOn() ---
+	w2 := townHamlet(t, 45, 1)
+	w2.SetRule("shifts", 0)
+	if name, next, missing := w2.Stage(); name != "" || next != "" || len(missing) != 0 {
+		t.Fatalf("shifts 0: stage %q shows %q missing %q, want no stage at all", name, next, missing)
 	}
 	w2.grow()
 	if w2.stage != 1 {
-		t.Fatalf("town 0: stage %d, want the stone village to stay", w2.stage)
+		t.Fatalf("shifts 0: stage %d, want the stone village to stay", w2.stage)
 	}
 	w2.stage = 2 // an artificial state the guard must cover
 	if got := w2.wished(); got == "workshop" {
-		t.Fatal("town 0: wished() names a workshop")
+		t.Fatal("shifts 0: wished() names a workshop")
 	}
 
 	// --- a wooden camp that has everything becomes a stone village first ---
 	w3 := townHamlet(t, 50, 0)
-	w3.Rules().Set("town", 1)
 	w3.village.Food = 600
 	if _, next, missing := w3.Stage(); next != "stone village" || len(missing) != 0 {
 		t.Fatalf("the camp is on its way to %q, missing %q, want the stone village with nothing missing", next, missing)
@@ -438,13 +422,12 @@ func TestTownStage(t *testing.T) {
 // --- goal-7 M3 (GOAL "Tools"/"The new job", PLAN M3): the store's tools, the
 // toolmaker job and toolsWanted() ---
 
-// toolTown is a town (stage 2, the town rule on) of 45 people with one
+// toolTown is a town (stage 2, shifts on) of 45 people with one
 // finished workshop, food for days and fields enough for lacks() to get past
 // its farm_plot case.
 func toolTown(t *testing.T) *World {
 	t.Helper()
 	w := townHamlet(t, 45, 2)
-	w.Rules().Set("town", 1)
 	w.village.Food = 600
 	feedFields(w)
 	x, y := w.firstBuildTile("workshop")
@@ -499,6 +482,7 @@ func TestTownToolmaker(t *testing.T) {
 	if !w.toolsWanted() {
 		t.Fatal("the town with 45 adults, food and materials wants no tools")
 	}
+	w.SetRule("pit_at", 20)
 	if got := w.lacks(); got != "quarry_pit" {
 		t.Fatalf("lacks() %q, want quarry_pit (the meadow holds no rock)", got)
 	}
@@ -601,7 +585,6 @@ func TestTownToolmaker(t *testing.T) {
 	// --- none while a house is missing: lacks() names the house and its
 	// cost eats the materials ---
 	w3 := toolTown(t)
-	w3.Rules().Set("years", 0)
 	buildPitFromWood(t, w3) // the rocks are gone: no pit is wanted any more
 	w3.buildings = slices.DeleteFunc(w3.buildings, func(b Building) bool { return b.Kind == "house" })
 	for i := range w3.villagers {
@@ -626,18 +609,17 @@ func TestTownToolmaker(t *testing.T) {
 		t.Fatal("tools are wanted with food for less than 2 days")
 	}
 
-	// --- with town 0 nothing is offered and nothing is wanted; with the
+	// --- with shifts 0 nothing is offered and nothing is wanted; with the
 	// rule on but no workshop standing the job stays off too ---
 	w5 := townHamlet(t, 45, 2)
 	if w5.toolsWanted() || slices.Contains(w5.slotOptions("morning"), "toolmaker") {
-		t.Fatal("town 0: tools are wanted or offered")
+		t.Fatal("shifts 0: tools are wanted or offered")
 	}
 	w5.villagers[0].shift.Need, w5.villagers[0].shift.Slot = true, "morning"
 	if ev := w5.applyChoice(0, Choice{Do: "toolmaker", Source: "stub"}, false); len(ev) != 0 {
-		t.Fatal("town 0: a toolmaker answer was accepted")
+		t.Fatal("shifts 0: a toolmaker answer was accepted")
 	}
 	w6 := townHamlet(t, 45, 2)
-	w6.Rules().Set("town", 1)
 	w6.village.Food = 600
 	if !w6.toolsWanted() {
 		t.Fatal("the town without a workshop wants no tools (the materials are there)")

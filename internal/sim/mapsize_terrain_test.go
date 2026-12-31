@@ -53,7 +53,7 @@ func TestMapSizeMapsArePlayable(t *testing.T) {
 					grass++
 				}
 			}
-			w.Rules().Set("layout", 0) // the land alone, without the store in the way
+			w.buildings = nil // the land alone, without the store in the way
 			_, cost, _ := w.search([]int{w.villagers[0].Y*size + w.villagers[0].X}, nil)
 			for _, c := range cost {
 				if c >= 0 {

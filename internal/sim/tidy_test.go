@@ -11,9 +11,6 @@ import (
 func tidyMeadow(t *testing.T) *World {
 	t.Helper()
 	w := meadow(t)
-	if err := w.SetRule("tidy", 1); err != nil {
-		t.Fatal(err)
-	}
 	return w
 }
 
@@ -34,7 +31,7 @@ func graves(w *World) []Villager {
 
 func TestTidyRules(t *testing.T) {
 	w := NewWorld(1)
-	for name, want := range map[string]int{"tidy": 1, "crop_cost": 250} {
+	for name, want := range map[string]int{"crop_cost": 250} {
 		if got, ok := w.Rules().Get(name); !ok || got != want {
 			t.Errorf("rule %s = %d (known %v), want %d", name, got, ok, want)
 		}
@@ -42,7 +39,7 @@ func TestTidyRules(t *testing.T) {
 	for _, bad := range []struct {
 		name string
 		v    int
-	}{{"tidy", 2}, {"tidy", -1}, {"crop_cost", 99}, {"crop_cost", 401}} {
+	}{{"crop_cost", 99}, {"crop_cost", 401}} {
 		if err := w.SetRule(bad.name, bad.v); err == nil || !strings.Contains(err.Error(), "outside") {
 			t.Errorf("%s = %d: %v, want it refused as out of range", bad.name, bad.v, err)
 		}
@@ -79,7 +76,7 @@ func TestTidyGraveyardRows(t *testing.T) {
 	if w.fieldAt(g[0].X, g[0].Y) >= 0 {
 		t.Error("a grave stands on a field")
 	}
-	if w.layoutOn() && w.isPath(g[0].Y*w.size+g[0].X) {
+	if w.isPath(g[0].Y*w.size + g[0].X) {
 		t.Error("a grave stands on a path")
 	}
 	for i := range w.buildings {
@@ -106,9 +103,6 @@ func TestTidyGraveyardNearVillage(t *testing.T) {
 	for _, size := range []int{64, 128} {
 		for seed := int64(1); seed <= 8; seed++ {
 			w := NewWorldSized(seed, 20, 1, size)
-			if err := w.SetRule("tidy", 1); err != nil {
-				t.Fatal(err)
-			}
 			kill(w, 0)
 			yard, ok := w.Graveyard()
 			if !ok {
@@ -123,9 +117,9 @@ func TestTidyGraveyardNearVillage(t *testing.T) {
 	}
 }
 
-func TestTidyYearsOffGravesStayBounded(t *testing.T) {
+func TestTidyShiftsOffGravesStayBounded(t *testing.T) {
 	w := tidyMeadow(t)
-	w.SetRule("years", 0)
+	w.SetRule("shifts", 0)
 	base := w.villagers[0]
 	for i := 1; i < 20; i++ {
 		v := base
@@ -181,57 +175,6 @@ func TestTidyNoRoomKeepsTheOldGrave(t *testing.T) {
 	}
 }
 
-func TestTidyNeatPlot(t *testing.T) {
-	w := tidyMeadow(t)
-	w.RulesFromBefore("land")
-	x, y := w.firstBuildTile("farm_plot")
-	if x < 0 {
-		t.Fatal("no spot for a farm plot")
-	}
-	if !propose(w, fmt.Sprintf("farm_plot,%d,%d", x, y)) {
-		t.Fatalf("propose: %s", w.proposeRefusal)
-	}
-	bi := len(w.buildings) - 1
-	w.buildings[bi].Done = true
-	before := len(w.field)
-	w.addPlotTiles(bi)
-	added := w.field[before:]
-	if len(added) != PlotFieldTiles {
-		t.Fatalf("added %d field squares, want %d", len(added), PlotFieldTiles)
-	}
-	if !neatBlock(added) {
-		t.Errorf("the new field is not one block: %+v", added)
-	}
-
-	w.village.Wood = 500
-	x2, y2 := w.firstBuildTile("farm_plot")
-	if x2 < 0 {
-		t.Fatal("no spot for a second farm plot")
-	}
-	if !besidePlot(w, x2, y2) {
-		t.Errorf("the second plot at %d,%d is not beside the first", x2, y2)
-	}
-}
-
-func TestTidyOldFieldsStay(t *testing.T) {
-	w := meadow(t)
-	w.SetRule("tidy", 0)
-	w.buildings = append(w.buildings, Building{Kind: "farm_plot", X: 40, Y: 40, Done: true})
-	w.addPlotTiles(len(w.buildings) - 1)
-	old := append([]FieldTile(nil), w.field...)
-	w.SetRule("tidy", 1)
-	w.buildings = append(w.buildings, Building{Kind: "farm_plot", X: 20, Y: 40, Done: true})
-	w.addPlotTiles(len(w.buildings) - 1)
-	if len(w.field) < len(old) {
-		t.Fatal("old field squares disappeared")
-	}
-	for i, f := range old {
-		if w.field[i] != f {
-			t.Errorf("old field square %d moved from %+v to %+v", i, f, w.field[i])
-		}
-	}
-}
-
 func TestTidyPlantedCostsMore(t *testing.T) {
 	w := tidyMeadow(t)
 	for y := 10; y <= 13; y++ {
@@ -256,12 +199,14 @@ func TestTidyPlantedCostsMore(t *testing.T) {
 		t.Error("a planted square is blocked")
 	}
 
-	w.SetRule("tidy", 0)
+	w.SetRule("path_speed", 150)
+	w.SetRule("crop_cost", 150) // no more than grass
 	if p := w.pathTo(18, 12, 25, 12); len(p) != 7 {
-		t.Errorf("tidy 0: %d steps across, want 7", len(p))
+		t.Errorf("crop_cost as grass: %d steps across, want 7", len(p))
 	}
 
-	w.SetRule("tidy", 1)
+	w.SetRule("path_speed", 120)
+	w.SetRule("crop_cost", 250)
 	if p := w.pathTo(20, 12, 25, 12); len(p) != 5 {
 		t.Errorf("leaving a planted square: %d steps, want 5: %v", len(p), p)
 	}
@@ -307,48 +252,6 @@ func inYard(y Graveyard, x, yv int) bool {
 	return x >= y.X && x < y.X+y.W && yv >= y.Y && yv < y.Y+y.H
 }
 
-func neatBlock(tiles []FieldTile) bool {
-	if len(tiles) != 8 {
-		return false
-	}
-	minX, minY, maxX, maxY := tiles[0].X, tiles[0].Y, tiles[0].X, tiles[0].Y
-	seen := map[[2]int]bool{}
-	for _, f := range tiles {
-		minX, minY = min(minX, f.X), min(minY, f.Y)
-		maxX, maxY = max(maxX, f.X), max(maxY, f.Y)
-		seen[[2]int{f.X, f.Y}] = true
-	}
-	w, h := maxX-minX+1, maxY-minY+1
-	if w*h != 8 {
-		return false
-	}
-	for y := minY; y <= maxY; y++ {
-		for x := minX; x <= maxX; x++ {
-			if !seen[[2]int{x, y}] {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-func besidePlot(w *World, x, y int) bool {
-	for _, b := range w.buildings {
-		if b.Kind != "farm_plot" {
-			continue
-		}
-		if abs(b.X-x) <= 5 && abs(b.Y-y) <= 3 {
-			return true
-		}
-	}
-	for _, f := range w.field {
-		if abs(f.X-x) <= 5 && abs(f.Y-y) <= 3 {
-			return true
-		}
-	}
-	return false
-}
-
 type dijNode struct {
 	t, cost int
 }
@@ -373,10 +276,10 @@ func dijkstra(w *World, from int) []int32 {
 		cost[i] = -1
 	}
 	enter := func(t int) int32 {
-		if fi := w.fieldAt(t%w.size, t/w.size); fi >= 0 && w.field[fi].Planted && w.tidyOn() {
+		if fi := w.fieldAt(t%w.size, t/w.size); fi >= 0 && w.field[fi].Planted {
 			return int32(w.Rule("crop_cost"))
 		}
-		if w.layoutOn() && w.isPath(t) {
+		if w.isPath(t) {
 			return 100
 		}
 		return int32(w.Rule("path_speed"))

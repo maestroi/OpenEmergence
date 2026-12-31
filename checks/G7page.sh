@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/G7page.sh — goal-7 M7: the page shows the town. A saved town (seed
-# 512, day 90 — M6: town by day 79) is loaded in a real browser at 1280x800
+# 612, day 100 — a town since day 87) is loaded in a real browser at 1280x800
 # and 390x844 (chrome-headless-shell over CDP, the G6M11 pattern: real mouse
 # clicks, never synthetic el.click() for the tapped things). The top bar must
 # show the tools beside the stone, the map must name the buildings with their
@@ -25,9 +25,8 @@ PID=/tmp/opencode/g7page-serve.pid
 LOG=/tmp/opencode/g7page-serve.log
 S="http://localhost:$PORT"
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-printf '{"rules": [{"name": "nature", "value": 0}, {"name": "care", "value": 0}, {"name": "spread_day", "value": 0}, {"name": "day_talk", "value": 0}, {"name": "go_home", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "real_names", "value": 0}]}\n' > /tmp/opencode/g7page-nature0.json
-"$BIN" run --seed 512 --ticks 12960 --llm stub --rules /tmp/opencode/g7page-nature0.json --save "$SAVE" >/dev/null 2>&1 \
-	|| die "the saved town could not be played (seed 512, day 90)"
+"$BIN" run --seed 612 --ticks 14400 --llm stub --save "$SAVE" >/dev/null 2>&1 \
+	|| die "the saved town could not be played (seed 612, day 100)"
 ( "$BIN" serve --load "$SAVE" --port "$PORT" >"$LOG" 2>&1 & echo $! > "$PID" )
 # Every exit path releases the port, or a failed run squats it.
 trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null' EXIT

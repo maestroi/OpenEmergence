@@ -60,7 +60,6 @@ func clever(w *World, intel ...[2]int) {
 // fire, the tick moving with each) and returns the knowers.
 func ideasWith(t *testing.T, intel, n int) []int {
 	w := fireWorld(t, 20, 0)
-	w.Rules().Set("people", 1)
 	w.Rules().Set("shifts", 1)
 	for i := range w.villagers {
 		w.villagers[i].person.Stats = [4]int{5, 5, intel, 5}
@@ -84,7 +83,6 @@ func TestWellIdea(t *testing.T) {
 	{
 		w := fireWorld(t, 20, 0)
 		w.Rules().Set("idea_chance", 0)
-		w.Rules().Set("people", 1)
 		w.Rules().Set("shifts", 1)
 		clever(w, [2]int{3, 3}, [2]int{7, 8})
 		fightEnd(t, w, 3, 7)
@@ -120,19 +118,11 @@ func TestWellIdea(t *testing.T) {
 	}
 
 	// Over 400 fires with intelligence 10 the idea comes more often than
-	// with 1; with people 0 all carriers have the same chance (idea_chance
-	// 200 gives every carrier the idea at once).
+	// with 1.
 	{
 		hi, lo := ideasWith(t, 10, 400), ideasWith(t, 1, 400)
 		if len(hi) <= len(lo) {
 			t.Errorf("intelligence 10 gave %d knowers over 400 fires, intelligence 1 gave %d", len(hi), len(lo))
-		}
-		w := fireWorld(t, 20, 0)
-		w.Rules().Set("idea_chance", 200)
-		w.Rules().Set("people", 0)
-		fightEnd(t, w, 2, 9)
-		if got := knowers(w); len(got) != 2 {
-			t.Errorf("with people 0 the carriers do not share one chance: %v", got)
 		}
 	}
 
@@ -140,7 +130,6 @@ func TestWellIdea(t *testing.T) {
 	{
 		w := fireWorld(t, 20, 0)
 		w.Rules().Set("idea_chance", 1000)
-		w.Rules().Set("people", 1)
 		w.Rules().Set("shifts", 1)
 		clever(w, [2]int{0, 10}, [2]int{1, 10}, [2]int{4, 1})
 		w.villagers[0].Dead = true
@@ -151,7 +140,6 @@ func TestWellIdea(t *testing.T) {
 		}
 		w2 := fireWorld(t, 20, 0)
 		w2.Rules().Set("idea_chance", 0)
-		w2.Rules().Set("people", 1)
 		w2.Rules().Set("shifts", 1)
 		clever(w2, [2]int{0, 10}, [2]int{4, 1})
 		w2.villagers[0].Dead = true
@@ -167,7 +155,6 @@ func TestWellIdea(t *testing.T) {
 	{
 		w := fireWorld(t, 20, 0)
 		w.Rules().Set("idea_chance", 0)
-		w.Rules().Set("people", 1)
 		w.Rules().Set("shifts", 1)
 		clever(w, [2]int{3, 3}, [2]int{7, 8})
 		fightEnd(t, w, 3, 7)
@@ -330,7 +317,6 @@ func TestWellBuilt(t *testing.T) {
 	// same as others.
 	{
 		w := meadow(t)
-		w.Rules().Set("years", 0)
 		w.buildings = append(w.buildings, Building{Kind: "well", X: 16, Y: 24, Done: true, Work: 24})
 		w.field = append(w.field, FieldTile{X: 18, Y: 24, Planted: true}, FieldTile{X: 40, Y: 40, Planted: true})
 		nearRipe, farRipe := -1, -1
@@ -352,7 +338,6 @@ func TestWellBuilt(t *testing.T) {
 	}
 	{
 		w := meadow(t)
-		w.Rules().Set("years", 1)
 		w.calendar = calendar{Year: 1, Start: -30} // every day reads winter, the year stays 1
 		w.buildings = append(w.buildings, Building{Kind: "well", X: 16, Y: 24, Done: true, Work: 24})
 		w.field = append(w.field, FieldTile{X: 18, Y: 24, Planted: true}, FieldTile{X: 40, Y: 40, Planted: true})
@@ -561,14 +546,11 @@ func TestWellKnowledge(t *testing.T) {
 	// Kill the last who knows: the line comes once, 60 days bring no new well
 	// though one is wanted, water can still be drawn at the old one and the
 	// field beside it still grows faster; then a fought fire with idea_chance
-	// 1000 brings the idea back and a well is begun. The same with `people` 0.
+	// 1000 brings the idea back and a well is begun.
 	// Saved right before the death goes on the same; replay is OK.
-	killLeg := func(t *testing.T, people int) {
+	killLeg := func(t *testing.T) {
 		t.Helper()
 		w := prepared(t)
-		if people == 0 {
-			w.Rules().Set("people", 0)
-		}
 		if got := w.daySnapshot(w.tick / DayTicks).Knowers; got != 1 {
 			t.Errorf("the metrics row holds %d knowers, want 1", got)
 		}
@@ -622,7 +604,7 @@ func TestWellKnowledge(t *testing.T) {
 		}
 		w.field = append(w.field,
 			FieldTile{X: wx + 1, Y: wy + 3, Planted: true},
-			FieldTile{X: 70, Y: 70, Planted: true})
+			FieldTile{X: 60, Y: 60, Planted: true})
 		near, far := len(w.field)-2, len(w.field)-1
 		for n := 0; n < 200; n++ {
 			w.Tick()
@@ -635,7 +617,7 @@ func TestWellKnowledge(t *testing.T) {
 		w.Rules().Set("idea_chance", 1000)
 		fightEnd(t, w, 5)
 		if !w.knowsWell(5) {
-			t.Fatalf("with people %d the idea did not come back: %v", people, knowers(w))
+			t.Fatalf("the idea did not come back: %v", knowers(w))
 		}
 		begun := false
 		for n := 0; n < 8000 && !begun; n++ {
@@ -650,8 +632,7 @@ func TestWellKnowledge(t *testing.T) {
 			t.Error("no new well is begun though the idea came back")
 		}
 	}
-	killLeg(t, 20)
-	killLeg(t, 0) // the same with `people` 0
+	killLeg(t)
 
 	// Saved right before the death goes on the same.
 	{

@@ -14,25 +14,10 @@ import (
 
 const month = 30 * sim.DayTicks
 
-// village is a new world with the stub brain: "off" is layout 0, "chosen" is
-// layout 1 and "random" is layout 1 with any allowed spot for a building.
+// village is a new world with the stub brain: "chosen" as the game is and
+// "random" with any allowed spot for a building.
 func village(seed int64, how string) *sim.World {
 	w := sim.NewWorld(seed)
-	layout := 1
-	if how == "off" {
-		layout = 0
-	}
-	if err := w.SetRule("layout", layout); err != nil {
-		panic(err)
-	}
-	if err := w.SetRule("evolve", 0); err != nil { // what the layout does by itself
-		panic(err)
-	}
-	w.SetRule("years", 0)
-	w.SetRule("people", 0)
-	w.SetRule("disasters", 0) // the pinned worlds predate fires (M14)
-	w.SetRule("tidy", 0)
-	w.RulesFromBefore("go_home") // layout 0 has no doors to walk home to: not part of the comparison
 	if how == "random" {
 		w.RandomSpots(seed)
 	}
@@ -60,8 +45,8 @@ func live(w *sim.World) (o outcome) {
 	return o
 }
 
-// TestLayoutProof compares chosen spots with random ones and with layout 0
-// over 30 days. LAYOUT_PROOF=1-10 prints the whole table for those seeds.
+// TestLayoutProof compares chosen spots with random ones over 30 days.
+// LAYOUT_PROOF=1-10 prints the whole table for those seeds.
 func TestLayoutProof(t *testing.T) {
 	from, to := 1, 3
 	full := os.Getenv("LAYOUT_PROOF")
@@ -70,8 +55,8 @@ func TestLayoutProof(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	hows := []string{"off", "chosen", "random"}
-	got := make([][3]outcome, to-from+1)
+	hows := []string{"chosen", "random"}
+	got := make([][2]outcome, to-from+1)
 	var wg sync.WaitGroup
 	for s := range got {
 		for h := range hows {
@@ -83,43 +68,28 @@ func TestLayoutProof(t *testing.T) {
 		}
 	}
 	wg.Wait()
-	var sum [3]outcome
-	var fewer [3]int
-	table := "seed | walked a person a day, alive, births, houses, deaths for off | chosen | random\n"
+	var walked [2]float64
+	var deaths [2]int
+	fewer := 0
+	table := "seed | walked a person a day, alive, births, houses, deaths for chosen | random\n"
 	for s, o := range got {
 		table += fmt.Sprintf("%4d", from+s)
 		for h := range hows {
 			table += fmt.Sprintf(" | %5.1f %2d %2d %2d %d", o[h].walked, o[h].alive, o[h].births, o[h].houses, o[h].deaths)
-			sum[h].walked += o[h].walked
-			sum[h].alive += o[h].alive
-			sum[h].births += o[h].births
-			sum[h].houses += o[h].houses
-			sum[h].deaths += o[h].deaths
-			if o[1].walked < o[h].walked {
-				fewer[h]++
-			}
+			walked[h] += o[h].walked
+			deaths[h] += o[h].deaths
 		}
 		table += "\n"
-	}
-	n := float64(len(got))
-	for h, how := range hows {
-		table += fmt.Sprintf("%-6s mean: walked %.2f alive %.1f births %.1f houses %.1f, %d deaths; chosen walks less on %d of %d\n", how,
-			sum[h].walked/n, float64(sum[h].alive)/n, float64(sum[h].births)/n, float64(sum[h].houses)/n, sum[h].deaths, fewer[h], len(got))
+		if o[0].walked < o[1].walked {
+			fewer++
+		}
 	}
 	t.Log("\n" + table)
-	if full == "" { // three seeds are too few for the 8 of 10 rule
-		if sum[1].walked >= sum[2].walked || sum[1].walked >= sum[0].walked || sum[1].deaths > sum[0].deaths {
-			t.Errorf("chosen spots do not save walking\n%s", table)
-		}
-		return
+	if walked[0] >= walked[1] || deaths[0] > deaths[1] {
+		t.Errorf("chosen spots do not save walking\n%s", table)
 	}
-	for h, how := range map[int]string{0: "layout 0", 2: "random spots"} {
-		if fewer[h]*10 < len(got)*8 {
-			t.Errorf("chosen spots walk less than %s on only %d of %d seeds", how, fewer[h], len(got))
-		}
-	}
-	if sum[1].deaths > sum[0].deaths || sum[1].alive < sum[0].alive {
-		t.Errorf("layout 1 costs lives: %d deaths and %d alive, against %d and %d", sum[1].deaths, sum[1].alive, sum[0].deaths, sum[0].alive)
+	if full != "" && fewer*10 < len(got)*8 { // three seeds are too few for the 8 of 10 rule
+		t.Errorf("chosen spots walk less than random ones on only %d of %d seeds", fewer, len(got))
 	}
 }
 
@@ -192,42 +162,19 @@ func TestLayoutReplaysTheOlderEngine(t *testing.T) {
 	}
 }
 
-// The state hashes the build before this rule (ee8b69e) had after 30 days.
-var oldHashes = map[int64]uint64{1: 0x95b033ea25bfe45d, 2: 0xbf6a875688d892cd, 3: 0x40c894601fc0c5a2}
-
-func TestLayoutOffIsTheOldGame(t *testing.T) {
-	for seed, want := range oldHashes {
-		t.Run(fmt.Sprint(seed), func(t *testing.T) {
-			t.Parallel()
-			w := village(seed, "off")
-			w.RulesFromBefore("writing")
-			for i := 0; i < month; i++ {
-				w.Tick()
-			}
-			if got := w.StateHash(); got != want {
-				t.Errorf("state %016x after 30 days, was %016x", got, want)
-			}
-		})
-	}
-}
-
 // Villages that want more fields and houses than there is room for play as they
-// did before the search for a spot became quick (0c041f1).
+// did in 0.16.0: a quicker search for a spot must find the same one.
 func TestVillagesWithoutRoomPlayTheSame(t *testing.T) {
 	for _, c := range []struct {
 		size  int
 		seed  int64
-		off   string
 		days  int
 		state uint64
-	}{
-		{64, 6, "town", 80, 0x24e1033a4fbe2960}, {64, 6, "layout", 60, 0x6bdbcfe806b54356}, {128, 3, "town", 60, 0x36a7af625ed26b20},
-	} {
-		t.Run(fmt.Sprintf("%d-seed%d-%s", c.size, c.seed, c.off), func(t *testing.T) {
+	}{{64, 6, 80, 0xd8ead7787d850b9d}, {128, 3, 60, 0xa193153310ddd97b}} {
+		t.Run(fmt.Sprintf("%d-seed%d", c.size, c.seed), func(t *testing.T) {
 			t.Parallel()
-			w := sized(c.seed, c.size, 1)
-			w.RulesFromBefore("writing")
-			for name, value := range map[string]int{"years": 0, "eat_relief": 20, "berry_regrow_ticks": 144, c.off: 0} {
+			w := sized(c.seed, c.size)
+			for name, value := range map[string]int{"eat_relief": 20, "berry_regrow_ticks": 144, "day_talk": 0} {
 				if err := w.SetRule(name, value); err != nil {
 					t.Fatal(err)
 				}

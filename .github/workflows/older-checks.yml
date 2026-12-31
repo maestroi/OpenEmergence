@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      GOFLAGS: -timeout=30m # as in ci.yml
+      GOFLAGS: -timeout=40m # one check runs all the tests of the engine in one piece, about half an hour
     strategy:
       fail-fast: false
       matrix:

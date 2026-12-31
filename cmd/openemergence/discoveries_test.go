@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,20 +30,21 @@ func askDiscoveries(t *testing.T, box *worldBox) (discoveriesJSON, []byte) {
 // 100, and nothing about the unfound fishing hut in the answer.
 func TestDiscoveriesAPI(t *testing.T) {
 	t.Parallel()
-	w := sim.NewWorld(1)
-	w.RulesFromBefore("land")
-	w.SetBrain(llm.NewStub(1))
+	w := sim.NewWorld(6)
+	w.SetRule("spread_day", 0) // the days of TestDiscoveriesSeed6Day100
+	w.SetRule("day_talk", 0)
+	w.SetBrain(llm.NewStub(6))
 	for range 100 * sim.DayTicks {
 		w.Tick()
 	}
 	out, raw := askDiscoveries(t, newWorldBox(w))
-	if out.Found != 8 || out.Possible != 10 {
-		t.Errorf("found %d of possible %d, want 8 of 10", out.Found, out.Possible)
+	if out.Found != 10 || out.Possible != 13 {
+		t.Errorf("found %d of possible %d, want 10 of 13", out.Found, out.Possible)
 	}
 	want := map[string]string{
-		"house": "Day 3", "farm_plot": "Day 8", "stone_village": "Day 38",
-		"town": "Day 39", "henhouse": "Day 39", "quarry_pit": "Day 39",
-		"workshop": "Day 40", "well": "Day 75",
+		"house": "Day 3", "farm_plot": "Day 12", "quarry_pit": "Day 60", "stone_village": "Day 80",
+		"town": "Day 81", "well": "Day 81", "henhouse": "Day 83", "workshop": "Day 84",
+		"bridges": "Day 89", "stone_paths": "Day 90",
 	}
 	unfound := 0
 	for _, d := range out.Discoveries {
@@ -60,8 +62,8 @@ func TestDiscoveriesAPI(t *testing.T) {
 			t.Errorf("%s when %q, want %q", d.Key, d.When, want[d.Key])
 		}
 	}
-	if unfound != 2 {
-		t.Errorf("%d unfound entries, want 2", unfound)
+	if unfound != 3 {
+		t.Errorf("%d unfound entries, want 3", unfound)
 	}
 	for _, leak := range []string{"Fishing hut", "fishing_hut", "fishing hut"} {
 		if strings.Contains(string(raw), leak) {
@@ -90,33 +92,18 @@ func TestDiscoveriesRulesGateAPI(t *testing.T) {
 	if out.Possible != 11 {
 		t.Fatalf("possible %d, want 11", out.Possible)
 	}
-	w.Rules().Set("town", 0)
+	w.Rules().Set("shifts", 0)
 	out, _ = askDiscoveries(t, box)
-	if out.Possible != 6 {
-		t.Errorf("town 0: possible %d, want 6", out.Possible)
+	if out.Possible != 3 {
+		t.Errorf("shifts 0: possible %d, want 3", out.Possible)
 	}
 	for _, d := range out.Discoveries {
-		if d.Key == "quarry_pit" || d.Key == "workshop" || d.Key == "town" {
-			t.Errorf("town 0: %s still in the list", d.Key)
+		if slices.Contains([]string{"stone_village", "town", "well", "henhouse", "quarry_pit", "workshop"}, d.Key) {
+			t.Errorf("shifts 0: %s still in the list", d.Key)
 		}
 	}
 	if !containsFound(out, "house", "Day 3") {
-		t.Error("town 0: the house found before the switch is gone")
-	}
-	w.Rules().Set("town", 1)
-	w.Rules().Set("nature", 0)
-	if out, _ = askDiscoveries(t, box); out.Possible != 10 {
-		t.Errorf("nature 0: possible %d, want 10", out.Possible)
-	}
-	w.Rules().Set("nature", 1)
-	w.Rules().Set("evolve", 0)
-	out, _ = askDiscoveries(t, box)
-	for _, key := range []string{"stone_village", "town", "well", "henhouse", "quarry_pit", "workshop"} {
-		for _, d := range out.Discoveries {
-			if d.Key == key {
-				t.Errorf("evolve 0: %s still in the list", key)
-			}
-		}
+		t.Error("shifts 0: the house found before the switch is gone")
 	}
 }
 

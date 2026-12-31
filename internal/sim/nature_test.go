@@ -2,12 +2,12 @@ package sim
 
 import "testing"
 
-// TestNatureForest is goal-8 M1: with natureOn() a felled tree's stump gets
+// TestNatureForest is goal-8 M1: with shiftsOn() a felled tree's stump gets
 // tree_days instead of stump_regrow_days in chop, and in the stump loop a due
 // stump becomes a tree only where a standing tree (tile Tree, not a stump) is
 // within 2 squares — decided on the pre-tick forest, so map order cannot
-// matter; a lonely stump is due again a day later. Without the rule the loop
-// is what it was.
+// matter; a lonely stump is due again a day later. Without shifts
+// every due stump grows.
 
 // fullHands stops every villager from carrying anything (and so from ever
 // finishing a chop), so a leg's stumps can only change through the loop.
@@ -39,11 +39,11 @@ func clearAround(w *World, keep map[int]bool, centres ...int) {
 }
 
 func TestNatureForest(t *testing.T) {
-	// --- chop: with nature a stump waits tree_days, without it stump_regrow_days ---
-	for _, nature := range []int{0, 1} {
+	// --- chop: with shifts a stump waits tree_days, without it stump_regrow_days ---
+	for _, shifts := range []int{0, 1} {
 		w := NewWorld(1)
-		if err := w.Rules().Set("nature", nature); err != nil {
-			t.Fatalf("nature %d: %v", nature, err)
+		if err := w.Rules().Set("shifts", shifts); err != nil {
+			t.Fatalf("shifts %d: %v", shifts, err)
 		}
 		if w.Rule("tree_days") != 4 {
 			t.Fatalf("tree_days default %d, want 4 (the first guess M5 swept to the T1 load world's 34; GOAL: numbers are free)", w.Rule("tree_days"))
@@ -53,22 +53,21 @@ func TestNatureForest(t *testing.T) {
 		w.villagers[0].X, w.villagers[0].Y = 4, 3 // beside the tree
 		for k := 0; k < w.Rule("chop_work"); k++ {
 			if !w.execute(0, Decision{Action: "chop"}) {
-				t.Fatalf("nature %d: chop %d refused", nature, k)
+				t.Fatalf("shifts %d: chop %d refused", shifts, k)
 			}
 		}
 		regrow := w.Rule("stump_regrow_days")
-		if nature == 1 {
+		if shifts == 1 {
 			regrow = w.Rule("tree_days")
 		}
 		if got := w.stumpAt[ti]; got != w.tick+regrow*DayTicks {
-			t.Fatalf("nature %d: stump due at tick %d, want %d (regrow %d days)", nature, got, w.tick+regrow*DayTicks, regrow)
+			t.Fatalf("shifts %d: stump due at tick %d, want %d (regrow %d days)", shifts, got, w.tick+regrow*DayTicks, regrow)
 		}
 	}
 
 	// --- a stump beside a tree is a tree after tree_days; distance pins the "2 squares" ---
 	for _, d := range []int{1, 2} {
 		w := NewWorld(2)
-		w.Rules().Set("nature", 1)
 		fullHands(w)
 		sx, sy := 5, 5
 		si := sy*w.size + sx
@@ -89,7 +88,6 @@ func TestNatureForest(t *testing.T) {
 	// a tree only at distance 3 does not bring it back
 	{
 		w := NewWorld(2)
-		w.Rules().Set("nature", 1)
 		fullHands(w)
 		si := 5*w.size + 5
 		w.tiles[si] = Tree
@@ -108,7 +106,6 @@ func TestNatureForest(t *testing.T) {
 	// --- a lonely stump is still a stump after 30 days ---
 	{
 		w := NewWorld(3)
-		w.Rules().Set("nature", 1)
 		fullHands(w)
 		si := 5*w.size + 5
 		w.tiles[si] = Tree
@@ -125,7 +122,6 @@ func TestNatureForest(t *testing.T) {
 	// --- two lonely stumps side by side, due in the same tick, both stay stumps ---
 	{
 		w := NewWorld(4)
-		w.Rules().Set("nature", 1)
 		fullHands(w)
 		s1, s2 := 5*w.size+5, 5*w.size+6
 		w.tiles[s1], w.tiles[s2] = Tree, Tree
@@ -148,7 +144,6 @@ func TestNatureForest(t *testing.T) {
 	// the regrowing one and 3 from the tree ---
 	{
 		w := NewWorld(6)
-		w.Rules().Set("nature", 1)
 		fullHands(w)
 		keep := map[int]bool{}
 		for p := 0; p < 4; p++ {
@@ -173,10 +168,10 @@ func TestNatureForest(t *testing.T) {
 		}
 	}
 
-	// --- with nature 0 a stump is back after stump_regrow_days, wherever it stands ---
+	// --- with shifts 0 a stump is back after stump_regrow_days, wherever it stands ---
 	{
 		w := NewWorld(5)
-		if err := w.SetRule("nature", 0); err != nil { // the world before the nature rule (goal-8 M5)
+		if err := w.SetRule("shifts", 0); err != nil { // the world before the nature rule (goal-8 M5)
 			t.Fatal(err)
 		}
 		fullHands(w)
@@ -187,7 +182,7 @@ func TestNatureForest(t *testing.T) {
 			w.Tick()
 		}
 		if _, ok := w.stumpAt[si]; ok {
-			t.Fatal("with nature 0 the stump did not grow back after stump_regrow_days")
+			t.Fatal("with shifts 0 the stump did not grow back after stump_regrow_days")
 		}
 	}
 
@@ -196,7 +191,6 @@ func TestNatureForest(t *testing.T) {
 		var first uint64
 		for k := 0; k < 5; k++ {
 			w := NewWorld(11)
-			w.Rules().Set("nature", 1)
 			fullHands(w)
 			for i, at := range []int{5*w.size + 5, 5*w.size + 6, 20*w.size + 20, 21*w.size + 21} {
 				w.tiles[at] = Tree

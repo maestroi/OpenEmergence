@@ -13,7 +13,7 @@ The question behind it all: can an AI run a society when every villager has a mi
 
 The AI has nothing to do for most of a day: everybody asks at the same moment in the morning, once more in the evening, and routine does the rest.
 
-- **More people**: the limit is 60 now. Let a village grow to 100 or more, as far as food, homes and the map allow. Needs balance runs, and the page has to stay fast.
+- **More people by default**: `people_max` allows up to 150, and is 60 in a new village. With 150 people up to 10 live in one house (4 with 60): build more houses first. The AI also gets more questions.
 - **More conversations in the day**: people who work side by side or meet at the storehouse talk. It hardly touches food and work.
 - **People react to what happens**: a birth, a death, a fire, a nearly empty store.
 

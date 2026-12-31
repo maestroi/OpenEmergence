@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/G8page.sh — goal-8 M7: the page shows nature. A saved winter village
-# (seed 512, day 70 — winter of year 2, after the henhouses land) is loaded in
+# (seed 612, day 115 — winter of year 3, after the henhouses land) is loaded in
 # a real browser at 1280x800 and 390x844 (chrome-headless-shell over CDP, the
 # G6M11/G7page pattern: real mouse clicks, never synthetic el.click() for the
 # tapped things). The state must carry the saplings, the field squares with
@@ -26,11 +26,19 @@ PID=/tmp/opencode/g8page-serve.pid
 LOG=/tmp/opencode/g8page-serve.log
 S="http://localhost:$PORT"
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
+<<<<<<< HEAD
 # A new world runs with nature 1 (goal-8 M5): seed 512, 70 days — winter of
 # year 2, the henhouses (day ~47) and the winter roots stand.
 printf '{"rules": [{"name": "people", "value": 0}, {"name": "disasters", "value": 0}, {"name": "tidy", "value": 0}, {"name": "care", "value": 0}, {"name": "go_home", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "real_names", "value": 0}, {"name": "spread_day", "value": 0}, {"name": "day_talk", "value": 0}, {"name": "own_plans", "value": 0}]}\n' > /tmp/opencode/g8page-people0.json # the village from before the rules people, disasters, tidy and spread_day
 "$BIN" run --seed 512 --ticks 10080 --llm stub --rules /tmp/opencode/g8page-people0.json --save "$SAVE" >/dev/null 2>&1 \
 	|| die "the saved winter village could not be played (seed 512, day 70)"
+=======
+# Seed 612, 115 days — winter of year 3, the henhouses and the winter roots
+# stand.
+printf '{"rules": [{"name": "disasters", "value": 0}]}\n' > /tmp/opencode/g8page-rules.json # no fires
+"$BIN" run --seed 612 --ticks 16560 --llm stub --rules /tmp/opencode/g8page-rules.json --save "$SAVE" >/dev/null 2>&1 \
+	|| die "the saved winter village could not be played (seed 612, day 115)"
+>>>>>>> 7b7b607fac81acae01a79a122693e299141ebd4e
 ( "$BIN" serve --load "$SAVE" --port "$PORT" >"$LOG" 2>&1 & echo $! > "$PID" )
 # Every exit path releases the port, or a failed run squats it.
 trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null' EXIT

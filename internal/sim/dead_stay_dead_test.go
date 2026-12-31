@@ -18,9 +18,4 @@ func TestDeadGetNoMoreLines(t *testing.T) {
 	if got := l.Find(old).Events; len(got) != n {
 		t.Errorf("the dead got another line: %v", got[n:])
 	}
-	// A book that already has such a line reads right too.
-	add(old, LifeEvent{Kind: LifeLost, Who: child, What: "child"})
-	if _, dead := l.Find(old).Death(); !dead {
-		t.Error("a line after the death made the dead living again")
-	}
 }

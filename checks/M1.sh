@@ -61,8 +61,8 @@ ok "serve --seed 1: seed line, open line, 10 named villagers in /api/state"
 # signature is the bank frame the page draws over water, edges.png row 1
 # (`edges.water+water` in web/app.js), measured at the night blend
 # (32,84,122) from a served screenshot; row 0 (244,207,135) is the path
-# sand (`edges.path+path`), which the rule `layout` leaves unworn on a fresh
-# world (no `paths` in /api/state), so the 2026-12-21 pin of row 0 counted
+# sand (`edges.path+path`), which a fresh world does not have yet
+# (no `paths` in /api/state), so the 2026-12-21 pin of row 0 counted
 # paths, not lakes — re-pointed 2026-12-25, threshold and ±3 shape unchanged.
 # The view is 1280x1400 so the lakes sit inside the desktop 2x-zoom camera
 # window (at 800 px tall they fell outside it and the census saw no water).

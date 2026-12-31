@@ -42,13 +42,4 @@ func TestStartingStockFromTheRules(t *testing.T) {
 			t.Errorf("%s: a village that has begun gets %d food from the rule", c.what, w.village.Food-food)
 		}
 	}
-	// A save from before the store followed the rule began with 20 all the same.
-	w := NewWorld(1)
-	w.Rules().Set("starting_stock", 77)
-	w.godLog = []SaveGod{{Action: "set_rule", Rule: "starting_stock", Value: 77}}
-	w.SetBrain(always("forager"))
-	ticks(w, 50)
-	if r := ReplaySave(w.Snapshot()); !r.OK {
-		t.Errorf("an old save does not replay: tick %d %v", r.DifferTick, r.Err)
-	}
 }

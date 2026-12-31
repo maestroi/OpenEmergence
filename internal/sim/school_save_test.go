@@ -5,7 +5,7 @@ import "testing"
 // TestSchoolSavesMidMorning — a save in the middle of a school morning
 // carries the door ticks, who taught, and a child's mixed home and school
 // progress; a loaded world goes on from them, and tampering with any of
-// them changes the hash with the rule on and not with it off.
+// them changes the hash with shifts on and not with it off.
 func TestSchoolSavesMidMorning(t *testing.T) {
 	w := schoolMorningWorld(t, 100)
 	// Three days at home, then one morning, then five ticks of the next.
@@ -70,18 +70,18 @@ func TestSchoolSavesMidMorning(t *testing.T) {
 		}
 		tamper(loaded2)
 		if loaded2.StateHash() == w.StateHash() {
-			t.Fatal("a tampered morning count does not change the hash with school on")
+			t.Fatal("a tampered morning count does not change the hash with shifts on")
 		}
 	}
 
 	off := schoolMorningWorld(t, 100)
-	off.SetRule("school", 0)
+	off.SetRule("shifts", 0)
 	before := off.StateHash()
 	off.villagers[1].schoolMornings = 9
 	off.villagers[1].atSchoolTicks = 9
 	off.villagers[0].wasTeacher = true
 	off.teacherAnnounced = true
 	if off.StateHash() != before {
-		t.Fatal("morning counts change the hash with school off")
+		t.Fatal("morning counts change the hash with shifts off")
 	}
 }

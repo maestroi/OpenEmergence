@@ -86,10 +86,10 @@ func TestYearsState(t *testing.T) {
 	}
 }
 
-// Without the rule the page gets what it always got.
+// Without shifts the page gets what it always got.
 func TestYearsOffState(t *testing.T) {
 	w := sim.NewWorld(1)
-	if err := w.SetRule("years", 0); err != nil {
+	if err := w.SetRule("shifts", 0); err != nil {
 		t.Fatal(err)
 	}
 	b, err := json.Marshal(stateOf(w, nil))
@@ -151,7 +151,7 @@ func TestYearsReportOfTheEnd(t *testing.T) {
 }
 
 func TestYearsOffReport(t *testing.T) {
-	out, metrics := runWith(t, "2880", `{"rules":[{"name":"years","value":0}]}`)
+	out, metrics := runWith(t, "2880", `{"rules":[{"name":"shifts","value":0}]}`)
 	if regexp.MustCompile(`(?m)^day \d+:`).MatchString(out) || strings.Contains(out, "grown up") {
 		t.Error("without the rule the report tells of days or of growing up")
 	}

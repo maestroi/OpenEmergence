@@ -6,13 +6,11 @@ import (
 	"strings"
 )
 
-// The rule `layout`: it matters where a building stands. Buildings block
+// Layout: it matters where a building stands. Buildings block
 // walking and are used from their door, squares that people often walk on
 // become paths, and a new building goes where it saves the most walking.
 // Blocked squares and doors always follow from the buildings that stand now, so
 // a building that goes or changes frees its squares by itself.
-
-func (w *World) layoutOn() bool { return w.ruleAt(ruleLayout) > 0 }
 
 func (b *Building) covers(x, y int) bool {
 	fw, fh := b.Span()
@@ -65,47 +63,44 @@ func (w *World) buildingSigs() []buildingSig {
 
 func (w *World) blocked() []bool {
 	key := w.buildingSigs()
-	if w.blockedCache != nil && w.blockedLayout == w.layoutOn() && slices.Equal(key, w.blockedKey) {
+	if w.blockedCache != nil && slices.Equal(key, w.blockedKey) {
 		return w.blockedCache
 	}
 	out := make([]bool, len(w.tiles))
-	if w.layoutOn() {
-		for _, b := range w.buildings {
-			if b.Kind == "farm_plot" {
-				continue
+	for _, b := range w.buildings {
+		if b.Kind == "farm_plot" {
+			continue
+		}
+		fw, fh := b.Span()
+		for y := b.Y; y < b.Y+fh; y++ {
+			for x := b.X; x < b.X+fw; x++ {
+				out[y*w.size+x] = true
 			}
-			fw, fh := b.Span()
-			for y := b.Y; y < b.Y+fh; y++ {
-				for x := b.X; x < b.X+fw; x++ {
-					out[y*w.size+x] = true
-				}
-			}
-			if b.Burn > 0 || b.Task == "ruin" {
-				for x := 0; x < fw; x++ {
-					out[w.doorTile(b)+x] = true
-				}
+		}
+		if b.Burn > 0 || b.Task == "ruin" {
+			for x := 0; x < fw; x++ {
+				out[w.doorTile(b)+x] = true
 			}
 		}
 	}
-	w.blockedCache, w.blockedKey, w.blockedLayout = out, slices.Clone(key), w.layoutOn()
+	w.blockedCache, w.blockedKey = out, slices.Clone(key)
 	return out
 }
 
-// Doors lists the squares at the door of building i, none for a farm plot or
-// without the rule.
+// Doors lists the squares at the door of building i, none for a farm plot.
 func (w *World) Doors(i int) (out []int) {
 	b := w.buildings[i]
 	fw, _ := b.Span()
-	for x := 0; x < fw && b.Kind != "farm_plot" && w.layoutOn(); x++ {
+	for x := 0; x < fw && b.Kind != "farm_plot"; x++ {
 		out = append(out, w.doorTile(b)+x)
 	}
 	return out
 }
 
-// Paths lists the squares worn to a path, in order; none without the rule.
+// Paths lists the squares worn to a path, in order.
 func (w *World) Paths() (out []int) {
 	for t := range w.wear {
-		if w.layoutOn() && w.isPath(t) && !w.bridgeDone(t) {
+		if w.isPath(t) && !w.bridgeDone(t) {
 			out = append(out, t)
 		}
 	}
@@ -160,9 +155,9 @@ func (w *World) neighbours() [][]int {
 // search looks for the quickest ways from the squares in from, until it comes
 // to a square that fits (nil: over the whole map). It returns that square or
 // -1, the time to every square it saw (path_speed for a square of grass, 100
-// for one of path, crop_cost for a planted square under tidy, -1 for a square
-// it did not see) and the square before it. All walking under the rule is
-// planned here.
+// for one of path, crop_cost for a planted square, -1 for a square
+// it did not see) and the square before it. All walking is planned
+// here.
 func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev []int32) {
 	if w.cropSearch() {
 		return w.searchCrop(from, fits)
@@ -251,7 +246,7 @@ func (w *World) nearest(x0, y0 int, fits func(x, y int) bool) (int, int, bool) {
 
 func (w *World) nearestSquare(from int, fits func(t int) bool) (int, int, bool) {
 	was := w.fieldDest
-	if !was && w.tidyOn() && w.fieldAt(from%w.size, from/w.size) >= 0 {
+	if !was && w.fieldAt(from%w.size, from/w.size) >= 0 {
 		w.fieldDest = true
 	}
 	end, cost, _ := w.search([]int{from}, fits)
@@ -263,7 +258,7 @@ func (w *World) nearestSquare(from int, fits func(t int) bool) (int, int, bool) 
 	return end % w.size, end / w.size, true
 }
 
-// route is pathTo under the rule: the quickest way, not the shortest.
+// route is pathTo without its check: the quickest way, not the shortest.
 func (w *World) route(x0, y0, x1, y1 int) (steps [][2]int) {
 	from, to := y0*w.size+x0, y1*w.size+x1
 	was := w.fieldDest
@@ -282,11 +277,6 @@ func (w *World) route(x0, y0, x1, y1 int) (steps [][2]int) {
 // percent of that on a path. Every step wears the square.
 func (w *World) walk(i int) {
 	v := &w.villagers[i]
-	if !w.layoutOn() {
-		v.X, v.Y, v.path = v.path[0][0], v.path[0][1], v.path[1:]
-		w.dayWalked++
-		return
-	}
 	if w.wear == nil {
 		w.wear = map[int]int{}
 	}
@@ -316,7 +306,7 @@ func (w *World) walk(i int) {
 		} else if w.wear[t] >= worn {
 			cost = 100
 		}
-		if w.tidyOn() && w.planted(t) && !v.fieldWalk && w.Rule("crop_cost") != w.Rule("path_speed") {
+		if w.planted(t) && !v.fieldWalk && w.Rule("crop_cost") != w.Rule("path_speed") {
 			cost = w.Rule("crop_cost")
 		}
 		if v.stride < cost {
@@ -404,7 +394,7 @@ func (w *World) clearTheWay() {
 // anybody from a square they can walk to now (a person, a building, food or
 // material), or could not be reached itself.
 func (w *World) cutsOff(kind string, x, y int) bool {
-	b := Building{Kind: kind, X: x, Y: y, Sized: w.sizesOn()}
+	b := Building{Kind: kind, X: x, Y: y, Sized: true}
 	for _, o := range w.buildings {
 		fw, _ := o.Span()
 		for d := w.doorTile(o); fw > 0 && o.Kind != "farm_plot"; d, fw = d+1, fw-1 { // a farm has no door
@@ -514,13 +504,13 @@ func (w *World) rate(kind string) func(x, y int) spot {
 	fw, fh, _ := w.newSpan(kind)
 	steps := func(cost int) int { return (cost + speed/2) / speed }
 	var farmland []bool
-	if kind == "farm_plot" && w.landOn() {
+	if kind == "farm_plot" {
 		farmland = w.farmland()
 	}
 	return func(x, y int) spot {
-		b := Building{Kind: kind, X: x, Y: y, Sized: w.sizesOn()}
+		b := Building{Kind: kind, X: x, Y: y, Sized: true}
 		d := w.doorTile(b)
-		if store[d] < 0 || w.landOn() && int(store[d]) > footRange*speed {
+		if store[d] < 0 || int(store[d]) > footRange*speed {
 			return spot{score: -1}
 		}
 		far, was := 0, 0
@@ -554,17 +544,13 @@ func (w *World) rate(kind string) func(x, y int) spot {
 				s.why = fmt.Sprintf("Room for more goods, %d steps from work.", s.far)
 			}
 		case "farm_plot", "quarry_pit":
-			s.score, s.why = near, fmt.Sprintf("Near a store (%d steps).", s.near)
-			if farmland != nil {
+			if kind == "farm_plot" {
 				return w.rateFarm(x, y, s.near, farmland)
 			}
-			if w.stonyPit(x, y) && kind == "quarry_pit" {
+			s.score, s.why = near, fmt.Sprintf("Near a store (%d steps).", s.near)
+			if w.stonyPit(x, y) {
 				s.score -= 10 * speed // a pit is dug for good: worth ten steps
 				s.score, s.why = max(0, s.score), fmt.Sprintf("On stony ground, %d steps from a store.", s.near)
-			}
-			if kind == "farm_plot" && w.tidyOn() && w.besideField(x, y) {
-				s.score--
-				s.why = fmt.Sprintf("Beside a field, near a store (%d steps).", s.near)
 			}
 		case "fishing_hut":
 			s.score, s.why = far+near+covered, fmt.Sprintf("Near water (%d steps) and a store (%d).", s.far, s.near)
@@ -620,11 +606,6 @@ func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int
 	for y := 0; y <= len(w.tiles)/w.size-fh; y++ {
 		for x := 0; x <= w.size-fw; x++ {
 			if (fits == nil || fits(x, y)) && w.buildDist(kind, x, y) <= BuildStorehouseRange && w.clearFootprint(kind, x, y) {
-				if w.tidyOn() && kind == "farm_plot" && !w.sizesOn() { // sizes.go: rateFarm asks for the whole field
-					if !w.hasPlotBlock(x, y) {
-						continue
-					}
-				}
 				spots = append(spots, [2]int{x, y})
 			}
 		}
@@ -638,7 +619,7 @@ func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int
 	low, best := spot{}, [2]int{-1, -1}
 	spots = slices.DeleteFunc(spots, func(s [2]int) bool {
 		at := rate(s[0], s[1])
-		if at.score >= 0 && (best[0] < 0 || at.score < low.score || at.score == low.score && w.tidyOn() && kind == "farm_plot" && w.besideField(s[0], s[1]) && !w.besideField(best[0], best[1])) {
+		if at.score >= 0 && (best[0] < 0 || at.score < low.score || at.score == low.score && kind == "farm_plot" && w.besideField(s[0], s[1]) && !w.besideField(best[0], best[1])) {
 			low, best = at, s
 		}
 		return at.score < 0
@@ -649,30 +630,25 @@ func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int
 	return best[0], best[1], low
 }
 
-// visit walks villager i to building b, to its door under the rule, when it is
+// visit walks villager i to building b, to its door, when it is
 // more than near squares away.
 func (w *World) visit(i int, b Building, near int) bool {
-	v, x, y := &w.villagers[i], b.X+i%2, b.Y+i/2%2
-	if w.layoutOn() {
-		y = w.doorTile(b) / w.size
-		b.Y = y
-	}
-	return abs(v.X-b.X)+abs(v.Y-b.Y) > near && w.walkTo(i, x, y, "")
+	v, x, y := &w.villagers[i], b.X+i%2, w.doorTile(b)/w.size
+	return abs(v.X-b.X)+abs(v.Y-y) > near && w.walkTo(i, x, y, "")
 }
 
-// eveningStore is where villager i spends the evening: the first one, and
-// under the rule the nearest.
+// eveningStore is where villager i spends the evening: the nearest one.
 func (w *World) eveningStore(i int) Building {
 	v, best := &w.villagers[i], w.buildings[0]
 	for _, b := range w.buildings {
-		if w.layoutOn() && b.Kind == "storehouse" && usable(b) && (best.Kind != "storehouse" || !usable(best) || abs(v.X-b.X)+abs(v.Y-b.Y) < abs(v.X-best.X)+abs(v.Y-best.Y)) {
+		if b.Kind == "storehouse" && usable(b) && (best.Kind != "storehouse" || !usable(best) || abs(v.X-b.X)+abs(v.Y-b.Y) < abs(v.X-best.X)+abs(v.Y-best.Y)) {
 			best = b
 		}
 	}
 	return best
 }
 
-// hashLayout adds what the rule knows to the state hash.
+// hashLayout adds its part to the state hash.
 func (w *World) hashLayout(h *quickHash) {
 	fmt.Fprint(h, w.Rule("path_speed"), w.Rule("path_steps"), w.Rule("path_fade"))
 	putResourceMap(h, w.wear)
@@ -683,6 +659,7 @@ func (w *World) hashLayout(h *quickHash) {
 		putStr(h, w.buildings[i].Why)
 	}
 }
+<<<<<<< HEAD
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
 var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school", "stone_paths", "bridges", "spread_day", "day_talk", "own_plans"}
@@ -747,3 +724,5 @@ func beforeRules(doc SaveDoc) SaveDoc {
 	}
 	return doc
 }
+=======
+>>>>>>> 7b7b607fac81acae01a79a122693e299141ebd4e

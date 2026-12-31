@@ -1,7 +1,6 @@
 package sim_test
 
 import (
-	"fmt"
 	"sync"
 	"testing"
 
@@ -9,6 +8,7 @@ import (
 	"openemergence/internal/sim"
 )
 
+<<<<<<< HEAD
 // TestSchoolOffIsTheOldGame is GOAL outcome 7 with the school rule off:
 // `run -seed 1 -ticks 14400` ends in the state of the version before this
 // goal. The hashes are those of version 0.15.5 (main) with default rules
@@ -31,6 +31,8 @@ func TestSchoolOffIsTheOldGame(t *testing.T) {
 	}
 }
 
+=======
+>>>>>>> 7b7b607fac81acae01a79a122693e299141ebd4e
 // TestSchoolSomebodyWritesByDay200 is the half of GOAL outcome 1 that part 1
 // can hold: with default rules and the built-in brain, somebody in every
 // village of seeds 1 to 12 can write by day 200 — the deadline idea lands

@@ -6,13 +6,12 @@ import (
 	"math/rand"
 )
 
-// The rule `land`: some ground is better than other ground. Crops grow faster on
+// Land: some ground is better than other ground. Crops grow faster on
 // good soil, a quarry pit on stony ground gives more, and the farmland is one
 // piece: a new farm goes on good soil within reach of a store and joins the
 // farms that stand. Both kinds of ground come from the seed alone, so a save
 // does not hold them. The village does not count on the extra harvest: when it did,
 // it built fewer farms and some villages went hungry in their first winter.
-// With the rule off nothing changes.
 
 const (
 	soilPatches  = 3  // in the middle of the map, a square of the default size
@@ -28,17 +27,11 @@ const (
 	footRange = 3 * BuildStorehouseRange
 )
 
-func (w *World) landOn() bool { return w.Rule("land") > 0 && w.layoutOn() && w.tidyOn() }
-
-// Soil lists the squares of good soil and Stony those of stony ground, in order;
-// none without the rule.
+// Soil lists the squares of good soil and Stony those of stony ground, in order.
 func (w *World) Soil() []int  { return w.groundList(0) }
 func (w *World) Stony() []int { return w.groundList(1) }
 
 func (w *World) groundList(kind int) (out []int) {
-	if !w.landOn() {
-		return nil
-	}
 	w.knowLand()
 	for t, is := range w.grounds[kind] {
 		if is {
@@ -139,9 +132,6 @@ func (w *World) pitWork(b *Building) int {
 }
 
 func (w *World) stonyPit(x, y int) bool {
-	if !w.landOn() {
-		return false
-	}
 	w.knowLand()
 	n := 0
 	for _, t := range []int{y*w.size + x, y*w.size + x + 1, (y+1)*w.size + x, (y+1)*w.size + x + 1} {
@@ -150,38 +140,6 @@ func (w *World) stonyPit(x, y int) bool {
 		}
 	}
 	return n >= stonySquares
-}
-
-// farm is where a farm plot at (x,y) gets its eight squares: straight above or
-// below it, so that plot and field are one square of 4×4 and farms fit together
-// without gaps. It takes the side with more good soil, then the one with more
-// farmland beside it. good counts the squares on good soil, touch the farmland
-// around the whole farm.
-func (w *World) farm(x, y int, farmland []bool) (by, good, touch int, ok bool) {
-	const fw, fh = 4, 2
-	for _, at := range []int{y - fh, y + fh} {
-		if !w.blockFits(x, at, fw, fh) {
-			continue
-		}
-		g, n := 0, 0
-		for t := range fw * fh {
-			if w.goodSoil((at+t/fw)*w.size + x + t%fw) {
-				g++
-			}
-		}
-		top := min(y, at)
-		for i := range 4 {
-			for _, s := range [][2]int{{x + i, top - 1}, {x + i, top + 4}, {x - 1, top + i}, {x + 4, top + i}} {
-				if s[0] >= 0 && s[1] >= 0 && s[0] < w.size && s[1] < w.size && farmland[s[1]*w.size+s[0]] {
-					n++
-				}
-			}
-		}
-		if !ok || g > good || g == good && n > touch {
-			by, good, touch, ok = at, g, n, true
-		}
-	}
-	return by, good, touch, ok
 }
 
 // farmland marks the farm plots and the squares they brought: the field from the
@@ -205,17 +163,11 @@ func (w *World) farmland() []bool {
 // rateFarm judges a spot for a farm, near steps from a store: joining the
 // farmland is worth 12 steps, and eight squares of good soil are too.
 func (w *World) rateFarm(x, y, near int, farmland []bool) spot {
-	_, good, touch, ok := w.farm(x, y, farmland)
-	if w.sizesOn() {
-		squares, _, g, n := w.farmhouse(x, y, farmland)
-		if len(squares) < farmSquares {
-			return spot{score: -1}
-		}
-		good, touch, ok = g*PlotFieldTiles/farmSquares, n, true
+	squares, _, good, touch := w.farmhouse(x, y, farmland)
+	if len(squares) < farmSquares {
+		return spot{score: -1}
 	}
-	if !ok {
-		return spot{score: 1000 + near, near: near, why: fmt.Sprintf("Near a store (%d steps).", near)}
-	}
+	good = good * PlotFieldTiles / farmSquares
 	s := spot{score: 2*near + 3*(PlotFieldTiles-good) - min(touch, 8), near: near}
 	if touch == 0 {
 		s.score += 24
@@ -235,9 +187,6 @@ func (w *World) rateFarm(x, y, near int, farmland []bool) spot {
 
 // onSoil counts the good soil a building would cover.
 func (w *World) onSoil(x, y, fw, fh int) (n int) {
-	if !w.landOn() {
-		return 0
-	}
 	for i := range fw * fh {
 		if w.goodSoil((y+i/fw)*w.size + x + i%fw) {
 			n++

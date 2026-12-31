@@ -15,7 +15,6 @@ import "testing"
 // each other by the night's sleep.
 func TestHousematesMeetAtNight(t *testing.T) {
 	w := NewWorldScaled(1, 20, 1)
-	w.Rules().Set("layout", 0) // home is inside the house, not at its door
 	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	tickTo(w, 60)              // day
 	w.village.Food = 60        // above the subsistence line (2 food per villager): the evening meet is affordable
@@ -75,8 +74,8 @@ func TestHousematesMeetAtNight(t *testing.T) {
 	w.Tick() // 21:00 — the evening walk home
 	var walkers int
 	for i := range w.villagers {
-		if w.villagers[i].Home == hi && len(w.villagers[i].path) > 0 {
-			walkers++
+		if v := &w.villagers[i]; v.Home == hi && (len(v.path) > 0 || w.buildings[hi].atDoor(v.X, v.Y)) {
+			walkers++ // or there already
 		}
 	}
 	if walkers < 2 {
@@ -105,7 +104,7 @@ func TestHousematesMeetAtNight(t *testing.T) {
 	if atHouse < 2 {
 		t.Errorf("housemates at (%d,%d) and (%d,%d), house at (%d,%d) — want them home by the night", w.villagers[a].X, w.villagers[a].Y, w.villagers[b].X, w.villagers[b].Y, hx, hy)
 	}
-	if !w.adjacent(a, b) {
-		t.Errorf("the housemates ended %d tiles apart — want them beside each other (the meeting ask needs adjacency)", abs(w.villagers[a].X-w.villagers[b].X)+abs(w.villagers[a].Y-w.villagers[b].Y))
+	if va, vb := w.villagers[a], w.villagers[b]; abs(va.X-vb.X)+abs(va.Y-vb.Y) > 1 { // they share a door, so also its square
+		t.Errorf("the housemates ended %d tiles apart — want them beside each other", abs(w.villagers[a].X-w.villagers[b].X)+abs(w.villagers[a].Y-w.villagers[b].Y))
 	}
 }

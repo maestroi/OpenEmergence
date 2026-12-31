@@ -1,9 +1,9 @@
 #!/bin/sh
 # checks/my-family-away-duplicate.sh — fault 27: on seed 1 day 400,
-# with My person Qtuoti (seen 25 days back) and My family Neryn,
+# with My person Maria (seen 25 days back) and My family Vellin,
 # the "While you were away" card must list each event once: the
-# same couple formation must not appear as "Hzunu (child) became
-# a couple with Llie." and again as "Llie found a partner: Hzunu."
+# same couple formation must not appear as "Noel (parent) found
+# a partner: Hjalmar." and again as "Hjalmar became a couple with Noel."
 # (the two news sources, and the two halves of a couple, phrase
 # the one event in opposite directions). A real browser at
 # 1280x800 on a saved day-400 village.
@@ -17,7 +17,7 @@ die() { echo "FAIL: $1"; exit 1; }
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
+"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/short-lives.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
@@ -56,33 +56,33 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   };
   const blank = async () => { await send('Page.navigate', { url: url + '/healthz' }); await until(`location.pathname === '/healthz' && document.readyState === 'complete'`, 'the blank page'); };
   await blank();
-  // Qtuoti and the Neryn family, from the real answers, seen 25 days ago.
+  // Maria and the Vellin family, from the real answers, seen 25 days ago.
   await run(`(async () => {
     let who = null;
     for (let id = 1; id <= 300 && !who; id++) {
       const s = await (await fetch('/api/life?person=' + id)).json();
-      if (s.person && s.person.name === 'Qtuoti') who = s;
+      if (s.person && s.person.name === 'Maria' && s.person.alive) who = s;
     }
-    if (!who) throw new Error('Qtuoti not found');
+    if (!who) throw new Error('Maria not found');
     localStorage.setItem('oe-my-person', JSON.stringify({ village: who.village, id: who.person.id, name: who.person.name, since: who.person.since, seen: who.tick - 25 * 144 }));
     const f = await (await fetch('/api/families')).json();
-    const fam = f.families.find(x => x.name === 'Neryn');
-    if (!fam) throw new Error('Neryn family not found');
+    const fam = f.families.find(x => x.name === 'Vellin');
+    if (!fam) throw new Error('Vellin family not found');
     localStorage.setItem('oe-my-family', JSON.stringify({ village: f.village, id: fam.id, name: fam.name, seen: f.tick - 25 * 144 }));
   })()`);
   await open();
   await until(`!document.getElementById('away').hidden`, 'the away card');
   const card = await run(`(() => {
     const texts = [...document.querySelectorAll('#away li')].map(e => e.textContent);
-    // The person news says "Hzunu (child) became a couple with Llie."
-    // and the family news says "Llie found a partner: Hzunu." for the
+    // The person news says "Noel (parent) found a partner: Hjalmar."
+    // and the family news says "Hjalmar became a couple with Noel." for the
     // same event: the same coupling either way, told once.
     const norm = texts.map(t => t.replace(/([^\s(]+) \([^)]+\) /g, '$1 '));
     const dupes = norm.filter((t, i) => norm.indexOf(t) !== i);
-    return { lines: texts.length, dupes, hzunu: texts.filter(t => t.includes('Hzunu') && t.includes('Llie') && /became a couple with|found a partner:/.test(t)).length, texts };
+    return { lines: texts.length, dupes, couple: texts.filter(t => t.includes('Noel') && t.includes('Hjalmar') && /became a couple with|found a partner:/.test(t)).length, texts };
   })()`);
   fs.writeFileSync(out + '/my-family-away-duplicate.card.json', JSON.stringify(card, null, 2));
-  need(card.hzunu === 1, 'Hzunu and Llie becoming a couple appears ' + card.hzunu + ' times, want once: ' + JSON.stringify(card.texts));
+  need(card.couple === 1, 'Noel and Hjalmar becoming a couple appears ' + card.couple + ' times, want once: ' + JSON.stringify(card.texts));
   need(card.dupes.length === 0, 'the same event is listed twice: ' + JSON.stringify(card.dupes) + ' in ' + JSON.stringify(card.texts));
   need(card.lines >= 1 && card.lines <= 6, card.lines + ' lines on the card, want 1 to 6: ' + JSON.stringify(card.texts));
   need(!errors.length, 'page errors: ' + errors.join(' | '));

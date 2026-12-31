@@ -823,7 +823,7 @@ type stateJSON struct {
 	Size      int            `json:"size"`              // squares on a side of the map
 	Map       string         `json:"map"`               // names the tiles: they never change while a world lives
 	Tiles     []int          `json:"tiles,omitempty"`   // left out for whoever asks with ?map= and has them
-	Soil      []int          `json:"soil,omitempty"`    // the rule land: squares of good soil and of stony ground; they go with the tiles
+	Soil      []int          `json:"soil,omitempty"`    // land.go: squares of good soil and of stony ground; they go with the tiles
 	Stony     []int          `json:"stony,omitempty"`
 	Bushes    []bushJSON     `json:"bushes"`
 	Field     []fieldJSON    `json:"field"`
@@ -899,7 +899,7 @@ type villageJSON struct {
 	Jobs []sim.JobPlace `json:"jobs,omitempty"`
 }
 
-// stageJSON is the village's stage under the rule evolve, the next one and
+// stageJSON is the village's stage (evolve.go), the next one and
 // what is still missing for it.
 type stageJSON struct {
 	Name    string   `json:"name"`
@@ -936,7 +936,7 @@ type buildingJSON struct {
 	X    int    `json:"x"`
 	Y    int    `json:"y"`
 	Done bool   `json:"done"`
-	W    int    `json:"w,omitempty"` // sizes: the squares it covers, left out for a building from before the rule
+	W    int    `json:"w,omitempty"` // sizes: the squares it covers, left out for the first store
 	H    int    `json:"h,omitempty"`
 	// layout: the squares at the door, and in one line why it stands there
 	Doors []int  `json:"doors,omitempty"`
@@ -972,7 +972,7 @@ type deathJSON struct {
 	Age   *int   `json:"age,omitempty"` // years
 }
 
-// seasonJSON is the season under the rule years. Text is how the page and the
+// seasonJSON is the season (years.go). Text is how the page and the
 // report say it.
 type seasonJSON struct {
 	Name string `json:"name"`
@@ -996,9 +996,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		id.Write([]byte{byte(t)})
 	}
 	soil, stony := w.Soil(), w.Stony()
-	if len(soil)+len(stony) > 0 { // the same tiles have other ground with the rule land off
-		fmt.Fprint(id, soil, stony)
-	}
+	fmt.Fprint(id, soil, stony)
 	st := stateJSON{
 		Version: strings.TrimSpace(openemergence.Version),
 		Seed:    w.Seed(),
@@ -1029,21 +1027,18 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	st.Village.Tools = stock.Tools // goal-7 M7: the tools in store
 	st.Village.Capacity = w.VillageCapacity()
 	st.Village.Population = pop
-	st.Village.Births = w.Births() // goal-4 M1d: the children born so far (GOAL "Families and births")
+	st.Village.Births = w.Births()      // goal-4 M1d: the children born so far (GOAL "Families and births")
+	st.Village.Deaths = len(w.Deaths()) // the villagers list forgets the dead after a while
 	sleepingOutside := 0
 	for _, v := range w.Villagers() {
 		if !v.Dead && v.Home < 0 {
 			sleepingOutside++
-		}
-		if v.Dead { // not len(w.Deaths()): an older save lacks that list
-			st.Village.Deaths++
 		}
 	}
 	if s := w.Season(); s.Name != "" {
 		st.Season = &seasonJSON{Name: s.Name, Text: s.String()}
 		food := float64(w.FoodDays()) / 10
 		st.Village.FoodDays, st.Village.Decline = &food, w.Decline()
-		st.Village.Deaths = len(w.Deaths()) // the villagers list forgets the dead after a while
 	}
 	st.Village.SleepingOutside = sleepingOutside
 	st.Village.Character = w.Character()

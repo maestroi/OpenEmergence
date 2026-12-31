@@ -538,14 +538,14 @@ func choicePrompt(v sim.ChoiceView) string {
 	return b.String()
 }
 
-// Hands for a site that is a building that stands already (the rule evolve).
+// Hands for a site that is a building that stands already (evolve.go).
 // That work has time, and the more people walk to it, the less a move saves.
 const (
 	taskBuilders = 2
 	taskHaulers  = 1
 )
 
-// noPlace reports whether a job has a limit (the rule sizes) and no place left.
+// noPlace reports whether a job has a limit (sizes.go) and no place left.
 func noPlace(v sim.ChoiceView, job string) bool {
 	n, limited := v.Places[job]
 	return limited && v.Jobs[job] >= n

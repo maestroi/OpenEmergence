@@ -213,7 +213,7 @@ func (w *World) crowd(n int) {
 func TestFamily(t *testing.T) {
 	w := village(t, 4, 0)
 	marry(w, 0, 1)
-	w.villagers[2].shift.Parents = [2]int{1, 2}
+	w.villagers[2].shift.Parents, w.villagers[2].from = [2]int{1, 2}, [2]string{"Mira", "Tomas"}
 	if got := w.Family(0); !slices.Equal(got, []string{"Tomas (partner)", "Ana (child)"}) {
 		t.Errorf("family of Mira: %v", got)
 	}

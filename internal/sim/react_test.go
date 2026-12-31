@@ -181,6 +181,7 @@ func TestReactExclusions(t *testing.T) {
 // though ruin clears their home first: noteFire runs before that.
 func TestReactFireRuinFindsResidents(t *testing.T) {
 	w := hamlet(t, 20, 0)
+	w.SetRule("day_talk", 1)
 	house := -1
 	for i, b := range w.buildings {
 		if b.Kind == "house" && b.Done {
@@ -457,9 +458,6 @@ func TestReactExcludedCarerAndSchoolMorning(t *testing.T) {
 	}
 
 	w := shiftWorld(t, 5, 60, reactGo("farmer"))
-	if err := w.SetRule("years", 1); err != nil {
-		t.Fatal(err)
-	}
 	w.buildings = append(w.buildings, Building{Kind: "school", Done: true, X: 10, Y: 10})
 	w.villagers[2].wasTeacher = true
 	if !w.reactExcluded(2, Reaction{}) {

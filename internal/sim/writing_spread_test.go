@@ -8,8 +8,6 @@ import "testing"
 // writer has built on it, not a six-tick window beside them.
 func TestWritingBuildSpreadSticks(t *testing.T) {
 	w := hamlet(t, 20, 0)
-	w.Rules().Set("writing", 1)
-	w.Rules().Set("town", 1)
 	w.tick = 1
 	w.buildings = append(w.buildings, Building{Kind: "archive", X: 40, Y: 40})
 	writer := &w.villagers[0]

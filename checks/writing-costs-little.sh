@@ -1,8 +1,8 @@
 #!/bin/sh
 # checks/writing-costs-little.sh — writing outcome 3: it costs little.
-# Together the 12 villages have at least 95% of the survivors they have
-# with writing 0, and no village dies out (TestWritingOutcomes12/outcome3
-# runs every village with the rule on and off).
+# Together the 12 villages have at least 95% of the 635 survivors they had
+# without writing in 0.16.0, and no village dies out
+# (TestWritingOutcomes12/outcome3).
 set -u
 cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1

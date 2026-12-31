@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks/archive-page.sh — writing outcome 5: the page shows the archive.
-# The check's own world (seed 12, 140 days with the built-in brain: an
-# archive stands by day 89 with five books) is saved, served and driven in
+# The check's own world (seed 8, 160 days with the built-in brain: an
+# archive stands by day 118 with four books) is saved, served and driven in
 # a real browser (chrome-headless-shell over CDP, the G9page pattern: real
 # mouse clicks). At 1280x800 and 390x844 the archive must draw by its
 # sprite label, a real click on it must list its books (what each is about,
@@ -24,8 +24,8 @@ LOG=/tmp/opencode/archive-page-serve.log
 S="http://localhost:$PORT"
 trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null' EXIT
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-"$BIN" run --seed 12 --ticks 20160 --llm stub --rules checks/before-land.json --save "$SAVE" >/dev/null 2>&1 \
-	|| die "the saved village could not be played (seed 12, 140 days)"
+"$BIN" run --seed 8 --ticks 23040 --llm stub --save "$SAVE" >/dev/null 2>&1 \
+	|| die "the saved village could not be played (seed 8, 160 days)"
 "$BIN" serve --load "$SAVE" --port "$PORT" --llm stub >"$LOG" 2>&1 &
 echo $! > "$PID"
 for _ in 1 2 3 4 5 6 7 8 9 10; do

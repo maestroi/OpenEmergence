@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// The rule `years`: the year has seasons, people grow old and die, and their
-// children take over. It needs the rule `shifts`, whose households it changes.
+// Years: the year has seasons, people grow old and die, and their children take
+// over. Without the rule `shifts` there is none of this.
 //
 // What keeps a village alive is that it never stops having children all at once.
 // With a limit of 60 people and nothing else, a village fills up in 40 days and
@@ -26,12 +26,10 @@ var seasonNames = []string{"spring", "summer", "autumn", "winter"}
 
 // calendar is where the village is in time.
 type calendar struct {
-	Year  int  `json:"year"`  // from 1; 0: the rule is off
+	Year  int  `json:"year"`  // from 1; 0: shifts are off
 	Start int  `json:"start"` // the day this year began
 	Ages  bool `json:"ages"`  // everybody has an age
 }
-
-func (w *World) yearsOn() bool { return w.ruleAt(ruleYears) > 0 && w.shiftsOn() }
 
 // Season is the time of the year. Until is the days before winter: 0 in winter,
 // -1 when there is none.
@@ -40,13 +38,13 @@ type Season struct {
 	Day, Of, Year, Until int
 }
 
-// Season says which day of which season it is; Name is "" without the rule.
+// Season says which day of which season it is; Name is "" without shifts.
 func (w *World) Season() Season {
-	if !w.yearsOn() {
+	if !w.shiftsOn() {
 		return Season{}
 	}
 	day, winter := w.tick/DayTicks-w.calendar.Start, w.Rule("winter_days")
-	if w.calendar.Year == 0 { // the rule begins with the next tick
+	if w.calendar.Year == 0 { // it begins with the next tick
 		day = 0
 	}
 	n := min(day/seasonDays, 3)
@@ -59,9 +57,9 @@ func (w *World) Season() Season {
 	return s
 }
 
-// yearsRow adds to a day's row what the rule knows about that day.
+// yearsRow adds to a day's row the season and who lives.
 func (w *World) yearsRow(d *DayStat) {
-	if !w.yearsOn() {
+	if !w.shiftsOn() {
 		return
 	}
 	d.FoodDays = w.FoodDays()
@@ -91,7 +89,9 @@ func (s Season) String() string {
 	return fmt.Sprintf("%s, day %d of %d, year %d", s.Name, s.Day, s.Of, s.Year)
 }
 
-func (w *World) winter() bool { return w.yearsOn() && w.tick/DayTicks-w.calendar.Start >= 3*seasonDays }
+func (w *World) winter() bool {
+	return w.shiftsOn() && w.tick/DayTicks-w.calendar.Start >= 3*seasonDays
+}
 
 // saving reports whether the food people bring in now is for the winter.
 func (w *World) saving() bool {
@@ -101,7 +101,7 @@ func (w *World) saving() bool {
 
 // yearsTick moves the calendar.
 func (w *World) yearsTick() {
-	if !w.yearsOn() {
+	if !w.shiftsOn() {
 		w.calendar = calendar{}
 		return
 	}
@@ -129,12 +129,8 @@ func (w *World) yearsTick() {
 // adults. In a village that stood before its people began to age, everybody
 // grown gets a new one, and the ages are spread over a whole life. Such a village
 // filled up in a few weeks and had no births since: by their birthdays most would
-// grow too old for children together, and die together. Up to 0.10.0 only those who
-// were too old already got a new age; a save from then has no "ages" in its log.
+// grow too old for children together, and die together.
 func (w *World) giveAges(standing bool) {
-	if standing && !w.oldAges {
-		w.godLog = append(w.godLog, SaveGod{Tick: w.tick - 1, Action: "ages"})
-	}
 	var who, ages []int
 	life, child := w.Rule("life_days"), w.childDays()
 	span := life // in thirds of a day
@@ -142,7 +138,7 @@ func (w *World) giveAges(standing bool) {
 		span = 3 * max(1, life*5/6-child)
 	}
 	for i := range w.villagers {
-		if v := &w.villagers[i]; !v.Dead && !v.IsChild && (v.bornTick == 0 || standing && !(w.oldAges && w.parentAge(i))) {
+		if v := &w.villagers[i]; !v.Dead && !v.IsChild && (v.bornTick == 0 || standing) {
 			who, ages = append(who, i), append(ages, child+span*w.lot(v.Name, "age")/3000)
 		}
 	}
@@ -163,7 +159,7 @@ func (w *World) giveAges(standing bool) {
 	}
 }
 
-// beginYears is the first tick of the rule, in a new world or in an old one.
+// beginYears is the first tick with shifts on, in a new world or in one that stands.
 func (w *World) beginYears() {
 	for i := range w.villagers {
 		v := &w.villagers[i]
@@ -172,9 +168,6 @@ func (w *World) beginYears() {
 			if p > 0 {
 				v.from[k] = w.villagers[p-1].Name
 			}
-		}
-		if v.Dead && v.Name != "" && !slices.ContainsFunc(w.deaths, func(d Death) bool { return d.Name == v.Name }) {
-			w.deaths = append(w.deaths, Death{Name: v.Name, Cause: "unknown"}) // from before saves held them
 		}
 	}
 	w.newSeason(w.Season())
@@ -243,7 +236,7 @@ func (w *World) lot(name, what string) int {
 
 // Age is villager i's age in days, -1 when nobody ages.
 func (w *World) Age(i int) int {
-	if !w.yearsOn() || !w.calendar.Ages {
+	if !w.shiftsOn() || !w.calendar.Ages {
 		return -1
 	}
 	return (w.tick - w.villagers[i].bornTick) / DayTicks
@@ -253,7 +246,7 @@ func (w *World) Age(i int) int {
 // more or less.
 func (w *World) dueToDie(i int) bool {
 	v, life := &w.villagers[i], w.Rule("life_days")*DayTicks
-	if !w.yearsOn() || !w.calendar.Ages || life == 0 || w.tick-v.bornTick < life*5/6 {
+	if !w.shiftsOn() || !w.calendar.Ages || life == 0 || w.tick-v.bornTick < life*5/6 {
 		return false
 	}
 	return w.tick-v.bornTick >= life+life*(w.lot(v.Name, "life")-500)/3000
@@ -263,7 +256,7 @@ func (w *World) dueToDie(i int) bool {
 // two thirds of the average life. Later it is old.
 func (w *World) parentAge(i int) bool {
 	life := w.ruleAt(ruleLife) * DayTicks
-	return life == 0 || !w.yearsOn() || w.tick-w.villagers[i].bornTick < life*2/3
+	return life == 0 || !w.shiftsOn() || w.tick-w.villagers[i].bornTick < life*2/3
 }
 
 // Old reports whether villager i is old, Gone whether nothing is left of it, not
@@ -271,11 +264,11 @@ func (w *World) parentAge(i int) bool {
 func (w *World) Old(i int) bool  { return w.Age(i) >= 0 && !w.parentAge(i) }
 func (w *World) Gone(i int) bool { return w.villagers[i].Dead && w.villagers[i].Name == "" }
 
-// suits is what the rule adds to couldPair: nobody becomes a couple with a parent, a child, a
+// suits is a part of couldPair: nobody becomes a couple with a parent, a child, a
 // brother or a sister, also when the parents are long dead, and those who can
 // have children do so with each other.
 func (w *World) suits(i, j int) bool {
-	if !w.yearsOn() {
+	if !w.shiftsOn() {
 		return true
 	}
 	a, b := &w.villagers[i], &w.villagers[j]
@@ -291,7 +284,7 @@ func (w *World) suits(i, j int) bool {
 // asks for less every day, until after three times that it takes anybody it
 // likes at all.
 func (w *World) asks(i int) int {
-	if !w.yearsOn() {
+	if !w.shiftsOn() {
 		return BirthScoreMin
 	}
 	v, choosy := &w.villagers[i], w.Rule("choosy_days")*DayTicks
@@ -299,13 +292,16 @@ func (w *World) asks(i int) int {
 	return max(1, min(BirthScoreMin, BirthScoreMin-BirthScoreMin*(alone-choosy)/(2*choosy)))
 }
 
+// peopleMax is the rule people_max: a village with so many people has no births.
+func (w *World) peopleMax() int { return w.ruleAt(rulePeopleMax) }
+
 // birthGap is how long a couple waits for its next child, in ticks. While fewer
 // than crowd_places places are left of the limit it grows with every one taken.
 func (w *World) birthGap(people int) int {
 	gap := w.Rule("birth_gap_days") * DayTicks
-	if crowd := w.Rule("crowd_places"); w.yearsOn() && people < PopulationCap {
-		quiet := w.quiet() // people.go: 0 without the rule
-		gap = max(gap, gap*max(1, crowd-quiet)/max(1, PopulationCap-quiet-people))
+	if crowd := w.Rule("crowd_places"); w.shiftsOn() && people < w.peopleMax() {
+		quiet := w.quiet() // people.go
+		gap = max(gap, gap*max(1, crowd-quiet)/max(1, w.peopleMax()-quiet-people))
 	}
 	return gap
 }
@@ -323,7 +319,7 @@ func (w *World) birthReserve() int {
 // yearRound is the food a day that fields and bushes have to give while they
 // grow for a village that eats that much all year.
 func (w *World) yearRound(food int) int {
-	if !w.yearsOn() {
+	if !w.shiftsOn() {
 		return food
 	}
 	return food * (3*seasonDays + w.Rule("winter_days")) / (3 * seasonDays)
@@ -334,14 +330,14 @@ func (w *World) yearRound(food int) int {
 // room whatever winter_days says: a village is ready for a winter as it knows it,
 // and a much longer one is a danger.
 func (w *World) roomForWinter(stores, all, food int) bool {
-	return !w.yearsOn() || w.Rule("winter_days") == 0 || stores >= 1+all/6 ||
+	return !w.shiftsOn() || w.Rule("winter_days") == 0 || stores >= 1+all/6 ||
 		w.villageCapacity()*(100-w.Rule("material_share"))/100 >= food*seasonDays
 }
 
 // bequeath gives what a dying villager carries to those who live with it, as far
 // as they can carry it. The store gets the rest.
 func (w *World) bequeath(i int) {
-	if !w.yearsOn() {
+	if !w.shiftsOn() {
 		return
 	}
 	v := &w.villagers[i]
@@ -419,7 +415,7 @@ func (w *World) farewell(i int, cause string) string {
 // that is kept about the dead. Their place in the lists waits for a child, so
 // that the lists grow with the village and not with time.
 func (w *World) clearGraves() {
-	if !w.yearsOn() {
+	if !w.shiftsOn() {
 		return
 	}
 	for i := range w.villagers {
@@ -495,7 +491,7 @@ func (w *World) taken() map[string]bool {
 	for _, v := range w.villagers {
 		names[v.Name] = true
 	}
-	if w.yearsOn() {
+	if w.shiftsOn() {
 		for _, d := range w.deaths {
 			names[d.Name] = true
 		}
@@ -506,13 +502,13 @@ func (w *World) taken() map[string]bool {
 // homesEmpty reports whether a finished house has nobody in it: then nobody
 // builds another.
 func (w *World) homesEmpty() bool {
-	return w.yearsOn() && w.house(1, func(h int) bool { return w.livesIn(h) == 0 }) >= 0
+	return w.shiftsOn() && w.house(1, func(h int) bool { return w.livesIn(h) == 0 }) >= 0
 }
 
 // tooFew reports whether the village has shrunk so far that its people have
 // better things to do than to upgrade: under half of what its stage took.
 func (w *World) tooFew() bool {
-	return w.yearsOn() && 2*w.Survivors() < stages[w.stage].people
+	return w.shiftsOn() && 2*w.Survivors() < stages[w.stage].people
 }
 
 // dropUpgrades ends the upgrades under way; the buildings stay what they were.
@@ -526,7 +522,7 @@ func (w *World) dropUpgrades() {
 
 // tally counts a death, or a day by what a birth waited for.
 func (w *World) tally(count func(s *SeasonStat)) {
-	if n := len(w.seasons); n > 0 && w.yearsOn() {
+	if n := len(w.seasons); n > 0 && w.shiftsOn() {
 		count(&w.seasons[n-1])
 	}
 }
@@ -602,7 +598,7 @@ func (w *World) Decline() string {
 	return line + fmt.Sprintf(" Too few children came after the old: on %d days %s.", sum.No[why], noChild[why])
 }
 
-// hashYears adds what the rule knows to the state hash.
+// hashYears adds its part to the state hash.
 func (w *World) hashYears(h *quickHash) {
 	fmt.Fprintf(h, "years %+v %d", w.calendar, len(w.seasons))
 	if n := len(w.seasons); n > 0 {

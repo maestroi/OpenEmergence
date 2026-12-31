@@ -23,7 +23,6 @@ type discoveryJSON struct {
 	When        string `json:"when,omitempty"`
 	Day         int    `json:"day,omitempty"`
 	Season      string `json:"season,omitempty"`
-	BeforeDay   int    `json:"before_day,omitempty"`
 	Description string `json:"description,omitempty"`
 	Hint        string `json:"hint,omitempty"`
 }
@@ -54,14 +53,10 @@ func registerDiscoveries(mux *http.ServeMux, box *worldBox, mu *sync.Mutex) {
 			}
 			if d.Found {
 				out.Found++
-				j := discoveryJSON{Key: d.Key, Name: d.Name, Found: true, Description: d.Description, Day: d.Day, Season: d.Season, BeforeDay: d.BeforeDay}
-				switch {
-				case d.BeforeDay > 0:
-					j.When = "before day " + strconv.Itoa(d.BeforeDay)
-				case d.Season != "":
-					j.When = "Day " + strconv.Itoa(d.Day) + ", " + d.Season
-				default:
-					j.When = "Day " + strconv.Itoa(d.Day)
+				j := discoveryJSON{Key: d.Key, Name: d.Name, Found: true, Description: d.Description, Day: d.Day, Season: d.Season}
+				j.When = "Day " + strconv.Itoa(d.Day)
+				if d.Season != "" {
+					j.When += ", " + d.Season
 				}
 				out.Discoveries = append(out.Discoveries, j)
 			} else {

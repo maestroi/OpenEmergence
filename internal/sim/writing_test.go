@@ -13,9 +13,6 @@ import (
 // door never arrives and no book is ever written.
 func TestWritingWalksToArchive(t *testing.T) {
 	w := hamlet(t, 20, 2)
-	w.Rules().Set("writing", 1)
-	w.Rules().Set("town", 1)
-	w.Rules().Set("years", 0)
 	w.Rules().Set("fire_chance", 0)
 	bi := len(w.buildings)
 	w.buildings = append(w.buildings, Building{Kind: "archive", X: 20, Y: 20, Done: true, Work: 30})

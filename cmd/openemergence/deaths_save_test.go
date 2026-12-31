@@ -40,8 +40,4 @@ func TestDeathsSurviveASave(t *testing.T) {
 	if st := load(doc); st.Village.Deaths != before.Village.Deaths || fmt.Sprint(st.Deaths) != fmt.Sprint(before.Deaths) {
 		t.Errorf("after loading: %d deaths, %v; want %d, %v", st.Village.Deaths, st.Deaths, before.Village.Deaths, before.Deaths)
 	}
-	doc.Deaths = nil // a save from before the list was in it
-	if st := load(doc); st.Village.Deaths != before.Village.Deaths {
-		t.Errorf("after loading an older save: %d deaths, want %d", st.Village.Deaths, before.Village.Deaths)
-	}
 }

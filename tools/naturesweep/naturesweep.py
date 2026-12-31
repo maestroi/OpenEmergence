@@ -13,7 +13,7 @@ Usage: naturesweep.py BIN SEEDS TICKS VILLAGERS SCALE [--fix name=v,name=v]
   BIN       a prebuilt openemergence binary (run subcommand, stub brain)
   SEEDS     comma-separated seeds (e.g. 1,2,512)
   AXIS      rule axes to sweep, e.g. --axis tree_days=2,4,6,8
-  FIX       rules every run carries (e.g. --fix town=0)
+  FIX       rules every run carries (e.g. --fix disasters=0)
 Prints: combo | seed | survivors | state
 Exit 0 even when a world ends badly — read the rows.
 """

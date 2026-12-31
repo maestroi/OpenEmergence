@@ -324,8 +324,7 @@ func (t teller) says(p *sim.Life, e sim.LifeEvent) string {
 	case sim.LifePlan:
 		return planInWords(t, p, e)
 	case sim.LifeDied:
-		how, known := map[string]string{"old age": "died of old age", "starved": "died of hunger", "exhausted": "died of exhaustion", "fire": "died in a fire",
-			"unknown": "died before this was written down"}[e.What]
+		how, known := map[string]string{"old age": "died of old age", "starved": "died of hunger", "exhausted": "died of exhaustion", "fire": "died in a fire"}[e.What]
 		if !known {
 			how = "died: " + e.What // a cause that came later
 		}
@@ -385,21 +384,9 @@ func (t teller) forgottenStory(n sim.TreePerson) []storyJSON {
 
 func (t teller) story(p *sim.Life) []storyJSON {
 	out := []storyJSON{}
-	if begin := t.begins(p); begin != "" {
-		out = append(out, t.line(p.Since, sentence(begin)))
-	} else {
-		text := fmt.Sprintf("Nothing is known from before day %d", p.Since/sim.DayTicks+1)
-		if of := t.parents(p); of != "" {
-			text += ", only the parents: " + of
-		}
-		out = append(out, storyJSON{Tick: p.Since, Text: text + "."})
-	}
+	out = append(out, t.line(p.Since, sentence(t.begins(p))))
 	for _, e := range p.Events {
-		l := t.line(e.Tick, sentence(t.says(p, e)))
-		if e.What == "unknown" {
-			l.When = ""
-		}
-		out = append(out, l)
+		out = append(out, t.line(e.Tick, sentence(t.says(p, e))))
 	}
 	return out
 }

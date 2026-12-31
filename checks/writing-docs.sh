@@ -39,7 +39,7 @@ until curl -sf "http://localhost:$PORT/api/state" >/dev/null 2>&1; do
 done
 curl -sf "http://localhost:$PORT/api/admin/rules" -o "$JSON" \
 	|| die "GET /api/admin/rules failed"
-for name in writing archive_wood archive_stone archive_work writing_work writing_wood; do
+for name in archive_wood archive_stone archive_work writing_work writing_wood; do
 	def=$(jq -r --arg n "$name" '.rules[] | select(.name == $n) | .value' "$JSON")
 	[ -n "$def" ] && [ "$def" != null ] \
 		|| die "the fresh server answers no default for '$name'"
@@ -47,7 +47,7 @@ for name in writing archive_wood archive_stone archive_work writing_work writing
 		|| die "the chapter does not carry '$name' with the default $def the fresh server answers"
 done
 kill "$(cat "$PID")" 2>/dev/null; trap - EXIT
-ok "all six writing rules stand in the chapter with the defaults a fresh serve answers"
+ok "all five writing rules stand in the chapter with the defaults a fresh serve answers"
 
 # Before a release that is "## Unreleased", after it the section of 0.13.0 or later: never 0.12.0, released before writing.
 awk '/^## 0\.12\.0$/ { old = 1; exit } /^## / { f = 1 } f; END { exit !old }' CHANGELOG.md \

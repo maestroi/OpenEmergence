@@ -144,33 +144,9 @@ func (w *World) netWalk(i int, d Decision, x, y int, reason string) Decision {
 	return Decision{Action: "move_to", Target: fmt.Sprintf("%d,%d", x, y), Source: d.Source, Reason: reason}
 }
 
-// nearestTileMatching breadth-first searches passable tiles from (x0,y0) for
+// nearestTileMatching searches the reachable squares from (x0,y0) for
 // the nearest one matching, within maxD Manhattan steps; false when none is
 // reachable in reach.
 func (w *World) nearestTileMatching(x0, y0, maxD int, match func(x, y int) bool) (int, int, bool) {
-	if w.layoutOn() {
-		return w.nearest(x0, y0, func(x, y int) bool { return abs(x-x0)+abs(y-y0) <= maxD && match(x, y) })
-	}
-	type pt struct{ x, y int }
-	seen := map[pt]bool{{x0, y0}: true}
-	queue := []pt{{x0, y0}}
-	for len(queue) > 0 {
-		p := queue[0]
-		queue = queue[1:]
-		if abs(p.x-x0)+abs(p.y-y0) > maxD {
-			continue
-		}
-		for _, d := range dirs {
-			q := pt{p.x + d[0], p.y + d[1]}
-			if seen[q] || !w.passable(q.x, q.y) {
-				continue
-			}
-			seen[q] = true
-			if abs(q.x-x0)+abs(q.y-y0) <= maxD && match(q.x, q.y) {
-				return q.x, q.y, true
-			}
-			queue = append(queue, q)
-		}
-	}
-	return -1, -1, false
+	return w.nearest(x0, y0, func(x, y int) bool { return abs(x-x0)+abs(y-y0) <= maxD && match(x, y) })
 }

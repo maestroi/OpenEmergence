@@ -41,7 +41,7 @@ func TestSchoolDiscovery(t *testing.T) {
 		t.Fatalf("before the finish: %+v, want unfound with only the hint", d)
 	}
 	if !d.Possible {
-		t.Fatalf("before the finish: school not possible in a town with the rule on: %+v", d)
+		t.Fatalf("before the finish: school not possible in a town with shifts on: %+v", d)
 	}
 	// The builder stands at the door row with one work to go.
 	v := &w.villagers[0]
@@ -74,9 +74,9 @@ func TestSchoolDiscovery(t *testing.T) {
 		t.Errorf("after the school burned down: %+v, want still found on day 1", d)
 	}
 	// Switch the rule off: still found, but no longer possible.
-	w.Rules().Set("school", 0)
+	w.Rules().Set("shifts", 0)
 	if d := schoolDiscovery(t, w); !d.Found || d.Day != 1 || d.Possible {
-		t.Errorf("with school 0: %+v, want found on day 1 and not possible", d)
+		t.Errorf("with shifts 0: %+v, want found on day 1 and not possible", d)
 	}
 	// Through a save and load.
 	back, err := LoadSave(w.Snapshot())
@@ -86,11 +86,11 @@ func TestSchoolDiscovery(t *testing.T) {
 	if d := schoolDiscovery(t, back); !d.Found || d.Day != 1 {
 		t.Errorf("after save and load: %+v, want found on day 1", d)
 	}
-	// Possible only while the rule can work: school, writing, care, town.
+	// Possible only while the rule can work.
 	gates := []struct {
 		rule string
 	}{
-		{"school"}, {"writing"}, {"care"}, {"town"},
+		{"shifts"},
 	}
 	for _, g := range gates {
 		fresh := NewWorld(1)

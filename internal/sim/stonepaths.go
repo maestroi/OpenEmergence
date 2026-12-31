@@ -2,7 +2,7 @@ package sim
 
 import "slices"
 
-// The rule `stone_paths`: from the stone village stage on, the busiest worn
+// Stone paths: from the stone village stage on, the busiest worn
 // paths are paved with stone, square by square. A square costs 1 stone from
 // the store and `stone_work` ticks of work, taken the way building work
 // does. It is the last thing a village spends work and stone on: only with
@@ -12,14 +12,13 @@ import "slices"
 // workAs); no particular shift is required, or paving would only happen
 // while building work exists — exactly when it is gated off.
 // A stone path never fades and walks faster than a worn path; a building
-// placed on one takes the stone with it. With the rule 0 nothing here runs
-// and the game is the one before this change.
+// placed on one takes the stone with it.
 
 func (w *World) stonePathsOn() bool {
-	return w.ruleAt(ruleStonePaths) > 0 && w.layoutOn() && w.evolveOn() && w.stage >= 1
+	return w.shiftsOn() && w.stage >= 1
 }
 
-// StonePaths lists the squares paved with stone, in order; none without the rule.
+// StonePaths lists the squares paved with stone, in order.
 func (w *World) StonePaths() (out []int) {
 	if !w.stonePathsOn() {
 		return nil
@@ -229,7 +228,7 @@ func (w *World) clearStoneUnder(b Building) {
 }
 
 // hashStonePaths adds the paved squares and work in flight to the state hash,
-// only with the rule on.
+// only with shifts on.
 func (w *World) hashStonePaths(h *quickHash) {
 	putInt(h, int64(len(w.stonePaths)))
 	for _, t := range w.StonePaths() {
