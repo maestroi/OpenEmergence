@@ -24,7 +24,7 @@ func (w *World) careOn() bool { return w.ruleAt(ruleCare) > 0 && w.yearsOn() && 
 // childDays is how long a childhood is: with the rule at most a quarter of a
 // life, or a village that is given short lives dies before anybody is grown up.
 func (w *World) childDays() int {
-	days, life := w.Rule("child_days"), w.Rule("life_days")
+	days, life := w.ruleAt(ruleChildDays), w.ruleAt(ruleLife)
 	if w.careOn() && life > 0 {
 		return min(days, max(1, life/4))
 	}

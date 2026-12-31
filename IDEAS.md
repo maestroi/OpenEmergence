@@ -13,7 +13,6 @@ The question behind it all: can an AI run a society when every villager has a mi
 
 The AI has nothing to do for most of a day: everybody asks at the same moment in the morning, once more in the evening, and routine does the rest.
 
-- **A day that is spread out**: people get up, eat and start work at different times, early birds and late risers, so the village looks alive and the questions don't all come at once. Do this before more people.
 - **More people**: the limit is 60 now. Let a village grow to 100 or more, as far as food, homes and the map allow. Needs balance runs, and the page has to stay fast.
 - **More conversations in the day**: people who work side by side or meet at the storehouse talk. It hardly touches food and work.
 - **People react to what happens**: a birth, a death, a fire, a nearly empty store.

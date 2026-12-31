@@ -268,7 +268,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (116 rules ship):
+unit, default and allowed min/max (118 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -501,6 +501,20 @@ in Docker without that file, set the same five rules in the admin panel:
 `shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3 and
 `catch_fish` 2. With `shifts` 1 alone a village survives but hardly grows.
 
+- **A day that is spread out**: with the rule `spread_day` on (1 in a new
+  world, while `shifts` is on), each person has a fixed shift from the
+  world's seed and their name alone, at most `spread_max` ticks (9, an
+  hour and a half) each way, most near the middle. It moves waking, going
+  to bed, the clock meals and the morning choice, so nobody sleeps less
+  or more and the questions do not all come at once; the panel says
+  "an early bird" or "a late riser" for the far-out ones, the same
+  words at every hour of the day. School keeps its hours, evening
+  company keeps its time, and a child follows a parent it lives with
+  — a living parent in its own house; if no parent is at home, a
+  grown-up in its house, and with nobody at home its own hours. When
+  a child grows up it stops following its house and uses the hours
+  its own name draws, so growing up can change its waking, meals and
+  bedtime. A save from before the rule loads with it off.
 - **Work**: each morning a villager chooses a job (farmer, forager, fisher,
   woodcutter, quarrier or builder), and the engine works on it all day. When
   the work runs out, the villager chooses again.

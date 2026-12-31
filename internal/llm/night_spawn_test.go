@@ -48,6 +48,7 @@ func TestSpawnNightVillagersSleep(t *testing.T) {
 // sleep": sleep is the night's decision, not a permanent state.
 func TestSpawnNightSleepEndsAtSix(t *testing.T) {
 	w := sim.NewWorld(42)
+	w.SetRule("spread_day", 0) // pinning the common 06:00 wake; spread_day moves it by design
 	w.SetBrain(NewStub(42))
 	for i := 0; i < 36; i++ {
 		w.Tick()

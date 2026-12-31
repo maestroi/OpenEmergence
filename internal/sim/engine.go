@@ -2157,7 +2157,9 @@ func (w *World) nextToStorehouse(i int) bool {
 			continue
 		}
 		if layout {
-			if b.atDoor(x, y) {
+			// atDoor, with one Span call instead of two: the door is
+			// the row south of the footprint, over its squares.
+			if fw, fh := b.Span(); fh > 0 && y == b.Y+fh && x >= b.X && x < b.X+fw {
 				return true
 			}
 			continue

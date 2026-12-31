@@ -686,10 +686,10 @@ function renderSel(s) {
   const updates = {
     family: rows(...(v.family || []), v.care?.length ? 'Looks after · ' + v.care.join(', ') : ''),
     home: rows(dead && v.home == null ? 'Had no home' : home, 'Food carried · ' + v.carry, v.tool ? 'Has a tool' : ''),
-    character: v.person ? rows((v.is_child ? 'Wants to be · ' : 'Likes best · ') + v.person.likes,
+    character: rows(v.trait, ...(v.person ? [(v.is_child ? 'Wants to be · ' : 'Likes best · ') + v.person.likes,
       ...v.person.stats.map(stat => stat.name + ' · ' + stat.value),
       'Levels · ' + (v.person.levels.map(l => l.job + ' ' + l.level).join(', ') || 'none yet') +
-      (v.person.levels.length ? ' (of 5)' : '')) : [],
+      (v.person.levels.length ? ' (of 5)' : '')] : [])),
     knowledge: rows(...(v.knows || []).map(k => k === 'well' ? 'Knows · how to build a well' : k), v.can_write ? 'Can write' : ''),
     activity: [
       ...(priority && !dead ? [{ key: 'priority', text: priority }] : []),

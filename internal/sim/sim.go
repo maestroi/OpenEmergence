@@ -471,36 +471,40 @@ type World struct {
 	brain          Brain
 	SafetyNet      *NetPolicy // goal-5 M6b rung 2 (GOAL outcome 4): nil = the net is off; a policy routes a starving model-idle villager to food it can reach and corrects nothing else
 	feed           []Event
-	deaths         []Death        // M5 (GOAL outcome 6): every villager that died, in order
-	starvedInStore int            // goal-5 M5a: starvation deaths while the storehouse held food (compare's column)
-	decisions      []SaveDecision // every decision with its tick (GOAL.md L32)
-	decisionBase   int            // M7: ticks <= this are not in the log (autosave windowing)
-	docModelRun    int            // T4: the save document's ModelRun (1 model-backed, 2 stub, 0 pre-T4) — the replay's model-first loop consults it
-	planLog        []SavePlan     // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
-	godLog         []SaveGod      // every god action with its tick (GOAL.md L32)
-	hashes         []uint64       // StateHash after each tick (M6 replay diffs)
-	states         []uint64       // the raw StateHash per tick (M6: a windowed replay re-pins every tick's digest, not just the last)
-	dayStats       []DayStat      // completed game days, in order
-	dayActions     map[string]int // actions decided in the current day
-	relations      [][]int        // M4b: relations[i][j] is i's one-sided score of j, −100..100 from 0
-	sourceCounts   map[string]int // M5: recorded decisions by source (GOAL outcome 5's metrics)
-	daySources     map[string]int // M2a: recorded decisions by source in the current day
-	lastDaySrc     map[string]int // M2a: the last completed game day's sources (the model panel's shares)
-	dayRoutines    int            // M2a: routine actions in the current day
-	lastDayRouts   int            // M2a: routine actions in the last completed game day
-	classCounts    map[string]int // M1a: run totals of the four action classes (GOAL outcome 2)
-	askCounts      map[string]int // M1a: asks by kind (GOAL outcome 1)
-	lastAsk        []int          // M1b-2: tick of each villager's last model ask (the 6-tick spacing)
-	metToday       [][]bool       // M1b-2: met[i][j] — i came next to j today (the meeting rule)
-	memoryOff      bool           // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
-	village        Village        // goal-4: the storehouse stock (GOAL "Storehouse")
-	buildings      []Building     // goal-4: the village's buildings (GOAL "Buildings")
-	births         int            // goal-4 M1d: children born so far (GOAL "Families and births")
-	birthDay       int            // goal-4 M1d: children born in the current game day (the metrics row)
-	birthCooldown  map[int]int    // goal-4 M1d: building index -> tick of its last birth (once every 3 game days per house)
-	lives          Lives          // lives.go: what happened to everybody; not in the state hash
-	watch          lifeWatch      // lives.go
-	proposeRefusal string         // goal-4 M1c: why the last propose was refused (feed)
+	deaths         []Death           // M5 (GOAL outcome 6): every villager that died, in order
+	starvedInStore int               // goal-5 M5a: starvation deaths while the storehouse held food (compare's column)
+	decisions      []SaveDecision    // every decision with its tick (GOAL.md L32)
+	decisionBase   int               // M7: ticks <= this are not in the log (autosave windowing)
+	docModelRun    int               // T4: the save document's ModelRun (1 model-backed, 2 stub, 0 pre-T4) — the replay's model-first loop consults it
+	planLog        []SavePlan        // every landed day plan with its tick (goal-3 GOAL outcome 9: a save records every plan, so a replay re-runs the plan flow without the model)
+	godLog         []SaveGod         // every god action with its tick (GOAL.md L32)
+	hashes         []uint64          // StateHash after each tick (M6 replay diffs)
+	states         []uint64          // the raw StateHash per tick (M6: a windowed replay re-pins every tick's digest, not just the last)
+	dayStats       []DayStat         // completed game days, in order
+	dayActions     map[string]int    // actions decided in the current day
+	relations      [][]int           // M4b: relations[i][j] is i's one-sided score of j, −100..100 from 0
+	sourceCounts   map[string]int    // M5: recorded decisions by source (GOAL outcome 5's metrics)
+	daySources     map[string]int    // M2a: recorded decisions by source in the current day
+	lastDaySrc     map[string]int    // M2a: the last completed game day's sources (the model panel's shares)
+	dayRoutines    int               // M2a: routine actions in the current day
+	lastDayRouts   int               // M2a: routine actions in the last completed game day
+	classCounts    map[string]int    // M1a: run totals of the four action classes (GOAL outcome 2)
+	askCounts      map[string]int    // M1a: asks by kind (GOAL outcome 1)
+	spreadMemo     map[string]int    // spread.go: raw shifts by name, for the spread_max it was drawn with
+	spreadMemoMax  int               // the spread_max spreadMemo was drawn with
+	spreadAskMemo  map[string]uint64 // spread.go: spreadExtra's draw by name and slot; it is a pure draw
+
+	lastAsk        []int       // M1b-2: tick of each villager's last model ask (the 6-tick spacing)
+	metToday       [][]bool    // M1b-2: met[i][j] — i came next to j today (the meeting rule)
+	memoryOff      bool        // M4c: --no-memory turns remembering off (GOAL.md outcome 4's comparison)
+	village        Village     // goal-4: the storehouse stock (GOAL "Storehouse")
+	buildings      []Building  // goal-4: the village's buildings (GOAL "Buildings")
+	births         int         // goal-4 M1d: children born so far (GOAL "Families and births")
+	birthDay       int         // goal-4 M1d: children born in the current game day (the metrics row)
+	birthCooldown  map[int]int // goal-4 M1d: building index -> tick of its last birth (once every 3 game days per house)
+	lives          Lives       // lives.go: what happened to everybody; not in the state hash
+	watch          lifeWatch   // lives.go
+	proposeRefusal string      // goal-4 M1c: why the last propose was refused (feed)
 	// goal-4 M1c: the kind of building that finished on the action just
 	// applied, so applyDecision can carry the decision's own feed line as
 	// "<kind> finished" (GOAL: the feed shows the house rise) — one event,
@@ -558,6 +562,10 @@ type World struct {
 
 	openTick int  // school.go: the tick openMemo was settled for
 	openMemo bool // school.go: schoolOpen for openTick
+
+	pupilsTick int // school.go: the tick and childhood pupilsMemo was settled for
+	pupilsDays int
+	pupilsMemo int
 
 	// evolve.go: the stage, the move under way, the day of the last upgrade the
 	// village began by itself and the news of this tick.
@@ -1233,6 +1241,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.bridgesOn() {
 		w.hashBridges(h) // bridges.go: bridges and work in flight ride the hash only with the rule on
+	}
+	if w.spreadOn() {
+		w.hashSpread(h) // spread.go: the rule and every person's shift ride the hash only with the rule on
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

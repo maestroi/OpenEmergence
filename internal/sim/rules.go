@@ -230,6 +230,12 @@ var defaultRuleTable = []Rule{
 	{Name: "bridge_workers", Unit: "people building at a time", Default: 3, Min: 1, Max: 10},
 	{Name: "bridge_gap", Unit: "squares between two bridges", Default: 6, Min: 0, Max: 32},
 	{Name: "bridge_max_total", Unit: "bridges in all", Default: 3, Min: 0, Max: 20},
+	// Spread day (spread.go): 1 in a new world; a save from before the rule
+	// loads with 0 (laterRules, preChangeRuleDefaults). Counts only while
+	// `shifts` does. Each person wakes, eats, works and goes to bed a few
+	// ticks before or after the old hour, by spread_max ticks at most.
+	{Name: "spread_day", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "spread_max", Unit: "ticks each way, at most", Default: 9, Min: 0, Max: 36},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.
@@ -340,13 +346,29 @@ func (w *World) Rule(name string) int {
 // The on/off rules the engine asks for the most, by their place in the table:
 // looking them up by name was a quarter of a village's computing time.
 var (
-	ruleShifts = ruleIndex("shifts")
-	ruleLayout = ruleIndex("layout")
-	ruleEvolve = ruleIndex("evolve")
-	ruleYears  = ruleIndex("years")
-	rulePeople = ruleIndex("people")
-	ruleCare   = ruleIndex("care")
-	ruleLife   = ruleIndex("life_days")
+	ruleShifts     = ruleIndex("shifts")
+	ruleLayout     = ruleIndex("layout")
+	ruleEvolve     = ruleIndex("evolve")
+	ruleYears      = ruleIndex("years")
+	rulePeople     = ruleIndex("people")
+	ruleCare       = ruleIndex("care")
+	ruleLife       = ruleIndex("life_days")
+	ruleChildDays  = ruleIndex("child_days")
+	ruleEatRelief  = ruleIndex("eat_relief")
+	ruleHungerTick = ruleIndex("hunger_per_tick")
+	ruleEnergyAt   = ruleIndex("energy_routine_at")
+	rulePathSpeed  = ruleIndex("path_speed")
+	rulePathSteps  = ruleIndex("path_steps")
+	ruleStoneSpeed = ruleIndex("stone_speed")
+	ruleCropCost   = ruleIndex("crop_cost")
+	ruleTidy       = ruleIndex("tidy")
+	ruleWriting    = ruleIndex("writing")
+	ruleGoHome     = ruleIndex("go_home")
+	ruleSchool     = ruleIndex("school")
+	ruleStonePaths = ruleIndex("stone_paths")
+	ruleBridges    = ruleIndex("bridges")
+	ruleSpreadDay  = ruleIndex("spread_day")
+	ruleSpreadMax  = ruleIndex("spread_max")
 )
 
 func ruleIndex(name string) int {

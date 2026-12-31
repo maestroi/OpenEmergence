@@ -38,7 +38,7 @@ type Bridge struct {
 // is the one before this change.
 
 func (w *World) bridgesOn() bool {
-	return w.Rule("bridges") > 0 && w.layoutOn() && w.evolveOn() && w.stage >= 1
+	return w.ruleAt(ruleBridges) > 0 && w.layoutOn() && w.evolveOn() && w.stage >= 1
 }
 
 // bridgeDone reports whether t is a square of a finished bridge.

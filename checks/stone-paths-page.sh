@@ -90,9 +90,16 @@ setTimeout(async () => {
       const cr = document.querySelector("canvas").getBoundingClientRect();
       const out = { stone: [], path: [], door: [] };
       const walk = o => {
-        if (out[o.label] && out[o.label].length < (o.label === "path" ? 300 : 20)) {
+        if (out[o.label] && out[o.label].length < 300) {
           const b = o.getBounds();
-          out[o.label].push([cr.left + b.x, cr.top + b.y, b.width, b.height]);
+          // A corner-quarter sprite paints only its quarter(s) of the
+          // rect; the rest is transparent and shows whatever lies
+          // beneath. Record the texture frame so the sampler can
+          // judge only the painted quarters (mask bits NW=1 NE=2
+          // SW=4 SE=8 in the row's frame index).
+          const f = o.texture && o.texture.frame;
+          out[o.label].push([cr.left + b.x, cr.top + b.y, b.width, b.height,
+            f ? f.x / 16 : -1, f ? f.y / 16 : -1]);
         }
         (o.children || []).forEach(walk);
       };
@@ -136,18 +143,50 @@ def px(x, y):
     o = (y*w + x)*ch
     return tuple(out[o:o+ch]) + (255,) if ch < 4 else tuple(out[o:o+4])
 centres = json.load(open(sys.argv[2]))
+# Corner-quarter sprites (path, stone) paint only their quarter(s);
+# judge only those sub-rects, else the transparent rest measures
+# whatever lies beneath. Mask bits (app.js drawCorners, art row):
+# NW=1 NE=2 SW=4 SE=8, frame index = row base (path 0, stone 32) + mask.
+QUARTERS = [(1, 0, 0), (2, 1, 0), (4, 0, 1), (8, 1, 1)]
+# Stone quarters are drawn over the path quarter at the same corner:
+# a path rect with a stone twin measures the stone, not the path.
+stone_keys = {tuple(int(round(v)) for v in r[:4]) for r in centres.get("stone", [])}
+# Doorsteps (gravel) are mostly transparent too: a door rect over a
+# path or stone quarter measures the quarter beneath, not the
+# doorstep. Skip door rects that overlap any path or stone rect.
+under = []
+for k in ("path", "stone"):
+    for r in centres.get(k, []):
+        under.append((int(round(r[0])), int(round(r[1])), int(round(r[2])), int(round(r[3]))))
+def overlaps(r):
+    x, y, rw, rh = (int(round(v)) for v in r[:4])
+    return any(x < ux+uw and ux < x+rw and y < uy+uh and uy < y+rh for ux, uy, uw, uh in under)
 for kind, rects in centres.items():
-    for idx, (x, y, rw, rh) in enumerate(rects):
+    for idx, rect in enumerate(rects):
+        if kind == "path" and tuple(int(round(v)) for v in rect[:4]) in stone_keys:
+            continue
+        if kind == "door" and overlaps(rect):
+            continue
+        x, y, rw, rh = rect[:4]
         x0, y0 = int(round(x)), int(round(y))
         x1, y1 = x0 + max(1, int(round(rw))), y0 + max(1, int(round(rh)))
+        boxes = [(x0, y0, x1, y1)]
+        if kind in ("path", "stone") and len(rect) >= 6 and rect[4] >= 0:
+            base = 0 if kind == "path" else 32
+            mask = int(round(rect[4])) - base
+            hx, hy = (x1 - x0) // 2, (y1 - y0) // 2
+            boxes = [(x0 + qx*hx, y0 + qy*hy, x0 + qx*hx + max(1, hx), y0 + qy*hy + max(1, hy))
+                     for bit, qx, qy in QUARTERS if mask & bit]
+            if not boxes: boxes = [(x0, y0, x1, y1)]
         grey = sand = other = 0
-        for cy in range(max(0, y0), min(h, y1)):
-            for cx in range(max(0, x0), min(w, x1)):
-                r, g, b, a = px(cx, cy)
-                if a < 128: other += 1
-                elif max(r, g, b) - min(r, g, b) <= 25 and 90 <= r <= 200: grey += 1
-                elif r > g + 25 and r > b + 25: sand += 1
-                else: other += 1
+        for bx0, by0, bx1, by1 in boxes:
+            for cy in range(max(0, by0), min(h, by1)):
+                for cx in range(max(0, bx0), min(w, bx1)):
+                    r, g, b, a = px(cx, cy)
+                    if a < 128: other += 1
+                    elif max(r, g, b) - min(r, g, b) <= 25 and 90 <= r <= 200: grey += 1
+                    elif r > g + 25 and r > b + 25: sand += 1
+                    else: other += 1
         print(kind, idx, grey, sand, other)
 PY
 

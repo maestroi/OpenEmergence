@@ -22,7 +22,7 @@ type Graveyard struct {
 	H int `json:"h"`
 }
 
-func (w *World) tidyOn() bool { return w.Rule("tidy") > 0 }
+func (w *World) tidyOn() bool { return w.ruleAt(ruleTidy) > 0 }
 
 // Graveyard is the yard, or false when there is none.
 func (w *World) Graveyard() (Graveyard, bool) {
@@ -455,7 +455,7 @@ func (w *World) pathFor(i, x, y int) [][2]int {
 // cropSearch reports whether planted squares cost more than grass, so the
 // walk needs the third step cost. Otherwise the two-queue search stays.
 func (w *World) cropSearch() bool {
-	if !w.tidyOn() || w.fieldDest || w.Rule("crop_cost") == w.Rule("path_speed") {
+	if !w.tidyOn() || w.fieldDest || w.ruleAt(ruleCropCost) == w.ruleAt(rulePathSpeed) {
 		return false
 	}
 	for _, f := range w.field {
@@ -509,8 +509,8 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 		buf = make([]int32, 3*n)
 	}
 	cost, prev, enter := buf[:n], buf[n:2*n], buf[2*n:]
-	grass, worn, crop := int32(w.Rule("path_speed")), w.Rule("path_steps"), int32(w.Rule("crop_cost"))
-	stone := int32(w.Rule("stone_speed"))
+	grass, worn, crop := int32(w.ruleAt(rulePathSpeed)), w.ruleAt(rulePathSteps), int32(w.ruleAt(ruleCropCost))
+	stone := int32(w.ruleAt(ruleStoneSpeed))
 	planted := w.plantedMap()
 	for t := range enter {
 		enter[t], cost[t] = grass, -1
@@ -525,7 +525,8 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 			enter[t] = stone
 		}
 	}
-	if w.bridgesOn() {
+	bridges := w.bridgesOn() // once: rules and stage do not change mid-search
+	if bridges {
 		for t := range w.bridgeTiles {
 			enter[t] = 100
 		}
@@ -586,7 +587,7 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 				continue
 			}
 			u := y*size + x
-			if cost[u] >= 0 || tiles[u] != Grass && !w.bridgeDone(u) && !w.bridgeTry(u) || walls[u] && !walls[t] {
+			if cost[u] >= 0 || tiles[u] != Grass && !(bridges && w.bridgeTiles[u]) && !w.bridgeHyp[u] || walls[u] && !walls[t] {
 				continue
 			}
 			cost[u], prev[u] = cost[t]+enter[u], int32(t)

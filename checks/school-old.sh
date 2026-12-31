@@ -10,7 +10,7 @@ EV="$GITDIR/openloop-evidence"; mkdir -p "$EV" /tmp/opencode
 R="$EV/school-old.txt"; : > "$R"
 go test ./internal/sim -run '^TestSchoolOffIsTheOldGame$|^TestSchoolOldSaveLoadsOff$' -count=1 -v 2>&1 | tee -a "$R" | grep -q '^--- PASS: TestSchoolOffIsTheOldGame' || exit 1
 go build -o /tmp/opencode/oe-school-old ./cmd/openemergence || exit 1
-printf '{"rules":[{"name":"school","value":0}]}\n' > /tmp/opencode/school-off.json
+printf '{"rules":[{"name":"school","value":0},{"name":"spread_day","value":0}]}\n' > /tmp/opencode/school-off.json
 state=$(/tmp/opencode/oe-school-old run --seed 1 --ticks 14400 --llm stub --rules /tmp/opencode/school-off.json 2>/dev/null | grep '^state:') || exit 1
 printf '%s\n' "$state" | tee -a "$R"
 [ "$state" = "state: 15f923006e48f5fb" ] || { printf 'FAIL: seed 1 with school 0 ends %s, want state: 15f923006e48f5fb\n' "$state" | tee -a "$R"; exit 1; }

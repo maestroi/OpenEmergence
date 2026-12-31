@@ -4,8 +4,8 @@
 # names (read as checks/school-tryit-day180.sh does) and served
 # paused. World B: seed 1 with a rules file setting
 # school_children to 20, same ticks (if B has no child with
-# home_teacher there, the first later day that has one is used and
-# its tick is written in below by the search). At 1280x800 and
+# home_teacher there, the latest earlier day that has one is used
+# and its tick is written in below by the search). At 1280x800 and
 # 390x844 in world A: a sprite labelled `school` is drawn with a
 # texture no other building label uses, at least one child with
 # action "school" stands in the door row and one of them is drawn,
@@ -52,8 +52,11 @@ printf '{"rules":[{"name":"school_children","value":20}]}\n' > "$RULES_B"
 "$BIN" run --seed 4 --ticks "$TICKS" --llm stub --rules "$RULES_B" --save "$SAVE_B" >/dev/null 2>&1 \
 	|| die "world B could not be played (seed 4, $TICKS ticks, school_children 20)"
 
-# World B, if it has no child with home_teacher at TICKS: take the
-# first later day (same time of day) that has one.
+# World B, if it has no child with home_teacher at TICKS: home
+# teaching shows before the school stands and is hidden once a child
+# goes to school, so the anchor tick may already be past it. Scan
+# back from the anchor, day by day, and keep the latest day that has
+# one (same time of day).
 b_has_home() {
 	"$BIN" serve --load "$1" --port "$PORT" --llm stub >"$LOG" 2>&1 &
 	_bp=$!
@@ -65,19 +68,24 @@ b_has_home() {
 }
 B_TICKS=$TICKS
 if ! b_has_home "$SAVE_B"; then
-	_prev=$SAVE_B
-	for _day in $(seq 1 60); do
-		_next=/tmp/opencode/school-page-B-day$((TICKS/144 + _day)).json
+	B_TICKS=
+	_back=21
+	_start=$((TICKS - _back*144))
+	_prev=/tmp/opencode/school-page-B-back.json
+	"$BIN" run --seed 4 --ticks "$_start" --llm stub --rules "$RULES_B" --save "$_prev" >/dev/null 2>&1 \
+		|| die "world B could not be played back to tick $_start"
+	for _day in $(seq 1 $_back); do
+		_next=/tmp/opencode/school-page-B-day$((TICKS/144 - _back + _day)).json
 		"$BIN" run --load "$_prev" --ticks 144 --llm stub --save "$_next" >/dev/null 2>&1 \
-			|| die "world B could not be played on to day $((TICKS/144 + _day))"
-		if b_has_home "$_next"; then SAVE_B=$_next; B_TICKS=$((TICKS + _day*144)); break; fi
+			|| die "world B could not be played on to day $((TICKS/144 - _back + _day))"
+		if b_has_home "$_next"; then SAVE_B=$_next; B_TICKS=$((_start + _day*144)); fi
 		_prev=$_next
 	done
-	[ "$B_TICKS" -ne "$TICKS" ] || die "world B has no child with home_teacher within 60 days after tick $TICKS"
-	echo "school-page: world B first home_teacher day: tick $B_TICKS"
+	[ -n "${B_TICKS:-}" ] || die "world B has no child with home_teacher within 21 days before tick $TICKS"
+	echo "school-page: world B home_teacher day: tick $B_TICKS"
 fi
 
-start_serve() { # $1 = save file, $2 = world (A or B)
+start_serve() { # $1 = save file, $2 = world (A or B), $3 = anchor tick of the save
 	"$BIN" serve --load "$1" --port "$PORT" --llm stub >"$LOG" 2>&1 &
 	echo $! > "$PID"
 	for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -94,8 +102,10 @@ start_serve() { # $1 = save file, $2 = world (A or B)
 			|| die "world B has no child with home_teacher in the served village"
 	fi
 	STATE_TICK=$(curl -s "$S/api/state" | jq -r '.tick')
-	[ "$STATE_TICK" -ge "$TICKS" ] && [ $((STATE_TICK % 144)) -lt 72 ] \
-		|| die "the served village is not paused in the morning (tick $STATE_TICK)"
+	# Paused at the save's own tick (a few ticks of start-up drift,
+	# never a whole morning): the drive plays from there.
+	[ "$STATE_TICK" -ge "$3" ] && [ $((STATE_TICK - $3)) -lt 12 ] \
+		|| die "the served village is not paused at the save (tick $STATE_TICK, want $3)"
 }
 stop_serve() { [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -f "$PID"; sleep 1; }
 
@@ -362,12 +372,12 @@ setTimeout(async () => {
 }, 500);
 EOF
 for world in A B; do
-	if [ "$world" = A ]; then SAVE=$SAVE_A; else SAVE=$SAVE_B; fi
+	if [ "$world" = A ]; then SAVE=$SAVE_A; ANCHOR=$TICKS; else SAVE=$SAVE_B; ANCHOR=$B_TICKS; fi
 	for spec in "desktop 9351 1280 800 0" "phone 9352 390 844 1"; do
 		set -- $spec
 		# Each viewport gets a fresh paused morning: the drive plays past
 		# noon, so a second viewport on the same server would see 13:00.
-		start_serve "$SAVE" "$world"
+		start_serve "$SAVE" "$world" "$ANCHOR"
 		"$NODE" "$DRIVER" "$CHROME" "$2" "$S" "$EV" "$1" "$3" "$4" "$5" "$world" || { stop_serve; die "school-page $world $1 drive failed"; }
 		stop_serve
 	done

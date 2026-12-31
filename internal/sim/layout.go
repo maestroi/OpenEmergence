@@ -101,7 +101,7 @@ func (w *World) Reason(i int) string {
 	return "The nearest free spot to a store."
 }
 
-func (w *World) isPath(t int) bool { return w.wear[t] >= w.Rule("path_steps") }
+func (w *World) isPath(t int) bool { return w.wear[t] >= w.ruleAt(rulePathSteps) }
 
 // search looks for the quickest ways from the squares in from, until it comes
 // to a square that fits (nil: over the whole map). It returns that square or
@@ -120,8 +120,8 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 		buf = make([]int32, 3*n)
 	}
 	cost, prev, enter := buf[:n], buf[n:2*n], buf[2*n:]
-	grass, worn := int32(w.Rule("path_speed")), w.Rule("path_steps")
-	stone := int32(w.Rule("stone_speed"))
+	grass, worn := int32(w.ruleAt(rulePathSpeed)), w.ruleAt(rulePathSteps)
+	stone := int32(w.ruleAt(ruleStoneSpeed))
 	for t := range enter {
 		enter[t], cost[t] = grass, -1
 	}
@@ -136,7 +136,8 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 		}
 	}
 	// A finished bridge is walked like a path; one being measured is too.
-	if w.bridgesOn() {
+	bridges := w.bridgesOn() // once: rules and stage do not change mid-search
+	if bridges {
 		for t := range w.bridgeTiles {
 			enter[t] = 100
 		}
@@ -180,7 +181,7 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 			u := y*size + x
 			// out of a building is allowed, into one is not; a finished
 			// bridge (or one being measured) is water that may be walked
-			if cost[u] >= 0 || tiles[u] != Grass && !w.bridgeDone(u) && !w.bridgeTry(u) || walls[u] && !walls[t] {
+			if cost[u] >= 0 || tiles[u] != Grass && !(bridges && w.bridgeTiles[u]) && !w.bridgeHyp[u] || walls[u] && !walls[t] {
 				continue
 			}
 			cost[u], prev[u] = cost[t]+enter[u], int32(t)
@@ -614,7 +615,7 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school", "stone_paths", "bridges"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school", "stone_paths", "bridges", "spread_day"}
 
 // shortLives are the days people lived and grew up in before the rule `care`.
 var shortLives = []SaveRule{{Name: "life_days", Value: 120}, {Name: "child_days", Value: 12}}

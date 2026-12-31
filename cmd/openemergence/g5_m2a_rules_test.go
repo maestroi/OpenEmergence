@@ -155,6 +155,7 @@ func TestG5M2aRulesEditableMarkedAndReset(t *testing.T) {
 func TestG5M2aRuleCountsFromNextTick(t *testing.T) {
 	sawSleep := func(ruleValue int) bool {
 		w := sim.NewWorld(1)
+		w.SetRule("spread_day", 0) // the comparison is about energy_routine_at alone
 		srv := httptest.NewServer(newHandler(w))
 		defer srv.Close()
 		if ruleValue > 0 {

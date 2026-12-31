@@ -21,7 +21,7 @@ func TestSchoolOffIsTheOldGame(t *testing.T) {
 	} {
 		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
 			t.Parallel()
-			w := peopled(t, seed, 64, map[string]int{"school": 0})
+			w := peopled(t, seed, 64, map[string]int{"school": 0, "spread_day": 0}) // spread_day 0: pinning the old game
 			w.SetSafetyNet(true)
 			ticks(w, 14400)
 			if got := w.StateHash(); got != want {
