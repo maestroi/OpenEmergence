@@ -54,7 +54,9 @@ func TestLifeStoryKeepsPlansFromPlay(t *testing.T) {
 	for _, p := range w.Lives().People {
 		s := askLife(t, box, "person="+str(p.ID))
 		for _, line := range s.Story {
-			if strings.Contains(line.Text, "as wanted") || strings.Contains(line.Text, "gave up") {
+			// The story sentences start capitalised, so a given-up
+			// plan reads "Gave up …"; "as wanted" stays lower-case.
+			if strings.Contains(line.Text, "as wanted") || strings.Contains(strings.ToLower(line.Text), "gave up") {
 				found++
 				if line.When == "" || !strings.HasSuffix(line.Text, ".") {
 					t.Errorf("%s: plan line %+v", p.Name, line)
