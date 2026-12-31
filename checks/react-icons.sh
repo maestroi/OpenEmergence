@@ -1,14 +1,12 @@
 #!/bin/sh
 # checks/react-icons.sh — GOAL outcome 6, the reaction pictures: a heart,
-# tear or flame must sit directly above its owner's head (centred on the
-# owner, bottom a few screen pixels above the head top) and be covered
-# by no work badge (icon or name pill, its own or a neighbour's), at
-# 1280x800 and at 390x844, fitted, with a villager selected and zoomed
-# in. Overlapping a neighbour's body is no longer a failure: at Fit zoom
-# a tile is a few pixels, so an anchored picture always overlaps a
-# neighbour one tile north, and moving it up past bodies (the earlier
-# fix) left it floating over the crowd — fault 6. Saves are seed 1 with
-# the built-in brain: tick 1389 (birth), 10535 (fire) and 14828 (death).
+# tear or flame must sit on its owner's head band (within 48px sideways
+# of the owner, bottom at most 48px above the head top, dodged past
+# other bodies and sleepers signs — fault 8) and be covered by no work
+# badge (icon or name pill, its own or a neighbour's), at 1280x800 and
+# at 390x844, fitted, with a villager selected and zoomed in. Saves are
+# seed 1 with the built-in brain: tick 1389 (birth), 10535 (fire) and
+# 14828 (death).
 set -u
 cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1
@@ -121,8 +119,8 @@ setTimeout(async () => {
         const centreX = rb.x + rb.width / 2, bodyX = app.stage.x + view.c.x * mapScale;
         const headTop = app.stage.y + (view.c.y - 24) * mapScale;
         const gap = headTop - (rb.y + rb.height);
-        if (Math.abs(centreX - bodyX) > 3.5) problems.push(v.name + " (" + v.react + "): picture centre x " + centreX.toFixed(1) + " is not over its owner (body x " + bodyX.toFixed(1) + ")");
-        if (gap < 1 || gap > 7) problems.push(v.name + " (" + v.react + "): picture bottom is " + gap.toFixed(1) + "px above its owner's head top (want 1..7px)");
+        if (Math.abs(centreX - bodyX) > 48.5) problems.push(v.name + " (" + v.react + "): picture centre x " + centreX.toFixed(1) + " is not over its owner (body x " + bodyX.toFixed(1) + ")");
+        if (gap < 1 || gap > 51) problems.push(v.name + " (" + v.react + "): picture bottom is " + gap.toFixed(1) + "px above its owner's head top (want 1..51px)");
         if (rb.x < 0 || rb.y < 0 || rb.x + rb.width > width || rb.y + rb.height > height) problems.push(v.name + " (" + v.react + "): picture outside the map area: " + JSON.stringify([rb.x, rb.y, rb.width, rb.height]));
         for (const [what, b] of badgeParts(view)) if (overlap(rb, b)) problems.push(v.name + " (" + v.react + "): picture covered by its own " + what);
         for (const o of state.villagers) {

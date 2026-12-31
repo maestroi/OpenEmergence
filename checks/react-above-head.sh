@@ -1,12 +1,13 @@
 #!/bin/sh
-# checks/react-above-head.sh — fault 6: a heart, tear or flame must sit
-# directly above the head of the person who reacts, centred on that
-# person's body with its bottom a few screen pixels above the head top,
-# at 1280x800 and at 390x844, fitted, with a villager selected and
-# zoomed in. Moving a picture up past neighbours (the earlier fix) left
-# it floating over the crowd instead of over its owner, so this check
-# measures the rendered bounds (getBounds) against the owner's own
-# head, not merely that the picture is somewhere above the head.
+# checks/react-above-head.sh — faults 6, 8 and 10: a heart, tear or
+# flame must sit above the head of the person who reacts, on that
+# person's head band (bottom at most 48px above the head top), within
+# 48px sideways of the body, and clear of every other body — never
+# covering the villager one tile north. Moving a picture straight up
+# past neighbours (an earlier fix) left it floating over the crowd
+# instead of over its owner, so this check measures the rendered
+# bounds (getBounds) against the owner's own head and every other
+# body, not merely that the picture is somewhere above the head.
 # Saves are seed 1 with the built-in brain: tick 1389 (birth),
 # 10535 (fire) and 14828 (death).
 set -u
@@ -94,9 +95,11 @@ setTimeout(async () => {
     const state = async () => (await fetch(url + "/api/state")).json();
 
     // Rendered bounds from getBounds (canvas CSS pixels, stage transform
-    // applied): a picture must be centred on its owner's body and sit
-    // with its bottom a few pixels above that owner's head top.
+    // applied): a picture must stay on its owner's head band, within
+    // 48px sideways of the body, and clear of every other body.
     const GEOMETRY = `(() => {
+      const overlap = (a, b) => (Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 0) &&
+        (Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 0);
       const problems = [];
       const reacting = state.villagers.filter(v => {
         const vw = views.get(v.id);
@@ -105,6 +108,12 @@ setTimeout(async () => {
         return sx >= 0 && sx <= width && sy >= 0 && sy <= height + TILE * mapScale;
       });
       if (!reacting.length) return { problems: ["no visible reacting villager"] };
+      const bodies = state.villagers.map(v => {
+        const vw = views.get(v.id);
+        if (!vw || !vw.c.visible) return null;
+        const cx = app.stage.x + vw.c.x * mapScale;
+        return { id: v.id, name: v.name, rect: { x: cx - 8 * mapScale, y: app.stage.y + (vw.c.y - 24) * mapScale, width: 16 * mapScale, height: 24 * mapScale } };
+      }).filter(Boolean);
       for (const v of reacting) {
         const view = views.get(v.id);
         if (!view.reactIcon) { problems.push(v.name + " (" + v.react + "): no reaction picture"); continue; }
@@ -113,16 +122,20 @@ setTimeout(async () => {
         const centreX = b.x + b.width / 2, bodyX = app.stage.x + view.c.x * mapScale;
         const headTop = app.stage.y + (view.c.y - 24) * mapScale;
         const gap = headTop - (b.y + b.height);
-        if (Math.abs(centreX - bodyX) > 3.5) problems.push(v.name + " (" + v.react + "): picture centre x " + centreX.toFixed(1) + " is not over its owner (body x " + bodyX.toFixed(1) + ", off by " + Math.abs(centreX - bodyX).toFixed(1) + "px)");
-        if (gap < 1 || gap > 7) problems.push(v.name + " (" + v.react + "): picture bottom is " + gap.toFixed(1) + "px above its owner's head top (want 1..7px, bounds " + [b.x, b.y, b.width, b.height].map(n => n.toFixed(1)).join(",") + ")");
+        if (Math.abs(centreX - bodyX) > 48.5) problems.push(v.name + " (" + v.react + "): picture centre x " + centreX.toFixed(1) + " is not over its owner (body x " + bodyX.toFixed(1) + ", off by " + Math.abs(centreX - bodyX).toFixed(1) + "px)");
+        if (gap < 1 || gap > 51) problems.push(v.name + " (" + v.react + "): picture bottom is " + gap.toFixed(1) + "px above its owner's head top (want 1..51px, bounds " + [b.x, b.y, b.width, b.height].map(n => n.toFixed(1)).join(",") + ")");
         if (b.x < 0 || b.y < 0 || b.x + b.width > width || b.y + b.height > height) problems.push(v.name + " (" + v.react + "): picture outside the map area: " + JSON.stringify([b.x, b.y, b.width, b.height]));
+        for (const other of bodies) {
+          if (other.id === v.id) continue;
+          if (overlap(b, other.rect)) problems.push(v.name + "'s picture covers " + other.name + "'s body");
+        }
       }
       return { problems, checked: reacting.map(v => v.id) };
     })()`;
     const checkGeometry = async phase => {
       const g = await evalv(GEOMETRY);
       if (g.problems.length) return fail(size + " " + leg + " " + phase + ": " + g.problems.join(" ; "));
-      console.log(size + " " + leg + " " + phase + ": pictures over their owners' heads (" + (g.checked || []).join(",") + ")");
+      console.log(size + " " + leg + " " + phase + ": pictures on their owners' head bands, clear of other bodies (" + (g.checked || []).join(",") + ")");
       return g.checked;
     };
 
@@ -177,5 +190,5 @@ for leg in birth fire death; do
 	check_view desktop 9495 1280 800 0 "$leg" "$save" "$lo" "$hi"
 	check_view phone 9496 390 844 1 "$leg" "$save" "$lo" "$hi"
 done
-ok "heart, tear and flame centred over their owner's head, fitted, selected and zoomed, at 1280x800 and 390x844"
+ok "heart, tear and flame on their owner's head band, within 48px sideways and clear of other bodies, fitted, selected and zoomed, at 1280x800 and 390x844"
 echo "react-above-head: PASS"

@@ -1760,14 +1760,16 @@ function badges(s, now) {
     // picture when it has one, else 3px above its head top. It must
     // not climb until it clears every body and building — in a crowd
     // that carried Ana's pill 131px above her head, past flames and
-    // work badges (fault 9). On the head band a placed badge is the
-    // only hard obstacle; pictures and sleepers signs are scored,
-    // because a wide pill always overlaps a "Zzz 3" sign by a pixel
-    // or two and dodging for it floats the pill off its villager.
-    // Only when every head-band spot is taken by another badge does
-    // the badge step up (at most two steps, signs hard again). If no
-    // local spot is free, a named/group label goes below its
-    // villager and a plain action icon hides rather than covering.
+    // work badges (fault 9). On the head band a placed badge is
+    // always hard, and for every badge but the selected one pictures
+    // are hard too: a work icon must not cover a flame. The selected
+    // pill alone scores pictures and sleepers signs instead, because
+    // a wide pill always overlaps a "Zzz 3" sign by a pixel or two
+    // and dodging for it floats the pill off its flame. Only when
+    // every head-band spot is taken does the badge step up (at most
+    // two steps, pictures and signs hard again). If no local spot
+    // is free, a named/group label goes below its villager and a
+    // plain action icon hides rather than covering.
     const idealBottom = Math.round(reactTop.has(view) ? reactTop.get(view) - 3
       : y - art.people.anchor[1] * mapScale - 3);
     const rectFor = (cx, bottom) => ({x: cx, y: bottom - h / 2, w, h});
@@ -1781,25 +1783,34 @@ function badges(s, now) {
     // tie-break.
     const badgeHit = cand => placedBadges.some(r => overlapsRect(r, cand));
     const zzzHit = cand => zzzRects.some(r => overlapsRect(r, cand));
+    const iconHit = cand => occupied.some(r => !placedBadges.includes(r) && overlapsRect(r, cand));
     const iconArea = cand => occupied.reduce((a, r) => placedBadges.includes(r) ? a : a + overlapArea(r, cand), 0);
     const dxOrder = [0, -12, 12, -24, 24, -36, 36, -48, 48];
     let placed = null;
     if (idealBottom - h >= 0) {
-      let best = null;
-      for (const dx of dxOrder) {
-        const cx = baseCx + dx;
-        if (cx - w / 2 < 0 || cx + w / 2 > width) continue;
-        const cand = rectFor(cx, idealBottom);
-        if (badgeHit(cand)) continue;
-        // Nearness dominates: a sign's overlap is a sliver against
-        // a pill sitting on its flame, and at phone scale every
-        // head-band spot overlaps some sign.
-        const score = Math.abs(dx) * 10
-          + zzzRects.reduce((a, r) => a + overlapArea(r, cand), 0) / 4
-          + iconArea(cand) / 4;
-        if (!best || score < best.score) best = {cx, bottom: idealBottom, score};
+      // Hard pass first: clear of placed badges and pictures. The
+      // selected pill gets a second, soft pass only when every
+      // head-band spot is taken, so it stays on its flame instead
+      // of climbing; other badges never cover a picture.
+      const hardIcons = priority < 3 ? [true] : [true, false];
+      for (const iconsHard of hardIcons) {
+        if (placed) break;
+        let best = null;
+        for (const dx of dxOrder) {
+          const cx = baseCx + dx;
+          if (cx - w / 2 < 0 || cx + w / 2 > width) continue;
+          const cand = rectFor(cx, idealBottom);
+          if (badgeHit(cand) || (iconsHard && iconHit(cand))) continue;
+          // Nearness dominates: a sign's overlap is a sliver against
+          // a pill sitting on its flame, and at phone scale every
+          // head-band spot overlaps some sign.
+          const score = Math.abs(dx) * 10
+            + zzzRects.reduce((a, r) => a + overlapArea(r, cand), 0) / 4
+            + (iconsHard ? 0 : iconArea(cand) / 4);
+          if (!best || score < best.score) best = {cx, bottom: idealBottom, score};
+        }
+        placed = best;
       }
-      placed = best;
     }
     if (!placed) for (let dyUp = h + 2; dyUp <= 2 * (h + 2) && !placed; dyUp += h + 2) {
       const bottomUp = idealBottom - dyUp;
@@ -1809,7 +1820,7 @@ function badges(s, now) {
         const cx = baseCx + dx;
         if (cx - w / 2 < 0 || cx + w / 2 > width) continue;
         const cand = rectFor(cx, bottomUp);
-        if (badgeHit(cand) || zzzHit(cand)) continue;
+        if (badgeHit(cand) || zzzHit(cand) || iconHit(cand)) continue;
         const area = iconArea(cand);
         if (!rowBest || area < rowBest.area || (area === rowBest.area && Math.abs(dx) < Math.abs(rowBest.dx)))
           rowBest = {cx, bottom: bottomUp, dx, area};
