@@ -351,6 +351,17 @@ type Villager struct {
 	lastDayTalk     int
 	dayTalkUntil    int
 
+	// react.go: what this person has heard of (mind), the reaction it is
+	// asked about now (reactAsk), and a trip to the event it went to
+	// (reactActive, reactTrip, reactUntil, reactArrived).
+	mind         Reaction
+	reactAsk     Reaction
+	reactNeed    bool // a reaction ask is due, beside any job choice
+	reactActive  bool
+	reactTrip    Reaction
+	reactUntil   int
+	reactArrived bool
+
 	since int       // years.go: the tick it became single, of a dead one the tick it died
 	from  [2]string // years.go: the names of its parents, which stay when their graves are gone
 
@@ -607,6 +618,23 @@ type World struct {
 	queues [3][]int32
 
 	talks []Talk // talk.go: for whoever watches, no part of the world
+
+	// react.go: births, deaths and fires not all asked about yet, and
+	// the number of events so far. The counters are diagnostics for
+	// outcome 3 and 4 measurement; they ride neither the save nor the
+	// hash.
+	reactPending       []reactNotice
+	reactSeq           int
+	reactEvents        int
+	reactAsked         int
+	reactWent          int
+	reactVisitedEvents int
+	reactVisited       map[int]bool
+	reactAskedEvents   int
+	reactAskedSet      map[int]bool
+	reactExpiredEvents int
+	reactTrips         int
+	reactActiveTicks   int
 
 	yard      Graveyard // tidy.go: the graveyard, empty until the first death
 	sown      []bool
@@ -943,6 +971,11 @@ func (w *World) Survivors() int {
 	return n
 }
 
+// Stock reports the storehouse stock: food, wood, stone and fish.
+func (w *World) Stock() (food, wood, stone, fish int) {
+	return w.village.Food, w.village.Wood, w.village.Stone, w.village.Fish
+}
+
 // TickCount reports how many ticks the world has run since it was born (the
 // metrics' game-day count derives from it, G6M1).
 func (w *World) TickCount() int { return w.tick }
@@ -1259,6 +1292,7 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.dayTalkOn() {
 		w.hashDayTalk(h) // daytalk.go: the counters ride the hash only with the rule on
+		w.hashReact(h)   // react.go: reactions ride the hash only with day_talk on
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

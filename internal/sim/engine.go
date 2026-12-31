@@ -245,6 +245,7 @@ func (w *World) Tick() []Event {
 			}
 			w.pushFeed(de)
 			events = append(events, de)
+			w.noteDeath(i) // react.go: the close people hear of it
 			w.lost(i)
 			w.lastWellKnower(i) // goal-9 M12: the last who knew how to build a well
 			w.writingIdea(i)    // writing: the first loss after the workshop

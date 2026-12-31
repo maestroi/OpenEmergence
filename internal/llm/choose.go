@@ -35,6 +35,20 @@ const (
 // Choose picks the job where the most hands are missing, with a small bent of
 // the villager's own; the evening is for company unless the store is empty.
 func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
+	if v.Slot == "react" {
+		// Closer people go more often, and sociable ones more often
+		// than shy ones. A small draw from the name and the event
+		// keeps it a choice, not a rule.
+		score := v.React.Feeling/2 + (v.Charisma-5)*3
+		if v.React.Close {
+			score += 10
+		}
+		score += int(nameHash(v.Name+fmt.Sprint(v.React.Tick))%41) - 20
+		if score >= 21 {
+			return sim.Choice{Do: "go there", Why: "wants to be there", Source: "stub"}, nil
+		}
+		return sim.Choice{Do: "carry on", Why: "the work waits", Source: "stub"}, nil
+	}
 	if v.Slot == "evening" {
 		if v.Reserve < reserveEmpty {
 			return sim.Choice{Do: "work on", Why: "the store is nearly empty", Source: "stub"}, nil
@@ -134,7 +148,35 @@ Reply with JSON only: {"do": one of the actions, "why": "under 10 words, in your
 
 // Choose asks the model. An answer that is late, broken or not on offer
 // becomes the built-in choice, marked and counted as a failure.
+const reactSystem = `You are one villager in a small village. Something has happened to someone close to you. You choose whether to go there or carry on with your work.
+Reply with JSON only: {"do": one of the actions, "why": "under 10 words, in your own voice"}`
+
+// HTTPClient.Choose for a reaction: the model decides with what happened,
+// to whom, how it feels about that person, its character and its work.
 func (c *HTTPClient) Choose(v sim.ChoiceView) (sim.Choice, error) {
+	if v.Slot == "react" {
+		var reply struct {
+			Do  string `json:"do"`
+			Why string `json:"why"`
+		}
+		content, err := c.chatAfterTalk(reactSystem, reactPrompt(v), ChoiceMaxTokens, true, false, v.Options...)
+		if err == nil {
+			if json.Unmarshal([]byte(content), &reply) != nil {
+				err = errors.New("invalid JSON reply")
+			} else if !slices.Contains(v.Options, reply.Do) {
+				err = fmt.Errorf("%q is not an option", reply.Do)
+			}
+		}
+		if err == nil {
+			return sim.Choice{Do: reply.Do, Why: reply.Why, Source: "model"}, nil
+		}
+		fb, _ := (&Stub{}).Choose(v)
+		fb.Source = "fallback"
+		atomic.AddInt64(&c.failed, 1)
+		logFailure(v.Name, err)
+		fb.Why = plainFailure(v.Name) + " fallback: " + fb.Why
+		return fb, nil
+	}
 	tokens := ChoiceMaxTokens
 	if c.MaxTokens > 0 || c.Think {
 		tokens = c.decisionMaxTokens()
@@ -169,6 +211,41 @@ func (c *HTTPClient) Choose(v sim.ChoiceView) (sim.Choice, error) {
 		}
 	}
 	return fb, nil
+}
+
+// reactPrompt tells what happened, to whom, how the villager feels
+// about that person, its character and its work.
+func reactPrompt(v sim.ChoiceView) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "You are %s: %s.", v.Name, v.Personality)
+	if v.Nature != "" {
+		fmt.Fprintf(&b, " You are %s.", v.Nature)
+	}
+	if v.Last != "" {
+		fmt.Fprintf(&b, " Your work today is %s.", v.Last)
+	}
+	switch v.React.Kind {
+	case "birth":
+		fmt.Fprintf(&b, " %s had a child: %s.", v.React.Other, v.React.Subject)
+	case "death":
+		fmt.Fprintf(&b, " %s died.", v.React.Subject)
+	case "fire":
+		fmt.Fprintf(&b, " The %s at %s burned down.", v.React.Subject, v.React.Other)
+	}
+	switch {
+	case v.React.Close:
+		b.WriteString(" That person is family to you.")
+	case v.React.Feeling >= sim.FriendAt:
+		b.WriteString(" That person is a good friend of yours.")
+	case v.React.Feeling > 0:
+		b.WriteString(" You like that person.")
+	case v.React.Feeling < 0:
+		b.WriteString(" You do not care much for that person.")
+	}
+	fmt.Fprintf(&b, " Hunger %d, energy %d, health %d (of 100).", v.Hunger, v.Energy, v.Health)
+	b.WriteString(" Go there, or carry on with your work? Standing with the others takes an hour.")
+	fmt.Fprintf(&b, " Actions: %s.", strings.Join(v.Options, ", "))
+	return b.String()
 }
 
 // days writes tenths of a day as days.
@@ -249,6 +326,9 @@ func choicePrompt(v sim.ChoiceView) string {
 	}
 	if len(v.Friends) > 0 {
 		fmt.Fprintf(&b, "Friends: %s.\n", strings.Join(v.Friends[:min(3, len(v.Friends))], ", "))
+	}
+	if v.Mind != "" {
+		fmt.Fprintf(&b, "On your mind: %s.\n", v.Mind)
 	}
 	switch v.Slot {
 	case "evening":

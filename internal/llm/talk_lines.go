@@ -67,10 +67,51 @@ var dayJobTalk = map[string][]string{
 	"teacher":    {"The little ones are busy this morning.", "Teaching is listening, mostly.", "I am keeping the lesson going."},
 }
 
+// mindSubjects puts what is on a person's mind first: a birth, a
+// death or a fire heard of in the last three days. The `told` map
+// keeps the later birth/death lists from saying it again.
+func mindSubjects(v sim.TalkView, told map[string]bool) (heavy []subject) {
+	for i, p := range v.Pair {
+		if !p.MindSet {
+			continue
+		}
+		key := "mind:" + p.Mind.About
+		if told[key] {
+			continue
+		}
+		told[key] = true
+		if p.Mind.Sad { // the dead's name, so the grief list does not say it again
+			told[strings.Fields(p.Mind.About)[0]] = true
+		} else if _, child, ok := strings.Cut(p.Mind.About, ": "); ok {
+			told[child] = true
+		}
+		var says [][]string
+		switch {
+		case p.Mind.Sad:
+			says = [][]string{
+				{"I keep thinking of it.", "I know. You don't have to talk about it.", "I want to, though."},
+				{"It is quiet without them.", "Do you want to be alone?", "No. Stay a while."},
+				{"I'm not ready to talk about it.", "Then we'll just stand here."}}
+		case strings.Contains(p.Mind.About, "had a child"):
+			says = [][]string{
+				{"I still can't believe it.", "Does the little one let you sleep?", "What is sleep?"},
+				{"Have you seen the little one? So small.", "You can't stop smiling, do you know that?", "I don't want to stop."}}
+		default:
+			says = [][]string{
+				{"Did you hear? " + p.Mind.About + ".", "I have. You're late with your news."},
+				{p.Mind.About + ".", "I heard. What do you make of it?", "I'm still thinking about it."}}
+		}
+		heavy = append(heavy, subject{about: p.Mind.About + ".", by: i, says: says, sad: p.Mind.Sad})
+	}
+	return heavy
+}
+
 // daySubjects lists what the two can talk about by day: first what
 // weighs on them, then the work, the weather and the hour. No evening
 // words, and nothing says the work is done.
 func daySubjects(v sim.TalkView) (heavy, light []subject) {
+	told := map[string]bool{}
+	heavy = append(heavy, mindSubjects(v, told)...)
 	hard := func(by int, about string, says ...[]string) {
 		heavy = append(heavy, subject{about: about, by: by, says: says})
 	}
@@ -78,7 +119,6 @@ func daySubjects(v sim.TalkView) (heavy, light []subject) {
 		light = append(light, subject{about: about, by: by, says: says})
 	}
 	couple := v.Tie == "couple"
-	told := map[string]bool{}
 	for i, p := range v.Pair {
 		for _, k := range p.Lost {
 			if told[k.Name] {
@@ -252,6 +292,7 @@ func subjects(v sim.TalkView) (heavy, light []subject) {
 	}
 	couple := v.Tie == "couple"
 	told := map[string]bool{} // a loss or a birth that both have is one subject
+	heavy = append(heavy, mindSubjects(v, told)...)
 	for i, p := range v.Pair {
 		for _, k := range p.Lost {
 			if told[k.Name] {

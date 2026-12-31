@@ -83,6 +83,25 @@ func TestDayTalkPromptIsDay(t *testing.T) {
 	}
 }
 
+// What is on a person's mind comes first in a day talk: a death or a
+// birth heard of in the last three days opens the conversation.
+func TestDayTalkMindComesFirst(t *testing.T) {
+	for _, mind := range []sim.ReactionMind{
+		{About: "Per died", Sad: true},
+		{About: "Ada and Bo had a child: Wilma"},
+	} {
+		v := sim.TalkView{Day: true, Tod: 66, Food: 30, Season: "summer", Lot: 7,
+			Pair: [2]sim.TalkPerson{
+				{Name: "Ada", Job: "farmer", Mind: mind, MindSet: true},
+				{Name: "Bo", Job: "fisher"},
+			}}
+		all, _ := talkSubjects(v, rand.New(rand.NewSource(7)))
+		if len(all) == 0 || all[0].about != mind.About+"." {
+			t.Errorf("mind %q: first subject = %+v, want the mind first", mind.About, all[:min(1, len(all))])
+		}
+	}
+}
+
 // A day talk is told by its hour in the prompt's plan too: the
 // subjects it opens with are the day's, never an evening's.
 func TestDayTalkSubjectsAreDay(t *testing.T) {

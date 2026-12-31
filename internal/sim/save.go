@@ -188,15 +188,23 @@ type SaveVillager struct {
 	// daytalk.go: the day-talk counters and partners ride the save, so a
 	// village loaded mid-day keeps its limits (omitempty: a world without
 	// the rule keeps its document as it was).
-	DayTalkDay      int      `json:"dayTalkDay,omitempty"`
-	DayTalkBegun    int      `json:"dayTalkBegun,omitempty"`
-	DayTalkPartners []int    `json:"dayTalkPartners,omitempty"`
-	LastDayTalk     int      `json:"lastDayTalk,omitempty"`
-	DayTalkUntil    int      `json:"dayTalkUntil,omitempty"`
-	Action          string   `json:"action"`
-	Dead            bool     `json:"dead"`
-	Sleeping        bool     `json:"sleeping"`
-	Path            [][2]int `json:"path"`
+	DayTalkDay      int   `json:"dayTalkDay,omitempty"`
+	DayTalkBegun    int   `json:"dayTalkBegun,omitempty"`
+	DayTalkPartners []int `json:"dayTalkPartners,omitempty"`
+	LastDayTalk     int   `json:"lastDayTalk,omitempty"`
+	DayTalkUntil    int   `json:"dayTalkUntil,omitempty"`
+	// react.go: what the person has heard, the reaction it is asked
+	// about, and a trip to an event it went to (omitempty: a world
+	// without the rule keeps its document as it was).
+	Mind         *Reaction `json:"mind,omitempty"`
+	ReactAsk     *Reaction `json:"reactAsk,omitempty"`
+	ReactTrip    *Reaction `json:"reactTrip,omitempty"`
+	ReactUntil   int       `json:"reactUntil,omitempty"`
+	ReactArrived bool      `json:"reactArrived,omitempty"`
+	Action       string    `json:"action"`
+	Dead         bool      `json:"dead"`
+	Sleeping     bool      `json:"sleeping"`
+	Path         [][2]int  `json:"path"`
 	// GatherIntent is M5's walk-fulfilled model gather: the save holds the
 	// whole world state, so a resumed walker keeps finishing its gather.
 	GatherIntent bool `json:"gatherIntent,omitempty"`
@@ -244,6 +252,12 @@ type SaveBuilding struct {
 	Moved       int    `json:"moved,omitempty"`       // evolve: the tick it came to stand here by a move
 	Sized       bool   `json:"sized,omitempty"`       // sizes: built under the rule
 	Corner      int    `json:"corner,omitempty"`      // sizes: where a farmhouse stands in its block
+}
+
+// SaveReactNotice is one reaction event not all asked about yet.
+type SaveReactNotice struct {
+	Event Reaction `json:"event"`
+	Left  []int    `json:"left,omitempty"`
 }
 
 // SaveDoc is the whole save file's shape. RNG records the seed the world's
@@ -304,9 +318,12 @@ type SaveDoc struct {
 	// today's behaviour. The replay's model-first loop only consumes a
 	// recorded decision for a model-backed live run: a stub world's
 	// recorded decision belongs to the trigger that recorded it (Isla @224).
-	ModelRun int      `json:"modelRun,omitempty"`
-	Hashes   []uint64 `json:"hashes,omitempty"`
-	States   []uint64 `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
+	ModelRun int `json:"modelRun,omitempty"`
+	// react.go: events not all asked about yet, and the event count.
+	ReactPending []SaveReactNotice `json:"reactPending,omitempty"`
+	ReactSeq     int               `json:"reactSeq,omitempty"`
+	Hashes       []uint64          `json:"hashes,omitempty"`
+	States       []uint64          `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
 }
 
 // mapSize is the size of the document's map.
@@ -434,6 +451,8 @@ func (w *World) Snapshot() SaveDoc {
 			DayTalkPartners: append([]int(nil), v.dayTalkPartners...),
 			LastDayTalk:     v.lastDayTalk,
 			DayTalkUntil:    v.dayTalkUntil,
+			ReactUntil:      v.reactUntil,
+			ReactArrived:    v.reactArrived,
 			Action:          v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
 			IsChild:      v.IsChild,
@@ -441,6 +460,21 @@ func (w *World) Snapshot() SaveDoc {
 			Path:         append([][2]int(nil), v.path...),
 			GatherIntent: v.gatherIntent,
 			PlanIdx:      -1,
+		}
+		if v.mind.ID != 0 {
+			mind := v.mind
+			mind.Residents = append([]int(nil), v.mind.Residents...)
+			sv.Mind = &mind
+		}
+		if v.reactAsk.ID != 0 {
+			ask := v.reactAsk
+			ask.Residents = append([]int(nil), v.reactAsk.Residents...)
+			sv.ReactAsk = &ask
+		}
+		if v.reactActive {
+			trip := v.reactTrip
+			trip.Residents = append([]int(nil), v.reactTrip.Residents...)
+			sv.ReactTrip = &trip
 		}
 		if v.shift != (ShiftState{}) {
 			shift := v.shift
@@ -527,6 +561,12 @@ func (w *World) Snapshot() SaveDoc {
 	} else {
 		doc.ModelRun = 2
 	}
+	for _, n := range w.reactPending {
+		ev := n.Event
+		ev.Residents = append([]int(nil), n.Event.Residents...)
+		doc.ReactPending = append(doc.ReactPending, SaveReactNotice{Event: ev, Left: append([]int(nil), n.Left...)})
+	}
+	doc.ReactSeq = w.reactSeq
 	for _, r := range w.Rules().List() {
 		doc.Rules = append(doc.Rules, SaveRule{Name: r.Name, Value: r.Value})
 	}
@@ -641,6 +681,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		rockWork:       copyIntMap(doc.RockWork),
 		rockAt:         copyIntMap(doc.Rocks),
 		birthCooldown:  copyIntMap(doc.BirthCooldown), // goal-4 M1d (a pre-M1d document reads no cooldown)
+		reactSeq:       doc.ReactSeq,                  // react.go
 		births:         doc.Births,
 		deaths:         slices.Clone(doc.Deaths),
 		wear:           copyIntMap(doc.Wear),
@@ -701,6 +742,11 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	// As NewWorldSized does it. Not from the number of saved field tiles: farm
 	// plots add to those, and the village would keep clear of a bigger field.
 	w.fieldSize = max(1, int(math.Ceil(math.Sqrt(FieldSize*FieldSize*w.resScale))))
+	for _, n := range doc.ReactPending { // react.go (a pre-reaction document reads none)
+		ev := n.Event
+		ev.Residents = append([]int(nil), n.Event.Residents...)
+		w.reactPending = append(w.reactPending, reactNotice{Event: ev, Left: append([]int(nil), n.Left...)})
+	}
 	for _, b := range doc.Bushes {
 		i := b.Y*w.size + b.X
 		w.bushAt[i] = len(w.bushes)
@@ -739,6 +785,8 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			dayTalkPartners: append([]int(nil), sv.DayTalkPartners...),
 			lastDayTalk:     sv.LastDayTalk,
 			dayTalkUntil:    sv.DayTalkUntil,
+			reactUntil:      sv.ReactUntil,
+			reactArrived:    sv.ReactArrived,
 			Action:          sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
@@ -747,6 +795,15 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			IsChild:      sv.IsChild,
 			bornTick:     sv.BornTick,
 			since:        sv.Since,
+		}
+		if sv.Mind != nil {
+			v.mind = *sv.Mind
+		}
+		if sv.ReactAsk != nil {
+			v.reactAsk, v.reactNeed = *sv.ReactAsk, true
+		}
+		if sv.ReactTrip != nil {
+			v.reactActive, v.reactTrip = true, *sv.ReactTrip
 		}
 		copy(v.from[:], sv.From)
 		if sv.Home != nil {

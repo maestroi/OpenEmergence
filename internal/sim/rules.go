@@ -244,6 +244,13 @@ var defaultRuleTable = []Rule{
 	{Name: "day_talk_near", Unit: "squares, at most", Default: 3, Min: 1, Max: 6},
 	{Name: "day_talk_gap", Unit: "ticks between two day talks of one person", Default: 6, Min: 1, Max: 144},
 	{Name: "day_talk_ticks", Unit: "ticks a day talk lasts", Default: 3, Min: 1, Max: 6},
+	// Reactions (react.go): births, deaths and burned buildings, under
+	// `day_talk` — they only count while it is on. At most react_max close
+	// people hear of one, and it stays on their minds react_days days; a
+	// visitor stands with the others react_ticks ticks.
+	{Name: "react_max", Unit: "people who hear of a birth, death or fire, at most", Default: 6, Min: 1, Max: 12},
+	{Name: "react_days", Unit: "days a birth, death or fire stays on a person's mind", Default: 3, Min: 1, Max: 10},
+	{Name: "react_ticks", Unit: "ticks a visitor stands with the others", Default: 6, Min: 1, Max: 24},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.
@@ -382,6 +389,9 @@ var (
 	ruleDayTalkNear = ruleIndex("day_talk_near")
 	ruleDayTalkGap  = ruleIndex("day_talk_gap")
 	ruleDayTalkLen  = ruleIndex("day_talk_ticks")
+	ruleReactMax    = ruleIndex("react_max")
+	ruleReactDays   = ruleIndex("react_days")
+	ruleReactTicks  = ruleIndex("react_ticks")
 )
 
 func ruleIndex(name string) int {

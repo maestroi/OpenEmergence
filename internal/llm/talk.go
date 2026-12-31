@@ -401,6 +401,9 @@ func talkFacts(v sim.TalkView) string {
 		if len(p.Children) > 0 {
 			fmt.Fprintf(&b, " Children: %s.", strings.Join(p.Children, ", "))
 		}
+		if p.MindSet {
+			fmt.Fprintf(&b, " On its mind: %s.", p.Mind.About)
+		}
 		fmt.Fprintf(&b, " %s\n", feeling(p.Score, v.Pair[1-i].Name))
 	}
 	switch v.Tie {

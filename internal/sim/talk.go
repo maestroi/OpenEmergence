@@ -90,6 +90,8 @@ type TalkPerson struct {
 	Born                      []Kin // its children of the last days
 	Lost                      []Kin // who died in the last days and was close to it
 	Memories                  []string
+	Mind                      ReactionMind // react.go: what it has heard of, still on its mind
+	MindSet                   bool
 }
 
 // Kin is somebody close, and how many days ago it was born or died.
@@ -203,6 +205,9 @@ func (w *World) talkPerson(i, other int) TalkPerson {
 		if as != "" {
 			p.Lost = append(p.Lost, Kin{Name: d.Name, As: as, Days: days})
 		}
+	}
+	if mind, ok := w.Mind(i); ok {
+		p.Mind, p.MindSet = mind, true
 	}
 	for _, m := range w.Memories(i) { // newest first
 		if len(p.Memories) < 3 && w.tick-m.Tick <= mindDays*DayTicks &&

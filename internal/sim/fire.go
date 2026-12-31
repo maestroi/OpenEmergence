@@ -292,6 +292,7 @@ func (w *World) ruin(i int) {
 	}
 	w.fire.Lost = append(w.fire.Lost, b.Kind)
 	w.say("Fire: the %s at (%d, %d) has burned down%s.", name, b.X, b.Y, over)
+	w.noteFire(i)   // react.go: the close people hear of it
 	w.fireDeaths(i) // goal-9 M8b: the collapse can kill
 }
 
