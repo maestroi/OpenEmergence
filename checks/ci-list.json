@@ -96,7 +96,7 @@
 {"name":"M11 the village builds wells","cmd":"go test ./internal/sim -run '^TestWellBuilt$' -count=1 -v | grep -q '^--- PASS: TestWellBuilt'","secs":1},
 {"name":"M12 knowledge lives in people","cmd":"go test ./internal/sim -run '^TestWellKnowledge$' -count=1 -v | grep -q '^--- PASS: TestWellKnowledge'","secs":3},
 {"name":"M13 wells on the page","cmd":"sh checks/G9page.sh well","secs":225},
-{"name":"M14 new worlds have disasters","cmd":"go test ./internal/sim -run '^TestFireOldVillages$' -count=1 -v | grep -q '^--- PASS: TestFireOldVillages'","secs":49},
+{"name":"M14 new worlds have disasters","cmd":"go test ./internal/sim -run '^TestFireSwitched$' -count=1 -v | grep -q '^--- PASS: TestFireSwitched'","secs":49},
 {"name":"M15 often but fair","cmd":"sh checks/G9fire.sh fair","secs":219,"here":"80 villages of 400 days: over 15 minutes on a runner with 4 cores"},
 {"name":"M16 wells out of trouble","cmd":"sh checks/G9fire.sh well","secs":282},
 {"name":"M17 CI guards it","cmd":"sh checks/G9ci.sh","secs":117},

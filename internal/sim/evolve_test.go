@@ -548,49 +548,6 @@ func TestEvolveInTheStateHash(t *testing.T) {
 	}
 }
 
-// A world saved before the rule goes on without it, also after a reset.
-func TestEvolveOldSave(t *testing.T) {
-	w := NewWorld(1)
-	w.Rules().setPlain("evolve", 0) // as if the rule had never been there
-	w.SetBrain(always("builder"))
-	ticks(w, 200)
-	w.godLog = append(w.godLog, SaveGod{Tick: w.tick, Action: "reset_rules"})
-	ticks(w, 200)
-	doc := w.Snapshot()
-	doc.Rules = slices.DeleteFunc(doc.Rules, func(r SaveRule) bool { return r.Name == "evolve" || r.Name == "rebuild" })
-	b, _ := json.Marshal(doc)
-	for _, key := range []string{`"stage"`, `"level"`, `"task"`, `"moved"`, `"move"`} {
-		if strings.Contains(string(b), key) {
-			t.Errorf("a world without the rule saves %s", key)
-		}
-	}
-	old, err := LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if old.Rule("evolve") != 0 || old.Rule("layout") != 1 {
-		t.Fatalf("a world saved without the rule loads with evolve %d, layout %d", old.Rule("evolve"), old.Rule("layout"))
-	}
-	if r := ReplaySave(doc); !r.OK {
-		t.Errorf("the old save does not replay: tick %d %v", r.DifferTick, r.Err)
-	}
-	old.SetBrain(always("builder"))
-	ticks(old, 200)
-	ticks(w, 200)
-	if old.StateHash() != w.StateHash() {
-		t.Error("the loaded world went another way")
-	}
-	if r := ReplaySave(old.Snapshot()); !r.OK {
-		t.Errorf("saved again it does not replay: tick %d %v", r.DifferTick, r.Err)
-	}
-	quiet := NewWorld(1)
-	doc = quiet.Snapshot()
-	doc.Rules = slices.DeleteFunc(doc.Rules, func(r SaveRule) bool { return r.Name == "evolve" })
-	if l, err := LoadSave(doc); err != nil || l.AdminTouched() {
-		t.Errorf("loading marks an old world as touched by an admin (%v)", err)
-	}
-}
-
 func TestEvolveRefusesABrokenSave(t *testing.T) {
 	for what, spoil := range map[string]func(*SaveDoc){
 		"a stage that does not exist": func(d *SaveDoc) { d.Stage = 99 },

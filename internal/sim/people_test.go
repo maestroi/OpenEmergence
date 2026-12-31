@@ -1,10 +1,6 @@
 package sim_test
 
 import (
-	"compress/gzip"
-	"encoding/json"
-	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -35,72 +31,6 @@ func load(t *testing.T, doc sim.SaveDoc) *sim.World {
 	}
 	w.SetBrain(llm.NewStub(w.Seed()))
 	return w
-}
-
-// The states of origin/main (0c041f1) after 30 days with its own rules.
-func TestPeopleOffIsTheOldGame(t *testing.T) {
-	for size, want := range map[int][3]uint64{
-		64:  {0x758d5fe5586cd8af, 0xb762cdfaeca323a7, 0x00aaaf7335758923},
-		128: {0xa6f0053b1b82f1e6, 0xc526381a88941bf2, 0xa0b002b40b9833ee},
-	} {
-		for i, want := range want {
-			t.Run(fmt.Sprintf("%d-seed%d", size, i+1), func(t *testing.T) {
-				t.Parallel()
-				w := peopled(t, int64(i+1), size, map[string]int{"people": 0, "nature": 0}) // from before all of them
-				w.RulesFromBefore("disasters")
-				w.SetSafetyNet(true)
-				if ticks(w, month); w.StateHash() != want {
-					t.Errorf("state %016x, was %016x", w.StateHash(), want)
-				}
-				for _, v := range w.Snapshot().Villagers {
-					if v.Person != nil {
-						t.Fatalf("%s has stats without the rule", v.Name)
-					}
-				}
-			})
-		}
-	}
-}
-
-// Saves written by the releases 0.8.0 and 0.9.0 (seed 5, tick 2000) replay, go on
-// as they did in those releases, and take the rule when somebody switches it on.
-func TestPeopleOldReleases(t *testing.T) {
-	for version, want := range map[string]uint64{"0.8.0": 0x34735d97adb03fe8, "0.9.0": 0xa8fd7ae27a077be4} {
-		f, err := os.Open("testdata/save-" + version + ".json.gz")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		z, err := gzip.NewReader(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var doc sim.SaveDoc
-		if err := json.NewDecoder(z).Decode(&doc); err != nil {
-			t.Fatal(err)
-		}
-		if r := sim.ReplaySave(doc); !r.OK {
-			t.Errorf("%s: replay differs at tick %d (%v)", version, r.DifferTick, r.Err)
-		}
-		w := load(t, doc)
-		w.SetSafetyNet(true)
-		if w.Rule("people") != 0 || w.AdminTouched() {
-			t.Errorf("%s: people %d, touched by an admin %v; want neither", version, w.Rule("people"), w.AdminTouched())
-		}
-		if ticks(w, 1440); w.StateHash() != want {
-			t.Errorf("%s: state %016x after 1440 more ticks, was %016x", version, w.StateHash(), want)
-		}
-		w.AdminSetRule("people", 1)
-		ticks(w, 1440)
-		for i, v := range w.Villagers() {
-			if _, ok := w.Person(i); !ok && !v.Dead {
-				t.Errorf("%s: %s is nobody after the rule came on", version, v.Name)
-			}
-		}
-		if r := sim.ReplaySave(roundTrip(t, w.Snapshot())); !r.OK {
-			t.Errorf("%s: with the rule switched on the replay differs at tick %d (%v)", version, r.DifferTick, r.Err)
-		}
-	}
 }
 
 // A village saved at any moment, also halfway through a piece of work, goes on

@@ -42,7 +42,7 @@ func (w *World) AdminSetRule(name string, value int) error {
 
 // restock gives a village that has not begun the food that starting_stock says
 // now: it was made, store and all, before anybody could set a rule. The log has
-// it as added food, so a save from before this replays with the store it had.
+// it as added food, so a replay fills the store the same way.
 func (w *World) restock(before int) {
 	n := max(w.Rule("starting_stock")-before, -w.village.Food)
 	if w.tick > 0 || n == 0 {

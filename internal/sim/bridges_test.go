@@ -357,16 +357,3 @@ func TestBridgeRuleOffIsOldGame(t *testing.T) {
 		t.Fatal("bridges visible with the rule off")
 	}
 }
-
-func TestOldSaveLoadsBridgesOff(t *testing.T) {
-	doc := bridgeMeadow(t).Snapshot()
-	doc.RulesFormat = 0 // a pre-change save: only changed rules recorded
-	doc.Rules = nil
-	w, err := LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if w.Rule("bridges") != 0 {
-		t.Fatalf("old save loads bridges=%d, want 0", w.Rule("bridges"))
-	}
-}

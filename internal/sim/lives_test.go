@@ -1,7 +1,6 @@
 package sim_test
 
 import (
-	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -21,16 +20,12 @@ func stubVillage(seed int64) *sim.World {
 	return w
 }
 
-// The hashes are the merged tree's (fires, tidy and life stories together)
-// at day 130 with the default rules; the four worlds are healthy there
-// (45-59 alive, 1-4 fires each, our build — re-recorded at the merge of
-// origin/main, the pre-merge pins were main's and our branch's at once).
+// The states of 0.16.0 on day 130 with its default rules but for the spread day.
 func TestLivesChangeNothing(t *testing.T) {
-	for seed, want := range map[int64]uint64{1: 0x4bef8f35f0032735, 2: 0x7a945f5b214b5e58, 3: 0x99263c23caabb83a, 512: 0xea6cdea41929a9ed} {
+	for seed, want := range map[int64]uint64{1: 0x84cf668e9e93da2e, 2: 0xdb0e66c99cd84c1c, 3: 0x136f851133da0365, 512: 0x05b6a2e9a1955334} {
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel()
 			w := stubVillage(seed)
-			w.RulesFromBefore("writing")
 			for range 130 * sim.DayTicks {
 				w.Tick()
 			}
@@ -39,57 +34,6 @@ func TestLivesChangeNothing(t *testing.T) {
 			}
 		})
 	}
-	for name, want := range map[string]struct{ loaded, later, replayed uint64 }{
-		"save-0.8.0": {0xed118c9995eabead, 0x13ae2503ba9f39fa, 0xdfd0a77d8c857e79},
-		"save-0.9.0": {0xa064af52e0bc44d0, 0x286cc89f8308c70a, 0x37c5b4818f476833},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			doc := oldSave(t, name)
-			if r := sim.ReplaySave(doc); !r.OK || r.Hash != want.replayed {
-				t.Errorf("replay: %+v, want %#x", r, want.replayed)
-			}
-			w := loadDoc(t, doc)
-			if got := w.StateHash(); got != want.loaded {
-				t.Errorf("loads as %#x, it was %#x", got, want.loaded)
-			}
-			if l := w.Lives(); l.From != doc.Tick || l.Village == "" || l.Village != loadDoc(t, doc).Lives().Village {
-				t.Errorf("the book of an old save begins at %d, village %q", l.From, l.Village)
-			}
-			for _, p := range w.Lives().People {
-				if _, dead := p.Death(); p.Start != sim.Known || !dead && len(p.Events) > 0 {
-					t.Errorf("made up about %s: %+v", p.Name, p)
-				}
-			}
-			w.SetBrain(llm.NewStub(doc.Seed))
-			for range 20 * sim.DayTicks {
-				w.Tick()
-			}
-			if got := w.StateHash(); got != want.later {
-				t.Errorf("20 days on it is %#x, it was %#x", got, want.later)
-			}
-			if !slices.ContainsFunc(w.Lives().People, func(p sim.Life) bool { return p.Start == sim.Born && len(p.Parents) == 2 }) {
-				t.Error("nobody born since is in the book")
-			}
-		})
-	}
-}
-
-func oldSave(t *testing.T, name string) (doc sim.SaveDoc) {
-	t.Helper()
-	f, err := os.Open("testdata/" + name + ".json.gz")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	z, err := gzip.NewReader(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := json.NewDecoder(z).Decode(&doc); err != nil {
-		t.Fatal(err)
-	}
-	return doc
 }
 
 func loadDoc(t *testing.T, doc sim.SaveDoc) *sim.World {

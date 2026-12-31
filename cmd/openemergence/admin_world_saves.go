@@ -212,7 +212,7 @@ func registerWorldSaves(mux *http.ServeMux, box *worldBox, mu *sync.Mutex, saves
 		}
 		nw, err := sim.LoadSave(doc)
 		if err != nil {
-			http.Error(rw, "save: "+err.Error(), http.StatusBadRequest)
+			http.Error(rw, err.Error(), http.StatusBadRequest)
 			return
 		}
 		box.set(nw)

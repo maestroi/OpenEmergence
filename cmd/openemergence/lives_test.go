@@ -206,35 +206,6 @@ func TestLifeForgottenTreePerson(t *testing.T) {
 	}
 }
 
-// A save from before the book says so, and what happens from then on is told.
-func TestLifeFromBefore(t *testing.T) {
-	t.Parallel()
-	w := sim.NewWorld(5)
-	w.RulesFromBefore("go_home") // person 1 has news in days 41 to 50 only without it
-	w.SetBrain(llm.NewStub(5))
-	for range 40 * sim.DayTicks {
-		w.Tick()
-	}
-	doc := w.Snapshot()
-	doc.Lives = nil
-	old, err := sim.LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	old.SetBrain(llm.NewStub(5))
-	box := newWorldBox(old)
-	s := askLife(t, box, "villager=2")
-	if len(s.Story) != 1 || !strings.HasPrefix(s.Story[0].Text, "Nothing is known from before day 41") {
-		t.Errorf("made up: %+v", s.Story)
-	}
-	for range 10 * sim.DayTicks {
-		old.Tick()
-	}
-	if len(askLife(t, box, "person=1&since="+str(doc.Tick)).Away) == 0 {
-		t.Error("nothing to tell after ten days")
-	}
-}
-
 func TestAwayPicksWhatMatters(t *testing.T) {
 	w := sim.NewWorld(3)
 	l := w.Lives()
@@ -308,7 +279,6 @@ func TestDeathInWords(t *testing.T) {
 		"old age": "died of old age, 9 days old",
 		"fire":    "died in a fire, 9 days old",
 		"plague":  "died: plague, 9 days old",
-		"unknown": "died before this was written down, 9 days old",
 	} {
 		if got := (teller{}).says(&sim.Life{ID: 1}, sim.LifeEvent{Kind: sim.LifeDied, N: 9, What: cause}); got != want {
 			t.Errorf("%s: %q, want %q", cause, got, want)

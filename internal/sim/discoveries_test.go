@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"openemergence/internal/llm"
-
 	"openemergence/internal/sim"
 )
 
@@ -144,29 +142,6 @@ func TestDiscoveriesRulesGate(t *testing.T) {
 	w2.Rules().Set("evolve", 0)
 	if d := discoveryByKey(t, w2, "house"); !d.Found || d.Day != 3 {
 		t.Errorf("house lost after evolve went off: %+v", d)
-	}
-}
-
-// TestDiscoveriesFromBefore is GOAL outcome 5: a save from before life
-// stories existed loads, what stood there counts as found before a day,
-// and findings after the load get a real day.
-func TestDiscoveriesFromBefore(t *testing.T) {
-	w := stubVillage(5)
-	playDays(w, 40)
-	doc := w.Snapshot()
-	if len(doc.Lives.News) == 0 {
-		t.Fatal("the played village has no news to lose")
-	}
-	doc.Lives = nil // a save from before the book existed
-	old, err := sim.LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	old.SetBrain(llm.NewStub(5))
-	for _, key := range []string{"house", "farm_plot"} {
-		if d := discoveryByKey(t, old, key); !d.Found || d.Tick != -1 || d.BeforeDay != 41 {
-			t.Errorf("%s from an old save: %+v, want found before day 41", key, d)
-		}
 	}
 }
 

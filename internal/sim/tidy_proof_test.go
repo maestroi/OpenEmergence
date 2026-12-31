@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"slices"
 	"sync"
 	"testing"
 
@@ -40,22 +39,6 @@ func TestTidyOffIsTheOldGame(t *testing.T) {
 				t.Errorf("state %016x after 30 days, was %016x", got, want)
 			}
 		})
-	}
-}
-
-func TestTidyOldSaveLoadsOff(t *testing.T) {
-	w := tidyWorld(1, 0)
-	for i := 0; i < 200; i++ {
-		w.Tick()
-	}
-	doc := w.Snapshot()
-	doc.Rules = slices.DeleteFunc(doc.Rules, func(r sim.SaveRule) bool { return r.Name == "tidy" || r.Name == "crop_cost" })
-	loaded, err := sim.LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := loaded.Rule("tidy"); got != 0 {
-		t.Fatalf("a save without the rule loads with tidy %d, want 0", got)
 	}
 }
 

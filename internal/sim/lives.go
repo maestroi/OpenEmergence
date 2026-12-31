@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -29,8 +30,7 @@ const keptNews = 500
 const (
 	Founder = "founder" // there when the village began
 	Born    = "born"
-	Came    = "came"  // the admin added it
-	Known   = "known" // there when the book began, in a save from before it
+	Came    = "came" // the admin added it
 )
 
 // What can happen in a life, and to the village.
@@ -106,11 +106,8 @@ type Life struct {
 
 // Death is how the life ended, false while it lasts.
 func (l *Life) Death() (LifeEvent, bool) {
-	// The last event, but for books from before lifeEnds left the dead alone.
-	for i := len(l.Events) - 1; i >= 0; i-- {
-		if l.Events[i].Kind == LifeDied {
-			return l.Events[i], true
-		}
+	if n := len(l.Events); n > 0 && l.Events[n-1].Kind == LifeDied {
+		return l.Events[n-1], true
 	}
 	return LifeEvent{}, false
 }
@@ -118,7 +115,6 @@ func (l *Life) Death() (LifeEvent, bool) {
 // Lives is the book of the village.
 type Lives struct {
 	Village     string         `json:"village,omitempty"`     // tells this village from every other, also one of the same seed
-	From        int            `json:"from,omitempty"`        // the tick the book begins; 0: with the village
 	Next        int            `json:"next"`                  // the number of the next person
 	Places      []int          `json:"places"`                // who has each place in the list of villagers
 	People      []Life         `json:"people"`                // by number
@@ -186,69 +182,34 @@ func (l *Lives) copy() *Lives {
 	return &c
 }
 
-// loadLives takes the book out of a save. A save from before there was one starts
-// it with what the save says about those who are there.
-func (w *World) loadLives(l *Lives) {
+// loadLives takes the book out of a save.
+func (w *World) loadLives(l *Lives) error {
 	if l == nil || l.Next == 0 {
-		w.beginLives()
-	} else {
-		w.lives = *l.copy()
-		if len(w.lives.Families) == 0 && len(w.lives.People) > 0 {
-			w.seedFamiliesFromBook() // a book from before family names were kept
-		} else if len(w.lives.Families) > 0 {
-			w.lives.backfillTrees() // a save written before the tree was kept
-		}
-		w.watchLives()
-		w.seedFound() // a book from before discoveries were kept: from its news
+		return errors.New("save: no book of lives")
 	}
+	w.lives = *l.copy()
+	w.watchLives()
 	// The same save is the same village every time it is loaded.
 	w.NameVillage(fmt.Sprintf("%016x", w.StateHash()))
+	return nil
 }
 
-// beginLives writes the first page.
+// beginLives writes the first page: the founders, each with a family of their own.
 func (w *World) beginLives() {
-	w.lives = Lives{From: w.tick, Next: 1}
-	l, start := &w.lives, Founder
-	if w.tick > 0 {
-		start = Known
-	}
+	w.lives = Lives{Next: 1}
+	l := &w.lives
 	for i := range w.villagers {
-		l.Places = append(l.Places, 0)
-		if !w.Gone(i) {
-			l.Places[i] = l.Next
-			l.People = append(l.People, Life{ID: l.Next, Name: w.villagers[i].Name, Start: start, Since: w.tick})
-			l.Next++
-		}
+		l.Places = append(l.Places, l.Next)
+		l.People = append(l.People, Life{ID: l.Next, Name: w.villagers[i].Name, Start: Founder})
+		l.Next++
 	}
-	for i, id := range l.Places {
-		if id == 0 {
-			continue
-		}
-		v, p := &w.villagers[i], l.Find(id)
-		w.setParents(p, i, false)
-		p.Partner = w.partnerOf(i)
-		if v.Dead {
-			end := LifeEvent{Tick: w.tick, Kind: LifeDied, N: -1, What: "unknown"}
-			for _, d := range w.deaths {
-				if d.Name == v.Name && d.Tick >= v.bornTick && d.Cause != "unknown" {
-					end.Tick, end.What = d.Tick, d.Cause
-					if d.Age > 0 {
-						end.N = d.Age
-					}
-				}
-			}
-			p.Events = append(p.Events, end)
-		}
+	for i := range l.People {
+		p := &l.People[i]
+		p.Family = w.newFamily(0)
+		l.addMember(p.Family, p.ID)
 	}
 	w.lives.BiggestTick = -1 << 30 // the first biggest family is news at once
-	w.seedFamiliesFromVillagers()
-	if w.tick > 0 { // a book beginning on a loaded old save: the families
-		// were already as they were, so take the biggest as it stands
-		// instead of announcing it at once
-		w.seedBiggestBaseline()
-	}
 	w.watchLives()
-	w.seedFound() // what already stands was found before the book began
 }
 
 // watchLives reads off the world how everybody is now. A place whose owner is not

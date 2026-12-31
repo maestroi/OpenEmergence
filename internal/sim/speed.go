@@ -44,14 +44,16 @@ func (w *World) findMarked(i int, mark func(add func(x, y int))) (int, int, bool
 }
 
 // lands numbers the pieces of land: nobody can walk from one to another. It looks
-// once a tick whether the map is still the same.
+// once a tick whether the map is still the same. A finished bridge is not a change
+// of the map: the way across counts from the next tree felled or grown, so a save
+// carries the bridges the pieces were numbered with (landKnew).
 func (w *World) lands() []int32 {
 	if w.landAt == w.tick+1 || slices.Equal(w.landOf, w.tiles) {
 		w.landAt = w.tick + 1
 		return w.land
 	}
 	w.landAt = w.tick + 1
-	w.landOf, w.land = slices.Clone(w.tiles), make([]int32, len(w.tiles))
+	w.landOf, w.land, w.landKnew = slices.Clone(w.tiles), make([]int32, len(w.tiles)), copyTileSet(w.bridgeTiles)
 	n := int32(0)
 	for t := range w.tiles {
 		if w.tiles[t] != Grass || w.land[t] > 0 {

@@ -11,7 +11,6 @@ import (
 	"strings"
 	"testing"
 
-	"openemergence/internal/llm"
 	"openemergence/internal/sim"
 )
 
@@ -175,29 +174,5 @@ func TestEvolvePage(t *testing.T) {
 func TestEvolveRunPrintsTheVillage(t *testing.T) {
 	if got := eventLine(sim.Event{Villager: "village", Action: "village", Reason: "A house is now a stone house."}); got != "A house is now a stone house." {
 		t.Errorf("the feed says %q", got)
-	}
-}
-
-// The shipped rules file does not switch the rule on in an old world.
-func TestEvolveOldSaveWithRulesFile(t *testing.T) {
-	w := layoutWorld(t, 1)
-	doc := w.Snapshot()
-	doc.Rules = slices.DeleteFunc(doc.Rules, func(r sim.SaveRule) bool { return r.Name == "evolve" || r.Name == "rebuild" })
-	old, err := sim.LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.Rules().Set("evolve", 0)
-	for _, w := range []*sim.World{w, old} {
-		w.SetBrain(llm.NewStub(1))
-		if err := applyRulesFile(thrivingRules, w); err != nil {
-			t.Fatal(err)
-		}
-		for i := 0; i < 10*sim.DayTicks; i++ {
-			w.Tick()
-		}
-	}
-	if old.Rule("evolve") != 0 || old.Rule("layout") != 1 || old.StateHash() != w.StateHash() {
-		t.Errorf("after the rules file evolve is %d, layout %d, and the state %016x, want %016x", old.Rule("evolve"), old.Rule("layout"), old.StateHash(), w.StateHash())
 	}
 }

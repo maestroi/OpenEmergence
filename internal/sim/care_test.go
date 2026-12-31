@@ -98,37 +98,6 @@ func TestCareHandsFull(t *testing.T) {
 	}
 }
 
-// A save from before the rule keeps its short lives, also after a replay's reset.
-func TestCareOldSave(t *testing.T) {
-	doc := NewWorld(1).Snapshot()
-	doc.Rules = slices.DeleteFunc(doc.Rules, func(r SaveRule) bool { return r.Name == "care" || r.Name == "life_days" || r.Name == "child_days" })
-	doc.Rules = append(doc.Rules, SaveRule{Name: "life_days", Value: 120}, SaveRule{Name: "child_days", Value: 12})
-	doc.God = append(doc.God, SaveGod{Tick: 0, Action: "reset_rules"})
-	w, err := LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if w.Rule("care") != 0 || w.Rule("life_days") != 120 || w.Rule("child_days") != 12 {
-		t.Errorf("care %d, life_days %d, child_days %d in an old save", w.Rule("care"), w.Rule("life_days"), w.Rule("child_days"))
-	}
-	last := map[string]int{}
-	for _, g := range beforeRules(doc).God {
-		if g.Action == "reset_rules" {
-			last = map[string]int{"care": 1, "life_days": 320, "child_days": 80}
-		} else if g.Action == "set_rule" {
-			last[g.Rule] = g.Value
-		}
-	}
-	if last["care"] != 0 || last["life_days"] != 120 || last["child_days"] != 12 {
-		t.Errorf("the replay of an old save ends with %v", last)
-	}
-	if doc.God = nil; true {
-		if w, _ := LoadSave(doc); w.adminTouched {
-			t.Error("an old save counts as changed by an admin")
-		}
-	}
-}
-
 // An old grandparent teaches more than a parent.
 func TestCareTeaching(t *testing.T) {
 	w, kid := family(t)

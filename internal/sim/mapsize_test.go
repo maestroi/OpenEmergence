@@ -67,23 +67,6 @@ var hashes64 = [2][10]uint64{
 	},
 }
 
-func TestMapSize64IsTheOldGame(t *testing.T) {
-	for layout, want := range hashes64 {
-		for i, want := range want {
-			t.Run(fmt.Sprintf("layout%d-seed%d", layout, i+1), func(t *testing.T) {
-				t.Parallel()
-				w := sized(int64(i+1), 64, layout)
-				w.Rules().Set("evolve", 0)
-				w.Rules().Set("years", 0)
-				w.RulesFromBefore("writing")
-				if ticks(w, month); w.StateHash() != want {
-					t.Errorf("state %016x after 30 days, was %016x", w.StateHash(), want)
-				}
-			})
-		}
-	}
-}
-
 func roundTrip(t *testing.T, doc sim.SaveDoc) sim.SaveDoc {
 	t.Helper()
 	b, err := json.Marshal(doc)
@@ -97,34 +80,15 @@ func roundTrip(t *testing.T, doc sim.SaveDoc) sim.SaveDoc {
 	return out
 }
 
-// A save from before maps had a size is a 64 map, and goes on as one.
-func TestMapSizeOldSaveIs64(t *testing.T) {
+// A save whose map is not the size it says does not load.
+func TestMapSizeWrongInASave(t *testing.T) {
 	w := sized(1, 64, 1)
-	ticks(w, 500)
-	b, err := json.Marshal(w.Snapshot())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var raw map[string]any
-	if err := json.Unmarshal(b, &raw); err != nil {
-		t.Fatal(err)
-	}
-	if raw["size"] != 64.0 {
-		t.Errorf("a new save says size %v, want 64", raw["size"])
-	}
+	ticks(w, 50)
 	doc := roundTrip(t, w.Snapshot())
-	doc.Size = 0
-	old, err := sim.LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
+	if doc.Size != 64 {
+		t.Errorf("a save says size %d, want 64", doc.Size)
 	}
-	if old.Size() != 64 || old.StateHash() != w.StateHash() {
-		t.Errorf("a save without a size loads as %d, state %016x, want 64 and %016x", old.Size(), old.StateHash(), w.StateHash())
-	}
-	if r := sim.ReplaySave(doc); !r.OK {
-		t.Errorf("a save without a size does not replay: tick %d, %v", r.DifferTick, r.Err)
-	}
-	for _, bad := range []int{65, 128, -64} { // 128 has four times the tiles
+	for _, bad := range []int{0, 65, 128, -64} { // 128 has four times the tiles
 		doc.Size = bad
 		if _, err := sim.LoadSave(doc); err == nil {
 			t.Errorf("a save of 64x64 tiles that says size %d loads", bad)

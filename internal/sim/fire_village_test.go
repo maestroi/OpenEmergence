@@ -1,7 +1,6 @@
 package sim_test
 
 import (
-	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -12,24 +11,6 @@ import (
 	"openemergence/internal/sim"
 )
 
-// TestFireOffIsTheOldGame pins the game as it was before fire: seeds 1-3 play
-// 60 days with the built-in brain to these states. It sets `disasters` 0
-// explicitly: M14 gave a new world `disasters` 2, and this pin describes the
-// world from before fires (GOAL "Conventions").
-func TestFireOffIsTheOldGame(t *testing.T) {
-	// Recorded on the untouched tree (HEAD before any fire code), 60 days.
-	for i, want := range [3]uint64{0x4d0f00b421e6d2c7, 0x3948a4b39374a97a, 0xe833aae57290c444} {
-		t.Run(fmt.Sprintf("seed%d", i+1), func(t *testing.T) {
-			t.Parallel()
-			w := peopled(t, int64(i+1), 64, map[string]int{}) // the old game: no disasters, no tidy, no writing
-			w.RulesFromBefore("disasters")
-			if ticks(w, 60*sim.DayTicks); w.StateHash() != want {
-				t.Errorf("state %016x, was %016x", w.StateHash(), want)
-			}
-		})
-	}
-}
-
 // goal9Rules are the rules this goal added; a document without them is a world
 // from before the goal.
 var goal9Rules = []string{
@@ -38,12 +19,9 @@ var goal9Rules = []string{
 	"well_people", "well_growth",
 }
 
-// TestFireOldVillages: a new world has `disasters` 2 (M14); an old document —
-// a snapshot with the goal-9 rules removed, or a save of the releases 0.8.0 and
-// 0.9.0 — loads with 0 and stays the old game (GOAL outcome 8), also with
-// rules/thriving.json; switched on there a fire comes, and switched off in the
-// middle of one all is whole; the toggles and new harsh worlds replay exactly.
-func TestFireOldVillages(t *testing.T) {
+// TestFireSwitched: a new world has `disasters` 2 (M14); switched off in the
+// middle of a fire all is whole; the toggles and new harsh worlds replay exactly.
+func TestFireSwitched(t *testing.T) {
 	t.Run("newWorldHasTwo", func(t *testing.T) {
 		if got := sim.NewWorld(1).Rule("disasters"); got != 2 {
 			t.Errorf("a new world has disasters %d, want 2", got)
@@ -52,80 +30,6 @@ func TestFireOldVillages(t *testing.T) {
 			t.Errorf("a new world with its own rules has disasters %d, want 2", got)
 		}
 	})
-
-	t.Run("strippedSnapshotIsTheOldGame", func(t *testing.T) {
-		doc := roundTrip(t, peopled(t, 1, 64, nil).Snapshot())
-		kept := doc.Rules[:0:0]
-		for _, r := range doc.Rules {
-			if !slicesContains(goal9Rules, r.Name) {
-				kept = append(kept, r)
-			}
-		}
-		doc.Rules = kept
-		w := load(t, doc)
-		if got := w.Rule("disasters"); got != 0 {
-			t.Fatalf("the stripped snapshot loaded with disasters %d, want 0", got)
-		}
-		ticks(w, 1440)
-		twin := peopled(t, 1, 64, map[string]int{"disasters": 0})
-		ticks(twin, 1440)
-		if w.StateHash() != twin.StateHash() {
-			t.Errorf("the stripped snapshot went on as %016x, the old game as %016x", w.StateHash(), twin.StateHash())
-		}
-	})
-
-	for version, want := range map[string]uint64{"0.8.0": 0x34735d97adb03fe8, "0.9.0": 0xa8fd7ae27a077be4} {
-		t.Run(version, func(t *testing.T) {
-			doc := loadOldRelease(t, version)
-			w := load(t, doc)
-			w.SetSafetyNet(true)
-			if got := w.Rule("disasters"); got != 0 {
-				t.Fatalf("%s: loaded with disasters %d, want 0", version, got)
-			}
-			ticks(w, 1440)
-			if w.StateHash() != want {
-				t.Errorf("%s: state %016x after 1440 more ticks, was %016x", version, w.StateHash(), want)
-			}
-			// With rules/thriving.json the world is the same one with fire 0:
-			// thriving.json names no disasters, so no fire can strike.
-			thriving := thrivingRules(t)
-			a := load(t, doc)
-			a.SetSafetyNet(true)
-			for name, v := range thriving {
-				if err := a.SetRule(name, v); err != nil {
-					t.Fatal(err)
-				}
-			}
-			b := load(t, doc)
-			b.SetSafetyNet(true)
-			for name, v := range thriving {
-				if err := b.SetRule(name, v); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := b.SetRule("fire", 0); err != nil {
-				t.Fatal(err)
-			}
-			ticks(a, 1440)
-			ticks(b, 1440)
-			if a.StateHash() != b.StateHash() {
-				t.Errorf("%s: with thriving %016x, with fire 0 %016x", version, a.StateHash(), b.StateHash())
-			}
-			// Switched on there, a fire comes on one of the next days.
-			c := load(t, doc)
-			c.SetSafetyNet(true)
-			if err := c.AdminSetRule("disasters", 2); err != nil {
-				t.Fatal(err)
-			}
-			if err := c.AdminSetRule("fire_chance", 1000); err != nil {
-				t.Fatal(err)
-			}
-			ticks(c, 15*sim.DayTicks)
-			if _, burning := c.BurningFire(); !burning && len(c.Fires()) == 0 {
-				t.Errorf("%s: with disasters 2 and fire_chance 1000 no fire came in 15 days", version)
-			}
-		})
-	}
 
 	t.Run("switchedOffWhole", func(t *testing.T) {
 		w := peopled(t, 5, 64, map[string]int{"fire_chance": 0}) // no natural fire while we set the stage
@@ -260,25 +164,6 @@ func TestFireOldVillages(t *testing.T) {
 			}
 		})
 	}
-}
-
-// loadOldRelease reads a release's save document.
-func loadOldRelease(t *testing.T, version string) sim.SaveDoc {
-	t.Helper()
-	f, err := os.Open("testdata/save-" + version + ".json.gz")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	z, err := gzip.NewReader(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var doc sim.SaveDoc
-	if err := json.NewDecoder(z).Decode(&doc); err != nil {
-		t.Fatal(err)
-	}
-	return doc
 }
 
 // thrivingRules reads the game's own rules file rules/thriving.json.

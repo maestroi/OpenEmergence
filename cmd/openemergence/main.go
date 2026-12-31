@@ -335,6 +335,11 @@ func serve(args []string) int {
 	}
 	if newest != "" {
 		loaded, err := loadSaveFile(newest)
+		if errors.Is(err, sim.ErrOtherVersion) && filepath.Clean(*resumeFlag) == filepath.Clean(autosaveDir) {
+			// A new version means a new village, also for a container that always passes --resume.
+			fmt.Fprintf(os.Stderr, "resume: %v, starting a new village\n", err)
+			loaded, err = sim.NewWorldSized(*seed, *villagers, *resScale, *mapSize), nil
+		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "resume: %v\n", err)
 			return 1

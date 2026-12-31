@@ -604,7 +604,8 @@ body:not(.admin-open) #admin { display:none }
     fetch('/api/admin/saves/load', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n }) })
       .then(function (r) {
         if (r.status === 401) { showAdminNeedsLogin(); saveNote('needs login — enter the admin password'); return; }
-        saveNote(r.ok ? 'loaded ' + n : 'load refused (' + r.status + ')');
+        if (r.ok) { saveNote('loaded ' + n); return; }
+        return r.text().then(function (why) { saveNote('not loaded: ' + why.trim()); });
       })
       .catch(function () { saveNote('load failed'); });
   });

@@ -1019,21 +1019,18 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	st.Village.Tools = stock.Tools // goal-7 M7: the tools in store
 	st.Village.Capacity = w.VillageCapacity()
 	st.Village.Population = pop
-	st.Village.Births = w.Births() // goal-4 M1d: the children born so far (GOAL "Families and births")
+	st.Village.Births = w.Births()      // goal-4 M1d: the children born so far (GOAL "Families and births")
+	st.Village.Deaths = len(w.Deaths()) // the villagers list forgets the dead after a while
 	sleepingOutside := 0
 	for _, v := range w.Villagers() {
 		if !v.Dead && v.Home < 0 {
 			sleepingOutside++
-		}
-		if v.Dead { // not len(w.Deaths()): an older save lacks that list
-			st.Village.Deaths++
 		}
 	}
 	if s := w.Season(); s.Name != "" {
 		st.Season = &seasonJSON{Name: s.Name, Text: s.String()}
 		food := float64(w.FoodDays()) / 10
 		st.Village.FoodDays, st.Village.Decline = &food, w.Decline()
-		st.Village.Deaths = len(w.Deaths()) // the villagers list forgets the dead after a while
 	}
 	st.Village.SleepingOutside = sleepingOutside
 	st.Village.Character = w.Character()

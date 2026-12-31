@@ -392,43 +392,6 @@ func TestDecline(t *testing.T) {
 	}
 }
 
-// A world from before the rule plays on without it. Switched on there, everybody
-// gets an age, and few die in the days after.
-func TestYearsOldSaves(t *testing.T) {
-	w := NewWorld(1)
-	w.Rules().setPlain("years", 0)
-	w.SetBrain(always("fisher"))
-	ticks(w, 200)
-	doc := w.Snapshot()
-	doc.Rules = slices.DeleteFunc(doc.Rules, func(r SaveRule) bool {
-		return slices.Contains([]string{"years", "life_days", "winter_days", "choosy_days", "crowd_places", "care", "child_days"}, r.Name)
-	})
-	old, err := LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if old.Rule("years") != 0 || old.Season().Name != "" || old.Age(0) != -1 {
-		t.Fatal("a world saved without the rule loads with it on")
-	}
-	if r := ReplaySave(doc); !r.OK {
-		t.Errorf("the old save does not replay: tick %d %v", r.DifferTick, r.Err)
-	}
-	old.SetBrain(always("fisher"))
-	old.villagers[3].bornTick = -500 * DayTicks // old already when people begin to age
-	if err := old.AdminSetRule("years", 1); err != nil {
-		t.Fatal(err)
-	}
-	old.Tick()
-	if s := old.Season(); s.Name != "spring" || s.Year != 1 {
-		t.Errorf("the rule begins with %s", s)
-	}
-	for i := range old.villagers {
-		if a := old.Age(i); a < 12 || a > 100 {
-			t.Errorf("villager %d is %d days old", i, a)
-		}
-	}
-}
-
 // Saved and loaded in winter, just before a death and just after one, a village
 // goes on as if it had never been saved, and it replays.
 func TestYearsSaves(t *testing.T) {
@@ -661,40 +624,6 @@ func TestAgesInAStandingVillage(t *testing.T) {
 		}
 		if n := decades[4] + decades[5]; n < 5 {
 			t.Errorf("day %d: only %d are 80 or older, so nobody dies soon", day, n)
-		}
-	}
-}
-
-// A village in which years is switched on replays exactly, whether everybody
-// grown got an age then or, in a save from before that, only the oldest did.
-func TestAgesReplay(t *testing.T) {
-	brain := chooseFunc(func(v ChoiceView) Choice { return Choice{Do: v.Options[(v.Tick+len(v.Name))%len(v.Options)]} })
-	for old, want := range map[bool]uint64{true: 0x6c7ef385bfdee00b, false: 0xc5bdcf2e087ba2f2} {
-		w := NewWorld(3)
-		w.RulesFromBefore("writing")
-		for name, value := range map[string]int{"years": 0, "town": 0, "nature": 0, "people": 0, "tidy": 0, "child_days": 2, "birth_gap_days": 2} {
-			w.SetRule(name, value)
-		}
-		w.SetBrain(brain)
-		ticks(w, 25*DayTicks)
-		born := 0
-		for _, v := range w.villagers {
-			if v.bornTick > 0 && !v.IsChild && !v.Dead {
-				born++
-			}
-		}
-		if born < 3 {
-			t.Fatalf("only %d were born here and are grown up", born)
-		}
-		w.oldAges = old
-		w.AdminSetRule("years", 1)
-		ticks(w, 2*DayTicks)
-		if got := w.StateHash(); got != want {
-			t.Errorf("old %v: state %#x, want %#x", old, got, want)
-		}
-		w = reload(t, w)
-		if r := ReplaySave(w.Snapshot()); !r.OK {
-			t.Errorf("old %v: no exact replay: tick %d %v", old, r.DifferTick, r.Err)
 		}
 	}
 }

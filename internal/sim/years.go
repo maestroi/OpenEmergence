@@ -129,12 +129,8 @@ func (w *World) yearsTick() {
 // adults. In a village that stood before its people began to age, everybody
 // grown gets a new one, and the ages are spread over a whole life. Such a village
 // filled up in a few weeks and had no births since: by their birthdays most would
-// grow too old for children together, and die together. Up to 0.10.0 only those who
-// were too old already got a new age; a save from then has no "ages" in its log.
+// grow too old for children together, and die together.
 func (w *World) giveAges(standing bool) {
-	if standing && !w.oldAges {
-		w.godLog = append(w.godLog, SaveGod{Tick: w.tick - 1, Action: "ages"})
-	}
 	var who, ages []int
 	life, child := w.Rule("life_days"), w.childDays()
 	span := life // in thirds of a day
@@ -142,7 +138,7 @@ func (w *World) giveAges(standing bool) {
 		span = 3 * max(1, life*5/6-child)
 	}
 	for i := range w.villagers {
-		if v := &w.villagers[i]; !v.Dead && !v.IsChild && (v.bornTick == 0 || standing && !(w.oldAges && w.parentAge(i))) {
+		if v := &w.villagers[i]; !v.Dead && !v.IsChild && (v.bornTick == 0 || standing) {
 			who, ages = append(who, i), append(ages, child+span*w.lot(v.Name, "age")/3000)
 		}
 	}
@@ -172,9 +168,6 @@ func (w *World) beginYears() {
 			if p > 0 {
 				v.from[k] = w.villagers[p-1].Name
 			}
-		}
-		if v.Dead && v.Name != "" && !slices.ContainsFunc(w.deaths, func(d Death) bool { return d.Name == v.Name }) {
-			w.deaths = append(w.deaths, Death{Name: v.Name, Cause: "unknown"}) // from before saves held them
 		}
 	}
 	w.newSeason(w.Season())

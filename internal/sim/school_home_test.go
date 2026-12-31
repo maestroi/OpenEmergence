@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"slices"
 	"testing"
 )
 
@@ -218,48 +217,5 @@ func TestSchoolSavesHomeProgress(t *testing.T) {
 	off.workshopDone = 999
 	if off.StateHash() != before {
 		t.Fatal("writeDays or workshopDone change the hash with school off")
-	}
-}
-
-// TestSchoolOldSaveLoadsOff — a new world runs with school 1; a save from
-// before the rule carries no entry for it, loads with 0 and keeps its hash.
-func TestSchoolOldSaveLoadsOff(t *testing.T) {
-	w := NewWorld(1)
-	if got := w.Rule("school"); got != 1 {
-		t.Fatalf("a new world runs with school %d, want 1", got)
-	}
-	if got := w.Rule("school_home_days"); got != 30 {
-		t.Fatalf("school_home_days %d, want 30", got)
-	}
-	if got := w.Rule("school_idea_days"); got != 40 {
-		t.Fatalf("school_idea_days %d, want 40", got)
-	}
-	w.SetRule("school", 0) // the old world the save comes from
-	w.SetBrain(always("none"))
-	for range 3 * DayTicks {
-		w.Tick()
-	}
-	doc := w.Snapshot()
-	doc.Rules = slices.DeleteFunc(doc.Rules, func(r SaveRule) bool { return r.Name == "school" })
-	loaded, err := LoadSave(doc)
-	if err != nil {
-		t.Fatalf("LoadSave: %v", err)
-	}
-	if got := loaded.Rule("school"); got != 0 {
-		t.Fatalf("an old save loaded with school %d, want 0", got)
-	}
-	if loaded.StateHash() != w.StateHash() {
-		t.Fatal("the loaded world does not carry the hash it was saved with")
-	}
-
-	// A pre-change document (no RulesFormat) gets school 0 too.
-	pre := w.Snapshot()
-	pre.RulesFormat, pre.Rules = 0, nil
-	loaded2, err := LoadSave(pre)
-	if err != nil {
-		t.Fatalf("LoadSave pre-change: %v", err)
-	}
-	if got := loaded2.Rule("school"); got != 0 {
-		t.Fatalf("a pre-change save loaded with school %d, want 0", got)
 	}
 }

@@ -584,15 +584,15 @@ type World struct {
 
 	calendar calendar     // years.go
 	seasons  []SeasonStat // years.go: what happened in each season so far
-	oldAges  bool         // years.go: a replay of a save from before giveAges gave everybody grown an age
 
 	// speed.go: room to work in, no part of the world.
-	goals  marks
-	hasher quickHash
-	land   []int32 // lands() of landOf
-	landOf []int
-	landAt int
-	queues [3][]int32
+	goals    marks
+	hasher   quickHash
+	land     []int32 // lands() of landOf
+	landOf   []int
+	landAt   int
+	landKnew map[int]bool // the bridge squares that stood then
+	queues   [3][]int32
 
 	talks []Talk // talk.go: for whoever watches, no part of the world
 

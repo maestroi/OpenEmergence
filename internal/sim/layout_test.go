@@ -1,9 +1,7 @@
 package sim
 
 import (
-	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -289,60 +287,6 @@ func TestLayoutChoosesTheSpot(t *testing.T) {
 	w.village.Wood = 0
 	if x, _ := w.firstBuildTile("house"); x >= 0 {
 		t.Error("a spot without the material for it")
-	}
-}
-
-// oldDoc is doc as a build without the layout rules wrote it.
-func oldDoc(doc SaveDoc) SaveDoc {
-	doc.Rules = slices.DeleteFunc(slices.Clone(doc.Rules), func(r SaveRule) bool {
-		return r.Name == "layout" || strings.HasPrefix(r.Name, "path_")
-	})
-	return doc
-}
-
-func TestLayoutOldSavesUnchanged(t *testing.T) {
-	w := NewWorld(1)
-	if err := w.Rules().setPlain("layout", 0); err != nil { // as if the rule had never been there
-		t.Fatal(err)
-	}
-	w.SetBrain(always("builder"))
-	ticks(w, 200)
-	w.godLog = append(w.godLog, SaveGod{Tick: w.tick, Action: "reset_rules"}) // an old build's reset knew no layout
-	ticks(w, 200)
-	doc := oldDoc(w.Snapshot())
-	if b, _ := json.Marshal(doc); strings.Contains(string(b), "wear") || strings.Contains(string(b), "stride") {
-		t.Error("a world without the layout saves something new")
-	}
-	old, err := LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if old.Rule("layout") != 0 {
-		t.Fatal("a world saved without the rule loads with it on")
-	}
-	if r := ReplaySave(doc); !r.OK {
-		t.Errorf("the old save does not replay: tick %d %v", r.DifferTick, r.Err)
-	}
-	old.SetBrain(always("builder"))
-	ticks(old, 200)
-	ticks(w, 200)
-	if old.StateHash() != w.StateHash() {
-		t.Error("the loaded world went another way")
-	}
-	if r := ReplaySave(old.Snapshot()); !r.OK {
-		t.Errorf("saved again it does not replay: tick %d %v", r.DifferTick, r.Err)
-	}
-
-	quiet := NewWorld(1)
-	quiet.Rules().setPlain("layout", 0)
-	quiet.SetBrain(always("builder"))
-	ticks(quiet, 5)
-	for i, doc := 0, oldDoc(quiet.Snapshot()); i < 2; i++ {
-		l, err := LoadSave(doc)
-		if err != nil || l.AdminTouched() {
-			t.Fatalf("load %d marks an old world as touched by an admin (%v)", i+1, err)
-		}
-		doc = l.Snapshot()
 	}
 }
 
