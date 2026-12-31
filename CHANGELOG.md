@@ -6,6 +6,20 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Reactions to births, deaths and fires** (with the rule `day_talk`;
+  new rules `react_max` 6, `react_days` 3 and `react_ticks` 6): the
+  family and friends of whom it happened to — for a building, who
+  lived or worked there and their friends — at most six, the closest
+  first, are asked `go there` or `carry on` through the ordinary
+  choice queue after the job choices, at most five questions a tick.
+  Nobody goes while very hungry, minding small children whose care
+  falls due, teaching or at school that morning, carrying water, or
+  while a building burns. Who goes walks to the parents' home, the
+  grave or the burned building, stands with the others for an hour
+  and goes back to work; the one it happened to likes the visitors
+  better, the feed says it in one line, and it stays on their minds
+  for three days, leading day conversations. With the rule off
+  nothing changes.
 - **Talking during the day** (new rule `day_talk`, 1 in a new world;
   `day_talk_per_day` 2, `day_talk_near` 3, `day_talk_gap` 6 ticks and
   `day_talk_ticks` 3): two awake grown-ups within three squares between

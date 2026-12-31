@@ -313,6 +313,30 @@ func TestReactSavesMidWalk(t *testing.T) {
 	}
 }
 
+// A visitor who sets out is said in one feed line, with the event.
+func TestReactFeedLine(t *testing.T) {
+	w := shiftWorld(t, 4, 60, reactGo("farmer"))
+	w.adjustRelation(1, 0, 50)
+	w.adjustRelation(0, 1, 50)
+	w.noteDeath(0)
+	for range 10 {
+		w.Tick()
+		if w.villagers[1].reactActive {
+			break
+		}
+	}
+	if !w.villagers[1].reactActive {
+		t.Fatal("visitor never set out")
+	}
+	want := w.villagers[1].Name + " goes to the grave of " + w.villagers[0].Name + "."
+	for _, e := range w.feed {
+		if e.Reason == want {
+			return
+		}
+	}
+	t.Errorf("feed has no %q: %+v", want, w.feed)
+}
+
 // Conversations put what is on a person's mind first.
 func TestReactMindLeadsTalk(t *testing.T) {
 	w := shiftWorld(t, 4, 60, reactGo("farmer"))

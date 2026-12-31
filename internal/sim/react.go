@@ -405,6 +405,23 @@ func (w *World) reactionView(i int, ev Reaction) ReactionView {
 	return r
 }
 
+// reactFeedLine says in one line that a visitor has set out for an
+// event: the feed's record of the reaction.
+func (w *World) reactFeedLine(name string, ev Reaction) {
+	switch ev.Kind {
+	case "birth":
+		if ev.Other != "" {
+			w.say("%s goes to %s, who had a child.", name, ev.Other)
+		} else {
+			w.say("%s goes to see %s.", name, ev.Subject)
+		}
+	case "death":
+		w.say("%s goes to the grave of %s.", name, ev.Subject)
+	case "fire":
+		w.say("%s goes to the burned %s.", name, ev.Subject)
+	}
+}
+
 // startReactTrip sends villager i to the event, if it can walk there.
 // The job is left alone: the walk only replaces the path.
 func (w *World) startReactTrip(i int, ev Reaction) bool {

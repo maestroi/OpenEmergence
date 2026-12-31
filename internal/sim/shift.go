@@ -377,7 +377,9 @@ func (w *World) applyChoice(i int, c Choice, react bool) []Event {
 		ev := Event{Tick: w.tick, Villager: v.Name, Action: c.Do, Reason: c.Why, Source: c.Source}
 		w.pushFeed(ev)
 		if c.Do == "go there" && ev2.ID != 0 && w.fire == nil && !w.reactExcluded(i, ev2) {
-			w.startReactTrip(i, ev2)
+			if w.startReactTrip(i, ev2) {
+				w.reactFeedLine(v.Name, ev2)
+			}
 		}
 		return []Event{ev}
 	}

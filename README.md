@@ -265,6 +265,39 @@ loads with it 0. The limits are admin rules:
 | `day_talk_gap` | 6 | ticks between two day talks of one person |
 | `day_talk_ticks` | 3 | ticks a day talk lasts |
 
+## Reactions to births, deaths and fires
+
+When a child is born, somebody dies or a building burns down, the
+people close to it hear of it: the family and the friends of whom it
+happened to — for a building, who lived or worked there and their
+friends — at most six people, the closest first. Who sleeps hears it
+after waking. Each is asked like a choice of a job: `go there` or
+`carry on`, with a reason in a few words. The village's AI decides
+from what happened, to whom, how it feels about that person, its
+character and its work; the built-in brain goes more often when the
+person is close and sociable. The ask goes through the ordinary
+choice queue after the job choices, so at most five questions land in
+one tick, and a job choice is never delayed for a reaction.
+
+Nobody goes who is very hungry, looking after small children whose
+care falls due now, teaching or at school that morning, or carrying
+water, and nobody while a building still burns; the ask waits while
+it lasts, until the end of the next day. Who goes walks to the
+parents' home, to the grave or to the burned building, stands with
+the others for an hour, talks about it, and goes back to work. The
+one it happened to likes those who came better for it. The feed says
+it in one line, as in `Mira goes to the grave of Per.`
+
+It stays on the mind for three days: conversations come back to it
+first, and the AI hears it in one short line when it chooses a job or
+how to spend the evening. Reactions belong to the rule `day_talk`:
+
+| Rule | Default | Meaning |
+| --- | --- | --- |
+| `react_max` | 6 | people who hear of a birth, death or fire, at most |
+| `react_days` | 3 | days a birth, death or fire stays on a person's mind |
+| `react_ticks` | 6 | ticks a visitor stands with the others (an hour) |
+
 ## The admin panel
 
 The page carries an **admin panel**, opened with the **Admin** button: in the
