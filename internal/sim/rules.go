@@ -175,10 +175,6 @@ var defaultRuleTable = []Rule{
 	{Name: "land", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "soil_growth", Unit: "% extra growth of a field square on good soil outside winter", Default: 50, Min: 0, Max: 200},
 	{Name: "stony_gain", Unit: "% more stone from a quarry pit on stony ground", Default: 50, Min: 0, Max: 200},
-	// Sizes (sizes.go): 1 gives every new building the size of what it is, and
-	// jobs the places that what stands has work for. It needs `land`. 1 in a new
-	// world; a save from before the rule loads with 0.
-	{Name: "sizes", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	// Care (care.go): what children and the old cost.
 	{Name: "care_time", Unit: "% of somebody's work that a small child takes", Default: 40, Min: 0, Max: 100},
 	{Name: "care_food", Unit: "food in store a birth takes, tenths of a day, with a small child for every worker", Default: 100, Min: 0, Max: 500},

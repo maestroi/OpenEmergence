@@ -80,7 +80,7 @@ func (w *World) Gives(i int) string {
 	case "storehouse":
 		return fmt.Sprintf("Holds %d goods.", w.holds(b))
 	case "farm_plot":
-		return fmt.Sprintf("Has %d field squares.", b.fields())
+		return fmt.Sprintf("Has %d field squares.", farmSquares)
 	case "fishing_hut":
 		return "Faster fishing nearby."
 	case "quarry_pit":
@@ -174,10 +174,8 @@ func (w *World) unclaimed() (wood, stone int) {
 // wood and stone that the rule material_share gives them.
 func (w *World) foodRoom(free int) int {
 	if w.stage == 0 || !w.evolveOn() {
-		if w.sizesOn() { // a camp keeps a tenth: with the store full of food no stone came in, so no house and no child
-			return min(free, w.villageCapacity()*9/10-w.village.Food-w.village.Fish)
-		}
-		return free
+		// a camp keeps a tenth: with the store full of food no stone came in, so no house and no child
+		return min(free, w.villageCapacity()*9/10-w.village.Food-w.village.Fish)
 	}
 	return min(free, w.villageCapacity()*(100-w.Rule("material_share"))/100-w.village.Food-w.village.Fish)
 }
@@ -770,7 +768,7 @@ func (w *World) beginMove(i, x, y int, why, room string) {
 	}
 	c := b.cost()
 	w.buildings = append(w.buildings, Building{
-		Kind: b.Kind, X: x, Y: y, Level: b.Level, Task: "move", Sized: w.sizesOn(),
+		Kind: b.Kind, X: x, Y: y, Level: b.Level, Task: "move", Sized: true,
 		WoodNeed: c.wood, StoneNeed: c.stone, Why: "Moving: " + why + ".",
 	})
 	w.move = &Move{Old: i, New: len(w.buildings) - 1, For: room}

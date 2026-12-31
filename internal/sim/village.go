@@ -99,7 +99,7 @@ func (w *World) specFor(kind string) buildingSpec {
 	if kind == "school" {
 		return buildingSpec{w.Rule("school_wood"), w.Rule("school_stone"), w.Rule("school_work"), 4, 3}
 	}
-	if s, ok := sizedSpecs[kind]; ok && w.sizesOn() {
+	if s, ok := sizedSpecs[kind]; ok {
 		return s
 	}
 	return buildingSpecs[kind]
@@ -527,9 +527,6 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 	if w.layoutOn() {
 		return w.bestSpot(kind)
 	}
-	if w.tidyOn() && kind == "farm_plot" {
-		return w.neatPlotSpot()
-	}
 	bestX, bestY, bestDist := -1, -1, BuildStorehouseRange+1
 	for y := 0; y <= w.size-fh; y++ {
 		for x := 0; x <= w.size-fw; x++ {
@@ -826,32 +823,13 @@ func birthName(seed int64, n int, taken map[string]bool) string {
 
 var childSyllables = []string{"a", "e", "i", "o", "u", "ka", "ke", "li", "lo", "lu", "mi", "mo", "mu", "na", "ni", "no", "nu", "pi", "po", "pu", "ri", "ro", "ru", "sa", "se", "si", "so", "su", "ta", "te", "ti", "to", "tu", "za", "ze", "zi", "zo", "zu", "nia", "rio", "sei", "tuo"}
 
-// addPlotTiles adds the farm plot's 8 field tiles next to its footprint
-// (GOAL "Buildings" table: a farm plot gives 8 more field tiles), row-major
-// around the plot, grass tiles only.
+// addPlotTiles gives farm bi its field squares, in the corner of its block with
+// the most room (sizes.go).
 func (w *World) addPlotTiles(bi int) {
-	if w.tidyOn() && w.addNeatPlot(bi) {
-		return
+	b := &w.buildings[bi]
+	squares, corner, _, _ := w.farmhouse(b.X, b.Y, w.farmland())
+	for _, t := range squares {
+		w.field = append(w.field, FieldTile{X: t % w.size, Y: t / w.size})
 	}
-	b := w.buildings[bi]
-	added := 0
-	for y := b.Y - 1; y <= b.Y+2 && added < PlotFieldTiles; y++ {
-		for x := b.X - 1; x <= b.X+4 && added < PlotFieldTiles; x++ {
-			// ring: orthogonally adjacent to the 4×2 footprint
-			inRow := y >= b.Y && y <= b.Y+1
-			inCol := x >= b.X && x <= b.X+3
-			if !((x == b.X-1 || x == b.X+4) && inRow) && !((y == b.Y-1 || y == b.Y+2) && inCol) {
-				continue
-			}
-			if x < 0 || y < 0 || x >= w.size || y >= w.size {
-				continue
-			}
-			i := y*w.size + x
-			if w.tiles[i] != Grass || w.isField(i) || w.isBush(i) {
-				continue
-			}
-			w.field = append(w.field, FieldTile{X: x, Y: y})
-			added++
-		}
-	}
+	b.Corner = corner + 1
 }

@@ -1451,7 +1451,7 @@ func (w *World) execute(i int, d Decision) bool {
 			return false
 		}
 		spec := w.specFor(kind)
-		b := Building{Kind: kind, X: px, Y: py, WoodNeed: spec.wood, StoneNeed: spec.stone, Sized: w.sizesOn()}
+		b := Building{Kind: kind, X: px, Y: py, WoodNeed: spec.wood, StoneNeed: spec.stone, Sized: true}
 		if w.layoutOn() {
 			b.Why = w.rate(kind)(px, py).why
 		}

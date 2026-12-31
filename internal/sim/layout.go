@@ -334,7 +334,7 @@ func (w *World) clearTheWay() {
 // anybody from a square they can walk to now (a person, a building, food or
 // material), or could not be reached itself.
 func (w *World) cutsOff(kind string, x, y int) bool {
-	b := Building{Kind: kind, X: x, Y: y, Sized: w.sizesOn()}
+	b := Building{Kind: kind, X: x, Y: y, Sized: true}
 	for _, o := range w.buildings {
 		fw, _ := o.Span()
 		for d := w.doorTile(o); fw > 0 && o.Kind != "farm_plot"; d, fw = d+1, fw-1 { // a farm has no door
@@ -448,7 +448,7 @@ func (w *World) rate(kind string) func(x, y int) spot {
 		farmland = w.farmland()
 	}
 	return func(x, y int) spot {
-		b := Building{Kind: kind, X: x, Y: y, Sized: w.sizesOn()}
+		b := Building{Kind: kind, X: x, Y: y, Sized: true}
 		d := w.doorTile(b)
 		if store[d] < 0 || w.landOn() && int(store[d]) > footRange*speed {
 			return spot{score: -1}
@@ -550,11 +550,6 @@ func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int
 	for y := 0; y <= len(w.tiles)/w.size-fh; y++ {
 		for x := 0; x <= w.size-fw; x++ {
 			if (fits == nil || fits(x, y)) && w.buildDist(kind, x, y) <= BuildStorehouseRange && w.clearFootprint(kind, x, y) {
-				if w.tidyOn() && kind == "farm_plot" && !w.sizesOn() { // sizes.go: rateFarm asks for the whole field
-					if !w.hasPlotBlock(x, y) {
-						continue
-					}
-				}
 				spots = append(spots, [2]int{x, y})
 			}
 		}
