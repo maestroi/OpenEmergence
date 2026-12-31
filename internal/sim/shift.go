@@ -313,6 +313,9 @@ func (w *World) choices() []Event {
 		askedJobs++
 	}
 	for _, i := range reacts {
+		if w.reactScarce() {
+			break // scarce: no react ask this tick, so a job choice keeps the fifth slot
+		}
 		if w.spreadOn() && asked >= 5 {
 			break
 		}
