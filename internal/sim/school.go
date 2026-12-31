@@ -384,12 +384,12 @@ func (w *World) schoolMorningParticipant(i int) bool {
 
 // schoolEarly reports whether i has breakfast before the 06:00 walk: an
 // older child, or a grown-up who can write and so may be asked to teach.
-// Everybody sleeps at home (rule go_home), often far from the store, and a
+// Everybody sleeps at home , often far from the store, and a
 // breakfast after 06:00 ends the walk to school too late for the morning to
 // count. Somebody tired sleeps on.
 func (w *World) schoolEarly(i int) bool {
 	tod := w.tick % DayTicks
-	if tod < schoolEarlyStart || tod >= schoolWalkStart || !w.goHomeOn() || !w.schoolOpen() {
+	if tod < schoolEarlyStart || tod >= schoolWalkStart || !w.schoolOpen() {
 		return false
 	}
 	v := &w.villagers[i]

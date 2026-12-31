@@ -384,10 +384,10 @@ func (w *World) shiftStep(i int) (act, note string) {
 		// 10:00 with energy 34, napping to energy 70).
 		morning := tod >= schoolMorningStart && w.schoolOpen() && w.schoolMorningParticipant(i)
 		if !starving && !morning && (night || v.Energy < napUntil) {
-			// Rule go_home: a nap that runs into the night does not stay
+			// A nap that runs into the night does not stay
 			// where it fell — wake and walk home instead. At home
 			// (at the door) goHomeToSleep says no and the sleep holds.
-			if w.goHomeOn() && v.Energy >= 5 && (night || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
+			if v.Energy >= 5 && (night || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
 				return "", ""
 			}
 			// school.go: a school-goer (a pupil or the teacher)
@@ -446,13 +446,13 @@ func (w *World) shiftStep(i int) (act, note string) {
 			return act, ""
 		}
 	}
-	// Rule go_home: at night or on low energy, a villager with a standing
+	// At night or on low energy, a villager with a standing
 	// house turns for home before it walks any further — a work walk that
 	// started in the day must not carry it past bedtime and drop it where
 	// it stands. Only at the very end of its strength (energy below 5)
 	// may it fall asleep where it is. A pupil or the teacher finishes a walk
 	// to a meal, and by day stays with the open school.
-	if w.goHomeOn() && !(s.Goal == "meal" && w.teacherOn() && w.schoolGoer(i)) && !(w.schoolOpen() && w.schoolMorningParticipant(i)) && !w.schoolEarly(i) && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.ruleAt(ruleEnergyAt) || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
+	if !(s.Goal == "meal" && w.teacherOn() && w.schoolGoer(i)) && !(w.schoolOpen() && w.schoolMorningParticipant(i)) && !w.schoolEarly(i) && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.ruleAt(ruleEnergyAt) || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
 		return "", ""
 	}
 	if len(v.path) > 0 {
@@ -498,23 +498,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 			v.Action = "idle"
 			return "", ""
 		}
-		if w.goHomeOn() && v.Energy >= 5 && w.goHomeToSleep(i) {
-			return "", ""
-		}
-		if !w.goHomeOn() && night && w.teacherOn() && w.schoolGoer(i) {
-			// school.go: a school-goer sleeps at home and walks
-			// to the school at 06:00 (the branch below), never
-			// at the school's door overnight. At night it walks
-			// home, or sleeps where it stands when home is near
-			// or there is none — a teacher without a home, or
-			// whose home burns, sleeps where it stands.
-			if w.goHome(i, 2) {
-				return "", ""
-			}
-			v.Sleeping, v.Action = true, "sleep"
-			return "sleep", ""
-		}
-		if !w.goHomeOn() && night && v.Energy >= 5 && v.Energy < 95 && w.goHome(i, 2) {
+		if v.Energy >= 5 && w.goHomeToSleep(i) {
 			return "", ""
 		}
 		v.Sleeping, v.Action = true, "sleep"
@@ -721,9 +705,6 @@ func (w *World) goHome(i, near int) bool {
 	}
 	return w.visit(i, w.buildings[v.Home], near)
 }
-
-// goHomeOn: the rule needs doors to go to, so it counts only with `layout`.
-func (w *World) goHomeOn() bool { return w.ruleAt(ruleGoHome) == 1 && w.layoutOn() }
 
 // doorDist is the straight-line steps from villager i to the nearest
 // square at its house's front door (the row just south of the footprint,
