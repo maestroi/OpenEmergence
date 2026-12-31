@@ -34,11 +34,10 @@ type Bridge struct {
 // the last thing a village spends wood and stone on: only with food not
 // short, no home, store, well, archive or school wanted or being built, and
 // the store above `bridge_wood_reserve` wood and `stone_reserve` stone,
-// and before stone paths. With the rule 0 nothing here runs and the game
-// is the one before this change.
+// and before stone paths.
 
 func (w *World) bridgesOn() bool {
-	return w.ruleAt(ruleBridges) > 0 && w.layoutOn() && w.evolveOn() && w.stage >= 1
+	return w.evolveOn() && w.stage >= 1
 }
 
 // bridgeDone reports whether t is a square of a finished bridge.

@@ -216,11 +216,7 @@ var defaultRuleTable = []Rule{
 	{Name: "stone_speed", Unit: "% of the speed on grass", Default: 50, Min: 10, Max: 100},
 	{Name: "stone_reserve", Unit: "stone kept in store", Default: 60, Min: 0, Max: 1000},
 	{Name: "stone_workers", Unit: "people paving at a time", Default: 4, Min: 1, Max: 10},
-	// Bridges (bridges.go): 1 in a new world; a save from before the rule
-	// loads with 0 (laterRules, preChangeRuleDefaults). It counts only
-	// from the stone village stage on, while `layout` and `evolve` do,
-	// and goes before stone paths.
-	{Name: "bridges", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	// Bridges (bridges.go): from the stone village stage on, before stone paths.
 	{Name: "bridge_max", Unit: "squares long, at most", Default: 4, Min: 1, Max: 8},
 	{Name: "bridge_wood", Unit: "wood per square", Default: 1, Min: 1, Max: 10},
 	{Name: "bridge_stone", Unit: "stone per square", Default: 1, Min: 0, Max: 10},
@@ -345,7 +341,6 @@ var (
 	ruleGoHome     = ruleIndex("go_home")
 	ruleSchool     = ruleIndex("school")
 	ruleStonePaths = ruleIndex("stone_paths")
-	ruleBridges    = ruleIndex("bridges")
 	ruleSpreadDay  = ruleIndex("spread_day")
 	ruleSpreadMax  = ruleIndex("spread_max")
 )
