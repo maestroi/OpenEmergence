@@ -60,7 +60,7 @@ func TestTeacherPlanLineSteps(t *testing.T) {
 // alike, with the same other person and end the feed said.
 func TestLifeKeepsEndedPlan(t *testing.T) {
 	w := shiftWorld(t, 3, 36, always("forager"))
-	w.Tick() // the book begins
+	w.Tick()                                             // the book begins
 	w.villagers[0].person.Work[5] = w.Rule("level_work") // builder level 1
 	w.villagers[0].ownPlan = OwnPlan{Kind: "trade", Job: "builder", Target: 1, Started: w.tick, Why: "x", Source: "stub"}
 	w.Tick()
