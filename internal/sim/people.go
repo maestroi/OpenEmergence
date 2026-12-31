@@ -385,7 +385,7 @@ func (w *World) Nature(i int) string {
 	return strings.Join(words, ", ")
 }
 
-// hashPeople adds what the rule knows to the state hash.
+// hashPeople adds its part to the state hash.
 func (w *World) hashPeople(h *quickHash) {
 	for i := range w.villagers {
 		p := &w.villagers[i].person

@@ -14,7 +14,7 @@ import (
 )
 
 // The page shows the stats, the levels and the favourite job of the selected
-// villager, on a desktop and on a phone, and nothing of it without the rule.
+// villager, on a desktop and on a phone, and nothing of it without shifts.
 func TestPeoplePage(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {

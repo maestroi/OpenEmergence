@@ -813,7 +813,7 @@ type stateJSON struct {
 	Size      int            `json:"size"`              // squares on a side of the map
 	Map       string         `json:"map"`               // names the tiles: they never change while a world lives
 	Tiles     []int          `json:"tiles,omitempty"`   // left out for whoever asks with ?map= and has them
-	Soil      []int          `json:"soil,omitempty"`    // the rule land: squares of good soil and of stony ground; they go with the tiles
+	Soil      []int          `json:"soil,omitempty"`    // land.go: squares of good soil and of stony ground; they go with the tiles
 	Stony     []int          `json:"stony,omitempty"`
 	Bushes    []bushJSON     `json:"bushes"`
 	Field     []fieldJSON    `json:"field"`
@@ -889,7 +889,7 @@ type villageJSON struct {
 	Jobs []sim.JobPlace `json:"jobs,omitempty"`
 }
 
-// stageJSON is the village's stage under the rule evolve, the next one and
+// stageJSON is the village's stage (evolve.go), the next one and
 // what is still missing for it.
 type stageJSON struct {
 	Name    string   `json:"name"`
@@ -926,7 +926,7 @@ type buildingJSON struct {
 	X    int    `json:"x"`
 	Y    int    `json:"y"`
 	Done bool   `json:"done"`
-	W    int    `json:"w,omitempty"` // sizes: the squares it covers, left out for a building from before the rule
+	W    int    `json:"w,omitempty"` // sizes: the squares it covers, left out for the first store
 	H    int    `json:"h,omitempty"`
 	// layout: the squares at the door, and in one line why it stands there
 	Doors []int  `json:"doors,omitempty"`
@@ -962,7 +962,7 @@ type deathJSON struct {
 	Age   *int   `json:"age,omitempty"` // years
 }
 
-// seasonJSON is the season under the rule years. Text is how the page and the
+// seasonJSON is the season (years.go). Text is how the page and the
 // report say it.
 type seasonJSON struct {
 	Name string `json:"name"`
@@ -986,9 +986,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 		id.Write([]byte{byte(t)})
 	}
 	soil, stony := w.Soil(), w.Stony()
-	if len(soil)+len(stony) > 0 { // the same tiles have other ground with the rule land off
-		fmt.Fprint(id, soil, stony)
-	}
+	fmt.Fprint(id, soil, stony)
 	st := stateJSON{
 		Version: strings.TrimSpace(openemergence.Version),
 		Seed:    w.Seed(),

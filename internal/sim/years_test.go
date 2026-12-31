@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// settled is the hand-made village of household_test.go under the rule `years`:
+// settled is the hand-made village of household_test.go with ages:
 // n adults with an age, h finished houses, food for a month, spring of year 1.
 func settled(t *testing.T, n, h int) *World {
 	t.Helper()

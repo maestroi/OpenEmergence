@@ -43,7 +43,7 @@ type dayJSON struct {
 	Deaths []struct {
 		Name  string `json:"name"`
 		Cause string `json:"cause"`
-		Age   int    `json:"age,omitempty"` // in days, with the rule years
+		Age   int    `json:"age,omitempty"` // in days, with shifts on
 	} `json:"deaths"`
 	// Jobs counts the living villagers per job at the day's end (GOAL
 	// outcome 1: every job name, so a row never omits one).
@@ -70,7 +70,7 @@ type dayJSON struct {
 	// in days of the oldest one, omitempty like the wells and knowers.
 	Ruins      int `json:"ruins,omitempty"`
 	OldestRuin int `json:"oldest_ruin,omitempty"`
-	// With the rule years: the season of that day, the days of food in store,
+	// With shifts on: the season of that day, the days of food in store,
 	// and how many are children, too old for children, and couples.
 	*yearsRow
 }

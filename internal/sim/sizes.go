@@ -130,7 +130,7 @@ func (w *World) farmFields(i int) (out []int) {
 	return out
 }
 
-// hashSizes adds what the rule knows to the state hash.
+// hashSizes adds its part to the state hash.
 func (w *World) hashSizes(h *quickHash) {
 	for i := range w.buildings {
 		if b := &w.buildings[i]; b.Sized {

@@ -30,7 +30,7 @@ type Village struct {
 	Stone int `json:"stone"`
 	Fish  int `json:"fish"`
 	// Tools is the number of tools in store (goal-7 M3, GOAL "Tools"): they
-	// take no room. Saved with omitempty, so a town-0 world's save stays as it
+	// take no room. Saved with omitempty, so a shifts 0 world's save stays as it
 	// was (M5: hashTown covers them).
 	Tools int `json:"tools,omitempty"`
 }
@@ -41,7 +41,7 @@ type Village struct {
 // is an open construction site: WoodNeed/StoneNeed are the materials still
 // to deliver and Work the build ticks banked (M1c).
 type Building struct {
-	Sized               bool // sizes.go: built under the rule sizes, with the footprint of sizedSpecs
+	Sized               bool // sizes.go: with the footprint of sizedSpecs; all but the first store
 	Corner              int  // sizes.go: 1 + the corner of its block a farmhouse stands in, 0 before it has a field
 	Kind                string
 	X, Y                int
@@ -337,8 +337,8 @@ func (w *World) openSites() []int {
 }
 
 // offeredRuin is the index of the oldest ruin the village may clear now, -1
-// when none: from ruin_days days after Ruined, while evolveOn() and not
-// short() (goal-9 M7). With evolve 0 the ruins just stay.
+// when none: from ruin_days days after Ruined, while shiftsOn() and not
+// short() (goal-9 M7). With shifts 0 the ruins just stay.
 func (w *World) offeredRuin() int {
 	if !w.shiftsOn() || w.short() {
 		return -1

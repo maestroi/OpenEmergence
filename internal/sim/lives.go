@@ -549,7 +549,7 @@ func (w *World) SeasonOn(day int) Season {
 	for k := len(w.seasons) - 1; k >= 0; k-- {
 		if s := w.seasons[k]; s.Day <= day {
 			if long := map[bool]int{true: 2 * seasonDays, false: seasonDays}[s.Name == "winter"]; day-s.Day >= long {
-				break // the rule years was off that day
+				break // shifts were off that day
 			}
 			return Season{Name: s.Name, Day: day - s.Day + 1, Year: s.Year}
 		}

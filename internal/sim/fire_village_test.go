@@ -1,23 +1,13 @@
 package sim_test
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 	"sync"
 	"testing"
 
 	"openemergence/internal/llm"
 	"openemergence/internal/sim"
 )
-
-// goal9Rules are the rules this goal added; a document without them is a world
-// from before the goal.
-var goal9Rules = []string{
-	"disasters", "fire", "fire_burn", "fire_buckets", "fire_near", "fire_chance",
-	"fire_safe_days", "fire_spread", "ruin_days", "fire_deaths", "idea_chance",
-	"well_people", "well_growth",
-}
 
 // TestFireSwitched: a new world has `disasters` 2 (M14); switched off in the
 // middle of a fire all is whole; the toggles and new harsh worlds replay exactly.
@@ -165,43 +155,10 @@ func TestFireSwitched(t *testing.T) {
 	}
 }
 
-// thrivingRules reads the game's own rules file rules/thriving.json.
-func thrivingRules(t *testing.T) map[string]int {
-	t.Helper()
-	b, err := os.ReadFile("../../rules/thriving.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var doc struct {
-		Rules []struct {
-			Name  string `json:"name"`
-			Value int    `json:"value"`
-		} `json:"rules"`
-	}
-	if err := json.Unmarshal(b, &doc); err != nil {
-		t.Fatal(err)
-	}
-	out := map[string]int{}
-	for _, r := range doc.Rules {
-		out[r.Name] = r.Value
-	}
-	return out
-}
-
 // hasBucket reports whether a living villager carries a bucket.
 func hasBucket(w *sim.World) bool {
 	for _, v := range w.Snapshot().Villagers {
 		if !v.Dead && v.Bucket {
-			return true
-		}
-	}
-	return false
-}
-
-// slicesContains reports whether s holds name.
-func slicesContains(s []string, name string) bool {
-	for _, x := range s {
-		if x == name {
 			return true
 		}
 	}

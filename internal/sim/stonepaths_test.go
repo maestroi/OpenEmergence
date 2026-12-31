@@ -103,7 +103,7 @@ func TestStonePathGates(t *testing.T) {
 	w = setup()
 	w.SetRule("shifts", 0)
 	if w.stoneWork(0) != "" || w.StonePaths() != nil {
-		t.Error("stone work with the rule off")
+		t.Error("stone work with shifts off")
 	}
 }
 

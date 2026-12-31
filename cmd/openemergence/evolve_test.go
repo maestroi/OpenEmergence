@@ -71,7 +71,7 @@ func TestEvolveState(t *testing.T) {
 	}
 	w.SetRule("shifts", 0)
 	if st = stateOf(w, nil); st.Village.Stage != nil {
-		t.Error("a stage without the rule")
+		t.Error("a stage without shifts")
 	}
 }
 

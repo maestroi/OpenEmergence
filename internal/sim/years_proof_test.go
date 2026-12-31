@@ -15,14 +15,12 @@ import (
 	"openemergence/internal/sim"
 )
 
-// The proof for the rule `years`, written down before the first line of the
-// rule and before any tuning. The built-in brain plays, on maps of 64 and of
+// The proof for years and ages, written down before the first line of the
+// feature and before any tuning. The built-in brain plays, on maps of 64 and of
 // 128, and every point has to hold on each of the two sizes. Numbers are tuned
 // on seeds 1-20 only; seeds 801-820 are run once at the end and reported
 // whatever they say. "Nearly all" is 16 of 20, "most" 14 of 20.
 //
-//  0. years 0: the same state hash as before the change, seeds 1-20, day 30
-//     and day 120.
 //  1. Seasons are real: in winter no crop and no bush gains anything and a
 //     fish takes longer; in spring they go on. The same seed gives the same.
 //  2. The village prepares: nearly all have more days of food in store on the
@@ -40,10 +38,8 @@ import (
 //  7. It keeps running: of 1,000 days the last 100 take at most twice as long
 //     as days 200 to 300, and the save of day 1,000 is at most twice the size
 //     of that of day 300. Seeds 1 and 2.
-//  8. Old villages stay as they are: a save from before the rule plays on
-//     with the same hashes, also with rules/thriving.json. With the rule
-//     switched on, everybody gets an age from the seed, and in no ten days
-//     does more than a third die of it.
+//  8. When life_days is switched on in a village that stands, everybody gets an
+//     age from the seed, and in no ten days does more than a third die of it.
 //  9. The outcomes of before hold: the replay is exact, and a villager with a
 //     model is asked at most 10 times a day.
 //  10. Over 400 days most villages neither die out nor sit at the limit: alive

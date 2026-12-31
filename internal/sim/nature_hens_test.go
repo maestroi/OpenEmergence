@@ -7,7 +7,7 @@ import (
 
 // TestNatureHens is goal-8 M4: the henhouse. buildingSpecs gets henhouse
 // {14 wood, 2 stone, 18 work, 2x2} and the stone village's builds gets it with
-// want 2; wished() and allowed() skip it without natureOn(), as for the
+// want 2; wished() and allowed() skip it without shiftsOn(), as for the
 // workshop and the pit. A finished henhouse starts with 2 hens. Once a day, at
 // the turn of the day and in the order of the buildings, each finished
 // henhouse: with at least 1 day of food in store its hens eat

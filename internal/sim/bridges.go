@@ -515,7 +515,7 @@ func (w *World) finishBridgeTile(t int) {
 }
 
 // hashBridges adds the bridges and work in flight to the state hash, only
-// with the rule on.
+// with shifts on.
 func (w *World) hashBridges(h *quickHash) {
 	putInt(h, int64(len(w.bridges)))
 	for _, b := range w.bridges {

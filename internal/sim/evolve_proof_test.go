@@ -10,20 +10,17 @@ import (
 	"openemergence/internal/sim"
 )
 
-// The proof for the rules `evolve` and `rebuild`, written down before the first
+// The proof for a village that grows and for the rule `rebuild`, written down before the first
 // line of the feature and before any tuning. The stub brain plays 120 days on
 // maps of 64 and of 128, and every point has to hold on each of the two sizes.
 // Numbers are tuned on seeds 1-10 only; seeds 21-30 are run once at the end and
 // reported whatever they say.
 //
-//  1. evolve 0: the same state hash as before the change, on seeds 1-20.
-//  2. evolve 1 against 0: no more deaths in all, and on average no fewer people
-//     alive on day 30 and on day 120.
+// Points 1, 2 and 4 compared it with the game from before it and are gone.
+//
 //  3. At least 8 of 10 villages are a stone village by day 90 and none is on
 //     day 1. At least 8 of 10 finish an upgrade between day 90 and day 120.
-//  4. On average fewer squares under houses per person on day 120 than with
-//     evolve 0.
-//  5. rebuild 1 against 0, both with evolve 1: fewer squares walked per person
+//  5. rebuild 1 against 0: fewer squares walked per person
 //     per day between day 90 and day 120 on at least 8 of 10 seeds, no more
 //     deaths and no fewer people. If this fails, rebuild is 0 by default. It
 //     did, on seeds 21-30: 9 of 10 on maps of 128, but 5 of 10 on maps of 64.
@@ -110,7 +107,7 @@ func evolveRun(seed int64, size, rebuild int) (r evolved) {
 	return r
 }
 
-// Points 2 to 7. EVOLVE_PROOF=1-10 plays seeds 1 to 10: 40 villages in all.
+// Points 3 to 7. EVOLVE_PROOF=1-10 plays seeds 1 to 10: 40 villages in all.
 func TestEvolveProof(t *testing.T) {
 	var from, to int
 	if n, _ := fmt.Sscanf(os.Getenv("EVOLVE_PROOF"), "%d-%d", &from, &to); n != 2 || to < from {

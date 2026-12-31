@@ -94,7 +94,7 @@ func TestG8NatureMetricsNatureOff(t *testing.T) {
 	if !ok || trees <= 0 || trees > terrain["tree"] {
 		t.Errorf("shifts 0: day row trees %d (present %v), want 0 < trees <= the map's %d", trees, ok, terrain["tree"])
 	}
-	// with the rule off nothing is planted, harvested as roots, housed or
+	// with shifts off nothing is planted, harvested as roots, housed or
 	// gathered — the counters stay zero, the row still carries them.
 	for _, key := range []string{"saplings", "roots", "henhouses", "hens", "eggs"} {
 		if n, ok := intAt(t, row, key); !ok || n != 0 {

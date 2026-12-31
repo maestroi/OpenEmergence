@@ -2,7 +2,7 @@ package sim
 
 import "testing"
 
-// TestNaturePlanting is goal-8 M2: woodcutters plant trees. With natureOn()
+// TestNaturePlanting is goal-8 M2: woodcutters plant trees. With shiftsOn()
 // and fewer than plant_below% of all tree squares standing, a woodcutter with
 // a stump without a sapling beside it works plant_work ticks on it (the new
 // plant_tree action, progress in that square's treeWork); the square then is a
@@ -10,7 +10,7 @@ import "testing"
 // near. Planting needs nothing in hand and works with full hands; with no tree
 // to reach the woodcutter walks to the nearest stump without a sapling. A
 // sapling cannot be felled. The saplings set rides the save (omitempty) and
-// the state hash (hashNature, only with the rule on).
+// the state hash (hashNature, only with shifts on).
 
 // plantWorld is a world with nature on and an empty grass map, so the forest
 // fraction and the stumps are exactly what the leg puts there.

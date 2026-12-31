@@ -228,7 +228,7 @@ func (w *World) clearStoneUnder(b Building) {
 }
 
 // hashStonePaths adds the paved squares and work in flight to the state hash,
-// only with the rule on.
+// only with shifts on.
 func (w *World) hashStonePaths(h *quickHash) {
 	putInt(h, int64(len(w.stonePaths)))
 	for _, t := range w.StonePaths() {

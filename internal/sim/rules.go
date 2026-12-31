@@ -125,8 +125,7 @@ var defaultRuleTable = []Rule{
 	// Disasters (fire.go): `disasters` counts all disasters together — 0 off,
 	// 1 calm, 2 normal, 3 harsh — and `fire` switches this one kind. The rules
 	// after it only count while disastersOn(). A new world runs at 2 (M14,
-	// GOAL "The rules"); a save from before the rule loads with 0 (laterRules,
-	// preChangeRuleDefaults), and rules/thriving.json names no disasters.
+	// GOAL "The rules"); rules/thriving.json names no disasters.
 	{Name: "disasters", Unit: "0 off, 1 calm, 2 normal, 3 harsh", Default: 2, Min: 0, Max: 3},
 	{Name: "fire", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "fire_burn", Unit: "ticks until a building burns down", Default: 72, Min: 10, Max: 1000},
@@ -179,9 +178,7 @@ var defaultRuleTable = []Rule{
 	{Name: "bridge_workers", Unit: "people building at a time", Default: 3, Min: 1, Max: 10},
 	{Name: "bridge_gap", Unit: "squares between two bridges", Default: 6, Min: 0, Max: 32},
 	{Name: "bridge_max_total", Unit: "bridges in all", Default: 3, Min: 0, Max: 20},
-	// Spread day (spread.go): 1 in a new world; a save from before the rule
-	// loads with 0 (laterRules, preChangeRuleDefaults). Counts only while
-	// `shifts` does. Each person wakes, eats, works and goes to bed a few
+	// Spread day (spread.go): counts only while `shifts` does. Each person wakes, eats, works and goes to bed a few
 	// ticks before or after the old hour, by spread_max ticks at most.
 	{Name: "spread_day", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "spread_max", Unit: "ticks each way, at most", Default: 9, Min: 0, Max: 36},

@@ -96,7 +96,7 @@ func (w *World) workshopStands() bool {
 	return false
 }
 
-// wantsArchive reports whether the village wants an archive now: the rule on,
+// wantsArchive reports whether the village wants an archive now:
 // a town, somebody living who can write, and none standing or begun.
 func (w *World) wantsArchive() bool {
 	if w.stage < 2 || !w.anyCanWrite() {
@@ -396,9 +396,9 @@ func (w *World) archiveWork(i int) (act, note string) {
 	return "", ""
 }
 
-// hashWriting adds what the rule knows to the state hash: the books kept in
+// hashWriting adds its part to the state hash: the books kept in
 // the archives and every villager's can-write, work in flight and last
-// archive build tick. It runs only with the rule on.
+// archive build tick. It runs only with shifts on.
 func (w *World) hashWriting(h *quickHash) {
 	for _, b := range w.buildings {
 		if b.Kind != "archive" {

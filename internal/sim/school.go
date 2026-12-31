@@ -563,7 +563,7 @@ func (w *World) learnFromSchool(i, t int) {
 }
 
 // cleverestAdult is who thinks of writing things down: the cleverest grown-up
-// alive (peopleOn), else one picked by the seed. -1 when no grown-up lives.
+// alive , else one picked by the seed. -1 when no grown-up lives.
 func (w *World) cleverestAdult() int {
 	var adults []int
 	for j := range w.villagers {
@@ -590,7 +590,7 @@ func (w *World) cleverestAdult() int {
 // workshopIdeaDue is the day's turn: if the first workshop
 // finished `school_idea_days` ago and still nobody living can write, the
 // cleverest grown-up thinks of writing anyway — the idea does not wait for
-// a craft to be lost for ever. A workshop that already stands when the rule
+// a craft to be lost for ever. A workshop that already stands when this
 // first looks (a loaded world) counts from the first turn seen, so a
 // prepared world can set `workshopDone` itself.
 func (w *World) workshopIdeaDue() {
@@ -616,10 +616,10 @@ func (w *World) workshopIdeaDue() {
 	}
 }
 
-// hashSchool adds what the rule knows to the state hash: when the first
+// hashSchool adds its part to the state hash: when the first
 // workshop finished, whether the first teacher was announced, and every
 // child's days of home learning and mornings at school. It runs only
-// with the rule on.
+// with shifts on.
 func (w *World) hashSchool(h *quickHash) {
 	putInt(h, int64(w.workshopDone))
 	putByte(h, b2(w.teacherAnnounced))

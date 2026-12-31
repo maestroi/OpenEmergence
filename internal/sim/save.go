@@ -167,7 +167,6 @@ type SaveVillager struct {
 	StoneTile  int    `json:"stoneTile,omitempty"`  // stonepaths.go: the square being paved
 	BridgeTile int    `json:"bridgeTile,omitempty"` // bridges.go: the water square being built
 	// goal-7 M4 (GOAL "Tools"): the uses left on the carried tool, 0 for none
-	// — omitempty, so a town-0 world's document is the one from before this goal.
 	Tool int `json:"tool,omitempty"`
 	// goal-9 M4 (firefight.go): the fight of the fire — fights while the
 	// villager helps, bucket while it carries drawn water, poured the buckets
@@ -237,7 +236,7 @@ type SaveBuilding struct {
 	Level       int    `json:"level,omitempty"`       // evolve: the stage it was built up to
 	Task        string `json:"task,omitempty"`        // evolve: what is being done to it
 	Moved       int    `json:"moved,omitempty"`       // evolve: the tick it came to stand here by a move
-	Sized       bool   `json:"sized,omitempty"`       // sizes: built under the rule
+	Sized       bool   `json:"sized,omitempty"`       // sizes.go: every building but the first store
 	Corner      int    `json:"corner,omitempty"`      // sizes: where a farmhouse stands in its block
 }
 
@@ -436,7 +435,7 @@ func (w *World) Snapshot() SaveDoc {
 			shift := v.shift
 			sv.Shift = &shift
 		}
-		if v.person != (Person{}) { // also while the rule is off: it may come back on
+		if v.person != (Person{}) { // also while shifts are off: they may come back on
 			person := v.person
 			sv.Person = &person
 		}

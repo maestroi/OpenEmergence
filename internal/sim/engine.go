@@ -65,7 +65,7 @@ func (w *World) Tick() []Event {
 		for i, regrow := range w.stumpAt {
 			if regrow <= w.tick {
 				delete(w.stumpAt, i)
-				delete(w.saplings, i) // a sapling turned into a tree before the rule went off
+				delete(w.saplings, i) // a sapling is a tree at once without shifts
 			}
 		}
 	}
@@ -204,8 +204,8 @@ func (w *World) Tick() []Event {
 			// Goal-4 M1c (GOAL "Buildings"/"Storehouse"): a villager's carried
 			// materials go back to the village storehouse when they die — the
 			// shared stock does not lose what a carrier was hauling, so a site
-			// is never stranded by the death of its hauler. With the rule
-			// `years` the household comes first.
+			// is never stranded by the death of its hauler. The
+			// household comes first.
 			w.bequeath(i)
 			w.village.Food += v.Carry
 			w.village.Wood += v.CarryWood

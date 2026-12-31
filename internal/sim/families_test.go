@@ -211,21 +211,6 @@ func TestFamiliesSaveLoadReplay(t *testing.T) {
 	}
 }
 
-// stripFamilies makes a save as a version before family names kept them:
-// no family records and no family on any person, but the book itself.
-func stripFamilies(t *testing.T, doc sim.SaveDoc) sim.SaveDoc {
-	t.Helper()
-	if len(doc.Lives.Families) == 0 {
-		t.Fatal("the save has no families to strip")
-	}
-	doc.Lives.Families = nil
-	doc.Lives.Biggest, doc.Lives.BiggestTick = 0, 0
-	for i := range doc.Lives.People {
-		doc.Lives.People[i].Family, doc.Lives.People[i].FamilySince = 0, 0
-	}
-	return doc
-}
-
 // An admin-added villager begins a family of their own at once:
 // while the village is paused, no tick runs to write them into the
 // book, so the family must already be there when they are added.

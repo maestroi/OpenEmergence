@@ -44,7 +44,7 @@ func (w *World) Season() Season {
 		return Season{}
 	}
 	day, winter := w.tick/DayTicks-w.calendar.Start, w.Rule("winter_days")
-	if w.calendar.Year == 0 { // the rule begins with the next tick
+	if w.calendar.Year == 0 { // it begins with the next tick
 		day = 0
 	}
 	n := min(day/seasonDays, 3)
@@ -159,7 +159,7 @@ func (w *World) giveAges(standing bool) {
 	}
 }
 
-// beginYears is the first tick of the rule, in a new world or in an old one.
+// beginYears is the first tick with shifts on, in a new world or in one that stands.
 func (w *World) beginYears() {
 	for i := range w.villagers {
 		v := &w.villagers[i]
@@ -595,7 +595,7 @@ func (w *World) Decline() string {
 	return line + fmt.Sprintf(" Too few children came after the old: on %d days %s.", sum.No[why], noChild[why])
 }
 
-// hashYears adds what the rule knows to the state hash.
+// hashYears adds its part to the state hash.
 func (w *World) hashYears(h *quickHash) {
 	fmt.Fprintf(h, "years %+v %d", w.calendar, len(w.seasons))
 	if n := len(w.seasons); n > 0 {

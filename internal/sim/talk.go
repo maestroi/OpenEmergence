@@ -62,7 +62,7 @@ type TalkView struct {
 	Pair   [2]TalkPerson // the first one begins
 	Closer bool
 	Tie    string // what the two are to each other
-	Season string // "" without the rule years
+	Season string // "" without shifts
 	Winter int    // days until winter, 0 in winter, -1 without one
 	Rain   bool
 	Pop    int

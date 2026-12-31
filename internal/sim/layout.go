@@ -100,9 +100,9 @@ func (w *World) isPath(t int) bool { return w.wear[t] >= w.ruleAt(rulePathSteps)
 // search looks for the quickest ways from the squares in from, until it comes
 // to a square that fits (nil: over the whole map). It returns that square or
 // -1, the time to every square it saw (path_speed for a square of grass, 100
-// for one of path, crop_cost for a planted square under tidy, -1 for a square
-// it did not see) and the square before it. All walking under the rule is
-// planned here.
+// for one of path, crop_cost for a planted square, -1 for a square
+// it did not see) and the square before it. All walking is planned
+// here.
 func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev []int32) {
 	if w.cropSearch() {
 		return w.searchCrop(from, fits)
@@ -211,7 +211,7 @@ func (w *World) nearestSquare(from int, fits func(t int) bool) (int, int, bool) 
 	return end % w.size, end / w.size, true
 }
 
-// route is pathTo under the rule: the quickest way, not the shortest.
+// route is pathTo without its check: the quickest way, not the shortest.
 func (w *World) route(x0, y0, x1, y1 int) (steps [][2]int) {
 	from, to := y0*w.size+x0, y1*w.size+x1
 	was := w.fieldDest
@@ -577,7 +577,7 @@ func (w *World) eveningStore(i int) Building {
 	return best
 }
 
-// hashLayout adds what the rule knows to the state hash.
+// hashLayout adds its part to the state hash.
 func (w *World) hashLayout(h *quickHash) {
 	fmt.Fprint(h, w.Rule("path_speed"), w.Rule("path_steps"), w.Rule("path_fade"))
 	putResourceMap(h, w.wear)

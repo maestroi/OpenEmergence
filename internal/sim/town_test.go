@@ -304,10 +304,8 @@ func townHamlet(t *testing.T, n, stage int) *World {
 
 // TestTownStage — goal-7 M2 (GOAL.md "Town"/"Workshop", PLAN M2): the third
 // stage entry (town: 45 people, food 40 tenths, 100 wood, 60 stone, one
-// workshop wanted), the workshop spec {20 wood, 10 stone, 30 work, 2x2}, the
-// last stage a village can reach (2 without townOn(), so Stage() shows nothing
-// missing there and nobody moves on), and wished() never naming a workshop
-// without townOn(). A prepared stone village names what is missing, becomes a
+// workshop wanted), the workshop spec {20 wood, 10 stone, 30 work, 2x2}, and
+// wished() never naming a workshop without shifts. A prepared stone village names what is missing, becomes a
 // town when it has everything, then wants and builds exactly one workshop; a
 // wooden camp that has everything becomes a stone village first.
 func TestTownStage(t *testing.T) {
@@ -394,7 +392,7 @@ func TestTownStage(t *testing.T) {
 	}
 
 	// --- with shifts 0 it stays a stone village, and wished() never names
-	// a workshop without townOn() ---
+	// a workshop without shiftsOn() ---
 	w2 := townHamlet(t, 45, 1)
 	w2.SetRule("shifts", 0)
 	if name, next, missing := w2.Stage(); name != "" || next != "" || len(missing) != 0 {
@@ -424,7 +422,7 @@ func TestTownStage(t *testing.T) {
 // --- goal-7 M3 (GOAL "Tools"/"The new job", PLAN M3): the store's tools, the
 // toolmaker job and toolsWanted() ---
 
-// toolTown is a town (stage 2, the town rule on) of 45 people with one
+// toolTown is a town (stage 2, shifts on) of 45 people with one
 // finished workshop, food for days and fields enough for lacks() to get past
 // its farm_plot case.
 func toolTown(t *testing.T) *World {

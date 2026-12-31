@@ -187,7 +187,7 @@ func TestBridgePlansAndBuilds(t *testing.T) {
 		t.Error("bridges discovery not found on day 1")
 	}
 	if !w.discoveryPossible("bridges") {
-		t.Error("bridges discovery not possible with the rule on")
+		t.Error("bridges discovery not possible with shifts on")
 	}
 }
 
@@ -327,7 +327,7 @@ func TestBridgeSaveLoadHash(t *testing.T) {
 	if back.villagers[0].bridgeTile != 40*MapSize+32 {
 		t.Fatalf("loaded bridgeTile %d, want the claimed square", back.villagers[0].bridgeTile)
 	}
-	// The hash carries the bridges only with the rule on: with it off,
+	// The hash carries the bridges only with shifts on: with it off,
 	// clearing the bridge state changes nothing.
 	off := bridgeMeadow(t)
 	off.SetRule("shifts", 0)
@@ -336,6 +336,6 @@ func TestBridgeSaveLoadHash(t *testing.T) {
 	before := off.StateHash()
 	off.bridgeTiles, off.bridges = nil, nil
 	if off.StateHash() != before {
-		t.Fatal("hash moved by bridge state with the rule off")
+		t.Fatal("hash moved by bridge state with shifts off")
 	}
 }

@@ -14,7 +14,7 @@ import (
 // GOAL "Jobs" leg that carries goods between the storehouse, the sites and the
 // workers (goal-4 GOAL; README ships the name) — it answers the material
 // need a site leaves while the storehouse holds the materials. The toolmaker
-// (goal-7 M3, GOAL "The new job") is on offer only when townOn() and a
+// (goal-7 M3, GOAL "The new job") is on offer only when a
 // workshop stands; slotOptions keeps it out of every other world's list.
 var ShiftJobs = []string{"farmer", "forager", "fisher", "woodcutter", "quarrier", "builder", "hauler", "toolmaker"}
 
@@ -77,19 +77,19 @@ type ChoiceView struct {
 	SchoolDist               int  // steps from here to the school's door, -1 without a school
 	NearWriter               bool // another old writer lives within reach of the school
 	Pupils                   int
-	// years.go: the season ("" without the rule), the days until winter (0 in
+	// years.go: the season ("" without shifts), the days until winter (0 in
 	// winter, -1 without one), how long winter lasts or goes on, and the own
 	// age in days (-1 when nobody ages).
 	Season                  string
 	Winter, WinterDays, Age int
 	// people.go: what it is like in a few words, its jobs from the one it likes
-	// best to the one it likes least, and its levels; empty without the rule.
+	// best to the one it likes least, and its levels; empty without shifts.
 	Nature string
 	Tastes []string
 	Skills map[string]int
 	// WoodRoom and StoneRoom are what the store still takes.
 	WoodRoom, StoneRoom int
-	// Stumps is how many stumps wait for a sapling; -1 when nobody plants.
+	// Stumps is how many stumps wait for a sapling.
 	Stumps int
 }
 
@@ -254,7 +254,7 @@ func (w *World) choices() []Event {
 	for off := range len(w.villagers) {
 		i := (start + off) % len(w.villagers)
 		v := &w.villagers[i]
-		// spread.go: with the rule on, at most five questions land in
+		// spread.go: with spread_day on, at most five questions land in
 		// one tick; the rest stay due and are asked on the next tick.
 		if w.spreadOn() && asked >= 5 {
 			break
@@ -441,7 +441,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 		// school or to the archive turns too — the projection is
 		// about the store walk from here, not about the destination
 		// being kept — while an idle participant at school keeps
-		// its breakfast gate. With school off nothing here changes.
+		// its breakfast gate. With shifts off nothing here changes.
 		if act, found := w.seekMeal(i, true); found {
 			return act, ""
 		}

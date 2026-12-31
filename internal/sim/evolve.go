@@ -16,7 +16,7 @@ import (
 // on a building that stands is a site like any other (openSites), after the new
 // buildings and never while food is short.
 
-// Numbers of the rule, chosen by measuring (evolve_proof_test.go).
+// Numbers chosen by measuring (evolve_proof_test.go).
 const (
 	planAt       = 35 // the tick of the day the village makes its plans
 	shortAt      = 20 // food in store, in tenths of a day: with less nothing is upgraded, moved or taken down
@@ -785,7 +785,7 @@ func (w *World) AdminDemolish(i int) error {
 	return nil
 }
 
-// hashEvolve adds what the rule knows to the state hash.
+// hashEvolve adds its part to the state hash.
 func (w *World) hashEvolve(h hash.Hash64) {
 	fmt.Fprint(h, "evolve", w.Rule("rebuild"), w.stage, w.upgraded)
 	if w.move != nil {

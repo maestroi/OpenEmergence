@@ -85,7 +85,7 @@ func TestYearsState(t *testing.T) {
 	}
 }
 
-// Without the rule the page gets what it always got.
+// Without shifts the page gets what it always got.
 func TestYearsOffState(t *testing.T) {
 	w := sim.NewWorld(1)
 	if err := w.SetRule("shifts", 0); err != nil {

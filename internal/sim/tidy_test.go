@@ -252,48 +252,6 @@ func inYard(y Graveyard, x, yv int) bool {
 	return x >= y.X && x < y.X+y.W && yv >= y.Y && yv < y.Y+y.H
 }
 
-func neatBlock(tiles []FieldTile) bool {
-	if len(tiles) != 8 {
-		return false
-	}
-	minX, minY, maxX, maxY := tiles[0].X, tiles[0].Y, tiles[0].X, tiles[0].Y
-	seen := map[[2]int]bool{}
-	for _, f := range tiles {
-		minX, minY = min(minX, f.X), min(minY, f.Y)
-		maxX, maxY = max(maxX, f.X), max(maxY, f.Y)
-		seen[[2]int{f.X, f.Y}] = true
-	}
-	w, h := maxX-minX+1, maxY-minY+1
-	if w*h != 8 {
-		return false
-	}
-	for y := minY; y <= maxY; y++ {
-		for x := minX; x <= maxX; x++ {
-			if !seen[[2]int{x, y}] {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-func besidePlot(w *World, x, y int) bool {
-	for _, b := range w.buildings {
-		if b.Kind != "farm_plot" {
-			continue
-		}
-		if abs(b.X-x) <= 5 && abs(b.Y-y) <= 3 {
-			return true
-		}
-	}
-	for _, f := range w.field {
-		if abs(f.X-x) <= 5 && abs(f.Y-y) <= 3 {
-			return true
-		}
-	}
-	return false
-}
-
 type dijNode struct {
 	t, cost int
 }

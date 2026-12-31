@@ -2,12 +2,12 @@ package sim
 
 import "testing"
 
-// TestNatureForest is goal-8 M1: with natureOn() a felled tree's stump gets
+// TestNatureForest is goal-8 M1: with shiftsOn() a felled tree's stump gets
 // tree_days instead of stump_regrow_days in chop, and in the stump loop a due
 // stump becomes a tree only where a standing tree (tile Tree, not a stump) is
 // within 2 squares — decided on the pre-tick forest, so map order cannot
-// matter; a lonely stump is due again a day later. Without the rule the loop
-// is what it was.
+// matter; a lonely stump is due again a day later. Without shifts
+// every due stump grows.
 
 // fullHands stops every villager from carrying anything (and so from ever
 // finishing a chop), so a leg's stumps can only change through the loop.

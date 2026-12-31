@@ -41,7 +41,7 @@ func TestSchoolDiscovery(t *testing.T) {
 		t.Fatalf("before the finish: %+v, want unfound with only the hint", d)
 	}
 	if !d.Possible {
-		t.Fatalf("before the finish: school not possible in a town with the rule on: %+v", d)
+		t.Fatalf("before the finish: school not possible in a town with shifts on: %+v", d)
 	}
 	// The builder stands at the door row with one work to go.
 	v := &w.villagers[0]

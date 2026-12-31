@@ -182,7 +182,7 @@ func clearHands(w *World) {
 	v.Carry, v.CarryWood, v.CarryStone, v.CarryFish = 0, 0, 0, 0
 }
 
-// toolWorld is a seed-1 world with the town rule on.
+// toolWorld is a seed-1 world with shifts on.
 func toolWorld(t *testing.T) *World {
 	t.Helper()
 	w := NewWorld(1)

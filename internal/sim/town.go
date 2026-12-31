@@ -198,7 +198,7 @@ func (w *World) toolWork(i int) string {
 	return ""
 }
 
-// hashTown adds what the rule knows to the state hash (GOAL "Conventions":
+// hashTown adds its part to the state hash (GOAL "Conventions":
 // stage, buildings and tools are part of the state hash): the tools in store,
 // the tools in hand and the Dug the buildings bank. It runs only with
 // shifts on.

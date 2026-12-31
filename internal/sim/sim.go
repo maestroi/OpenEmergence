@@ -1212,10 +1212,10 @@ func (w *World) StateHash() uint64 {
 		w.hashYears(h)
 	}
 	if w.shiftsOn() {
-		w.hashTown(h) // goal-7 M5: the tools and the Dug ride the hash only with the rule on
+		w.hashTown(h) // goal-7 M5: the tools and the Dug ride the hash only with shifts on
 	}
 	if w.shiftsOn() {
-		w.hashNature(h) // goal-8 M2: the saplings ride the state hash only with the rule on
+		w.hashNature(h) // goal-8 M2: the saplings ride the state hash only with shifts on
 	}
 	if w.shiftsOn() {
 		w.hashPeople(h)
@@ -1226,16 +1226,16 @@ func (w *World) StateHash() uint64 {
 	w.hashTidy(h)
 	w.hashWriting(h)
 	if w.schoolOn() {
-		w.hashSchool(h) // school.go: the first workshop's finish and home learning ride the hash only with the rule on
+		w.hashSchool(h) // school.go: the first workshop's finish and home learning ride the hash only with shifts on
 	}
 	if w.stonePathsOn() {
-		w.hashStonePaths(h) // stonepaths.go: paved squares and work in flight ride the hash only with the rule on
+		w.hashStonePaths(h) // stonepaths.go: paved squares and work in flight ride the hash only with shifts on
 	}
 	if w.bridgesOn() {
-		w.hashBridges(h) // bridges.go: bridges and work in flight ride the hash only with the rule on
+		w.hashBridges(h) // bridges.go: bridges and work in flight ride the hash only with shifts on
 	}
 	if w.spreadOn() {
-		w.hashSpread(h) // spread.go: the rule and every person's shift ride the hash only with the rule on
+		w.hashSpread(h) // spread.go: the rule and every person's shift ride the hash only with spread_day on
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

@@ -579,7 +579,7 @@ func (w *World) fireDay() {
 	case "spring", "autumn":
 		chance /= 4
 	case "":
-		chance = chance * 5 / 8 // years 0: always five eighths
+		chance = chance * 5 / 8 // shifts 0: always five eighths
 	}
 	if w.dice(100000, "fire", day) >= chance {
 		return

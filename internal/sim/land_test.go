@@ -7,7 +7,7 @@ import (
 )
 
 // The ground comes from the seed: the map stays as it was, a world from a save
-// has the same ground, and without the rule there is none.
+// has the same ground, and without shifts there is none.
 func TestLandGround(t *testing.T) {
 	for _, size := range MapSizes {
 		for seed := int64(1); seed <= 8; seed++ {
