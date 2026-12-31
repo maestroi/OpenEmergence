@@ -113,8 +113,9 @@ setTimeout(async () => {
       ready = await evalv(`typeof app !== "undefined" && !!app.stage && !!document.querySelector("canvas")`).catch(() => false);
     }
     if (!ready) return fail(size + ": the page never drew the village");
-    await clickId("fit"); // the camera starts zoomed in
+    await evalv(`document.getElementById("fit").click()`); // the camera starts zoomed in
     await sleep(500);
+    await evalv(`(() => { const m = document.getElementById("more"); if (m.contains(document.getElementById("adminToggle"))) m.open = true; })()`); // on a phone it is in the menu
     await clickId("adminToggle"); // the admin panel starts closed
     await sleep(400);
     await clickId("admin-fire"); // the real button starts the fire (the world is frozen at midnight by the script)
@@ -420,8 +421,9 @@ setTimeout(async () => {
       ready = await evalv(`typeof app !== "undefined" && !!app.stage && !!document.querySelector("canvas")`).catch(() => false);
     }
     if (!ready) return fail(size + ": the page never drew the village");
-    await clickId("fit");
+    await evalv(`document.getElementById("fit").click()`);
     await sleep(500);
+    await evalv(`(() => { const m = document.getElementById("more"); if (m.contains(document.getElementById("adminToggle"))) m.open = true; })()`); // on a phone it is in the menu
     await clickId("adminToggle"); // the admin panel starts closed; the fire button lives in it
     await sleep(400);
     await post("/api/speed", { speed: 16 });
@@ -673,7 +675,7 @@ setTimeout(async () => {
       ready = await evalv(`typeof app !== "undefined" && !!app.stage && !!document.querySelector("canvas")`).catch(() => false);
     }
     if (!ready) return fail(size + ": the page never drew the village");
-    await clickId("fit");
+    await evalv(`document.getElementById("fit").click()`);
     await sleep(600);
     let okSite = false;
     for (let t = 0; t < 20 && !okSite; t++) {

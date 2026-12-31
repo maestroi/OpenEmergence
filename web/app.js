@@ -17,6 +17,7 @@ const modelEl = document.getElementById('model');
 const versionEl = document.getElementById('version');
 const deathsEl = document.getElementById('deaths');
 const savedEl = document.getElementById('saved');
+let savedTimer;
 const villageEl = document.getElementById('village-panel'); // goal-4 M3a (GOAL "How a person uses it")
 const listEl = document.getElementById('villager-list'); // goal-4 M4 (GOAL "How a person uses it")
 let selected = null, selectedName; // selected villager id, kept across polls
@@ -26,30 +27,30 @@ const byId = id => document.getElementById(id);
 const panel = byId('panel');
 const more = byId('more');
 const mapWrap = byId('mapwrap');
-// [fix] phone controls (2026-12-24): Rain/Save live in the #more menu, which
-// on a phone renders under the zoom cluster and the map canvas — a tap there
-// hit the wrong element and did nothing. On a phone the control row carries
-// Rain and Save directly (Pause, speed, Rain, Save, zoom — each hit-testing to
-// itself); desktop keeps the ••• menu. Phone detection matches layoutMap's
-// (clientWidth < 700), so the headless shim (no matchMedia) works too.
+// On a phone the header is one line: what only an admin can use (Pause, speed,
+// Rain, Save, Admin) sits in the menu, and two fingers zoom the map, so the
+// zoom buttons go. A desktop has Pause and speed in the control row, Admin in
+// the nav. Phone detection matches layoutMap's (clientWidth < 700), so the
+// headless shim (no matchMedia) works too.
 const controlsEl = byId('controls');
 const cameraEl = byId('camera');
 function placePhoneControls() {
   const phone = document.documentElement.clientWidth < 700;
-  for (const id of ['rain', 'save']) {
-    const el = byId(id);
-    if (phone) {
-      if (el.parentNode !== controlsEl) controlsEl.insertBefore(el, cameraEl);
-    } else if (el.parentNode !== byId('menu')) {
-      byId('menu').appendChild(el);
+  const adminBtn = byId('adminToggle'), menuEl = byId('menu');
+  if ((pauseBtn.parentNode === menuEl) !== phone) {
+    if (phone) menuEl.replaceChildren(pauseBtn, speedSel, byId('rain'), byId('save'), adminBtn, versionEl);
+    else {
+      controlsEl.insertBefore(pauseBtn, cameraEl);
+      controlsEl.insertBefore(speedSel, cameraEl);
+      byId('inspect').parentNode.insertBefore(adminBtn, byId('discoveriesBtn'));
+      controlsEl.parentNode.appendChild(versionEl);
     }
+    more.open = false;
   }
   const modelFooter = byId('model-footer');
   const footerParent = byId(phone ? 'layout' : 'chat-bar');
   if (modelFooter.parentNode !== footerParent) footerParent.appendChild(modelFooter);
-  more.style.display = phone ? 'none' : '';
-  // The phone header grows when the control row wraps; #admin (fixed) hangs
-  // below it via this variable. Guarded: the headless shim's documentElement
+  // #admin (fixed) hangs below the header via this variable. Guarded: the headless shim's documentElement
   // has no style API.
   const hdr = controlsEl.parentNode; // the header (the shim has no querySelector)
   if (hdr && hdr.offsetHeight && document.documentElement.style?.setProperty) {
@@ -64,6 +65,9 @@ function placePhoneControls() {
 }
 placePhoneControls();
 window.addEventListener('resize', placePhoneControls);
+byId('menu').addEventListener('click', e => { // on a phone the open menu covers the village
+  if (e.target !== speedSel && pauseBtn.parentNode === byId('menu')) more.open = false;
+});
 let currentTab = 'events';
 const tabs = ['events','person','list'];
 // goal-4 M4 (GOAL "How a person uses it"): the tab row's labels are owned by
@@ -259,6 +263,7 @@ function setText(node, text) {
 function renderModel(s) {
   const m = s.model || {};
   const stub = !m.mode || m.mode === 'stub';
+  speedSel.hidden = !stub; // a real AI sets the pace itself
   const details = byId('model-details');
   if (details.hidden !== stub) {
     details.hidden = stub;
@@ -744,6 +749,8 @@ document.getElementById('rain').addEventListener('click', () => {
 document.getElementById('save').addEventListener('click', () => {
   fetch('/api/save', { method: 'POST' }).then(r => r.json()).then(d => {
     savedEl.textContent = 'saved: ' + (d.path || '');
+    clearTimeout(savedTimer); // on a phone the note covers the season
+    if (matchMedia('(max-width:699px)').matches) savedTimer = setTimeout(() => { savedEl.textContent = ''; }, 10000);
   }).catch(() => { /* server not up yet */ });
 });
 
@@ -898,6 +905,37 @@ function cameraControls(canvas) {
     e.preventDefault();
     if (zoom || e.deltaY < 0) change(next(e.deltaY < 0), e.offsetX, e.offsetY);
   }, {passive:false});
+  // Two fingers zoom, in the same whole steps as the buttons, around the point
+  // between them; pinched small, the whole map shows.
+  const fingers = new Map();
+  let pinch;
+  const spread = () => {
+    const [a, b] = [...fingers.values()], box = canvas.getBoundingClientRect();
+    return { far: Math.hypot(a.x-b.x, a.y-b.y), x: (a.x+b.x)/2 - box.left, y: (a.y+b.y)/2 - box.top };
+  };
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch') return;
+    if (e.isPrimary) fingers.clear();
+    fingers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    if (fingers.size !== 2) return;
+    canvas.setPointerCapture(e.pointerId);
+    pinch = { far: spread().far || 1, scale: mapScale };
+    drag = { moved: true }; // no panning, and lifting a finger selects nobody
+  });
+  window.addEventListener('pointermove', e => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    if (!pinch || fingers.size !== 2) return;
+    const { far, x, y } = spread(), want = pinch.scale * far / pinch.far;
+    const step = Math.max(1, Math.round(want)), whole = Math.min(width, height) / MAP_PX;
+    change(want < 0.7 || step <= whole ? 0 : step, x, y);
+  });
+  for (const event of ['pointerup','pointercancel']) {
+    window.addEventListener(event, e => {
+      if (!fingers.delete(e.pointerId)) return;
+      if (pinch && !fingers.size) pinch = drag = null;
+    });
+  }
   canvas.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !e.isPrimary) return;
     canvas.setPointerCapture(e.pointerId);
@@ -1915,6 +1953,7 @@ function poll() {
     paused = wantPaused;
     pauseBtn.className = paused ? 'play' : '';
     pauseBtn.textContent = paused ? 'Play' : 'Pause';
+    clock.className = paused ? 'paused' : ''; // on a phone the button is in the menu
     clock.textContent = 'Day ' + (s.day + 1) + ' — ' + s.time; // GOAL.md L7: day + time of day
     // M6a (GOAL.md L6): the panel shows the current pace, e.g. `1 day = 4 min (auto)`.
     // while its AI is away the village stands still, and says why (model_watch.go)
