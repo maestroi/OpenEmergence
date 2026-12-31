@@ -350,17 +350,17 @@ type SaveDoc struct {
 // go on in the version it was made with.
 var ErrOtherVersion = errors.New("a village only goes on in the version it was made with")
 
-<<<<<<< HEAD
 // preChangeRuleDefaults are the registry values a world ran with before the
 // jobs-system default change (T3a made the rules-less world live by
-// rules/thriving.json): shifts 0, storehouse_cap 100, catch_fish 1. A
-// pre-change save (no RulesFormat 1) carries no record of them — the old
-// build recorded only the rules it had changed — so the load and the replay
-// put them back and the world goes on under the rules it was saved with.
+// rules/thriving.json): shifts 0, storehouse_cap 100, catch_fish 1, and
+// the later rules that still exist at 0. A save from another version is
+// refused by checkVersion, so this list now only records what those
+// rules were before they existed — applyPreChangeDefaults gives a world
+// those values (TestOwnPlansOldSaveLoadsOff).
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"real_names", 0}, {"go_home", 0}, {"school", 0}, {"stone_paths", 0}, {"bridges", 0}, {"spread_day", 0}, {"day_talk", 0}, {"own_plans", 0}, {"life_days", 120}, {"child_days", 12}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"spread_day", 0}, {"day_talk", 0}, {"own_plans", 0}, {"life_days", 120}, {"child_days", 12}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -368,7 +368,10 @@ func applyPreChangeDefaults(w *World) error {
 		if err := w.Rules().setPlain(r.name, r.val); err != nil {
 			return err
 		}
-=======
+	}
+	return nil
+}
+
 // checkVersion is an ErrOtherVersion, in one sentence for whoever asked, unless
 // the document was written by this version. Between two releases the number stays
 // the same while rules come and go, so the list of rules has to match as well.
@@ -381,7 +384,6 @@ func (d SaveDoc) checkVersion() error {
 		return fmt.Errorf("this save is from version %s of the game and this is version %s: %w", d.Version, this, ErrOtherVersion)
 	case !slices.EqualFunc(d.Rules, defaultRuleTable, func(s SaveRule, r Rule) bool { return s.Name == r.Name }):
 		return fmt.Errorf("this save is from another build of version %s of the game: %w", this, ErrOtherVersion)
->>>>>>> 7b7b607fac81acae01a79a122693e299141ebd4e
 	}
 	return nil
 }
@@ -691,7 +693,6 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		village:          doc.Village, // goal-4: the storehouse stock (zero for a pre-storehouse document)
 		// goal-4 M1b: every map NewWorld holds, initialised (a nil map panics
 		// on the first chop/quarry of a resumed world — LESSONS).
-<<<<<<< HEAD
 		stumpAt:          copyIntMap(doc.Stumps),
 		saplings:         copyTileSet(doc.Saplings), // goal-8 M2 (a pre-M2 document reads no saplings)
 		henSlain:         doc.HenSlain,              // goal-8 M7 (a pre-M7 document reads no counter)
@@ -712,23 +713,6 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		stonePaths:       copyTileSet(doc.StonePaths),
 		stoneBank:        copyIntMap(doc.StoneWork),
 		bridgeWorkBank:   copyIntMap(doc.BridgeWork),
-		bridgeTiles:      copyTileSet(doc.BridgeTiles), // bridges.go: standing squares, including a plan not yet done
-=======
-		stumpAt:        copyIntMap(doc.Stumps),
-		saplings:       copyTileSet(doc.Saplings), // goal-8 M2 (a pre-M2 document reads no saplings)
-		henSlain:       doc.HenSlain,              // goal-8 M7 (a pre-M7 document reads no counter)
-		treeWork:       copyIntMap(doc.TreeWork),
-		rockWork:       copyIntMap(doc.RockWork),
-		rockAt:         copyIntMap(doc.Rocks),
-		birthCooldown:  copyIntMap(doc.BirthCooldown), // goal-4 M1d (a pre-M1d document reads no cooldown)
-		reactSeq:       doc.ReactSeq,                  // react.go
-		births:         doc.Births,
-		deaths:         slices.Clone(doc.Deaths),
-		wear:           copyIntMap(doc.Wear),
-		stonePaths:     copyTileSet(doc.StonePaths),
-		stoneBank:      copyIntMap(doc.StoneWork),
-		bridgeWorkBank: copyIntMap(doc.BridgeWork),
->>>>>>> 7b7b607fac81acae01a79a122693e299141ebd4e
 	}
 	for _, sb := range doc.Bridges { // bridges.go: done bridges stand, the plan resumes
 		b := Bridge{Tiles: slices.Clone(sb.Tiles), Done: sb.Done, Saved: sb.Saved}

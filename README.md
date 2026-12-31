@@ -276,8 +276,7 @@ story keeps the plans that worked out and the ones given up, in the same
 words as the feed: "became friends with Ada, as wanted", "gave up becoming
 the teacher".
 
-It is the rule `own_plans`, 1 in a new world; a save from before the rule
-loads with it 0. The numbers are admin rules:
+It is the rule `own_plans`, 1 in a new world. The numbers are admin rules:
 
 | Rule | Default | Meaning |
 | --- | --- | --- |

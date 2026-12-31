@@ -75,11 +75,7 @@ func TestPeopleSaves(t *testing.T) {
 // Switched on in an old village, off and on again: everybody has stats at once,
 // children look like their parents, and what people are stays while it is off.
 func TestPeopleSwitchedOnLate(t *testing.T) {
-<<<<<<< HEAD
-	w := peopled(t, 3, 64, map[string]int{"people": 0, "own_plans": 0})
-=======
-	w := peopled(t, 4, 64, map[string]int{"shifts": 0})
->>>>>>> 7b7b607fac81acae01a79a122693e299141ebd4e
+	w := peopled(t, 4, 64, map[string]int{"shifts": 0, "own_plans": 0})
 	ticks(w, 60*sim.DayTicks)
 	w.AdminSetRule("shifts", 1)
 	ticks(w, 20*sim.DayTicks) // the first children with two parents

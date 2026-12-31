@@ -261,7 +261,7 @@ func (w *World) nearCandidate(i int) (OwnPlanCandidate, bool) {
 // people to get closer to, interleaved.
 func (w *World) ownPlanCandidates(i int) []OwnPlanCandidate {
 	var trades, closers []OwnPlanCandidate
-	if w.peopleOn() {
+	if w.shiftsOn() {
 		best := 0
 		for k := range ShiftJobs {
 			if n := w.level(w.villagers[i].person.Work[k]); n > best {

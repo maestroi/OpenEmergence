@@ -6,7 +6,6 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
-<<<<<<< HEAD
 - **Plans of their own, part 4** (the twelve-village proof and the
   tuning): seeds 1 to 12, map 64, built-in brain, 200 days, each
   village played once with `own_plans` on and once off, side by side.
@@ -52,7 +51,6 @@ are that version's section below (the release workflow extracts it verbatim).
   the model's lines have to pass. Ended plans are kept in the life
   story, reached and given up alike. Teacher panel lines now say which
   of the two steps the person is on ("step 1 of 2", "step 2 of 2").
-=======
 - **More people**: the rule `people_max` in the admin panel sets how many people
   a village may have, up to 150. It is 60 in a new village, as it always was.
 - **A village only goes on in the version that made it.** After an update the
@@ -63,7 +61,6 @@ are that version's section below (the release workflow extracts it verbatim).
   are gone from the admin panel: what they did is always on.
 - **A village saved while a bridge is being built** goes on exactly the same
   after loading.
->>>>>>> 7b7b607fac81acae01a79a122693e299141ebd4e
 
 ## 0.17.0
 
