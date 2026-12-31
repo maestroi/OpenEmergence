@@ -139,7 +139,7 @@ setTimeout(async () => {
       ready = await evalv(`typeof app !== "undefined" && !!app.stage && !!document.querySelector("canvas")`).catch(() => false);
     }
     if (!ready) throw new Error("the page never drew the village");
-    await clickId("fit");
+    await evalv(`document.getElementById("fit").click()`);
     await sleep(400);
     if (leg === "talk") {
       // Talks are not in a save: the pair talks again a few ticks

@@ -4,83 +4,32 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.17.0
+
+- **People talk during the day** (rule `day_talk`, on in a new world): two
+  grown-ups who meet between 08:00 and the evening have a short word and go
+  on with their work, at most two talks begun a day each. The lines fit the
+  work, the weather and the hour, and stay readable after they have parted.
+  `day_talk_per_day`, `day_talk_near`, `day_talk_gap` and `day_talk_ticks`
+  tune it.
+- **People react to a birth, a death and a fire.** Up to six of the closest
+  family and friends are asked to go there or carry on. Who goes stands with
+  the others for an hour, and is liked better for it. It stays on their minds
+  for three days: in their panel, in their talks and in what the AI is told.
+  Rules `react_max`, `react_days` and `react_ticks`.
+- **A heart, a tear or a flame above who reacts**, right over their own head at
+  every zoom, with the name of the selected person on top of it.
+- **A phone gets a header of one line**, with Pause, speed, Rain, Save and Admin
+  in a menu, and two fingers zoom the map. Who only watches finds just Admin
+  there.
+- The speed choice shows only with the built-in brain.
+- Fixed: a name is no longer written behind a house's "Zzz" sign.
+- Fixed: a finished bridge joins the far shore at once; before, people used it
+  only after a save and a load.
+- Saves of older versions are not supported: start a new village.
+
 ## 0.16.0
 
-- **Fixed: reaction pictures sit over their own head again, and
-  hearts read as hearts at Fit zoom.** Moving a heart, tear or flame
-  up past neighbours and buildings (the earlier fix) climbed over
-  the whole crowd at Fit zoom, leaving the flame floating over
-  somebody else; the heart was also a few pixels wide with a flat
-  bottom, so it read as a red square. Pictures are now centred
-  directly above the owner's head and kept large enough at Fit to
-  recognise, and the heart has a notch and a point.
-- **Fixed: reaction pictures and name pills stay on their owner in
-  a crowd.** A flame centred above its owner covered the villager
-  one tile north and cut the left side of a house's sleepers sign,
-  and a selected person's name pill climbed two squares past
-  flames, work badges and roofs. Pictures now dodge sideways (and
-  only a little up) past other bodies, sleepers signs and other
-  pictures, staying on their owner's head band; name pills stack
-  directly on their picture or just above the head instead of
-  climbing until clear of every body and building.
-- **Fixed: a day talk lasts `day_talk_ticks` ticks on the page too.**
-  A day talk was noted once when it began, but the list of talks
-  going on expired every talk by the evening pause (13 ticks), so a
-  three-tick day talk stayed listed for 11–14 ticks. Day talks now
-  carry their own end and leave the list at it; evening talks still
-  follow the pause.
-- **Fixed: reaction pictures no longer cover work badges or
-  neighbours.** A heart, tear or flame was fixed beside a villager's
-  head, 2px below the head top and under the work badge, and over
-  villagers a tile or two away. The pictures are now laid out above
-  the head, clear of other bodies, pictures and buildings, and work
-  badges yield to them.
-- **Fixed: a reaction ask tells the AI what every other question
-  tells it.** A `go there` or `carry on` ask said what happened, to
-  whom, how the villager feels, its character and its work, but not
-  its age, how long the stock food lasts, or the season and how long
-  until winter — the facts a job or evening ask always carries.
-  Reaction asks now carry them too, so a model that hears a reaction
-  hears the same village as when it hears a job.
-- **Fixed: a standing bridge joins the far shore at once, in a live
-  world too.** The land pieces were cached keyed on the tiles alone,
-  but a bridge square finished through the work changes passability
-  without changing any tile, so the far shore stayed a separate land
-  until a save and load started the cache afresh — a loaded world then
-  chose different work (foraging across the bridge) than the unloaded
-  one. The cache is now dropped when a square stands.
-- **Reactions shown on the page.** While somebody walks to a birth,
-  death or fire or stands with the others, a small picture floats
-  above them — a heart for a birth, a tear for a death, a flame for a
-  fire. Selecting a person shows what is on its mind near the top of
-  its panel, mood first, as in `Happy · Ada had a child today` and
-  `Sad · its friend Per died yesterday`, and the same line reaches
-  the AI as `On your mind: …` when it chooses a job or the evening.
-- **Reactions to births, deaths and fires** (with the rule `day_talk`;
-  new rules `react_max` 6, `react_days` 3 and `react_ticks` 6): the
-  family and friends of whom it happened to — for a building, who
-  lived or worked there and their friends — at most six, the closest
-  first, are asked `go there` or `carry on` through the ordinary
-  choice queue after the job choices, at most five questions a tick.
-  Nobody goes while very hungry, minding small children whose care
-  falls due, teaching or at school that morning, carrying water, or
-  while a building burns. Who goes walks to the parents' home, the
-  grave or the burned building, stands with the others for an hour
-  and goes back to work; the one it happened to likes the visitors
-  better, the feed says it in one line, and it stays on their minds
-  for three days, leading day conversations. With the rule off
-  nothing changes.
-- **Talking during the day** (new rule `day_talk`, 1 in a new world;
-  `day_talk_per_day` 2, `day_talk_near` 3, `day_talk_gap` 6 ticks and
-  `day_talk_ticks` 3): two awake grown-ups within three squares between
-  08:00 and the evening choice talk for three ticks and go on with their
-  work, changing how much they like each other by half as much as an
-  evening talk, at most two begun a day each and the same two only once
-  a day. The `…` sign shows by day, the lines fit the work, weather and
-  hour and never say it is evening or the work is done, and a
-  conversation somebody opened stays readable to its last line after
-  the two have parted. A save from before the rule loads with
-  `day_talk` 0 and goes on as before.
 - **A day that is spread out** (new rules `spread_day`, 1 in a new
   world, and `spread_max`, 9 ticks): each person has a fixed shift,
   drawn from the world's seed and their name alone, most near the

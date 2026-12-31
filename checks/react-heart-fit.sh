@@ -78,7 +78,7 @@ setTimeout(async () => {
     let ready = false;
     for (let t = 0; t < 40 && !ready; t++) { await sleep(500); ready = await evalv(`typeof app !== "undefined" && !!app.stage && !!document.querySelector("canvas")`).catch(() => false); }
     if (!ready) throw new Error("the page never drew the village");
-    await clickId("fit"); await sleep(400);
+    await evalv(`document.getElementById("fit").click()`); await sleep(400);
     await fetch(url + "/api/pause", { method: "POST" }); await sleep(900);
     const meta = await evalv(`(() => {
       const v = state.villagers.find(v => v.react === "birth" && views.get(v.id)?.reactIcon?.visible && views.get(v.id)?.c.visible);

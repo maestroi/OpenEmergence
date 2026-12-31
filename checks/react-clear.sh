@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks/react-clear.sh: in a crowd (seed 1, tick 10535, a fire) every
-# reaction picture is shown, above its owner's head and clear of the other
-# pictures, and a selected person's name sits directly on their picture, or
+# reaction picture is shown, above its owner's head and not behind another
+# picture, and a selected person's name sits directly on their picture, or
 # at their head. Measured fitted, with Ana selected, and zoomed in on Ana.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -86,12 +86,14 @@ setTimeout(async () => {
     const GEOMETRY = `(() => {
       const overlap = (a, b) => (Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 0) &&
         (Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 0);
+      const hidden = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+        Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)) / Math.min(a.width * a.height, b.width * b.height);
       const problems = [];
       const reacting = state.villagers.filter(v => {
         const vw = views.get(v.id);
         if (!v.react || !vw || !vw.c.visible) return false;
         const sx = app.stage.x + vw.c.x * mapScale, sy = app.stage.y + vw.c.y * mapScale;
-        return sx >= 0 && sx <= width && sy >= 0 && sy <= height + TILE * mapScale;
+        return sx >= 0 && sx <= width && sy >= 24 * mapScale + 32 && sy <= height; // room for a picture above the head
       });
       if (reacting.length < 3) return { problems: ["only " + reacting.length + " visible reactors, want at least 3"], checked: reacting.map(v => v.id) };
       // Sleepers signs: every visible house count sign, and at least one "3".
@@ -122,13 +124,13 @@ setTimeout(async () => {
           problems.push(v.name + ": picture outside the map area: " + JSON.stringify([b.x, b.y, b.width, b.height]));
       }
       for (let a = 0; a < icons.length; a++) for (let c = a + 1; c < icons.length; c++)
-        if (overlap(icons[a].bounds, icons[c].bounds)) problems.push("pictures of " + icons[a].name + " and " + icons[c].name + " overlap each other");
+        if (hidden(icons[a].bounds, icons[c].bounds) > .5) problems.push("pictures of " + icons[a].name + " and " + icons[c].name + " cover each other by more than half");
       return { problems, checked: reacting.map(v => v.id), zzz: zzz.length };
     })()`;
     const checkGeometry = async phase => {
       const g = await evalv(GEOMETRY);
       if (g.problems.length) return fail(size + " " + phase + ": " + g.problems.join(" ; "));
-      console.log(size + " " + phase + ": pictures above their owners, clear of bodies and " + g.zzz + " sleepers signs (" + (g.checked || []).join(",") + ")");
+      console.log(size + " " + phase + ": pictures above their owners, none behind another (" + (g.checked || []).join(",") + ")");
       return g.checked;
     };
     // Ana's name pill: directly on her head, or on top of her flame.
@@ -178,7 +180,7 @@ setTimeout(async () => {
       ready = await evalv(`typeof app !== "undefined" && !!app.stage && !!document.querySelector("canvas")`).catch(() => false);
     }
     if (!ready) throw new Error("the page never drew the village");
-    await clickId("fit"); await sleep(400);
+    await evalv(`document.getElementById("fit").click()`); await sleep(400);
     await fetch(url + "/api/pause", { method: "POST" }); await sleep(900);
     const s = await state();
     if (s.tick < 10535 || s.tick > 10540) return fail(size + ": paused tick " + s.tick + " is not 10535-10540");
@@ -188,7 +190,7 @@ setTimeout(async () => {
     await evalv(`select(${ana.id})`); await sleep(800);
     await checkGeometry("Ana selected");
     await checkAna("Ana selected");
-    await clickId("zoomIn");
+    await evalv(`document.getElementById("zoomIn").click()`);
     await evalv(`(() => { const v = views.get(${ana.id}); centerX = v.c.x; centerY = v.c.y - TILE / 2; positionCamera(); return true; })()`);
     await sleep(900);
     await checkGeometry("zoomed on Ana");

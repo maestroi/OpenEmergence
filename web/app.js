@@ -1219,7 +1219,7 @@ function darkHouses(s) {
       house.zzz.anchor.set(.5, .5);
       house.zzz.x = house.sprite.x;
       house.zzz.y = house.sprite.y - TILE;
-      overlay.addChild(house.zzz);
+      overlay.addChildAt(house.zzz, 0); // under every name and picture
     }
     house.zzz.visible = ids.length > 0;
     house.zzz.tint = ids.includes(selected) ? 0xffe468 : 0xd6e6ff;

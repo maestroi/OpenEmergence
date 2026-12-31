@@ -99,7 +99,7 @@ setTimeout(async () => {
         const vw = views.get(v.id);
         if (!v.react || !vw || !vw.c.visible) return false;
         const sx = app.stage.x + vw.c.x * mapScale, sy = app.stage.y + vw.c.y * mapScale;
-        return sx >= 0 && sx <= width && sy >= 0 && sy <= height + TILE * mapScale;
+        return sx >= 0 && sx <= width && sy >= 24 * mapScale + 32 && sy <= height; // room for a picture above the head
       });
       if (!reacting.length) return { problems: ["no visible reacting villager"] };
       const badgeParts = wv => {
@@ -145,7 +145,7 @@ setTimeout(async () => {
       ready = await evalv(`typeof app !== "undefined" && !!app.stage && !!document.querySelector("canvas")`).catch(() => false);
     }
     if (!ready) throw new Error("the page never drew the village");
-    await clickId("fit"); await sleep(400);
+    await evalv(`document.getElementById("fit").click()`); await sleep(400);
     await fetch(url + "/api/pause", { method: "POST" }); await sleep(900);
     const s = await state();
     if (s.tick < +lo || s.tick > +hi) return fail(size + " " + leg + ": paused tick " + s.tick + " is not " + lo + "-" + hi);
@@ -157,7 +157,7 @@ setTimeout(async () => {
     await evalv(`select(${reacting[0].id})`); await sleep(800);
     await checkGeometry("selected");
     // Zoomed in on a reactor, badges are drawn for everyone.
-    await clickId("zoomIn");
+    await evalv(`document.getElementById("zoomIn").click()`);
     await evalv(`(() => { const v = views.get(${reacting[0].id}); centerX = v.c.x; centerY = v.c.y - TILE / 2; positionCamera(); return true; })()`);
     await sleep(900);
     const zoomed = await checkGeometry("zoomed");
