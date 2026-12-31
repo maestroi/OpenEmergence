@@ -286,8 +286,24 @@ loads with it 0. The numbers are admin rules:
 | --- | --- | --- |
 | `own_plans` | 1 | 0 off, 1 on |
 | `own_plans_days` | 20 | game days before a plan is given up |
-| `own_plans_gap` | 5 | game days between two plan asks |
+| `own_plans_gap` | 10 | game days between two plan asks |
 | `own_plans_near` | 6 | squares, at most, for two homes to count as near |
+
+The numbers above are tuned on twelve villages (seeds 1 to 12, map 64,
+built-in brain, 200 days, each played once with the rule on and once
+with it off, side by side — `TestOwnPlansOutcomes12`): on an average
+day 54% to 60% of the grown-ups hold a plan, the begun plans split
+closer 59%, live near 12%, teacher 12% and trade 18%, 53.8% of the
+ended plans were reached (each kind reached in at least 8 villages),
+trade-plan holders did the plan's job on 2561 plan days against 1314
+with the rule off, and with the rule on the villages together still
+have 646 of 650 people at the end, 98.1% of the food in store summed
+over the days, and 3 starved deaths against 2 without it. The
+built-in brain values a live-near plan (family first), steers a trade
+plan only with four days of food in store and never off a farmer,
+forager or fisher, and at most a eighth of the adults into one plan
+job; a village of 300 days takes about the same time either way
+(`TestOwnPlansStaysFast`: seeds 1 to 3, best of two each).
 
 ## Talking during the day
 

@@ -16,7 +16,6 @@ The AI has nothing to do for most of a day: everybody asks at the same moment in
 - **More people**: the limit is 60 now. Let a village grow to 100 or more, as far as food, homes and the map allow. Needs balance runs, and the page has to stay fast.
 - **More conversations in the day**: people who work side by side or meet at the storehouse talk. It hardly touches food and work.
 - **People react to what happens**: a birth, a death, a fire, a nearly empty store.
-- **Plans of their own** that last for days: "I want to become a teacher", "I want to live near my sister".
 
 ## Next
 

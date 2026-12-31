@@ -1,13 +1,14 @@
-# Try it: plans of their own, part 3
+# Try it: plans of their own, part 4
 
-This guide checks the third part of the plans goal yourself: watching
-the plans. The first two parts made the four kinds of plan and made
-them work out; this part makes sure they are said truly — the panel,
-the feed, the life story and what people say about a plan all match
-the plan the person has — and that the page shows it, on a desktop
-and on a phone. It needs Go 1.22 or newer, a browser, and
-`chrome-headless-shell` for the browser check; nothing is downloaded
-and nothing is fetched from another site.
+This guide checks the fourth part of the plans goal yourself: the
+twelve-village proof and the tuning. Parts 1 to 3 made the four kinds
+of plan, made them work out, and made them said truly and shown on
+the page. This part plays twelve villages with the built-in brain,
+each once with `own_plans` on and once with it off, and tunes the
+plan numbers and the built-in brain until the limits in the goal
+hold. It needs Go 1.22 or newer and a browser; nothing is downloaded
+and nothing is fetched from another site. The browser check also
+needs `chrome-headless-shell`.
 
 ## Build
 
@@ -20,102 +21,115 @@ and nothing is fetched from another site.
 
         0.17.0
 
-## Watch the plan near the top of the panel
+## Watch plans begin and end
 
-2. Serve a new village with the built-in brain:
+2. Play seed 1 headless for 100 days:
+
+        ./openemergence run --seed 1 --ticks 14400 --llm stub
+
+    Early in the output the first plans begin — everyone starts
+    without being able to write, so the first wishes are the
+    teacher's, with learning to write first:
+
+        Eero wants to become the teacher, and first to learn to write.
+        Kiran wants to become the teacher, and first to learn to write.
+        Bea wants to become the teacher, and first to learn to write.
+
+    Days later plans end, each said once. By 200 days the same run
+    shows, for example:
+
+        Kiran gave up becoming the teacher.
+        Bea gave up becoming the teacher.
+
+    The run ends:
+
+        survivors: 46
+        state: af7dd8b4c6f09d99
+
+3. Serve a village and look at the plan near the top of the panel:
 
         ./openemergence serve --seed 1 --port 8080
 
-    Open the URL it prints. Within the first day the feed shows plans
-    beginning, for example (measured on this build):
-
-        Mira wants to become the teacher, and first to learn to write.
-
-    Select a person. Near the top of its panel the plan shows with
-    why and how far it is. On the seed-1 village at tick 2880 the
-    browser check reads, exactly as in `/api/state`'s `own_plan`:
+    Open the URL it prints, wait a day or two, and select a person.
+    Near the top of its panel the plan shows with why and how far
+    it is — on the seed-1 village at tick 2880 the browser check
+    reads, exactly as in `/api/state`'s `own_plan`:
 
         Wants to become the teacher · learning to write first · step 1 of 2 · day 21 · wants to learn to write, then become the teacher
 
-    The teacher line says which of the two steps it is on: "step 1 of
-    2" while learning to write, "step 2 of 2" when teaching at the
-    school. Other kinds say their own how far — "level 1 of 2" for a
-    trade, "25 squares from its home · looking for a place" for live
-    near, "score of 30" for get closer.
+    The screenshot is `.git/openloop-evidence/own-plans-page.desktop.panel.panel.png`
+    (and `.git/openloop-evidence/own-plans-page.phone.panel.panel.png`
+    at 390x844). The feed's begin and end lines are in
+    `.git/openloop-evidence/own-plans-page.desktop.feed.begin.png`
+    and `.git/openloop-evidence/own-plans-page.desktop.feed.end.png`,
+    and an ended plan in the life story in
+    `.git/openloop-evidence/own-plans-page.desktop.life.life.png`.
 
-## Hear them talk about it, and read the life story
+## Check the twelve-village outcomes
 
-3. Keep watching into the evenings. People talk about their plans:
-    the holder states the wish — "I want to live near you.", "My plan
-    is to become a good builder. I am at level 1 of 2." — and the
-    friend asks how it is going. The words use the plan's own
-    numbers, the same as the panel line.
+4. Outcomes 1 to 4 — people have plans, plans work out, plans
+   matter, and the village can afford it:
 
-    Plans end reached or given up, each end said once in the feed:
+        sh checks/own-plans-people.sh
+        sh checks/own-plans-work-out.sh
+        sh checks/own-plans-matter.sh
+        sh checks/own-plans-afford.sh
 
-        Hugo gave up becoming the teacher.
-        Mira is a good builder now, as wanted.
+    Each check runs one subtest of `TestOwnPlansOutcomes12`, which
+    plays seeds 1 to 12 for 200 days (map 64, built-in brain,
+    default rules) with the rule on and off, side by side — about
+    40 seconds per check on this machine. The measured totals are
+    in the report, for example from
+    `.git/openloop-evidence/own-plans-matter.txt`:
 
-    The person's life story keeps the ended plans, in the same words
-    as the feed. On the seed-1 village at tick 14400 the browser
-    check reads, in the life story of the person who made it:
+        totals: begun map[closer:1963 near:388 teacher:384 trade:585] reached map[closer:1314 near:159 teacher:34 trade:96] reachedSeeds map[closer:12 near:12 teacher:8 trade:12] pop 646/650 popSum 105547/105299 foodSum 3089446/3146626 starved 3/2 tradeDays 2561/1314
 
-        Day 28, autumn — Got closer to Ada and became friends, as wanted.
+    That is: 54% to 60% of grown-ups holding a plan on an average
+    day in every village, each kind at least 10% of the plans begun,
+    53.8% of the ended plans reached (each kind reached in at least
+    8 villages), trade-plan holders doing the plan's job on 2561
+    plan days against 1314 with the rule off, and with the rule on
+    646 of 650 people at the end, 98.1% of the food in store summed
+    over the days, and 3 starved deaths against 2 without it.
 
-    Play headless for 100 days to see the counts:
+5. Outcome 10 — it stays fast:
 
-        ./openemergence run --seed 1 --ticks 14400 --llm stub --save /tmp/opencode/plans.json
+        sh checks/own-plans-speed.sh
 
-    You should see:
+    `TestOwnPlansStaysFast` times seeds 1 to 3 over 300 days, each
+    setting twice interleaved (best of two), and sums them. The
+    report (`.git/openloop-evidence/own-plans-speed.txt`) reads,
+    for example:
 
-        survivors: 47
-        state: 25c228274daa3f68
+        seed 1: 300 days 16.77s with own_plans, 15.93s without (best of two each)
+        seed 2: 300 days 20.04s with own_plans, 19.62s without (best of two each)
+        seed 3: 300 days 15.39s with own_plans, 15.93s without (best of two each)
 
-    Measured on seed 1 for 100 days: 131 plans begun, 51 reached and
-    53 given up.
+    The three together take about the same time either way. This
+    check takes about three and a half minutes.
 
-## Check the outcomes of this part
+## Check that the earlier outcomes still hold
 
-4. Outcome 6 — it is said truly:
-
-        sh checks/own-plans-said-truly.sh
-
-    The tests pin that the talk view carries the plan's own numbers
-    (so a conversation says the same as the panel line), that plan
-    subjects come up in talk for all four kinds, that the built-in
-    plan lines pass the truth check in played villages, that a line
-    claiming a level the plan does not have is refused, and that the
-    life story words every kind, reached and given up.
-
-5. Outcome 7 — the page shows it:
-
-        sh checks/own-plans-page.sh
-
-    In a real browser, at 1280x800 and at 390x844, the check reads
-    the plan near the top of the panel with why and how far, the
-    feed's begin and end lines, and an ended plan in the life story
-    — nothing cut off or covering something else, and no page
-    errors. It takes about a minute. The pictures land in
-    `.git/openloop-evidence/own-plans-page.*.png`.
-
-6. The outcomes that must still hold — 5, 8 and 9:
+6. The checks for parts 1 to 3:
 
         sh checks/own-plans-ask-cap.sh
         sh checks/own-plans-off-old.sh
         sh checks/own-plans-save-replay.sh
         sh checks/own-plans-teacher-near.sh
+        sh checks/own-plans-said-truly.sh
+        sh checks/own-plans-page.sh
 
     Outcome 5: no tick has more questions with `own_plans` than
     without it, and nobody is asked about a plan more than once in
     three days. Outcome 8: with `own_plans` 0, seeds 1 to 3 for
     14400 ticks end in the version 0.17.0 states. Outcome 9: a save
     in the middle of plans loads and continues exactly, and replays
-    exactly. The teacher-near check covers outcomes 1, 3 and 9 for
-    the teacher and live-near kinds.
+    exactly. Outcomes 6 and 7: the panel, feed, life story and talk
+    all say the same as the plan, and the page shows it at 1280x800
+    and 390x844. The teacher-near check covers the teacher and
+    live-near kinds, including a save on the day of a move.
 
-The reports land in `.git/openloop-evidence/own-plans-said-truly.txt`,
-`own-plans-page.txt`, `own-plans-ask-cap.txt`, `own-plans-off-old.txt`,
-`own-plans-save-replay.txt` and `own-plans-teacher-near.txt`.
+The reports land in `.git/openloop-evidence/own-plans-*.txt`.
 
 ## Quit
 

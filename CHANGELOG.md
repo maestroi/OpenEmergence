@@ -6,6 +6,23 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Plans of their own, part 4** (the twelve-village proof and the
+  tuning): seeds 1 to 12, map 64, built-in brain, 200 days, each
+  village played once with `own_plans` on and once off, side by side.
+  On an average day 54% to 60% of the grown-ups hold a plan; the
+  begun plans split closer 59%, live near 12%, teacher 12% and
+  trade 18%; 53.8% of the ended plans were reached, each kind reached
+  in at least 8 villages; trade-plan holders did the plan's job on
+  2561 plan days against 1314 with the rule off; and with the rule on
+  the villages together have 646 of 650 people at the end, 98.1% of
+  the food in store summed over the days, and 3 starved deaths
+  against 2 without it. The tuning that got there: `own_plans_gap`
+  5 to 10 days; the built-in brain now values a live-near plan
+  (family before friends), steers a trade plan only with four days
+  of food in store, never off a farmer, forager or fisher, and at
+  most an eighth of the adults into one plan job; teacher-plan
+  steering mirrors the normal teacher rule. A village of 300 days
+  takes about the same time either way.
 - **Plans of their own, part 1** (rule `own_plans`, on in a new world):
   grown-ups without a plan are asked about one — at most four that are
   possible for them now and "no plan" — of two kinds so far: a trade
