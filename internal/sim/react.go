@@ -40,7 +40,8 @@ type Reaction struct {
 	Other     string `json:"other"`   // the parents, or where it happened
 	Building  int    `json:"building,omitempty"`
 	Grave     int    `json:"grave,omitempty"` // the dead villager's index
-	X, Y      int    `json:"x,omitempty"`     // where the visitors go
+	X         int    `json:"x,omitempty"`     // where the visitors go
+	Y         int    `json:"y,omitempty"`
 	Parents   [2]int `json:"parents,omitempty"`
 	Residents []int  `json:"residents,omitempty"` // who lived or worked in the burned building
 }
