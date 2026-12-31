@@ -403,7 +403,7 @@ and >=1 born after day 30/90/180 on >=8 of seeds 1-10, the report showing
 the births as the per-seed sum); M8 the scarce village (`--resource-scale
 0.5`) shrinks and every death line names the doing, the tiles from food and
 the food in store (`Name: died (starved: was <action> <N> tiles from food,
-<M> food in store)`); M9 `./verify.sh` green + `saves/qa1.json` loads and
+<M> food in store)`); M9 `./verify.sh` green + a save of this version loads and
 replays (`replay ok`); M10 VERSION 0.6.0 with the five pins re-recorded
 (`m7_version_test.go`, `checks/M7.sh`, `checks/G3M8.sh`, `checks/G4M8.sh`,
 `checks/G5M8.sh`), ci.yml's goal-6 gates (`TestG6SweepMatchesSingleRun`,

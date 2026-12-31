@@ -63,9 +63,14 @@ git ls-files | grep -E '\.png$' | grep -vE '^(web/art|docs)/' | grep -q . \
 	|| die "a binary/save/metrics file is committed"
 ok "no stray binaries/saves/metrics committed (atlas + docs art tracked)"
 
-./verify.sh >/tmp/opencode/oe-m7-g2-verify.log 2>&1 \
-	|| { tail -5 /tmp/opencode/oe-m7-g2-verify.log >> "$R"; die "verify.sh failed"; }
-ok "./verify.sh passes"
+# On GitHub ci.yml runs the same tests on the same push, split over machines: in one piece they take over half an hour.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+	echo "verify.sh: left to ci.yml"
+else
+	./verify.sh >/tmp/opencode/oe-m7-g2-verify.log 2>&1 \
+		|| { tail -5 /tmp/opencode/oe-m7-g2-verify.log >> "$R"; die "verify.sh failed"; }
+	ok "./verify.sh passes"
+fi
 
 BIN=/tmp/opencode/oe-m7-g2
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
