@@ -17,6 +17,7 @@ func stubVillage(seed int64) *sim.World {
 	w := sim.NewWorld(seed)
 	w.SetRule("spread_day", 0) // the tests built on this helper pin the unspread day
 	w.SetRule("day_talk", 0)   // and their numbers are from before day talk
+	w.SetRule("own_plans", 0)  // and from before plans of their own
 	w.SetBrain(llm.NewStub(seed))
 	return w
 }

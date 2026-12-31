@@ -19,9 +19,6 @@ func TestTeacherCandidates(t *testing.T) {
 	// A grown-up who cannot write, while somebody can, is offered the
 	// teacher plan with learning to write as the first step.
 	w := shiftWorld(t, 3, 36, always("forager"))
-	if err := w.SetRule("years", 1); err != nil { // careOn, and so schoolOn
-		t.Fatal(err)
-	}
 	w.villagers[0].CanWrite, w.villagers[1].CanWrite = false, true
 	if !hasCandidate(w.ownPlanCandidates(0), "teacher") {
 		t.Errorf("non-writer with a writer in the village: no teacher candidate in %v", w.ownPlanCandidates(0))
@@ -43,9 +40,6 @@ func TestTeacherCandidates(t *testing.T) {
 	}
 	// A writer with no school in reach is not.
 	w2 := shiftWorld(t, 3, 36, always("forager"))
-	if err := w2.SetRule("years", 1); err != nil {
-		t.Fatal(err)
-	}
 	w2.villagers[0].CanWrite = true
 	if hasCandidate(w2.ownPlanCandidates(0), "teacher") {
 		t.Errorf("writer with no school: teacher candidate offered in %v", w2.ownPlanCandidates(0))
@@ -55,9 +49,6 @@ func TestTeacherCandidates(t *testing.T) {
 func TestTeacherApplyAndEnds(t *testing.T) {
 	// A writer begins the teacher plan.
 	w := shiftWorld(t, 3, 36, always("forager"))
-	if err := w.SetRule("years", 1); err != nil {
-		t.Fatal(err)
-	}
 	w.villagers[0].CanWrite = true
 	w.buildings = append(w.buildings, Building{Kind: "school", X: 40, Y: 10, Done: true})
 	w.villagers[0].ownPlanNeed = true
