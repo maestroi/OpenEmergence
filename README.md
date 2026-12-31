@@ -293,7 +293,14 @@ Nila.`
 
 It stays on the mind for three days: conversations come back to it
 first, and the AI hears it in one short line when it chooses a job or
-how to spend the evening. Reactions belong to the rule `day_talk`:
+how to spend the evening (`On your mind: Per died.`).
+
+Whoever watches sees it too. While somebody walks to an event or
+stands with the others, a small picture floats above them: a heart
+for a birth, a tear for a death, a flame for a fire. Selecting a
+person shows what is on its mind near the top of its panel, mood
+first — `Happy · Ada had a child today`, `Sad · its friend Per died
+yesterday`. Reactions belong to the rule `day_talk`:
 
 | Rule | Default | Meaning |
 | --- | --- | --- |

@@ -8,9 +8,11 @@ parent or an old grandparent who can write, the teacher, the school
 on the map, grown-ups who work side by side or meet at the
 storehouse chatting between 08:00 and the evening choice, with the
 small sign `…` above them, and the people close to a birth, a death
-or a burned building who are asked to go there or carry on. It needs
-Go 1.22 or newer and a browser; nothing is downloaded and nothing is
-fetched from another site.
+or a burned building who are asked to go there or carry on. It also
+shows what the reactions look like on the page — a heart, a tear or a
+flame above people who react, and what is on a person's mind in its
+panel. It needs Go 1.22 or newer and a browser; nothing is downloaded
+and nothing is fetched from another site.
 
 ## Build
 
@@ -83,35 +85,33 @@ fetched from another site.
 
 ## Watch a day conversation
 
-10. Play seed 1 to 11:00 on day 10 and serve it:
+10. Play seed 1 to just before noon on day 10 and serve it:
 
-        ./openemergence run --seed 1 --ticks 1506 --llm stub --save day10.json >/dev/null 2>&1
+        ./openemergence run --seed 1 --ticks 1490 --llm stub --save day10.json >/dev/null 2>&1
         ./openemergence serve --load day10.json --port 8949 --llm stub --day 12s
 
     Open `http://localhost:8949/` in a browser. A game day takes 12
-    seconds here, so let it run: in the middle of the day small signs
-    `…` appear above people who are talking, not only in the evening.
-    At 11:00 on this village, **Isla** and **Tomas** are talking.
+    seconds here. A conversation is not kept in a save, so let the
+    village run for a few ticks after the load: in the middle of the
+    day small signs `…` appear above people who are talking, not only
+    in the evening. On this village **Bea** and **Remy** talk at noon,
+    at tick 1494. Press **Pause** once you see a sign.
 
-11. Tap the sign. Their conversation opens, one line after another:
+11. Tap the sign. Their conversation opens, one line after another —
+    six lines on this village. It says nothing about the evening, and
+    nothing about the work being done: they go on with what they were
+    doing when they part.
 
-        Tomas: I still can't believe it.
-        Isla: Does the little one let you sleep?
-        Tomas: What is sleep?
-        Isla: Have you heard? Nila goes to Eero and Nils, who had a child.
-        Tomas: I have. You're late with your news.
-        Isla: You always make me laugh.
+12. Let the village run on past the conversation, then ask the page
+    for the same pair again:
 
-    It says nothing about the evening, and nothing about the work being
-    done: they go on with what they were doing when they part.
-
-12. Let the village run on past the conversation, then open the same
-    pair again — follow one of them, or ask the page directly:
-
-        curl "http://localhost:8949/api/talk?a=11&b=1"
+        curl "http://localhost:8949/api/talk?a=4&b=7"
 
     The same six lines come back, even after they have parted. A
     conversation somebody opened stays readable to its last line.
+    `checks/react-page.sh` drives exactly this in a real browser at
+    1280×800 and 390×844 and compares the lines read before parting
+    with the lines the page still serves after.
 
 ## Watch a village react
 
@@ -164,9 +164,49 @@ fetched from another site.
     when the village is short of food, the ask waits until there is
     food enough.
 
+## Watch the reactions shown
+
+16. Play seed 1 to a new child's home and serve it paused:
+
+        ./openemergence run --seed 1 --ticks 1389 --llm stub --save birth.json >/dev/null 2>&1
+        ./openemergence serve --load birth.json --port 8949 --llm stub
+
+    Open `http://localhost:8949/`, press **Pause** first, then look
+    for the small hearts above people: five villagers are reacting to
+    a birth. Two of them stand together at the home of a new child.
+    Press one of them — **Dina** or **Mira** — and near the top of its
+    panel the line says what is on its mind:
+
+        Happy · Oskar and Nila had a child yesterday
+
+    (Mira's line names Eero and Nils, whose child was born today.)
+    The picture and the line move and hide with the person.
+
+17. Play on to a grave, and to a burned house, the same way:
+
+        ./openemergence run --seed 1 --ticks 14828 --llm stub --save death.json >/dev/null 2>&1
+        ./openemergence serve --load death.json --port 8949 --llm stub
+        ./openemergence run --seed 1 --ticks 10535 --llm stub --save fire.json >/dev/null 2>&1
+        ./openemergence serve --load fire.json --port 8949 --llm stub
+
+    At the grave six villagers carry tears, two of them standing
+    together there; press **Oskar** and its panel says `Sad · its
+    relative Nila died today`. At the fire five villagers carry a
+    flame; press **Ana** and its panel says `Sad · the house at
+    (27, 36) burned down today`. The lines are measured on this
+    build, and `checks/react-page.sh` checks every one of them, with
+    the pictures, in a real browser at both window sizes.
+
+18. The same line is what the AI hears. When a person chooses a job
+    or how to spend the evening, the prompt carries one short line
+    about it, as in `On your mind: Per died.` — the panel line's
+    words without the mood. `checks/react-show.sh` pins the panel
+    line, the `react` and `mind` fields in `/api/state`, and that
+    AI line.
+
 ## The old games with a rule off
 
-16. A world played with `day_talk` 0 goes on exactly as before day
+19. A world played with `day_talk` 0 goes on exactly as before day
     talk. Make a rules file and play seed 1 for 100 days:
 
         printf '{"rules":[{"name":"day_talk","value":0}]}\n' > /tmp/day-talk-off.json
@@ -180,7 +220,7 @@ fetched from another site.
     That is the state of the version before day talk. Seeds 2 and 3
     give `04d31dbc1d54b15f` and `5ad358555d583bef`.
 
-17. A world saved before the school rule, or one played with `school`
+20. A world saved before the school rule, or one played with `school`
     0, goes on exactly as before the school. Make a rules file and
     play seed 1 for 100 days:
 
@@ -195,7 +235,7 @@ fetched from another site.
 
 ## Families on day 400
 
-18. Play seed 1 for 400 days with the rules of a world from before
+21. Play seed 1 for 400 days with the rules of a world from before
     the school, and serve it paused:
 
         ./openemergence run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save day400.json >/dev/null 2>&1
@@ -206,7 +246,7 @@ fetched from another site.
 
 ## The checks
 
-19. Run the checks for the school, day-talk and reaction goals:
+22. Run the checks for the school, day-talk and reaction goals:
 
         sh checks/school-home.sh
         sh checks/school-day200.sh
@@ -233,6 +273,8 @@ fetched from another site.
         sh checks/react-save.sh
         sh checks/react-speed.sh
         sh checks/react-prompt.sh
+        sh checks/react-page.sh
+        sh checks/react-show.sh
 
     Each should end with its `PASS` line, for example:
 
@@ -264,11 +306,24 @@ fetched from another site.
    `react-save` covers save, load and replay mid-walk and mid-stand;
    `react-speed` covers 300 days within 5% of the rule off;
    `react-prompt` covers a reaction ask telling the AI the age, the
-   stock food and the season, like every other question.
+   stock food and the season, like every other question;
+   `react-page` is the real-browser proof of outcome 6 — the noon
+   sign and its lines after parting, the heart, tear and flame
+   pictures, people together at a home and a grave, and the panel
+   line, at 1280×800 and 390×844 (about 1½ minutes; its pictures
+   and report land in `.git/openloop-evidence/`); `react-show`
+   covers the panel line, the `react`/`mind` state fields and the
+   AI's `On your mind:` line. Together with `day-talk-twelve` and
+   `react-outcomes` they cover every "Success looks like" outcome:
+   1 day talk, 2 day lines and the mind leading them, 3–4 people
+   react and the village affords it, 5 the AI is not flooded,
+   6 the page shows it, 7 `day-talk-off`, 8 save/load/replay, and
+   9 speed.
 
 ## Quit
 
-20. Go back to the terminal running `serve` and press **Ctrl+C**. The
+23. Go back to the terminal running `serve` and press **Ctrl+C**. The
     server stops and the port closes. The files `openemergence`,
-    `day240.json`, `day10.json`, `day100.json` and `day400.json` are
-    build and save artifacts — delete them when you are done.
+    `day240.json`, `day10.json`, `day100.json`, `day400.json`,
+    `birth.json`, `death.json` and `fire.json` are build and save
+    artifacts — delete them when you are done.

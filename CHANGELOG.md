@@ -20,6 +20,13 @@ are that version's section below (the release workflow extracts it verbatim).
   until a save and load started the cache afresh — a loaded world then
   chose different work (foraging across the bridge) than the unloaded
   one. The cache is now dropped when a square stands.
+- **Reactions shown on the page.** While somebody walks to a birth,
+  death or fire or stands with the others, a small picture floats
+  above them — a heart for a birth, a tear for a death, a flame for a
+  fire. Selecting a person shows what is on its mind near the top of
+  its panel, mood first, as in `Happy · Ada had a child today` and
+  `Sad · its friend Per died yesterday`, and the same line reaches
+  the AI as `On your mind: …` when it chooses a job or the evening.
 - **Reactions to births, deaths and fires** (with the rule `day_talk`;
   new rules `react_max` 6, `react_days` 3 and `react_ticks` 6): the
   family and friends of whom it happened to — for a building, who
