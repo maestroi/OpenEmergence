@@ -15,7 +15,7 @@ import "slices"
 // placed on one takes the stone with it.
 
 func (w *World) stonePathsOn() bool {
-	return w.evolveOn() && w.stage >= 1
+	return w.shiftsOn() && w.stage >= 1
 }
 
 // StonePaths lists the squares paved with stone, in order.

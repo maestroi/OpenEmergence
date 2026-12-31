@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// The rule `evolve`: a village goes through the stages in village.go. It builds
+// A village goes through the stages in village.go. It builds
 // what stands already up to something better, takes buildings down, and with the
 // rule `rebuild` moves them to a better spot. The village decides this itself, a
 // moment before people choose their work, so nobody is asked anything more. Work
@@ -35,8 +35,6 @@ type Move struct {
 	New int    `json:"new"`
 	For string `json:"for,omitempty"`
 }
-
-func (w *World) evolveOn() bool { return w.ruleAt(ruleEvolve) > 0 && w.layoutOn() && w.shiftsOn() }
 
 // say puts a line of the village in the feed.
 func (w *World) say(format string, args ...any) {
@@ -173,7 +171,7 @@ func (w *World) unclaimed() (wood, stone int) {
 // more than half of all the stone on the map. A later village keeps the room for
 // wood and stone that the rule material_share gives them.
 func (w *World) foodRoom(free int) int {
-	if w.stage == 0 || !w.evolveOn() {
+	if w.stage == 0 || !w.shiftsOn() {
 		// a camp keeps a tenth: with the store full of food no stone came in, so no house and no child
 		return min(free, w.villageCapacity()*9/10-w.village.Food-w.village.Fish)
 	}
@@ -185,9 +183,9 @@ func gathersFood(job string) bool {
 }
 
 // Stage is the name of the village's stage and of the next one, and what is
-// still missing for that. All empty without the rule, next empty at the last.
+// still missing for that. All empty without shifts, next empty at the last.
 func (w *World) Stage() (name, next string, missing []string) {
-	if !w.evolveOn() {
+	if !w.shiftsOn() {
 		return "", "", nil
 	}
 	name = stages[w.stage].name
@@ -237,7 +235,7 @@ func (w *World) allowed(kind string) bool {
 	if kind == "school" { // school: an archive stands, somebody can write, enough children
 		return w.wantsSchool()
 	}
-	return !w.evolveOn() || w.wish(kind) != nil
+	return !w.shiftsOn() || w.wish(kind) != nil
 }
 
 func (w *World) wish(kind string) *wish {
@@ -254,7 +252,7 @@ func (w *World) wish(kind string) *wish {
 // wished names a building the stage asks for by number and the village has too
 // few of, "" when there is none.
 func (w *World) wished() string {
-	if !w.evolveOn() {
+	if !w.shiftsOn() {
 		return ""
 	}
 	have := map[string]int{}
@@ -285,14 +283,14 @@ func (w *World) upgrading(kind string) bool {
 // evolve is what the village decides once a day: food, beds and storage first
 // (lacks), then an upgrade, then a move. One thing at a time.
 func (w *World) evolve() {
-	if !w.evolveOn() {
+	if !w.shiftsOn() {
 		return
 	}
 	w.grow()
 	if w.tooFew() {
 		w.dropUpgrades()
 	}
-	if w.stage == 0 { // a camp is busy enough, and plays as it did without the rule
+	if w.stage == 0 { // a camp is busy enough
 		return
 	}
 	if w.short() {
@@ -382,8 +380,8 @@ func (w *World) beginUpgrade(i int) {
 // busyReason says why nothing can be done to building i now, "" when it can.
 func (w *World) busyReason(i int) string {
 	switch {
-	case !w.evolveOn():
-		return "the rule evolve is off, or shifts or layout, which it needs"
+	case !w.shiftsOn():
+		return "the rule shifts is off"
 	case i < 0 || i >= len(w.buildings):
 		return "there is no building"
 	case w.move != nil && (w.move.Old == i || w.move.New == i):

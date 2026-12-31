@@ -37,7 +37,7 @@ type Bridge struct {
 // and before stone paths.
 
 func (w *World) bridgesOn() bool {
-	return w.evolveOn() && w.stage >= 1
+	return w.shiftsOn() && w.stage >= 1
 }
 
 // bridgeDone reports whether t is a square of a finished bridge.

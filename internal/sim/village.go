@@ -340,7 +340,7 @@ func (w *World) openSites() []int {
 // when none: from ruin_days days after Ruined, while evolveOn() and not
 // short() (goal-9 M7). With evolve 0 the ruins just stay.
 func (w *World) offeredRuin() int {
-	if !w.evolveOn() || w.short() {
+	if !w.shiftsOn() || w.short() {
 		return -1
 	}
 	best, bestAt := -1, 0

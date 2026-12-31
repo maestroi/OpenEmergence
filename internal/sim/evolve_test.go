@@ -268,7 +268,7 @@ func TestEvolveDemolish(t *testing.T) {
 		t.Error("the squares are not free again")
 	}
 	w.SetRule("shifts", 0)
-	refuse(1, "evolve")
+	refuse(1, "shifts")
 }
 
 // A store that is the only one on this side of the water is not taken down.

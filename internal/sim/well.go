@@ -102,7 +102,7 @@ func (w *World) anyKnowsWell() bool {
 // somebody living knows, and the wells that stand or are begun are fewer than
 // max(1, people / well_people).
 func (w *World) wantsWell() bool {
-	if !w.evolveOn() || !w.anyKnowsWell() {
+	if !w.shiftsOn() || !w.anyKnowsWell() {
 		return false
 	}
 	people := 0

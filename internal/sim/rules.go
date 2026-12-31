@@ -80,11 +80,9 @@ var defaultRuleTable = []Rule{
 	{Name: "path_speed", Unit: "% of the speed on grass", Default: 120, Min: 100, Max: 300},
 	{Name: "path_steps", Unit: "steps that wear a path", Default: 30, Min: 1, Max: 200},
 	{Name: "path_fade", Unit: "steps a path loses a day", Default: 5, Min: 0, Max: 100},
-	// Evolve (evolve.go): 1 lets a village grow from a wooden camp to a stone
-	// village, upgrade its buildings and take them down. It needs `shifts` and
-	// `layout`. `rebuild` lets it move buildings to a better spot as well; that
-	// saves walking on big maps, but on a map of 64 not often enough to be on.
-	{Name: "evolve", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	// Evolve (evolve.go): `rebuild` lets a village move buildings to a better
+	// spot; that saves walking on big maps, but on a map of 64 not often enough
+	// to be on.
 	{Name: "rebuild", Unit: "0 off, 1 on", Default: 0, Min: 0, Max: 1},
 	// Years (years.go): the seasons of the year and people's age.
 	{Name: "life_days", Unit: "game days, 0 nobody ages", Default: 320, Min: 0, Max: 1000},
@@ -281,7 +279,6 @@ func (w *World) Rule(name string) int {
 var (
 	ruleShifts     = ruleIndex("shifts")
 	ruleLayout     = ruleIndex("layout")
-	ruleEvolve     = ruleIndex("evolve")
 	ruleLife       = ruleIndex("life_days")
 	ruleChildDays  = ruleIndex("child_days")
 	ruleEatRelief  = ruleIndex("eat_relief")
