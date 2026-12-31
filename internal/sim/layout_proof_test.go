@@ -174,7 +174,7 @@ func TestVillagesWithoutRoomPlayTheSame(t *testing.T) {
 		t.Run(fmt.Sprintf("%d-seed%d", c.size, c.seed), func(t *testing.T) {
 			t.Parallel()
 			w := sized(c.seed, c.size)
-			for name, value := range map[string]int{"eat_relief": 20, "berry_regrow_ticks": 144} {
+			for name, value := range map[string]int{"eat_relief": 20, "berry_regrow_ticks": 144, "day_talk": 0} {
 				if err := w.SetRule(name, value); err != nil {
 					t.Fatal(err)
 				}

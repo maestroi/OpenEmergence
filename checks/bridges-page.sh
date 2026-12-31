@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/bridges-page.sh — built bridges look like bridges, not water.
-# Seed 1 played to day 200 and served paused at noon (the night light
+# Seed 2 played to day 200 and served paused at noon (the night light
 # turns everything grey-blue). At Fit zoom, 1280x800 and 390x844: a
 # drawn `bridge` sprite is mostly wood pixels and a drawn `ripple`
 # sprite (on open water) is mostly water pixels, in the screenshot
@@ -22,7 +22,7 @@ LOG="$TMP/bridges-page-serve.log"
 S="http://localhost:$PORT"
 trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -rf "$TMP"' EXIT
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-"$BIN" run --seed 1 --ticks 28872 --llm stub --save "$TMP/bridges-page-200.json" >/dev/null 2>&1 \
+"$BIN" run --seed 2 --ticks 28872 --llm stub --save "$TMP/bridges-page-200.json" >/dev/null 2>&1 \
 	|| die "day-200 village could not be played"
 
 start_serve() {
@@ -84,7 +84,7 @@ setTimeout(async () => {
       ready = await evalv(`typeof app !== "undefined" && !!app.stage && !!document.querySelector("canvas")`).catch(() => false);
     }
     if (!ready) throw new Error("the page never drew the village");
-    await clickId("fit");
+    await evalv(`document.getElementById("fit").click()`);
     await sleep(600);
     await fetch(url + "/api/pause", { method: "POST" });
     await sleep(900);

@@ -253,7 +253,7 @@ func TestTalkOnThePage(t *testing.T) {
 		}
 		return string(b)
 	}
-	if want := fmt.Sprintf(`{"a":%d,"b":%d,"since":%d}`, talk.A, talk.B, talk.Since); !strings.Contains(get("/api/state"), want) {
+	if want := fmt.Sprintf(`{"a":%d,"b":%d,"since":%d`, talk.A, talk.B, talk.Since); !strings.Contains(get("/api/state"), want) {
 		t.Errorf("the state has no %s", want)
 	}
 	get("/talk.css")

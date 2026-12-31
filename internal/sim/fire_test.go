@@ -736,7 +736,7 @@ func TestFireComes(t *testing.T) {
 	}
 
 	// With the chance turned up every roll passes: 100 days bring fires, and
-	// none comes while it rains, with `fire` 0 or with `evolve` 0.
+	// none comes while it rains or with `fire` 0.
 	w = fireWorld(t, 20, 0)
 	w.Rules().Set("fire_chance", 1000)
 	w.calendar = calendar{Year: 1}

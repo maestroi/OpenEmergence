@@ -10,7 +10,7 @@ type Bridge struct {
 	Saved int
 }
 
-// The rule `bridges`: from the stone village stage on, the village builds a
+// Bridges: from the stone village stage on, the village builds a
 // bridge where the water makes ways long. A bridge is one straight line of
 // water squares with land at both ends, at most `bridge_max` squares long,
 // costing `bridge_wood` wood and `bridge_stone` stone and `bridge_work`
@@ -441,6 +441,11 @@ func (w *World) bridgeWork(i int) string {
 						w.bridgeTiles = map[int]bool{}
 					}
 					w.bridgeTiles[t] = true
+					// The square is walkable now, but no tile changed:
+					// lands() must not reuse the pieces keyed on the
+					// tiles alone (speed.go), or the two shores stay
+					// separate until a save and load starts afresh.
+					w.landAt, w.landOf = -1, nil
 					w.finishBridgeTile(t)
 				}
 				return "bridge"

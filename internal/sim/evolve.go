@@ -581,6 +581,7 @@ func (w *World) finishTask(i int) {
 			gone := w.plotFields(i)
 			for k := len(gone) - 1; k >= 0; k-- {
 				w.field = slices.Delete(w.field, gone[k], gone[k]+1)
+				w.fieldGen++
 			}
 		}
 		w.say("A %s is taken down: %d wood and %d stone come back.", b.name(), wood, stone)

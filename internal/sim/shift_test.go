@@ -272,7 +272,7 @@ func TestNewJobEndsTheWalk(t *testing.T) {
 	for goal, left := range map[string]int{"": 0, "meal": 3} {
 		v.shift = ShiftState{Need: true, Slot: "morning", Goal: goal}
 		v.path = [][2]int{{1, 1}, {1, 2}, {1, 3}}
-		w.applyChoice(0, Choice{Do: "farmer"})
+		w.applyChoice(0, Choice{Do: "farmer"}, false)
 		if len(v.path) != left {
 			t.Errorf("goal %q: %d steps left, want %d", goal, len(v.path), left)
 		}

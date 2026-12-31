@@ -2,10 +2,8 @@ package sim
 
 import "slices"
 
-// The rule `school`: children learn to write slowly at home instead of
-// knowing it for free from a parent. It counts only while `writing` and
-// `care` do; with `school` 0 the old free inheritance (childWriting) is back
-// and nothing here runs, so the state hash keeps its old value.
+// The school: children learn to write slowly at home instead of
+// knowing it for free from a parent.
 //
 // The home half: an older child (the second half of childhood) with a
 // parent or an old grandparent who can write gains one home-equivalent day

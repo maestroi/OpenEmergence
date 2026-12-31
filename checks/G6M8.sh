@@ -17,7 +17,7 @@ die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
 BIN=/tmp/opencode/oe-g6m8
 W=/tmp/opencode
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-printf '{"rules": [{"name": "catch_fish", "value": 0}]}\n' > "$W/oe-g6m8-nofish.json"
+printf '{"rules": [{"name": "catch_fish", "value": 0}, {"name": "day_talk", "value": 0}]}\n' > "$W/oe-g6m8-nofish.json"
 
 "$BIN" run --seed 1 --ticks 4320 --resource-scale 0.5 \
 	--rules "$W/oe-g6m8-nofish.json" \

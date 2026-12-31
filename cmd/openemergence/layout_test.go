@@ -17,6 +17,7 @@ import (
 func layoutWorld(t *testing.T) *sim.World {
 	t.Helper()
 	w := sim.NewWorld(1)
+	w.SetRule("day_talk", 0) // the tests build on where this village put its houses
 	w.SetBrain(llm.NewStub(1))
 	for i := 0; i < 10*sim.DayTicks; i++ {
 		w.Tick()

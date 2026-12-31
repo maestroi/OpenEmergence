@@ -44,6 +44,7 @@ header { position:relative; background:var(--pine); box-shadow:0 2px #12282855; 
 #camera button:last-child { border-radius:0 7px 7px 0 }
 #zoomIn,#zoomOut,#close { font-size:20px; font-weight:400; width:38px }
 #fit { width:50px }
+#speed[hidden] { display:none }
 nav { position:relative; justify-self:end; gap:10px; min-width:0; width:100%; justify-content:flex-end }
 nav > :is(button,details) { flex:none }
 nav > button { padding:0 8px }
@@ -225,41 +226,45 @@ body:not(.admin-open) #admin { display:none }
   #time { gap:5px }
 }
 @media (max-width: 699px) {
-  /* Header height is auto: the control row (Pause, speed, Rain, Save, zoom —
-     the menu's Rain/Save are moved in by app.js on phone) wraps to two 44px
-     rows, and the fixed #admin hangs below it via --header-h (2026-12-24
-     phone-controls fix). */
-  header { height:auto; grid-template-columns:min-content minmax(0,1fr); grid-template-rows:auto auto }
-  #controls { grid-row:2; grid-column:1/-1; justify-self:center; flex-direction: row;
-    flex-wrap:wrap; row-gap:4px; width:100%; justify-content:center; padding:4px 0 }
-  /* The time column is pinned to min-content so the nav column gets the
-     rest; nav fills its track and right-aligns its content (the buttons stay
-     fixed) so only #saved can shrink — one ellipsized line instead of the
-     wrapping tall column that escaped the header (2026-12-24 phone garble). */
-  header { padding:0 4px }
-  /* The nav wraps: with the Families button the fixed buttons no
-     longer fit beside the time column, and #saved keeps its space on
-     the first row instead of being squeezed to nothing. */
-  nav { grid-row:1; grid-column:2; gap:2px; width:100%; min-width:0; justify-content:flex-end; flex-wrap:wrap }
-  /* The word "Discoveries" stays visible beside the count (it was set to
-     font-size: 0). The nav and clock shrink a little instead, so #saved
-     still has room for an ellipsized confirmation. */
-  #discoveriesBtn, #familiesBtn, #adminToggle, #inspect { font-size:11px; padding:0 3px }
+  /* The header is one line: app.js puts Pause, speed, Rain, Save and Admin
+     in the menu, and two fingers zoom. The fixed #admin hangs below it via
+     --header-h. */
+  header { height:auto; min-height:48px; grid-template-columns:min-content minmax(0,1fr) }
+  #controls { display:none }
+  /* Somebody who only watches can use none of them: just Admin, to log in. */
+  #menu :disabled { display:none }
+  #menu :is(button,select) { width:100%; justify-content:start; border:none; background:none; padding:0 12px }
+  #more summary { font-size:0 }
+  #more summary::before { content:"\2630"; font-size:18px; letter-spacing:0 }
+  #menu #pause { color:inherit; box-shadow:none }
+  #menu #version { position:static; display:block; padding:6px 12px 0 }
+  #clock.paused::after { content:""; display:inline-block; width:2px; height:9px; margin-left:4px; border-inline:3px solid currentColor }
+  /* The time has its own column, the buttons are on the right. The count
+     stands under the word "Discoveries", which leaves the clock its room and
+     the season two short lines under it. */
+  header { padding:0 4px; column-gap:6px }
+  nav { grid-column:2; gap:2px; width:auto }
+  #discoveriesBtn, #familiesBtn, #inspect { font-size:11px; padding:0 3px; white-space:nowrap }
+  #discoveriesBtn { flex-direction:column; justify-content:center; gap:1px; line-height:1.2 }
   #discoveriesCount { font-size:11px }
   #time { gap:4px }
-  #clock { font-size:13px }
-  nav > :is(button,details) { flex:none }
-  #saved { position:static; z-index:auto; flex:1 1 0; min-width:0; max-width:none; padding:0;
-    background:none; border:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:auto }
+  #clock { font-size:13px; line-height:1.2 }
+  #season, #pace { font-size:10px; line-height:1.1 }
+  /* "saved: ..." hangs left of the buttons, over the season, on one line:
+     inside the header and never over a button. */
+  #saved { top:auto; bottom:0; right:calc(100% + 2px); width:calc(100vw - 248px); max-width:none; padding:4px 0;
+    background:var(--pine); border:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:auto }
   #layout { flex-direction: column }
   #chatSize { display:none }
   #village-shell { display:contents }
-  #panel { flex:0 0 min(41dvh,360px); max-height:50%; border-top:2px solid var(--edge) }
+  /* The panel took 41dvh and the map was a sliver; 34dvh keeps the map
+     the main surface and the list still scrolls inside the panel. */
+  #panel { flex:0 0 min(34dvh,300px); max-height:42%; border-top:2px solid var(--edge) }
   #panel[hidden] { display:flex !important; flex-basis:auto }
   #panel[hidden] > section, #panel[hidden] #close, #personTab, #events { display:none }
   #panel:not([hidden]):has(#sel:not(:empty)) #personTab { display:flex }
   #panel:has(#eventsTab[aria-selected=true]):not([hidden]) { flex-basis:auto }
-  #village-shell:has(#panel:not([hidden]) #eventsTab[aria-selected=true]) + #events { display:flex; flex:0 0 calc(min(41dvh,360px) - 55px) }
+  #village-shell:has(#panel:not([hidden]) #eventsTab[aria-selected=true]) + #events { display:flex; flex:0 0 calc(min(34dvh,300px) - 55px) }
   #deaths { display:block; padding:8px 14px 0 }
   #tabs { padding-inline:6px; gap:2px }
   /* A tall tap line (the archive's books) must fit above a tapped
@@ -272,13 +277,25 @@ body:not(.admin-open) #admin { display:none }
   button,select,summary { min-height: 44px; padding:0 8px }
   body:not(.admin-open) #admin { display:none }
   body.admin-open #admin { position:fixed; top:var(--header-h,104px); left:0; right:0; bottom:0; z-index:6; border-left:0 }
-  #pause { width:88px }
-  #camera { margin-left:2px; padding-left:8px }
-  #zoomIn,#zoomOut,#close,summary,#inspect { width:44px }
-  #season { font-size:11px; line-height:1.2 }
-  #sun { width:20px }
-  #speed { width:62px }
-  #fit { width:42px }
+  #close,summary,#inspect { width:44px }
+  #sun { width:18px; height:18px }
+  /* Villager rows: two lines instead of six squeezed columns — name/job/
+     bars on top, doing + focus on the second line. */
+  .villager-row { grid-template-columns:16px minmax(0,1fr) auto auto; grid-template-rows:auto auto; row-gap:2px; padding:8px 0 }
+  .villager-row :nth-child(4) { grid-column:2 / 4; grid-row:2 }
+  .villager-row :nth-child(5) { grid-column:4; grid-row:2; text-align:right }
+  .villager-row :nth-child(6) { grid-column:4; grid-row:1 }
+  .villager-row .focus { margin-top:0 }
+}
+@media (max-width:389px) {
+  #sun { display:none }
+  #saved { width:calc(100vw - 228px) } /* the sun's column is gone */
+}
+@media (max-width:349px) {
+  #clock { font-size:10.5px }
+  #season, #pace { font-size:9px }
+  #discoveriesBtn, #discoveriesCount, #familiesBtn { font-size:10px; padding:0 1px }
+  #more summary { width:44px; padding:0 }
 }
 </style>
 <link rel="stylesheet" href="/person.css">

@@ -3,10 +3,11 @@ package main
 // [fix] phone controls (2026-12-24 ux re-check): at 390x844 Rain and Save
 // rendered underneath the zoom cluster and the map canvas (they live in the
 // closed #more menu; the open menu covered the zoom buttons), so a tap on
-// them did nothing. The fix must lay the phone control row out so Pause,
-// speed, Rain, Save and the zoom buttons each hit-test to themselves — this
-// test drives the real page in chrome-headless-shell over CDP at 390x844 and
-// checks elementFromPoint at each control's centre.
+// them did nothing. Since 2026-12-31 the phone header is one line: Pause,
+// speed, Rain, Save and Admin sit in the menu, and two fingers zoom instead of
+// buttons. This test drives the real page in chrome-headless-shell over CDP at
+// 390x844, checks elementFromPoint at the centre of each control in the open
+// menu, and pinches the map.
 
 import (
 	"context"
@@ -26,7 +27,8 @@ import (
 )
 
 // controlsPhoneDriver spawns chrome at a 390x844 phone viewport, measures the
-// rects and elementFromPoint hit-tests of pause/rain/save/zoom and prints JSON.
+// rects and elementFromPoint hit-tests of the menu's controls, pinches the map
+// out and in, and prints JSON.
 const controlsPhoneDriver = `
 const{spawn}=require("child_process");
 const ch=spawn(process.argv[2],["--no-sandbox","--remote-debugging-port="+process.argv[3],"--user-data-dir="+process.argv[4],"about:blank"],{stdio:"ignore"});
@@ -45,7 +47,14 @@ setTimeout(async()=>{
   await send("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await send("Page.navigate",{url:process.argv[5]});
   await new Promise(x=>setTimeout(x,3000));
-  const expr='(()=>{const ids=["pause","rain","save","zoomOut","fit","zoomIn"];'+
+  await send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
+  const js=async x=>(await send("Runtime.evaluate",{expression:x,returnByValue:true})).result.value;
+  const shut=await js('document.getElementById("pause").checkVisibility()');
+  const at=await js('(()=>{const r=document.querySelector("#more summary").getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()');
+  const touch=(type,...pts)=>send("Input.dispatchTouchEvent",{type,touchPoints:pts.map(([x,y],id)=>({x,y,id}))});
+  await touch("touchStart",at);await touch("touchEnd");
+  await new Promise(x=>setTimeout(x,300));
+  const expr='(()=>{const ids=["pause","speed","rain","save","adminToggle","zoomOut","fit","zoomIn"];'+
    'const out={};'+
    'for(const id of ids){const b=document.getElementById(id);if(!b){out[id]="missing";continue}'+
    'const r=b.getBoundingClientRect();'+
@@ -56,7 +65,15 @@ setTimeout(async()=>{
    'out.labels=[...document.querySelectorAll("button")].filter(b=>["Pause","Rain","Save"].includes(b.textContent.trim())).map(b=>b.textContent.trim()+"="+hit(b)).join(",");'+
    'return JSON.stringify(out)})()';
   const v=await send("Runtime.evaluate",{expression:expr,returnByValue:true});
-  console.log(v.result.value);
+  const out=JSON.parse(v.result.value);out.shut=String(shut);
+  await js('document.getElementById("more").open=false');
+  const pinch=async(a,z)=>{const two=d=>[[195-d,500],[195+d,500]];
+   await touch("touchStart",two(a)[0]);await touch("touchStart",...two(a));
+   for(let k=1;k<=6;k++){await touch("touchMove",...two(a+(z-a)*k/6));await new Promise(x=>setTimeout(x,30))}
+   await touch("touchEnd",two(z)[0]);await touch("touchEnd");await new Promise(x=>setTimeout(x,300));
+   return await js('zoom+","+selected')};
+  out.pinched_small=await pinch(120,20);out.spread_wide=await pinch(30,120);
+  console.log(JSON.stringify(out));
   cleanup();
  }catch(e){console.error(e);cleanup()}
 },1500);`
@@ -117,12 +134,26 @@ func TestG6FixPhoneControlsHitTestThemselves(t *testing.T) {
 	if m["labels"] != "Pause=true,Rain=true,Save=true" {
 		t.Errorf("labelled Pause/Rain/Save buttons do not all hit-test to themselves: %q", m["labels"])
 	}
-	for _, id := range []string{"pause", "rain", "save", "zoomOut", "fit", "zoomIn"} {
+	if m["shut"] != "false" {
+		t.Errorf("the menu's buttons show while it is closed")
+	}
+	for _, id := range []string{"zoomOut", "fit", "zoomIn"} {
+		if m[id+"_rect"] != "0,0,0,0" {
+			t.Errorf("#%s is still on the phone page at %s", id, m[id+"_rect"])
+		}
+	}
+	// Two fingers: small shows the whole map, wide zooms in; nobody is selected by it.
+	if m["pinched_small"] != "0,null" {
+		t.Errorf("pinching small gives zoom,selected = %s, want 0,null", m["pinched_small"])
+	}
+	if m["spread_wide"] != "2,null" {
+		t.Errorf("spreading two fingers gives zoom,selected = %s, want 2,null", m["spread_wide"])
+	}
+	for _, id := range []string{"pause", "speed", "rain", "save", "adminToggle"} {
 		if m[id] != "true" {
 			t.Errorf("#%s does not hit-test to itself at 390x844 (elementFromPoint at its centre hit something else; rect %q)", id, m[id+"_rect"])
 		}
-		// A zero rect means the control is not rendered at all (the closed
-		// <details> menu's buttons had none).
+		// A zero rect means the control is not rendered at all.
 		var x, y, w, h float64
 		if _, err := fmt.Sscanf(m[id+"_rect"], "%f,%f,%f,%f", &x, &y, &w, &h); err != nil {
 			t.Fatalf("#%s rect %q unparsable", id, m[id+"_rect"])

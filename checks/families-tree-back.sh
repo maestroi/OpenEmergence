@@ -54,7 +54,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await click(`document.getElementById('familiesBtn')`, 'the Families button');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li.alive').length > 0`, 'the families list');
   await click(`document.getElementById('family-row-8')`, 'the Ives family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 42`, 'the Ives tree');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the Ives tree');
   need(await run(`document.getElementById('tree-8')?.querySelector('.who').textContent === 'Remy'`), 'tree-8 is not Remy');
   await click(`document.getElementById('tree-8')`, 'Remy in the tree');
   await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('Remy')`, "Remy's life story");
@@ -62,7 +62,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   // The story must leave, not just the Families box reappear: wait
   // past a state poll, then demand the panel closed, no story and
   // no stale Back button, the tree shown, and focus in the tree.
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 42`, 'the tree after going back');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the tree after going back');
   await sleep(1200);
   need(await run(`document.getElementById('panel').hidden`), 'going back left the life-story panel open');
   need(await run(`!document.querySelector('#life h3') && !document.getElementById('treeBack')`), 'going back left the life story on screen');

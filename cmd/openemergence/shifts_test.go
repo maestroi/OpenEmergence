@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -80,8 +81,28 @@ func TestChoicesMatter(t *testing.T) {
 
 // A run with shifts prints choices and families, and its save replays.
 func TestShiftRunReplays(t *testing.T) {
-	save := filepath.Join(t.TempDir(), "s.json")
-	out, code := captureRun(t, "--seed", "3", "--ticks", "1800", "--rules", thrivingRules, "--save", save)
+	dir := t.TempDir()
+	save := filepath.Join(dir, "s.json")
+	// The thriving rules plus day_talk 0: this run pins the families and
+	// choices of the world before day talk.
+	raw, err := os.ReadFile(thrivingRules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Rules []json.RawMessage `json:"rules"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	doc.Rules = append(doc.Rules, json.RawMessage(`{"name": "day_talk", "value": 0}`))
+	rules := filepath.Join(dir, "thriving-day-talk-off.json")
+	if b, err := json.Marshal(doc); err != nil {
+		t.Fatal(err)
+	} else if err := os.WriteFile(rules, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, code := captureRun(t, "--seed", "3", "--ticks", "1800", "--rules", rules, "--save", save)
 	if code != 0 {
 		t.Fatalf("run exited %d", code)
 	}

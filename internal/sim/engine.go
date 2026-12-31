@@ -243,6 +243,7 @@ func (w *World) Tick() []Event {
 			}
 			w.pushFeed(de)
 			events = append(events, de)
+			w.noteDeath(i) // react.go: the close people hear of it
 			w.lost(i)
 			w.lastWellKnower(i) // goal-9 M12: the last who knew how to build a well
 			w.writingIdea(i)    // writing: the first loss after the workshop
@@ -2137,22 +2138,54 @@ func (w *World) nearFishingHut(i int) bool {
 	return false
 }
 
-// nextToStorehouse reports whether the villager stands at the door
-// of a finished storehouse — the tiles deposit/take and the
-// routine storehouse meal work from (GOAL "Storehouse").
-func (w *World) nextToStorehouse(i int) bool {
-	x, y := i%w.size, i/w.size
+// storehouseKey reads off the storehouses what nearStore depends on —
+// place, whether they stand, whether they burn, and the footprint the
+// Sized flag chooses — into the scratch buffer and returns it. A
+// change to any of them changes the key, so a change anywhere
+// invalidates the cache. The scratch is reused, so a call allocates
+// nothing.
+func (w *World) storehouseKey() []int64 {
+	key := w.nearStoreScratch[:0]
+	for _, b := range w.buildings {
+		if b.Kind != "storehouse" {
+			continue
+		}
+		key = append(key, int64(b.X), int64(b.Y), int64(b2(b.Done)), int64(b.Burn), int64(b2(b.Sized)))
+	}
+	w.nearStoreScratch = key
+	return key
+}
+
+// buildNearStore marks the squares next to a finished storehouse: the
+// row south of its footprint, where the door is.
+func (w *World) buildNearStore() []bool {
+	out := make([]bool, len(w.tiles))
 	for _, b := range w.buildings {
 		if b.Kind != "storehouse" || !usable(b) {
 			continue
 		}
-		// atDoor, with one Span call instead of two: the door is
-		// the row south of the footprint, over its squares.
-		if fw, fh := b.Span(); fh > 0 && y == b.Y+fh && x >= b.X && x < b.X+fw {
-			return true
+		fw, fh := b.Span()
+		for x := b.X; x < b.X+fw; x++ {
+			if x >= 0 && x < w.size && b.Y+fh >= 0 && b.Y+fh < w.size {
+				out[(b.Y+fh)*w.size+x] = true
+			}
 		}
 	}
-	return false
+	return out
+}
+
+// nextToStorehouse reports whether the villager stands at the door of a
+// finished storehouse — the tiles deposit/take and the routine
+// storehouse meal work from (GOAL "Storehouse"). The squares are
+// kept and rebuilt only when a storehouse changes; the key is read off the
+// storehouses themselves, so a change anywhere invalidates it.
+func (w *World) nextToStorehouse(i int) bool {
+	key := w.storehouseKey()
+	if w.nearStore != nil && slices.Equal(key, w.nearStoreKey) {
+		return i < len(w.nearStore) && w.nearStore[i]
+	}
+	w.nearStore, w.nearStoreKey = w.buildNearStore(), slices.Clone(key)
+	return i < len(w.nearStore) && w.nearStore[i]
 }
 
 // villageCapacity is the sum of the village's storehouses (100 items each,

@@ -2,7 +2,7 @@ package sim
 
 import "slices"
 
-// The rule `stone_paths`: from the stone village stage on, the busiest worn
+// Stone paths: from the stone village stage on, the busiest worn
 // paths are paved with stone, square by square. A square costs 1 stone from
 // the store and `stone_work` ticks of work, taken the way building work
 // does. It is the last thing a village spends work and stone on: only with

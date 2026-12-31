@@ -17,6 +17,7 @@ const modelEl = document.getElementById('model');
 const versionEl = document.getElementById('version');
 const deathsEl = document.getElementById('deaths');
 const savedEl = document.getElementById('saved');
+let savedTimer;
 const villageEl = document.getElementById('village-panel'); // goal-4 M3a (GOAL "How a person uses it")
 const listEl = document.getElementById('villager-list'); // goal-4 M4 (GOAL "How a person uses it")
 let selected = null, selectedName; // selected villager id, kept across polls
@@ -26,30 +27,30 @@ const byId = id => document.getElementById(id);
 const panel = byId('panel');
 const more = byId('more');
 const mapWrap = byId('mapwrap');
-// [fix] phone controls (2026-12-24): Rain/Save live in the #more menu, which
-// on a phone renders under the zoom cluster and the map canvas — a tap there
-// hit the wrong element and did nothing. On a phone the control row carries
-// Rain and Save directly (Pause, speed, Rain, Save, zoom — each hit-testing to
-// itself); desktop keeps the ••• menu. Phone detection matches layoutMap's
-// (clientWidth < 700), so the headless shim (no matchMedia) works too.
+// On a phone the header is one line: what only an admin can use (Pause, speed,
+// Rain, Save, Admin) sits in the menu, and two fingers zoom the map, so the
+// zoom buttons go. A desktop has Pause and speed in the control row, Admin in
+// the nav. Phone detection matches layoutMap's (clientWidth < 700), so the
+// headless shim (no matchMedia) works too.
 const controlsEl = byId('controls');
 const cameraEl = byId('camera');
 function placePhoneControls() {
   const phone = document.documentElement.clientWidth < 700;
-  for (const id of ['rain', 'save']) {
-    const el = byId(id);
-    if (phone) {
-      if (el.parentNode !== controlsEl) controlsEl.insertBefore(el, cameraEl);
-    } else if (el.parentNode !== byId('menu')) {
-      byId('menu').appendChild(el);
+  const adminBtn = byId('adminToggle'), menuEl = byId('menu');
+  if ((pauseBtn.parentNode === menuEl) !== phone) {
+    if (phone) menuEl.replaceChildren(pauseBtn, speedSel, byId('rain'), byId('save'), adminBtn, versionEl);
+    else {
+      controlsEl.insertBefore(pauseBtn, cameraEl);
+      controlsEl.insertBefore(speedSel, cameraEl);
+      byId('inspect').parentNode.insertBefore(adminBtn, byId('discoveriesBtn'));
+      controlsEl.parentNode.appendChild(versionEl);
     }
+    more.open = false;
   }
   const modelFooter = byId('model-footer');
   const footerParent = byId(phone ? 'layout' : 'chat-bar');
   if (modelFooter.parentNode !== footerParent) footerParent.appendChild(modelFooter);
-  more.style.display = phone ? 'none' : '';
-  // The phone header grows when the control row wraps; #admin (fixed) hangs
-  // below it via this variable. Guarded: the headless shim's documentElement
+  // #admin (fixed) hangs below the header via this variable. Guarded: the headless shim's documentElement
   // has no style API.
   const hdr = controlsEl.parentNode; // the header (the shim has no querySelector)
   if (hdr && hdr.offsetHeight && document.documentElement.style?.setProperty) {
@@ -64,6 +65,9 @@ function placePhoneControls() {
 }
 placePhoneControls();
 window.addEventListener('resize', placePhoneControls);
+byId('menu').addEventListener('click', e => { // on a phone the open menu covers the village
+  if (e.target !== speedSel && pauseBtn.parentNode === byId('menu')) more.open = false;
+});
 let currentTab = 'events';
 const tabs = ['events','person','list'];
 // goal-4 M4 (GOAL "How a person uses it"): the tab row's labels are owned by
@@ -259,6 +263,7 @@ function setText(node, text) {
 function renderModel(s) {
   const m = s.model || {};
   const stub = !m.mode || m.mode === 'stub';
+  speedSel.hidden = !stub; // a real AI sets the pace itself
   const details = byId('model-details');
   if (details.hidden !== stub) {
     details.hidden = stub;
@@ -522,6 +527,7 @@ function buildPerson() {
   const warning = element('p', '', 'person-warning');
   const now = element('p', '', 'person-now');
   const reason = element('p', '', 'focus');
+  const mind = element('p', '', 'person-mind');
   const school = element('p', '', 'person-bio');
   const facts = element('p', '', 'person-bio');
   const thinking = element('p', 'Waiting for an AI reply (thinking…)', 'person-thinking');
@@ -557,9 +563,9 @@ function buildPerson() {
     return [key, { details, list }];
   }));
   const row = byId('person-row');
-  selEl.replaceChildren(title, warning, now, reason, school, facts, thinking, atDeath, needs, ...(row ? [row] : []),
+  selEl.replaceChildren(title, warning, now, reason, mind, school, facts, thinking, atDeath, needs, ...(row ? [row] : []),
     ...Object.values(sections).map(section => section.details));
-  return { name, portrait, firstName, familyName, bio, warning, now, reason, school, facts, thinking, atDeath, meters, sections };
+  return { name, portrait, firstName, familyName, bio, warning, now, reason, mind, school, facts, thinking, atDeath, meters, sections };
 }
 
 function updatePersonSection(section, entries) {
@@ -661,6 +667,11 @@ function renderSel(s) {
       ? (v.focus?.short || 'work') + ' (' + detail + ')' : detail) : '';
   view.reason.hidden = dead || (!context && !why);
   setText(view.reason, sentence(why || context));
+  // What is on the person's mind (day talk / reactions): the mood and
+  // what happened, as the server words it — "Sad · its friend Per
+  // died yesterday". Shown even when it is the person's only line.
+  view.mind.hidden = dead || !v.mind;
+  setText(view.mind, v.mind || '');
   // school: how far a child is, or whom the teacher teaches, without opening a section
   const lesson = [
     v.school ? 'At school' + (!v.can_write ? ' · ' + v.school.days + ' of ' + v.school.need + ' days, learns to write' :
@@ -738,6 +749,8 @@ document.getElementById('rain').addEventListener('click', () => {
 document.getElementById('save').addEventListener('click', () => {
   fetch('/api/save', { method: 'POST' }).then(r => r.json()).then(d => {
     savedEl.textContent = 'saved: ' + (d.path || '');
+    clearTimeout(savedTimer); // on a phone the note covers the season
+    if (matchMedia('(max-width:699px)').matches) savedTimer = setTimeout(() => { savedEl.textContent = ''; }, 10000);
   }).catch(() => { /* server not up yet */ });
 });
 
@@ -892,6 +905,37 @@ function cameraControls(canvas) {
     e.preventDefault();
     if (zoom || e.deltaY < 0) change(next(e.deltaY < 0), e.offsetX, e.offsetY);
   }, {passive:false});
+  // Two fingers zoom, in the same whole steps as the buttons, around the point
+  // between them; pinched small, the whole map shows.
+  const fingers = new Map();
+  let pinch;
+  const spread = () => {
+    const [a, b] = [...fingers.values()], box = canvas.getBoundingClientRect();
+    return { far: Math.hypot(a.x-b.x, a.y-b.y), x: (a.x+b.x)/2 - box.left, y: (a.y+b.y)/2 - box.top };
+  };
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch') return;
+    if (e.isPrimary) fingers.clear();
+    fingers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    if (fingers.size !== 2) return;
+    canvas.setPointerCapture(e.pointerId);
+    pinch = { far: spread().far || 1, scale: mapScale };
+    drag = { moved: true }; // no panning, and lifting a finger selects nobody
+  });
+  window.addEventListener('pointermove', e => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    if (!pinch || fingers.size !== 2) return;
+    const { far, x, y } = spread(), want = pinch.scale * far / pinch.far;
+    const step = Math.max(1, Math.round(want)), whole = Math.min(width, height) / MAP_PX;
+    change(want < 0.7 || step <= whole ? 0 : step, x, y);
+  });
+  for (const event of ['pointerup','pointercancel']) {
+    window.addEventListener(event, e => {
+      if (!fingers.delete(e.pointerId)) return;
+      if (pinch && !fingers.size) pinch = drag = null;
+    });
+  }
   canvas.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !e.isPrimary) return;
     canvas.setPointerCapture(e.pointerId);
@@ -1138,7 +1182,7 @@ function darkHouses(s) {
       house.zzz.anchor.set(.5, .5);
       house.zzz.x = house.sprite.x;
       house.zzz.y = house.sprite.y - TILE;
-      overlay.addChild(house.zzz);
+      overlay.addChildAt(house.zzz, 0); // under every name and picture
     }
     house.zzz.visible = ids.length > 0;
     house.zzz.tint = ids.includes(selected) ? 0xffe468 : 0xd6e6ff;
@@ -1246,7 +1290,7 @@ const BUILDING_NAMES = {
   archive: 'archive', // writing
   school: 'school', // school
 };
-// The rule `sizes`: a building it made has its size in squares (w, h).
+// A building with its size in squares (w, h).
 const nameOf = b => b.w && b.kind==='farm_plot' ? 'farm' : b.name || BUILDING_NAMES[b.kind] || b.kind;
 const sizedArt = b => !b.w ? '' : b.kind==='farm_plot' ? 'farm' : b.kind==='well' ? 'small_well' : '';
 const sizeUp = (sprite, b) => {
@@ -1394,6 +1438,51 @@ function select(id) {
   }
 }
 
+// The picture above somebody who reacts: a heart for a birth, a tear
+// for a death, a flame for a fire. badges() lays it right above its
+// owner's head and reserves the spot, so a work badge yields to it.
+// REACT_EXTENTS has its own size, before badges()' scale.
+function reactIcon(kind) {
+  const icon = new PIXI.Container();
+  icon.label = 'react-' + kind;
+  if (kind === 'fire') {
+    const flame = art.sprite('flame_0');
+    flame.anchor.set(.5, 1);
+    flame.scale.set(.8, .8);
+    flame.y = 8;
+    icon.addChild(flame);
+  } else {
+    const g = new PIXI.Graphics();
+    if (kind === 'birth') {
+      // Two lobes with a dip between them and a point below: a heart,
+      // not a rounded square. The lobes are far enough apart that the
+      // dip survives at Fit zoom.
+      g.circle(-5.5, -4.5, 5).circle(5.5, -4.5, 5).poly([-10, -1, 10, -1, 0, 11]).fill(0xe84a5f);
+    } else { // death: a tear, pointed at the top and round below
+      g.ellipse(0, 1, 6, 8).poly([-4, -4, 4, -4, 0, -12]).fill(0x7ec8ff);
+    }
+    icon.addChild(g);
+  }
+  return icon;
+}
+const REACT_EXTENTS = {
+  birth: { top: -9.5, bottom: 11, left: -10.5, right: 10.5 },
+  death: { top: -12, bottom: 9, left: -6, right: 6 },
+  fire: { top: -17.6, bottom: 8, left: -12.8, right: 12.8 },
+};
+function updateReactIcon(view, v) {
+  const kind = v.react || '';
+  if (!kind) {
+    if (view.reactIcon) { view.reactIcon.destroy({ children: true }); view.reactIcon = null; view.reactKind = ''; }
+    return;
+  }
+  if (view.reactKind === kind) return;
+  if (view.reactIcon) view.reactIcon.destroy({ children: true });
+  view.reactKind = kind;
+  view.reactIcon = reactIcon(kind);
+  overlay.addChild(view.reactIcon);
+}
+
 function villagerSprite(v) {
   const c = new PIXI.Container();
   const shadow = new PIXI.Graphics();
@@ -1460,6 +1549,7 @@ function syncSprites(s) {
       view.badge.destroy({children:true});
       view.marker.destroy();
       view.ring?.destroy();
+      view.reactIcon?.destroy({children:true});
       view.c.destroy({children:true});
       views.delete(id);
       anim.delete(id);
@@ -1519,32 +1609,32 @@ function arrangeVillagers(s) {
 function badges(s, now) {
   const occupied = [];
   const visible = [];
-  // Buildings are obstacles too: a villager standing at a door has its
-  // head inside the building's sprite (the door row is one tile south
-  // of the footprint), so a label laid at its head covers the roof
-  // and front — on a phone, where a crowd at the school door makes
-  // the dark "x4" pill, the whole building. A label that would land
-  // on a building moves up past it (or below its villager), like
-  // one that would land on another label.
-  const buildingRects = [];
-  const addBuildingRect = b => {
-    const w = (b.w || 2) * TILE * mapScale, h = (b.h || 2) * TILE * mapScale;
-    buildingRects.push({x: app.stage.x + b.x * TILE * mapScale + w / 2,
-      y: app.stage.y + b.y * TILE * mapScale + h / 2, w, h});
-  };
-  for (const b of s.buildings || []) if (b.done) addBuildingRect(b);
-  for (const b of s.village?.sites || []) addBuildingRect(b);
   for (const {zzz,count} of houses.values()) {
     if (!count) continue;
     const text = (mapScale < .75 ? '' : 'Zzz\n') + count; // a small house has room for the number only
     if (zzz.text !== text) zzz.text = text;
     zzz.scale.set(1/mapScale, 1/mapScale);
   }
+  // Sleepers signs are hard obstacles for pictures and badges alike:
+  // a flame or a pill over the dark "3" hides how many sleep inside.
+  // Rects are centre-based screen pixels, like `occupied` below.
+  const zzzRects = [];
+  for (const house of houses.values()) {
+    if (!house.count || !house.zzz || !house.zzz.visible) continue;
+    try {
+      const b = house.zzz.getBounds();
+      zzzRects.push({x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height});
+    } catch { /* no bounds yet: the sign cannot be hit */ }
+  }
+  const overlapsRect = (r, cand) =>
+    Math.abs(r.x - cand.x) < (r.w + cand.w) / 2 && Math.abs(r.y - cand.y) < (r.h + cand.h) / 2;
   const familyMark = window.myFamilyMark?.id;
   const marked = [];
   for (const v of s.villagers) {
     const view = views.get(v.id);
     if (!view) continue;
+    updateReactIcon(view, v);
+    if (view.reactIcon) view.reactIcon.visible = false; // placed below, if at all
     const {badge,marker,ring,c} = view;
     marker.visible = selected===v.id && c.visible;
     marker.x = c.x;
@@ -1559,10 +1649,52 @@ function badges(s, now) {
     if (x<0 || x>width || y<0 || y>height+TILE*mapScale) continue;
     const priority = marker.visible ? 3 : view.group ? 2 : c.hovered ? 1 : 0;
     visible.push({v,view,x,y,priority});
-    occupied.push({x,y:y-12*mapScale,w:12*mapScale,h:20*mapScale});
+    // Bodies are NOT pushed into `occupied`: a badge that steps up
+    // until it clears every body in a crowd climbs away from its own
+    // villager (fault 9: Ana's pill 131px above her head). Bodies are
+    // consulted only for reaction pictures, below, where a sideways
+    // dodge keeps the picture on its owner's head band.
   }
   window.__myFamilyMarked = marked; // the family's people, for a check to see
   visible.sort((a,b) => b.priority-a.priority);
+  // Reaction pictures first, right above the head of whoever reacts. A picture
+  // that wanders off to keep clear of a crowd says somebody else reacts, or
+  // nobody: it may step aside by half its width at most, for another picture
+  // before all, then for a sleepers sign or a neighbour's body. About as large
+  // on the screen at every zoom, so a name on top of it stays near the head.
+  const size = Math.min(2 * mapScale, 1);
+  const overlapArea = (r, cand) => {
+    const ow = Math.min(r.x + r.w / 2, cand.x + cand.w / 2) - Math.max(r.x - r.w / 2, cand.x - cand.w / 2);
+    const oh = Math.min(r.y + r.h / 2, cand.y + cand.h / 2) - Math.max(r.y - r.h / 2, cand.y - cand.h / 2);
+    return ow > 0 && oh > 0 ? ow * oh : 0;
+  };
+  const covers = (rects, cand) => rects.reduce((sum, r) => sum + overlapArea(r, cand), 0);
+  const bodies = visible.map(({view, x, y}) =>
+    ({view, x, y: y - 12 * mapScale, w: 16 * mapScale, h: 24 * mapScale}));
+  const reactTop = new Map(); // view -> screen y of the picture's top
+  for (const {view,x,y} of visible) {
+    const icon = view.reactIcon, e = REACT_EXTENTS[view.reactKind];
+    if (!icon || !e) continue;
+    const w = (e.right - e.left) * size, h = (e.bottom - e.top) * size;
+    const bottom = y - 24 * mapScale - 3;
+    if (bottom - h < 0) continue; // it would run off the map
+    const others = bodies.filter(b => b.view !== view);
+    let best = null;
+    for (const part of [0, -.25, .25, -.5, .5]) {
+      const cand = {x: x + part * w, y: bottom - h / 2, w, h};
+      if (cand.x - w / 2 < 0 || cand.x + w / 2 > width) continue;
+      const score = covers(occupied, cand) * 10 + covers(zzzRects, cand) + covers(others, cand) + Math.abs(part) * w;
+      if (!best || score < best.score) best = {cand, score};
+    }
+    if (!best) continue;
+    icon.visible = true;
+    icon.scale.set(size / mapScale);
+    icon.x = (best.cand.x - app.stage.x) / mapScale;
+    icon.y = (bottom - e.bottom * size - app.stage.y) / mapScale;
+    reactTop.set(view, bottom - h);
+    occupied.push(best.cand);
+  }
+  const placedBadges = []; // badges only, so a pill never covers another
   for (const {v,view,x,y,priority} of visible) {
     const {badge,pill,name,icon,group} = view;
     const showName = view.marker.visible || view.c.hovered;
@@ -1581,23 +1713,80 @@ function badges(s, now) {
     const gap = icon.visible ? 24 : 0;
     if (!priority && !talking && mapScale<.75) continue;
     const w = priority ? labelWidth+gap : 20, h = priority ? 24 : 20;
-    const cx = Math.round(Math.max(w/2,Math.min(width-w/2,x)));
-    let bottom = Math.round(y-art.people.anchor[1]*mapScale-3);
-    const overlaps = r => Math.abs(r.x-cx)<(r.w+w)/2 && Math.abs(r.y-bottom+h/2)<(r.h+h)/2;
-    const collides = () => occupied.some(overlaps) || buildingRects.some(overlaps);
-    // A label keeps moving up until it clears other labels and
-    // buildings alike (two steps used to leave a door-row label on a
-    // tall building at phone scale); if it runs off the top, a
-    // named/group label goes below its villager and a plain action
-    // icon hides rather than covering.
-    let attempts = 0;
-    while (collides() && bottom-h >= 0 && attempts < 99) { bottom -= h+2; attempts++; }
-    if (bottom<h || collides()) {
-      if (!priority) continue;
-      bottom = Math.min(height,y+h+6);
-      if (priority===1 && collides()) continue;
+    const baseCx = Math.round(Math.max(w/2,Math.min(width-w/2,x)));
+    // A badge sits directly at its villager: on top of its reaction
+    // picture when it has one, else 3px above its head top. It must
+    // not climb until it clears every body and building — in a crowd
+    // that carried Ana's pill 131px above her head, past flames and
+    // work badges (fault 9). On the head band a placed badge is
+    // always hard, and for every badge but the selected one pictures
+    // are hard too: a work icon must not cover a flame. The selected
+    // pill alone scores pictures and sleepers signs instead, because
+    // a wide pill always overlaps a "Zzz 3" sign by a pixel or two
+    // and dodging for it floats the pill off its flame. Only when
+    // every head-band spot is taken does the badge step up (at most
+    // two steps, pictures and signs hard again). If no local spot
+    // is free, a named/group label goes below its villager and a
+    // plain action icon hides rather than covering.
+    const idealBottom = Math.round(reactTop.has(view) ? reactTop.get(view) - 3
+      : y - art.people.anchor[1] * mapScale - 3);
+    const rectFor = (cx, bottom) => ({x: cx, y: bottom - h / 2, w, h});
+    const badgeHit = cand => placedBadges.some(r => overlapsRect(r, cand));
+    const zzzHit = cand => zzzRects.some(r => overlapsRect(r, cand));
+    const iconHit = cand => occupied.some(r => !placedBadges.includes(r) && overlapsRect(r, cand));
+    const iconArea = cand => occupied.reduce((a, r) => placedBadges.includes(r) ? a : a + overlapArea(r, cand), 0);
+    const dxOrder = [0, -12, 12, -24, 24, -36, 36, -48, 48];
+    let placed = null;
+    if (idealBottom - h >= 0) {
+      // Hard pass first: clear of placed badges and pictures. The
+      // selected pill gets a second, soft pass only when every
+      // head-band spot is taken, so it stays on its flame instead
+      // of climbing; other badges never cover a picture.
+      const hardIcons = priority < 3 ? [true] : [true, false];
+      for (const iconsHard of hardIcons) {
+        if (placed) break;
+        let best = null;
+        for (const dx of dxOrder) {
+          const cx = baseCx + dx;
+          if (cx - w / 2 < 0 || cx + w / 2 > width) continue;
+          const cand = rectFor(cx, idealBottom);
+          if (badgeHit(cand) || (iconsHard && iconHit(cand))) continue;
+          // Nearness dominates: a sign's overlap is a sliver against
+          // a pill sitting on its flame, and at phone scale every
+          // head-band spot overlaps some sign.
+          const score = Math.abs(dx) * 10
+            + zzzRects.reduce((a, r) => a + overlapArea(r, cand), 0) / 4
+            + (iconsHard ? 0 : iconArea(cand) / 4);
+          if (!best || score < best.score) best = {cx, bottom: idealBottom, score};
+        }
+        placed = best;
+      }
     }
-    occupied.push({x:cx,y:bottom-h/2,w,h});
+    if (!placed) for (let dyUp = h + 2; dyUp <= 2 * (h + 2) && !placed; dyUp += h + 2) {
+      const bottomUp = idealBottom - dyUp;
+      if (bottomUp - h < 0) break;
+      let rowBest = null;
+      for (const dx of dxOrder) {
+        const cx = baseCx + dx;
+        if (cx - w / 2 < 0 || cx + w / 2 > width) continue;
+        const cand = rectFor(cx, bottomUp);
+        if (badgeHit(cand) || zzzHit(cand) || iconHit(cand)) continue;
+        const area = iconArea(cand);
+        if (!rowBest || area < rowBest.area || (area === rowBest.area && Math.abs(dx) < Math.abs(rowBest.dx)))
+          rowBest = {cx, bottom: bottomUp, dx, area};
+      }
+      placed = rowBest;
+    }
+    if (!placed) {
+      if (!priority) continue;
+      const bottom = Math.min(height, y + h + 6);
+      if (priority === 1 && (badgeHit(rectFor(baseCx, bottom)) || zzzHit(rectFor(baseCx, bottom)))) continue;
+      placed = {cx: baseCx, bottom};
+    }
+    const {cx, bottom} = placed;
+    const badgeRect = rectFor(cx, bottom);
+    occupied.push(badgeRect);
+    placedBadges.push(badgeRect);
     badge.visible = true;
     badge.scale.set(1/mapScale,1/mapScale);
     badge.x = (cx-app.stage.x)/mapScale;
@@ -1727,6 +1916,7 @@ function poll() {
     paused = wantPaused;
     pauseBtn.className = paused ? 'play' : '';
     pauseBtn.textContent = paused ? 'Play' : 'Pause';
+    clock.className = paused ? 'paused' : ''; // on a phone the button is in the menu
     clock.textContent = 'Day ' + (s.day + 1) + ' — ' + s.time; // GOAL.md L7: day + time of day
     // M6a (GOAL.md L6): the panel shows the current pace, e.g. `1 day = 4 min (auto)`.
     // while its AI is away the village stands still, and says why (model_watch.go)

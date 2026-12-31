@@ -285,6 +285,9 @@ func (w *World) ruin(i int) {
 	b.Hens, b.Eggs = 0, 0
 	b.WoodNeed, b.StoneNeed, b.Work = 0, 0, 0
 	b.Burn, b.Wet = 0, 0
+	// react.go: the close people hear of it — before the residents lose
+	// their home below, or noteFire finds nobody who lived here.
+	w.noteFire(i)
 	for j := range w.villagers {
 		if w.villagers[j].Home == i {
 			w.villagers[j].Home = -1

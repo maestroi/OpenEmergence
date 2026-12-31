@@ -89,6 +89,20 @@ function placeSigns() {
       const p = placed[i];
       if (Math.abs(p.x-x) < 34 && Math.abs(p.y-y) < 26) { y = p.y - 26; i = -1; }
     }
+    // Above a heart, tear or flame too: a sign that is laid blind
+    // would cover the picture badges() has just placed clear.
+    for (let tries = 0; tries < 10; tries++) {
+      let hit = null;
+      for (const view of views.values()) {
+        const icon = view.reactIcon;
+        if (!icon?.visible) continue;
+        let b; try { b = icon.getBounds(); } catch { continue; }
+        if (Math.abs(b.x + b.width / 2 - x) < b.width / 2 + 12 &&
+            Math.abs(b.y + b.height / 2 - y) < b.height / 2 + 12) { hit = b.y; break; }
+      }
+      if (hit === null) break;
+      y = hit - 12;
+    }
     sign.hidden = x < 0 || x > width || y < 0 || y > height;
     if (sign.hidden) continue;
     placed.push({x, y});

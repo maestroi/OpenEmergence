@@ -17,9 +17,14 @@ die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
 BIN=/tmp/opencode/oe-g6m9
 W=/tmp/opencode
 
-./verify.sh > "$W/oe-g6m9-verify.log" 2>&1 \
-	|| { tail -5 "$W/oe-g6m9-verify.log" | tee -a "$R"; die "verify.sh failed (ACCEPTANCE M9: the repo's suites must pass)"; }
-ok "verify.sh green (goal-4/5 outcome suites: refusals, choices, ask budget, autosave, exact replay, settings in save/metrics/hash)"
+# On GitHub ci.yml runs the same tests on the same push, split over machines: in one piece they take over half an hour.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+	echo "verify.sh: left to ci.yml"
+else
+	./verify.sh > "$W/oe-g6m9-verify.log" 2>&1 \
+		|| { tail -5 "$W/oe-g6m9-verify.log" | tee -a "$R"; die "verify.sh failed (ACCEPTANCE M9: the repo's suites must pass)"; }
+	ok "verify.sh green (goal-4/5 outcome suites: refusals, choices, ask budget, autosave, exact replay, settings in save/metrics/hash)"
+fi
 
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 "$BIN" replay checks/fixtures/g5-qa1.json 2>&1 | grep -q 'replay ok' \

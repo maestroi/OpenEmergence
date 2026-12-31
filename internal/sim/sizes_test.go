@@ -99,7 +99,7 @@ func TestSizesPlaces(t *testing.T) {
 		t.Error("a farmer cannot stay one")
 	}
 	w.villagers[5].shift.Need, w.villagers[5].shift.Slot = true, "morning"
-	if w.applyChoice(5, Choice{Do: "farmer"}); w.villagers[5].shift.Do == "farmer" {
+	if w.applyChoice(5, Choice{Do: "farmer"}, false); w.villagers[5].shift.Do == "farmer" {
 		t.Error("a full job was taken")
 	}
 }
@@ -111,7 +111,7 @@ func TestSizesFewHaulers(t *testing.T) {
 	w.Rules().Set("shifts", 1)
 	for i := range w.villagers {
 		w.villagers[i].shift.Need, w.villagers[i].shift.Slot = true, "morning"
-		w.applyChoice(i, Choice{Do: "hauler"})
+		w.applyChoice(i, Choice{Do: "hauler"}, false)
 	}
 	_, adults, _ := w.people()
 	if n, want := w.workersIn("hauler", -1), haulerPlaces+adults/12; n != want {

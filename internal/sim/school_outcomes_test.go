@@ -37,6 +37,7 @@ func TestSchoolOutcomes12(t *testing.T) {
 			defer wg.Done()
 			run := func() outcome {
 				w := sim.NewWorld(int64(s))
+				w.SetRule("day_talk", 0) // pinning the school goal's game, before day talk
 				w.SetBrain(llm.NewStub(int64(s)))
 				o := outcome{firstWriter: -1, firstSchool: -1}
 				childDays := w.Rule("child_days")

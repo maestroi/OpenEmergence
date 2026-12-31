@@ -63,7 +63,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await click(`document.getElementById('familiesBtn')`, 'the Families button');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li.alive').length > 0`, 'the families list');
   await click(`document.getElementById('family-row-${familyId}')`, 'the Ives family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 42`, 'the Ives tree');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the Ives tree');
   await until(`document.querySelectorAll('#familyTreeInner svg.links path').length > 0`, 'the tree links');
   await sleep(300);
   const report = await run(`(() => {

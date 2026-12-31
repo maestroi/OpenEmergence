@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks/families-tree-life-heading.sh — a life story opened from a
 # family tree is headed with the full name, the family name as a
-# button: seed 1, day 400, Remy of the Ives tree, at 1280x800 and
+# button: seed 1, day 400, Hugo of the Ives tree, at 1280x800 and
 # 390x844. Runs TestLifeCarriesFamily, then drives a real browser.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -62,9 +62,9 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await click(`document.getElementById('familiesBtn')`, 'the Families button');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li.alive').length > 0`, 'the families list');
   await click(`document.getElementById('family-row-${familyId}')`, 'the Ives family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 42`, 'the Ives tree');
-  await click(`[...document.querySelectorAll('#familyTreeInner .tree-node')].find(e => e.querySelector('.who').textContent === 'Remy')`, 'Remy in the tree');
-  await until(`!!document.getElementById('treeBack') && !!document.querySelector('#life h3')`, 'Remy life story');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the Ives tree');
+  await click(`[...document.querySelectorAll('#familyTreeInner .tree-node')].find(e => e.querySelector('.who').textContent === 'Hugo')`, 'Hugo in the tree');
+  await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('Hugo')`, 'Hugo life story');
   const head = await run(`(() => {
     const h = document.querySelector('#life h3');
     const b = h.querySelector('wa-button');
@@ -73,7 +73,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
       underline: cs ? cs.textDecorationLine : null, color: cs ? cs.color : null, headingColor: getComputedStyle(h).color,
       height: b ? b.getBoundingClientRect().height : null };
   })()`);
-  need(head.text.trim() === 'Remy Ives', name + ': the story is headed ' + JSON.stringify(head.text) + ', want "Remy Ives"');
+  need(head.text.trim() === 'Hugo Ives', name + ': the story is headed ' + JSON.stringify(head.text) + ', want "Hugo Ives"');
   need((head.tag === 'BUTTON' || head.tag === 'WA-BUTTON') && head.btnText === 'Ives', name + ': the family name is not a button: ' + JSON.stringify(head));
   need(head.underline && head.underline.includes('underline'), name + ': the family name reads as plain text (no underline): ' + JSON.stringify(head));
   need(head.color !== head.headingColor, name + ': the family name has the heading colour, not a button colour: ' + JSON.stringify(head));
@@ -81,7 +81,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await click(`document.querySelector('#life h3 wa-button')`, 'the family name button');
   await until(`!document.getElementById('families').hidden && !document.getElementById('familiesList').hidden && !!document.querySelector('#family-${familyId} .here')`, 'the families list on the family');
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
-  console.log('PASS ' + name + ': "Remy Ives" with the family name as a button at ' + width + 'x' + height);
+  console.log('PASS ' + name + ': "Hugo Ives" with the family name as a button at ' + width + 'x' + height);
   ch.kill();
   process.exit(0);
 })().catch(e => { console.log('FAIL: ' + e.message); process.exitCode = 1; }).finally(() => ch.kill());
@@ -89,4 +89,4 @@ JS
 node "$TMP/drive.js" "$CHROME" "${CDP:-9364}" "$S" "$TMP" 1280 800 desktop "$IVES" || die "the desktop leg failed"
 node "$TMP/drive.js" "$CHROME" "${CDP2:-9365}" "$S" "$TMP" 390 844 phone "$IVES" || die "the phone leg failed"
 kill "$SERVE" 2>/dev/null; SERVE=
-echo "PASS: families-tree-life-heading (Remy Ives, family name as a button, at 1280x800 and 390x844)"
+echo "PASS: families-tree-life-heading (Hugo Ives, family name as a button, at 1280x800 and 390x844)"

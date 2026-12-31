@@ -11,6 +11,7 @@ import (
 
 func tidyWorld(seed int64) *sim.World {
 	w := sim.NewWorld(seed)
+	w.SetRule("day_talk", 0) // the measured villages are from before day talk
 	w.SetBrain(llm.NewStub(seed))
 	return w
 }

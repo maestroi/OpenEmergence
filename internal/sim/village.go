@@ -688,7 +688,7 @@ func (w *World) birth(bi, i, j int) Event {
 	personality := personalityFor(w.seed, name)
 	parents := &w.villagers[i]
 	kids := &w.villagers[j]
-	w.settle(Villager{
+	child := w.settle(Villager{
 		Name: name, Personality: personality,
 		X: parents.X, Y: parents.Y,
 		Hunger: 20, Energy: 80, Health: 100, Carry: 0,
@@ -703,6 +703,7 @@ func (w *World) birth(bi, i, j int) Event {
 		Reason: fmt.Sprintf("%s and %s have a child: %s", parents.Name, kids.Name, name),
 	}
 	w.pushFeed(ev)
+	w.noteBirth(bi, i, j, child) // react.go: the close people hear of it
 	return ev
 }
 
@@ -783,6 +784,7 @@ func (w *World) addPlotTiles(bi int) {
 	squares, corner, _, _ := w.farmhouse(b.X, b.Y, w.farmland())
 	for _, t := range squares {
 		w.field = append(w.field, FieldTile{X: t % w.size, Y: t / w.size})
+		w.fieldGen++
 	}
 	b.Corner = corner + 1
 }

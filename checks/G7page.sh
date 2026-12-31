@@ -94,9 +94,8 @@ setTimeout(async () => {
       }
       if (!ready) return fail(name + ": the page never drew the village");
       // The camera starts zoomed in; fit the whole map so every building is
-      // on screen (a real click on the page's own fit button).
-      const fit = await evalv(`(() => { const r = document.getElementById("fit").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
-      await click(fit[0], fit[1]);
+      // on screen (the page's own fit button, which a phone does not show).
+      await evalv(`document.getElementById("fit").click()`);
       await sleep(500);
       // 1. the top bar shows the tools beside the stone
       const panel = await evalv(`document.getElementById("village-panel").textContent`);

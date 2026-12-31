@@ -379,15 +379,10 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 	cost, prev, enter := buf[:n], buf[n:2*n], buf[2*n:]
 	grass, worn, crop := int32(w.ruleAt(rulePathSpeed)), w.ruleAt(rulePathSteps), int32(w.ruleAt(ruleCropCost))
 	stone := int32(w.ruleAt(ruleStoneSpeed))
-	planted := w.plantedMap()
 	for t := range enter {
 		enter[t], cost[t] = grass, -1
 	}
-	for t, steps := range w.wear {
-		if steps >= worn {
-			enter[t] = 100
-		}
-	}
+	w.markWorn(enter, worn)
 	if w.stonePathsOn() {
 		for t := range w.stonePaths {
 			enter[t] = stone
@@ -403,8 +398,10 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 		enter[t] = 100
 	}
 	if !w.fieldDest {
-		for t, on := range planted {
-			if on && !w.stonePaths[t] {
+		// Only the field tiles can be planted: the field has a few,
+		// the map has thousands.
+		for _, f := range w.field {
+			if t := f.Y*w.size + f.X; f.Planted && !w.stonePaths[t] {
 				enter[t] = crop
 			}
 		}
@@ -418,27 +415,20 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 		cost[t] = 0
 		paths = append(paths, int32(t))
 	}
-	size, tiles := w.size, w.tiles
+	tiles, bridgeTiles, bridgeHyp := w.tiles, w.bridgeTiles, w.bridgeHyp
+	nbrs := w.neighbours()
 	for nextS < len(stones) || nextP < len(paths) || nextR < len(rest) || nextC < len(crops) {
-		which, best := -1, int32(0)
-		take := func(q []int32, next, id int) {
-			if next < len(q) && (which < 0 || cost[q[next]] < best) {
-				which, best = id, cost[q[next]]
-			}
-		}
-		take(stones, nextS, 0)
-		take(paths, nextP, 1)
-		take(rest, nextR, 2)
-		take(crops, nextC, 3)
+		// The head of each queue in turn: the cheapest head goes
+		// first, ties take stone, then path, then grass, then crop.
 		var t int
-		switch which {
-		case 0:
+		switch {
+		case nextS < len(stones) && (nextP >= len(paths) || cost[stones[nextS]] <= cost[paths[nextP]]) && (nextR >= len(rest) || cost[stones[nextS]] <= cost[rest[nextR]]) && (nextC >= len(crops) || cost[stones[nextS]] <= cost[crops[nextC]]):
 			t = int(stones[nextS])
 			nextS++
-		case 1:
+		case nextP < len(paths) && (nextR >= len(rest) || cost[paths[nextP]] <= cost[rest[nextR]]) && (nextC >= len(crops) || cost[paths[nextP]] <= cost[crops[nextC]]):
 			t = int(paths[nextP])
 			nextP++
-		case 2:
+		case nextR < len(rest) && (nextC >= len(crops) || cost[rest[nextR]] <= cost[crops[nextC]]):
 			t = int(rest[nextR])
 			nextR++
 		default:
@@ -448,14 +438,9 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 		if fits != nil && cost[t] > 0 && fits(t) {
 			return t, cost, prev
 		}
-		tx, ty := t%size, t/size
-		for _, d := range dirs {
-			x, y := tx+d[0], ty+d[1]
-			if x < 0 || y < 0 || x >= size || y >= size {
-				continue
-			}
-			u := y*size + x
-			if cost[u] >= 0 || tiles[u] != Grass && !(bridges && w.bridgeTiles[u]) && !w.bridgeHyp[u] || walls[u] && !walls[t] {
+		wallT := walls[t]
+		for _, u := range nbrs[t] {
+			if cost[u] >= 0 || tiles[u] != Grass && !(bridges && bridgeTiles[u]) && !bridgeHyp[u] || walls[u] && !wallT {
 				continue
 			}
 			cost[u], prev[u] = cost[t]+enter[u], int32(t)
@@ -472,22 +457,4 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 		}
 	}
 	return -1, cost, prev
-}
-
-func (w *World) plantedMap() []bool {
-	n := len(w.tiles)
-	if cap(w.sown) < n {
-		w.sown = make([]bool, n)
-	} else {
-		w.sown = w.sown[:n]
-		for i := range w.sown {
-			w.sown[i] = false
-		}
-	}
-	for _, f := range w.field {
-		if f.Planted {
-			w.sown[f.Y*w.size+f.X] = true
-		}
-	}
-	return w.sown
 }

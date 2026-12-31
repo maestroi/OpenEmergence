@@ -712,6 +712,12 @@ type villagerJSON struct {
 	// spread_day: "an early bird" or "a late riser", when the person's
 	// shift is far enough from the middle.
 	Trait string `json:"trait,omitempty"`
+	// day talk / reactions: the panel line for what is on the person's
+	// mind ("Sad · its friend Per died yesterday"), when something
+	// recent is, and the kind of event it is walking to or standing
+	// with ("birth", "death" or "fire"), for the picture above it.
+	Mind  string `json:"mind,omitempty"`
+	React string `json:"react,omitempty"`
 }
 
 // schoolJSON is a child's progress at school (sim.SchoolLesson).
@@ -1132,6 +1138,13 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			homeTeacher, writeDays, writeNeed = n, d, need
 		}
 		teaches := w.SchoolPupils(i) // nil unless i is today's teacher
+		mind, react := "", ""
+		if m, ok := w.Mind(i); ok {
+			mind = m.Panel
+		}
+		if k, ok := w.ReactKind(i); ok {
+			react = k
+		}
 		st.Villagers = append(st.Villagers, villagerJSON{
 			ID: v.ID, Name: v.Name, X: v.X, Y: v.Y,
 			FamilyName: familyName, FamilyID: familyID,
@@ -1160,6 +1173,8 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Old:         age >= 0 && w.Old(i),
 			Person:      personOf(w, i),
 			Trait:       w.DayTrait(i),
+			Mind:        mind,
+			React:       react,
 		})
 	}
 	st.FeedTicks = []int{}

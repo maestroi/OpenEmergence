@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/my-family-away-died-out.sh — fault 25: on seed 1 day 400,
-# with My person Agnes, My family the died-out Keld family and the
+# with My person Agnes, My family the died-out Neryn family and the
 # last visit set back to tick 23000, the "While you were away" card
 # must show at most six text lines in total (the died-out heading
 # counts) and must not repeat "have died out" in a list line.
@@ -54,18 +54,18 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   };
   const blank = async () => { await send('Page.navigate', { url: url + '/healthz' }); await until(`location.pathname === '/healthz' && document.readyState === 'complete'`, 'the blank page'); };
   await blank();
-  // Agnes and the Keld family, from the real answers, seen at tick 23000.
+  // Agnes and the Neryn family, from the real answers, seen at tick 23000.
   await run(`(async () => {
     let who = null;
     for (let id = 1; id <= 300 && !who; id++) {
       const s = await (await fetch('/api/life?person=' + id)).json();
-      if (s.person && s.person.name === 'Agnes' && s.person.family_name === 'Keld') who = s;
+      if (s.person && s.person.name === 'Agnes' && s.person.family_name === 'Neryn') who = s;
     }
     if (!who) throw new Error('Agnes not found');
     localStorage.setItem('oe-my-person', JSON.stringify({ village: who.village, id: who.person.id, name: who.person.name, since: who.person.since, seen: 23000 }));
     const f = await (await fetch('/api/families')).json();
-    const fam = f.families.find(x => x.name === 'Keld' && x.died_out);
-    if (!fam) throw new Error('died-out Keld family not found');
+    const fam = f.families.find(x => x.name === 'Neryn' && x.died_out);
+    if (!fam) throw new Error('died-out Neryn family not found');
     localStorage.setItem('oe-my-family', JSON.stringify({ village: f.village, id: fam.id, name: fam.name, seen: 23000 }));
   })()`);
   await open();

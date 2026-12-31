@@ -252,6 +252,36 @@ func TestBridgeLandsSeesDoneOnly(t *testing.T) {
 	}
 }
 
+// A bridge square finished through bridgeWork, not by poking
+// bridgeTiles, must drop the lands() cache itself: passability
+// changes without any tile changing, so the cache keyed on the
+// tiles alone would keep the shores separate (and a save and load,
+// which starts with an empty cache, would disagree with the
+// unloaded world).
+func TestBridgeLandsCacheDroppedWhenSquareStands(t *testing.T) {
+	w := bridgeMeadow(t)
+	// Water rows block the way round the river's ends, leaving the
+	// bridge line the only way east.
+	for _, y := range []int{27, 32} {
+		for x := 0; x < MapSize; x++ {
+			if x != 32 {
+				w.tiles[y*MapSize+x] = Water
+			}
+		}
+	}
+	west, east := 30*MapSize+20, 34*MapSize+50
+	if w.lands()[west] == w.lands()[east] {
+		t.Fatal("shores in one land before the bridge stands")
+	}
+	w.bridge = &Bridge{Tiles: riverLine()}
+	for _, tile := range riverLine() {
+		buildSquare(t, w, tile)
+	}
+	if w.lands()[west] != w.lands()[east] {
+		t.Fatal("shores still separate after the bridge stands through bridgeWork")
+	}
+}
+
 func TestBridgeTakeKeepsReserves(t *testing.T) {
 	w := bridgeMeadow(t)
 	w.bridge = &Bridge{Tiles: riverLine()}

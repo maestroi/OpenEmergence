@@ -140,7 +140,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     need(await click(`document.getElementById('discoveriesBtn')`, 'the Discoveries button') >= (mobile ? 44 : 30), 'the Discoveries button is too small');
     await until(`!document.getElementById('discoveries').hidden`, 'the list');
     const list = await text('#discoveriesList');
-    for (const want of ['House', 'Day 2', 'Farm plot', 'Day 11', 'Quarry pit', 'Day 62', 'Well', 'Day 78', 'Stone village', 'Day 90', 'Town', 'Stone paths', 'Day 91', 'Henhouse', 'Day 92', 'Workshop', 'Day 93', 'Bridges', 'Day 96', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
+    for (const want of ['House', 'Day 3', 'Farm plot', 'Day 11', 'Quarry pit', 'Day 61', 'Well', 'Day 78', 'Stone village', 'Day 92', 'Town', 'Stone paths', 'Day 93', 'Henhouse', 'Workshop', 'Day 95', 'Bridges', 'Day 98', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
     need(!/fishing hut|archive|school/i.test(list), size + ': the list names an unfound one: ' + list);
     need((await run(`document.querySelectorAll('#discoveriesList li.unfound').length`)) === 3, size + ': not three ???');
     need(await run(`document.querySelectorAll('#discoveriesList .new').length === 0`), size + ': a first look marks things new');

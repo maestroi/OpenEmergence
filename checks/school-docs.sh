@@ -20,7 +20,7 @@ awk 'f && /^## / { exit } /^## The school and the teacher/ { f = 1 } f' README.m
 for word in "The school is open." "first teacher" "learned to write at school" \
 	"At school" "Learns to write from" "Teaches" "teachers 1 of 1" \
 	"School" "breakfast" "sleeps at home" "Learning at home" \
-	"When there is no school" "A save from before the rule"; do
+	"When there is no school"; do
 	grep -qF "$word" /tmp/opencode/school-docs-chapter.md \
 		|| die "the school chapter does not mention '$word'"
 done
@@ -30,7 +30,7 @@ BIN=/tmp/opencode/oe-school-docs
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 "$BIN" rules > /tmp/opencode/school-docs-rules.json \
 	|| die "'$BIN rules' failed"
-for name in school school_home_days school_idea_days school_wood \
+for name in school_home_days school_idea_days school_wood \
 	school_stone school_work school_mornings school_morning_days school_children; do
 	def=$(jq -r --arg n "$name" '.rules[] | select(.name == $n) | .default' \
 		/tmp/opencode/school-docs-rules.json)
@@ -39,7 +39,7 @@ for name in school school_home_days school_idea_days school_wood \
 	grep -qF "| \`$name\` | $def |" /tmp/opencode/school-docs-chapter.md \
 		|| die "the chapter does not carry '$name' with the default $def 'openemergence rules' answers"
 done
-ok "all nine school rules stand in the chapter with the defaults 'openemergence rules' answers"
+ok "all eight school rules stand in the chapter with the defaults 'openemergence rules' answers"
 
 grep -qF 'internal/sim/school.go' ARCHITECTURE.md \
 	|| die "ARCHITECTURE.md has no entry for internal/sim/school.go"

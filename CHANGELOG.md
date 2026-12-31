@@ -4,6 +4,30 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.17.0
+
+- **People talk during the day** (rule `day_talk`, on in a new world): two
+  grown-ups who meet between 08:00 and the evening have a short word and go
+  on with their work, at most two talks begun a day each. The lines fit the
+  work, the weather and the hour, and stay readable after they have parted.
+  `day_talk_per_day`, `day_talk_near`, `day_talk_gap` and `day_talk_ticks`
+  tune it.
+- **People react to a birth, a death and a fire.** Up to six of the closest
+  family and friends are asked to go there or carry on. Who goes stands with
+  the others for an hour, and is liked better for it. It stays on their minds
+  for three days: in their panel, in their talks and in what the AI is told.
+  Rules `react_max`, `react_days` and `react_ticks`.
+- **A heart, a tear or a flame above who reacts**, right over their own head at
+  every zoom, with the name of the selected person on top of it.
+- **A phone gets a header of one line**, with Pause, speed, Rain, Save and Admin
+  in a menu, and two fingers zoom the map. Who only watches finds just Admin
+  there.
+- The speed choice shows only with the built-in brain.
+- Fixed: a name is no longer written behind a house's "Zzz" sign.
+- Fixed: a finished bridge joins the far shore at once; before, people used it
+  only after a save and a load.
+- Saves of older versions are not supported: start a new village.
+
 ## 0.16.0
 
 - **A day that is spread out** (new rules `spread_day`, 1 in a new

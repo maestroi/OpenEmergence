@@ -22,7 +22,7 @@ command -v jq >/dev/null 2>&1 || die "jq missing"
 BIN=/tmp/opencode/oe-g7town
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 W=/tmp/opencode
-printf '{"rules": [{"name": "disasters", "value": 0}]}\n' > "$W/g7town-rules.json" # no fires: this is about growing
+printf '{"rules": [{"name": "disasters", "value": 0}, {"name": "day_talk", "value": 0}]}\n' > "$W/g7town-rules.json" # no fires and no day talk: this is about growing
 
 # play SEED — one run with its metrics file.
 play() {

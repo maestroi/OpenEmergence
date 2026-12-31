@@ -1,12 +1,12 @@
 #!/bin/sh
 # checks/families-tree-back-relative.sh — fault 24, the way back
 # after following a relative: opening Ives from Families, pressing
-# Remy in the tree, then following her partner Rosa in the Family
+# Remy in the tree, then following her partner Hugo in the Family
 # list must keep the "← Back to the family tree" button (on a phone
 # the Families box also stays reachable from it), and pressing it
 # must return to the tree; the same from a living person followed
 # to a living relative. Seen to fail before the fix: the Back
-# button was there for Remy herself and disappeared for Rosa.
+# button was there for Remy herself and disappeared for Hugo.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 OUT=${OUT:-$(git rev-parse --absolute-git-dir)/openloop-evidence}; mkdir -p "$OUT"
@@ -53,23 +53,23 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await click(`document.getElementById('familiesBtn')`, 'the Families button');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li.alive').length > 0`, 'the families list');
   await click(`document.getElementById('family-row-8')`, 'the Ives family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 42`, 'the Ives tree');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the Ives tree');
   need(await run(`document.getElementById('tree-8')?.querySelector('.who').textContent === 'Remy'`), 'tree-8 is not Remy');
   await click(`document.getElementById('tree-8')`, 'Remy in the tree');
   await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('Remy')`, "Remy's life story");
-  // Follow Rosa, Remy's partner, from the Family list: the way back
+  // Follow Hugo, Remy's partner, from the Family list: the way back
   // to the tree must stay with her story too.
-  await until(`[...document.querySelectorAll('#life .kin wa-button')].some(e => e.textContent.trim().startsWith('Rosa ') && e.textContent.includes('partner'))`, "Rosa, Remy's partner, in the Family list");
-  await click(`[...document.querySelectorAll('#life .kin wa-button')].find(e => e.textContent.trim().startsWith('Rosa ') && e.textContent.includes('partner'))`, 'Rosa in the Family list');
-  await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('Rosa')`, "Rosa's life story keeps the way back to the tree");
-  await click(`document.getElementById('treeBack')`, 'back to the family tree from Rosa');
+  await until(`[...document.querySelectorAll('#life .kin wa-button')].some(e => e.textContent.trim().startsWith('Hugo ') && e.textContent.includes('partner'))`, "Hugo, Remy's partner, in the Family list");
+  await click(`[...document.querySelectorAll('#life .kin wa-button')].find(e => e.textContent.trim().startsWith('Hugo ') && e.textContent.includes('partner'))`, 'Hugo in the Family list');
+  await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('Hugo')`, "Hugo's life story keeps the way back to the tree");
+  await click(`document.getElementById('treeBack')`, 'back to the family tree from Hugo');
   // The story must leave, not just the Families box reappear: wait
   // past a state poll, then demand the panel closed, no story and
   // no stale Back button, the tree shown, and focus in the tree.
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 42`, 'the tree after going back from Rosa');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the tree after going back from Hugo');
   await sleep(1200);
-  need(await run(`document.getElementById('panel').hidden`), 'going back from Rosa left the life-story panel open');
-  need(await run(`!document.querySelector('#life h3') && !document.getElementById('treeBack')`), 'going back from Rosa left the life story on screen');
+  need(await run(`document.getElementById('panel').hidden`), 'going back from Hugo left the life-story panel open');
+  need(await run(`!document.querySelector('#life h3') && !document.getElementById('treeBack')`), 'going back from Hugo left the life story on screen');
   need(await run(`document.activeElement.id === 'familyTreeBack'`), 'focus did not move into the tree: ' + await run(`document.activeElement.id || document.activeElement.className`));
   // Same way back from a living person followed to a living
   // relative: Kjell from the tree, then their first living relative
@@ -86,7 +86,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   need(await run(`!document.querySelector('#life h3') && !document.getElementById('treeBack')`), 'going back from ' + relative + ' left the life story on screen');
   need(await run(`document.activeElement.id === 'familyTreeBack'`), 'focus did not move into the tree again: ' + await run(`document.activeElement.id || document.activeElement.className`));
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
-  console.log('PASS ' + name + ': Back stays after following Remy to Rosa, at ' + width + 'x' + height);
+  console.log('PASS ' + name + ': Back stays after following Remy to Hugo, at ' + width + 'x' + height);
   ch.kill();
   process.exit(0);
 })().catch(e => { console.log('FAIL: ' + e.message); process.exitCode = 1; }).finally(() => ch.kill());

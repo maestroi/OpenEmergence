@@ -125,8 +125,7 @@ func (w *World) archive() (bi int, ok bool) {
 // block, whatever the cause: when the dead one was the last who knew a job
 // well or the last who knew how to build a well, and the workshop stands and
 // nobody living can write yet, the cleverest adult alive thinks of writing
-// things down for certain. With `people` 0 any adult may be chosen, by the
-// seed.
+// things down for certain.
 func (w *World) writingIdea(i int) {
 	if !w.workshopStands() || w.anyCanWrite() {
 		return

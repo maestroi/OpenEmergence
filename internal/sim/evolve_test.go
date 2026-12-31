@@ -26,6 +26,7 @@ func hamlet(t *testing.T, n, stage int) *World {
 	w.rules.Set("harvest_food", 10) // food is no reason to build now
 	w.rules.Set("winter_days", 0)   // nor is the winter
 	w.rules.Set("hunger_per_tick", 0)
+	w.rules.Set("day_talk", 0)   // nor does anybody stop to talk
 	w.rules.Set("house_beds", 7) // three places are free in every house
 	for x := 8; x < 18; x++ {
 		w.field = append(w.field, FieldTile{X: x, Y: 50}, FieldTile{X: x, Y: 51})

@@ -2,7 +2,7 @@
 # checks/families-tree-singular.sh — fault 20: a one-person family
 # (Aldric, seed 1, day 400) is headed "1 person · 1 generation" in
 # its tree, not "1 people · 1 generations". The plural form must stay
-# for a larger family (Ives: 42 people · 10 generations).
+# for a larger family (Ives: 40 people · 13 generations).
 set -u
 cd "$(dirname "$0")/.." || exit 1
 OUT=${OUT:-$(git rev-parse --absolute-git-dir)/openloop-evidence}; mkdir -p "$OUT"
@@ -56,8 +56,8 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await click(`document.getElementById('familyTreeBack')`, 'back to all families');
   await until(`!document.getElementById('familiesList').hidden`, 'the families list again');
   await click(`document.getElementById('family-row-8')`, 'the Ives family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 42`, 'the Ives tree');
-  need((await count()) === '42 people · 10 generations', 'Ives heading is "' + (await count()) + '", want "42 people · 10 generations"');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the Ives tree');
+  need((await count()) === '40 people · 13 generations', 'Ives heading is "' + (await count()) + '", want "40 people · 13 generations"');
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
   console.log('PASS ' + name + ': tree headings use singular and plural correctly at ' + width + 'x' + height);
   ch.kill();
@@ -67,4 +67,4 @@ JS
 node "$TMP/drive.js" "$CHROME" "${CDP:-9393}" "$S" "$OUT" "$TMP" 1280 800 desktop || die "the desktop leg failed"
 node "$TMP/drive.js" "$CHROME" "${CDP2:-9394}" "$S" "$OUT" "$TMP" 390 844 phone || die "the phone leg failed"
 kill "$SERVE" 2>/dev/null; SERVE=
-echo "PASS: families-tree-singular (1 person · 1 generation, 42 people · 10 generations)"
+echo "PASS: families-tree-singular (1 person · 1 generation, 40 people · 13 generations)"

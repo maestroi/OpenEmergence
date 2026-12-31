@@ -113,8 +113,9 @@ setTimeout(async () => {
       ready = await evalv(`typeof app !== "undefined" && !!app.stage && !!document.querySelector("canvas")`).catch(() => false);
     }
     if (!ready) return fail(size + ": the page never drew the village");
-    await clickId("fit"); // the camera starts zoomed in
+    await evalv(`document.getElementById("fit").click()`); // the camera starts zoomed in
     await sleep(500);
+    await evalv(`(() => { const m = document.getElementById("more"); if (m.contains(document.getElementById("adminToggle"))) m.open = true; })()`); // on a phone it is in the menu
     await clickId("adminToggle"); // the admin panel starts closed
     await sleep(400);
     await clickId("admin-fire"); // the real button starts the fire (the world is frozen at midnight by the script)
@@ -402,7 +403,7 @@ setTimeout(async () => {
     };
     const rects = [];
     const grabRects = async phase => {
-      for (const l of ["well", "ruin", "smoke", "flames", "house_site"]) {
+      for (const l of ["small_well", "ruin", "smoke", "flames", "house_site"]) {
         const pt = await evalv(`(() => {
           let sp = null; const walk = o => { if (o.label === ${JSON.stringify(l)}) sp = sp || o; (o.children || []).forEach(walk); };
           walk(app.stage); if (!sp) return null;
@@ -420,8 +421,9 @@ setTimeout(async () => {
       ready = await evalv(`typeof app !== "undefined" && !!app.stage && !!document.querySelector("canvas")`).catch(() => false);
     }
     if (!ready) return fail(size + ": the page never drew the village");
-    await clickId("fit");
+    await evalv(`document.getElementById("fit").click()`);
     await sleep(500);
+    await evalv(`(() => { const m = document.getElementById("more"); if (m.contains(document.getElementById("adminToggle"))) m.open = true; })()`); // on a phone it is in the menu
     await clickId("adminToggle"); // the admin panel starts closed; the fire button lives in it
     await sleep(400);
     await post("/api/speed", { speed: 16 });
@@ -448,7 +450,7 @@ setTimeout(async () => {
           if ((phase === "day" && !dayShot) || (phase === "night" && !nightShot)) {
             await post("/api/pause"); await sleep(900);
             const ls = await labels();
-            for (const l of ["well", "ruin", burn.burning]) {
+            for (const l of ["small_well", "ruin", burn.burning]) {
               if (!ls.includes(l)) { await post("/api/play"); return fail(size + ": the " + phase + " view lacks the " + l + " sprite (" + ls.join(",") + ")"); }
             }
             await shot(phase); await grabRects(phase);
@@ -477,7 +479,7 @@ setTimeout(async () => {
     // stands, nearest the well's face first, and a failed round moves the
     // world a moment (the cover moves) and tries again.
     const wpts = () => evalv(`(() => {
-      let sp = null; const walk = o => { if (o.label === "well") sp = sp || o; (o.children || []).forEach(walk); };
+      let sp = null; const walk = o => { if (o.label === "small_well") sp = sp || o; (o.children || []).forEach(walk); };
       walk(app.stage); if (!sp) return null;
       const r = app.canvas.getBoundingClientRect();
       const rects = [];
@@ -673,7 +675,7 @@ setTimeout(async () => {
       ready = await evalv(`typeof app !== "undefined" && !!app.stage && !!document.querySelector("canvas")`).catch(() => false);
     }
     if (!ready) return fail(size + ": the page never drew the village");
-    await clickId("fit");
+    await evalv(`document.getElementById("fit").click()`);
     await sleep(600);
     let okSite = false;
     for (let t = 0; t < 20 && !okSite; t++) {
@@ -741,7 +743,7 @@ for size in dims:
 bad = 0
 for size in dims:
     labs = sorted(l for (s, l) in crops if s == size)
-    need = {"well", "ruin", "house_site"}
+    need = {"small_well", "ruin", "house_site"}
     fire = {"smoke", "flames"} & set(labs)
     if not need <= set(labs) or not fire:
         print(f"{size}: missing sprites: {sorted((need | fire) - set(labs))}, have {labs}")

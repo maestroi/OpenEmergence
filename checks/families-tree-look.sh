@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/families-tree-look.sh — the family tree looks right as a
-# person sees it (seed 1, day 400, the Ives family, 42 people, 10
+# person sees it (seed 1, day 400, the Ives family, 40 people, 13
 # generations), at 1280x800 and 390x844:
 #   * every person is reachable inside the tree's own scrolling box,
 #     and the box itself stays inside the window;
@@ -67,7 +67,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await click(`document.getElementById('familiesBtn')`, 'the Families button');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li.alive').length > 0`, 'the families list');
   await click(`document.getElementById('family-row-${familyId}')`, 'the Ives family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 42`, 'the Ives tree');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the Ives tree');
   await sleep(300);
   const look = await run(`(() => {
     const rect = el => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right }; };
@@ -90,12 +90,13 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     for (const p of document.querySelectorAll('#familyTreeInner svg.links path.partner')) {
       const m = /M ([\\d.\\-]+) ([\\d.\\-]+) L ([\\d.\\-]+) ([\\d.\\-]+)/.exec(p.getAttribute('d'));
       if (!m) continue;
-      const x1 = +m[1], x2 = +m[3], y = +m[2];
+      // The line's numbers count from the tree's own corner, the boxes' from the window's.
+      const x1 = +m[1] + innerRect.left, x2 = +m[3] + innerRect.left, y = +m[2] + innerRect.top;
       for (const nd of nodes) {
         const who = nd.querySelector('.who'); if (!who) continue;
         const wb = rect(who);
-        const yIn = y - innerRect.top + sc.scrollTop > wb.top - innerRect.top + sc.scrollTop && y - innerRect.top + sc.scrollTop < wb.bottom - innerRect.top + sc.scrollTop;
-        const xIn = Math.max(x1, x2) > wb.left - innerRect.left + sc.scrollLeft && Math.min(x1, x2) < wb.right - innerRect.left + sc.scrollLeft;
+        const yIn = y > wb.top && y < wb.bottom;
+        const xIn = Math.max(x1, x2) > wb.left && Math.min(x1, x2) < wb.right;
         if (yIn && xIn) throughNames.push(who.textContent);
       }
     }

@@ -53,9 +53,9 @@ func TestSaveOnlyInItsOwnVersion(t *testing.T) {
 func TestSaveLoadReplayOfATown(t *testing.T) {
 	w := sim.NewWorld(1)
 	w.SetBrain(llm.NewStub(1))
-	ticks(w, 130*sim.DayTicks+77) // in the middle of a working day
+	ticks(w, 140*sim.DayTicks+77) // in the middle of a working day
 	if stage, _, _ := w.Stage(); stage != "town" {
-		t.Fatalf("seed 1 is a %s on day 130, no town to save", stage)
+		t.Fatalf("seed 1 is a %s on day 140, no town to save", stage)
 	}
 	doc := roundTrip(t, w.Snapshot())
 	loaded := load(t, doc)
