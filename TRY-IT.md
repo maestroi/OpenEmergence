@@ -267,6 +267,7 @@ and nothing is fetched from another site.
         sh checks/day-talk-off.sh
         sh checks/day-talk-lines.sh
         sh checks/day-talk-save.sh
+        sh checks/day-talk-last.sh
         sh checks/react-mind.sh
         sh checks/react-outcomes.sh
         sh checks/react-asks.sh
@@ -274,6 +275,7 @@ and nothing is fetched from another site.
         sh checks/react-speed.sh
         sh checks/react-prompt.sh
         sh checks/react-page.sh
+        sh checks/react-icons.sh
         sh checks/react-show.sh
 
     Each should end with its `PASS` line, for example:
@@ -296,7 +298,9 @@ and nothing is fetched from another site.
    covers day lines never saying it is evening or the work is done,
    and fitting the work, weather and hour. `day-talk-save` covers a
    save taken while day talks have begun loading to the same state
-   and going on the same way. `react-mind` covers what stays on a
+   and going on the same way. `day-talk-last` covers a day talk
+   lasting `day_talk_ticks` ticks in `/api/state` and no longer.
+   `react-mind` covers what stays on a
    person's mind for three days and leads day talks;
    `react-outcomes` runs the twelve villages for 300 days side by
    side for the reactions (at least 90% of births, deaths and fires
@@ -311,7 +315,10 @@ and nothing is fetched from another site.
    sign and its lines after parting, the heart, tear and flame
    pictures, people together at a home and a grave, and the panel
    line, at 1280×800 and 390×844 (about 1½ minutes; its pictures
-   and report land in `.git/openloop-evidence/`); `react-show`
+   and report land in `.git/openloop-evidence/`); `react-icons`
+   checks from the scene graph that those pictures sit above their
+   own head and cover neither a work badge nor another body, fitted,
+   selected and zoomed, at both sizes; `react-show`
    covers the panel line, the `react`/`mind` state fields and the
    AI's `On your mind:` line. Together with `day-talk-twelve` and
    `react-outcomes` they cover every "Success looks like" outcome:

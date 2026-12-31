@@ -6,6 +6,18 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## 0.16.0
 
+- **Fixed: a day talk lasts `day_talk_ticks` ticks on the page too.**
+  A day talk was noted once when it began, but the list of talks
+  going on expired every talk by the evening pause (13 ticks), so a
+  three-tick day talk stayed listed for 11–14 ticks. Day talks now
+  carry their own end and leave the list at it; evening talks still
+  follow the pause.
+- **Fixed: reaction pictures no longer cover work badges or
+  neighbours.** A heart, tear or flame was fixed beside a villager's
+  head, 2px below the head top and under the work badge, and over
+  villagers a tile or two away. The pictures are now laid out above
+  the head, clear of other bodies, pictures and buildings, and work
+  badges yield to them.
 - **Fixed: a reaction ask tells the AI what every other question
   tells it.** A `go there` or `carry on` ask said what happened, to
   whom, how the villager feels, its character and its work, but not
