@@ -6,6 +6,13 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Fixed: a reaction ask tells the AI what every other question
+  tells it.** A `go there` or `carry on` ask said what happened, to
+  whom, how the villager feels, its character and its work, but not
+  its age, how long the stock food lasts, or the season and how long
+  until winter — the facts a job or evening ask always carries.
+  Reaction asks now carry them too, so a model that hears a reaction
+  hears the same village as when it hears a job.
 - **Fixed: a standing bridge joins the far shore at once, in a live
   world too.** The land pieces were cached keyed on the tiles alone,
   but a bridge square finished through the work changes passability

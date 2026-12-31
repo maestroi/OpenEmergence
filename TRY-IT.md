@@ -232,6 +232,7 @@ fetched from another site.
         sh checks/react-asks.sh
         sh checks/react-save.sh
         sh checks/react-speed.sh
+        sh checks/react-prompt.sh
 
     Each should end with its `PASS` line, for example:
 
@@ -261,7 +262,9 @@ fetched from another site.
    go, and the village keeps at least 95% of its people and food);
    `react-asks` covers the five-a-tick cap and job choices first;
    `react-save` covers save, load and replay mid-walk and mid-stand;
-   `react-speed` covers 300 days within 5% of the rule off.
+   `react-speed` covers 300 days within 5% of the rule off;
+   `react-prompt` covers a reaction ask telling the AI the age, the
+   stock food and the season, like every other question.
 
 ## Quit
 

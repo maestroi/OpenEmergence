@@ -274,8 +274,9 @@ friends — at most six people, the closest first. Who sleeps hears it
 after waking. Each is asked like a choice of a job: `go there` or
 `carry on`, with a reason in a few words. The village's AI decides
 from what happened, to whom, how it feels about that person, its
-character and its work; the built-in brain goes more often when the
-person is close and sociable. The ask goes through the ordinary
+character and its work, its age, how long the stock food lasts, and
+the season and how long until winter; the built-in brain goes more
+often when the person is close and sociable. The ask goes through the ordinary
 choice queue after the job choices, so at most five questions land in
 one tick, and a job choice is never delayed for a reaction.
 
