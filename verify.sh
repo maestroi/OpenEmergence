@@ -34,10 +34,34 @@ echo "==> go build"
 go build ./...
 
 echo "==> go test"
-out="$(mktemp)"
-trap 'rm -f "$out"' EXIT
+dir="$(mktemp -d)"
+out="$dir/all"
+trap 'rm -rf "$dir"' EXIT
 status=0
-go test -v ./... >"$out" 2>&1 || status=$?
+# The engine's tests play whole villages, one after the other: a quarter of an hour on one core. So they run side by
+# side, in shares by the first letter of their name. The last share is everything the others skip, so every test runs
+# exactly once. GitHub makes shares of its own with GOFLAGS, one per machine.
+shares="S R F M L DN AW"
+case "${GOFLAGS:-}" in *-run* | *-skip*) shares="" ;; esac
+[ "$(nproc 2>/dev/null || echo 1)" -ge 4 ] || shares=""
+if [ -z "$shares" ]; then
+	go test -v ./... >"$out" 2>&1 || status=$?
+else
+	pids=""
+	trap 'kill $pids 2>/dev/null; rm -rf "$dir"; exit 1' INT TERM
+	for s in $shares; do
+		go test -v -run "^Test[$s]" ./... >"$dir/$s" 2>&1 &
+		pids="$pids $!"
+	done
+	go test -v -skip "^Test[$(echo "$shares" | tr -d ' ')]" ./... >"$dir/rest" 2>&1 &
+	pids="$pids $!"
+	for p in $pids; do
+		wait "$p" || status=1
+	done
+	for s in $shares rest; do
+		cat "$dir/$s"
+	done | grep -v '\[no tests to run\]$' >"$out"
+fi
 grep -E '^(ok|FAIL|panic:)|^ *--- FAIL' "$out" || true
 if [ "$status" -ne 0 ]; then
 	echo "verify: go test fails; the end of its output:" >&2
