@@ -1218,7 +1218,7 @@ func (w *World) StateHash() uint64 {
 	if w.townOn() {
 		w.hashTown(h) // goal-7 M5: the tools and the Dug ride the hash only with the rule on
 	}
-	if w.natureOn() {
+	if w.shiftsOn() {
 		w.hashNature(h) // goal-8 M2: the saplings ride the state hash only with the rule on
 	}
 	if w.shiftsOn() {

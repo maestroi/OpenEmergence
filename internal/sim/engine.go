@@ -37,12 +37,12 @@ func (w *World) Tick() []Event {
 	w.fireDay()     // goal-9 M5: fires come by themselves, once a day at the hour the dice picks
 	// Goal-4 M1b (GOAL "Wood"): a stump grows back into a tree after 2 game
 	// days (the tile was a tree all along — the stump only blocks chopping).
-	// Goal-8 M1: with nature on, a due stump becomes a tree only where a
+	// Goal-8 M1: with shifts on, a due stump becomes a tree only where a
 	// standing tree is within 2 squares; a lonely one is due again a day
 	// later. The due stumps are collected first and every one is decided on
 	// the forest as it was before this tick, then the map changes — so Go's
-	// map order cannot matter. Without the rule the loop is what it was.
-	if w.natureOn() {
+	// map order cannot matter. Without shifts every due stump grows.
+	if w.shiftsOn() {
 		var due []int
 		grow := make(map[int]bool, len(w.stumpAt))
 		for i, regrow := range w.stumpAt {
@@ -1246,7 +1246,7 @@ func (w *World) execute(i int, d Decision) bool {
 			delete(w.treeWork, ti)
 			v.CarryWood += w.Rule("chop_wood")
 			regrow := w.Rule("stump_regrow_days")
-			if w.natureOn() {
+			if w.shiftsOn() {
 				regrow = w.Rule("tree_days") // goal-8 M1: the forest grows back slowly
 			}
 			w.stumpAt[ti] = w.tick + regrow*DayTicks
@@ -1259,7 +1259,7 @@ func (w *World) execute(i int, d Decision) bool {
 		// plant_work ticks on the stump (its treeWork is free while it is a
 		// stump) give a sapling that stumpAt makes a tree in sapling_days.
 		// Planting needs nothing in hand and works with full hands.
-		if !w.natureOn() {
+		if !w.shiftsOn() {
 			v.Action = "idle"
 			return false
 		}

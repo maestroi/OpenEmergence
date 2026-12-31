@@ -368,10 +368,7 @@ func (w *World) Character() string {
 func (w *World) tellPerson(i int, c *ChoiceView) {
 	if _, ok := w.Person(i); ok {
 		c.Nature, c.Tastes, c.Skills = w.Nature(i), w.tastes(i), w.Skills(i)
-		c.WoodRoom, c.StoneRoom, c.Stumps = w.materialRoom(w.village.Wood), w.materialRoom(w.village.Stone), -1
-		if w.natureOn() {
-			c.Stumps = w.stumpsToPlant()
-		}
+		c.WoodRoom, c.StoneRoom, c.Stumps = w.materialRoom(w.village.Wood), w.materialRoom(w.village.Stone), w.stumpsToPlant()
 	}
 }
 

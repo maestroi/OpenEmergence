@@ -9,8 +9,7 @@ package sim
 // nobody is fed, nothing is laid and one hen is slaughtered for hen_meat food
 // into the store as far as there is room; a henhouse without hens gets 2 new
 // ones with food for 3 days. The store never goes below 0. Foragers fetch the
-// lying eggs before the berries (shift.go forage, choiceView). Everything asks
-// natureOn() first.
+// lying eggs before the berries (shift.go forage, choiceView).
 
 // HenEggCap is the most eggs that lie ready in one henhouse.
 const HenEggCap = 40
@@ -18,7 +17,7 @@ const HenEggCap = 40
 // henDay runs the henhouses once a day, at the turn of the day, in the order
 // of the buildings (GOAL "Henhouse").
 func (w *World) henDay() {
-	if !w.natureOn() {
+	if !w.shiftsOn() {
 		return
 	}
 	for i := range w.buildings {
@@ -58,7 +57,7 @@ func (w *World) henDay() {
 // order of the buildings: one with 5 eggs or more lying, or with 1 or more
 // when no bush holds berries (GOAL "Henhouse": the foragers fetch the eggs).
 func (w *World) eggHenhouse() (int, bool) {
-	if !w.natureOn() {
+	if !w.shiftsOn() {
 		return -1, false
 	}
 	berries := 0

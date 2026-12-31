@@ -1020,7 +1020,7 @@ func (w *World) cut(i int, wood bool, load int) string {
 			w.goWork(i, func(t int) bool { return w.adjacentStumpToPlant(t) >= 0 })
 			return ""
 		}
-		if w.natureOn() && w.forestThin() {
+		if w.forestThin() {
 			// goal-8 M2: the forest is thin — plant a sapling where a tree
 			// fell, before the load check: planting needs nothing in hand.
 			if w.adjacentStumpToPlant(v.Y*w.size+v.X) >= 0 {

@@ -229,8 +229,8 @@ func (w *World) allowed(kind string) bool {
 	if kind == "quarry_pit" {
 		return w.townOn()
 	}
-	if kind == "henhouse" { // goal-8 M4: the henhouse is the nature rule's own
-		return w.natureOn()
+	if kind == "henhouse" {
+		return w.shiftsOn()
 	}
 	if kind == "well" { // goal-9 M11: the well needs no stage, only a living knower
 		return w.anyKnowsWell()
@@ -271,9 +271,6 @@ func (w *World) wished() string {
 		for _, x := range s.builds {
 			if x.kind == "workshop" && !w.townOn() {
 				continue // GOAL "Workshop": allowed from the town stage on, and the town rule is what opens it
-			}
-			if x.kind == "henhouse" && !w.natureOn() {
-				continue // goal-8 M4: the henhouse belongs to the nature rule
 			}
 			if have[x.kind] < x.want {
 				return x.kind
