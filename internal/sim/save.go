@@ -221,10 +221,16 @@ type SaveVillager struct {
 	IsChild    bool           `json:"isChild,omitempty"`  // goal-4 M1d: a child (GOAL "Families and births")
 	BornTick   int            `json:"bornTick,omitempty"` // goal-4 M1d: the tick the child was born
 	Recent     []SaveDecision `json:"recent"`
-	Shift      *ShiftState    `json:"shift,omitempty"`  // the chosen job and family (shift.go)
-	Since      int            `json:"since,omitempty"`  // years: the tick it became single, or died
-	From       []string       `json:"from,omitempty"`   // years: the names of its parents
-	Person     *Person        `json:"person,omitempty"` // people: stats, experience and favourite job
+	// ownplans.go: the plan of their own (omitempty: a world without
+	// the rule keeps its document as it was), and when the next ask
+	// may come.
+	OwnPlan     *OwnPlan    `json:"ownPlan,omitempty"`
+	OwnPlanNeed bool        `json:"ownPlanNeed,omitempty"`
+	OwnPlanNext int         `json:"ownPlanNext,omitempty"`
+	Shift       *ShiftState `json:"shift,omitempty"`  // the chosen job and family (shift.go)
+	Since       int         `json:"since,omitempty"`  // years: the tick it became single, or died
+	From        []string    `json:"from,omitempty"`   // years: the names of its parents
+	Person      *Person     `json:"person,omitempty"` // people: stats, experience and favourite job
 }
 
 // SaveBuilding is one village building in the save document (GOAL
@@ -323,8 +329,13 @@ type SaveDoc struct {
 	// react.go: events not all asked about yet, and the event count.
 	ReactPending []SaveReactNotice `json:"reactPending,omitempty"`
 	ReactSeq     int               `json:"reactSeq,omitempty"`
-	Hashes       []uint64          `json:"hashes,omitempty"`
-	States       []uint64          `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
+	// ownplans.go: the plan counters ride the hash with the rule on,
+	// so they ride the save too.
+	OwnPlanBegun   int      `json:"ownPlanBegun,omitempty"`
+	OwnPlanReached int      `json:"ownPlanReached,omitempty"`
+	OwnPlanGivenUp int      `json:"ownPlanGivenUp,omitempty"`
+	Hashes         []uint64 `json:"hashes,omitempty"`
+	States         []uint64 `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
 }
 
 // mapSize is the size of the document's map.
@@ -502,6 +513,11 @@ func (w *World) Snapshot() SaveDoc {
 			sv.PlanSteps = v.plan.Steps
 			sv.PlanIdx = v.planIdx
 		}
+		if v.ownPlan.Kind != "" {
+			own := v.ownPlan
+			sv.OwnPlan = &own
+		}
+		sv.OwnPlanNeed, sv.OwnPlanNext = v.ownPlanNeed, v.ownPlanNext
 		for _, r := range v.recent {
 			sv.Recent = append(sv.Recent, SaveDecision{
 				Tick: r.Tick, Villager: v.Name, Action: r.Action,
@@ -569,6 +585,7 @@ func (w *World) Snapshot() SaveDoc {
 		doc.ReactPending = append(doc.ReactPending, SaveReactNotice{Event: ev, Left: append([]int(nil), n.Left...)})
 	}
 	doc.ReactSeq = w.reactSeq
+	doc.OwnPlanBegun, doc.OwnPlanReached, doc.OwnPlanGivenUp = w.ownPlanBegun, w.ownPlanReached, w.ownPlanGivenUp
 	for _, r := range w.Rules().List() {
 		doc.Rules = append(doc.Rules, SaveRule{Name: r.Name, Value: r.Value})
 	}
@@ -684,6 +701,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		rockAt:         copyIntMap(doc.Rocks),
 		birthCooldown:  copyIntMap(doc.BirthCooldown), // goal-4 M1d (a pre-M1d document reads no cooldown)
 		reactSeq:       doc.ReactSeq,                  // react.go
+		ownPlanBegun:   doc.OwnPlanBegun,              // ownplans.go
+		ownPlanReached: doc.OwnPlanReached,            // ownplans.go
+		ownPlanGivenUp: doc.OwnPlanGivenUp,            // ownplans.go
 		births:         doc.Births,
 		deaths:         slices.Clone(doc.Deaths),
 		wear:           copyIntMap(doc.Wear),
@@ -825,6 +845,10 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		} else {
 			v.planIdx = -1
 		}
+		if sv.OwnPlan != nil {
+			v.ownPlan = *sv.OwnPlan
+		}
+		v.ownPlanNeed, v.ownPlanNext = sv.OwnPlanNeed, sv.OwnPlanNext
 		for _, r := range sv.Recent {
 			v.recent = append(v.recent, RecentDecision{
 				Tick: r.Tick, Action: r.Action, Target: r.Target, Say: r.Say, Reason: r.Reason,

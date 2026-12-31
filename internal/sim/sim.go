@@ -362,6 +362,13 @@ type Villager struct {
 	reactUntil   int
 	reactArrived bool
 
+	// ownplans.go: the plan of their own this grown-up holds (Kind ""
+	// when none), a plan ask due beside any job choice, and the earliest
+	// tick the next plan ask may be put to it.
+	ownPlan     OwnPlan
+	ownPlanNeed bool
+	ownPlanNext int
+
 	since int       // years.go: the tick it became single, of a dead one the tick it died
 	from  [2]string // years.go: the names of its parents, which stay when their graves are gone
 
@@ -656,6 +663,12 @@ type World struct {
 	reactExpiredEvents int
 	reactTrips         int
 	reactActiveTicks   int
+
+	// ownplans.go: how many plans have begun, been reached and been
+	// given up, for measurement. They ride the hash with the rule on.
+	ownPlanBegun   int
+	ownPlanReached int
+	ownPlanGivenUp int
 
 	yard      Graveyard // tidy.go: the graveyard, empty until the first death
 	fieldOcc  []bool    // tidy: which squares are a field, rebuilt when the field list changes
@@ -1326,6 +1339,9 @@ func (w *World) StateHash() uint64 {
 	if w.dayTalkOn() {
 		w.hashDayTalk(h) // daytalk.go: the counters ride the hash only with the rule on
 		w.hashReact(h)   // react.go: reactions ride the hash only with day_talk on
+	}
+	if w.ownPlansOn() {
+		w.hashOwnPlans(h) // ownplans.go: the plans ride the hash only with the rule on
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

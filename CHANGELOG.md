@@ -4,6 +4,20 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## Unreleased
+
+- **Plans of their own, part 1** (rule `own_plans`, on in a new world):
+  grown-ups without a plan are asked about one — at most four that are
+  possible for them now and "no plan" — of two kinds so far: a trade
+  (reach the next level in a job they are not the best in yet) and get
+  closer (become friends with somebody they know a little). The plan is
+  a wish, not an order: it steers the morning job and the evening when
+  the village can spare it, and hunger, small children and what the
+  village lacks still come first. Plans end reached or given up after
+  `own_plans_days` days (20 at first), each end said once in the feed,
+  and the selected person's panel shows the plan with why and how far
+  it is. `own_plans_gap` (5 days) spaces two plan asks.
+
 ## 0.17.0
 
 - **People talk during the day** (rule `day_talk`, on in a new world): two

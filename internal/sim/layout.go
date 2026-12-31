@@ -685,7 +685,7 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school", "stone_paths", "bridges", "spread_day", "day_talk"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school", "stone_paths", "bridges", "spread_day", "day_talk", "own_plans"}
 
 // shortLives are the days people lived and grew up in before the rule `care`.
 var shortLives = []SaveRule{{Name: "life_days", Value: 120}, {Name: "child_days", Value: 12}}

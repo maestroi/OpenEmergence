@@ -38,7 +38,8 @@ func TestSchoolOutcomes12(t *testing.T) {
 			defer wg.Done()
 			run := func(school bool) outcome {
 				w := sim.NewWorld(int64(s))
-				w.SetRule("day_talk", 0) // pinning the school goal's game, before day talk
+				w.SetRule("day_talk", 0)  // pinning the school goal's game, before day talk
+				w.SetRule("own_plans", 0) // and before own plans
 				if !school {
 					if err := w.SetRule("school", 0); err != nil {
 						t.Error(err)

@@ -239,6 +239,36 @@ other, the season, the food in store, a recent birth or death.
 `GET /api/talk?a=ID&b=ID` gives the lines of two villagers who are talking now
 (`talks` in `/api/state` names them); for any other two it has none.
 
+## Plans of their own
+
+Grown-ups make plans of their own that last for days. A grown-up without a
+plan is asked about one, like a job choice, with at most four plans that are
+possible for it now and "no plan". Two kinds exist so far: a trade — reach
+the next level in a job it is not the best in yet — and get closer to
+somebody it knows a little, to become friends. The feed says when one begins
+("Mira wants to become a good builder.", "Mira wants to get closer to Ada.")
+and when it ends: reached ("Mira is a good builder now, as wanted.") or given
+up after `own_plans_days` days without getting there, or at once when it
+becomes impossible. After an end or a "no plan" the person is not asked again
+for `own_plans_gap` days.
+
+A plan is a wish, not an order. It is one short line in the job and evening
+choices: a trade plan steers the morning toward that job when the village
+can spare a hand, and a get-closer plan spends the evening in company, with
+talking to that person first. Hunger, small children, an empty store and
+what the village lacks still come first. The selected person's panel shows
+the plan near the top, with why and how far it is: "Wants to become a fair
+builder · level 1 of 2 · day 3".
+
+It is the rule `own_plans`, 1 in a new world; a save from before the rule
+loads with it 0. The numbers are admin rules:
+
+| Rule | Default | Meaning |
+| --- | --- | --- |
+| `own_plans` | 1 | 0 off, 1 on |
+| `own_plans_days` | 20 | game days before a plan is given up |
+| `own_plans_gap` | 5 | game days between two plan asks |
+
 ## Talking during the day
 
 By day, too, people who work side by side or meet at the storehouse talk.

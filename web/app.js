@@ -528,6 +528,7 @@ function buildPerson() {
   const now = element('p', '', 'person-now');
   const reason = element('p', '', 'focus');
   const mind = element('p', '', 'person-mind');
+  const ownplan = element('p', '', 'person-bio');
   const school = element('p', '', 'person-bio');
   const facts = element('p', '', 'person-bio');
   const thinking = element('p', 'Waiting for an AI reply (thinking…)', 'person-thinking');
@@ -563,9 +564,9 @@ function buildPerson() {
     return [key, { details, list }];
   }));
   const row = byId('person-row');
-  selEl.replaceChildren(title, warning, now, reason, mind, school, facts, thinking, atDeath, needs, ...(row ? [row] : []),
+  selEl.replaceChildren(title, warning, now, reason, mind, ownplan, school, facts, thinking, atDeath, needs, ...(row ? [row] : []),
     ...Object.values(sections).map(section => section.details));
-  return { name, portrait, firstName, familyName, bio, warning, now, reason, mind, school, facts, thinking, atDeath, meters, sections };
+  return { name, portrait, firstName, familyName, bio, warning, now, reason, mind, ownplan, school, facts, thinking, atDeath, meters, sections };
 }
 
 function updatePersonSection(section, entries) {
@@ -672,6 +673,9 @@ function renderSel(s) {
   // died yesterday". Shown even when it is the person's only line.
   view.mind.hidden = dead || !v.mind;
   setText(view.mind, v.mind || '');
+  // The plan of their own (own_plans), near the top of the panel.
+  view.ownplan.hidden = dead || !v.own_plan;
+  setText(view.ownplan, v.own_plan || '');
   // school: how far a child is, or whom the teacher teaches, without opening a section
   const lesson = [
     v.school ? 'At school' + (!v.can_write ? ' · ' + v.school.days + ' of ' + v.school.need + ' days, learns to write' :

@@ -24,6 +24,7 @@ func shortLives(t *testing.T, days int) *sim.World {
 	if err := w.SetRule("spread_day", 0); err != nil { // pinning the unspread day's births and deaths
 		t.Fatal(err)
 	}
+	w.SetRule("own_plans", 0)
 	if err := w.SetRule("life_days", 48); err != nil {
 		t.Fatal(err)
 	}
@@ -197,6 +198,7 @@ func TestYearsQuestions(t *testing.T) {
 	}))
 	defer srv.Close()
 	w := sim.NewWorld(1)
+	w.SetRule("own_plans", 0) // the fake server only answers job and evening asks
 	w.SetBrain(llm.NewHTTP(srv.URL+"/v1", "m"))
 	most, asked, days := 0, 0, 0
 	for range 45 {

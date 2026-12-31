@@ -35,6 +35,34 @@ const (
 // Choose picks the job where the most hands are missing, with a small bent of
 // the villager's own; the evening is for company unless the store is empty.
 func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
+	if v.Slot == "plan" {
+		// A plan is a wish: pick the candidate it likes best — a trade
+		// it likes, or the person it is nearest to becoming friends
+		// with. "no plan" only when nothing is on offer.
+		if len(v.Candidates) == 0 {
+			return sim.Choice{Do: "no plan", Why: "nothing to wish for", Source: "stub"}, nil
+		}
+		best, most := v.Candidates[0], -1<<30
+		for _, c := range v.Candidates {
+			score := int(nameHash(v.Name+c.Kind+c.Job+c.Other)%7) - 3
+			switch c.Kind {
+			case "trade":
+				score += 20 - 3*slices.Index(v.Tastes, c.Job) + (c.Target-c.Level)*4
+			case "closer":
+				score += c.Score + (v.Charisma-5)*2
+			}
+			if score > most {
+				best, most = c, score
+			}
+		}
+		do := "trade:" + best.Job
+		why := "wants to become a " + levelWords[best.Target] + " " + best.Job
+		if best.Kind == "closer" {
+			do = "closer:" + best.Other
+			why = "wants to get closer to " + best.Other
+		}
+		return sim.Choice{Do: do, Why: why, Source: "stub"}, nil
+	}
 	if v.Slot == "react" {
 		// Closer people go more often, and sociable ones more often
 		// than shy ones. A small draw from the name and the event
@@ -52,6 +80,9 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	if v.Slot == "evening" {
 		if v.Reserve < reserveEmpty {
 			return sim.Choice{Do: "work on", Why: "the store is nearly empty", Source: "stub"}, nil
+		}
+		if v.Plan.Kind == "closer" {
+			return sim.Choice{Do: "company", Why: "wants to spend the evening with " + v.Plan.Other, Source: "stub"}, nil
 		}
 		return sim.Choice{Do: "company", Why: "the day's work is done", Source: "stub"}, nil
 	}
@@ -116,6 +147,11 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 		// old writer within reach of the school lives.
 		return sim.Choice{Do: "teacher", Why: "teaches the children in the morning", Source: "stub"}, nil
 	}
+	if v.Plan.Kind == "trade" && v.Reserve >= reserveShort && v.Failed != v.Plan.Job && slices.Contains(v.Options, v.Plan.Job) && v.Jobs[v.Plan.Job] <= max(1, v.Adults/3) {
+		// A trade plan steers the morning when the village can spare
+		// a hand; hunger and the village's lack still come first.
+		return sim.Choice{Do: v.Plan.Job, Why: "working toward becoming a " + levelWords[min(v.Plan.Target, len(levelWords)-1)] + " " + v.Plan.Job, Source: "stub"}, nil
+	}
 	if job := favourite(v, want, build, good); job != "" {
 		return sim.Choice{Do: job, Why: lovesWork, Source: "stub"}, nil
 	}
@@ -151,9 +187,35 @@ Reply with JSON only: {"do": one of the actions, "why": "under 10 words, in your
 const reactSystem = `You are one villager in a small village. Something has happened to someone close to you. You choose whether to go there or carry on with your work.
 Reply with JSON only: {"do": one of the actions, "why": "under 10 words, in your own voice"}`
 
-// HTTPClient.Choose for a reaction: the model decides with what happened,
-// to whom, how it feels about that person, its character and its work.
+const planSystem = `You are one villager in a small village. You make a plan of your own that lasts for days, or choose no plan. A plan is a wish, not an order: hunger, small children and what the village lacks come first.
+Reply with JSON only: {"do": one of the actions, "why": "under 10 words, in your own voice"}`
+
+// HTTPClient.Choose for a plan: the model chooses from what it knows of
+// itself — character, work, family, friends and what is on its mind.
 func (c *HTTPClient) Choose(v sim.ChoiceView) (sim.Choice, error) {
+	if v.Slot == "plan" {
+		var reply struct {
+			Do  string `json:"do"`
+			Why string `json:"why"`
+		}
+		content, err := c.chatAfterTalk(planSystem, planPrompt(v), ChoiceMaxTokens, true, false, v.Options...)
+		if err == nil {
+			if json.Unmarshal([]byte(content), &reply) != nil {
+				err = errors.New("invalid JSON reply")
+			} else if !slices.Contains(v.Options, reply.Do) {
+				err = fmt.Errorf("%q is not an option", reply.Do)
+			}
+		}
+		if err == nil {
+			return sim.Choice{Do: reply.Do, Why: reply.Why, Source: "model"}, nil
+		}
+		fb, _ := (&Stub{}).Choose(v)
+		fb.Source = "fallback"
+		atomic.AddInt64(&c.failed, 1)
+		logFailure(v.Name, err)
+		fb.Why = plainFailure(v.Name) + " fallback: " + fb.Why
+		return fb, nil
+	}
 	if v.Slot == "react" {
 		var reply struct {
 			Do  string `json:"do"`
@@ -262,6 +324,51 @@ func reactPrompt(v sim.ChoiceView) string {
 	return b.String()
 }
 
+// planPrompt tells what plans are on offer and what the villager knows
+// of itself, its work, its family, its friends and its mind.
+func planPrompt(v sim.ChoiceView) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "You are %s: %s.", v.Name, v.Personality)
+	if v.Season != "" && v.Age >= 0 {
+		fmt.Fprintf(&b, " You are %d days old.", v.Age)
+	}
+	b.WriteString(selfLine(v))
+	if v.Last != "" {
+		fmt.Fprintf(&b, " Your work lately is %s.", v.Last)
+	}
+	if v.Partner != "" {
+		fmt.Fprintf(&b, " Your partner is %s.", v.Partner)
+	}
+	if len(v.Friends) > 0 {
+		fmt.Fprintf(&b, " Friends: %s.", strings.Join(v.Friends[:min(3, len(v.Friends))], ", "))
+	}
+	if v.Mind != "" {
+		fmt.Fprintf(&b, " On your mind: %s.", v.Mind)
+	}
+	b.WriteString(" Plans on offer:")
+	for _, c := range v.Candidates {
+		switch c.Kind {
+		case "trade":
+			fmt.Fprintf(&b, " %s: get better at %s, from %s to %s.", ownPlanOption(c), c.Job, levelWords[c.Level], levelWords[c.Target])
+		case "closer":
+			fmt.Fprintf(&b, " %s: get closer to %s, friendship %d of %d.", ownPlanOption(c), c.Other, c.Score, sim.FriendAt)
+		}
+	}
+	b.WriteString(" You may also choose no plan. Plans last for days and are a wish, not an order.")
+	fmt.Fprintf(&b, " Hunger %d, energy %d, health %d (of 100).", v.Hunger, v.Energy, v.Health)
+	fmt.Fprintf(&b, " The village has stock food for %s days.", days(v.Reserve))
+	fmt.Fprintf(&b, " Actions: %s.", strings.Join(v.Options, ", "))
+	return b.String()
+}
+
+// ownPlanOption words a candidate the way the choices name it.
+func ownPlanOption(c sim.OwnPlanCandidate) string {
+	if c.Kind == "trade" {
+		return "trade:" + c.Job
+	}
+	return "closer:" + c.Other
+}
+
 // days writes tenths of a day as days.
 func days(tenths int) string { return fmt.Sprintf("%d.%d", tenths/10, tenths%10) }
 
@@ -343,6 +450,15 @@ func choicePrompt(v sim.ChoiceView) string {
 	}
 	if v.Mind != "" {
 		fmt.Fprintf(&b, "On your mind: %s.\n", v.Mind)
+	}
+	if v.Plan.Kind != "" {
+		// One short line, as the plan is a wish, not an order.
+		switch v.Plan.Kind {
+		case "trade":
+			fmt.Fprintf(&b, "Your plan: become a %s %s (level %d of %d), day %d of your plan.\n", levelWords[min(v.Plan.Target, len(levelWords)-1)], v.Plan.Job, v.Plan.Level, v.Plan.Target, v.Plan.Day)
+		case "closer":
+			fmt.Fprintf(&b, "Your plan: get closer to %s (friendship %d of %d), day %d of your plan.\n", v.Plan.Other, v.Plan.Score, sim.FriendAt, v.Plan.Day)
+		}
 	}
 	switch v.Slot {
 	case "evening":
@@ -490,6 +606,9 @@ func eveningLines(b *strings.Builder, v sim.ChoiceView) {
 	b.WriteString("It is evening. The working day is over; what do you do until bedtime? " +
 		"Everybody is a bit tired now. You sleep from 22:00 and wake up fresh, whatever you choose.\n")
 	b.WriteString("- company: sit and talk with others. Talking turns people into friends. Two close friends become a couple, get a home together and can have children. ")
+	if v.Plan.Kind == "closer" {
+		fmt.Fprintf(b, "Your plan is to get closer to %s: company, and talking to %s, helps it along. ", v.Plan.Other, v.Plan.Other)
+	}
 	switch {
 	case v.Partner != "" && v.Children > 0:
 		fmt.Fprintf(b, "Your partner is %s and you have %d young children.\n", v.Partner, v.Children)

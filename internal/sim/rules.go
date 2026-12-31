@@ -251,6 +251,13 @@ var defaultRuleTable = []Rule{
 	{Name: "react_max", Unit: "people who hear of a birth, death or fire, at most", Default: 6, Min: 1, Max: 12},
 	{Name: "react_days", Unit: "days a birth, death or fire stays on a person's mind", Default: 3, Min: 1, Max: 10},
 	{Name: "react_ticks", Unit: "ticks a visitor stands with the others", Default: 6, Min: 1, Max: 24},
+	// Own plans (ownplans.go): 1 in a new world; a save from before the
+	// rule loads with 0 (laterRules, preChangeRuleDefaults). A grown-up
+	// without a plan is asked about one, at most once in own_plans_gap
+	// days; a plan is given up after own_plans_days without reaching it.
+	{Name: "own_plans", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "own_plans_days", Unit: "game days before a plan is given up", Default: 20, Min: 1, Max: 60},
+	{Name: "own_plans_gap", Unit: "game days between two plan asks", Default: 5, Min: 3, Max: 30},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.
@@ -392,6 +399,9 @@ var (
 	ruleReactMax    = ruleIndex("react_max")
 	ruleReactDays   = ruleIndex("react_days")
 	ruleReactTicks  = ruleIndex("react_ticks")
+	ruleOwnPlans    = ruleIndex("own_plans")
+	ruleOwnPlansDay = ruleIndex("own_plans_days")
+	ruleOwnPlansGap = ruleIndex("own_plans_gap")
 )
 
 func ruleIndex(name string) int {
