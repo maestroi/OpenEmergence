@@ -45,7 +45,16 @@ setTimeout(async()=>{
    'inspect:R(document.getElementById("inspect")),pause:R(document.getElementById("pause")),'+
    'speed:R(document.getElementById("speed")),camera:R(document.getElementById("camera"))});})()';
   const v=await send("Runtime.evaluate",{expression:expr,returnByValue:true});
-  console.log(v.result.value);
+  const m=JSON.parse(v.result.value);m.fit={};
+  for(const w of[390,375,360,320]){ // the whole header fits on smaller phones too, and no button covers the clock
+   await send("Emulation.setDeviceMetricsOverride",{width:w,height:740,deviceScaleFactor:2,mobile:true});
+   await new Promise(x=>setTimeout(x,400));
+   const o=await send("Runtime.evaluate",{returnByValue:true,expression:'(()=>{const R=e=>e.getBoundingClientRect(),c=R(document.getElementById("clock")),bad=[];'+
+    'for(const e of document.querySelectorAll("header button,header select")){const r=R(e);if(!r.width||e.closest("#more:not([open])"))continue;'+
+    'if(r.left< -0.5||r.right>'+w+'.5)bad.push(e.id+" off the screen");'+
+    'if(c.left<r.right-0.5&&r.left<c.right-0.5&&c.top<r.bottom-0.5&&r.top<c.bottom-0.5)bad.push(e.id+" over the clock")}return bad.join(", ")})()'});
+   m.fit[w]=o.result.value}
+  console.log(JSON.stringify(m));
   cleanup();
  }catch(e){console.error(e);cleanup()}
 },1500);
@@ -64,6 +73,7 @@ let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
  if(m.saved.y<H.y-0.5||m.saved.y+m.saved.h>H.y+H.h+0.5||m.saved.x<H.x-0.5||m.saved.x+m.saved.w>H.x+H.w+0.5)f.push(`#saved escapes the header/controls row`);
  for(const[n,b]of[["#adminToggle",m.admin],["#more summary",m.more],["#inspect",m.inspect],["#pause",m.pause],["#speed",m.speed],["#camera",m.camera]])
   if(ov(m.saved,b))f.push(`#saved overlaps ${n}`);
+ for(const w in m.fit)if(m.fit[w])f.push(`${w} wide: ${m.fit[w]}`);
  if(f.length){for(const x of f)console.log("FAIL: "+x);process.exit(1)}
  console.log("PASS: #saved inside the header row, on screen, no control overlap");
 });
