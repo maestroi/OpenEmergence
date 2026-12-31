@@ -96,12 +96,12 @@ function placeSigns() {
       for (const view of views.values()) {
         const icon = view.reactIcon;
         if (!icon?.visible) continue;
-        const ry = app.stage.y + (icon.y - 1.6) * mapScale;
-        if (Math.abs(app.stage.x + icon.x * mapScale - x) < 20 + 10 * mapScale &&
-            Math.abs(ry - y) < 16 + 10 * mapScale) { hit = ry; break; }
+        let b; try { b = icon.getBounds(); } catch { continue; }
+        if (Math.abs(b.x + b.width / 2 - x) < b.width / 2 + 12 &&
+            Math.abs(b.y + b.height / 2 - y) < b.height / 2 + 12) { hit = b.y; break; }
       }
       if (hit === null) break;
-      y = hit - 16 - 10 * mapScale - 2;
+      y = hit - 12;
     }
     sign.hidden = x < 0 || x > width || y < 0 || y > height;
     if (sign.hidden) continue;

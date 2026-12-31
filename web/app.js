@@ -1439,29 +1439,40 @@ function select(id) {
 
 // The picture above somebody who reacts: a heart for a birth, a tear
 // for a death, a flame for a fire. Laid out on the overlay in
-// badges(), above the head and clear of other pictures, bodies and
-// buildings, so a work badge laid afterwards yields to it instead of
-// covering it and it never sits on a neighbour's feet.
+// badges(), centred directly above the owner's head (never moved up
+// past neighbours or buildings, which left it floating over the
+// crowd instead of over its owner), and reserved in `occupied` so a
+// work badge laid afterwards yields to it instead of covering it.
+// Its local extents (screen pixels before badges()' scale) are in
+// REACT_EXTENTS; the scale keeps it recognisable at Fit zoom.
 function reactIcon(kind) {
   const icon = new PIXI.Container();
   icon.label = 'react-' + kind;
   if (kind === 'fire') {
     const flame = art.sprite('flame_0');
     flame.anchor.set(.5, 1);
-    flame.scale.set(.6, .6);
+    flame.scale.set(.8, .8);
     flame.y = 8;
     icon.addChild(flame);
   } else {
     const g = new PIXI.Graphics();
     if (kind === 'birth') {
-      g.circle(-4, -4, 5).circle(4, -4, 5).rect(-8, -2, 16, 10).fill(0xe84a5f);
-    } else { // death: a tear
-      g.ellipse(0, -1, 6, 8).rect(-3, -11, 6, 7).fill(0x7ec8ff);
+      // Two lobes with a dip between them and a point below: a heart,
+      // not a rounded square. The lobes are far enough apart that the
+      // dip survives at Fit zoom.
+      g.circle(-5.5, -4.5, 5).circle(5.5, -4.5, 5).poly([-10, -1, 10, -1, 0, 11]).fill(0xe84a5f);
+    } else { // death: a tear, pointed at the top and round below
+      g.ellipse(0, 1, 6, 8).poly([-4, -4, 4, -4, 0, -12]).fill(0x7ec8ff);
     }
     icon.addChild(g);
   }
   return icon;
 }
+const REACT_EXTENTS = {
+  birth: { top: -9.5, bottom: 11, left: -10.5, right: 10.5 },
+  death: { top: -12, bottom: 9, left: -6, right: 6 },
+  fire: { top: -17.6, bottom: 8, left: -12.8, right: 12.8 },
+};
 function updateReactIcon(view, v) {
   const kind = v.react || '';
   if (!kind) {
@@ -1647,33 +1658,36 @@ function badges(s, now) {
   }
   window.__myFamilyMarked = marked; // the family's people, for a check to see
   visible.sort((a,b) => b.priority-a.priority);
-  // Reaction pictures first, like badges but on the picture's own
-  // band: centred over the head at -36 (the whole heart, tear and
-  // flame sit above the head top), moved up past other bodies,
-  // other pictures and buildings. Their rects join `occupied`, so a
-  // work badge laid below moves up past a heart instead of covering
-  // it. A picture that cannot fit above the top of the window hides
-  // rather than falling on a neighbour.
-  // Full bodies, not the head proxy in `occupied`: a picture must
-  // clear a neighbour's feet as well as its head. The picture's
-  // extents are -11.2..+8 (flame) and -9..+8 (heart), so reserve
-  // 20 by 20 centred 1.6 above the origin.
-  const bodies = visible.map(({x,y}) => ({x, y:y-12*mapScale, w:16*mapScale, h:24*mapScale}));
+  // Reaction pictures first, on the picture's own band: centred
+  // directly above the owner's head, its bottom 3 screen pixels
+  // above the head top (head height 24 world units). They are NOT
+  // moved up past other bodies, pictures or buildings: at Fit zoom
+  // a tile is only a few screen pixels, so a neighbour one tile
+  // north always "collides" and stepping up climbs over the whole
+  // crowd, leaving the picture floating over somebody else. The
+  // picture's rect joins `occupied`, so a work badge laid below
+  // moves up past it instead of covering it. A picture whose top
+  // would run off the top of the window hides rather than drawing
+  // cut off. The scale is capped at 2 (and floored at 1), so at
+  // Fit zoom the picture stays about 17-20 screen pixels across
+  // instead of shrinking to 7, and at zoom 2 it is world-sized.
+  const iconScale = Math.min(2, Math.max(1, 1 / mapScale));
   for (const {view,x,y} of visible) {
     const icon = view.reactIcon;
     if (!icon) continue;
-    const w = 20*mapScale, h = 20*mapScale;
-    let cy = y - 36*mapScale;
-    const ry = () => cy - 1.6*mapScale;
-    const overlaps = r => Math.abs(r.x-x) < (r.w+w)/2 && Math.abs(r.y-ry()) < (r.h+h)/2;
-    const collides = () => occupied.some(overlaps) || bodies.some(overlaps) || buildingRects.some(overlaps);
-    let attempts = 0;
-    while (collides() && ry()-h/2 >= 0 && attempts < 99) { cy -= h+2; attempts++; }
-    if (collides() || ry()-h/2 < 0) continue;
+    const e = REACT_EXTENTS[view.reactKind];
+    if (!e) continue;
+    icon.scale.set(iconScale, iconScale);
+    const origin = y - 24 * mapScale - 3 - e.bottom * iconScale * mapScale;
+    if (origin + e.top * iconScale * mapScale < 0) continue;
     icon.visible = true;
-    icon.x = (x-app.stage.x)/mapScale;
-    icon.y = (cy-app.stage.y)/mapScale;
-    occupied.push({x, y:ry(), w, h});
+    icon.x = (x - app.stage.x) / mapScale;
+    icon.y = (origin - app.stage.y) / mapScale;
+    occupied.push({
+      x, y: origin + (e.top + e.bottom) / 2 * iconScale * mapScale,
+      w: (e.right - e.left) * iconScale * mapScale,
+      h: (e.bottom - e.top) * iconScale * mapScale,
+    });
   }
   for (const {v,view,x,y,priority} of visible) {
     const {badge,pill,name,icon,group} = view;

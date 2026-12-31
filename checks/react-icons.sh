@@ -1,10 +1,14 @@
 #!/bin/sh
 # checks/react-icons.sh — GOAL outcome 6, the reaction pictures: a heart,
-# tear or flame above a reacting villager must be fully visible above its
-# own head, covering neither a work badge (icon or name pill) nor any
-# other villager's body, at 1280x800 and at 390x844, fitted, with a
-# villager selected and zoomed in. Saves are seed 1 with the built-in
-# brain: tick 1389 (birth), 10535 (fire) and 14828 (death).
+# tear or flame must sit directly above its owner's head (centred on the
+# owner, bottom a few screen pixels above the head top) and be covered
+# by no work badge (icon or name pill, its own or a neighbour's), at
+# 1280x800 and at 390x844, fitted, with a villager selected and zoomed
+# in. Overlapping a neighbour's body is no longer a failure: at Fit zoom
+# a tile is a few pixels, so an anchored picture always overlaps a
+# neighbour one tile north, and moving it up past bodies (the earlier
+# fix) left it floating over the crowd — fault 6. Saves are seed 1 with
+# the built-in brain: tick 1389 (birth), 10535 (fire) and 14828 (death).
 set -u
 cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1
@@ -89,19 +93,10 @@ setTimeout(async () => {
     const clickId = id => evalv(`(() => { const r = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`).then(c => click(c[0], c[1]));
     const state = async () => (await fetch(url + "/api/state")).json();
 
-    // Stage-space bounds for every sign, from the scene graph itself:
-    // a reaction picture, a work badge's icon and pill, and a body.
+    // Rendered bounds from getBounds: a picture must be over its own
+    // head, inside the map area, and covered by no badge.
     const GEOMETRY = `(() => {
-      const EXT = { birth: [-8, -9, 8, 8], death: [-6, -11, 6, 7], fire: [-9.6, -11.2, 9.6, 8] };
-      const pos = obj => { // stage-space origin and the scale of the whole chain
-        const chain = [];
-        for (let o = obj; o && o !== app.stage; o = o.parent) chain.push(o);
-        let x = 0, y = 0, s = 1;
-        for (let k = chain.length - 1; k >= 0; k--) { x += chain[k].x * s; y += chain[k].y * s; s *= chain[k].scale.x; }
-        return [x, y, s];
-      };
-      const rect = (p, e) => [p[0] + e[0] * p[2], p[1] + e[1] * p[2], p[0] + e[2] * p[2], p[1] + e[3] * p[2]];
-      const overlap = (a, b) => (Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0) && (Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0);
+      const overlap = (a, b) => (Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 0) && (Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 0);
       const problems = [];
       const reacting = state.villagers.filter(v => {
         const vw = views.get(v.id);
@@ -110,27 +105,29 @@ setTimeout(async () => {
         return sx >= 0 && sx <= width && sy >= 0 && sy <= height + TILE * mapScale;
       });
       if (!reacting.length) return { problems: ["no visible reacting villager"] };
+      const badgeParts = wv => {
+        const out = [];
+        if (!wv.badge.visible) return out;
+        try { if (wv.icon.visible) out.push(["work badge icon", wv.icon.getBounds()]); } catch {}
+        const pill = wv.badge.children[0];
+        try { if (pill && pill.visible) out.push(["name pill", pill.getBounds()]); } catch {}
+        return out;
+      };
       for (const v of reacting) {
         const view = views.get(v.id);
         if (!view.reactIcon) { problems.push(v.name + " (" + v.react + "): no reaction picture"); continue; }
         if (!view.reactIcon.visible) { problems.push(v.name + " (" + v.react + "): reaction picture hidden"); continue; }
-        const rb = rect(pos(view.reactIcon), EXT[v.react]);
-        if (rb[3] > view.c.y - 24 + 1) problems.push(v.name + " (" + v.react + "): picture bottom " + rb[3].toFixed(1) + " is not above the head (top " + (view.c.y - 24).toFixed(1) + ")");
-        const scr = [app.stage.x + rb[0] * mapScale, app.stage.y + rb[1] * mapScale, app.stage.x + rb[2] * mapScale, app.stage.y + rb[3] * mapScale];
-        if (scr[0] < 0 || scr[1] < 0 || scr[2] > width || scr[3] > height) problems.push(v.name + " (" + v.react + "): picture outside the window: " + JSON.stringify(scr));
-        const badgeParts = wv => {
-          const out = [];
-          if (!wv.badge.visible) return out;
-          if (wv.icon.visible) out.push(["work badge icon", rect(pos(wv.icon), [-8, -16, 8, 0])]);
-          const pill = wv.badge.children[0];
-          if (pill.visible) out.push(["name pill", rect(pos(pill), [-wv.labelWidth / 2, -24, wv.labelWidth / 2, 0])]);
-          return out;
-        };
+        let rb; try { rb = view.reactIcon.getBounds(); } catch (e) { problems.push(v.name + ": getBounds failed: " + e.message); continue; }
+        const centreX = rb.x + rb.width / 2, bodyX = app.stage.x + view.c.x * mapScale;
+        const headTop = app.stage.y + (view.c.y - 24) * mapScale;
+        const gap = headTop - (rb.y + rb.height);
+        if (Math.abs(centreX - bodyX) > 3.5) problems.push(v.name + " (" + v.react + "): picture centre x " + centreX.toFixed(1) + " is not over its owner (body x " + bodyX.toFixed(1) + ")");
+        if (gap < 1 || gap > 7) problems.push(v.name + " (" + v.react + "): picture bottom is " + gap.toFixed(1) + "px above its owner's head top (want 1..7px)");
+        if (rb.x < 0 || rb.y < 0 || rb.x + rb.width > width || rb.y + rb.height > height) problems.push(v.name + " (" + v.react + "): picture outside the map area: " + JSON.stringify([rb.x, rb.y, rb.width, rb.height]));
         for (const [what, b] of badgeParts(view)) if (overlap(rb, b)) problems.push(v.name + " (" + v.react + "): picture covered by its own " + what);
         for (const o of state.villagers) {
           if (o.id === v.id) continue;
           const ov = views.get(o.id); if (!ov || !ov.c.visible) continue;
-          if (overlap(rb, rect(pos(ov.c), [-8, -24, 8, 0]))) problems.push(v.name + " (" + v.react + "): picture covers " + o.name + "'s body");
           for (const [what, b] of badgeParts(ov)) if (overlap(rb, b)) problems.push(v.name + " (" + v.react + "): picture covered by " + o.name + "'s " + what);
         }
       }
@@ -139,7 +136,7 @@ setTimeout(async () => {
     const checkGeometry = async phase => {
       const g = await evalv(GEOMETRY);
       if (g.problems.length) return fail(size + " " + leg + " " + phase + ": " + g.problems.join(" ; "));
-      console.log(size + " " + leg + " " + phase + ": pictures clear of badges and bodies (" + (g.checked || []).join(",") + ")");
+      console.log(size + " " + leg + " " + phase + ": pictures over their owners' heads, clear of badges (" + (g.checked || []).join(",") + ")");
       return g.checked;
     };
 
@@ -194,5 +191,5 @@ for leg in birth fire death; do
 	check_view desktop 9393 1280 800 0 "$leg" "$save" "$lo" "$hi"
 	check_view phone 9394 390 844 1 "$leg" "$save" "$lo" "$hi"
 done
-ok "heart, tear and flame pictures clear of work badges and other bodies, fitted, selected and zoomed, at 1280x800 and 390x844"
+ok "heart, tear and flame over their owner's head, clear of work badges, fitted, selected and zoomed, at 1280x800 and 390x844"
 echo "react-icons: PASS"
