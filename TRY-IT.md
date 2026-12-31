@@ -277,6 +277,7 @@ and nothing is fetched from another site.
         sh checks/react-page.sh
         sh checks/react-icons.sh
         sh checks/react-above-head.sh
+        sh checks/react-clear.sh
         sh checks/react-heart-fit.sh
         sh checks/react-show.sh
 
@@ -322,7 +323,11 @@ and nothing is fetched from another site.
    own head and are covered by no work badge, fitted, selected and
    zoomed, at both sizes; `react-above-head` measures the rendered
    bounds of every heart, tear and flame against its owner's own
-   head in the same three phases; `react-heart-fit` checks on the
+   head and every other body in the same three phases;
+   `react-clear` checks on the fire tick that no picture covers
+   another villager or a house's sleepers sign, and that a
+   selected person's name pill sits on her flame or head;
+   `react-heart-fit` checks on the
    screenshot itself that a birth picture at Fit zoom is a
    recognisable heart (at least 12px across, with a notch and a
    point); `react-show`

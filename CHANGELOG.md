@@ -14,6 +14,15 @@ are that version's section below (the release workflow extracts it verbatim).
   bottom, so it read as a red square. Pictures are now centred
   directly above the owner's head and kept large enough at Fit to
   recognise, and the heart has a notch and a point.
+- **Fixed: reaction pictures and name pills stay on their owner in
+  a crowd.** A flame centred above its owner covered the villager
+  one tile north and cut the left side of a house's sleepers sign,
+  and a selected person's name pill climbed two squares past
+  flames, work badges and roofs. Pictures now dodge sideways (and
+  only a little up) past other bodies, sleepers signs and other
+  pictures, staying on their owner's head band; name pills stack
+  directly on their picture or just above the head instead of
+  climbing until clear of every body and building.
 - **Fixed: a day talk lasts `day_talk_ticks` ticks on the page too.**
   A day talk was noted once when it began, but the list of talks
   going on expired every talk by the evening pause (13 ticks), so a
