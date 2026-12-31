@@ -4,6 +4,11 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## Unreleased
+
+- **More people**: the rule `people_max` in the admin panel sets how many people
+  a village may have, up to 150. It is 60 in a new village, as it always was.
+
 ## 0.17.0
 
 - **People talk during the day** (rule `day_talk`, on in a new world): two

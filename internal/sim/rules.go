@@ -62,6 +62,9 @@ var defaultRuleTable = []Rule{
 	{Name: "bed_energy_per_tick", Unit: "energy per tick", Default: BedEnergyPerTick, Min: 1, Max: 10},
 	{Name: "outside_energy_per_tick", Unit: "energy per tick", Default: OutsideEnergyPerTick, Min: 1, Max: 10},
 	{Name: "house_beds", Unit: "beds", Default: HouseBeds, Min: 1, Max: 8},
+	// people_max: 60 is what the balance runs were made with. Six villages with
+	// room for 150 had 86 to 150 people on day 300, fed as well as those of 60.
+	{Name: "people_max", Unit: "people, no births above it", Default: PopulationCap, Min: 1, Max: 150},
 	{Name: "catch_fish", Unit: "fish per catch", Default: 2, Min: 0, Max: 10},
 	// Shifts (shift.go): 1 lets villagers choose a job for the day and carry
 	// it out by themselves. The rules after it only count while it is 1.
@@ -384,6 +387,7 @@ var (
 	ruleBridges     = ruleIndex("bridges")
 	ruleSpreadDay   = ruleIndex("spread_day")
 	ruleSpreadMax   = ruleIndex("spread_max")
+	rulePeopleMax   = ruleIndex("people_max")
 	ruleDayTalk     = ruleIndex("day_talk")
 	ruleDayTalkMax  = ruleIndex("day_talk_per_day")
 	ruleDayTalkNear = ruleIndex("day_talk_near")

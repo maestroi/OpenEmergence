@@ -173,7 +173,7 @@ func (w *World) households() []Event {
 			missing = max(missing, tooSoon)
 			continue
 		}
-		if all >= PopulationCap {
+		if all >= w.peopleMax() {
 			missing = noPlace
 			break
 		} else if w.foodReserve(all) < w.birthReserve() {
