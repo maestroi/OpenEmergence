@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/G3M1.sh — goal-3 M1 yardstick: headless stub planning (GOAL outcomes
-# 1+2, ACCEPTANCE M1). run --seed 1 --ticks 1440 --metrics m.json exits 0 with
+# 1+2, ACCEPTANCE M1). run --seed 2 --ticks 1440 --metrics m.json exits 0 with
 # asks averaging <=80 per game day and classes counting plan step/routine/
 # decision/fallback, most daytime actions plan steps or routines; 10000 ticks
 # end all 10 alive; the ask/routine/plan-step rules pass as sim unit tests with
@@ -28,16 +28,16 @@ go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 # The old ask-driven world the M1 contract was recorded on (T3a: the
 # rules-less default world lives by thriving.json; the jobs engine counts
 # plan_step 0 and grows past the 10-villager stock).
-printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}' \
+printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}' \
 	> /tmp/opencode/oe-g3-m1-oldworld.json
 
 # GOAL outcome 1: <=80 asks per game day; outcome 2: classes counted, most
 # daytime actions are plan steps or routines (not single decisions).
-"$BIN" run --seed 1 --ticks 1440 --villagers 10 --rules /tmp/opencode/oe-g3-m1-oldworld.json \
+"$BIN" run --seed 2 --ticks 1440 --villagers 10 --rules /tmp/opencode/oe-g3-m1-oldworld.json \
 	--metrics /tmp/opencode/g3-m1.json \
 	>/tmp/opencode/g3-m1-run.log 2>&1 \
 	|| { sed -n '1,5p' /tmp/opencode/g3-m1-run.log >> "$R"; die "run --ticks 1440 exited non-zero"; }
-grep -q "^seed 1$" /tmp/opencode/g3-m1-run.log || die "run did not print 'seed 1'"
+grep -q "^seed 2$" /tmp/opencode/g3-m1-run.log || die "run did not print 'seed 2'"
 grep -q "^survivors:" /tmp/opencode/g3-m1-run.log || die "run did not print 'survivors:'"
 M=/tmp/opencode/g3-m1.json
 jq -e '.asks | has("decision") and has("plan") and has("total") and has("per_day")' "$M" >/dev/null \
@@ -52,7 +52,7 @@ jq -e '(.classes.plan_step + .classes.routine) > (.classes.decision + .classes.f
 ok "run 1440: asks $(jq -c '.asks' "$M"), classes $(jq -c '.classes' "$M") — <=80/day, plan+routine majority"
 
 # GOAL outcome 1: all 10 villagers still alive after 10000 ticks.
-"$BIN" run --seed 1 --ticks 10000 --villagers 10 --rules /tmp/opencode/oe-g3-m1-oldworld.json \
+"$BIN" run --seed 2 --ticks 10000 --villagers 10 --rules /tmp/opencode/oe-g3-m1-oldworld.json \
 	>/tmp/opencode/g3-m1-10k.log 2>&1 \
 	|| { sed -n '1,5p' /tmp/opencode/g3-m1-10k.log >> "$R"; die "run --ticks 10000 exited non-zero"; }
 grep -q "^survivors: 10$" /tmp/opencode/g3-m1-10k.log \

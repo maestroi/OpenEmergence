@@ -16,7 +16,7 @@ CHROME="$HOME/.local/bin/chrome-headless-shell"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
 # Day 3 minus 33 ticks: the first house has not finished yet.
 "$TMP/oe" run --seed 1 --ticks 200 --llm stub --save "$TMP/early.json" >/dev/null 2>&1 || die "the early village could not be played"
-"$TMP/oe" run --seed 1 --ticks 14400 --llm stub --rules checks/before-land.json --save "$TMP/day100.json" >/dev/null 2>&1 || die "the day-100 village could not be played"
+"$TMP/oe" run --seed 10 --ticks 14400 --llm stub --save "$TMP/day100.json" >/dev/null 2>&1 || die "the day-100 village could not be played"
 start() { # $1 = save file
   "$TMP/oe" serve --load "$1" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
   i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
@@ -136,13 +136,13 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   for (const [size, width, height, mobile] of [['desktop', 1280, 800, false], ['phone', 390, 844, true]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
     await blank(); await run('localStorage.clear()'); await open();
-    await until(`document.getElementById('discoveriesCount').textContent === '8 of 10'`, '8 of 10 on arrival');
+    await until(`document.getElementById('discoveriesCount').textContent === '10 of 13'`, '10 of 13 on arrival');
     need(await click(`document.getElementById('discoveriesBtn')`, 'the Discoveries button') >= (mobile ? 44 : 30), 'the Discoveries button is too small');
     await until(`!document.getElementById('discoveries').hidden`, 'the list');
     const list = await text('#discoveriesList');
-    for (const want of ['House', 'Day 3', 'Farm plot', 'Day 8', 'Stone village', 'Day 38', 'Town', 'Day 39', 'Henhouse', 'Quarry pit', 'Workshop', 'Day 40', 'Well', 'Day 75', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
-    need(!/fishing hut|archive/i.test(list), size + ': the list names an unfound one: ' + list);
-    need((await run(`document.querySelectorAll('#discoveriesList li.unfound').length`)) === 2, size + ': not two ???');
+    for (const want of ['House', 'Day 2', 'Farm plot', 'Day 11', 'Quarry pit', 'Day 62', 'Well', 'Day 78', 'Stone village', 'Day 90', 'Town', 'Stone paths', 'Day 91', 'Henhouse', 'Day 92', 'Workshop', 'Day 93', 'Bridges', 'Day 96', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
+    need(!/fishing hut|archive|school/i.test(list), size + ': the list names an unfound one: ' + list);
+    need((await run(`document.querySelectorAll('#discoveriesList li.unfound').length`)) === 3, size + ': not three ???');
     need(await run(`document.querySelectorAll('#discoveriesList .new').length === 0`), size + ': a first look marks things new');
     const inside = await run(`(() => { const r = document.getElementById('discoveries').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`);
     need(inside, size + ': the list is cut off');

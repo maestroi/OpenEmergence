@@ -154,14 +154,13 @@ nothing is downloaded and nothing is fetched from another site.
    above: every line the 28800-tick run prints, and Kiran teaching
    and Gun at school at 10:00 on day 181.
 
-13. Families on day 400. Play seed 1 for 400 days with the rules of a
-    world from before the school, and serve it paused:
+13. Families on day 400. Play seed 1 for 400 days and serve it:
 
-        ./openemergence run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save day400.json >/dev/null 2>&1
+        ./openemergence run --seed 1 --ticks 57600 --llm stub --save day400.json >/dev/null 2>&1
         ./openemergence serve --load day400.json --port 8949 --llm stub
 
     Open the page, press **Pause**, then **Families**: the list holds
-    20 families — `7 alive · 13 died out`.
+    20 families — `9 alive · 11 died out`.
 
 ## The stone path
 

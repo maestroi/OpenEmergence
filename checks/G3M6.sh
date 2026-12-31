@@ -163,14 +163,8 @@ trap cleanup EXIT
 # choice's options (dropped — model share 0, the recorded red) and the share
 # cadence this leg measures cannot occur; the stub/page legs stay on the
 # default world (pace mode and the selector are world-independent).
-# `tidy` 0 added 2026-12-27: the PR #31-#36 merge brought the tidy rule
-# (Default 1), which the 2026-12-25 pin predates; left at its default it moved
-# the slow-fake world and the best model share sank 47 -> 38-44 (measured:
-# pre-merge tip 4c678d9 47, HEAD tidy-1 38-44, HEAD tidy-0 45). tidy 0 keeps
-# the pin measuring the pre-merge ask-driven world it was written for — the
-# same class as the T1 golden re-record, but the check owns this rules file.
 cat >/tmp/opencode/g3-m6-oldworld.json <<'JSON'
-{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0},{"name":"tidy","value":0}]}
+{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}
 JSON
 
 tools/oe-probe "$BIN" serve --seed 1 --port "$PORT" --day auto \

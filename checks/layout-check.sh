@@ -51,7 +51,7 @@ BASELINE="$PWD/checks/layout-baseline.txt"
 [ -f "$BASELINE" ] || die "baseline list missing: $BASELINE"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
 # A village of 400 days, seed 1, stub brain.
-"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
+"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
 # Serve from the throwaway directory, so the admin panel's saves list
 # starts empty and the audit does not depend on saves/ in the repo.
 (cd "$TMP" && exec "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1) & SERVE=$!

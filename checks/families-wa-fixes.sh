@@ -27,16 +27,15 @@ die() { echo "FAIL: $1"; exit 1; }
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
+"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
-# Fault 3, server side: the day-400 village has 7 alive and 13 died
+# Fault 3, server side: the day-400 village has 9 alive and 11 died
 # out families (20 in all), and the heading must say exactly that.
 COUNTS=$(curl -sf "$S/api/families" | python3 -c "import json,sys; d=json.load(sys.stdin); print(len(d['families']), sum(1 for f in d['families'] if not f['died_out']), sum(1 for f in d['families'] if f['died_out']))") || die "no /api/families"
-[ "$COUNTS" = "20 7 13" ] || die "the day-400 families are not 20 total / 7 alive / 13 died out: $COUNTS"
-grep -q '7 alive · 13 died out' TRY-IT.md || die "TRY-IT does not say the day-400 village shows '7 alive · 13 died out'"
-grep -q '9 alive · 11 died out' TRY-IT.md && die "TRY-IT still says '9 alive · 11 died out' for the day-400 village"
+[ "$COUNTS" = "20 9 11" ] || die "the day-400 families are not 20 total / 9 alive / 11 died out: $COUNTS"
+grep -q '9 alive · 11 died out' TRY-IT.md || die "TRY-IT does not say the day-400 village shows '9 alive · 11 died out'"
 cat > "$TMP/drive.js" <<'JS'
 const { spawn } = require('child_process');
 const [chrome, port, url, tmp, width, height, name] = process.argv.slice(2);

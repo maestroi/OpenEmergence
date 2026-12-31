@@ -14,7 +14,7 @@ die() { echo "FAIL: $1"; exit 1; }
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 14400 --llm stub --rules checks/before-land.json --save "$TMP/day100.json" >/dev/null 2>&1 || die "the day-100 village could not be played"
+"$TMP/oe" run --seed 1 --ticks 14400 --llm stub --save "$TMP/day100.json" >/dev/null 2>&1 || die "the day-100 village could not be played"
 "$TMP/oe" serve --load "$TMP/day100.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
@@ -62,9 +62,9 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   need(await run(`document.getElementById('families').hidden`), 'the list is open on arrival');
   need(await click(`document.getElementById('familiesBtn')`, 'the Families button') >= (width < 500 ? 44 : 30), 'the Families button is too small');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li').length > 0`, 'the families list');
-  need(await run(`document.getElementById('familiesHeadingCount').textContent === '9 alive · 11 died out'`), 'the heading count is not 9 alive · 11 died out: ' + await run(`document.getElementById('familiesHeadingCount').textContent`));
-  need(await run(`document.querySelectorAll('#familiesList li.alive').length === 9 && document.querySelectorAll('#familiesList li.died-out').length === 11`), 'the list is not 9 alive and 11 died out');
-  need(await run(`document.querySelectorAll('#familiesList li.alive')[0].innerText.includes('9 alive')`), 'the biggest family is not on top');
+  need(await run(`document.getElementById('familiesHeadingCount').textContent === '11 alive · 9 died out'`), 'the heading count is not 11 alive · 9 died out: ' + await run(`document.getElementById('familiesHeadingCount').textContent`));
+  need(await run(`document.querySelectorAll('#familiesList li.alive').length === 11 && document.querySelectorAll('#familiesList li.died-out').length === 9`), 'the list is not 11 alive and 9 died out');
+  need(await run(`document.querySelectorAll('#familiesList li.alive')[0].innerText.includes('6 alive')`), 'the biggest family is not on top');
   need(await run(`document.querySelector('#familiesList li.died-out p')?.textContent.includes('last was')`), 'a died-out family does not say who was last');
   need(await run(`document.documentElement.scrollWidth <= ${width}`), 'the page scrolls sideways');
   need(await run(`(()=>{const b=document.getElementById('families').getBoundingClientRect(); return b.left >= 0 && b.right <= ${width} && b.top >= 0 && b.bottom <= ${height}})()`), 'the list is cut off');

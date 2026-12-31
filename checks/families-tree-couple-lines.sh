@@ -2,9 +2,8 @@
 # checks/families-tree-couple-lines.sh — fault 16, the Keld tree on a
 # seed-1 day-400 save at 1280x800 and 390x844: every child hangs from
 # the line of its own couple. Paths for different parent sets must
-# never run on one shared horizontal line — the lines down from
-# Kiran, Juno and Ada joining above Generation 2 made Bluse look
-# like Juno and Ada's child as much as Kiran's. Every expected
+# never run on one shared horizontal line, or a child looks like
+# the child of two couples. Every expected
 # parent-to-child path must still be there, so the check cannot
 # pass on a tree with no lines at all.
 set -u
@@ -17,7 +16,7 @@ die() { echo "FAIL: $1"; exit 1; }
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
+"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/short-lives.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
@@ -55,7 +54,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await click(`document.getElementById('familiesBtn')`, 'the Families button');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li.alive').length > 0`, 'the families list');
   await click(`document.getElementById('family-row-${familyId}')`, 'the Keld family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 13`, 'the Keld tree');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 27`, 'the Keld tree');
   await until(`document.querySelectorAll('#familyTreeInner svg.links path').length > 0`, 'the tree links');
   await sleep(300);
   const report = await run(`(() => {

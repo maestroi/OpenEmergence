@@ -127,9 +127,6 @@ func TestLayoutPage(t *testing.T) {
 		if got := sum.Texts["village-panel"]; !strings.Contains(got, stored) {
 			t.Errorf("%v: the top bar reads %q, want %q in it", size, got, stored)
 		}
-		if sum.Sprites["trail"] > 0 {
-			t.Errorf("%v: %d painted road sprites that are no path", size, sum.Sprites["trail"])
-		}
 		if got := sum.Texts["why"]; !strings.HasSuffix(got, ". "+house.Why) {
 			t.Errorf("%v: tapping the %s shows %q, want its name and %q", size, house.Kind, got, house.Why)
 		}

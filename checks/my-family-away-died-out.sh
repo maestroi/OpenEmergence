@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/my-family-away-died-out.sh — fault 25: on seed 1 day 400,
-# with My person Asasa, My family the died-out Keld family and the
+# with My person Agnes, My family the died-out Keld family and the
 # last visit set back to tick 23000, the "While you were away" card
 # must show at most six text lines in total (the died-out heading
 # counts) and must not repeat "have died out" in a list line.
@@ -15,7 +15,7 @@ die() { echo "FAIL: $1"; exit 1; }
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
+"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/short-lives.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
@@ -54,14 +54,14 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   };
   const blank = async () => { await send('Page.navigate', { url: url + '/healthz' }); await until(`location.pathname === '/healthz' && document.readyState === 'complete'`, 'the blank page'); };
   await blank();
-  // Asasa and the Keld family, from the real answers, seen at tick 23000.
+  // Agnes and the Keld family, from the real answers, seen at tick 23000.
   await run(`(async () => {
     let who = null;
     for (let id = 1; id <= 300 && !who; id++) {
       const s = await (await fetch('/api/life?person=' + id)).json();
-      if (s.person && s.person.name === 'Asasa') who = s;
+      if (s.person && s.person.name === 'Agnes' && s.person.family_name === 'Keld') who = s;
     }
-    if (!who) throw new Error('Asasa not found');
+    if (!who) throw new Error('Agnes not found');
     localStorage.setItem('oe-my-person', JSON.stringify({ village: who.village, id: who.person.id, name: who.person.name, since: who.person.since, seen: 23000 }));
     const f = await (await fetch('/api/families')).json();
     const fam = f.families.find(x => x.name === 'Keld' && x.died_out);

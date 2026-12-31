@@ -16,7 +16,7 @@ die() { echo "FAIL: $1"; exit 1; }
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
+"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/short-lives.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
@@ -54,24 +54,24 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await sleep(500);
   await click(`document.getElementById('familiesBtn')`, 'the Families button');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li.alive').length > 0`, 'the families list');
-  await click(`document.getElementById('family-row-13')`, 'the Neryn family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 43`, 'the Neryn tree');
-  need(await run(`document.getElementById('tree-13')?.querySelector('.who').textContent === 'Dina'`), 'tree-13 is not Dina');
-  await click(`document.getElementById('tree-13')`, 'Dina in the tree');
-  await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('Dina')`, "Dina's life story");
+  await click(`document.getElementById('family-row-8')`, 'the Ives family');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 42`, 'the Ives tree');
+  need(await run(`document.getElementById('tree-8')?.querySelector('.who').textContent === 'Remy'`), 'tree-8 is not Remy');
+  await click(`document.getElementById('tree-8')`, 'Remy in the tree');
+  await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('Remy')`, "Remy's life story");
   // Escape from the story, without using Back: back to the list.
   await escape();
   need(await run(`!document.getElementById('families').hidden`), 'Escape from the story left the families box closed');
   need(await run(`document.getElementById('familyTree').hidden && !document.getElementById('familiesList').hidden`), 'Escape from the story did not return to the list of families');
   need(await run(`document.getElementById('panel').hidden`), 'Escape from the story left the story panel open');
   need(await run(`!document.querySelector('#life h3') && !document.getElementById('treeBack')`), 'Escape from the story left the life story on screen');
-  need(await run(`document.activeElement.id === 'family-row-13'`), 'Escape did not focus the family row: ' + await run(`document.activeElement.id || document.activeElement.className`));
+  need(await run(`document.activeElement.id === 'family-row-8'`), 'Escape did not focus the family row: ' + await run(`document.activeElement.id || document.activeElement.className`));
   // Escape again: close the list.
   await escape();
   need(await run(`document.getElementById('families').hidden`), 'Escape did not close the list');
   need(await run(`document.activeElement.id === 'familiesBtn'`), 'focus did not return to the Families button');
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
-  console.log('PASS ' + name + ': Escape from Dina\'s story goes back to the list, then closes it, at ' + width + 'x' + height);
+  console.log('PASS ' + name + ': Escape from Remy\'s story goes back to the list, then closes it, at ' + width + 'x' + height);
   ch.kill();
   process.exit(0);
 })().catch(e => { console.log('FAIL: ' + e.message); process.exitCode = 1; }).finally(() => ch.kill());
