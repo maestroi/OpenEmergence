@@ -666,10 +666,12 @@ type World struct {
 
 	// ownplans.go: how many plans have begun, been reached and been
 	// given up, for measurement. They ride the hash with the rule on.
-	ownPlanBegun   int
-	ownPlanReached int
-	ownPlanGivenUp int
-	ownPlanBegunBy map[string]int // plans begun, by kind
+	ownPlanBegun     int
+	ownPlanReached   int
+	ownPlanGivenUp   int
+	ownPlanBegunBy   map[string]int // plans begun, by kind
+	ownPlanReachedBy map[string]int // plans reached, by kind
+	ownPlanNearBad   int            // "live near" reached beyond own_plans_near
 
 	yard      Graveyard // tidy.go: the graveyard, empty until the first death
 	fieldOcc  []bool    // tidy: which squares are a field, rebuilt when the field list changes

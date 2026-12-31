@@ -259,7 +259,7 @@ var defaultRuleTable = []Rule{
 	// the "live near" kind.
 	{Name: "own_plans", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "own_plans_days", Unit: "game days before a plan is given up", Default: 20, Min: 1, Max: 60},
-	{Name: "own_plans_gap", Unit: "game days between two plan asks", Default: 5, Min: 3, Max: 30},
+	{Name: "own_plans_gap", Unit: "game days between two plan asks", Default: 10, Min: 3, Max: 30},
 	{Name: "own_plans_near", Unit: "squares, at most, for two homes to count as near", Default: 6, Min: 1, Max: 12},
 }
 

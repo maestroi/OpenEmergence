@@ -86,6 +86,28 @@ func (w *World) OwnPlanBegunByKind() map[string]int {
 	return out
 }
 
+// OwnPlanReachedByKind reports how many plans of each kind were reached.
+func (w *World) OwnPlanReachedByKind() map[string]int {
+	out := make(map[string]int, len(w.ownPlanReachedBy))
+	for k, n := range w.ownPlanReachedBy {
+		out[k] = n
+	}
+	return out
+}
+
+// OwnPlanNearBad counts "live near" plans called reached while the two
+// homes were more than own_plans_near squares apart. It is always 0 when
+// the check that ends plans uses the same rule the move uses.
+func (w *World) OwnPlanNearBad() int { return w.ownPlanNearBad }
+
+// OwnPlan returns villager i's current plan, or an empty plan.
+func (w *World) OwnPlan(i int) OwnPlan {
+	if i < 0 || i >= len(w.villagers) {
+		return OwnPlan{}
+	}
+	return w.villagers[i].ownPlan
+}
+
 func ownPlanOption(c OwnPlanCandidate) string {
 	switch c.Kind {
 	case "trade":
@@ -504,6 +526,17 @@ func (w *World) endOwnPlan(i int, reached bool) {
 	v.ownPlanNext = w.tick + w.ruleAt(ruleOwnPlansGap)*DayTicks
 	if reached {
 		w.ownPlanReached++
+		if w.ownPlanReachedBy == nil {
+			w.ownPlanReachedBy = map[string]int{}
+		}
+		w.ownPlanReachedBy[p.Kind]++
+		if p.Kind == "near" {
+			if j := p.Other - 1; j >= 0 && j < len(w.villagers) {
+				if d := w.homeDist(i, j); d > w.ruleAt(ruleOwnPlansNear) {
+					w.ownPlanNearBad++
+				}
+			}
+		}
 		switch p.Kind {
 		case "trade":
 			w.say("%s is a %s %s now, as wanted.", v.Name, ownLevelWords[min(p.Target, maxLevel)], p.Job)
@@ -640,7 +673,9 @@ func (w *World) hashOwnPlans(h *quickHash) {
 	putInt(h, int64(w.ownPlanGivenUp))
 	for _, kind := range []string{"trade", "teacher", "near", "closer"} {
 		putInt(h, int64(w.ownPlanBegunBy[kind]))
+		putInt(h, int64(w.ownPlanReachedBy[kind]))
 	}
+	putInt(h, int64(w.ownPlanNearBad))
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		kind := 0

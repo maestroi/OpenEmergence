@@ -63,7 +63,9 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 			case "near":
 				score += min(c.Score, 10)
 				if c.Rel != "close friend" {
-					score += 8 // family before friends
+					score += 14 // family before friends
+				} else {
+					score += 5
 				}
 			}
 			if score > most {
@@ -164,15 +166,18 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	if v.ToolsWanted { // goal-7 M3, GOAL "The new job": one toolmaker while tools are short
 		put("toolmaker", 1)
 	}
-	if v.Plan.Kind == "teacher" && v.CanWrite && v.TeacherWanted && v.Failed != "teacher" && slices.Contains(v.Options, "teacher") && v.Reserve >= reserveShort && (v.SchoolDist < 0 || v.SchoolDist <= sim.SchoolReach) {
+	fav := favourite(v, want, build, good)
+	foodFav := fav == "farmer" || fav == "forager" || fav == "fisher"
+	if v.Plan.Kind == "teacher" && v.CanWrite && v.TeacherWanted && v.Failed != "teacher" && slices.Contains(v.Options, "teacher") && v.Reserve >= reserveShort && v.Jobs["teacher"] == 0 && (v.SchoolDist < 0 || v.SchoolDist <= sim.SchoolReach) && (v.Old || !v.NearWriter) {
 		// A teacher plan steers the morning to the school when the
 		// village can spare a hand; hunger and the village's lack
 		// still come first.
 		return sim.Choice{Do: "teacher", Why: "teaches the children in the morning", Source: "stub"}, nil
 	}
-	if v.Plan.Kind == "teacher" && v.Plan.Level < 1 && v.Reserve >= reserveShort && v.Failed != "builder" && slices.Contains(v.Options, "builder") && (v.Site == "archive" || v.Lacks == "archive") {
+	if v.Plan.Kind == "teacher" && v.Plan.Level < 1 && !foodFav && v.Reserve >= reserveShort && v.Failed != "builder" && slices.Contains(v.Options, "builder") && (v.Site == "archive" || v.Lacks == "archive") {
 		// Learning to write is the first step: build on the archive
-		// site beside a writer.
+		// site beside a writer — but never pull somebody off a
+		// food job to do it.
 		return sim.Choice{Do: "builder", Why: "learns to write building the archive", Source: "stub"}, nil
 	}
 	if v.TeacherWanted && v.CanWrite && v.Failed != "teacher" && slices.Contains(v.Options, "teacher") && v.Jobs["teacher"] == 0 && (v.SchoolDist < 0 || v.SchoolDist <= sim.SchoolReach) && (v.Old || !v.NearWriter) {
@@ -182,13 +187,14 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 		// old writer within reach of the school lives.
 		return sim.Choice{Do: "teacher", Why: "teaches the children in the morning", Source: "stub"}, nil
 	}
-	if v.Plan.Kind == "trade" && v.Reserve >= reserveShort && v.Failed != v.Plan.Job && slices.Contains(v.Options, v.Plan.Job) && v.Jobs[v.Plan.Job] <= max(1, v.Adults/3) {
-		// A trade plan steers the morning when the village can spare
-		// a hand; hunger and the village's lack still come first.
+	if v.Plan.Kind == "trade" && v.Reserve >= 40 && (fav == "" && v.Reserve >= good || fav == v.Plan.Job || !foodFav) && v.Failed != v.Plan.Job && slices.Contains(v.Options, v.Plan.Job) && v.Jobs[v.Plan.Job] <= max(1, v.Adults/8) {
+		// A trade plan steers the morning unless the holder's
+		// favourite is a food job: it never pulls somebody off
+		// farmer, forager or fisher, and hunger comes first.
 		return sim.Choice{Do: v.Plan.Job, Why: "working toward becoming a " + levelWords[min(v.Plan.Target, len(levelWords)-1)] + " " + v.Plan.Job, Source: "stub"}, nil
 	}
-	if job := favourite(v, want, build, good); job != "" {
-		return sim.Choice{Do: job, Why: lovesWork, Source: "stub"}, nil
+	if fav != "" {
+		return sim.Choice{Do: fav, Why: lovesWork, Source: "stub"}, nil
 	}
 	put("forager", left/2)
 	put("fisher", left)

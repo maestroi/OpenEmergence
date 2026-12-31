@@ -331,12 +331,14 @@ type SaveDoc struct {
 	ReactSeq     int               `json:"reactSeq,omitempty"`
 	// ownplans.go: the plan counters ride the hash with the rule on,
 	// so they ride the save too.
-	OwnPlanBegun   int            `json:"ownPlanBegun,omitempty"`
-	OwnPlanReached int            `json:"ownPlanReached,omitempty"`
-	OwnPlanGivenUp int            `json:"ownPlanGivenUp,omitempty"`
-	OwnPlanBegunBy map[string]int `json:"ownPlanBegunBy,omitempty"`
-	Hashes         []uint64       `json:"hashes,omitempty"`
-	States         []uint64       `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
+	OwnPlanBegun     int            `json:"ownPlanBegun,omitempty"`
+	OwnPlanReached   int            `json:"ownPlanReached,omitempty"`
+	OwnPlanGivenUp   int            `json:"ownPlanGivenUp,omitempty"`
+	OwnPlanBegunBy   map[string]int `json:"ownPlanBegunBy,omitempty"`
+	OwnPlanReachedBy map[string]int `json:"ownPlanReachedBy,omitempty"`
+	OwnPlanNearBad   int            `json:"ownPlanNearBad,omitempty"`
+	Hashes           []uint64       `json:"hashes,omitempty"`
+	States           []uint64       `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
 }
 
 // mapSize is the size of the document's map.
@@ -593,6 +595,13 @@ func (w *World) Snapshot() SaveDoc {
 			doc.OwnPlanBegunBy[k] = n
 		}
 	}
+	doc.OwnPlanNearBad = w.ownPlanNearBad
+	if len(w.ownPlanReachedBy) > 0 {
+		doc.OwnPlanReachedBy = make(map[string]int, len(w.ownPlanReachedBy))
+		for k, n := range w.ownPlanReachedBy {
+			doc.OwnPlanReachedBy[k] = n
+		}
+	}
 	for _, r := range w.Rules().List() {
 		doc.Rules = append(doc.Rules, SaveRule{Name: r.Name, Value: r.Value})
 	}
@@ -700,25 +709,27 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		village:          doc.Village,   // goal-4: the storehouse stock (zero for a pre-storehouse document)
 		// goal-4 M1b: every map NewWorld holds, initialised (a nil map panics
 		// on the first chop/quarry of a resumed world — LESSONS).
-		stumpAt:        copyIntMap(doc.Stumps),
-		saplings:       copyTileSet(doc.Saplings), // goal-8 M2 (a pre-M2 document reads no saplings)
-		henSlain:       doc.HenSlain,              // goal-8 M7 (a pre-M7 document reads no counter)
-		treeWork:       copyIntMap(doc.TreeWork),
-		rockWork:       copyIntMap(doc.RockWork),
-		rockAt:         copyIntMap(doc.Rocks),
-		birthCooldown:  copyIntMap(doc.BirthCooldown), // goal-4 M1d (a pre-M1d document reads no cooldown)
-		reactSeq:       doc.ReactSeq,                  // react.go
-		ownPlanBegun:   doc.OwnPlanBegun,              // ownplans.go
-		ownPlanReached: doc.OwnPlanReached,            // ownplans.go
-		ownPlanGivenUp: doc.OwnPlanGivenUp,            // ownplans.go
-		ownPlanBegunBy: doc.OwnPlanBegunBy,            // ownplans.go
-		births:         doc.Births,
-		deaths:         slices.Clone(doc.Deaths),
-		wear:           copyIntMap(doc.Wear),
-		stonePaths:     copyTileSet(doc.StonePaths),
-		stoneBank:      copyIntMap(doc.StoneWork),
-		bridgeWorkBank: copyIntMap(doc.BridgeWork),
-		bridgeTiles:    copyTileSet(doc.BridgeTiles), // bridges.go: standing squares, including a plan not yet done
+		stumpAt:          copyIntMap(doc.Stumps),
+		saplings:         copyTileSet(doc.Saplings), // goal-8 M2 (a pre-M2 document reads no saplings)
+		henSlain:         doc.HenSlain,              // goal-8 M7 (a pre-M7 document reads no counter)
+		treeWork:         copyIntMap(doc.TreeWork),
+		rockWork:         copyIntMap(doc.RockWork),
+		rockAt:           copyIntMap(doc.Rocks),
+		birthCooldown:    copyIntMap(doc.BirthCooldown), // goal-4 M1d (a pre-M1d document reads no cooldown)
+		reactSeq:         doc.ReactSeq,                  // react.go
+		ownPlanBegun:     doc.OwnPlanBegun,              // ownplans.go
+		ownPlanReached:   doc.OwnPlanReached,            // ownplans.go
+		ownPlanGivenUp:   doc.OwnPlanGivenUp,            // ownplans.go
+		ownPlanBegunBy:   doc.OwnPlanBegunBy,            // ownplans.go
+		ownPlanReachedBy: doc.OwnPlanReachedBy,          // ownplans.go
+		ownPlanNearBad:   doc.OwnPlanNearBad,            // ownplans.go
+		births:           doc.Births,
+		deaths:           slices.Clone(doc.Deaths),
+		wear:             copyIntMap(doc.Wear),
+		stonePaths:       copyTileSet(doc.StonePaths),
+		stoneBank:        copyIntMap(doc.StoneWork),
+		bridgeWorkBank:   copyIntMap(doc.BridgeWork),
+		bridgeTiles:      copyTileSet(doc.BridgeTiles), // bridges.go: standing squares, including a plan not yet done
 	}
 	for _, sb := range doc.Bridges { // bridges.go: done bridges stand, the plan resumes
 		b := Bridge{Tiles: slices.Clone(sb.Tiles), Done: sb.Done, Saved: sb.Saved}
