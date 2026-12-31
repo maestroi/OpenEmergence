@@ -205,7 +205,7 @@ func (w *World) nearest(x0, y0 int, fits func(x, y int) bool) (int, int, bool) {
 
 func (w *World) nearestSquare(from int, fits func(t int) bool) (int, int, bool) {
 	was := w.fieldDest
-	if !was && w.tidyOn() && w.fieldAt(from%w.size, from/w.size) >= 0 {
+	if !was && w.fieldAt(from%w.size, from/w.size) >= 0 {
 		w.fieldDest = true
 	}
 	end, cost, _ := w.search([]int{from}, fits)
@@ -270,7 +270,7 @@ func (w *World) walk(i int) {
 		} else if w.wear[t] >= worn {
 			cost = 100
 		}
-		if w.tidyOn() && w.planted(t) && !v.fieldWalk && w.Rule("crop_cost") != w.Rule("path_speed") {
+		if w.planted(t) && !v.fieldWalk && w.Rule("crop_cost") != w.Rule("path_speed") {
 			cost = w.Rule("crop_cost")
 		}
 		if v.stride < cost {
@@ -559,7 +559,7 @@ func (w *World) bestOf(kind string, rate func(x, y int) spot, fits func(x, y int
 	low, best := spot{}, [2]int{-1, -1}
 	spots = slices.DeleteFunc(spots, func(s [2]int) bool {
 		at := rate(s[0], s[1])
-		if at.score >= 0 && (best[0] < 0 || at.score < low.score || at.score == low.score && w.tidyOn() && kind == "farm_plot" && w.besideField(s[0], s[1]) && !w.besideField(best[0], best[1])) {
+		if at.score >= 0 && (best[0] < 0 || at.score < low.score || at.score == low.score && kind == "farm_plot" && w.besideField(s[0], s[1]) && !w.besideField(best[0], best[1])) {
 			low, best = at, s
 		}
 		return at.score < 0

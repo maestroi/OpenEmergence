@@ -7,8 +7,7 @@ import "slices"
 // village builds an archive and fills it with books, one per subject — the
 // eight jobs and how to build a well. A subject nobody living knows well can
 // be read back from its book, up to the level at which somebody counts as
-// skilled, never more. Everything here asks writingOn() first; with the rule
-// off nothing changes and the state hash keeps its old value.
+// skilled, never more.
 
 // Book is one book kept in an archive: one per subject at a time.
 type Book struct {

@@ -410,7 +410,7 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 					return false
 				}
 			}
-			if w.tidyOn() && w.inGraveyard(tx, ty) {
+			if w.inGraveyard(tx, ty) {
 				return false
 			}
 		}

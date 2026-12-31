@@ -2,10 +2,8 @@ package sim
 
 import "fmt"
 
-// The rule `tidy`: graves go to a yard just outside the village, a new farm plot
-// gets its eight squares as one block, and walking over a planted square
-// costs more. Old fields stay where they are. With the rule off nothing
-// changes.
+// Tidy: graves go to a yard just outside the village, and walking over a planted
+// square costs more.
 
 const (
 	yardW, yardH      = 4, 3 // graves in the first yard, in rows
@@ -22,11 +20,9 @@ type Graveyard struct {
 	H int `json:"h"`
 }
 
-func (w *World) tidyOn() bool { return w.ruleAt(ruleTidy) > 0 }
-
 // Graveyard is the yard, or false when there is none.
 func (w *World) Graveyard() (Graveyard, bool) {
-	if !w.tidyOn() || w.yard.W == 0 {
+	if w.yard.W == 0 {
 		return Graveyard{}, false
 	}
 	return w.yard, true
@@ -53,9 +49,6 @@ func (w *World) graveyardTiles() []int {
 // bury moves a new grave to the yard. The first death picks the yard; if
 // there is no room the grave stays where the person died.
 func (w *World) bury(i int) {
-	if !w.tidyOn() {
-		return
-	}
 	v := &w.villagers[i]
 	v.since = w.tick
 	if w.yard.W == 0 && !w.pickGraveyard() {
@@ -336,14 +329,14 @@ func (w *World) plotFieldAt(x, y int) bool {
 // field, so planted squares keep their usual cost while they work there.
 func (w *World) markFieldWalk(i, x, y int) {
 	v := &w.villagers[i]
-	v.fieldWalk = w.tidyOn() && (w.fieldAt(v.X, v.Y) >= 0 || w.fieldAt(x, y) >= 0 || v.Job == "farmer" || v.shift.Do == "farmer")
+	v.fieldWalk = (w.fieldAt(v.X, v.Y) >= 0 || w.fieldAt(x, y) >= 0 || v.Job == "farmer" || v.shift.Do == "farmer")
 }
 
 // pathFor is pathTo for villager i: a farmer may cross planted squares.
 func (w *World) pathFor(i, x, y int) [][2]int {
 	v := &w.villagers[i]
 	was := w.fieldDest
-	if w.tidyOn() && (v.Job == "farmer" || v.shift.Do == "farmer") {
+	if v.Job == "farmer" || v.shift.Do == "farmer" {
 		w.fieldDest = true
 	}
 	p := w.pathTo(v.X, v.Y, x, y)
@@ -354,7 +347,7 @@ func (w *World) pathFor(i, x, y int) [][2]int {
 // cropSearch reports whether planted squares cost more than grass, so the
 // walk needs the third step cost. Otherwise the two-queue search stays.
 func (w *World) cropSearch() bool {
-	if !w.tidyOn() || w.fieldDest || w.ruleAt(ruleCropCost) == w.ruleAt(rulePathSpeed) {
+	if w.fieldDest || w.ruleAt(ruleCropCost) == w.ruleAt(rulePathSpeed) {
 		return false
 	}
 	for _, f := range w.field {
@@ -409,7 +402,7 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 	for t := range w.bridgeHyp {
 		enter[t] = 100
 	}
-	if w.tidyOn() && !w.fieldDest {
+	if !w.fieldDest {
 		for t, on := range planted {
 			if on && !w.stonePaths[t] {
 				enter[t] = crop

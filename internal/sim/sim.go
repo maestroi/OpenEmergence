@@ -1227,9 +1227,7 @@ func (w *World) StateHash() uint64 {
 	if w.fire != nil || len(w.fires) > 0 {
 		w.hashFire(h) // goal-9 M1: the fire rides the hash only once one has started
 	}
-	if w.tidyOn() {
-		w.hashTidy(h)
-	}
+	w.hashTidy(h)
 	w.hashWriting(h)
 	if w.schoolOn() {
 		w.hashSchool(h) // school.go: the first workshop's finish and home learning ride the hash only with the rule on

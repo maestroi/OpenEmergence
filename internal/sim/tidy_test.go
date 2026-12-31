@@ -318,7 +318,7 @@ func dijkstra(w *World, from int) []int32 {
 		cost[i] = -1
 	}
 	enter := func(t int) int32 {
-		if fi := w.fieldAt(t%w.size, t/w.size); fi >= 0 && w.field[fi].Planted && w.tidyOn() {
+		if fi := w.fieldAt(t%w.size, t/w.size); fi >= 0 && w.field[fi].Planted {
 			return int32(w.Rule("crop_cost"))
 		}
 		if w.layoutOn() && w.isPath(t) {

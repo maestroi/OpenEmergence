@@ -119,9 +119,7 @@ func (w *World) nearestField(x0, y0 int, match func(FieldTile) bool) (int, int, 
 	if !any {
 		return -1, -1, false
 	}
-	if w.tidyOn() {
-		w.fieldDest = true
-	}
+	w.fieldDest = true
 	x, y, ok := w.nearestSquare(y0*w.size+x0, func(t int) bool { return w.goals.at[t] == yes })
 	w.fieldDest = false
 	return x, y, ok

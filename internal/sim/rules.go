@@ -155,10 +155,7 @@ var defaultRuleTable = []Rule{
 	{Name: "idea_chance", Unit: "shares of 1000 per point of intelligence a carrier thinks of the well", Default: 10, Min: 0, Max: 1000},
 	{Name: "well_people", Unit: "people per well the village wants", Default: 20, Min: 1, Max: 200},
 	{Name: "well_growth", Unit: "% extra growth a field square near a well gets outside winter", Default: 25, Min: 0, Max: 100},
-	// Tidy (tidy.go): 1 keeps graves in a yard, new fields in one block, and
-	// planted squares slower to walk. 1 in a new world; a save from before
-	// the rule loads with 0 (laterRules, preChangeRuleDefaults).
-	{Name: "tidy", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	// Tidy (tidy.go)
 	{Name: "crop_cost", Unit: "walk cost of a planted square", Default: 250, Min: 150, Max: 400},
 	// Writing (writing.go): the archive's cost and the work on a book.
 	{Name: "archive_wood", Unit: "wood for an archive", Default: 20, Min: 1, Max: 100},
@@ -306,7 +303,6 @@ var (
 	rulePathSteps  = ruleIndex("path_steps")
 	ruleStoneSpeed = ruleIndex("stone_speed")
 	ruleCropCost   = ruleIndex("crop_cost")
-	ruleTidy       = ruleIndex("tidy")
 	ruleSpreadDay  = ruleIndex("spread_day")
 	ruleSpreadMax  = ruleIndex("spread_max")
 )
