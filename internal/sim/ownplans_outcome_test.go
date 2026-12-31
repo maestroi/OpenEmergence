@@ -41,7 +41,7 @@ func maxPerTick(w *sim.World) int {
 }
 
 func isPlanDecision(d sim.SaveDecision) bool {
-	return d.Action == "no plan" || strings.HasPrefix(d.Action, "trade:") || strings.HasPrefix(d.Action, "closer:")
+	return d.Action == "no plan" || d.Action == "teach" || strings.HasPrefix(d.Action, "trade:") || strings.HasPrefix(d.Action, "closer:") || strings.HasPrefix(d.Action, "near:")
 }
 
 // TestOwnPlansOutcome5 is GOAL outcome 5 for part 1: with the built-in
@@ -99,6 +99,27 @@ func TestOwnPlansSaveLoadReplay(t *testing.T) {
 	}
 	if res := sim.ReplaySave(doc); !res.OK {
 		t.Errorf("replay of the own_plans save differs at tick %d (%v)", res.DifferTick, res.Err)
+	}
+}
+
+// TestOwnPlansPart2KindsBegin is GOAL outcome 1, part 2: in real runs
+// with the built-in brain, all four kinds of plan are begun — a
+// trade, the teacher, live near and get closer.
+func TestOwnPlansPart2KindsBegin(t *testing.T) {
+	total := map[string]int{}
+	for _, seed := range []int64{1, 2, 3} {
+		w := peopled(t, seed, 64, nil)
+		w.SetSafetyNet(true)
+		ticks(w, 100*sim.DayTicks)
+		for kind, n := range w.OwnPlanBegunByKind() {
+			total[kind] += n
+		}
+		t.Logf("seed %d: plans begun by kind %v", seed, w.OwnPlanBegunByKind())
+	}
+	for _, kind := range []string{"trade", "teacher", "near", "closer"} {
+		if total[kind] == 0 {
+			t.Errorf("no %s plan begun over seeds 1 to 3 in 100 days: %v", kind, total)
+		}
 	}
 }
 

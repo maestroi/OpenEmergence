@@ -17,6 +17,15 @@ are that version's section below (the release workflow extracts it verbatim).
   `own_plans_days` days (20 at first), each end said once in the feed,
   and the selected person's panel shows the plan with why and how far
   it is. `own_plans_gap` (5 days) spaces two plan asks.
+- **Plans of their own, part 2** (the other two kinds): the teacher —
+  teach at the school, learning to write first when the person cannot
+  write yet — and live near a parent, a grown-up child, a sibling or a
+  close friend, moving at midnight with a partner and small children
+  into a free place within `own_plans_near` squares (6 at first) of
+  the other person's home, so nobody else loses a bed. Both kinds end
+  reached, given up after `own_plans_days`, or given up at once when
+  impossible (the other person died, the school burned down), each end
+  said once in the feed and shown as a simple line in the panel.
 
 ## 0.17.0
 

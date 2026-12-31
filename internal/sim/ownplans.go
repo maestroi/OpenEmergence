@@ -7,10 +7,13 @@ import (
 
 // Own plans (rule `own_plans`, 1 in a new world): a grown-up without a
 // plan is asked about one, like a job choice, with at most four that are
-// possible for it now and "no plan". Part 1 builds two kinds: a trade
-// (reach the next level in a job it is not the best in yet) and get
-// closer (become friends with somebody it knows a little). The plan is
-// a wish, not an order: it is one short line in the job and evening
+// possible for it now and "no plan". Four kinds: a trade (reach the
+// next level in a job it is not the best in yet), the teacher (teach
+// at the school, learning to write first when it cannot write yet),
+// live near (a home at most own_plans_near squares from a parent, a
+// grown-up child, a sibling or a close friend), and get closer
+// (become friends with somebody it knows a little). The plan is a
+// wish, not an order: it is one short line in the job and evening
 // choices, and hunger, small children and the village's lack come
 // first, as today. A plan ends reached, given up because it became
 // impossible, or given up after own_plans_days; each end is said once
@@ -25,7 +28,9 @@ var ownLevelWords = []string{"", "beginning", "fair", "good", "very good", "mast
 
 // OwnPlan is one plan of a villager's own. Kind "" means no plan.
 // Other is a villager index plus one, like ShiftState.Partner, so 0
-// means nobody. Target is the level to reach for a trade.
+// means nobody. Target is the level to reach for a trade; for the
+// teacher it is the stage: 0 learning to write, 1 teaching. Rel is
+// how the other person is related to the holder, for live near.
 type OwnPlan struct {
 	Kind    string `json:"kind"`
 	Job     string `json:"job,omitempty"`
@@ -34,6 +39,7 @@ type OwnPlan struct {
 	Started int    `json:"started"`
 	Why     string `json:"why,omitempty"`
 	Source  string `json:"source,omitempty"`
+	Rel     string `json:"rel,omitempty"`
 }
 
 // OwnPlanCandidate is one plan offered to a villager, in the words the
@@ -42,10 +48,11 @@ type OwnPlan struct {
 type OwnPlanCandidate struct {
 	Kind   string
 	Job    string // trade
-	Other  string // closer: the name
-	Level  int    // trade: its level now
-	Target int    // trade: the next level
-	Score  int    // closer: its score of the other
+	Other  string // closer and near: the name
+	Rel    string // near: parent, child, sibling or close friend
+	Level  int    // trade: its level now; teacher: 1 if it can write
+	Target int    // trade: the next level; teacher: 1 (teaching)
+	Score  int    // closer: its score of the other; near: squares between the homes
 }
 
 // PlanView is what a job or evening choice is told of the plan the
@@ -54,6 +61,8 @@ type PlanView struct {
 	Kind   string
 	Job    string
 	Other  string
+	Rel    string // near: how the other person is related
+	Dist   int    // near: squares between the two homes, -1 when either has no home
 	Level  int
 	Target int
 	Score  int
@@ -68,20 +77,166 @@ func (w *World) OwnPlanStats() (begun, reached, givenUp int) {
 	return w.ownPlanBegun, w.ownPlanReached, w.ownPlanGivenUp
 }
 
+// OwnPlanBegunByKind reports how many plans of each kind have begun.
+func (w *World) OwnPlanBegunByKind() map[string]int {
+	out := make(map[string]int, len(w.ownPlanBegunBy))
+	for k, n := range w.ownPlanBegunBy {
+		out[k] = n
+	}
+	return out
+}
+
 func ownPlanOption(c OwnPlanCandidate) string {
-	if c.Kind == "trade" {
+	switch c.Kind {
+	case "trade":
 		return "trade:" + c.Job
+	case "near":
+		return "near:" + c.Other
+	case "teacher":
+		// "teach", not "teacher": the morning job answer is "teacher",
+		// and the choices route by the answer, so the plan answer must
+		// not collide with it.
+		return "teach"
 	}
 	return "closer:" + c.Other
 }
 
 // isPlanAction reports whether a choice answer is a plan answer.
 func isPlanAction(do string) bool {
-	return do == noPlanOption || len(do) > 6 && do[:6] == "trade:" || len(do) > 7 && do[:7] == "closer:"
+	return do == noPlanOption || do == "teach" || len(do) > 6 && do[:6] == "trade:" || len(do) > 7 && do[:7] == "closer:" || len(do) > 5 && do[:5] == "near:"
+}
+
+// schoolComing reports whether a school stands, is being built, or the
+// village wants one: teaching is in reach, though perhaps not today.
+func (w *World) schoolComing() bool {
+	if _, ok := w.school(); ok {
+		return true
+	}
+	for _, b := range w.buildings {
+		if b.Kind == "school" && b.Task != "ruin" {
+			return true
+		}
+	}
+	return w.wantsSchool()
+}
+
+// schoolBurned reports whether a school has burned down (a ruin) and no
+// usable school stands: a teacher plan can never be reached any more
+// the way it was begun.
+func (w *World) schoolBurned() bool {
+	if _, ok := w.school(); ok {
+		return false
+	}
+	for _, b := range w.buildings {
+		if b.Kind == "school" && b.Task == "ruin" {
+			return true
+		}
+	}
+	return false
+}
+
+// teacherCandidate is the "the teacher" plan for villager i, when it is
+// possible for it now: somebody who can write once a school is in
+// reach, and somebody who cannot write yet — learning to write is the
+// first step, on an archive site beside a writer or by reading a
+// book, whenever writing comes to the village.
+func (w *World) teacherCandidate(i int) (OwnPlanCandidate, bool) {
+	if !w.schoolOn() {
+		return OwnPlanCandidate{}, false
+	}
+	if w.villagers[i].CanWrite {
+		if !w.schoolComing() {
+			return OwnPlanCandidate{}, false
+		}
+		return OwnPlanCandidate{Kind: "teacher", Level: 1, Target: 1}, true
+	}
+	return OwnPlanCandidate{Kind: "teacher", Level: 0, Target: 1}, true
+}
+
+// parentByName reports whether j is a parent of i by name, for people
+// born before the shift records kept parent numbers.
+func (w *World) parentByName(i, j int) bool {
+	for _, p := range w.villagers[i].from {
+		if p != "" && p == w.villagers[j].Name && w.villagers[j].bornTick <= w.villagers[i].bornTick {
+			return true
+		}
+	}
+	return false
+}
+
+// siblingsByParents reports whether a and b share a parent number.
+func (w *World) siblingsByParents(a, b int) bool {
+	for _, p := range w.villagers[a].shift.Parents {
+		if p > 0 && slices.Contains(w.villagers[b].shift.Parents[:], p) {
+			return true
+		}
+	}
+	return false
+}
+
+// nearRelation is how j is related to i for a "live near" plan —
+// "parent", "child", "sibling" or "close friend" — or "" when j is
+// none of those.
+func (w *World) nearRelation(i, j int) string {
+	if w.isParentOf(j, i) || w.parentByName(i, j) {
+		return "parent"
+	}
+	if w.isParentOf(i, j) {
+		return "child"
+	}
+	if w.siblings(i, j) || w.siblingsByParents(i, j) {
+		return "sibling"
+	}
+	if w.Relation(i, j) >= FriendAt && w.Relation(j, i) >= FriendAt {
+		return "close friend"
+	}
+	return ""
+}
+
+// homeDist is the squares between the homes of i and j, by the homes'
+// corners, or -1 when either has no standing home.
+func (w *World) homeDist(i, j int) int {
+	a, b := w.villagers[i].Home, w.villagers[j].Home
+	if a < 0 || b < 0 || a >= len(w.buildings) || b >= len(w.buildings) || !usable(w.buildings[a]) || !usable(w.buildings[b]) {
+		return -1
+	}
+	return abs(w.buildings[a].X-w.buildings[b].X) + abs(w.buildings[a].Y-w.buildings[b].Y)
+}
+
+// nearCandidate is the best "live near" plan for villager i: the
+// farthest relative or close friend whose home is more than
+// own_plans_near squares away, family before friends at the same
+// distance.
+func (w *World) nearCandidate(i int) (OwnPlanCandidate, bool) {
+	var best OwnPlanCandidate
+	found := false
+	for j := range w.villagers {
+		o := &w.villagers[j]
+		if j == i || o.Dead || o.IsChild {
+			continue
+		}
+		if w.villagers[i].shift.Partner == j+1 || o.shift.Partner == i+1 {
+			continue // a partner already lives with it
+		}
+		rel := w.nearRelation(i, j)
+		if rel == "" {
+			continue
+		}
+		d := w.homeDist(i, j)
+		if d < 0 || d <= w.ruleAt(ruleOwnPlansNear) {
+			continue // already near, or no home to be near
+		}
+		c := OwnPlanCandidate{Kind: "near", Other: o.Name, Rel: rel, Score: d}
+		if !found || c.Score > best.Score || c.Score == best.Score && rel != "close friend" && best.Rel == "close friend" {
+			best, found = c, true
+		}
+	}
+	return best, found
 }
 
 // ownPlanCandidates are the plans possible for villager i now, at most
-// four: trades and people to get closer to, interleaved, closest first.
+// four: one teacher and one live-near plan first, then trades and
+// people to get closer to, interleaved.
 func (w *World) ownPlanCandidates(i int) []OwnPlanCandidate {
 	var trades, closers []OwnPlanCandidate
 	if w.peopleOn() {
@@ -129,13 +284,30 @@ func (w *World) ownPlanCandidates(i int) []OwnPlanCandidate {
 	}
 	slices.SortStableFunc(closers, func(a, b OwnPlanCandidate) int { return b.Score - a.Score })
 	closers = closers[:min(2, len(closers))]
+	var teachers, nears []OwnPlanCandidate
+	if c, ok := w.teacherCandidate(i); ok {
+		teachers = append(teachers, c)
+	}
+	if c, ok := w.nearCandidate(i); ok {
+		nears = append(nears, c)
+	}
+	pools := [][]OwnPlanCandidate{teachers, nears, trades, closers, trades, closers}
 	var out []OwnPlanCandidate
-	for k := 0; k < 2; k++ {
-		if k < len(trades) {
-			out = append(out, trades[k])
+	// Walk the pools in order, taking the next untaken candidate of
+	// each, until four are taken or the pools run out.
+	seen := map[*OwnPlanCandidate]bool{}
+	for _, pool := range pools {
+		if len(out) >= 4 {
+			break
 		}
-		if k < len(closers) {
-			out = append(out, closers[k])
+		for k := range pool {
+			c := &pool[k]
+			if seen[c] {
+				continue
+			}
+			seen[c] = true
+			out = append(out, *c)
+			break
 		}
 	}
 	return out
@@ -214,12 +386,34 @@ func (w *World) applyPlanChoice(i int, c Choice) []Event {
 		}
 		p.Kind, p.Other = "closer", j+1
 		w.say("%s wants to get closer to %s.", v.Name, w.villagers[j].Name)
+	case c.Do == "teach":
+		p.Kind, p.Target = "teacher", 0
+		if v.CanWrite {
+			p.Target = 1
+		}
+		if p.Target == 1 {
+			w.say("%s wants to become the teacher.", v.Name)
+		} else {
+			w.say("%s wants to become the teacher, and first to learn to write.", v.Name)
+		}
+	case len(c.Do) > 5 && c.Do[:5] == "near:":
+		j := w.villagerByName(c.Do[5:])
+		if j < 0 || j == i || w.nearRelation(i, j) == "" {
+			v.ownPlanNeed = true
+			return nil
+		}
+		p.Kind, p.Other, p.Rel = "near", j+1, w.nearRelation(i, j)
+		w.say("%s wants to live near %s, its %s.", v.Name, w.villagers[j].Name, p.Rel)
 	default:
 		v.ownPlanNeed = true
 		return nil
 	}
 	v.ownPlan = p
 	w.ownPlanBegun++
+	if w.ownPlanBegunBy == nil {
+		w.ownPlanBegunBy = map[string]int{}
+	}
+	w.ownPlanBegunBy[p.Kind]++
 	return nil
 }
 
@@ -252,6 +446,25 @@ func (w *World) checkOwnPlans() {
 			} else if w.tick-v.ownPlan.Started >= w.ruleAt(ruleOwnPlansDay)*DayTicks {
 				w.endOwnPlan(i, false)
 			}
+		case "teacher":
+			switch {
+			case w.schoolBurned():
+				w.endOwnPlan(i, false) // impossible: the school burned down
+			case v.CanWrite && v.wasTeacher && v.atSchoolTicks >= schoolMinTicks:
+				w.endOwnPlan(i, true) // taught a counted morning
+			case w.tick-v.ownPlan.Started >= w.ruleAt(ruleOwnPlansDay)*DayTicks:
+				w.endOwnPlan(i, false)
+			}
+		case "near":
+			j := v.ownPlan.Other - 1
+			switch {
+			case j < 0 || j >= len(w.villagers) || w.villagers[j].Dead:
+				w.endOwnPlan(i, false) // impossible: the other person is gone
+			case w.homeDist(i, j) >= 0 && w.homeDist(i, j) <= w.ruleAt(ruleOwnPlansNear):
+				w.endOwnPlan(i, true)
+			case w.tick-v.ownPlan.Started >= w.ruleAt(ruleOwnPlansDay)*DayTicks:
+				w.endOwnPlan(i, false)
+			}
 		default:
 			v.ownPlan = OwnPlan{}
 		}
@@ -274,6 +487,12 @@ func (w *World) endOwnPlan(i int, reached bool) {
 			if j := p.Other - 1; j >= 0 && j < len(w.villagers) {
 				w.say("%s and %s are friends now, as %s wanted.", v.Name, w.villagers[j].Name, v.Name)
 			}
+		case "teacher":
+			w.say("%s is the teacher now, as wanted.", v.Name)
+		case "near":
+			if j := p.Other - 1; j >= 0 && j < len(w.villagers) {
+				w.say("%s lives near %s now, as wanted.", v.Name, w.villagers[j].Name)
+			}
 		}
 		return
 	}
@@ -284,6 +503,12 @@ func (w *World) endOwnPlan(i int, reached bool) {
 	case "closer":
 		if j := p.Other - 1; j >= 0 && j < len(w.villagers) {
 			w.say("%s gave up getting closer to %s.", v.Name, w.villagers[j].Name)
+		}
+	case "teacher":
+		w.say("%s gave up becoming the teacher.", v.Name)
+	case "near":
+		if j := p.Other - 1; j >= 0 && j < len(w.villagers) {
+			w.say("%s gave up living near %s.", v.Name, w.villagers[j].Name)
 		}
 	}
 }
@@ -300,6 +525,25 @@ func (w *World) planView(i int) PlanView {
 	if p.Kind == "closer" {
 		if j := p.Other - 1; j >= 0 && j < len(w.villagers) {
 			pv.Other, pv.Score = w.villagers[j].Name, w.Relation(i, j)
+		}
+	}
+	if p.Kind == "teacher" {
+		if v.CanWrite {
+			pv.Level, pv.Target = 1, 1
+		} else {
+			pv.Level, pv.Target = 0, 1
+		}
+	}
+	if p.Kind == "near" {
+		if j := p.Other - 1; j >= 0 && j < len(w.villagers) {
+			pv.Other = w.villagers[j].Name
+			pv.Dist = w.homeDist(i, j)
+		}
+		pv.Rel = p.Rel
+		if pv.Rel == "" {
+			if j := p.Other - 1; j >= 0 && j < len(w.villagers) {
+				pv.Rel = w.nearRelation(i, j)
+			}
 		}
 	}
 	return pv
@@ -326,6 +570,36 @@ func (w *World) OwnPlanLine(i int) string {
 			line += " · " + pv.Why
 		}
 		return line
+	case "teacher":
+		if pv.Level < 1 {
+			line := fmt.Sprintf("Wants to become the teacher · learning to write first · %s", day)
+			if pv.Why != "" {
+				line += " · " + pv.Why
+			}
+			return line
+		}
+		line := fmt.Sprintf("Wants to become the teacher · teaching at the school · %s", day)
+		if pv.Why != "" {
+			line += " · " + pv.Why
+		}
+		return line
+	case "near":
+		rel := pv.Rel
+		if rel == "" {
+			rel = "somebody"
+		}
+		if pv.Dist >= 0 {
+			line := fmt.Sprintf("Wants to live near its %s %s · %d squares from its home · looking for a place · %s", rel, pv.Other, pv.Dist, day)
+			if pv.Why != "" {
+				line += " · " + pv.Why
+			}
+			return line
+		}
+		line := fmt.Sprintf("Wants to live near its %s %s · looking for a place · %s", rel, pv.Other, day)
+		if pv.Why != "" {
+			line += " · " + pv.Why
+		}
+		return line
 	}
 	return ""
 }
@@ -336,9 +610,13 @@ func (w *World) hashOwnPlans(h *quickHash) {
 	putInt(h, int64(w.Rule("own_plans")))
 	putInt(h, int64(w.Rule("own_plans_days")))
 	putInt(h, int64(w.Rule("own_plans_gap")))
+	putInt(h, int64(w.Rule("own_plans_near")))
 	putInt(h, int64(w.ownPlanBegun))
 	putInt(h, int64(w.ownPlanReached))
 	putInt(h, int64(w.ownPlanGivenUp))
+	for _, kind := range []string{"trade", "teacher", "near", "closer"} {
+		putInt(h, int64(w.ownPlanBegunBy[kind]))
+	}
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		kind := 0
@@ -347,6 +625,10 @@ func (w *World) hashOwnPlans(h *quickHash) {
 			kind = 1
 		case "closer":
 			kind = 2
+		case "teacher":
+			kind = 3
+		case "near":
+			kind = 4
 		}
 		putInt(h, int64(kind))
 		putStr(h, v.ownPlan.Job)
@@ -355,7 +637,98 @@ func (w *World) hashOwnPlans(h *quickHash) {
 		putInt(h, int64(v.ownPlan.Started))
 		putStr(h, v.ownPlan.Why)
 		putStr(h, v.ownPlan.Source)
+		putStr(h, v.ownPlan.Rel)
 		putByte(h, b2(v.ownPlanNeed))
 		putInt(h, int64(v.ownPlanNext))
+	}
+}
+
+// planMoves is the midnight half of a "live near" plan, called from
+// households() after assignHomes(): a holder whose other person lives
+// more than own_plans_near squares away moves, with its partner and
+// its small children, into a free place in a house within reach of
+// the other's home. Only a finished, usable house with room for the
+// whole group counts, so nobody else loses a bed by it; a house that
+// would be overfull with the couple, or full after a single adult
+// joins a couple, is not taken. The next checkOwnPlans ends the
+// plan as reached.
+func (w *World) planMoves() {
+	if !w.ownPlansOn() {
+		return
+	}
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Dead || v.IsChild || v.ownPlan.Kind != "near" {
+			continue
+		}
+		j := v.ownPlan.Other - 1
+		if j < 0 || j >= len(w.villagers) || w.villagers[j].Dead {
+			continue
+		}
+		d := w.homeDist(i, j)
+		if d < 0 || d <= w.ruleAt(ruleOwnPlansNear) {
+			continue
+		}
+		// The moving group: the holder, its partner, and its small
+		// children (its partner's too, when coupled).
+		group := []int{i}
+		parents := []int{i}
+		couple := false
+		if p := v.shift.Partner - 1; p >= 0 && p < len(w.villagers) && !w.villagers[p].Dead {
+			group = append(group, p)
+			parents = append(parents, p)
+			couple = true
+		}
+		for k := range w.villagers {
+			c := &w.villagers[k]
+			if c.Dead || !c.IsChild {
+				continue
+			}
+			for _, p := range parents {
+				if slices.Contains(c.shift.Parents[:], p+1) {
+					group = append(group, k)
+					break
+				}
+			}
+		}
+		otherHome := w.villagers[j].Home
+		best, bestDist, fewest := -1, 0, 0
+		for h, b := range w.buildings {
+			if b.Kind != "house" || !usable(b) || h == otherHome {
+				continue
+			}
+			here := false
+			for _, g := range group {
+				if w.villagers[g].Home == h {
+					here = true
+					break
+				}
+			}
+			if here {
+				continue // already lives here
+			}
+			dist := abs(b.X-w.buildings[otherHome].X) + abs(b.Y-w.buildings[otherHome].Y)
+			if dist > w.ruleAt(ruleOwnPlansNear) {
+				continue
+			}
+			lives := w.livesIn(h)
+			if w.room(h)-lives < len(group) {
+				continue // not a free place for the whole group
+			}
+			if couple && w.couplesIn(h)+1 > w.couplesFit(h) {
+				continue // the house is not made for another couple
+			}
+			if w.couplesIn(h) > 0 && w.room(h)-lives-len(group) < 1 {
+				continue // a single adult joining a couple must leave a bed spare
+			}
+			if best < 0 || dist < bestDist || dist == bestDist && lives < fewest {
+				best, bestDist, fewest = h, dist, lives
+			}
+		}
+		if best >= 0 {
+			for _, g := range group {
+				w.villagers[g].Home = best
+			}
+		}
 	}
 }

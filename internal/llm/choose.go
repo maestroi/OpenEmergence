@@ -37,8 +37,9 @@ const (
 func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	if v.Slot == "plan" {
 		// A plan is a wish: pick the candidate it likes best — a trade
-		// it likes, or the person it is nearest to becoming friends
-		// with. "no plan" only when nothing is on offer.
+		// it likes, the person it is nearest to becoming friends
+		// with, teaching, or living near somebody it loves. "no plan"
+		// only when nothing is on offer.
 		if len(v.Candidates) == 0 {
 			return sim.Choice{Do: "no plan", Why: "nothing to wish for", Source: "stub"}, nil
 		}
@@ -50,16 +51,39 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 				score += 20 - 3*slices.Index(v.Tastes, c.Job) + (c.Target-c.Level)*4
 			case "closer":
 				score += c.Score + (v.Charisma-5)*2
+			case "teacher":
+				if c.Level >= 1 {
+					score += 18
+					if v.TeacherWanted {
+						score += 8
+					}
+				} else {
+					score += 10 // learning to write first is a longer wish
+				}
+			case "near":
+				score += min(c.Score, 10)
+				if c.Rel != "close friend" {
+					score += 8 // family before friends
+				}
 			}
 			if score > most {
 				best, most = c, score
 			}
 		}
-		do := "trade:" + best.Job
-		why := "wants to become a " + levelWords[best.Target] + " " + best.Job
-		if best.Kind == "closer" {
-			do = "closer:" + best.Other
+		do, why := ownPlanOption(best), ""
+		switch best.Kind {
+		case "trade":
+			why = "wants to become a " + levelWords[best.Target] + " " + best.Job
+		case "closer":
 			why = "wants to get closer to " + best.Other
+		case "teacher":
+			if best.Level >= 1 {
+				why = "wants to become the teacher"
+			} else {
+				why = "wants to learn to write, then become the teacher"
+			}
+		case "near":
+			why = "wants to live near " + best.Other
 		}
 		return sim.Choice{Do: do, Why: why, Source: "stub"}, nil
 	}
@@ -139,6 +163,17 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	}
 	if v.ToolsWanted { // goal-7 M3, GOAL "The new job": one toolmaker while tools are short
 		put("toolmaker", 1)
+	}
+	if v.Plan.Kind == "teacher" && v.CanWrite && v.TeacherWanted && v.Failed != "teacher" && slices.Contains(v.Options, "teacher") && v.Reserve >= reserveShort && (v.SchoolDist < 0 || v.SchoolDist <= sim.SchoolReach) {
+		// A teacher plan steers the morning to the school when the
+		// village can spare a hand; hunger and the village's lack
+		// still come first.
+		return sim.Choice{Do: "teacher", Why: "teaches the children in the morning", Source: "stub"}, nil
+	}
+	if v.Plan.Kind == "teacher" && v.Plan.Level < 1 && v.Reserve >= reserveShort && v.Failed != "builder" && slices.Contains(v.Options, "builder") && (v.Site == "archive" || v.Lacks == "archive") {
+		// Learning to write is the first step: build on the archive
+		// site beside a writer.
+		return sim.Choice{Do: "builder", Why: "learns to write building the archive", Source: "stub"}, nil
 	}
 	if v.TeacherWanted && v.CanWrite && v.Failed != "teacher" && slices.Contains(v.Options, "teacher") && v.Jobs["teacher"] == 0 && (v.SchoolDist < 0 || v.SchoolDist <= sim.SchoolReach) && (v.Old || !v.NearWriter) {
 		// school: somebody teaches whenever there are pupils, an old
@@ -352,6 +387,14 @@ func planPrompt(v sim.ChoiceView) string {
 			fmt.Fprintf(&b, " %s: get better at %s, from %s to %s.", ownPlanOption(c), c.Job, levelWords[c.Level], levelWords[c.Target])
 		case "closer":
 			fmt.Fprintf(&b, " %s: get closer to %s, friendship %d of %d.", ownPlanOption(c), c.Other, c.Score, sim.FriendAt)
+		case "teacher":
+			if c.Level >= 1 {
+				fmt.Fprintf(&b, " %s: become the teacher, teach at the school in the morning.", ownPlanOption(c))
+			} else {
+				fmt.Fprintf(&b, " %s: learn to write first, then become the teacher.", ownPlanOption(c))
+			}
+		case "near":
+			fmt.Fprintf(&b, " %s: live near your %s %s, %d squares from %s's home.", ownPlanOption(c), c.Rel, c.Other, c.Score, c.Other)
 		}
 	}
 	b.WriteString(" You may also choose no plan. Plans last for days and are a wish, not an order.")
@@ -363,8 +406,13 @@ func planPrompt(v sim.ChoiceView) string {
 
 // ownPlanOption words a candidate the way the choices name it.
 func ownPlanOption(c sim.OwnPlanCandidate) string {
-	if c.Kind == "trade" {
+	switch c.Kind {
+	case "trade":
 		return "trade:" + c.Job
+	case "near":
+		return "near:" + c.Other
+	case "teacher":
+		return "teach" // the plan answer; the morning job answer is "teacher"
 	}
 	return "closer:" + c.Other
 }
@@ -458,6 +506,18 @@ func choicePrompt(v sim.ChoiceView) string {
 			fmt.Fprintf(&b, "Your plan: become a %s %s (level %d of %d), day %d of your plan.\n", levelWords[min(v.Plan.Target, len(levelWords)-1)], v.Plan.Job, v.Plan.Level, v.Plan.Target, v.Plan.Day)
 		case "closer":
 			fmt.Fprintf(&b, "Your plan: get closer to %s (friendship %d of %d), day %d of your plan.\n", v.Plan.Other, v.Plan.Score, sim.FriendAt, v.Plan.Day)
+		case "teacher":
+			if v.Plan.Level < 1 {
+				fmt.Fprintf(&b, "Your plan: become the teacher — first learn to write, day %d of your plan.\n", v.Plan.Day)
+			} else {
+				fmt.Fprintf(&b, "Your plan: become the teacher at the school, day %d of your plan.\n", v.Plan.Day)
+			}
+		case "near":
+			if v.Plan.Dist >= 0 {
+				fmt.Fprintf(&b, "Your plan: live near your %s %s (%d squares from %s's home), day %d of your plan.\n", v.Plan.Rel, v.Plan.Other, v.Plan.Dist, v.Plan.Other, v.Plan.Day)
+			} else {
+				fmt.Fprintf(&b, "Your plan: live near your %s %s, day %d of your plan.\n", v.Plan.Rel, v.Plan.Other, v.Plan.Day)
+			}
 		}
 	}
 	switch v.Slot {
@@ -608,6 +668,9 @@ func eveningLines(b *strings.Builder, v sim.ChoiceView) {
 	b.WriteString("- company: sit and talk with others. Talking turns people into friends. Two close friends become a couple, get a home together and can have children. ")
 	if v.Plan.Kind == "closer" {
 		fmt.Fprintf(b, "Your plan is to get closer to %s: company, and talking to %s, helps it along. ", v.Plan.Other, v.Plan.Other)
+	}
+	if v.Plan.Kind == "near" {
+		fmt.Fprintf(b, "Your plan is to live near %s: company, and talking to %s, helps it along. ", v.Plan.Other, v.Plan.Other)
 	}
 	switch {
 	case v.Partner != "" && v.Children > 0:

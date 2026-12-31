@@ -243,22 +243,33 @@ other, the season, the food in store, a recent birth or death.
 
 Grown-ups make plans of their own that last for days. A grown-up without a
 plan is asked about one, like a job choice, with at most four plans that are
-possible for it now and "no plan". Two kinds exist so far: a trade — reach
-the next level in a job it is not the best in yet — and get closer to
-somebody it knows a little, to become friends. The feed says when one begins
-("Mira wants to become a good builder.", "Mira wants to get closer to Ada.")
-and when it ends: reached ("Mira is a good builder now, as wanted.") or given
-up after `own_plans_days` days without getting there, or at once when it
-becomes impossible. After an end or a "no plan" the person is not asked again
-for `own_plans_gap` days.
+possible for it now and "no plan". Four kinds: a trade — reach the next
+level in a job it is not the best in yet; the teacher — teach at the school,
+learning to write first when it cannot write yet; live near — a home at
+most `own_plans_near` squares (6 at first) from a parent, a grown-up child,
+a brother or sister, or a close friend; and get closer to somebody it knows
+a little, to become friends. The feed says when one begins
+("Mira wants to become a good builder.", "Mira wants to become the teacher,
+and first to learn to write.", "Mira wants to live near Ada, its sibling.")
+and when it ends: reached ("Mira is a good builder now, as wanted.",
+"Mira lives near Ada now, as wanted.") or given up after `own_plans_days`
+days without getting there, or at once when it becomes impossible — the
+other person died, or the school burned down. After an end or a "no plan"
+the person is not asked again for `own_plans_gap` days.
 
 A plan is a wish, not an order. It is one short line in the job and evening
 choices: a trade plan steers the morning toward that job when the village
-can spare a hand, and a get-closer plan spends the evening in company, with
-talking to that person first. Hunger, small children, an empty store and
-what the village lacks still come first. The selected person's panel shows
-the plan near the top, with why and how far it is: "Wants to become a fair
-builder · level 1 of 2 · day 3".
+can spare a hand, a teacher plan steers a writer to the school and a
+non-writer to build on the archive site, and a get-closer plan spends the
+evening in company, with talking to that person first. A "live near" plan
+moves at midnight, with its partner and small children, into a free place
+in a house within reach of the other person's home — nobody else loses a
+bed by it. Hunger, small children, an empty store and what the village
+lacks still come first. The selected person's panel shows the plan near
+the top, with why and how far it is: "Wants to become a fair builder · level
+1 of 2 · day 3", "Wants to become the teacher · learning to write first ·
+day 3", "Wants to live near its sibling Ada · 25 squares from its home ·
+looking for a place · day 3".
 
 It is the rule `own_plans`, 1 in a new world; a save from before the rule
 loads with it 0. The numbers are admin rules:
@@ -268,6 +279,7 @@ loads with it 0. The numbers are admin rules:
 | `own_plans` | 1 | 0 off, 1 on |
 | `own_plans_days` | 20 | game days before a plan is given up |
 | `own_plans_gap` | 5 | game days between two plan asks |
+| `own_plans_near` | 6 | squares, at most, for two homes to count as near |
 
 ## Talking during the day
 

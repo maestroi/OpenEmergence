@@ -669,6 +669,7 @@ type World struct {
 	ownPlanBegun   int
 	ownPlanReached int
 	ownPlanGivenUp int
+	ownPlanBegunBy map[string]int // plans begun, by kind
 
 	yard      Graveyard // tidy.go: the graveyard, empty until the first death
 	fieldOcc  []bool    // tidy: which squares are a field, rebuilt when the field list changes

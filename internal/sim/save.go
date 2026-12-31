@@ -331,11 +331,12 @@ type SaveDoc struct {
 	ReactSeq     int               `json:"reactSeq,omitempty"`
 	// ownplans.go: the plan counters ride the hash with the rule on,
 	// so they ride the save too.
-	OwnPlanBegun   int      `json:"ownPlanBegun,omitempty"`
-	OwnPlanReached int      `json:"ownPlanReached,omitempty"`
-	OwnPlanGivenUp int      `json:"ownPlanGivenUp,omitempty"`
-	Hashes         []uint64 `json:"hashes,omitempty"`
-	States         []uint64 `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
+	OwnPlanBegun   int            `json:"ownPlanBegun,omitempty"`
+	OwnPlanReached int            `json:"ownPlanReached,omitempty"`
+	OwnPlanGivenUp int            `json:"ownPlanGivenUp,omitempty"`
+	OwnPlanBegunBy map[string]int `json:"ownPlanBegunBy,omitempty"`
+	Hashes         []uint64       `json:"hashes,omitempty"`
+	States         []uint64       `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
 }
 
 // mapSize is the size of the document's map.
@@ -586,6 +587,12 @@ func (w *World) Snapshot() SaveDoc {
 	}
 	doc.ReactSeq = w.reactSeq
 	doc.OwnPlanBegun, doc.OwnPlanReached, doc.OwnPlanGivenUp = w.ownPlanBegun, w.ownPlanReached, w.ownPlanGivenUp
+	if len(w.ownPlanBegunBy) > 0 { // a copy: the live world keeps counting
+		doc.OwnPlanBegunBy = make(map[string]int, len(w.ownPlanBegunBy))
+		for k, n := range w.ownPlanBegunBy {
+			doc.OwnPlanBegunBy[k] = n
+		}
+	}
 	for _, r := range w.Rules().List() {
 		doc.Rules = append(doc.Rules, SaveRule{Name: r.Name, Value: r.Value})
 	}
@@ -704,6 +711,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		ownPlanBegun:   doc.OwnPlanBegun,              // ownplans.go
 		ownPlanReached: doc.OwnPlanReached,            // ownplans.go
 		ownPlanGivenUp: doc.OwnPlanGivenUp,            // ownplans.go
+		ownPlanBegunBy: doc.OwnPlanBegunBy,            // ownplans.go
 		births:         doc.Births,
 		deaths:         slices.Clone(doc.Deaths),
 		wear:           copyIntMap(doc.Wear),
