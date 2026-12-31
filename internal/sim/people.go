@@ -187,9 +187,9 @@ func (w *World) learnFrom(i, j int) {
 	k := slices.Index(best[:], slices.Max(best[:]))
 	most := min(best[k], w.Rule("level_work")*taught*taught)
 	gain := w.Rule("teach_work") * w.level(best[k]) * (5 + p.Stats[Intelligence]) / 10
-	if w.careOn() && w.Old(j) {
+	if w.Old(j) {
 		gain /= fromOld
-	} else if w.careOn() {
+	} else {
 		gain /= fromParent
 	}
 	p.Work[k] = max(p.Work[k], min(most, p.Work[k]+gain))

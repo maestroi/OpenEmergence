@@ -2,30 +2,28 @@ package sim
 
 import "slices"
 
-// The rule `care`: people live long, and those who cannot do a full day's work
+// Care: people live long, and those who cannot do a full day's work
 // cost the village something. A small child has to be looked after: by a
 // grandparent who is old, else by its parents, and that time is not worked. An
 // older child picks berries and carries a little. The old work less, and teach
 // their grandchildren. A couple with its hands full waits for the next child.
-// It needs `years` and `people`; with the rule off nothing changes.
+// Without `shifts` there is none of this.
 
 const (
 	helpEvery = 4  // an older child does something useful every so many ticks
 	mostCare  = 90 // % of its work at most that somebody misses
 	handsFull = 2  // small children a couple has at most, without a grandparent
-	// A childhood is long: a child learns this many times slower a day than without
-	// the rule, so that a parent teaches it about as much as before in all.
+	// A childhood is long, so a child learns this many times slower a day than a
+	// grown-up would from the same teacher.
 	fromParent = 8
 	fromOld    = 3
 )
 
-func (w *World) careOn() bool { return w.ruleAt(ruleCare) > 0 && w.yearsOn() && w.peopleOn() }
-
-// childDays is how long a childhood is: with the rule at most a quarter of a
+// childDays is how long a childhood is: at most a quarter of a
 // life, or a village that is given short lives dies before anybody is grown up.
 func (w *World) childDays() int {
 	days, life := w.ruleAt(ruleChildDays), w.ruleAt(ruleLife)
-	if w.careOn() && life > 0 {
+	if w.shiftsOn() && life > 0 {
 		return min(days, max(1, life/4))
 	}
 	return days
@@ -35,7 +33,7 @@ func (w *World) childDays() int {
 // first half of its childhood.
 func (w *World) Small(c int) bool {
 	v := &w.villagers[c]
-	return w.careOn() && !v.Dead && v.IsChild && 2*(w.tick-v.bornTick) < w.childDays()*DayTicks
+	return w.shiftsOn() && !v.Dead && v.IsChild && 2*(w.tick-v.bornTick) < w.childDays()*DayTicks
 }
 
 // appetite is what villager i gets hungrier in this tick: a small child eats half.
@@ -78,7 +76,7 @@ func (w *World) grandparent(i, c int) bool {
 // Care is the small children villager i looks after, and the share of its work
 // in % that it misses for them.
 func (w *World) Care(i int) (kids []int, share int) {
-	if !w.careOn() || w.villagers[i].Dead || w.villagers[i].IsChild {
+	if !w.shiftsOn() || w.villagers[i].Dead || w.villagers[i].IsChild {
 		return nil, 0
 	}
 	for c := range w.villagers {
@@ -95,7 +93,7 @@ func (w *World) Care(i int) (kids []int, share int) {
 // missing is the share of its work in % that villager i does not do: the
 // children it looks after, and its age. In need everybody works as hard as they can.
 func (w *World) missing(i int) int {
-	if !w.careOn() || w.need() {
+	if !w.shiftsOn() || w.need() {
 		return 0
 	}
 	_, share := w.Care(i)
@@ -112,7 +110,7 @@ func (w *World) need() bool { return w.foodReserve(w.Survivors()) < w.Rule("birt
 // goes below 0 with what it misses. "" when it works on.
 func (w *World) pause(i int) string {
 	p := &w.villagers[i].person
-	if !w.careOn() || p.Spare > -100 || w.need() {
+	if !w.shiftsOn() || p.Spare > -100 || w.need() {
 		return ""
 	}
 	p.Spare += 100
@@ -128,7 +126,7 @@ func (w *World) pause(i int) string {
 // brings them in, slowly. "" while it plays or walks.
 func (w *World) helps(i int) string {
 	v := &w.villagers[i]
-	if !w.careOn() || w.Small(i) || w.tick%DayTicks >= w.Rule("evening_at") || (w.tick+i)%helpEvery != 0 {
+	if !w.shiftsOn() || w.Small(i) || w.tick%DayTicks >= w.Rule("evening_at") || (w.tick+i)%helpEvery != 0 {
 		return ""
 	}
 	if act := w.forage(i, 5, ""); act != "" || len(v.path) > 0 {
@@ -142,7 +140,7 @@ func (w *World) helps(i int) string {
 
 // busyHome reports whether the couple i and j cannot look after one more child.
 func (w *World) busyHome(i, j int) bool {
-	if !w.careOn() {
+	if !w.shiftsOn() {
 		return false
 	}
 	n := 0
@@ -159,7 +157,7 @@ func (w *World) busyHome(i, j int) bool {
 // careReserve is the food in store, in tenths of a day, that a birth takes on top
 // of the rest: the more small children there are for those who work, the more.
 func (w *World) careReserve() int {
-	if !w.careOn() {
+	if !w.shiftsOn() {
 		return 0
 	}
 	small, workers := 0, 0
@@ -178,7 +176,7 @@ func (w *World) careReserve() int {
 func (w *World) mentor(c int) int {
 	best, most := -1, 0
 	for i := range w.villagers {
-		if v := &w.villagers[i]; !v.Dead && w.careOn() && w.Old(i) && w.grandparent(i, c) {
+		if v := &w.villagers[i]; !v.Dead && w.Old(i) && w.grandparent(i, c) {
 			if m := slices.Max(v.person.Work[:]); w.level(m) > 0 && m > most {
 				best, most = i, m
 			}

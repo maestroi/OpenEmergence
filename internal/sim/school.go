@@ -26,7 +26,7 @@ import "slices"
 // a parent teaches, never past level 2. With less than two days of food in
 // store, or while a building burns, nobody goes.
 
-func (w *World) schoolOn() bool { return w.careOn() }
+func (w *World) schoolOn() bool { return w.shiftsOn() }
 
 // olderChild reports whether villager j is a child in the second half of its
 // childhood — the age home learning starts at.

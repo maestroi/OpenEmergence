@@ -179,10 +179,7 @@ var defaultRuleTable = []Rule{
 	// jobs the places that what stands has work for. It needs `land`. 1 in a new
 	// world; a save from before the rule loads with 0.
 	{Name: "sizes", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
-	// Care (care.go): 1 makes children and the old cost something. It needs
-	// `years` and `people`. 1 in a new world; a save from before the rule loads
-	// with 0, and with the shorter lives of that time (layout.go shortLives).
-	{Name: "care", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	// Care (care.go): what children and the old cost.
 	{Name: "care_time", Unit: "% of somebody's work that a small child takes", Default: 40, Min: 0, Max: 100},
 	{Name: "care_food", Unit: "food in store a birth takes, tenths of a day, with a small child for every worker", Default: 100, Min: 0, Max: 500},
 	{Name: "old_work", Unit: "% of the work that an old person still does", Default: 50, Min: 10, Max: 100},
@@ -310,7 +307,6 @@ var (
 	ruleEvolve     = ruleIndex("evolve")
 	ruleYears      = ruleIndex("years")
 	rulePeople     = ruleIndex("people")
-	ruleCare       = ruleIndex("care")
 	ruleLife       = ruleIndex("life_days")
 	ruleChildDays  = ruleIndex("child_days")
 	ruleEatRelief  = ruleIndex("eat_relief")
