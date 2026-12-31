@@ -34,8 +34,6 @@ func TestWritingSubjectLabels(t *testing.T) {
 // author's list place, or "somebody the village has forgotten".
 func TestWritingLearnedNamesTheAuthor(t *testing.T) {
 	w := hamlet(t, 20, 2)
-	w.Rules().Set("writing", 1)
-	w.Rules().Set("years", 0)
 	w.beginLives() // Places[i] is a life-book ID, not the villager index
 
 	author, reader := 0, 1

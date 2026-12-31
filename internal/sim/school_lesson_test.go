@@ -92,7 +92,7 @@ func TestSchoolLesson(t *testing.T) {
 	// The rule switched off: no lesson.
 	w = schoolMorningWorld(t, 100)
 	w.villagers[1].schoolMornings = 2
-	if err := w.SetRule("school", 0); err != nil {
+	if err := w.SetRule("shifts", 0); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, _, ok := w.SchoolLesson(1); ok {
@@ -193,7 +193,7 @@ func TestSchoolPupilsOfTeacher(t *testing.T) {
 	w = schoolMorningWorld(t, 100)
 	w.villagers[0].wasTeacher = true
 	w.villagers[1].schoolMornings = 1
-	if err := w.SetRule("school", 0); err != nil {
+	if err := w.SetRule("shifts", 0); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.SchoolPupils(0); got != nil {

@@ -18,9 +18,6 @@ import "testing"
 // legs see only the growth loop and the execute hooks, no wandering hands.
 func rootsWorld(seed int64) *World {
 	w := NewWorld(seed)
-	if err := w.Rules().Set("nature", 1); err != nil {
-		panic(err)
-	}
 	w.Tick() // the calendar begins: yearsTick sets calendar.Start on the first tick
 	for i := range w.villagers {
 		w.villagers[i].Dead = true
@@ -169,7 +166,7 @@ func TestNatureRoots(t *testing.T) {
 		}
 	}
 
-	// --- with nature 0 nothing grows in winter; with years 0 there is no
+	// --- with nature 0 nothing grows in winter; with shifts 0 there is no
 	// winter and only grain ---
 	{
 		w := NewWorld(45) // nature 0 is the default
@@ -191,26 +188,26 @@ func TestNatureRoots(t *testing.T) {
 			t.Fatalf("with nature 0 the winter tile grew (%d) or holds roots", w.field[0].Growth)
 		}
 		w2 := NewWorld(46)
-		if err := w2.Rules().Set("years", 0); err != nil {
+		if err := w2.Rules().Set("shifts", 0); err != nil {
 			t.Fatal(err)
 		}
-		w2.Tick() // the calendar begins (and yearsTick keeps it empty with years 0)
+		w2.Tick() // the calendar begins (and yearsTick keeps it empty with shifts 0)
 		for i := range w2.villagers {
 			w2.villagers[i].Dead = true
 		}
-		w2.tick = winterTick(w2) // with years 0 this is no winter at all
+		w2.tick = winterTick(w2) // with shifts 0 this is no winter at all
 		w2.villagers[0].X, w2.villagers[0].Y = w2.field[0].X, w2.field[0].Y
 		if !w2.execute(0, Decision{Action: "plant"}) {
 			t.Fatal("plant refused")
 		}
 		if w2.field[0].Roots {
-			t.Fatal("with years 0 the planting holds roots")
+			t.Fatal("with shifts 0 the planting holds roots")
 		}
 		for k := 0; k < 300; k++ {
 			w2.Tick()
 		}
 		if w2.field[0].Growth < 250 {
-			t.Fatalf("with years 0 the grain only grew %d ticks — there is no winter", w2.field[0].Growth)
+			t.Fatalf("with shifts 0 the grain only grew %d ticks — there is no winter", w2.field[0].Growth)
 		}
 	}
 }

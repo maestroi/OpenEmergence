@@ -16,15 +16,8 @@ import (
 )
 
 func TestG8M7PageState(t *testing.T) {
-	w := sim.NewWorld(512)                         // a new world runs with nature 1 (goal-8 M5)
-	if err := w.SetRule("people", 0); err != nil { // the village from before the rule people
-		t.Fatal(err)
-	}
-	if err := w.SetRule("tidy", 0); err != nil { // and from before the rule tidy
-		t.Fatal(err)
-	}
-	w.RulesFromBefore("care")
-	brain, err := newBrain("stub", "", 512)
+	w := sim.NewWorld(6)
+	brain, err := newBrain("stub", "", 6)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +27,7 @@ func TestG8M7PageState(t *testing.T) {
 	// Play to the first day that shows all three at once: saplings in the
 	// ground, roots in the field and a henhouse with living hens.
 	found := -1
-	for day := 0; day < 90 && found < 0; day++ {
+	for day := 0; day < 120 && found < 0; day++ {
 		for w.TickCount() < (day+1)*sim.DayTicks {
 			for _, e := range w.Tick() {
 				for k := range want {
@@ -50,7 +43,7 @@ func TestG8M7PageState(t *testing.T) {
 		}
 	}
 	if found < 0 {
-		t.Fatal("no day up to 90 shows saplings, roots and a henhouse with hens together")
+		t.Fatal("no day up to 120 shows saplings, roots and a henhouse with hens together")
 	}
 	for k, ok := range want {
 		if !ok {

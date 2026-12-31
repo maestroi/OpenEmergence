@@ -22,7 +22,7 @@ func TestPeoplePage(t *testing.T) {
 	}
 	for _, on := range []int{1, 0} {
 		w := sim.NewWorld(3)
-		if err := w.SetRule("people", on); err != nil {
+		if err := w.SetRule("shifts", on); err != nil {
 			t.Fatal(err)
 		}
 		w.SetBrain(llm.NewStub(3))

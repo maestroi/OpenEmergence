@@ -24,9 +24,9 @@ func hamlet(t *testing.T, n, stage int) *World {
 		v.X, v.Y, v.Home, v.Hunger, v.Energy, v.Carry = 30, 32, len(w.buildings)-1, 0, 100, 0
 	}
 	w.rules.Set("harvest_food", 10) // food is no reason to build now
+	w.rules.Set("winter_days", 0)   // nor is the winter
 	w.rules.Set("hunger_per_tick", 0)
 	w.rules.Set("house_beds", 7) // three places are free in every house
-	w.rules.Set("town", 0)       // the hamlet pins the world before the town rule (M5)
 	for x := 8; x < 18; x++ {
 		w.field = append(w.field, FieldTile{X: x, Y: 50}, FieldTile{X: x, Y: 51})
 	}
@@ -62,13 +62,10 @@ func said(w *World, text string) bool {
 
 func TestEvolveRules(t *testing.T) {
 	w := NewWorld(1)
-	if w.Rule("evolve") != 1 {
-		t.Error("a new world does not evolve")
-	}
 	if w.Rule("rebuild") != 0 { // its proof failed on 64 maps
 		t.Error("a new world moves buildings by itself")
 	}
-	for _, name := range []string{"evolve", "rebuild"} {
+	for _, name := range []string{"rebuild"} {
 		if err := w.SetRule(name, 2); err == nil || !strings.Contains(err.Error(), "outside") {
 			t.Errorf("%s = 2: %v, want it refused as out of range", name, err)
 		}
@@ -81,6 +78,7 @@ func TestEvolveStage(t *testing.T) {
 		t.Fatalf("a new village is a %q on its way to a %q, missing %q", name, next, missing)
 	}
 	need := stages[1]
+	w.SetRule("quiet_places", 0) // or a shy village needs fewer people
 	w.villagers = nil
 	for len(w.villagers) < need.people {
 		w.villagers = append(w.villagers, Villager{ID: len(w.villagers), Name: string(rune('a' + len(w.villagers))), Health: 100, Home: 1})
@@ -117,7 +115,7 @@ func TestEvolveStage(t *testing.T) {
 }
 
 func TestEvolveUpgrade(t *testing.T) {
-	w := hamlet(t, 10, 0)
+	w := townHamlet(t, 30, 0) // with fewer than half its people a village upgrades nothing
 	if why := w.AdminUpgrade(1); why == nil || !strings.Contains(why.Error(), "wooden camp") {
 		t.Errorf("a camp builds in stone: %v", why)
 	}
@@ -155,7 +153,8 @@ func TestEvolveUpgrade(t *testing.T) {
 	if w.Tick(); w.villagers[0].Energy <= w.villagers[5].Energy {
 		t.Errorf("energy %d after a tick in a stone house, %d in a wooden one", w.villagers[0].Energy, w.villagers[5].Energy)
 	}
-	store := len(w.buildings) - 1
+	store := 5
+	w.village.Wood, w.village.Stone = 100, 100
 	if err := w.AdminUpgrade(store); err != nil {
 		t.Fatal(err)
 	}
@@ -170,16 +169,18 @@ func TestEvolveUpgrade(t *testing.T) {
 
 // The village upgrades by itself: first the building most people use.
 func TestEvolveUpgradesByItself(t *testing.T) {
-	w := hamlet(t, 15, 1)
+	w := townHamlet(t, 30, 1)
 	w.SetRule("rebuild", 0)
-	w.buildings = w.buildings[:4] // the houses and one store, which everybody uses
-	w.buildings = append(w.buildings, Building{Kind: "storehouse", X: 42, Y: 30, Done: true})
+	w.SetRule("disasters", 0)
+	w.village.Wood, w.village.Stone = 220, 220
+	w.buildings = append(w.buildings, Building{Kind: "storehouse", X: 30, Y: 36, Done: true}) // 30 people want three
+	coops(w)
 	w.villagers[5].Home = 3 // six in the third house
-	until(t, w, 60, "everything in stone", func() bool {
+	until(t, w, 120, "everything in stone", func() bool {
 		if w.buildings[2].Level > w.buildings[3].Level && w.buildings[2].Kind == "house" {
 			t.Fatal("the house with four people came before the one with six")
 		}
-		return !slices.ContainsFunc(w.buildings, func(b Building) bool { return b.Level == 0 })
+		return !slices.ContainsFunc(w.buildings, func(b Building) bool { return b.Level == 0 && b.Kind != "henhouse" && b.Kind != "farm_plot" })
 	})
 	hungry := hamlet(t, 15, 1)
 	hungry.village.Food = 5
@@ -266,7 +267,7 @@ func TestEvolveDemolish(t *testing.T) {
 	if !w.clearFootprint("house", 20, 24) {
 		t.Error("the squares are not free again")
 	}
-	w.SetRule("evolve", 0)
+	w.SetRule("shifts", 0)
 	refuse(1, "evolve")
 }
 
@@ -286,7 +287,7 @@ func TestEvolveDemolishStrandsNobody(t *testing.T) {
 func TestEvolveDemolishFarmPlot(t *testing.T) {
 	w := hamlet(t, 5, 0)
 	was := len(w.field)
-	w.buildings = append(w.buildings, Building{Kind: "farm_plot", X: 40, Y: 40, Done: true})
+	w.buildings = append(w.buildings, Building{Kind: "farm_plot", X: 40, Y: 40, Done: true, Sized: true})
 	w.addPlotTiles(3)
 	if err := w.AdminDemolish(3); err != nil {
 		t.Fatal(err)
@@ -295,7 +296,7 @@ func TestEvolveDemolishFarmPlot(t *testing.T) {
 	if len(w.field) != was {
 		t.Errorf("%d field squares, %d before the plot", len(w.field), was)
 	}
-	w.buildings = append(w.buildings, Building{Kind: "farm_plot", X: 40, Y: 40, Done: true})
+	w.buildings = append(w.buildings, Building{Kind: "farm_plot", X: 40, Y: 40, Done: true, Sized: true})
 	w.addPlotTiles(3)
 	for food := 1; food == 1 || w.lacks() == "farm_plot"; food++ { // just enough with the plot
 		w.rules.Set("harvest_food", food)
@@ -343,14 +344,18 @@ func TestEvolveRemovalShiftsIndexes(t *testing.T) {
 // farHouse is a hamlet whose third house stands far from everything. All the
 // others came to stand where they do a moment ago, so only that one may move.
 func farHouse(t *testing.T) *World {
-	w := hamlet(t, 15, 1)
+	w := townHamlet(t, 30, 1)
 	w.SetRule("rebuild", 1)
+	w.buildings = append(w.buildings, Building{Kind: "storehouse", X: 30, Y: 36, Done: true}) // 30 people want three
+	coops(w)
 	w.tick = 2
 	for i := range w.buildings {
-		w.buildings[i].Level, w.buildings[i].Moved = 1, 1
+		if w.buildings[i].Moved = 1; w.buildings[i].Kind != "henhouse" {
+			w.buildings[i].Level = 1
+		}
 	}
 	w.buildings[3].Moved = 0
-	w.buildings[3].X, w.buildings[3].Y = 4, 4
+	w.buildings[3].X, w.buildings[3].Y = 10, 30
 	return w
 }
 
@@ -369,7 +374,7 @@ func TestEvolveMoves(t *testing.T) {
 		}
 		near := 0
 		for _, b := range w.buildings {
-			if b.X == 4 && b.Task == "" {
+			if b.X == 10 && b.Task == "" {
 				near++
 			}
 		}
@@ -381,14 +386,14 @@ func TestEvolveMoves(t *testing.T) {
 				}
 			}
 		}
-		return near == 0 && !slices.ContainsFunc(w.buildings, func(b Building) bool { return b.X == 4 })
+		return near == 0 && !slices.ContainsFunc(w.buildings, func(b Building) bool { return b.X == 10 })
 	})
 	if !said(w, "closer") {
 		t.Error("the feed does not say why the house moved")
 	}
 	// it stays put for 30 days, also when the store goes away from it
 	i := slices.IndexFunc(w.buildings, func(b Building) bool { return b.Moved > 1 })
-	w.buildings[i].X, w.buildings[i].Y = 4, 4
+	w.buildings[i].X, w.buildings[i].Y = 10, 30
 	since := w.buildings[i].Moved
 	w.village = Village{Food: 200, Wood: 100, Stone: 100}
 	for _, days := range []int{1, 15, 29} {
@@ -405,20 +410,27 @@ func TestEvolveMoves(t *testing.T) {
 }
 
 func TestEvolveMovesOnlyWhenItPays(t *testing.T) {
+	plan := func(w *World) { // three days, or until something moves
+		for i := 0; i < 3*DayTicks && w.move == nil; i++ {
+			w.Tick()
+		}
+	}
+	w := farHouse(t)
+	if plan(w); w.move == nil || w.move.Old != 3 {
+		t.Fatal("the far house does not move, so the rest shows nothing")
+	}
 	still := func(what string, change func(w *World)) {
 		t.Run(what, func(t *testing.T) {
 			t.Parallel()
 			w := farHouse(t)
 			change(w)
-			for i := 0; i < 3*DayTicks; i++ {
-				if w.Tick(); w.move != nil {
-					t.Fatalf("moves %+v", w.buildings[w.move.Old])
-				}
+			if plan(w); w.move != nil {
+				t.Fatalf("moves %+v", w.buildings[w.move.Old])
 			}
 		})
 	}
 	still("rebuild 0", func(w *World) { w.SetRule("rebuild", 0) })
-	still("evolve 0", func(w *World) { w.SetRule("evolve", 0) })
+	still("shifts 0", func(w *World) { w.SetRule("shifts", 0) })
 	still("a food shortage", func(w *World) { w.village.Food = 10; w.rules.Set("harvest_food", 1); w.SetBrain(always("none")) })
 	still("nobody lives there", func(w *World) {
 		for i := range w.villagers {
@@ -427,33 +439,37 @@ func TestEvolveMovesOnlyWhenItPays(t *testing.T) {
 			}
 		}
 	})
+	spot := func(w *World) (int, int) { // the best one, once the farm of the first morning stands
+		w.SetRule("rebuild", 0)
+		for range DayTicks {
+			w.Tick()
+		}
+		w.SetRule("rebuild", 1)
+		return w.bestSpot("house")
+	}
 	still("one step nearer", func(w *World) {
-		x, y := w.bestSpot("house")
+		x, y := spot(w)
 		w.buildings[3].X, w.buildings[3].Y = x, y
 	})
 	still("one step nearer for everybody", func(w *World) {
+		x, y := spot(w)
 		for i := range w.buildings {
 			w.buildings[i].Moved = 1
 		}
-		x, y := w.bestSpot("house")
 		w.buildings[3].X, w.buildings[3].Y, w.buildings[3].Moved = x-1, y, 0
 	})
 	still("no material", func(w *World) { w.village.Wood = 0 })
 }
 
-// A building that only this test knows, a workshop, needs the spot of a house.
+// A workshop as big as a house needs the spot of a house.
 func TestEvolveMakesRoom(t *testing.T) {
-	wasSpec, hadSpec := buildingSpecs["workshop"] // the product knows a workshop since goal-7 M2
-	buildingSpecs["workshop"] = buildingSpec{6, 2, 10, 2, 2}
+	wasSpec := sizedSpecs["workshop"]
+	sizedSpecs["workshop"] = buildingSpec{6, 2, 10, 2, 2}
 	was := stages
 	stages = slices.Clone(stages)
-	stages[1].builds = append(slices.Clone(stages[1].builds), wish{kind: "workshop", want: 1, over: []string{"house"}})
+	stages[1].builds = []wish{{kind: "workshop", want: 1, over: []string{"house"}}} // and no henhouse
 	t.Cleanup(func() {
-		if hadSpec {
-			buildingSpecs["workshop"] = wasSpec
-		} else {
-			delete(buildingSpecs, "workshop")
-		}
+		sizedSpecs["workshop"] = wasSpec
 		stages = was
 	})
 
@@ -462,7 +478,6 @@ func TestEvolveMakesRoom(t *testing.T) {
 	island := func() *World {
 		w := hamlet(t, 10, 1)
 		w.SetRule("rebuild", 1)
-		w.SetRule("town", 1)   // wished() never names a workshop without the town rule (town.go)
 		w.SetRule("pit_at", 0) // so that lacks() reaches the wish and not the pit's case
 		for i := range w.buildings {
 			w.buildings[i].Level = 1
@@ -539,12 +554,6 @@ func TestEvolveInTheStateHash(t *testing.T) {
 	for _, s := range steps {
 		s.do()
 		check(s.what)
-	}
-	w.SetRule("evolve", 0)
-	h := w.StateHash()
-	w.stage, w.move, w.buildings[1].Level = 0, nil, 0
-	if w.StateHash() != h {
-		t.Error("evolve 0: the new state is in the hash")
 	}
 }
 

@@ -235,13 +235,9 @@ func TestBuildings(t *testing.T) {
 		t.Errorf("fish without a hut: %d fish after 6 ticks, want 2 (catch_fish 2, rules/thriving.json — T3a)", w4.villagers[0].CarryFish)
 	}
 
-	// --- the farm plot adds 8 field tiles next to it ---
+	// --- the farm plot adds its field next to it ---
 	w5 := NewWorld(1)
-	w5.SetRule("land", 0) // the old farm; land_test.go and sizes_test.go have the new ones
-	w5.SetRule("care", 0) // and long lives
-	w5.SetRule("life_days", 120)
-	w5.SetRule("child_days", 12)
-	w5.village.Wood = 4
+	w5.village.Wood = 6
 	px, py := w5.firstBuildTile("farm_plot")
 	if px < 0 || !w5.execute(0, Decision{Action: "propose", Target: fmt.Sprintf("farm_plot,%d,%d", px, py), Source: "stub"}) {
 		t.Fatalf("farm plot site not opened (%d,%d): %s", px, py, w5.proposeRefusal)
@@ -249,16 +245,16 @@ func TestBuildings(t *testing.T) {
 	pi := w5.openSites()[0]
 	fieldBefore := len(w5.field)
 	w5.villagers[0].X, w5.villagers[0].Y = px, py-1
-	w5.villagers[0].CarryWood = 4
+	w5.villagers[0].CarryWood = 6
 	w5.execute(0, Decision{Action: "deliver", Source: "stub"})
-	for k := 0; k < 6; k++ {
+	for k := 0; k < 9; k++ {
 		w5.execute(0, Decision{Action: "build", Source: "stub"})
 	}
 	if !w5.buildings[pi].Done {
-		t.Fatal("the farm plot is not done after 6 work ticks")
+		t.Fatal("the farm plot is not done after 9 work ticks")
 	}
-	if len(w5.field) != fieldBefore+8 {
-		t.Errorf("farm plot added %d field tiles, want 8 (GOAL table)", len(w5.field)-fieldBefore)
+	if len(w5.field) != fieldBefore+farmSquares {
+		t.Errorf("farm plot added %d field tiles, want %d", len(w5.field)-fieldBefore, farmSquares)
 	}
 	for _, f := range w5.field[fieldBefore:] {
 		if w5.tiles[f.Y*MapSize+f.X] != Grass {

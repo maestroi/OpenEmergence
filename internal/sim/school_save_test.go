@@ -75,7 +75,7 @@ func TestSchoolSavesMidMorning(t *testing.T) {
 	}
 
 	off := schoolMorningWorld(t, 100)
-	off.SetRule("school", 0)
+	off.SetRule("shifts", 0)
 	before := off.StateHash()
 	off.villagers[1].schoolMornings = 9
 	off.villagers[1].atSchoolTicks = 9

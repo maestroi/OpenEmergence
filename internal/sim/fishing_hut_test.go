@@ -13,7 +13,7 @@ import (
 // because lacks() never names a hut. Who changes that finds this test.
 func TestFishWorkHutNeedsAHut(t *testing.T) {
 	play := func(hut bool, work int) uint64 {
-		w := sized(1, 64, 1)
+		w := sized(1, 64)
 		if hut {
 			doc := w.Snapshot()
 			doc.Buildings = append(doc.Buildings, hutAtTheShore(t, w))

@@ -9,7 +9,6 @@ import "testing"
 
 func TestMetricsRowsCarryStageAndStoneIn(t *testing.T) {
 	w := NewWorld(1)
-	w.Rules().Set("layout", 0)          // the store is open on every side
 	w.Rules().Set("hunger_per_tick", 0) // no routine eat disturbs the day
 	// Stand beside the storehouse footprint (the m1b scan) and deposit 5
 	// stone — the one thing that brings stone into the store here.
@@ -18,7 +17,7 @@ scan:
 	for dy := -1; dy <= 2 && !found; dy++ {
 		for dx := -1; dx <= 2 && !found; dx++ {
 			x, y := w.Buildings()[0].X+dx, w.Buildings()[0].Y+dy
-			if x < 0 || y < 0 || x >= MapSize || y >= MapSize || !w.passable(x, y) {
+			if x < 0 || y < 0 || x >= MapSize || y >= MapSize || !w.passable(x, y) || !w.nextToStorehouse(y*w.size+x) {
 				continue
 			}
 			b := w.Buildings()[0]

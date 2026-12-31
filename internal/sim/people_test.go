@@ -75,10 +75,10 @@ func TestPeopleSaves(t *testing.T) {
 // Switched on in an old village, off and on again: everybody has stats at once,
 // children look like their parents, and what people are stays while it is off.
 func TestPeopleSwitchedOnLate(t *testing.T) {
-	w := peopled(t, 3, 64, map[string]int{"people": 0})
+	w := peopled(t, 4, 64, map[string]int{"shifts": 0})
 	ticks(w, 60*sim.DayTicks)
-	w.AdminSetRule("people", 1)
-	ticks(w, sim.DayTicks)
+	w.AdminSetRule("shifts", 1)
+	ticks(w, 20*sim.DayTicks) // the first children with two parents
 	alike(t, w)
 	was := map[string][4]int{}
 	for i, v := range w.Villagers() {
@@ -86,10 +86,10 @@ func TestPeopleSwitchedOnLate(t *testing.T) {
 			was[v.Name] = p.Stats
 		}
 	}
-	w.AdminSetRule("people", 0)
+	w.AdminSetRule("shifts", 0)
 	ticks(w, 100)
 	w = load(t, w.Snapshot())
-	w.AdminSetRule("people", 1)
+	w.AdminSetRule("shifts", 1)
 	ticks(w, 20*sim.DayTicks)
 	for i, v := range w.Villagers() {
 		p, ok := w.Person(i)
@@ -140,8 +140,7 @@ func alike(t *testing.T, w *sim.World) {
 // A newborn has stats and a wish from its first tick but knows nothing; when it
 // has grown up it has learned something from others, never more than level 2.
 func TestPeopleChildren(t *testing.T) {
-	w := peopled(t, 4, 64, map[string]int{"nature": 0})
-	w.RulesFromBefore("care")
+	w := peopled(t, 4, 64, map[string]int{"life_days": 120, "child_days": 12, "teach_work": 100}) // a short childhood with much to learn
 	seen, learned := map[string]bool{}, 0
 	was := map[string]bool{}
 	for range 45 * sim.DayTicks {
@@ -213,7 +212,7 @@ func TestPeopleLastSkilledDies(t *testing.T) {
 // stays when somebody takes another job.
 func TestPeopleSkillIsFaster(t *testing.T) {
 	stone := func(stat, work int) int {
-		w := peopled(t, 1, 64, map[string]int{"years": 0, "town": 0, "level_work": 100})
+		w := peopled(t, 1, 64, map[string]int{"level_work": 100})
 		ticks(w, 1)
 		doc := roundTrip(t, w.Snapshot())
 		doc.Rocks, doc.Bushes, doc.Hashes, doc.States = map[int]int{}, nil, nil, nil
@@ -263,10 +262,10 @@ func TestPeopleFromTheSeed(t *testing.T) {
 
 // With a full store a woodcutter fells nothing and replants the stumps, which is
 // woodcutter's work; with every stump planted it leaves the job. With room in the
-// store, and without the rule nature, it fells.
+// store it fells.
 func TestPeopleFullStorePlants(t *testing.T) {
-	run := func(wood, nature int) (chopped, bare, learned int, do string) {
-		w := peopled(t, 1, 64, map[string]int{"nature": nature, "years": 0})
+	run := func(wood int) (chopped, bare, learned int, do string) {
+		w := peopled(t, 1, 64, nil)
 		ticks(w, 1)
 		doc := roundTrip(t, w.Snapshot())
 		doc.Bushes, doc.Hashes, doc.States = nil, nil, nil
@@ -289,13 +288,10 @@ func TestPeopleFullStorePlants(t *testing.T) {
 		after := w.Snapshot()
 		return len(after.Stumps) - 2, 2 - len(after.Saplings), after.Villagers[0].Person.Work[3], after.Villagers[0].Shift.Failed
 	}
-	if chopped, bare, learned, failed := run(10000, 1); chopped != 0 || bare != 0 || learned == 0 || failed != "woodcutter" {
+	if chopped, bare, learned, failed := run(10000); chopped != 0 || bare != 0 || learned == 0 || failed != "woodcutter" {
 		t.Errorf("full store: %d trees felled, %d stumps bare, %d learned, out of work as %q", chopped, bare, learned, failed)
 	}
-	if chopped, _, _, _ := run(0, 1); chopped == 0 {
+	if chopped, _, _, _ := run(0); chopped == 0 {
 		t.Error("nobody fells for an empty store")
-	}
-	if chopped, bare, _, _ := run(10000, 0); chopped == 0 || bare != 2 {
-		t.Errorf("without nature: %d trees felled, %d stumps bare", chopped, bare)
 	}
 }

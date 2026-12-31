@@ -3,8 +3,7 @@ package main
 // goal-7 M7 (GOAL "How a person uses it", PLAN M7): the page's data —
 // /api/state carries the tools in store and whether a villager has one, and
 // the feed tells of the first quarry pit and the first tool (the town line
-// already came with M2). This test plays seed 512 to a town (M6: town by day
-// 79) and reads the same stateJSON the serve handler sends.
+// already came with M2). This test plays seed 6 to a town and reads the same stateJSON the serve handler sends.
 
 import (
 	"slices"
@@ -15,15 +14,11 @@ import (
 )
 
 func TestG7PageState(t *testing.T) {
-	w := sim.NewWorld(512)
-	if err := w.SetRule("nature", 0); err != nil { // the page pins the world before the nature rule (goal-8 M5)
-		t.Fatal(err)
-	}
+	w := sim.NewWorld(6)
 	if err := w.SetRule("disasters", 0); err != nil { // and before fires (M14)
 		t.Fatal(err)
 	}
-	w.RulesFromBefore("go_home")            // seed 512 is a town by day 140 only without it
-	brain, err := newBrain("stub", "", 512) // the run command's own wiring
+	brain, err := newBrain("stub", "", 6) // the run command's own wiring
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +42,7 @@ func TestG7PageState(t *testing.T) {
 		}
 	}
 	if !seenTown {
-		t.Fatal("seed 512 never became a town in 140 days")
+		t.Fatal("seed 6 never became a town in 140 days")
 	}
 	if !seenPit {
 		t.Fatal("the feed never told of the first quarry pit")

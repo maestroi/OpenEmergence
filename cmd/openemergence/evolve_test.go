@@ -19,7 +19,7 @@ import (
 // in the buildings list.
 func stoneWorld(t *testing.T) (w *sim.World, house, store, work int) {
 	t.Helper()
-	doc := layoutWorld(t, 1).Snapshot()
+	doc := layoutWorld(t).Snapshot()
 	doc.Stage = 1
 	houses := []int{}
 	for i, b := range doc.Buildings {
@@ -47,13 +47,13 @@ func stoneWorld(t *testing.T) (w *sim.World, house, store, work int) {
 }
 
 func TestEvolveState(t *testing.T) {
-	st := stateOf(layoutWorld(t, 1), nil)
+	st := stateOf(layoutWorld(t), nil)
 	if s := st.Village.Stage; s == nil || s.Name != "wooden camp" || s.Next != "stone village" || len(s.Missing) == 0 {
 		t.Errorf("after ten days the stage is %+v", s)
 	}
 	w, house, store, work := stoneWorld(t)
 	st = stateOf(w, nil)
-	if s := st.Village.Stage; s == nil || s.Name != "stone village" || s.Next != "" || len(s.Missing) > 0 {
+	if s := st.Village.Stage; s == nil || s.Name != "stone village" || s.Next != "town" || len(s.Missing) == 0 {
 		t.Errorf("the stage of a stone village is %+v", s)
 	}
 	for i, name := range map[int]string{house: "stone house", store: "big storehouse", work: "house"} {
@@ -69,7 +69,7 @@ func TestEvolveState(t *testing.T) {
 	if site < 0 || st.Village.Sites[site].Task != "upgrade" || !strings.Contains(st.Village.Sites[site].Need, "stone") {
 		t.Errorf("the upgrade is not among the sites: %+v", st.Village.Sites)
 	}
-	w.SetRule("evolve", 0)
+	w.SetRule("shifts", 0)
 	if st = stateOf(w, nil); st.Village.Stage != nil {
 		t.Error("a stage without the rule")
 	}
@@ -162,7 +162,7 @@ func TestEvolvePage(t *testing.T) {
 			t.Errorf("%v: tapping a house that is upgraded shows %q", size, got)
 		}
 	}
-	camp := stateOf(layoutWorld(t, 1), nil)
+	camp := stateOf(layoutWorld(t), nil)
 	got := run(camp, [2]string{"390", "844"}).Texts["village-panel"]
 	for _, want := range append([]string{"wooden camp", "stone village"}, camp.Village.Stage.Missing...) {
 		if !strings.Contains(got, want) {

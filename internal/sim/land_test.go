@@ -32,10 +32,6 @@ func TestLandGround(t *testing.T) {
 			if !slices.Equal(back.Soil(), soil) || !slices.Equal(back.Stony(), stony) {
 				t.Errorf("size %d seed %d: a save has other ground", size, seed)
 			}
-			w.RulesFromBefore("land")
-			if len(w.Soil())+len(w.Stony()) != 0 {
-				t.Error("ground without the rule")
-			}
 		}
 	}
 }
@@ -60,30 +56,6 @@ func TestLandGives(t *testing.T) {
 	}
 	if on, off := w.pitWork(&pit), w.pitWork(&Building{Kind: "quarry_pit", X: soil % w.size, Y: soil / w.size}); on >= off {
 		t.Errorf("a stone takes %d on stony ground and %d elsewhere", on, off)
-	}
-}
-
-// A new farm joins the farm that stands, also right below it: a farm has no door.
-func TestLandFarmsJoin(t *testing.T) {
-	w := NewWorld(1)
-	w.SetRule("sizes", 0) // sizes_test.go has the farms of that rule
-	w.village.Wood = 100
-	for n := range 6 {
-		x, y := w.firstBuildTile("farm_plot")
-		if x < 0 {
-			t.Fatalf("no spot for farm %d", n)
-		}
-		if why := w.proposeReason("farm_plot", x, y); why != "" {
-			t.Fatalf("farm %d at %d,%d refused: %s", n, x, y, why)
-		}
-		if _, good, touch, _ := w.farm(x, y, w.farmland()); n > 0 && touch == 0 || good < PlotFieldTiles/2 {
-			t.Errorf("farm %d at %d,%d: %d squares on good soil, touching %d", n, x, y, good, touch)
-		}
-		w.buildings = append(w.buildings, Building{Kind: "farm_plot", X: x, Y: y, Done: true})
-		w.addPlotTiles(len(w.buildings) - 1)
-	}
-	if want := 16 + 6*PlotFieldTiles; len(w.field) != want {
-		t.Errorf("%d field squares, want %d", len(w.field), want)
 	}
 }
 

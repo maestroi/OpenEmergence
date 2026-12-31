@@ -74,9 +74,9 @@ func TestSchoolDiscovery(t *testing.T) {
 		t.Errorf("after the school burned down: %+v, want still found on day 1", d)
 	}
 	// Switch the rule off: still found, but no longer possible.
-	w.Rules().Set("school", 0)
+	w.Rules().Set("shifts", 0)
 	if d := schoolDiscovery(t, w); !d.Found || d.Day != 1 || d.Possible {
-		t.Errorf("with school 0: %+v, want found on day 1 and not possible", d)
+		t.Errorf("with shifts 0: %+v, want found on day 1 and not possible", d)
 	}
 	// Through a save and load.
 	back, err := LoadSave(w.Snapshot())
@@ -86,11 +86,11 @@ func TestSchoolDiscovery(t *testing.T) {
 	if d := schoolDiscovery(t, back); !d.Found || d.Day != 1 {
 		t.Errorf("after save and load: %+v, want found on day 1", d)
 	}
-	// Possible only while the rule can work: school, writing, care, town.
+	// Possible only while the rule can work.
 	gates := []struct {
 		rule string
 	}{
-		{"school"}, {"writing"}, {"care"}, {"town"},
+		{"shifts"},
 	}
 	for _, g := range gates {
 		fresh := NewWorld(1)

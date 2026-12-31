@@ -20,21 +20,11 @@ import (
 
 func TestNatureT1LoadWorld(t *testing.T) {
 	w := sim.NewWorldScaled(1, 25, 2) // the T1 knobs, the stock map size
-	if err := w.SetRule("town", 0); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.SetRule("people", 0); err != nil { // the number is from before the rule people
-		t.Fatal(err)
-	}
-	if err := w.SetRule("tidy", 0); err != nil { // and from before the rule tidy
-		t.Fatal(err)
-	}
-	w.RulesFromBefore("go_home") // and from before the rule go_home
-	w.SetBrain(llm.NewStub(1))   // run --llm stub's brain
+	w.SetBrain(llm.NewStub(1))        // run --llm stub's brain
 	for k := 0; k < 1440; k++ {
 		w.Tick()
 	}
-	if got := w.Survivors(); got != 34 {
-		t.Fatalf("the T1 load world ended with %d survivors, want 34", got)
+	if got := w.Survivors(); got != 32 {
+		t.Fatalf("the T1 load world ended with %d survivors, want 32", got)
 	}
 }

@@ -32,7 +32,6 @@ var playedVillages = func() (all [13]func() *played) {
 
 func play400(seed int64) *played {
 	w := stubVillage(seed)
-	w.RulesFromBefore("land")
 	p := &played{w: w, day0: len(w.Families())}
 	for tick := 1; tick <= 400*sim.DayTicks; tick++ {
 		for _, ev := range w.Tick() {

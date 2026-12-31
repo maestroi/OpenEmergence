@@ -33,8 +33,7 @@ func TestFireSwitched(t *testing.T) {
 
 	t.Run("switchedOffWhole", func(t *testing.T) {
 		w := peopled(t, 5, 64, map[string]int{"fire_chance": 0}) // no natural fire while we set the stage
-		w.RulesFromBefore("land")
-		ticks(w, 30*sim.DayTicks) // a village with houses to burn
+		ticks(w, 30*sim.DayTicks)                                // a village with houses to burn
 		w.AdminSetRule("disasters", 3)
 		w.AdminSetRule("fire_deaths", 100)
 		houses := []int{}

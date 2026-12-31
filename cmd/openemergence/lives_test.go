@@ -142,7 +142,7 @@ func TestLifeCarriesFamily(t *testing.T) {
 func TestLifeForgottenTreePerson(t *testing.T) {
 	t.Parallel()
 	w := sim.NewWorld(1)
-	w.RulesFromBefore("care")
+	w.SetRule("life_days", 60) // or nobody is dead yet
 	w.SetBrain(llm.NewStub(1))
 	for range 100 * sim.DayTicks {
 		w.Tick()

@@ -43,7 +43,7 @@ func decide(w *World, action string) bool {
 func TestVillageResources(t *testing.T) {
 	// --- chop: 4 ticks → 2 wood, tree → stump, regrow after 2 game days ---
 	w := NewWorld(1)
-	if err := w.SetRule("nature", 0); err != nil { // the world before the nature rule (goal-8 M5)
+	if err := w.SetRule("shifts", 0); err != nil { // the world before the nature rule (goal-8 M5)
 		t.Fatal(err)
 	}
 	// loneTree picks a tree whose standing tile has no other tree next to it,
@@ -213,7 +213,6 @@ rockLoop:
 
 	// --- deposit/take: capacity 300 per storehouse (rules/thriving.json, T3a); over-full refused ---
 	w = NewWorld(1)
-	w.Rules().Set("layout", 0) // the store is open on every side
 	bs := w.Buildings()
 	if len(bs) != 1 || bs[0].Kind != "storehouse" {
 		t.Fatalf("stock world buildings %+v, want one storehouse", bs)
@@ -225,7 +224,7 @@ scan:
 	for dy := -1; dy <= 2 && !found; dy++ {
 		for dx := -1; dx <= 2 && !found; dx++ {
 			x, y := bs[0].X+dx, bs[0].Y+dy
-			if x < 0 || y < 0 || x >= MapSize || y >= MapSize || !w.passable(x, y) {
+			if x < 0 || y < 0 || x >= MapSize || y >= MapSize || !w.passable(x, y) || !w.nextToStorehouse(y*w.size+x) {
 				continue
 			}
 			if x >= bs[0].X && x <= bs[0].X+1 && y >= bs[0].Y && y <= bs[0].Y+1 {
@@ -273,7 +272,6 @@ scan:
 
 	// --- routine eating takes food from a storehouse next to the villager ---
 	w = NewWorld(1)
-	w.Rules().Set("layout", 0)
 	w.Rules().Set("shifts", 0) // T3a: the default world lives by thriving (shifts on); this test pins the ask-driven world
 	w.Tick()                   // the world-start tick asks everyone (spawn event) — warm it up
 	v = stand(w, by*MapSize+bx)

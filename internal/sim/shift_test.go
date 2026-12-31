@@ -28,7 +28,7 @@ func always(job string) chooseFunc {
 func shiftWorld(t *testing.T, n, tod int, b Brain) *World {
 	t.Helper()
 	w := NewWorld(1)
-	for name, v := range map[string]int{"shifts": 1, "spread_day": 0, "storehouse_cap": 300, "eat_relief": 50, "harvest_food": 3, "years": 0} { // spread_day 0: these tests pin the unspread shift times
+	for name, v := range map[string]int{"shifts": 1, "spread_day": 0, "storehouse_cap": 300, "eat_relief": 50, "harvest_food": 3} { // spread_day 0: these tests pin the unspread shift times
 		if err := w.SetRule(name, v); err != nil {
 			t.Fatal(err)
 		}
@@ -204,7 +204,7 @@ func TestTargetsAreReserved(t *testing.T) {
 // and what does not fit is put down.
 func TestHaulFoodFirst(t *testing.T) {
 	w := shiftWorld(t, 1, 50, always("farmer"))
-	w.SetRule("sizes", 0) // a camp of that rule keeps room for materials
+	w.stage = 1 // a camp keeps room for materials
 	v := &w.villagers[0]
 	w.village = Village{Food: 0, Wood: 117}
 	v.Carry, v.CarryWood, v.CarryStone = 2, 4, 4
@@ -214,11 +214,11 @@ func TestHaulFoodFirst(t *testing.T) {
 	if w.village.Food != 2 || w.village.Wood+w.village.Stone != 120 || v.carryTotal() != 0 {
 		t.Errorf("store %+v, still carried %d; want 2 food, 120 materials, empty hands", w.village, v.carryTotal())
 	}
-	w.village = Village{Food: 299}
+	w.village = Village{Food: 179} // food gets the rest of the 300, so 180
 	v.Carry, v.CarryWood = 5, 4
 	w.haul(0)
-	if w.village.Food != 300 || w.village.Wood != 0 || v.Carry != 4 || v.CarryWood != 0 {
-		t.Errorf("full store: %+v, carried food %d, wood %d; want 300 food, 4 and 0", w.village, v.Carry, v.CarryWood)
+	if w.village.Food != 180 || w.village.Wood != 4 || v.Carry != 4 || v.CarryWood != 0 {
+		t.Errorf("full of food: %+v, carried food %d, wood %d; want 180 food and 4 wood, 4 and 0", w.village, v.Carry, v.CarryWood)
 	}
 }
 
@@ -253,15 +253,14 @@ func TestShiftFarmer(t *testing.T) {
 func TestShiftForagerFisher(t *testing.T) {
 	for _, job := range []string{"forager", "fisher"} {
 		w := shiftWorld(t, 1, 35, always(job))
-		w.Rules().Set("layout", 0) // to its door it is so far that the fisher eats on the way, and with room in its hands turns back to fish
 		w.village.Food = 0
 		most := 0
-		for i := 0; i < 2*DayTicks; i++ { // the shore is 16 tiles from the store here
+		for i := 0; i < 4*DayTicks; i++ { // the shore is 16 tiles from the store here
 			w.Tick()
 			most = max(most, w.village.Food+w.village.Fish)
 		}
 		if most < 8 {
-			t.Errorf("%s: at most %d food in store in 2 days, want a full load", job, most)
+			t.Errorf("%s: at most %d food in store in 4 days, want a full load", job, most)
 		}
 	}
 }

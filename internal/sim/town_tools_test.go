@@ -186,8 +186,6 @@ func clearHands(w *World) {
 func toolWorld(t *testing.T) *World {
 	t.Helper()
 	w := NewWorld(1)
-	w.Rules().Set("town", 1)
-	w.RulesFromBefore("land")
 	return w
 }
 
@@ -392,8 +390,8 @@ func TestTownTools(t *testing.T) {
 		}
 		ticks++
 	}
-	if v.CarryStone != 1 || ticks != 5 {
-		t.Fatalf("pit quarry with a tool took %d ticks for %d stone, want 5 ticks and 1 stone", ticks, v.CarryStone)
+	if v.CarryStone != 1 || ticks != 3 { // stony ground: 6 without one
+		t.Fatalf("pit quarry with a tool took %d ticks for %d stone, want 3 ticks and 1 stone", ticks, v.CarryStone)
 	}
 	if v.Tool != 59 {
 		t.Fatalf("a finished pit stone spent %d uses, want 1 (Tool %d)", 60-v.Tool, v.Tool)
@@ -402,7 +400,6 @@ func TestTownTools(t *testing.T) {
 	// --- harvest: a farmer with a tool plants the square again in the same
 	// tick as the harvest ---
 	w = hamlet(t, 20, 1)
-	w.Rules().Set("town", 1)
 	fi := w.fieldAt(9, 50)
 	w.field[fi].Planted, w.field[fi].Growth = true, CropRipeTicks
 	v = stand(w, 50*w.size+9)
@@ -442,7 +439,6 @@ func TestTownTools(t *testing.T) {
 
 	// --- a farmer beside a store takes one the same way ---
 	w = hamlet(t, 20, 1)
-	w.Rules().Set("town", 1)
 	sh = w.buildings[0] // the storehouse (meadow's, at 30,30)
 	if sh.Kind != "storehouse" {
 		t.Fatalf("buildings[0] is %q, want storehouse", sh.Kind)

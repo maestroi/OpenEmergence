@@ -55,7 +55,7 @@ func TestCareWho(t *testing.T) {
 		t.Error("in need the parents hold back")
 	}
 	w.village.Food = 5000
-	w.RulesFromBefore("care")
+	w.SetRule("shifts", 0)
 	if w.Small(kid) || w.missing(1) != 0 || w.careReserve() != 0 {
 		t.Error("the rule is off and still counts")
 	}

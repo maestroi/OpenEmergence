@@ -11,9 +11,6 @@ import (
 func settled(t *testing.T, n, h int) *World {
 	t.Helper()
 	w := village(t, n, h)
-	if err := w.SetRule("years", 1); err != nil {
-		t.Fatal(err)
-	}
 	w.SetRule("life_days", 120) // the ages in these tests are from short lives; care_test.go has the long ones
 	w.SetRule("child_days", 12)
 	w.Tick()
@@ -58,8 +55,9 @@ func TestCalendar(t *testing.T) {
 	if w.Season().Until != -1 {
 		t.Error("a year without winter promises one")
 	}
-	if v := village(t, 2, 1); v.Season().Name != "" {
-		t.Error("a season without the rule")
+	w.SetRule("shifts", 0)
+	if w.Season().Name != "" {
+		t.Error("a season with shifts 0")
 	}
 }
 
@@ -314,7 +312,7 @@ func TestLessChoosy(t *testing.T) {
 // Couples wait longer when the village fills up, and the old have no children.
 func TestCrowdedBirths(t *testing.T) {
 	w := settled(t, 2, 1)
-	w.SetRule("people", 0) // with it on, the character of a village moves this gap
+	w.SetRule("quiet_places", 0) // or the character of a village moves this gap
 	if a, b, c := w.birthGap(20), w.birthGap(30), w.birthGap(50); a != 10*DayTicks || b != a || c != 3*a {
 		t.Errorf("gaps %d, %d, %d", a, b, c)
 	}
@@ -336,7 +334,6 @@ func TestCrowdedBirths(t *testing.T) {
 // upgrades nothing.
 func TestShrunkenVillage(t *testing.T) {
 	w := hamlet(t, 20, 1)
-	w.SetRule("years", 1)
 	w.Tick()
 	if w.toUpgrade("house") >= 0 {
 		t.Error("20 people of 50 upgrade a house")
@@ -346,11 +343,6 @@ func TestShrunkenVillage(t *testing.T) {
 	if w.evolve(); w.buildings[1].Task != "" || !w.buildings[1].Done {
 		t.Errorf("the upgrade goes on: %+v", w.buildings[1])
 	}
-	w.SetRule("years", 0)
-	if w.toUpgrade("house") < 0 {
-		t.Error("without the rule it does not upgrade either")
-	}
-	w.SetRule("years", 1)
 	for i := range w.villagers {
 		w.villagers[i].Home = -1 // new ones, before the night
 	}
@@ -525,7 +517,7 @@ func TestChoiceViewSeason(t *testing.T) {
 	if v := w.choiceView(0); v.Season != "winter" || v.Winter != 0 || v.WinterDays != 7 {
 		t.Errorf("in winter: %s, winter in %d days for %d", v.Season, v.Winter, v.WinterDays)
 	}
-	w.SetRule("years", 0)
+	w.SetRule("shifts", 0)
 	if v := w.choiceView(0); v.Season != "" || v.Age != -1 || v.WinterDays != 0 {
 		t.Errorf("without the rule: %q, age %d", v.Season, v.Age)
 	}
@@ -548,8 +540,9 @@ func TestSeasonAtEveryTick(t *testing.T) {
 		}
 	}
 	old := village(t, 2, 1)
+	old.SetRule("shifts", 0)
 	old.tick = 200 * DayTicks
-	old.SetRule("years", 1)
+	old.SetRule("shifts", 1)
 	if s := old.Season().String(); s != "spring, day 1 of 10, year 1" {
 		t.Errorf("an old world begins with %s", s)
 	}
@@ -572,16 +565,16 @@ func TestYearsDayRow(t *testing.T) {
 
 // The village tells when a child begins to work, but only under the rule.
 func TestGrownUpNews(t *testing.T) {
-	for years, want := range map[int]bool{0: false, 1: true} {
+	for shifts, want := range map[int]bool{0: false, 1: true} {
 		w := village(t, 2, 1)
-		w.SetRule("years", years)
+		w.SetRule("shifts", shifts)
 		w.SetRule("child_days", 12)
 		w.Tick()
 		w.villagers[1].IsChild = true
 		w.villagers[1].bornTick = w.tick - 12*DayTicks
 		w.households()
 		if got := said(w, w.villagers[1].Name+" is grown up and starts to work."); got != want || w.villagers[1].IsChild {
-			t.Errorf("years %d: told %t, still a child %t", years, got, w.villagers[1].IsChild)
+			t.Errorf("shifts %d: told %t, still a child %t", shifts, got, w.villagers[1].IsChild)
 		}
 	}
 }
@@ -593,8 +586,8 @@ func TestGrownUpNews(t *testing.T) {
 func TestAgesInAStandingVillage(t *testing.T) {
 	for _, day := range []int{60, 80, 100, 300} { // it was full by day 60, so by their birthdays 40 of 60 have nearly the same age
 		w := NewWorldSized(1, 60, 1, 64)
-		w.SetRule("years", 0)
-		w.SetRule("life_days", 120)
+		w.SetRule("life_days", 0)
+		w.Tick()
 		w.SetRule("child_days", 12)
 		w.tick = day * DayTicks
 		for i := range w.villagers {
@@ -603,7 +596,7 @@ func TestAgesInAStandingVillage(t *testing.T) {
 				v.shift.Parents = [2]int{i%20 + 1, (i+1)%20 + 1}
 			}
 		}
-		w.SetRule("years", 1)
+		w.SetRule("life_days", 120)
 		w.Tick()
 		decades := map[int]int{}
 		for i := range w.villagers {

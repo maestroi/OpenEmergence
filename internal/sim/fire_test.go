@@ -127,8 +127,8 @@ func TestFireBurnsDown(t *testing.T) {
 		}
 	}
 	w = fireWorld(t, 20, 0)
-	w.Rules().Set("evolve", 0)
-	refuse("evolve off", w, house)
+	w.Rules().Set("shifts", 0)
+	refuse("shifts off", w, house)
 	w = fireWorld(t, 20, 0)
 	w.Rules().Set("fire", 0)
 	refuse("fire off", w, house)
@@ -671,7 +671,6 @@ func clearFire(w *World) {
 func rollFireDays(t *testing.T, w *World, level, n int) (float64, [4]int, int, int, int) {
 	t.Helper()
 	w.Rules().Set("disasters", level)
-	w.Rules().Set("years", 1)
 	w.calendar = calendar{Year: 1}
 	var season [4]int
 	badCause, early, firstDay := 0, 0, -1
@@ -740,7 +739,6 @@ func TestFireComes(t *testing.T) {
 	// none comes while it rains, with `fire` 0 or with `evolve` 0.
 	w = fireWorld(t, 20, 0)
 	w.Rules().Set("fire_chance", 1000)
-	w.Rules().Set("years", 1)
 	w.calendar = calendar{Year: 1}
 	day := func(d int) {
 		w.tick = d*DayTicks + w.dice(144, "hour", d)
@@ -766,7 +764,7 @@ func TestFireComes(t *testing.T) {
 			t.Fatalf("a fire came in the rain on day %d", d)
 		}
 	}
-	for _, off := range []struct{ rule string }{{"fire"}, {"evolve"}} {
+	for _, off := range []struct{ rule string }{{"fire"}, {"shifts"}} {
 		w.Rules().Set(off.rule, 0)
 		for d := 300; d < 400; d++ {
 			day(d)
@@ -783,7 +781,6 @@ func TestFireComes(t *testing.T) {
 	// disasters is 2 (fire_chance stays at its default 40: the chances are
 	// 1400 and 4000).
 	w = fireWorld(t, 20, 0)
-	w.Rules().Set("years", 1)
 	w.calendar = calendar{Year: 1}
 	high := -1
 	for d := 20; d < 4000 && high < 0; d++ {
@@ -816,7 +813,6 @@ func TestFireComes(t *testing.T) {
 	for _, one := range []bool{false, true} {
 		w := fireWorld(t, 20, 0)
 		w.Rules().Set("fire_chance", 1000)
-		w.Rules().Set("years", 1)
 		w.calendar = calendar{Year: 1}
 		shape := "empty"
 		if one {
@@ -838,7 +834,6 @@ func TestFireComes(t *testing.T) {
 
 	// A world saved on the day of a fire has the same fire after loading.
 	w = fireWorld(t, 20, 0)
-	w.Rules().Set("years", 1)
 	w.calendar = calendar{Year: 1}
 	found := false
 	for d := 0; d < 200 && !found; d++ {
@@ -1013,6 +1008,7 @@ func TestFireSpreads(t *testing.T) {
 	second := len(w.buildings)
 	w.buildings = append(w.buildings, Building{Kind: "storehouse", X: 44, Y: 30, Done: true, Work: 20})
 	w.village = Village{Food: 200, Wood: 100, Stone: 100, Fish: 50, Tools: 10}
+	w.SetBrain(always("none")) // nobody takes from it
 	if err := w.AdminFire(second); err != nil {
 		t.Fatal(err)
 	}
@@ -1092,7 +1088,7 @@ func TestFireSpreads(t *testing.T) {
 // takes the last storehouse and never leaves fewer than half of the homes;
 // ruins are cleared (workFor 6, finishTask says the line and removes the
 // building for nothing) from ruin_days on, outside the SiteCap count, and
-// with evolve 0 they just stay.
+// with shifts 0 they just stay.
 func TestFireNoDeadEnd(t *testing.T) {
 	// --- eight fires on a town of 30, level 3, spread 100, nobody helping ---
 	w := townHamlet(t, 30, 1)
@@ -1162,7 +1158,7 @@ func TestFireNoDeadEnd(t *testing.T) {
 		outside := 0
 		for i := range w.villagers {
 			v := &w.villagers[i]
-			if !v.Dead && (v.workTile < -1 || v.workTile >= len(w.buildings)) {
+			if !v.Dead && v.workKind == "build" && (v.workTile < 0 || v.workTile >= len(w.buildings)) {
 				t.Errorf("workTile %d of %s is out of range", v.workTile, v.Name)
 			}
 			if !v.Dead && v.Home < 0 {
@@ -1229,17 +1225,17 @@ func TestFireNoDeadEnd(t *testing.T) {
 		t.Errorf("the younger ruin did not take its place: %+v", w3.buildings[ruin1])
 	}
 
-	// --- with evolve 0 the ruin just stays ---
+	// --- with shifts 0 the ruin just stays ---
 	w4 := hamlet(t, 20, 0)
 	w4.buildings[1].Done, w4.buildings[1].Task, w4.buildings[1].Ruined = false, "ruin", w4.tick-5*DayTicks
-	w4.Rules().Set("evolve", 0)
+	w4.Rules().Set("shifts", 0)
 	ticks(w4, 10)
 	if w4.buildings[1].Task != "ruin" {
-		t.Error("with evolve 0 the ruin was cleared")
+		t.Error("with shifts 0 the ruin was cleared")
 	}
 	for _, si := range w4.openSites() {
 		if si == 1 {
-			t.Error("with evolve 0 openSites offers the ruin")
+			t.Error("with shifts 0 openSites offers the ruin")
 		}
 	}
 

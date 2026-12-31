@@ -16,9 +16,6 @@ import "testing"
 // fraction and the stumps are exactly what the leg puts there.
 func plantWorld(seed int64) *World {
 	w := NewWorld(seed)
-	if err := w.Rules().Set("nature", 1); err != nil {
-		panic(err)
-	}
 	for i := range w.tiles {
 		w.tiles[i] = Grass
 	}
@@ -30,9 +27,6 @@ func plantWorld(seed int64) *World {
 // landscape so the village lives as it does anywhere.
 func stumpOnlyWorld(seed int64) *World {
 	w := NewWorld(seed)
-	if err := w.Rules().Set("nature", 1); err != nil {
-		panic(err)
-	}
 	for i, t := range w.tiles {
 		if t == Tree {
 			w.stumpAt[i] = w.tick + 30*DayTicks
@@ -190,7 +184,7 @@ func TestNaturePlanting(t *testing.T) {
 		for i := range w.saplings {
 			before[i] = true
 		}
-		if err := w.Rules().Set("nature", 0); err != nil {
+		if err := w.Rules().Set("shifts", 0); err != nil {
 			t.Fatal(err)
 		}
 		for k := 0; k < w.Rule("sapling_days")*DayTicks+2; k++ {

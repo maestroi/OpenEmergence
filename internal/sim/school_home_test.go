@@ -106,7 +106,7 @@ func TestSchoolHomeTeacherIsParentOrOldGrandparent(t *testing.T) {
 // a child of a parent who can write knows it at the first midnight turn.
 func TestSchoolOffChildStillLearnsForFree(t *testing.T) {
 	w := schoolHomeWorld(t, 0, 1, 10) // even a small child, as before
-	if err := w.SetRule("school", 0); err != nil {
+	if err := w.SetRule("shifts", 0); err != nil {
 		t.Fatal(err)
 	}
 	w.childWriting()
@@ -154,7 +154,7 @@ func TestSchoolIdeaDeadline(t *testing.T) {
 	off.buildings = append(off.buildings, Building{Kind: "workshop", X: 20, Y: 20, Done: true, Work: 30})
 	off.workshopDone = 10 * DayTicks
 	off.tick = 100 * DayTicks
-	if err := off.SetRule("school", 0); err != nil {
+	if err := off.SetRule("shifts", 0); err != nil {
 		t.Fatal(err)
 	}
 	off.workshopIdeaDue()
@@ -211,7 +211,7 @@ func TestSchoolSavesHomeProgress(t *testing.T) {
 	}
 
 	off := schoolHomeWorld(t, 0, 1, 50)
-	off.SetRule("school", 0)
+	off.SetRule("shifts", 0)
 	before := off.StateHash()
 	off.villagers[1].writeDays = 9
 	off.workshopDone = 999

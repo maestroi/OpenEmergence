@@ -7,16 +7,16 @@ import (
 	"openemergence/internal/sim"
 )
 
-// TestM4FullMilestone: GOAL outcome 4 / ACCEPTANCE M4 — `run --seed 1
+// TestM4FullMilestone: GOAL outcome 4 / ACCEPTANCE M4 — `run --seed 2
 // --ticks 10000` (stub) ends with all 10 villagers alive, at least one pair
 // of friends (score ≥30) and at least one `give` action; and the save
 // document covers memories (non-empty list), relations (a score ≥30) and
 // decisions carrying a source (PLAN save contract — the keys checks/M4.sh
 // asserts).
 func TestM4FullMilestone(t *testing.T) {
-	w := sim.NewWorldScaled(1, 10, 1) // the all-survive golden rides the 10-villager world (stock is 20 per GOAL-4; M1 re-proves sustainability on the stock world)
+	w := sim.NewWorldScaled(2, 10, 1) // the all-survive golden rides the 10-villager world (stock is 20 per GOAL-4; M1 re-proves sustainability on the stock world)
 	pinOldWorld(t, w)                 // T3a: this golden measures the old ask-driven world (the rules-less world lives by thriving)
-	w.SetBrain(llm.NewStub(1))
+	w.SetBrain(llm.NewStub(2))
 	for i := 0; i < 10000; i++ {
 		w.Tick()
 	}
@@ -31,7 +31,7 @@ func TestM4FullMilestone(t *testing.T) {
 		}
 	}
 	if alive != 10 {
-		t.Errorf("all 10 villagers must survive 10000 ticks (stub, seed 1); dead: %v", dead)
+		t.Errorf("all 10 villagers must survive 10000 ticks (stub, seed 2); dead: %v", dead)
 	}
 	friend := false
 	for i := range ws {

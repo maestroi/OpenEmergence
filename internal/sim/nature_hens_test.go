@@ -25,7 +25,7 @@ import (
 func henWorld(t *testing.T) *World {
 	t.Helper()
 	w := hamlet(t, 20, 1)
-	for name, v := range map[string]int{"nature": 1, "hen_feed": 5, "hen_eggs": 1, "hen_days": 2, "hen_max": 4, "hen_meat": 2} {
+	for name, v := range map[string]int{"hen_feed": 5, "hen_eggs": 1, "hen_days": 2, "hen_max": 4, "hen_meat": 2} {
 		if err := w.SetRule(name, v); err != nil {
 			t.Fatal(err)
 		}
@@ -56,26 +56,26 @@ func TestNatureHens(t *testing.T) {
 		}
 	}
 
-	// --- with nature 0 nobody wants one and it cannot be proposed ---
+	// --- with shifts 0 nobody wants one and it cannot be proposed ---
 	{
 		w := hamlet(t, 20, 1)
-		if err := w.SetRule("nature", 0); err != nil { // the world before the nature rule (goal-8 M5)
+		if err := w.SetRule("shifts", 0); err != nil { // the world before the nature rule (goal-8 M5)
 			t.Fatal(err)
 		}
 		if got := w.wished(); got == "henhouse" {
-			t.Fatal("nature 0: wished() names a henhouse")
+			t.Fatal("shifts 0: wished() names a henhouse")
 		}
 		if w.allowed("henhouse") {
-			t.Fatal("nature 0: allowed() allows a henhouse")
+			t.Fatal("shifts 0: allowed() allows a henhouse")
 		}
-		w.SetRule("nature", 1)
+		w.SetRule("shifts", 1)
 		x, y := w.firstBuildTile("henhouse")
 		if x < 0 {
 			t.Fatal("no henhouse tile offered with nature 1")
 		}
-		w.SetRule("nature", 0)
+		w.SetRule("shifts", 0)
 		if r := w.proposeReason("henhouse", x, y); r == "" {
-			t.Fatal("nature 0: a henhouse proposal was accepted")
+			t.Fatal("shifts 0: a henhouse proposal was accepted")
 		}
 	}
 

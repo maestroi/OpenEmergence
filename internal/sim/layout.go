@@ -613,27 +613,3 @@ func (w *World) hashLayout(h *quickHash) {
 		putStr(h, w.buildings[i].Why)
 	}
 }
-
-// laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school", "stone_paths", "bridges", "spread_day"}
-
-// shortLives are the days people lived and grew up in before the rule `care`.
-var shortLives = []SaveRule{{Name: "life_days", Value: 120}, {Name: "child_days", Value: 12}}
-
-// RulesFromBefore switches off the rule `first` and every later one, as in a
-// world from before it. Tests that replay an old village use it, so a new rule
-// only has to be added to laterRules.
-func (w *World) RulesFromBefore(first string) {
-	at := slices.Index(laterRules, first)
-	if at < 0 {
-		panic("no such later rule: " + first)
-	}
-	for _, name := range laterRules[at:] {
-		w.SetRule(name, 0)
-	}
-	if at <= slices.Index(laterRules, "care") {
-		for _, r := range shortLives {
-			w.SetRule(r.Name, r.Value)
-		}
-	}
-}
