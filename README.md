@@ -268,8 +268,16 @@ bed by it. Hunger, small children, an empty store and what the village
 lacks still come first. The selected person's panel shows the plan near
 the top, with why and how far it is: "Wants to become a fair builder · level
 1 of 2 · day 3", "Wants to become the teacher · learning to write first ·
-day 3", "Wants to live near its sibling Ada · 25 squares from its home ·
-looking for a place · day 3".
+step 1 of 2 · day 3", "Wants to live near its sibling Ada · 25 squares from
+its home · looking for a place · day 3".
+
+People talk about their plans, too: the holder says what it wants — "I want
+to live near you.", "My plan is to become a good builder. I am at level 1 of
+2." — and the friend asks how it is going. The words use the plan's own
+numbers, and what the AI is told is the same line as the panel's. The life
+story keeps the plans that worked out and the ones given up, in the same
+words as the feed: "became friends with Ada, as wanted", "gave up becoming
+the teacher".
 
 It is the rule `own_plans`, 1 in a new world; a save from before the rule
 loads with it 0. The numbers are admin rules:

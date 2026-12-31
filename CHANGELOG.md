@@ -26,6 +26,14 @@ are that version's section below (the release workflow extracts it verbatim).
   reached, given up after `own_plans_days`, or given up at once when
   impossible (the other person died, the school burned down), each end
   said once in the feed and shown as a simple line in the panel.
+- **Plans of their own, part 3** (saying them truly and showing them):
+  the talk view carries the plan's own numbers, so conversations say
+  the same as the panel line — the holder states the wish ("I want to
+  live near you.", "I want to get closer to Ada.") and friends ask how
+  it is going, with the built-in lines passing the same truth check
+  the model's lines have to pass. Ended plans are kept in the life
+  story, reached and given up alike. Teacher panel lines now say which
+  of the two steps the person is on ("step 1 of 2", "step 2 of 2").
 
 ## 0.17.0
 
