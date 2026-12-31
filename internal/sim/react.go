@@ -52,9 +52,13 @@ type reactNotice struct {
 }
 
 // ReactionMind is what one person has on its mind: one event, in words,
-// for the panel and for conversations.
+// for the panel and for conversations. Panel is the line the selected
+// villager's panel shows, mood first: "Sad · its friend Per died
+// yesterday", "Happy · Ada had a child today".
 type ReactionMind struct {
 	About string
+	Kind  string // "birth", "death" or "fire"
+	Panel string
 	Sad   bool
 	Days  int
 }
@@ -69,7 +73,37 @@ func (w *World) Mind(i int) (ReactionMind, bool) {
 	if m.Tick == 0 || w.tick-m.Tick >= w.ruleAt(ruleReactDays)*DayTicks {
 		return ReactionMind{}, false
 	}
-	return ReactionMind{About: w.mindLine(m), Sad: m.Kind == "death", Days: (w.tick - m.Tick) / DayTicks}, true
+	days := (w.tick - m.Tick) / DayTicks
+	return ReactionMind{About: w.mindLine(m), Kind: m.Kind, Panel: w.mindPanel(i, m, days), Sad: m.Kind == "death", Days: days}, true
+}
+
+// mindPanel is the panel line for what villager i has on its mind:
+// the mood, then what happened in a few words and when.
+func (w *World) mindPanel(i int, m Reaction, days int) string {
+	when := "today"
+	if days == 1 {
+		when = "yesterday"
+	} else if days > 1 {
+		when = fmt.Sprintf("%d days ago", days)
+	}
+	switch m.Kind {
+	case "birth":
+		if m.Other != "" {
+			return fmt.Sprintf("Happy · %s had a child %s", m.Other, when)
+		}
+		return fmt.Sprintf("Happy · %s was born %s", m.Subject, when)
+	case "death":
+		who := m.Subject
+		if w.familyOf(i, m.Grave) {
+			who = "its relative " + m.Subject
+		} else if max(w.Relation(i, m.Grave), w.Relation(m.Grave, i)) >= 30 {
+			who = "its friend " + m.Subject
+		}
+		return fmt.Sprintf("Sad · %s died %s", who, when)
+	case "fire":
+		return fmt.Sprintf("Sad · %s %s", w.mindLine(m), when)
+	}
+	return w.mindLine(m)
 }
 
 // mindLine is the event in one short line, as the person heard it.
@@ -94,6 +128,18 @@ func (w *World) mindLine(r Reaction) string {
 // Reacting reports whether villager i is walking to, or standing with,
 // people after a birth, death or fire. It only reads the world.
 func (w *World) Reacting(i int) bool { return w.villagers[i].reactActive }
+
+// ReactKind reports the kind of event villager i is reacting to —
+// "birth", "death" or "fire" — while it walks there or stands with the
+// others, so the page can draw a heart, a tear or a flame above it.
+// It only reads the world.
+func (w *World) ReactKind(i int) (string, bool) {
+	v := &w.villagers[i]
+	if !v.reactActive {
+		return "", false
+	}
+	return v.reactTrip.Kind, true
+}
 
 // noteBirth records a birth for the close people: the friends of the two
 // parents, and their family. The parents themselves are not asked.

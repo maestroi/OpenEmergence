@@ -567,6 +567,10 @@ type World struct {
 	bridgeChecked    int
 	bridgeWantedTick int // -1 until bridgesWanted computes once
 	bridgeWantedVal  bool
+	// nbrs is the neighbour squares of every square, in dirs order,
+	// built once by the first search (layout.go, tidy.go). The map
+	// size never changes while a world lives, so it is never rebuilt.
+	nbrs [][]int
 	// dayStoneIn is the stone brought into the store today (goal-7 M6: the
 	// metrics row carries it; endTick resets it with the day's counters).
 	dayStoneIn int
@@ -637,8 +641,7 @@ type World struct {
 	reactActiveTicks   int
 
 	yard      Graveyard // tidy.go: the graveyard, empty until the first death
-	sown      []bool
-	fieldOcc  []bool // tidy: which squares are a field, rebuilt when the field list changes
+	fieldOcc  []bool    // tidy: which squares are a field, rebuilt when the field list changes
 	fieldOccN int
 	fieldDest bool // tidy: this search starts or ends on a field, so planted squares keep their usual cost
 }

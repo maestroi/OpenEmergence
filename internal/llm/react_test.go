@@ -109,6 +109,11 @@ func TestReactModelChoice(t *testing.T) {
 	if p := choicePrompt(v); !strings.Contains(p, "On your mind: Per died.") {
 		t.Errorf("job prompt misses the mind:\n%s", p)
 	}
+	ev := evening()
+	ev.Mind = "Ada had a child"
+	if p := choicePrompt(ev); !strings.Contains(p, "On your mind: Ada had a child.") {
+		t.Errorf("evening prompt misses the mind:\n%s", p)
+	}
 }
 
 // The built-in brain goes more often when close and sociable: at the

@@ -477,6 +477,57 @@ func TestReactExcludedCarerAndSchoolMorning(t *testing.T) {
 
 func w_careKids(w *World, i int) []int { kids, _ := w.Care(i); return kids }
 
+// The panel line says the mood, who it concerns and when: a friend's
+// death yesterday, a birth today, a fire two days ago.
+func TestReactMindPanelLine(t *testing.T) {
+	w := shiftWorld(t, 6, 60, reactGo("farmer"))
+	w.adjustRelation(1, 0, 50)
+	w.adjustRelation(0, 1, 50)
+	w.noteDeath(0)
+	ticks(w, 2) // the pending step puts it on the friend's mind
+	if mind, ok := w.Mind(1); !ok || mind.Panel != "Sad · its friend "+w.villagers[0].Name+" died today" || mind.Kind != "death" {
+		t.Errorf("friend death panel = %+v, ok %v", mind, ok)
+	}
+	w.tick += DayTicks
+	if mind, ok := w.Mind(1); !ok || mind.Panel != "Sad · its friend "+w.villagers[0].Name+" died yesterday" {
+		t.Errorf("friend death panel next day = %+v, ok %v", mind, ok)
+	}
+	w.tick += DayTicks
+	if mind, ok := w.Mind(1); !ok || mind.Panel != "Sad · its friend "+w.villagers[0].Name+" died 2 days ago" {
+		t.Errorf("friend death panel two days on = %+v, ok %v", mind, ok)
+	}
+
+	b := shiftWorld(t, 5, 60, reactGo("farmer"))
+	b.adjustRelation(2, 0, 40)
+	b.adjustRelation(0, 2, 40)
+	b.adjustRelation(2, 1, 40)
+	b.birth(0, 0, 1)
+	ticks(b, 2) // the pending step puts it on the friend's mind
+	if mind, ok := b.Mind(2); !ok || mind.Panel != "Happy · "+b.villagers[0].Name+" and "+b.villagers[1].Name+" had a child today" || mind.Kind != "birth" {
+		t.Errorf("birth panel = %+v, ok %v", mind, ok)
+	}
+
+	f := shiftWorld(t, 5, 60, reactGo("farmer"))
+	f.villagers[1].Home = 0
+	f.adjustRelation(2, 1, 45)
+	f.noteFire(0)
+	want := "Sad · the " + f.buildings[0].Kind + " at (" + fmt.Sprint(f.buildings[0].X) + ", " + fmt.Sprint(f.buildings[0].Y) + ") burned down today"
+	if mind, ok := f.Mind(1); !ok || mind.Panel != want || mind.Kind != "fire" {
+		t.Errorf("fire panel = %+v, ok %v, want %q", mind, ok, want)
+	}
+	// A stranger has no mind line at all, and nobody reacts with no trip.
+	if _, ok := w.Mind(5); ok {
+		t.Error("a stranger has a mind line")
+	}
+	if _, ok := w.ReactKind(4); ok {
+		t.Error("a villager with no trip reports a reaction kind")
+	}
+	w.villagers[4].reactActive, w.villagers[4].reactTrip = true, Reaction{Kind: "death"}
+	if k, ok := w.ReactKind(4); !ok || k != "death" {
+		t.Errorf("ReactKind = %q, %v, want death", k, ok)
+	}
+}
+
 // Conversations put what is on a person's mind first.
 func TestReactMindLeadsTalk(t *testing.T) {
 	w := shiftWorld(t, 4, 60, reactGo("farmer"))

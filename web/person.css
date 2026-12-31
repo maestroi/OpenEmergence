@@ -9,6 +9,7 @@
 .person-warning { margin:0 0 10px; padding:8px 10px; border-left:3px solid #ffbf55;
   background:var(--wa-color-warning-fill-quiet); color:var(--ink); font-weight:700 }
 .person-now { margin:0 0 4px; color:var(--ink); font-size:17px; line-height:1.4; font-weight:650 }
+.person-mind { margin:0 0 6px; color:var(--ink); font-size:14px; line-height:1.4; font-style:italic }
 #sel .focus, .person-thinking { margin:0 0 6px; color:var(--muted); font-size:14px; line-height:1.4 }
 .person-needs { display:grid; gap:6px; margin:14px 0 18px }
 .person-need { display:grid; grid-template-columns:4.5em minmax(0,1fr) 3ch; align-items:center;

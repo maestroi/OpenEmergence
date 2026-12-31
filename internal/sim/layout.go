@@ -103,6 +103,28 @@ func (w *World) Reason(i int) string {
 
 func (w *World) isPath(t int) bool { return w.wear[t] >= w.ruleAt(rulePathSteps) }
 
+// neighbours builds, once, the neighbour squares of every square in
+// dirs order — the same order the search loops used to walk, so a
+// search that takes neighbours from this table takes the same ways.
+func (w *World) neighbours() [][]int {
+	if w.nbrs != nil {
+		return w.nbrs
+	}
+	w.nbrs = make([][]int, w.size*w.size)
+	for y := 0; y < w.size; y++ {
+		for x := 0; x < w.size; x++ {
+			var ns []int
+			for _, d := range dirs {
+				if nx, ny := x+d[0], y+d[1]; nx >= 0 && ny >= 0 && nx < w.size && ny < w.size {
+					ns = append(ns, ny*w.size+nx)
+				}
+			}
+			w.nbrs[y*w.size+x] = ns
+		}
+	}
+	return w.nbrs
+}
+
 // search looks for the quickest ways from the squares in from, until it comes
 // to a square that fits (nil: over the whole map). It returns that square or
 // -1, the time to every square it saw (path_speed for a square of grass, 100
@@ -155,7 +177,8 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 		cost[t] = 0
 		paths = append(paths, int32(t))
 	}
-	size, tiles := w.size, w.tiles
+	tiles := w.tiles
+	nbrs := w.neighbours()
 	for nextS < len(stones) || nextP < len(paths) || nextR < len(rest) {
 		var t int
 		switch {
@@ -172,13 +195,7 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 		if fits != nil && cost[t] > 0 && fits(t) {
 			return t, cost, prev
 		}
-		tx, ty := t%size, t/size
-		for _, d := range dirs {
-			x, y := tx+d[0], ty+d[1]
-			if x < 0 || y < 0 || x >= size || y >= size {
-				continue
-			}
-			u := y*size + x
+		for _, u := range nbrs[t] {
 			// out of a building is allowed, into one is not; a finished
 			// bridge (or one being measured) is water that may be walked
 			if cost[u] >= 0 || tiles[u] != Grass && !(bridges && w.bridgeTiles[u]) && !w.bridgeHyp[u] || walls[u] && !walls[t] {

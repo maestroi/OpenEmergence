@@ -522,6 +522,7 @@ function buildPerson() {
   const warning = element('p', '', 'person-warning');
   const now = element('p', '', 'person-now');
   const reason = element('p', '', 'focus');
+  const mind = element('p', '', 'person-mind');
   const school = element('p', '', 'person-bio');
   const facts = element('p', '', 'person-bio');
   const thinking = element('p', 'Waiting for an AI reply (thinking…)', 'person-thinking');
@@ -557,9 +558,9 @@ function buildPerson() {
     return [key, { details, list }];
   }));
   const row = byId('person-row');
-  selEl.replaceChildren(title, warning, now, reason, school, facts, thinking, atDeath, needs, ...(row ? [row] : []),
+  selEl.replaceChildren(title, warning, now, reason, mind, school, facts, thinking, atDeath, needs, ...(row ? [row] : []),
     ...Object.values(sections).map(section => section.details));
-  return { name, portrait, firstName, familyName, bio, warning, now, reason, school, facts, thinking, atDeath, meters, sections };
+  return { name, portrait, firstName, familyName, bio, warning, now, reason, mind, school, facts, thinking, atDeath, meters, sections };
 }
 
 function updatePersonSection(section, entries) {
@@ -661,6 +662,11 @@ function renderSel(s) {
       ? (v.focus?.short || 'work') + ' (' + detail + ')' : detail) : '';
   view.reason.hidden = dead || (!context && !why);
   setText(view.reason, sentence(why || context));
+  // What is on the person's mind (day talk / reactions): the mood and
+  // what happened, as the server words it — "Sad · its friend Per
+  // died yesterday". Shown even when it is the person's only line.
+  view.mind.hidden = dead || !v.mind;
+  setText(view.mind, v.mind || '');
   // school: how far a child is, or whom the teacher teaches, without opening a section
   const lesson = [
     v.school ? 'At school' + (!v.can_write ? ' · ' + v.school.days + ' of ' + v.school.need + ' days, learns to write' :
@@ -1431,6 +1437,43 @@ function select(id) {
   }
 }
 
+// The picture above somebody who reacts: a heart for a birth, a tear
+// for a death, a flame for a fire. Drawn on the villager's own
+// container, above its head, so it moves with it and hides with it.
+function reactIcon(kind) {
+  const icon = new PIXI.Container();
+  icon.label = 'react-' + kind;
+  icon.x = 11; icon.y = -30;
+  if (kind === 'fire') {
+    const flame = art.sprite('flame_0');
+    flame.anchor.set(.5, 1);
+    flame.scale.set(.6, .6);
+    flame.y = 8;
+    icon.addChild(flame);
+  } else {
+    const g = new PIXI.Graphics();
+    if (kind === 'birth') {
+      g.circle(-4, -4, 5).circle(4, -4, 5).rect(-8, -2, 16, 10).fill(0xe84a5f);
+    } else { // death: a tear
+      g.ellipse(0, -1, 6, 8).rect(-3, -11, 6, 7).fill(0x7ec8ff);
+    }
+    icon.addChild(g);
+  }
+  return icon;
+}
+function updateReactIcon(view, v) {
+  const kind = v.react || '';
+  if (!kind) {
+    if (view.reactIcon) { view.reactIcon.destroy({ children: true }); view.reactIcon = null; view.reactKind = ''; }
+    return;
+  }
+  if (view.reactKind === kind) return;
+  if (view.reactIcon) view.reactIcon.destroy({ children: true });
+  view.reactKind = kind;
+  view.reactIcon = reactIcon(kind);
+  view.c.addChild(view.reactIcon);
+}
+
 function villagerSprite(v) {
   const c = new PIXI.Container();
   const shadow = new PIXI.Graphics();
@@ -1582,6 +1625,7 @@ function badges(s, now) {
   for (const v of s.villagers) {
     const view = views.get(v.id);
     if (!view) continue;
+    updateReactIcon(view, v);
     const {badge,marker,ring,c} = view;
     marker.visible = selected===v.id && c.visible;
     marker.x = c.x;

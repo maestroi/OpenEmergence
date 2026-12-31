@@ -511,7 +511,6 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 	cost, prev, enter := buf[:n], buf[n:2*n], buf[2*n:]
 	grass, worn, crop := int32(w.ruleAt(rulePathSpeed)), w.ruleAt(rulePathSteps), int32(w.ruleAt(ruleCropCost))
 	stone := int32(w.ruleAt(ruleStoneSpeed))
-	planted := w.plantedMap()
 	for t := range enter {
 		enter[t], cost[t] = grass, -1
 	}
@@ -535,8 +534,10 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 		enter[t] = 100
 	}
 	if w.tidyOn() && !w.fieldDest {
-		for t, on := range planted {
-			if on && !w.stonePaths[t] {
+		// Only the field tiles can be planted: the field has a few,
+		// the map has thousands.
+		for _, f := range w.field {
+			if t := f.Y*w.size + f.X; f.Planted && !w.stonePaths[t] {
 				enter[t] = crop
 			}
 		}
@@ -550,18 +551,24 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 		cost[t] = 0
 		paths = append(paths, int32(t))
 	}
-	size, tiles := w.size, w.tiles
+	tiles := w.tiles
+	nbrs := w.neighbours()
 	for nextS < len(stones) || nextP < len(paths) || nextR < len(rest) || nextC < len(crops) {
+		// The head of each queue in turn: the cheapest head goes
+		// first, ties take stone, then path, then grass, then crop.
 		which, best := -1, int32(0)
-		take := func(q []int32, next, id int) {
-			if next < len(q) && (which < 0 || cost[q[next]] < best) {
-				which, best = id, cost[q[next]]
-			}
+		if nextS < len(stones) && (which < 0 || cost[stones[nextS]] < best) {
+			which, best = 0, cost[stones[nextS]]
 		}
-		take(stones, nextS, 0)
-		take(paths, nextP, 1)
-		take(rest, nextR, 2)
-		take(crops, nextC, 3)
+		if nextP < len(paths) && (which < 0 || cost[paths[nextP]] < best) {
+			which, best = 1, cost[paths[nextP]]
+		}
+		if nextR < len(rest) && (which < 0 || cost[rest[nextR]] < best) {
+			which, best = 2, cost[rest[nextR]]
+		}
+		if nextC < len(crops) && (which < 0 || cost[crops[nextC]] < best) {
+			which, best = 3, cost[crops[nextC]]
+		}
 		var t int
 		switch which {
 		case 0:
@@ -580,13 +587,7 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 		if fits != nil && cost[t] > 0 && fits(t) {
 			return t, cost, prev
 		}
-		tx, ty := t%size, t/size
-		for _, d := range dirs {
-			x, y := tx+d[0], ty+d[1]
-			if x < 0 || y < 0 || x >= size || y >= size {
-				continue
-			}
-			u := y*size + x
+		for _, u := range nbrs[t] {
 			if cost[u] >= 0 || tiles[u] != Grass && !(bridges && w.bridgeTiles[u]) && !w.bridgeHyp[u] || walls[u] && !walls[t] {
 				continue
 			}
@@ -604,22 +605,4 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 		}
 	}
 	return -1, cost, prev
-}
-
-func (w *World) plantedMap() []bool {
-	n := len(w.tiles)
-	if cap(w.sown) < n {
-		w.sown = make([]bool, n)
-	} else {
-		w.sown = w.sown[:n]
-		for i := range w.sown {
-			w.sown[i] = false
-		}
-	}
-	for _, f := range w.field {
-		if f.Planted {
-			w.sown[f.Y*w.size+f.X] = true
-		}
-	}
-	return w.sown
 }
