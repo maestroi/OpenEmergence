@@ -339,6 +339,18 @@ type Villager struct {
 	stride    int  // layout.go: the part of a step that is left over on a path
 	fieldWalk bool // tidy: this walk starts or ends on a field, so planted squares keep their usual cost
 
+	// daytalk.go: day talk while at work, at rest or at the storehouse.
+	// dayTalkDay is the game day the counters belong to; dayTalkBegun how
+	// many conversations this person began that day; dayTalkPartners the
+	// indices of everybody it has talked to by day that day (each pair
+	// only once); lastDayTalk the tick of its last day talk, for the gap;
+	// dayTalkUntil the tick a day talk it is in runs to.
+	dayTalkDay      int
+	dayTalkBegun    int
+	dayTalkPartners []int
+	lastDayTalk     int
+	dayTalkUntil    int
+
 	since int       // years.go: the tick it became single, of a dead one the tick it died
 	from  [2]string // years.go: the names of its parents, which stay when their graves are gone
 
@@ -1244,6 +1256,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.spreadOn() {
 		w.hashSpread(h) // spread.go: the rule and every person's shift ride the hash only with the rule on
+	}
+	if w.dayTalkOn() {
+		w.hashDayTalk(h) // daytalk.go: the counters ride the hash only with the rule on
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

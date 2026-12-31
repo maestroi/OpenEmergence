@@ -455,6 +455,12 @@ func (w *World) shiftStep(i int) (act, note string) {
 	if w.goHomeOn() && !(s.Goal == "meal" && w.teacherOn() && w.schoolGoer(i)) && !(w.schoolOpen() && w.schoolMorningParticipant(i)) && !w.schoolEarly(i) && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.ruleAt(ruleEnergyAt) || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
 		return "", ""
 	}
+	if v.dayTalkUntil > w.tick {
+		// daytalk.go: a day talk pauses a walk for its few ticks; the
+		// path is kept and resumed when it is over.
+		v.Action = "talk"
+		return "talk", ""
+	}
 	if len(v.path) > 0 {
 		if night && w.teacherOn() && w.schoolGoer(i) && v.Energy < w.ruleAt(ruleEnergyAt) {
 			// school.go: a school-goer never walks itself to
@@ -550,6 +556,9 @@ func (w *World) shiftStep(i int) (act, note string) {
 			w.walkTo(i, x, y, "")
 		}
 		return "", ""
+	}
+	if act = w.dayTalk(i); act != "" {
+		return act, ""
 	}
 	defer func() {
 		if act == "" && len(v.path) == 0 {
@@ -861,7 +870,7 @@ func (w *World) chat(i int) string {
 	d := w.charm(i, bj, w.pairWarmth(v.Name, w.villagers[bj].Name))
 	w.adjustRelation(i, bj, d)
 	w.adjustRelation(bj, i, d)
-	w.noteChat(i, bj, d) // talk.go: for whoever watches
+	w.noteChat(i, bj, d, false) // talk.go: for whoever watches
 	v.Action = "talk"
 	return "talk"
 }

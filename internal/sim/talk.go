@@ -20,6 +20,7 @@ type Talk struct {
 	A, B        int
 	Since, Last int  // ticks
 	Closer      bool // they like each other better for it
+	Day         bool // begun by day (daytalk.go), not in the evening
 }
 
 // nearEnough reports whether villagers i and j can talk.
@@ -29,7 +30,7 @@ func (w *World) nearEnough(i, j int) bool {
 }
 
 // noteChat keeps that i has just talked to j.
-func (w *World) noteChat(i, j, warmth int) {
+func (w *World) noteChat(i, j, warmth int, day bool) {
 	w.talks = slices.DeleteFunc(w.talks, func(t Talk) bool { return w.tick-t.Last > talkPause })
 	for k := range w.talks {
 		if t := &w.talks[k]; t.A == i && t.B == j || t.A == j && t.B == i {
@@ -37,7 +38,7 @@ func (w *World) noteChat(i, j, warmth int) {
 			return
 		}
 	}
-	w.talks = append(w.talks, Talk{A: i, B: j, Since: w.tick, Last: w.tick, Closer: warmth > 0})
+	w.talks = append(w.talks, Talk{A: i, B: j, Since: w.tick, Last: w.tick, Closer: warmth > 0, Day: day})
 }
 
 // Talks are the conversations going on now, the longest first. Nobody is in two
@@ -64,6 +65,8 @@ type TalkView struct {
 	Tie    string // what the two are to each other
 	Season string // "" without the rule years
 	Winter int    // days until winter, 0 in winter, -1 without one
+	Day    bool   // a day talk (daytalk.go), not an evening one
+	Tod    int    // tick of the day it began
 	Rain   bool
 	Pop    int
 	Food   int      // in store, in tenths of a day for everybody
@@ -106,6 +109,7 @@ func (w *World) TalkView(t Talk) TalkView {
 	s := w.Season()
 	c := TalkView{
 		Closer: t.Closer, Tie: w.tie(t.A, t.B), Season: s.Name, Winter: s.Until, Rain: w.IsRaining(),
+		Day: t.Day, Tod: t.Since % DayTicks,
 		Pop: w.Survivors(), Food: w.FoodDays(), News: w.recentNews(),
 	}
 	if s.Name == "" {

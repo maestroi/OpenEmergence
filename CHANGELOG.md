@@ -6,6 +6,17 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Talking during the day** (new rule `day_talk`, 1 in a new world;
+  `day_talk_per_day` 2, `day_talk_near` 3, `day_talk_gap` 6 ticks and
+  `day_talk_ticks` 3): two awake grown-ups within three squares between
+  08:00 and the evening choice talk for three ticks and go on with their
+  work, changing how much they like each other by half as much as an
+  evening talk, at most two begun a day each and the same two only once
+  a day. The `…` sign shows by day, the lines fit the work, weather and
+  hour and never say it is evening or the work is done, and a
+  conversation somebody opened stays readable to its last line after
+  the two have parted. A save from before the rule loads with
+  `day_talk` 0 and goes on as before.
 - **A day that is spread out** (new rules `spread_day`, 1 in a new
   world, and `spread_max`, 9 ticks): each person has a fixed shift,
   drawn from the world's seed and their name alone, most near the

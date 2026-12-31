@@ -33,7 +33,7 @@ const (
 	talkTries        = 5   // a small model now and then says something that is not so
 )
 
-const talkSystem = `Two villagers talk in the evening and somebody listens in. They have begun already. You write how it goes on, one line for each step you get.
+const talkSystemEvening = `Two villagers talk in the evening and somebody listens in. They have begun already. You write how it goes on, one line for each step you get.
 Rules:
 - Stay with what they are talking about. They say what they think, feel and want, and what they think of each other. They never tell of anything that happened, was seen, found, caught, made or eaten, and bring in no weather, places, animals, things, numbers or people that are not in the text you get.
 - The two are very different people. Everybody talks in their own way in every line: if the names were left out, one could still tell them apart.
@@ -52,6 +52,34 @@ Oren: Because one of us was working.
 Tilla: Good night, Oren. Talk to the wood.
 Reply with JSON only: {"lines": [{"who": name, "words": what that one says}, ...]}`
 
+const talkSystemDay = `Two villagers talk during the day, at work, at rest or at the storehouse, and somebody listens in. They have begun already. You write how it goes on, one line for each step you get. Their work is not done: they go on with it when they part.
+Rules:
+- Stay with what they are talking about, and with the work they do now, the weather and the time of day you are told. They say what they think, feel and want, and what they think of each other. They never tell of anything that happened, was seen, found, caught, made or eaten, and bring in no weather, places, animals, things, numbers or people that are not in the text you get.
+- It is day, not evening: nobody says it is evening, night, or that the work is done, and nobody says good night.
+- The two are very different people. Everybody talks in their own way in every line: if the names were left out, one could still tell them apart.
+- Each line is a clear answer to the line before it, and a listener understands at once why it is said. Never the same thought twice.
+- Real talk of people who know each other well: one or two short whole sentences, 5 to 18 words, plain words that mean what they say. Dry humour is good. No poetry, no riddles, no comparisons.
+- Nobody says "he" or "she" about a person: say the name or "they".
+Two examples about other people, to show the tone:
+Ruta: My hands are full today, but I am here.
+Pim: You are always here. That is your trouble.
+Ruta: And you always walk off mid-sentence.
+Pim: Then I shall stay. For one more sentence.
+
+Oren: The stone is heavy this morning.
+Tilla: It was heavy yesterday too. It is stubborn.
+Oren: So am I, and we are making progress.
+Tilla: Slowly. But progress.
+Reply with JSON only: {"lines": [{"who": name, "words": what that one says}, ...]}`
+
+// talkSystem is the prompt for the time of day the conversation began.
+func talkSystem(v sim.TalkView) string {
+	if v.Day {
+		return talkSystemDay
+	}
+	return talkSystemEvening
+}
+
 // Talk asks the model for conversation v. What it writes is checked, and asked
 // for again when it says something that is not so. A request waits for a free slot
 // behind all decisions but the choice for the evening, and gives the slot back
@@ -67,7 +95,7 @@ func (c *HTTPClient) Talk(ctx context.Context, v sim.TalkView) ([]TalkLine, erro
 	prompt := talkPrompt(v, steps)
 	var last error
 	for range talkTries {
-		content, err := c.askBehind(ctx, talkSystem, prompt, 0.7, talkFormat(v, steps[talkBegun:]))
+		content, err := c.askBehind(ctx, talkSystem(v), prompt, 0.7, talkFormat(v, steps[talkBegun:]))
 		if err != nil {
 			return nil, err
 		}
@@ -322,7 +350,23 @@ func talkFacts(v sim.TalkView) string {
 	if v.Site != "" {
 		fmt.Fprintf(&b, " A %s is being built.", v.Site)
 	}
-	b.WriteString(" It is evening, after work.\n")
+	if v.Day {
+		hour := fmt.Sprintf("%02d:%02d", v.Tod/6, (v.Tod%6)*10)
+		part := "morning"
+		if v.Tod >= 72 {
+			part = "afternoon"
+		} else if v.Tod >= 60 {
+			part = "midday"
+		}
+		fmt.Fprintf(&b, " It is %s, %s, and they talk while they work, rest or stand at the storehouse. Their work is not done.\n", part, hour)
+	} else {
+		b.WriteString(" It is evening, after work.\n")
+	}
+	if v.Rain {
+		b.WriteString(" It is raining.\n")
+	} else if v.Day {
+		b.WriteString(" The sky is clear.\n")
+	}
 	for i, p := range v.Pair {
 		how := voices[p.Personality].how[0]
 		if i == 1 && p.Personality == v.Pair[0].Personality {
@@ -339,7 +383,11 @@ func talkFacts(v sim.TalkView) string {
 		}
 		b.WriteString(".")
 		if p.Job != "" {
-			fmt.Fprintf(&b, " Works as %s.", p.Job)
+			if v.Day {
+				fmt.Fprintf(&b, " Is working as %s now.", p.Job)
+			} else {
+				fmt.Fprintf(&b, " Works as %s.", p.Job)
+			}
 			if p.Why != "" && p.Why != lovesWork && p.Why != villageNeeds {
 				fmt.Fprintf(&b, " Said this morning: %q.", p.Why)
 			}
@@ -408,6 +456,10 @@ var wet = regexp.MustCompile(`(?i)\b(rain\w*|wet|drip\w*|puddles?|soaked)\b`)
 var gone = regexp.MustCompile(`(?i)\b(?:fish|food|store|storehouse|berries|bushes)(?: is| are|'s| looks?| seems?)? (?:all |nearly |almost |running )?(?:gone|empty|low|out)\b|\bstarv\w*`)
 var plenty = regexp.MustCompile(`(?i)\bplenty\b|\bstore(?:house)? is (?:well )?(?:full|filled)\b`)
 var seasonWord = regexp.MustCompile(`(?i)\b(spring|summer|autumn|winter)\b`)
+
+// dayBan are words that say it is evening or that the work is done: a
+// day talk never says them.
+var dayBan = regexp.MustCompile(`(?i)\b(evenings?|nights?|tonight|supper|good night|after work|all day|long day|work (is|was|has been) done|day (is|was) done|day has been|finished (the )?work|work'?s done)\b`)
 var properName = regexp.MustCompile(`[^.!?"'] ([A-Z][a-z]+)`)
 
 // unfounded returns a word of the line that says something that is not so or that
@@ -423,6 +475,11 @@ func unfounded(line string, v sim.TalkView) string {
 			if !strings.Contains(facts, " "+strings.ToLower(w)+" ") {
 				return w
 			}
+		}
+	}
+	if v.Day {
+		if w := dayBan.FindString(line); w != "" {
+			return w
 		}
 	}
 	if w := wet.FindString(line); w != "" && !v.Rain {

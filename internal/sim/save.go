@@ -185,10 +185,18 @@ type SaveVillager struct {
 	WasTeacher     bool     `json:"wasTeacher,omitempty"`     // school.go: chose teacher this morning
 	Stride         int      `json:"stride,omitempty"`         // layout: the part of a step that is left over
 	FieldWalk      bool     `json:"fieldWalk,omitempty"`      // tidy: this walk starts or ends on a field
-	Action         string   `json:"action"`
-	Dead           bool     `json:"dead"`
-	Sleeping       bool     `json:"sleeping"`
-	Path           [][2]int `json:"path"`
+	// daytalk.go: the day-talk counters and partners ride the save, so a
+	// village loaded mid-day keeps its limits (omitempty: a world without
+	// the rule keeps its document as it was).
+	DayTalkDay      int      `json:"dayTalkDay,omitempty"`
+	DayTalkBegun    int      `json:"dayTalkBegun,omitempty"`
+	DayTalkPartners []int    `json:"dayTalkPartners,omitempty"`
+	LastDayTalk     int      `json:"lastDayTalk,omitempty"`
+	DayTalkUntil    int      `json:"dayTalkUntil,omitempty"`
+	Action          string   `json:"action"`
+	Dead            bool     `json:"dead"`
+	Sleeping        bool     `json:"sleeping"`
+	Path            [][2]int `json:"path"`
 	// GatherIntent is M5's walk-fulfilled model gather: the save holds the
 	// whole world state, so a resumed walker keeps finishing its gather.
 	GatherIntent bool `json:"gatherIntent,omitempty"`
@@ -318,7 +326,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"real_names", 0}, {"go_home", 0}, {"school", 0}, {"stone_paths", 0}, {"bridges", 0}, {"spread_day", 0}, {"life_days", 120}, {"child_days", 12}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"real_names", 0}, {"go_home", 0}, {"school", 0}, {"stone_paths", 0}, {"bridges", 0}, {"spread_day", 0}, {"day_talk", 0}, {"life_days", 120}, {"child_days", 12}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -409,19 +417,24 @@ func (w *World) Snapshot() SaveDoc {
 			WorkKind: v.workKind, WorkTile: v.workTile, StoneTile: v.stoneTile, BridgeTile: v.bridgeTile,
 			Tool:   v.Tool,
 			Fights: v.fights, Bucket: v.bucket, Poured: v.poured,
-			Knows:          slices.Clone(v.Knows),
-			WellBuilt:      v.WellBuilt,
-			CanWrite:       v.CanWrite,
-			BookWork:       v.bookWork,
-			BookSubject:    v.bookSubject,
-			ArchiveBuilt:   v.ArchiveBuilt,
-			WriteDays:      v.writeDays,
-			SchoolMornings: v.schoolMornings,
-			AtSchoolTicks:  v.atSchoolTicks,
-			WasTeacher:     v.wasTeacher,
-			Stride:         v.stride,
-			FieldWalk:      v.fieldWalk,
-			Action:         v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
+			Knows:           slices.Clone(v.Knows),
+			WellBuilt:       v.WellBuilt,
+			CanWrite:        v.CanWrite,
+			BookWork:        v.bookWork,
+			BookSubject:     v.bookSubject,
+			ArchiveBuilt:    v.ArchiveBuilt,
+			WriteDays:       v.writeDays,
+			SchoolMornings:  v.schoolMornings,
+			AtSchoolTicks:   v.atSchoolTicks,
+			WasTeacher:      v.wasTeacher,
+			Stride:          v.stride,
+			FieldWalk:       v.fieldWalk,
+			DayTalkDay:      v.dayTalkDay,
+			DayTalkBegun:    v.dayTalkBegun,
+			DayTalkPartners: append([]int(nil), v.dayTalkPartners...),
+			LastDayTalk:     v.lastDayTalk,
+			DayTalkUntil:    v.dayTalkUntil,
+			Action:          v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
 			IsChild:      v.IsChild,
 			BornTick:     v.bornTick,
@@ -709,19 +722,24 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			workKind: sv.WorkKind, workTile: sv.WorkTile, stoneTile: sv.StoneTile, bridgeTile: sv.BridgeTile,
 			Tool:   sv.Tool,
 			fights: sv.Fights, bucket: sv.Bucket, poured: sv.Poured,
-			Knows:          append([]string(nil), sv.Knows...),
-			WellBuilt:      sv.WellBuilt,
-			CanWrite:       sv.CanWrite,
-			bookWork:       sv.BookWork,
-			bookSubject:    sv.BookSubject,
-			ArchiveBuilt:   sv.ArchiveBuilt,
-			writeDays:      sv.WriteDays,
-			schoolMornings: sv.SchoolMornings,
-			atSchoolTicks:  sv.AtSchoolTicks,
-			wasTeacher:     sv.WasTeacher,
-			stride:         sv.Stride,
-			fieldWalk:      sv.FieldWalk,
-			Action:         sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
+			Knows:           append([]string(nil), sv.Knows...),
+			WellBuilt:       sv.WellBuilt,
+			CanWrite:        sv.CanWrite,
+			bookWork:        sv.BookWork,
+			bookSubject:     sv.BookSubject,
+			ArchiveBuilt:    sv.ArchiveBuilt,
+			writeDays:       sv.WriteDays,
+			schoolMornings:  sv.SchoolMornings,
+			atSchoolTicks:   sv.AtSchoolTicks,
+			wasTeacher:      sv.WasTeacher,
+			stride:          sv.Stride,
+			fieldWalk:       sv.FieldWalk,
+			dayTalkDay:      sv.DayTalkDay,
+			dayTalkBegun:    sv.DayTalkBegun,
+			dayTalkPartners: append([]int(nil), sv.DayTalkPartners...),
+			lastDayTalk:     sv.LastDayTalk,
+			dayTalkUntil:    sv.DayTalkUntil,
+			Action:          sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,

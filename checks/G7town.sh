@@ -27,7 +27,7 @@ W=/tmp/opencode
 # real_names from the main merge; disasters and school from goals 9 and
 # 10, and the spread-out day), as checks/G7page.sh does. With only nature 0 the seeds are one
 # person or one stone bank short of the stage on the current defaults.
-PIN='{"name": "care", "value": 0}, {"name": "go_home", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "real_names", "value": 0}, {"name": "disasters", "value": 0}, {"name": "school", "value": 0}, {"name": "spread_day", "value": 0}'
+PIN='{"name": "care", "value": 0}, {"name": "go_home", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "real_names", "value": 0}, {"name": "disasters", "value": 0}, {"name": "school", "value": 0}, {"name": "spread_day", "value": 0}, {"name": "day_talk", "value": 0}'
 printf '{"rules": [{"name": "town", "value": 0}, {"name": "nature", "value": 0}, %s]}\n' "$PIN" > "$W/g7town-town0.json"
 printf '{"rules": [{"name": "nature", "value": 0}, %s]}\n' "$PIN" > "$W/g7town-nature0.json"
 

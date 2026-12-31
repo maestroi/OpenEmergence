@@ -236,6 +236,35 @@ other, the season, the food in store, a recent birth or death.
 `GET /api/talk?a=ID&b=ID` gives the lines of two villagers who are talking now
 (`talks` in `/api/state` names them); for any other two it has none.
 
+## Talking during the day
+
+By day, too, people who work side by side or meet at the storehouse talk.
+Two grown-ups who are awake and within three squares of each other between
+08:00 and the evening choice may talk for three ticks and then go on with
+what they were doing, so it costs no work. Both like each other a little
+better or worse for it — by the same rules as in the evening, but half as
+much. Nobody begins more than two conversations a day, and the same two
+talk by day only once a day. The small sign `…` shows above them as in the
+evening, and a conversation somebody opened stays readable to its last line
+after the two have parted.
+
+What they say fits the moment: the work they are doing now, the weather
+and the hour. It never says it is evening or that the work is done. The
+words are made the same way as in the evening, from the same facts, and
+checked the same way; a day talk is refused if it mentions the evening or
+done work.
+
+It is the rule `day_talk`, 1 in a new world; a save from before the rule
+loads with it 0. The limits are admin rules:
+
+| Rule | Default | Meaning |
+| --- | --- | --- |
+| `day_talk` | 1 | 0 off, 1 on |
+| `day_talk_per_day` | 2 | conversations a person begins a day, at most |
+| `day_talk_near` | 3 | squares, at most |
+| `day_talk_gap` | 6 | ticks between two day talks of one person |
+| `day_talk_ticks` | 3 | ticks a day talk lasts |
+
 ## The admin panel
 
 The page carries an **admin panel**, opened with the **Admin** button: in the
