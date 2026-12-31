@@ -27,6 +27,9 @@ func layoutWorld(t *testing.T, layout int) *sim.World {
 	if err := w.SetRule("tidy", 0); err != nil {
 		t.Fatal(err)
 	}
+	if err := w.SetRule("day_talk", 0); err != nil { // and before day talk
+		t.Fatal(err)
+	}
 	w.SetBrain(llm.NewStub(1))
 	for i := 0; i < 10*sim.DayTicks; i++ {
 		w.Tick()
