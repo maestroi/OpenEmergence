@@ -297,8 +297,9 @@ how to spend the evening (`On your mind: Per died.`).
 
 Whoever watches sees it too. While somebody walks to an event or
 stands with the others, a small picture floats above their head: a
-heart for a birth, a tear for a death, a flame for a fire, laid out
-clear of work badges and neighbours. Selecting a
+heart for a birth, a tear for a death, a flame for a fire, centred
+directly above their head, clear of work badges, and large enough
+at Fit zoom to read as a heart, a tear or a flame. Selecting a
 person shows what is on its mind near the top of its panel, mood
 first — `Happy · Ada had a child today`, `Sad · its friend Per died
 yesterday`. Reactions belong to the rule `day_talk`:

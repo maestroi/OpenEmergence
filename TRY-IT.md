@@ -276,6 +276,8 @@ and nothing is fetched from another site.
         sh checks/react-prompt.sh
         sh checks/react-page.sh
         sh checks/react-icons.sh
+        sh checks/react-above-head.sh
+        sh checks/react-heart-fit.sh
         sh checks/react-show.sh
 
     Each should end with its `PASS` line, for example:
@@ -316,9 +318,14 @@ and nothing is fetched from another site.
    pictures, people together at a home and a grave, and the panel
    line, at 1280×800 and 390×844 (about 1½ minutes; its pictures
    and report land in `.git/openloop-evidence/`); `react-icons`
-   checks from the scene graph that those pictures sit above their
-   own head and cover neither a work badge nor another body, fitted,
-   selected and zoomed, at both sizes; `react-show`
+   checks from the scene graph that those pictures sit over their
+   own head and are covered by no work badge, fitted, selected and
+   zoomed, at both sizes; `react-above-head` measures the rendered
+   bounds of every heart, tear and flame against its owner's own
+   head in the same three phases; `react-heart-fit` checks on the
+   screenshot itself that a birth picture at Fit zoom is a
+   recognisable heart (at least 12px across, with a notch and a
+   point); `react-show`
    covers the panel line, the `react`/`mind` state fields and the
    AI's `On your mind:` line. Together with `day-talk-twelve` and
    `react-outcomes` they cover every "Success looks like" outcome:
