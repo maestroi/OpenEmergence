@@ -99,10 +99,13 @@ the current game day. The totals are saved beside the autosaves and
 survive a restart. With the built-in brain the footer says `stub`.
 
 **On a phone** (a page narrower than 700 CSS pixels, e.g. an iPhone at
-390×844): the map fills the page width at the top, the controls (Pause/Play,
-speed, Rain, Save) sit in one row under it, then the selected villager, then
-the event feed — no zooming or sideways scrolling, every button at least
-44 CSS pixels tall. Tapping a villager selects it (a tap within one tile
+390×844): the header is one line with the time, the panels and a menu (☰).
+The menu holds what an admin can use: Pause/Play, speed, Rain, Save and Admin;
+somebody who only watches finds just Admin there, to log in. Two fingers zoom
+the map, and pinched small it shows whole. Under the map come the selected
+villager and the event feed — no sideways scrolling, every button at least
+44 CSS pixels tall. The speed choice, also on a desktop, shows only with the
+built-in brain. Tapping a villager selects it (a tap within one tile
 counts, so a finger can hit one on a small map); the selected panel shows the
 same **what comes first** line and the villager list its short form (yardstick
 `checks/G6M2.sh`: "the phone layout shows the same focus line and short");

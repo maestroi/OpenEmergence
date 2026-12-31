@@ -84,7 +84,7 @@ setTimeout(async () => {
       ready = await evalv(`typeof app !== "undefined" && !!app.stage && !!document.querySelector("canvas")`).catch(() => false);
     }
     if (!ready) throw new Error("the page never drew the village");
-    await clickId("fit");
+    await evalv(`document.getElementById("fit").click()`);
     await sleep(600);
     await fetch(url + "/api/pause", { method: "POST" });
     await sleep(900);

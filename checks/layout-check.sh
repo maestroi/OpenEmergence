@@ -96,6 +96,7 @@ function layoutAudit(panel, width, height) {
     }
   })(document);
   const isVisible = el => {
+    if (el.checkVisibility && !el.checkVisibility()) return false; // in a closed menu it still has a size
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') return false;
     const r = el.getBoundingClientRect();
@@ -187,7 +188,7 @@ function layoutAudit(panel, width, height) {
       const pcs = getComputedStyle(p);
       if (isScroll(pcs.overflowX) || isScroll(pcs.overflowY)) {
         const pr = p.getBoundingClientRect();
-        if (cx < pr.left - 1 || cx > pr.right + 1 || cy < pr.top - 1 || cy > pr.bottom + 1) { scrolledOut = true; break; }
+        if (cx < pr.left - 1 || cx > pr.right + 1 || cy < pr.top - 1 || cy > pr.bottom - 1) { scrolledOut = true; break; }
       }
     }
     if (scrolledOut) continue;
@@ -314,6 +315,12 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
       await until(`document.querySelector('#sel .title')?.textContent.trim().length > 0`, 'the villager panel');
       allFaults.push(...await collect('villager', width, height, errStart));
       errStart = errors.length;
+      if (width < 700) { // Admin is in the menu there
+        await click(`document.querySelector('#more summary')`, 'the menu button');
+        await until(`document.getElementById('more').open`, 'the menu');
+        allFaults.push(...await collect('menu', width, height, errStart));
+        errStart = errors.length;
+      }
       await click(`document.getElementById('adminToggle')`, 'the Admin button');
       await until(`document.body.classList.contains('admin-open')`, 'the admin panel');
       await SLEEP(400);

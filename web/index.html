@@ -44,6 +44,7 @@ header { position:relative; background:var(--pine); box-shadow:0 2px #12282855; 
 #camera button:last-child { border-radius:0 7px 7px 0 }
 #zoomIn,#zoomOut,#close { font-size:20px; font-weight:400; width:38px }
 #fit { width:50px }
+#speed[hidden] { display:none }
 nav { position:relative; justify-self:end; gap:10px; min-width:0; width:100%; justify-content:flex-end }
 nav > :is(button,details) { flex:none }
 nav > button { padding:0 8px }
@@ -225,42 +226,34 @@ body:not(.admin-open) #admin { display:none }
   #time { gap:5px }
 }
 @media (max-width: 699px) {
-  /* Header height is auto: the control row (Pause, speed, Rain, Save, zoom —
-     the menu's Rain/Save are moved in by app.js on phone) wraps to two 44px
-     rows, and the fixed #admin hangs below it via --header-h (2026-12-24
-     phone-controls fix). */
-  header { height:auto; grid-template-columns:min-content minmax(0,1fr); grid-template-rows:auto auto }
-  /* One control row, no wrap: compact widths sum to <382px at 390 wide
-     (Pause 76 + speed 56 + Rain/Save 48 + zoom 36/42/36 + gaps), so the
-     zoom cluster no longer drops to a second row and the header stays
-     two rows instead of three. */
-  #controls { grid-row:2; grid-column:1/-1; justify-self:center; flex-direction: row;
-    flex-wrap:nowrap; width:100%; justify-content:center; padding:4px 0; gap:4px }
-  #controls button, #controls select { height:44px; padding:0 6px }
-  #pause { width:72px; padding:0 4px }
-  #speed { width:52px; padding:0 2px }
-  #rain, #save { width:44px; padding:0 4px }
-  #camera { margin-left:0; padding-left:6px; gap:0 }
-  #zoomIn, #zoomOut, #fit { width:44px }
-  /* The time column is pinned to min-content so the nav column gets the
-     rest; nav fills its track and right-aligns its content (the buttons stay
-     fixed) so only #saved can shrink — one ellipsized line instead of the
-     wrapping tall column that escaped the header (2026-12-24 phone garble). */
-  header { padding:0 4px }
-  /* The nav wraps: with the Families button the fixed buttons no
-     longer fit beside the time column, and #saved keeps its space on
-     the first row instead of being squeezed to nothing. */
-  /* Row 1 is one line: no wrap (Families used to drop to its own row),
-     season hidden (the clock alone says the time), labels at 11px. */
-  nav { grid-row:1; grid-column:2; gap:2px; width:100%; min-width:0; justify-content:flex-end; flex-wrap:nowrap }
-  #discoveriesBtn, #familiesBtn, #adminToggle, #inspect { font-size:11px; padding:0 3px; white-space:nowrap }
+  /* The header is one line: app.js puts Pause, speed, Rain, Save and Admin
+     in the menu, and two fingers zoom. The fixed #admin hangs below it via
+     --header-h. */
+  header { height:auto; min-height:48px; grid-template-columns:min-content minmax(0,1fr) }
+  #controls { display:none }
+  /* Somebody who only watches can use none of them: just Admin, to log in. */
+  #menu :disabled { display:none }
+  #menu :is(button,select) { width:100%; justify-content:start; border:none; background:none; padding:0 12px }
+  #more summary { font-size:0 }
+  #more summary::before { content:"\2630"; font-size:18px; letter-spacing:0 }
+  #menu #pause { color:inherit; box-shadow:none }
+  #menu #version { position:static; display:block; padding:6px 12px 0 }
+  #clock.paused::after { content:""; display:inline-block; width:2px; height:9px; margin-left:4px; border-inline:3px solid currentColor }
+  /* The time has its own column, the buttons are on the right. The count
+     stands under the word "Discoveries", which leaves the clock its room and
+     the season two short lines under it. */
+  header { padding:0 4px; column-gap:6px }
+  nav { grid-column:2; gap:2px; width:auto }
+  #discoveriesBtn, #familiesBtn, #inspect { font-size:11px; padding:0 3px; white-space:nowrap }
+  #discoveriesBtn { flex-direction:column; justify-content:center; gap:1px; line-height:1.2 }
   #discoveriesCount { font-size:11px }
-  #season { display:none }
   #time { gap:4px }
-  #clock { font-size:13px; white-space:nowrap }
-  nav > :is(button,details) { flex:none }
-  #saved { position:static; z-index:auto; flex:1 1 0; min-width:0; max-width:none; padding:0;
-    background:none; border:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:auto }
+  #clock { font-size:13px; line-height:1.2 }
+  #season, #pace { font-size:10px; line-height:1.1 }
+  /* "saved: ..." hangs left of the buttons, over the season, on one line:
+     inside the header and never over a button. */
+  #saved { top:auto; bottom:0; right:calc(100% + 2px); width:calc(100vw - 248px); max-width:none; padding:4px 0;
+    background:var(--pine); border:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:auto }
   #layout { flex-direction: column }
   #chatSize { display:none }
   #village-shell { display:contents }
@@ -294,10 +287,15 @@ body:not(.admin-open) #admin { display:none }
   .villager-row :nth-child(6) { grid-column:4; grid-row:1 }
   .villager-row .focus { margin-top:0 }
 }
-@media (max-width:380px) {
+@media (max-width:389px) {
   #sun { display:none }
-  #clock { font-size:12px }
-  #discoveriesBtn, #familiesBtn, #adminToggle { font-size:10px; padding:0 2px }
+  #saved { width:calc(100vw - 228px) } /* the sun's column is gone */
+}
+@media (max-width:349px) {
+  #clock { font-size:10.5px }
+  #season, #pace { font-size:9px }
+  #discoveriesBtn, #discoveriesCount, #familiesBtn { font-size:10px; padding:0 1px }
+  #more summary { width:44px; padding:0 }
 }
 </style>
 <link rel="stylesheet" href="/person.css">

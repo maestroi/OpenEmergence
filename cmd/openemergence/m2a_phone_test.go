@@ -43,10 +43,9 @@ func TestM2APhoneLayoutStructure(t *testing.T) {
 	}
 	css := page[i:] // through the rest of <style>, which holds the query's rules
 	for _, want := range []string{
-		"flex-direction: column", // drawer below the map
-		"#controls",              // the controls wrapped for one row
-		"flex-direction: row",    // playback and zoom row
-		"min-height: 44px",       // GOAL: every button at least 44 CSS px tall
+		"flex-direction: column",     // drawer below the map
+		"#controls { display:none }", // app.js moves its buttons into the menu
+		"min-height: 44px",           // GOAL: every button at least 44 CSS px tall
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("phone media query lacks %q", want)
