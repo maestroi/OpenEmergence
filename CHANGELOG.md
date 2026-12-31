@@ -6,6 +6,13 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Fixed: a standing bridge joins the far shore at once, in a live
+  world too.** The land pieces were cached keyed on the tiles alone,
+  but a bridge square finished through the work changes passability
+  without changing any tile, so the far shore stayed a separate land
+  until a save and load started the cache afresh — a loaded world then
+  chose different work (foraging across the bridge) than the unloaded
+  one. The cache is now dropped when a square stands.
 - **Reactions to births, deaths and fires** (with the rule `day_talk`;
   new rules `react_max` 6, `react_days` 3 and `react_ticks` 6): the
   family and friends of whom it happened to — for a building, who
