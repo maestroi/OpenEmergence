@@ -282,11 +282,13 @@ one tick, and a job choice is never delayed for a reaction.
 Nobody goes who is very hungry, looking after small children whose
 care falls due now, teaching or at school that morning, or carrying
 water, and nobody while a building still burns; the ask waits while
-it lasts, until the end of the next day. Who goes walks to the
-parents' home, to the grave or to the burned building, stands with
-the others for an hour, talks about it, and goes back to work. The
-one it happened to likes those who came better for it. The feed says
-it in one line, as in `Mira goes to the grave of Per.`
+it lasts, until the end of the next day, and while the village is
+short of food the ask waits until there is food enough. Who goes
+walks to the parents' home, to the grave or to the burned building,
+stands with the others for an hour, talks about it, and goes back
+to work. The one it happened to likes those who came better for it.
+The feed says it in one line, as in `Dina goes to the grave of
+Nila.`
 
 It stays on the mind for three days: conversations come back to it
 first, and the AI hears it in one short line when it chooses a job or

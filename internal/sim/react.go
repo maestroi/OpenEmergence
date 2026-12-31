@@ -2,7 +2,6 @@ package sim
 
 import (
 	"fmt"
-	"hash/fnv"
 	"slices"
 )
 
@@ -102,7 +101,7 @@ func (w *World) noteBirth(bi, i, j, child int) {
 	if !w.reactOn() {
 		return
 	}
-	x, y := bi, 0
+	x, y := w.villagers[i].X, w.villagers[i].Y // no home building: go to the parents
 	if bi >= 0 && bi < len(w.buildings) {
 		b := w.buildings[bi]
 		x, y = b.X, b.Y
@@ -354,16 +353,19 @@ func (w *World) reactPendingStep() {
 	w.reactPending = kept
 }
 
-// reactScarce reports whether the village is short of food and
-// somebody is already getting hungry: then nobody sets out for a
-// visit, and the notice waits. An empty store with nobody hungry
-// (a fresh village, a morning after a meal) does not hold a visit.
+// reactScarce reports whether the village is short of food (less
+// than six days in store) and somebody is already getting hungry:
+// then nobody sets out for a visit, and the notice waits. An empty
+// store with nobody hungry (a fresh village, a morning after a
+// meal) does not hold a visit. The ask is held at the queue and
+// again at the answer, so a village that turns scarce midday does
+// not send its people walking.
 func (w *World) reactScarce() bool {
-	if !w.need() {
+	if w.foodReserve(w.Survivors()) >= 60 {
 		return false
 	}
 	for i := range w.villagers {
-		if v := &w.villagers[i]; !v.Dead && !v.IsChild && v.Hunger >= 50 {
+		if v := &w.villagers[i]; !v.Dead && !v.IsChild && v.Hunger >= 20 {
 			return true
 		}
 	}
@@ -401,6 +403,9 @@ func (w *World) reactionView(i int, ev Reaction) ReactionView {
 	case "fire":
 		for _, resident := range ev.Residents {
 			r.Feeling = max(r.Feeling, w.Relation(i, resident), w.Relation(resident, i))
+			if w.familyOf(i, resident) {
+				r.Close = true
+			}
 		}
 	}
 	return r
@@ -443,7 +448,7 @@ func (w *World) startReactTrip(i int, ev Reaction) bool {
 		return true
 	}
 	switch ev.Kind {
-	case "birth", "fire":
+	case "birth":
 		if ev.Building >= 0 && ev.Building < len(w.buildings) {
 			if w.visit(i, w.buildings[ev.Building], 1) {
 				return begun()
@@ -452,6 +457,34 @@ func (w *World) startReactTrip(i int, ev Reaction) bool {
 				return begun()
 			}
 			return w.walkTo(i, ev.X, ev.Y, "") && begun() // the door walk failed: try the door square itself
+		}
+		fallthrough
+	case "fire":
+		if ev.Building >= 0 && ev.Building < len(w.buildings) {
+			b := w.buildings[ev.Building]
+			if w.visit(i, b, 1) {
+				return begun()
+			}
+			if abs(v.X-ev.X)+abs(v.Y-ev.Y) <= 1 {
+				return begun()
+			}
+			// A ruin's door squares are blocked (layout.go), so the
+			// visit above always fails for a burned building: stand
+			// on the first walkable square around its footprint.
+			fw, fh := b.Span()
+			var spots [][2]int
+			for x := b.X - 1; x <= b.X+fw; x++ {
+				spots = append(spots, [2]int{x, b.Y + fh + 1}, [2]int{x, b.Y - 1})
+			}
+			for y := b.Y; y < b.Y+fh; y++ {
+				spots = append(spots, [2]int{b.X - 1, y}, [2]int{b.X + fw, y})
+			}
+			for _, s := range spots {
+				if w.walkTo(i, s[0], s[1], "") {
+					return begun()
+				}
+			}
+			return false
 		}
 		fallthrough
 	default: // a grave, or a building no longer in the list
@@ -539,12 +572,26 @@ func (w *World) reactStep(i int) string {
 	return ""
 }
 
-// reactLot is a deterministic draw from the seed, the event and the
-// name, for the built-in brain's bent toward going.
-func (w *World) reactLot(ev Reaction, name string) int {
-	h := fnv.New64a()
-	fmt.Fprintf(h, "%d:%d:%s", w.seed, ev.ID, name)
-	return int(h.Sum64() % 41) // 0 to 40
+// hashReaction adds one event — everything a person carries about it,
+// so two worlds that differ in parents, destination or residents
+// hash differently.
+func hashReaction(h *quickHash, r Reaction) {
+	putInt(h, int64(r.ID))
+	putInt(h, int64(r.Tick))
+	putStr(h, r.Kind)
+	putStr(h, r.Subject)
+	putStr(h, r.Other)
+	putInt(h, int64(r.Building))
+	putInt(h, int64(r.Grave))
+	putInt(h, int64(r.X))
+	putInt(h, int64(r.Y))
+	for _, p := range r.Parents {
+		putInt(h, int64(p))
+	}
+	putInt(h, int64(len(r.Residents)))
+	for _, r2 := range r.Residents {
+		putInt(h, int64(r2))
+	}
 }
 
 // hashReact adds the reactions to the state hash. It runs only with
@@ -556,10 +603,7 @@ func (w *World) hashReact(h *quickHash) {
 	putInt(h, int64(w.reactSeq))
 	putInt(h, int64(len(w.reactPending)))
 	for _, n := range w.reactPending {
-		putInt(h, int64(n.Event.ID))
-		putInt(h, int64(n.Event.Tick))
-		putStr(h, n.Event.Kind)
-		putStr(h, n.Event.Subject)
+		hashReaction(h, n.Event)
 		putInt(h, int64(len(n.Left)))
 		for _, c := range n.Left {
 			putInt(h, int64(c))
@@ -567,15 +611,11 @@ func (w *World) hashReact(h *quickHash) {
 	}
 	for i := range w.villagers {
 		v := &w.villagers[i]
-		putInt(h, int64(v.mind.ID))
-		putInt(h, int64(v.mind.Tick))
-		putStr(h, v.mind.Kind)
-		putStr(h, v.mind.Subject)
-		putInt(h, int64(v.reactAsk.ID))
-		putInt(h, int64(v.reactAsk.Tick))
+		hashReaction(h, v.mind)
+		hashReaction(h, v.reactAsk)
+		putByte(h, b2(v.reactNeed))
 		putByte(h, b2(v.reactActive))
-		putInt(h, int64(v.reactTrip.ID))
-		putInt(h, int64(v.reactTrip.Tick))
+		hashReaction(h, v.reactTrip)
 		putInt(h, int64(v.reactUntil))
 		putByte(h, b2(v.reactArrived))
 	}

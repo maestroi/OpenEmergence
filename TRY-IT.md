@@ -28,14 +28,18 @@ and the checks are what you can try.
 
         ./openemergence run --seed 1 --ticks 4320 --llm stub 2>/dev/null | grep -E 'goes to|^(survivors|state):'
 
-    You should see 54 such lines — a visitor going to the parents of
-    a new child, and to the grave of the dead — and then:
+    You should see 59 such lines, all of them visitors going to the
+    parents of a new child — in the first 30 days nobody has died
+    and nothing has burned — and then:
 
-        survivors: 39
-        state: fdedc8e5b19eadf7
+        survivors: 40
+        state: 462a0936509a0396
 
-    Each line is one visitor's answer of `go there`. Most of the
-    asks are answered `carry on` instead: it is a choice, not a duty.
+    Each line is one visitor's answer of `go there`. The other
+    answers are `carry on`: it is a choice, not a duty. Play on and
+    the lines change to graves and burned buildings, as in
+    `Dina goes to the grave of Nila.` and `Ana goes to the burned
+    house.`
 
 3. Run 100 days and save the world, to count the choices:
 
@@ -44,8 +48,8 @@ and the checks are what you can try.
 
     Measured on this build:
 
-        114 "go there"
-         52 "carry on"
+        121 "go there"
+         50 "carry on"
 
     and the run ends with 47 survivors. The save also carries the
     events still on people's minds (`"mind"` entries), which is what
@@ -59,13 +63,16 @@ and the checks are what you can try.
 
     Open `http://localhost:8949/` in a browser, then press **Pause**
     first, so the days do not run away while you look. In the feed
-    watch for a line like `Mira goes to Tomas and Isla, who had a
-    child.` or `Pia goes to the grave of Per.` The visitor walks to
-    the home or the grave, stands with the others for an hour (six
+    watch for a line like `Mira goes to Remy and Hugo, who had a
+    child.` — later `Dina goes to the grave of Nila.` and `Ana goes
+    to the burned house.` The visitor walks to the home, the grave
+    or the burned building, stands with the others for an hour (six
     ticks) and then goes back to its job — its job is never changed
     by going. Very hungry people, those minding small children,
     teachers and pupils that morning, water carriers, and anybody
-    while a building still burns, are not asked while it lasts.
+    while a building still burns, are not asked while it lasts;
+    when the village is short of food, the ask waits until there is
+    food enough.
 
 ## Turn it off
 

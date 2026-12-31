@@ -356,7 +356,10 @@ func (w *World) applyChoice(i int, c Choice, react bool) []Event {
 		// The answer is recorded as given; a `go there` that first
 		// things first now forbids (very hungry, carrying water, a
 		// building still burning) does not set out.
-		if v.Dead || v.reactAsk.ID == 0 || !slices.Contains(w.offeredJobs(i, "react"), c.Do) {
+		// First things first: if the village has turned scarce since
+		// the ask was queued, the ask stays pending instead of being
+		// answered, so nobody sets out while the store is short.
+		if v.Dead || v.reactAsk.ID == 0 || !slices.Contains(w.offeredJobs(i, "react"), c.Do) || w.reactScarce() {
 			return nil
 		}
 		ev2 := v.reactAsk

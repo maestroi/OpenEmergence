@@ -8,5 +8,8 @@ cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1
 EV="$GITDIR/openloop-evidence"; mkdir -p "$EV"
 R="$EV/react-save.txt"; : > "$R"
-go test ./internal/sim -run '^TestReact(DeathGoesToGrave|BirthGoesHome|FireGoesToBurnedBuilding|Exclusions|SavesMidTrip|SavesMidWalk|Replays)$' -count=1 -v 2>&1 | tee -a "$R" | grep -q '^--- PASS: TestReactReplays' || exit 1
+go test ./internal/sim -run '^TestReact(DeathGoesToGrave|BirthGoesHome|FireGoesToBurnedBuilding|FireFarAwayGoesToRuin|FireRuinFindsResidents|Exclusions|SavesMidTrip|SavesMidWalk|Replays)$' -count=1 -v 2>&1 | tee -a "$R" > /tmp/opencode/react-save.out
+for t in TestReactDeathGoesToGrave TestReactBirthGoesHome TestReactFireGoesToBurnedBuilding TestReactFireFarAwayGoesToRuin TestReactFireRuinFindsResidents TestReactExclusions TestReactSavesMidTrip TestReactSavesMidWalk TestReactReplays; do
+  grep -q "^--- PASS: $t" /tmp/opencode/react-save.out || exit 1
+done
 echo "react-save: PASS"

@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks/react-mind.sh — GOAL outcome 2, second half: a birth, death or
-# fire stays on a person's mind for three days, the panel says it, and
-# day conversations come back to it first.
+# fire stays on a person's mind for three days and day conversations
+# come back to it first (the panel line is part 3).
 set -u
 cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1

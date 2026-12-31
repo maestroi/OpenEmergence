@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -116,6 +117,30 @@ func TestReactFireGoesToBurnedBuilding(t *testing.T) {
 	}
 }
 
+// A visitor from far away still reaches a burned building: its door
+// squares are blocked for a ruin, so the walk goes to the square
+// around the footprint instead.
+func TestReactFireFarAwayGoesToRuin(t *testing.T) {
+	w := shiftWorld(t, 5, 60, reactGo("farmer"))
+	w.villagers[1].Home = 0      // lives in building 0
+	w.buildings[0].Task = "ruin" // as ruin leaves it: the door is blocked
+	w.adjustRelation(2, 1, 45)
+	w.adjustRelation(1, 2, 45)
+	w.noteFire(0)
+	farAway(t, w, 2, 20)
+	stood := false
+	for range 60 {
+		w.Tick()
+		if w.villagers[2].reactActive && w.villagers[2].reactArrived {
+			stood = true
+			break
+		}
+	}
+	if !stood {
+		t.Fatal("the friend never stood at the burned building from far away")
+	}
+}
+
 // First things first: a very hungry person, a sleeper and a water
 // carrier are not asked while it lasts.
 func TestReactExclusions(t *testing.T) {
@@ -148,6 +173,53 @@ func TestReactExclusions(t *testing.T) {
 	}
 	if !asked {
 		t.Fatal("no candidate was asked once the exclusions lifted")
+	}
+}
+
+// A burned house is heard by the friends of who lived there, even
+// though ruin clears their home first: noteFire runs before that.
+func TestReactFireRuinFindsResidents(t *testing.T) {
+	w := hamlet(t, 20, 0)
+	house := -1
+	for i, b := range w.buildings {
+		if b.Kind == "house" && b.Done {
+			house = i
+			break
+		}
+	}
+	if house < 0 {
+		t.Skip("no finished house")
+	}
+	resident := -1
+	for i, v := range w.villagers {
+		if v.Home == house && !v.Dead && !v.IsChild {
+			resident = i
+			break
+		}
+	}
+	if resident < 0 {
+		t.Skip("nobody lives in the house")
+	}
+	friend := -1
+	for i := range w.villagers {
+		if i != resident && w.villagers[i].Home != house && !w.villagers[i].Dead && !w.villagers[i].IsChild {
+			friend = i
+			break
+		}
+	}
+	w.adjustRelation(friend, resident, 50)
+	w.adjustRelation(resident, friend, 50)
+	w.fire = &Fire{Homes: 0} // not a dead end: the house really burns down
+	w.ruin(house)
+	if len(w.reactPending) != 1 {
+		t.Fatalf("pending = %+v, want one fire event", w.reactPending)
+	}
+	ev := w.reactPending[0].Event
+	if !slices.Contains(ev.Residents, resident) {
+		t.Errorf("residents = %v, want %d (who lived there) among them", ev.Residents, resident)
+	}
+	if !slices.Contains(w.reactPending[0].Left, friend) {
+		t.Errorf("candidates = %v, want the resident's friend %d", w.reactPending[0].Left, friend)
 	}
 }
 
