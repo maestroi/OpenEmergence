@@ -444,13 +444,13 @@ func (w *World) rate(kind string) func(x, y int) spot {
 	fw, fh, _ := w.newSpan(kind)
 	steps := func(cost int) int { return (cost + speed/2) / speed }
 	var farmland []bool
-	if kind == "farm_plot" && w.landOn() {
+	if kind == "farm_plot" {
 		farmland = w.farmland()
 	}
 	return func(x, y int) spot {
 		b := Building{Kind: kind, X: x, Y: y, Sized: true}
 		d := w.doorTile(b)
-		if store[d] < 0 || w.landOn() && int(store[d]) > footRange*speed {
+		if store[d] < 0 || int(store[d]) > footRange*speed {
 			return spot{score: -1}
 		}
 		far, was := 0, 0
@@ -484,17 +484,13 @@ func (w *World) rate(kind string) func(x, y int) spot {
 				s.why = fmt.Sprintf("Room for more goods, %d steps from work.", s.far)
 			}
 		case "farm_plot", "quarry_pit":
-			s.score, s.why = near, fmt.Sprintf("Near a store (%d steps).", s.near)
-			if farmland != nil {
+			if kind == "farm_plot" {
 				return w.rateFarm(x, y, s.near, farmland)
 			}
-			if w.stonyPit(x, y) && kind == "quarry_pit" {
+			s.score, s.why = near, fmt.Sprintf("Near a store (%d steps).", s.near)
+			if w.stonyPit(x, y) {
 				s.score -= 10 * speed // a pit is dug for good: worth ten steps
 				s.score, s.why = max(0, s.score), fmt.Sprintf("On stony ground, %d steps from a store.", s.near)
-			}
-			if kind == "farm_plot" && w.tidyOn() && w.besideField(x, y) {
-				s.score--
-				s.why = fmt.Sprintf("Beside a field, near a store (%d steps).", s.near)
 			}
 		case "fishing_hut":
 			s.score, s.why = far+near+covered, fmt.Sprintf("Near water (%d steps) and a store (%d).", s.far, s.near)

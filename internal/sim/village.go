@@ -71,7 +71,7 @@ const (
 	OutsideEnergyPerTick = 3  // …instead of 3 sleeping outside
 	SiteCap              = 2  // at most 2 sites are open at once
 	BuildStorehouseRange = 12 // a building's nearest tile is ≤12 tiles from a storehouse
-	PlotFieldTiles       = 8  // a farm plot adds 8 field tiles next to it
+	PlotFieldTiles       = 8  // good soil under a farm is judged in eighths of its field
 )
 
 // buildingSpec is one building kind's cost and footprint.
@@ -406,7 +406,7 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 				return false
 			}
 			if dx >= 0 && dx < fw && dy >= 0 && dy < fh {
-				if w.isField(i) || w.landOn() && w.plotFieldAt(tx, ty) { // isField knows only the field of the first day
+				if w.isField(i) || w.plotFieldAt(tx, ty) { // isField knows only the field of the first day
 					return false
 				}
 			}
@@ -415,7 +415,7 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 			}
 		}
 	}
-	farms := kind == "farm_plot" && w.landOn()
+	farms := kind == "farm_plot"
 	for i := range w.buildings { // no copies: asked for every square of the map
 		b := &w.buildings[i]
 		bw, bh := b.Span()

@@ -169,10 +169,7 @@ var defaultRuleTable = []Rule{
 	{Name: "archive_work", Unit: "ticks to build an archive", Default: 30, Min: 1, Max: 200},
 	{Name: "writing_work", Unit: "ticks to write or read a book", Default: 72, Min: 1, Max: 200},
 	{Name: "writing_wood", Unit: "wood for a book", Default: 1, Min: 0, Max: 10},
-	// Land (land.go): 1 makes crops grow faster on good soil, a pit give more on
-	// stony ground, and the farms one piece of farmland. It needs `layout` and
-	// `tidy`. 1 in a new world; a save from before the rule loads with 0.
-	{Name: "land", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	// Land (land.go): what good soil and stony ground bring.
 	{Name: "soil_growth", Unit: "% extra growth of a field square on good soil outside winter", Default: 50, Min: 0, Max: 200},
 	{Name: "stony_gain", Unit: "% more stone from a quarry pit on stony ground", Default: 50, Min: 0, Max: 200},
 	// Care (care.go): what children and the old cost.

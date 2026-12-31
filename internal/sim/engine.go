@@ -277,7 +277,7 @@ func (w *World) Tick() []Event {
 	// L9/L25: ripe in 288 dry ticks, 144 while it rains). Goal-8 M3: a root
 	// tile grows like grain outside winter; in winter grain rests and roots
 	// grow 1 every second tick, rain or not, counted from w.tick.
-	richer := w.landOn() && w.extra(w.Rule("soil_growth"))
+	richer := w.extra(w.Rule("soil_growth"))
 	for f := range w.field {
 		tile := &w.field[f]
 		if !tile.Planted || tile.Ripe() {

@@ -6,13 +6,12 @@ import (
 	"math/rand"
 )
 
-// The rule `land`: some ground is better than other ground. Crops grow faster on
+// Land: some ground is better than other ground. Crops grow faster on
 // good soil, a quarry pit on stony ground gives more, and the farmland is one
 // piece: a new farm goes on good soil within reach of a store and joins the
 // farms that stand. Both kinds of ground come from the seed alone, so a save
 // does not hold them. The village does not count on the extra harvest: when it did,
 // it built fewer farms and some villages went hungry in their first winter.
-// With the rule off nothing changes.
 
 const (
 	soilPatches  = 3  // in the middle of the map, a square of the default size
@@ -28,17 +27,11 @@ const (
 	footRange = 3 * BuildStorehouseRange
 )
 
-func (w *World) landOn() bool { return w.Rule("land") > 0 && w.layoutOn() && w.tidyOn() }
-
-// Soil lists the squares of good soil and Stony those of stony ground, in order;
-// none without the rule.
+// Soil lists the squares of good soil and Stony those of stony ground, in order.
 func (w *World) Soil() []int  { return w.groundList(0) }
 func (w *World) Stony() []int { return w.groundList(1) }
 
 func (w *World) groundList(kind int) (out []int) {
-	if !w.landOn() {
-		return nil
-	}
 	w.knowLand()
 	for t, is := range w.grounds[kind] {
 		if is {
@@ -139,9 +132,6 @@ func (w *World) pitWork(b *Building) int {
 }
 
 func (w *World) stonyPit(x, y int) bool {
-	if !w.landOn() {
-		return false
-	}
 	w.knowLand()
 	n := 0
 	for _, t := range []int{y*w.size + x, y*w.size + x + 1, (y+1)*w.size + x, (y+1)*w.size + x + 1} {
@@ -197,9 +187,6 @@ func (w *World) rateFarm(x, y, near int, farmland []bool) spot {
 
 // onSoil counts the good soil a building would cover.
 func (w *World) onSoil(x, y, fw, fh int) (n int) {
-	if !w.landOn() {
-		return 0
-	}
 	for i := range fw * fh {
 		if w.goodSoil((y+i/fw)*w.size + x + i%fw) {
 			n++
