@@ -275,7 +275,94 @@ func daySubjects(v sim.TalkView) (heavy, light []subject) {
 			}
 		}
 	}
+	planSubjects(v, soft)
 	return heavy, light
+}
+
+// planSubjects is what a plan of their own comes up in talk: the holder
+// says what it wants, and the other asks how it is going. The lines use
+// only the plan's own numbers (sim/talk.go), and name the other person
+// of the plan — "you" only when that person is the one it talks to.
+func planSubjects(v sim.TalkView, soft func(by int, about string, says ...[]string)) {
+	for i, p := range v.Pair {
+		if !p.PlanSet {
+			continue
+		}
+		o := v.Pair[1-i]
+		toPartner := p.PlanOther != "" && p.PlanOther == o.Name
+		var says [][]string
+		switch p.Plan {
+		case "trade":
+			says = [][]string{
+				{"I want to become a " + levelWords[min(p.PlanTarget, len(levelWords)-1)] + " " + p.PlanJob + ".", "How is it going?"},
+				{"My plan is to become a " + levelWords[min(p.PlanTarget, len(levelWords)-1)] + " " + p.PlanJob + ". I am at level " + fmt.Sprint(p.PlanLevel) + " of " + fmt.Sprint(p.PlanTarget) + ".", "That is a fair aim. Keep at it."},
+				{"I want to get better at " + p.PlanJob + ".", "And why that one?"},
+			}
+		case "teacher":
+			if p.PlanLevel < 1 {
+				says = [][]string{
+					{"I want to become the teacher, and first to learn to write.", "First things first, then."},
+					{"My plan is to become the teacher. I cannot write yet.", "Then learn to write first."},
+					{"I want to teach one day, but I cannot write yet.", "Write first, then teach."},
+				}
+			} else {
+				says = [][]string{
+					{"I want to become the teacher.", "How is it going?"},
+					{"My plan is to become the teacher at the school.", "The little ones would like you."},
+					{"I want to teach at the school.", "And when do you teach?"},
+				}
+			}
+		case "near":
+			if toPartner {
+				says = [][]string{
+					{"I want to live near you.", "That would be good."},
+					{"My plan is to live near you. Our homes are " + fmt.Sprint(p.PlanDist) + " squares apart.", "Far, is it?"},
+					{"I want our homes to be closer together.", "I would like that too."},
+				}
+			} else {
+				says = [][]string{
+					{"I want to live near " + p.PlanOther + ", my " + p.PlanRel + ".", "How far are you from " + p.PlanOther + "?"},
+					{"My plan is to live near " + p.PlanOther + ". The homes are " + fmt.Sprint(p.PlanDist) + " squares apart.", "A long way. Good luck."},
+					{"I want to move nearer to " + p.PlanOther + ".", "Why them?"},
+				}
+			}
+		case "closer":
+			if toPartner {
+				says = [][]string{
+					{"I want to get closer to you.", "That is kind of you."},
+					{"My plan is to get closer to you. I am at " + fmt.Sprint(p.PlanScore) + " of " + fmt.Sprint(sim.FriendAt) + " toward being friends.", "And I want the same."},
+					{"I want us to be friends.", "Then talk to me more."},
+				}
+			} else {
+				says = [][]string{
+					{"I want to get closer to " + p.PlanOther + ".", "Why " + p.PlanOther + "?"},
+					{"My plan is to get closer to " + p.PlanOther + ". I am at " + fmt.Sprint(p.PlanScore) + " of " + fmt.Sprint(sim.FriendAt) + " toward being friends.", "You talk to " + p.PlanOther + ", then."},
+					{"I want to be friends with " + p.PlanOther + ".", "Good. Go and say so."},
+				}
+			}
+		}
+		if len(says) > 0 {
+			soft(i, planAbout(p)+".", says...)
+		}
+	}
+}
+
+// planAbout is the subject's one-line fact for a plan, as talkFacts says it.
+func planAbout(p sim.TalkPerson) string {
+	switch p.Plan {
+	case "trade":
+		return fmt.Sprintf("%s wants to become a %s %s, level %d of %d", p.Name, levelWords[min(p.PlanTarget, len(levelWords)-1)], p.PlanJob, p.PlanLevel, p.PlanTarget)
+	case "teacher":
+		if p.PlanLevel < 1 {
+			return p.Name + " wants to become the teacher, and first to learn to write"
+		}
+		return p.Name + " wants to become the teacher"
+	case "near":
+		return fmt.Sprintf("%s wants to live near %s, its %s, %d squares away", p.Name, p.PlanOther, p.PlanRel, p.PlanDist)
+	case "closer":
+		return fmt.Sprintf("%s wants to get closer to %s, at %d of %d", p.Name, p.PlanOther, p.PlanScore, sim.FriendAt)
+	}
+	return p.Name + " has a plan"
 }
 
 // subjects lists what the two can talk about: first what weighs on them, which
@@ -451,6 +538,7 @@ func subjects(v sim.TalkView) (heavy, light []subject) {
 			}
 		}
 	}
+	planSubjects(v, soft)
 	return heavy, light
 }
 

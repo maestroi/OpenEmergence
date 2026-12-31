@@ -1671,7 +1671,7 @@ func (w *World) execute(i int, d Decision) bool {
 			if d.Action == "write" {
 				b.Books = append(b.Books, Book{Subject: d.Target, Author: v.Name, Day: w.tick/DayTicks + 1})
 				w.say("%s wrote a book about %s.", v.Name, subjectLabel(d.Target))
-				w.lifeNote(i, LifeWrote, 0, d.Target, "")
+				w.lifeNote(i, LifeWrote, 0, 0, d.Target, "")
 			} else {
 				author := w.villagerByName(bk.Author)
 				v.CanWrite = true
@@ -1692,7 +1692,7 @@ func (w *World) execute(i int, d Decision) bool {
 				if author >= 0 && author < len(w.lives.Places) {
 					who = w.lives.Places[author]
 				}
-				w.lifeNote(i, LifeLearned, who, d.Target, bk.Author)
+				w.lifeNote(i, LifeLearned, who, 0, d.Target, bk.Author)
 			}
 		}
 		return true

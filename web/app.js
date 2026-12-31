@@ -528,7 +528,7 @@ function buildPerson() {
   const now = element('p', '', 'person-now');
   const reason = element('p', '', 'focus');
   const mind = element('p', '', 'person-mind');
-  const ownplan = element('p', '', 'person-bio');
+  const ownplan = element('p', '', 'person-bio person-plan');
   const school = element('p', '', 'person-bio');
   const facts = element('p', '', 'person-bio');
   const thinking = element('p', 'Waiting for an AI reply (thinking…)', 'person-thinking');

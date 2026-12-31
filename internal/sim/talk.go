@@ -113,6 +113,20 @@ type TalkPerson struct {
 	Memories                  []string
 	Mind                      ReactionMind // react.go: what it has heard of, still on its mind
 	MindSet                   bool
+	// The plan of their own (ownplans.go), when they hold one. The
+	// fields are the planView numbers, so what is said about it in a
+	// conversation matches the panel line.
+	PlanSet    bool
+	Plan       string // trade, teacher, near or closer
+	PlanJob    string // trade: the job
+	PlanOther  string // closer and near: the other person's name
+	PlanRel    string // near: parent, child, sibling or close friend
+	PlanLevel  int    // trade: level now; teacher: 1 when it can write
+	PlanTarget int    // trade: the level it wants; teacher: 1 (teaching)
+	PlanScore  int    // closer: its score of the other person now
+	PlanDist   int    // near: squares between the homes, -1 when either has no home
+	PlanDay    int    // days since it began, counting the first day as 1
+	PlanWhy    string
 }
 
 // Kin is somebody close, and how many days ago it was born or died.
@@ -229,6 +243,11 @@ func (w *World) talkPerson(i, other int) TalkPerson {
 	}
 	if mind, ok := w.Mind(i); ok {
 		p.Mind, p.MindSet = mind, true
+	}
+	if w.ownPlansOn() && v.ownPlan.Kind != "" {
+		pv := w.planView(i)
+		p.PlanSet, p.Plan, p.PlanJob, p.PlanOther, p.PlanRel = true, pv.Kind, pv.Job, pv.Other, pv.Rel
+		p.PlanLevel, p.PlanTarget, p.PlanScore, p.PlanDist, p.PlanDay, p.PlanWhy = pv.Level, pv.Target, pv.Score, pv.Dist, pv.Day, pv.Why
 	}
 	for _, m := range w.Memories(i) { // newest first
 		if len(p.Memories) < 3 && w.tick-m.Tick <= mindDays*DayTicks &&

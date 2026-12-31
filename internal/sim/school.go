@@ -612,7 +612,7 @@ func (w *World) workshopIdeaDue() {
 	if best := w.cleverestAdult(); best >= 0 {
 		w.villagers[best].CanWrite = true
 		w.say("%s thought of writing things down, %d days after the first workshop.", w.villagers[best].Name, w.Rule("school_idea_days"))
-		w.lifeNote(best, LifeIdea, 0, "", "")
+		w.lifeNote(best, LifeIdea, 0, 0, "", "")
 	}
 }
 

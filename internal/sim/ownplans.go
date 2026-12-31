@@ -476,6 +476,30 @@ func (w *World) checkOwnPlans() {
 func (w *World) endOwnPlan(i int, reached bool) {
 	v := &w.villagers[i]
 	p := v.ownPlan
+	// The life story keeps the ended plan, like the feed says it once.
+	// The book only looks, so this never touches the state hash.
+	if p.Kind != "" {
+		var what string
+		switch p.Kind {
+		case "trade":
+			what = fmt.Sprintf("trade:%s:%d", p.Job, p.Target)
+		case "teacher":
+			what = "teacher"
+		case "closer":
+			what = "closer"
+		case "near":
+			what = "near:" + p.Rel
+		}
+		who := 0
+		if p.Other > 0 && p.Other <= len(w.lives.Places) {
+			who = w.lives.Places[p.Other-1]
+		}
+		n := 0
+		if reached {
+			n = 1
+		}
+		w.lifeNote(i, LifePlan, who, n, what, "")
+	}
 	v.ownPlan = OwnPlan{}
 	v.ownPlanNext = w.tick + w.ruleAt(ruleOwnPlansGap)*DayTicks
 	if reached {
@@ -572,13 +596,13 @@ func (w *World) OwnPlanLine(i int) string {
 		return line
 	case "teacher":
 		if pv.Level < 1 {
-			line := fmt.Sprintf("Wants to become the teacher · learning to write first · %s", day)
+			line := fmt.Sprintf("Wants to become the teacher · learning to write first · step 1 of 2 · %s", day)
 			if pv.Why != "" {
 				line += " · " + pv.Why
 			}
 			return line
 		}
-		line := fmt.Sprintf("Wants to become the teacher · teaching at the school · %s", day)
+		line := fmt.Sprintf("Wants to become the teacher · teaching at the school · step 2 of 2 · %s", day)
 		if pv.Why != "" {
 			line += " · " + pv.Why
 		}

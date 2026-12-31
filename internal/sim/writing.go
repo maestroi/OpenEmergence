@@ -155,7 +155,7 @@ func (w *World) writingIdea(i int) {
 	}
 	w.villagers[best].CanWrite = true
 	w.say("%s thought of writing things down.", w.villagers[best].Name)
-	w.lifeNote(best, LifeIdea, 0, "", "")
+	w.lifeNote(best, LifeIdea, 0, 0, "", "")
 }
 
 // lifeNote writes one line of villager i's life story, for the book in
@@ -163,13 +163,13 @@ func (w *World) writingIdea(i int) {
 // who is a life-book ID (not a villager index); by names the book's
 // author for LifeLearned, so the story still says who wrote it when
 // the author is no longer in the villagers list.
-func (w *World) lifeNote(i int, kind string, who int, what, by string) {
+func (w *World) lifeNote(i int, kind string, who, n int, what, by string) {
 	if i < 0 || i >= len(w.lives.Places) {
 		return
 	}
 	id := w.lives.Places[i]
 	if p := w.lives.Find(id); p != nil {
-		p.Events = append(p.Events, LifeEvent{Tick: w.tick, Kind: kind, Who: who, What: what, By: by})
+		p.Events = append(p.Events, LifeEvent{Tick: w.tick, Kind: kind, Who: who, N: n, What: what, By: by})
 	}
 }
 

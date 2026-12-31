@@ -50,6 +50,7 @@ const (
 	LifeIdea    = "idea"    // thought of writing things down
 	LifeWrote   = "wrote"   // What: the subject of the book
 	LifeLearned = "learned" // What: the subject, Who: the book's author
+	LifePlan    = "plan"    // a plan of their own ended: N 1 reached, 0 given up; Who the other person (closer and near); What "trade:<job>:<level>", "teacher", "closer" or "near:<rel>"
 )
 
 // LifeEvent is one thing that happened. It is a short string in the save.
