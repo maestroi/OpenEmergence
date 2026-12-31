@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"unsafe"
 )
 
 // ShiftJobs are the jobs a villager can choose for the day. The hauler is the
@@ -378,10 +377,12 @@ func (w *World) applyChoice(i int, c Choice, react bool) []Event {
 	v, s := &w.villagers[i], &w.villagers[i].shift
 	if react && v.reactNeed {
 		// A reaction keeps the job it was doing: only the walk changes.
-		// The answer is recorded as given; a `go there` that first
-		// things first now forbids (very hungry, carrying water, a
-		// building still burning, or a scarce store) does not set out.
-		if v.Dead || v.reactAsk.ID == 0 || !slices.Contains(w.offeredJobs(i, "react"), c.Do) {
+		// First things first: if the village has turned scarce since
+		// the ask was queued, the ask stays pending instead of being
+		// answered, so nobody sets out while the store is short. A
+		// `go there` answered while hungry, carrying water or while a
+		// building still burns is recorded but starts no trip.
+		if v.Dead || v.reactAsk.ID == 0 || !slices.Contains(w.offeredJobs(i, "react"), c.Do) || w.reactScarce() {
 			return nil
 		}
 		ev2 := v.reactAsk
@@ -401,7 +402,7 @@ func (w *World) applyChoice(i int, c Choice, react bool) []Event {
 		}
 		ev := Event{Tick: w.tick, Villager: v.Name, Action: c.Do, Reason: c.Why, Source: c.Source}
 		w.pushFeed(ev)
-		if c.Do == "go there" && ev2.ID != 0 && w.fire == nil && !w.reactExcluded(i, ev2) && !w.reactScarce() {
+		if c.Do == "go there" && ev2.ID != 0 && w.fire == nil && !w.reactExcluded(i, ev2) {
 			if w.startReactTrip(i, ev2) {
 				w.reactFeedLine(v.Name, ev2)
 			}
@@ -920,15 +921,9 @@ func (w *World) find(i int, fits func(tile int) bool) (int, int, bool) {
 
 // goWork walks villager i to the nearest tile that fits and nobody else walks to.
 func (w *World) goWork(i int, fits func(tile int) bool) bool {
-	v := &w.villagers[i]
-	dbg := v.Name == "Torsten" && w.tick >= 41695 && w.tick <= 41696
-	if dbg { fmt.Println("DBG goWork tick", w.tick, "world", fmt.Sprintf("%p", w), "x", v.X, "y", v.Y, "ownFits", fits(v.Y*w.size+v.X), "ownClaimed", w.claimed(i, v.X, v.Y), "stride", v.stride, "energy", v.Energy, "hunger", v.Hunger) }
 	x, y, ok := w.find(i, func(t int) bool { return fits(t) && !w.claimed(i, t%w.size, t/w.size) })
-	if dbg { fmt.Println("DBG find ->", x, y, ok) }
 	return ok && w.walkTo(i, x, y, "") && !w.tooFar(i)
 }
-
-func intFromPtr(w *World) int { return int(uintptr(unsafe.Pointer(w))) }
 
 // tooFar stops villager i when the walk to work it has just begun leads out of
 // the middle of a bigger map and its energy does not last there and back. When

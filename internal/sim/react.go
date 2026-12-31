@@ -128,7 +128,10 @@ func (w *World) noteBirth(bi, i, j, child int) {
 			cands = append(cands, c)
 		}
 	}
-	w.pushReaction(ev, cands)
+	ev = w.pushReaction(ev, cands)
+	// The parents are not asked, but the birth stays on their minds too,
+	// so their conversations come back to it first.
+	w.villagers[i].mind, w.villagers[j].mind = ev, ev
 }
 
 // noteDeath records a death for the family and the friends of the dead.
@@ -195,7 +198,12 @@ func (w *World) noteFire(bi int) {
 			cands = append(cands, c)
 		}
 	}
-	w.pushReaction(ev, cands)
+	ev = w.pushReaction(ev, cands)
+	// Who lived or worked there is not asked, but the fire stays on
+	// their minds too.
+	for _, r := range residents {
+		w.villagers[r].mind = ev
+	}
 }
 
 // workedThere reports whether villager i was at building bi when it
@@ -250,19 +258,22 @@ func (w *World) ReactStats() (events, asked, went, visited, askedEvents, expired
 }
 
 // pushReaction caps the candidates at react_max, closest first, and
-// queues the event for asking. Ties keep villager order.
-func (w *World) pushReaction(ev Reaction, cands []int) {
+// queues the event for asking. Ties keep villager order. It returns
+// the event with its ID, even when nobody is close enough to hear of
+// it, so the people it happened to can keep it on their minds.
+func (w *World) pushReaction(ev Reaction, cands []int) Reaction {
+	w.reactSeq++
+	ev.ID = w.reactSeq
 	if len(cands) == 0 {
-		return
+		return ev
 	}
 	w.reactEvents++
 	sortReactions(w, &ev, cands)
 	if len(cands) > w.ruleAt(ruleReactMax) {
 		cands = cands[:w.ruleAt(ruleReactMax)]
 	}
-	w.reactSeq++
-	ev.ID = w.reactSeq
 	w.reactPending = append(w.reactPending, reactNotice{Event: ev, Left: cands})
+	return ev
 }
 
 // sortReactions ranks candidates by how close they are to whom it
@@ -357,9 +368,9 @@ func (w *World) reactPendingStep() {
 // than six days in store) and somebody is already getting hungry:
 // then nobody sets out for a visit, and the notice waits. An empty
 // store with nobody hungry (a fresh village, a morning after a
-// meal) does not hold a visit. The ask is held at the queue, and a
-// `go there` answered after the village has turned scarce is
-// recorded but starts no trip.
+// meal) does not hold a visit. The ask is held at the queue and
+// again at the answer, so a village that turns scarce midday does
+// not send its people walking.
 func (w *World) reactScarce() bool {
 	if w.foodReserve(w.Survivors()) >= 60 {
 		return false
@@ -583,7 +594,7 @@ func hashReaction(h *quickHash, r Reaction) {
 		putInt(h, 0)
 		return
 	}
-	putInt(h, int64(r.ID)<<32|int64(r.Tick))
+	putInt(h, int64(uint64(r.ID)<<32|uint64(r.Tick)))
 	kind := 0
 	switch r.Kind {
 	case "birth":
@@ -596,8 +607,11 @@ func hashReaction(h *quickHash, r Reaction) {
 	putInt(h, int64(kind))
 	putStr(h, r.Subject)
 	putStr(h, r.Other)
-	putInt(h, int64(r.Building)<<48|int64(r.Grave)<<32|int64(r.X)<<16|int64(r.Y))
-	putInt(h, int64(r.Parents[0])<<32|int64(r.Parents[1]))
+	// Low 16 bits of each number: a building of -1 (no home) keeps its
+	// own bits instead of sign-extending over the grave and the
+	// destination, which the fields would then share.
+	putInt(h, int64(uint64(r.Building)&0xffff<<48|uint64(r.Grave)&0xffff<<32|uint64(r.X)&0xffff<<16|uint64(r.Y)&0xffff))
+	putInt(h, int64(uint64(r.Parents[0])<<32|uint64(r.Parents[1])))
 	putInt(h, int64(len(r.Residents)))
 	for _, r2 := range r.Residents {
 		putInt(h, int64(r2))

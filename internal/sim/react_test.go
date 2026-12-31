@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 )
@@ -408,6 +409,73 @@ func TestReactFeedLine(t *testing.T) {
 	}
 	t.Errorf("feed has no %q: %+v", want, w.feed)
 }
+
+// The parents are not asked, but the birth stays on their minds for
+// react_days days, and the fire stays on the residents' minds.
+func TestReactAffectedKeepItOnMind(t *testing.T) {
+	w := shiftWorld(t, 5, 60, reactGo("farmer"))
+	w.adjustRelation(2, 0, 40)
+	w.adjustRelation(0, 2, 40)
+	w.adjustRelation(2, 1, 40)
+	w.birth(0, 0, 1)
+	for _, p := range []int{0, 1} {
+		mind, ok := w.Mind(p)
+		if !ok || mind.About != w.villagers[0].Name+" and "+w.villagers[1].Name+" had a child: "+w.villagers[5].Name {
+			t.Errorf("parent %d mind = %+v, ok %v, want the birth", p, mind, ok)
+		}
+	}
+	w.tick += 3 * DayTicks
+	if _, ok := w.Mind(0); ok {
+		t.Error("the birth is still on a parent's mind after react_days days")
+	}
+
+	f := shiftWorld(t, 5, 60, reactGo("farmer"))
+	f.villagers[1].Home = 0
+	f.adjustRelation(2, 1, 45)
+	f.noteFire(0)
+	if mind, ok := f.Mind(1); !ok || mind.About != "the "+f.buildings[0].Kind+" at ("+fmt.Sprint(f.buildings[0].X)+", "+fmt.Sprint(f.buildings[0].Y)+") burned down" {
+		t.Errorf("resident mind = %+v, ok %v, want the fire", mind, ok)
+	}
+}
+
+// A carer whose duty falls due, and a teacher or older child in the
+// school morning, are not asked.
+func TestReactExcludedCarerAndSchoolMorning(t *testing.T) {
+	cw, kid := family(t)
+	if len(w_careKids(cw, 0)) == 0 {
+		t.Fatalf("family helper: grandparent looks after no small child")
+	}
+	_ = kid
+	cw.villagers[0].person.Spare = -100
+	if !cw.reactExcluded(0, Reaction{}) {
+		t.Error("a carer at the duty line was not excluded")
+	}
+	// Spare at the duty line is what excludes: above it, the tick works.
+	cw.villagers[0].person.Spare = 0
+	if cw.reactExcluded(0, Reaction{}) {
+		t.Error("a carer above the duty line was excluded")
+	}
+
+	w := shiftWorld(t, 5, 60, reactGo("farmer"))
+	if err := w.SetRule("years", 1); err != nil {
+		t.Fatal(err)
+	}
+	w.buildings = append(w.buildings, Building{Kind: "school", Done: true, X: 10, Y: 10})
+	w.villagers[2].wasTeacher = true
+	if !w.reactExcluded(2, Reaction{}) {
+		t.Error("the teacher in the school morning was not excluded")
+	}
+	w.villagers[3].IsChild, w.villagers[3].bornTick = true, w.tick-100*DayTicks
+	if !w.reactExcluded(3, Reaction{}) {
+		t.Error("an older child in the school morning was not excluded")
+	}
+	w.tick = 100 // after schoolMorningEnd (72)
+	if w.reactExcluded(2, Reaction{}) || w.reactExcluded(3, Reaction{}) {
+		t.Error("a teacher or older child was still excluded after the morning")
+	}
+}
+
+func w_careKids(w *World, i int) []int { kids, _ := w.Care(i); return kids }
 
 // Conversations put what is on a person's mind first.
 func TestReactMindLeadsTalk(t *testing.T) {
