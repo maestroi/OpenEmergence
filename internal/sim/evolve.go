@@ -191,7 +191,7 @@ func (w *World) Stage() (name, next string, missing []string) {
 		return "", "", nil
 	}
 	name = stages[w.stage].name
-	if w.stage+1 >= w.stageLimit() { // the last stage a village can reach (town.go)
+	if w.stage+1 >= len(stages) {
 		return name, "", nil
 	}
 	s, people, outside := stages[w.stage+1], w.Survivors(), 0
@@ -223,13 +223,9 @@ func (w *World) grow() {
 	}
 }
 
-// allowed reports whether the village's stage knows how to build kind. The
-// quarry pit is the town rule's own (town.go): town 0 never allows it.
+// allowed reports whether the village's stage knows how to build kind.
 func (w *World) allowed(kind string) bool {
-	if kind == "quarry_pit" {
-		return w.townOn()
-	}
-	if kind == "henhouse" {
+	if kind == "quarry_pit" || kind == "henhouse" {
 		return w.shiftsOn()
 	}
 	if kind == "well" { // goal-9 M11: the well needs no stage, only a living knower
@@ -269,9 +265,6 @@ func (w *World) wished() string {
 	}
 	for _, s := range stages[:w.stage+1] {
 		for _, x := range s.builds {
-			if x.kind == "workshop" && !w.townOn() {
-				continue // GOAL "Workshop": allowed from the town stage on, and the town rule is what opens it
-			}
 			if have[x.kind] < x.want {
 				return x.kind
 			}
@@ -808,7 +801,7 @@ func (w *World) hashEvolve(h hash.Hash64) {
 // checkEvolve reports what is wrong with the stage, levels and tasks of a
 // loaded world.
 func (w *World) checkEvolve() error {
-	if w.stage < 0 || w.stage >= w.stageLimit() { // the last stage a village can reach (town.go)
+	if w.stage < 0 || w.stage >= len(stages) {
 		return fmt.Errorf("save: there is no stage %d", w.stage)
 	}
 	for i, b := range w.buildings {

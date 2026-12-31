@@ -86,7 +86,7 @@ func (w *World) discoveryPossible(key string) bool {
 	case "house", "farm_plot", "fishing_hut":
 		return true
 	case "quarry_pit", "workshop", "town":
-		return w.townOn()
+		return w.shiftsOn()
 	case "stone_village":
 		return w.evolveOn()
 	case "henhouse":
@@ -94,9 +94,9 @@ func (w *World) discoveryPossible(key string) bool {
 	case "well":
 		return w.disastersOn()
 	case "archive":
-		return w.townOn()
+		return w.shiftsOn()
 	case "school":
-		return w.schoolOn() && w.townOn()
+		return w.schoolOn() && w.shiftsOn()
 	case "stone_paths":
 		return w.stonePathsOn()
 	case "bridges":

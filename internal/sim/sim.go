@@ -1215,7 +1215,7 @@ func (w *World) StateHash() uint64 {
 	if w.yearsOn() {
 		w.hashYears(h)
 	}
-	if w.townOn() {
+	if w.shiftsOn() {
 		w.hashTown(h) // goal-7 M5: the tools and the Dug ride the hash only with the rule on
 	}
 	if w.shiftsOn() {
