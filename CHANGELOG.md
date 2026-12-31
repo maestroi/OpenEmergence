@@ -4,7 +4,7 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## Unreleased
+## 0.16.0
 
 - **Fixed: a reaction ask tells the AI what every other question
   tells it.** A `go there` or `carry on` ask said what happened, to
@@ -118,6 +118,12 @@ are that version's section below (the release workflow extracts it verbatim).
   The school shows on the map and in the list of jobs as
   "teachers 1 of 1", and TRY-IT's day-180 example is saved at 10:00
   in the middle of a school morning.
+- **A village is played about a fifth faster**: the rules used most are
+  read by place instead of by name. The same villages come out.
+- **A new start clears the old story**: the page no longer shows the life
+  of somebody from the village before.
+- **With `--day auto`** the time limit of an AI request counts from the
+  moment the AI has a free place, not from when it was asked.
 
 ## 0.15.5
 
