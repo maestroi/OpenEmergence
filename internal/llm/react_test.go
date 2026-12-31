@@ -55,6 +55,34 @@ func TestReactPromptTellsWhatHappened(t *testing.T) {
 	}
 }
 
+// A reaction ask is a question like any other: with the years rule on it
+// says how old the villager is, how long the stock food lasts, and the
+// season and how long until winter (TestYearsQuestions checks every
+// question the fake model hears over 45 days). Without the rule it says
+// the stock food only, never an age or a season.
+func TestReactPromptTellsAgeStockAndSeason(t *testing.T) {
+	autumn := reactView()
+	autumn.Season, autumn.Winter, autumn.WinterDays, autumn.Age, autumn.Reserve = "autumn", 5, 10, 33, 25
+	if p := reactPrompt(autumn); !strings.Contains(p, "You are 33 days old.") ||
+		!strings.Contains(p, "stock food for 2.5 days") ||
+		!strings.Contains(p, "It is autumn. Winter comes in 5 days and lasts 10") {
+		t.Errorf("autumn reaction prompt misses the age, the stock or the season:\n%s", p)
+	}
+	winter := reactView()
+	winter.Season, winter.WinterDays, winter.Age, winter.Reserve = "winter", 7, 40, 15
+	if p := reactPrompt(winter); !strings.Contains(p, "You are 40 days old.") ||
+		!strings.Contains(p, "stock food for 1.5 days") ||
+		!strings.Contains(p, "It is winter for 7 more days") {
+		t.Errorf("winter reaction prompt misses the age, the stock or the season:\n%s", p)
+	}
+	plain := reactView()
+	plain.Season, plain.Age, plain.Reserve = "", -1, 15
+	if p := reactPrompt(plain); !strings.Contains(p, "stock food for 1.5 days") ||
+		strings.Contains(p, "days old") || strings.Contains(p, "It is ") {
+		t.Errorf("reaction prompt without the years rule must say the stock only:\n%s", p)
+	}
+}
+
 // The model decides a reaction like a job: its answer counts only when
 // it is one of the options, and what is on its mind rides in a job ask.
 func TestReactModelChoice(t *testing.T) {

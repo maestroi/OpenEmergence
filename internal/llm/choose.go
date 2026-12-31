@@ -214,10 +214,15 @@ func (c *HTTPClient) Choose(v sim.ChoiceView) (sim.Choice, error) {
 }
 
 // reactPrompt tells what happened, to whom, how the villager feels
-// about that person, its character and its work.
+// about that person, its character and its work — and, like
+// choicePrompt, its age, how long the stock food lasts, and the
+// season and how long until winter, when the years rule says them.
 func reactPrompt(v sim.ChoiceView) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "You are %s: %s.", v.Name, v.Personality)
+	if v.Season != "" && v.Age >= 0 {
+		fmt.Fprintf(&b, " You are %d days old.", v.Age)
+	}
 	if v.Nature != "" {
 		fmt.Fprintf(&b, " You are %s.", v.Nature)
 	}
@@ -243,6 +248,15 @@ func reactPrompt(v sim.ChoiceView) string {
 		b.WriteString(" You do not care much for that person.")
 	}
 	fmt.Fprintf(&b, " Hunger %d, energy %d, health %d (of 100).", v.Hunger, v.Energy, v.Health)
+	fmt.Fprintf(&b, " The village has stock food for %s days.", days(v.Reserve))
+	switch {
+	case v.Season == "winter":
+		fmt.Fprintf(&b, " It is winter for %d more days: nothing grows, fishing is slow, and the food in store has to last.", v.WinterDays)
+	case v.Season != "" && v.Winter > 0:
+		fmt.Fprintf(&b, " It is %s. Winter comes in %d days and lasts %d: then nothing grows, and the village lives on the food in store.", v.Season, v.Winter, v.WinterDays)
+	case v.Season != "":
+		fmt.Fprintf(&b, " It is %s.", v.Season)
+	}
 	b.WriteString(" Go there, or carry on with your work? Standing with the others takes an hour.")
 	fmt.Fprintf(&b, " Actions: %s.", strings.Join(v.Options, ", "))
 	return b.String()
