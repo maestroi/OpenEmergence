@@ -301,7 +301,7 @@ have 646 of 650 people at the end, 98.1% of the food in store summed
 over the days, and 3 starved deaths against 2 without it. The
 built-in brain values a live-near plan (family first), steers a trade
 plan only with four days of food in store and never off a farmer,
-forager or fisher, and at most a eighth of the adults into one plan
+forager or fisher, and at most an eighth of the adults into one plan
 job; a village of 300 days takes about the same time either way
 (`TestOwnPlansStaysFast`: seeds 1 to 3, best of two each).
 

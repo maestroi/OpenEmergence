@@ -35,8 +35,8 @@ needs `chrome-headless-shell`.
         Kiran wants to become the teacher, and first to learn to write.
         Bea wants to become the teacher, and first to learn to write.
 
-    Days later plans end, each said once. By 200 days the same run
-    shows, for example:
+    Twenty days later plans end, each said once — in this same
+    100-day run, for example:
 
         Kiran gave up becoming the teacher.
         Bea gave up becoming the teacher.
