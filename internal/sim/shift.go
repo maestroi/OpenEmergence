@@ -360,7 +360,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 		// 92). Waking un-rested or grown-up sleepers on the
 		// projection broke a town seed, so both are kept out.
 		nearMeal := false
-		if w.schoolOn() && v.Hunger >= 85 { // school off is the old game: no projection wakes
+		if w.schoolOn() && v.Hunger >= 85 {
 			if d, ok := w.ticksToStore(i); ok && d <= 5 && v.Hunger+w.ruleAt(ruleHungerTick)*d >= HealthHungerAt-1 {
 				nearMeal = true
 			}
@@ -637,8 +637,7 @@ func (w *World) bite(v *Villager, atStore bool) bool {
 // hunger+d — the projection therefore fires at HealthHungerAt-1.
 // Only a villager already hungry enough to be worth a bite is
 // turned round: a child at eat_relief or above, a grown-up at 80
-// or above. With school off this never fires, so the old game is
-// unchanged.
+// or above. Without shifts there is no school and this never fires.
 func (w *World) wouldPassHungerLine(i int) bool {
 	if !w.schoolOn() {
 		return false

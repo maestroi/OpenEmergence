@@ -173,10 +173,9 @@ func (w *World) lifeNote(i int, kind string, who int, what, by string) {
 	}
 }
 
-// childWriting is the midnight turn beside childKnowledge. With the rule
-// `school` on, an older child learns slowly at home instead (school.go);
-// with it off, a child with a living parent who can write can write, without
-// a line — the old game, unchanged.
+// childWriting is the midnight turn beside childKnowledge: an older child
+// learns slowly at home or at school (school.go). Without shifts there is no
+// school, and a child with a living parent who can write can write.
 func (w *World) childWriting() {
 	if !w.writingOn() {
 		return

@@ -466,7 +466,7 @@ func (w *World) proposeReason(kind string, x, y int) string {
 	if kind == "school" && !w.allowed(kind) { // school: the school's own refusal
 		switch {
 		case !w.schoolOn():
-			return "the school is off"
+			return "there is no school without shifts"
 		case !w.anyCanWrite():
 			return "nobody living can write"
 		case func() bool { _, ok := w.archive(); return !ok }():

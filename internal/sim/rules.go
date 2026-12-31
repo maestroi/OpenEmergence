@@ -195,11 +195,7 @@ var defaultRuleTable = []Rule{
 	// stands. 1 in a new world; a save from before the rule loads with 0
 	// (laterRules, preChangeRuleDefaults).
 	{Name: "go_home", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
-	// School (school.go): 1 in a new world; a save from before the rule
-	// loads with 0 (laterRules, preChangeRuleDefaults). It counts only
-	// while `writing` and `care` do. The rules after it only count while
-	// it is on.
-	{Name: "school", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	// School (school.go)
 	{Name: "school_home_days", Unit: "days at home to learn to write", Default: 30, Min: 1, Max: 200},
 	{Name: "school_idea_days", Unit: "days after the first workshop before somebody thinks of writing", Default: 40, Min: 0, Max: 400},
 	{Name: "school_wood", Unit: "wood for a school", Default: 24, Min: 1, Max: 100},
@@ -336,7 +332,6 @@ var (
 	ruleTidy       = ruleIndex("tidy")
 	ruleWriting    = ruleIndex("writing")
 	ruleGoHome     = ruleIndex("go_home")
-	ruleSchool     = ruleIndex("school")
 	ruleSpreadDay  = ruleIndex("spread_day")
 	ruleSpreadMax  = ruleIndex("spread_max")
 )
