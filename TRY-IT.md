@@ -235,9 +235,11 @@ another site. The browser checks also need `chrome-headless-shell`.
 
 ## Families on day 400
 
-20. Play seed 1 for 400 days and serve it:
+20. Play seed 1 for 400 days and serve it, with plans off — the
+    day-400 village as before the plans goal:
 
-        ./openemergence run --seed 1 --ticks 57600 --llm stub --save day400.json >/dev/null 2>&1
+        printf '{"rules":[{"name":"own_plans","value":0}]}\n' > /tmp/own-plans-off.json
+        ./openemergence run --seed 1 --ticks 57600 --llm stub --rules /tmp/own-plans-off.json --save day400.json >/dev/null 2>&1
         ./openemergence serve --load day400.json --port 8949 --llm stub
 
     Open the page, press **Pause**, then **Families**: the list holds
