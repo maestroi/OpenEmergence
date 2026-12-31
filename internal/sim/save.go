@@ -288,6 +288,7 @@ type SaveDoc struct {
 	StonePaths       map[int]bool   `json:"stonePaths,omitempty"`       // stonepaths.go: the paved squares
 	StoneWork        map[int]int    `json:"stoneWork,omitempty"`        // stonepaths.go: work banked on squares being paved
 	Bridges          []SaveBridge   `json:"bridges,omitempty"`          // bridges.go: finished and planned bridges
+	BridgeTiles      map[int]bool   `json:"bridgeTiles,omitempty"`      // bridges.go: squares of any bridge already standing, including a plan not yet done
 	BridgeWork       map[int]int    `json:"bridgeWork,omitempty"`       // bridges.go: work banked on squares being built
 	Size             int            `json:"size,omitempty"`             // squares on a side of the map (0 = 64, from before maps had a size)
 	Stage            int            `json:"stage,omitempty"`            // evolve: the village's stage, 0 = the first
@@ -405,6 +406,7 @@ func (w *World) Snapshot() SaveDoc {
 	if w.bridge != nil {
 		doc.Bridges = append(doc.Bridges, SaveBridge{Tiles: slices.Clone(w.bridge.Tiles), Done: w.bridge.Done, Saved: w.bridge.Saved})
 	}
+	doc.BridgeTiles = copyTileSet(w.bridgeTiles)
 	doc.BridgeWork = copyIntMap(w.bridgeWorkBank)
 	doc.Deaths = w.Deaths()
 	doc.Lives = w.lives.copy()
@@ -688,6 +690,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		stonePaths:     copyTileSet(doc.StonePaths),
 		stoneBank:      copyIntMap(doc.StoneWork),
 		bridgeWorkBank: copyIntMap(doc.BridgeWork),
+		bridgeTiles:    copyTileSet(doc.BridgeTiles), // bridges.go: standing squares, including a plan not yet done
 	}
 	for _, sb := range doc.Bridges { // bridges.go: done bridges stand, the plan resumes
 		b := Bridge{Tiles: slices.Clone(sb.Tiles), Done: sb.Done, Saved: sb.Saved}

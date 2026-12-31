@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"unsafe"
 )
 
 // ShiftJobs are the jobs a villager can choose for the day. The hauler is the
@@ -270,45 +271,69 @@ func (w *World) choices() []Event {
 	if w.spreadOn() && len(w.villagers) > 0 {
 		start = w.tick % len(w.villagers)
 	}
-	// Three passes over the same rotated scan: job and evening
-	// choices first (up to four of the five), then reactions
-	// (react.go) with the fifth, then jobs again. A job choice never
-	// waits for a reaction, and a reaction never starves behind a
-	// busy morning: the spread_day cap of five a tick still holds.
-	for _, pass := range []struct {
-		react bool
-		limit int
-	}{{false, 4}, {true, 5}, {false, 5}} {
-		reactPass := pass.react
-		for off := range len(w.villagers) {
-			i := (start + off) % len(w.villagers)
-			v := &w.villagers[i]
-			// spread.go: with the rule on, at most five questions land in
-			// one tick; the rest stay due and are asked on the next tick.
-			if w.spreadOn() && asked >= pass.limit {
+	// One scan collects who has a job choice due and who has a
+	// reaction due (react.go); the asks then run in three phases over
+	// that list: job and evening choices first (up to four of the
+	// five), reactions with the fifth, then jobs again. A job choice
+	// never waits for a reaction, and a reaction never starves behind
+	// a busy morning: the spread_day cap of five a tick still holds.
+	// The ask order is the old three-pass order, but one scan.
+	var jobs, reacts []int
+	for off := range len(w.villagers) {
+		i := (start + off) % len(w.villagers)
+		v := &w.villagers[i]
+		if v.Dead || v.Sleeping || v.reactActive || late != nil && late.Waiting(v.Name) {
+			continue
+		}
+		if v.shift.Need {
+			jobs = append(jobs, i)
+		}
+		if v.reactNeed {
+			reacts = append(reacts, i)
+		}
+	}
+	ask := func(i int, react bool, limit int) {
+		if w.spreadOn() && asked >= limit {
+			return
+		}
+		slot := w.villagers[i].shift.Slot
+		if react {
+			slot = "react"
+		}
+		if c, err := ch.Choose(w.choiceViewSlot(i, slot)); err == nil {
+			asked++
+			apply(w.villagers[i].Name, c, react)
+		}
+	}
+	askedJobs := 0
+	for _, i := range jobs {
+		if w.spreadOn() && asked >= 4 {
+			break
+		}
+		ask(i, false, 4)
+		askedJobs++
+	}
+	for _, i := range reacts {
+		if w.spreadOn() && asked >= 5 {
+			break
+		}
+		ask(i, true, 5)
+	}
+	// Jobs not yet attempted, plus any attempted ask that failed and
+	// left the choice due — as the old third pass re-scanned.
+	for _, i := range jobs[:askedJobs] {
+		if w.villagers[i].shift.Need {
+			if w.spreadOn() && asked >= 5 {
 				break
 			}
-			if v.Dead || v.Sleeping || v.reactActive || late != nil && late.Waiting(v.Name) {
-				continue
-			}
-			if reactPass {
-				if !v.reactNeed {
-					continue
-				}
-			} else if !v.shift.Need {
-				// job pass: only a job choice due (a reaction ask
-				// waits for the second pass, beside a job choice)
-				continue
-			}
-			slot := v.shift.Slot
-			if reactPass {
-				slot = "react"
-			}
-			if c, err := ch.Choose(w.choiceViewSlot(i, slot)); err == nil {
-				asked++
-				apply(v.Name, c, reactPass)
-			}
+			ask(i, false, 5)
 		}
+	}
+	for _, i := range jobs[askedJobs:] {
+		if w.spreadOn() && asked >= 5 {
+			break
+		}
+		ask(i, false, 5)
 	}
 	return events
 }
@@ -355,11 +380,8 @@ func (w *World) applyChoice(i int, c Choice, react bool) []Event {
 		// A reaction keeps the job it was doing: only the walk changes.
 		// The answer is recorded as given; a `go there` that first
 		// things first now forbids (very hungry, carrying water, a
-		// building still burning) does not set out.
-		// First things first: if the village has turned scarce since
-		// the ask was queued, the ask stays pending instead of being
-		// answered, so nobody sets out while the store is short.
-		if v.Dead || v.reactAsk.ID == 0 || !slices.Contains(w.offeredJobs(i, "react"), c.Do) || w.reactScarce() {
+		// building still burning, or a scarce store) does not set out.
+		if v.Dead || v.reactAsk.ID == 0 || !slices.Contains(w.offeredJobs(i, "react"), c.Do) {
 			return nil
 		}
 		ev2 := v.reactAsk
@@ -379,7 +401,7 @@ func (w *World) applyChoice(i int, c Choice, react bool) []Event {
 		}
 		ev := Event{Tick: w.tick, Villager: v.Name, Action: c.Do, Reason: c.Why, Source: c.Source}
 		w.pushFeed(ev)
-		if c.Do == "go there" && ev2.ID != 0 && w.fire == nil && !w.reactExcluded(i, ev2) {
+		if c.Do == "go there" && ev2.ID != 0 && w.fire == nil && !w.reactExcluded(i, ev2) && !w.reactScarce() {
 			if w.startReactTrip(i, ev2) {
 				w.reactFeedLine(v.Name, ev2)
 			}
@@ -898,9 +920,15 @@ func (w *World) find(i int, fits func(tile int) bool) (int, int, bool) {
 
 // goWork walks villager i to the nearest tile that fits and nobody else walks to.
 func (w *World) goWork(i int, fits func(tile int) bool) bool {
+	v := &w.villagers[i]
+	dbg := v.Name == "Torsten" && w.tick >= 41695 && w.tick <= 41696
+	if dbg { fmt.Println("DBG goWork tick", w.tick, "world", fmt.Sprintf("%p", w), "x", v.X, "y", v.Y, "ownFits", fits(v.Y*w.size+v.X), "ownClaimed", w.claimed(i, v.X, v.Y), "stride", v.stride, "energy", v.Energy, "hunger", v.Hunger) }
 	x, y, ok := w.find(i, func(t int) bool { return fits(t) && !w.claimed(i, t%w.size, t/w.size) })
+	if dbg { fmt.Println("DBG find ->", x, y, ok) }
 	return ok && w.walkTo(i, x, y, "") && !w.tooFar(i)
 }
+
+func intFromPtr(w *World) int { return int(uintptr(unsafe.Pointer(w))) }
 
 // tooFar stops villager i when the walk to work it has just begun leads out of
 // the middle of a bigger map and its energy does not last there and back. When

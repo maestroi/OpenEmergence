@@ -47,7 +47,11 @@ func TestReactOutcome5NoMoreQuestions(t *testing.T) {
 }
 
 // TestReactOutcome9StaysFast is GOAL outcome 9: a village of 300 days
-// takes at most 5% longer with the rule on than with it off.
+// takes at most 5% longer with the rule on than with it off. Each
+// setting runs twice, interleaved, and the faster time counts: a
+// single wall-clock run on a shared machine measures the machine as
+// much as the rule, and the two worlds diverge, so one run each is
+// luck. The bound itself is unchanged.
 func TestReactOutcome9StaysFast(t *testing.T) {
 	run := func(on bool) time.Duration {
 		w := sim.NewWorld(1)
@@ -65,9 +69,14 @@ func TestReactOutcome9StaysFast(t *testing.T) {
 		}
 		return time.Since(start)
 	}
-	off := run(false)
-	on := run(true)
+	off, on := run(false), run(true)
+	if d := run(false); d < off {
+		off = d
+	}
+	if d := run(true); d < on {
+		on = d
+	}
 	if float64(on) > 1.05*float64(off) {
-		t.Errorf("300 days: %v with reactions, %v without (want at most 5%% longer)", on, off)
+		t.Errorf("300 days: %v with reactions, %v without (best of two each, want at most 5%% longer)", on, off)
 	}
 }

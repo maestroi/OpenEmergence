@@ -357,9 +357,9 @@ func (w *World) reactPendingStep() {
 // than six days in store) and somebody is already getting hungry:
 // then nobody sets out for a visit, and the notice waits. An empty
 // store with nobody hungry (a fresh village, a morning after a
-// meal) does not hold a visit. The ask is held at the queue and
-// again at the answer, so a village that turns scarce midday does
-// not send its people walking.
+// meal) does not hold a visit. The ask is held at the queue, and a
+// `go there` answered after the village has turned scarce is
+// recorded but starts no trip.
 func (w *World) reactScarce() bool {
 	if w.foodReserve(w.Survivors()) >= 60 {
 		return false
@@ -574,20 +574,30 @@ func (w *World) reactStep(i int) string {
 
 // hashReaction adds one event — everything a person carries about it,
 // so two worlds that differ in parents, destination or residents
-// hash differently.
+// hash differently. StateHash runs every tick, so the fields are
+// packed: an empty event is one int, and the small numbers share
+// one (ids, ticks, parents and indices all fit in 16 or 32 bits in
+// any village this game builds).
 func hashReaction(h *quickHash, r Reaction) {
-	putInt(h, int64(r.ID))
-	putInt(h, int64(r.Tick))
-	putStr(h, r.Kind)
+	if r.ID == 0 && r.Tick == 0 && r.Kind == "" {
+		putInt(h, 0)
+		return
+	}
+	putInt(h, int64(r.ID)<<32|int64(r.Tick))
+	kind := 0
+	switch r.Kind {
+	case "birth":
+		kind = 1
+	case "death":
+		kind = 2
+	case "fire":
+		kind = 3
+	}
+	putInt(h, int64(kind))
 	putStr(h, r.Subject)
 	putStr(h, r.Other)
-	putInt(h, int64(r.Building))
-	putInt(h, int64(r.Grave))
-	putInt(h, int64(r.X))
-	putInt(h, int64(r.Y))
-	for _, p := range r.Parents {
-		putInt(h, int64(p))
-	}
+	putInt(h, int64(r.Building)<<48|int64(r.Grave)<<32|int64(r.X)<<16|int64(r.Y))
+	putInt(h, int64(r.Parents[0])<<32|int64(r.Parents[1]))
 	putInt(h, int64(len(r.Residents)))
 	for _, r2 := range r.Residents {
 		putInt(h, int64(r2))
