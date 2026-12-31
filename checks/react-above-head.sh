@@ -1,13 +1,8 @@
 #!/bin/sh
-# checks/react-above-head.sh — faults 6, 8 and 10: a heart, tear or
-# flame must sit above the head of the person who reacts, on that
-# person's head band (bottom at most 48px above the head top), within
-# 48px sideways of the body, and clear of every other body — never
-# covering the villager one tile north. Moving a picture straight up
-# past neighbours (an earlier fix) left it floating over the crowd
-# instead of over its owner, so this check measures the rendered
-# bounds (getBounds) against the owner's own head and every other
-# body, not merely that the picture is somewhere above the head.
+# checks/react-above-head.sh: a heart, tear or flame sits right above the
+# head of the person who reacts: at most half its width aside, its bottom
+# 1 to 6 px above the head. It may cover part of a neighbour; a picture
+# that dodged a whole crowd stood over somebody else, or over nobody.
 # Saves are seed 1 with the built-in brain: tick 1389 (birth),
 # 10535 (fire) and 14828 (death).
 set -u
@@ -122,13 +117,9 @@ setTimeout(async () => {
         const centreX = b.x + b.width / 2, bodyX = app.stage.x + view.c.x * mapScale;
         const headTop = app.stage.y + (view.c.y - 24) * mapScale;
         const gap = headTop - (b.y + b.height);
-        if (Math.abs(centreX - bodyX) > 48.5) problems.push(v.name + " (" + v.react + "): picture centre x " + centreX.toFixed(1) + " is not over its owner (body x " + bodyX.toFixed(1) + ", off by " + Math.abs(centreX - bodyX).toFixed(1) + "px)");
-        if (gap < 1 || gap > 51) problems.push(v.name + " (" + v.react + "): picture bottom is " + gap.toFixed(1) + "px above its owner's head top (want 1..51px, bounds " + [b.x, b.y, b.width, b.height].map(n => n.toFixed(1)).join(",") + ")");
+        if (Math.abs(centreX - bodyX) > b.width / 2 + 1) problems.push(v.name + " (" + v.react + "): picture centre x " + centreX.toFixed(1) + " is not over its owner (body x " + bodyX.toFixed(1) + ", off by " + Math.abs(centreX - bodyX).toFixed(1) + "px)");
+        if (gap < 1 || gap > 6) problems.push(v.name + " (" + v.react + "): picture bottom is " + gap.toFixed(1) + "px above its owner's head top (want 1..6px, bounds " + [b.x, b.y, b.width, b.height].map(n => n.toFixed(1)).join(",") + ")");
         if (b.x < 0 || b.y < 0 || b.x + b.width > width || b.y + b.height > height) problems.push(v.name + " (" + v.react + "): picture outside the map area: " + JSON.stringify([b.x, b.y, b.width, b.height]));
-        for (const other of bodies) {
-          if (other.id === v.id) continue;
-          if (overlap(b, other.rect)) problems.push(v.name + "'s picture covers " + other.name + "'s body");
-        }
       }
       return { problems, checked: reacting.map(v => v.id) };
     })()`;

@@ -1,8 +1,7 @@
 #!/bin/sh
-# checks/react-icons.sh — GOAL outcome 6, the reaction pictures: a heart,
-# tear or flame must sit on its owner's head band (within 48px sideways
-# of the owner, bottom at most 48px above the head top, dodged past
-# other bodies and sleepers signs — fault 8) and be covered by no work
+# checks/react-icons.sh: GOAL outcome 6, the reaction pictures. A heart, tear
+# or flame sits right above its owner's head (at most half its width aside,
+# 1 to 6 px up) and is covered by no work
 # badge (icon or name pill, its own or a neighbour's), at 1280x800 and
 # at 390x844, fitted, with a villager selected and zoomed in. Saves are
 # seed 1 with the built-in brain: tick 1389 (birth), 10535 (fire) and
@@ -119,8 +118,8 @@ setTimeout(async () => {
         const centreX = rb.x + rb.width / 2, bodyX = app.stage.x + view.c.x * mapScale;
         const headTop = app.stage.y + (view.c.y - 24) * mapScale;
         const gap = headTop - (rb.y + rb.height);
-        if (Math.abs(centreX - bodyX) > 48.5) problems.push(v.name + " (" + v.react + "): picture centre x " + centreX.toFixed(1) + " is not over its owner (body x " + bodyX.toFixed(1) + ")");
-        if (gap < 1 || gap > 51) problems.push(v.name + " (" + v.react + "): picture bottom is " + gap.toFixed(1) + "px above its owner's head top (want 1..51px)");
+        if (Math.abs(centreX - bodyX) > rb.width / 2 + 1) problems.push(v.name + " (" + v.react + "): picture centre x " + centreX.toFixed(1) + " is not over its owner (body x " + bodyX.toFixed(1) + ")");
+        if (gap < 1 || gap > 6) problems.push(v.name + " (" + v.react + "): picture bottom is " + gap.toFixed(1) + "px above its owner's head top (want 1..6px)");
         if (rb.x < 0 || rb.y < 0 || rb.x + rb.width > width || rb.y + rb.height > height) problems.push(v.name + " (" + v.react + "): picture outside the map area: " + JSON.stringify([rb.x, rb.y, rb.width, rb.height]));
         for (const [what, b] of badgeParts(view)) if (overlap(rb, b)) problems.push(v.name + " (" + v.react + "): picture covered by its own " + what);
         for (const o of state.villagers) {

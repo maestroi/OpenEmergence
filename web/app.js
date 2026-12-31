@@ -1438,14 +1438,9 @@ function select(id) {
 }
 
 // The picture above somebody who reacts: a heart for a birth, a tear
-// for a death, a flame for a fire. Laid out on the overlay in
-// badges(), on its owner's head band (bottom 3px above the head
-// top), dodged sideways — and only a little up — past other bodies,
-// sleepers signs and pictures already placed, and reserved in
-// `occupied` so a work badge laid afterwards yields to it instead
-// of covering it.
-// Its local extents (screen pixels before badges()' scale) are in
-// REACT_EXTENTS; the scale keeps it recognisable at Fit zoom.
+// for a death, a flame for a fire. badges() lays it right above its
+// owner's head and reserves the spot, so a work badge yields to it.
+// REACT_EXTENTS has its own size, before badges()' scale.
 function reactIcon(kind) {
   const icon = new PIXI.Container();
   icon.label = 'react-' + kind;
@@ -1613,20 +1608,6 @@ function arrangeVillagers(s) {
 function badges(s, now) {
   const occupied = [];
   const visible = [];
-  // Buildings are soft obstacles: a villager standing at a door
-  // has its head inside the building's sprite (the door row is one
-  // tile south of the footprint), so a label laid at its head can
-  // cover the roof. They are used only as a fallback tie-break for
-  // reaction pictures; a badge never climbs away from its villager
-  // to keep off a building.
-  const buildingRects = [];
-  const addBuildingRect = b => {
-    const w = (b.w || 2) * TILE * mapScale, h = (b.h || 2) * TILE * mapScale;
-    buildingRects.push({x: app.stage.x + b.x * TILE * mapScale + w / 2,
-      y: app.stage.y + b.y * TILE * mapScale + h / 2, w, h});
-  };
-  for (const b of s.buildings || []) if (b.done) addBuildingRect(b);
-  for (const b of s.village?.sites || []) addBuildingRect(b);
   for (const {zzz,count} of houses.values()) {
     if (!count) continue;
     const text = (mapScale < .75 ? '' : 'Zzz\n') + count; // a small house has room for the number only
@@ -1675,66 +1656,42 @@ function badges(s, now) {
   }
   window.__myFamilyMarked = marked; // the family's people, for a check to see
   visible.sort((a,b) => b.priority-a.priority);
-  // Reaction pictures first, on the picture's own band: bottom 3
-  // screen pixels above the owner's head top (head height 24 world
-  // units), centred on the owner when that covers nobody else.
-  // At Fit zoom a tile is only a few screen pixels, so a picture
-  // centred on its owner covers the body of a villager one tile
-  // north (fault 8: Nila's flame over Ana's legs and ring) and the
-  // sleepers sign of a house to the east (fault 10). So search
-  // sideways and, only as far as needed, up — never below the head
-  // band — for the nearest spot that covers no other body, no
-  // sleepers sign and no picture already placed, preferring a spot
-  // clear of bodies over one that merely covers fewer of them.
-  // Stepping straight up by a whole box (the earlier fix) climbed
-  // over the whole crowd; a 6px dodge sideways usually clears a
-  // narrow body. If no spot within 48px is clear of bodies, take
-  // the spot that covers the fewest bodies, then the fewest
-  // buildings, then the nearest. The picture's rect joins
-  // `occupied`, so a badge laid below yields to it, and its top is
-  // remembered so a name pill can stack directly on it (fault 9).
-  // A picture whose top would run off the window hides. The scale
-  // is capped at 2 (and floored at 1), so at Fit zoom the picture
-  // stays about 17-20 screen pixels across instead of shrinking to 7.
-  const iconScale = Math.min(2, Math.max(1, 1 / mapScale));
+  // Reaction pictures first, right above the head of whoever reacts. A picture
+  // that wanders off to keep clear of a crowd says somebody else reacts, or
+  // nobody: it may step aside by half its width at most, for another picture
+  // before all, then for a sleepers sign or a neighbour's body. About as large
+  // on the screen at every zoom, so a name on top of it stays near the head.
+  const size = Math.min(2 * mapScale, 1);
+  const overlapArea = (r, cand) => {
+    const ow = Math.min(r.x + r.w / 2, cand.x + cand.w / 2) - Math.max(r.x - r.w / 2, cand.x - cand.w / 2);
+    const oh = Math.min(r.y + r.h / 2, cand.y + cand.h / 2) - Math.max(r.y - r.h / 2, cand.y - cand.h / 2);
+    return ow > 0 && oh > 0 ? ow * oh : 0;
+  };
+  const covers = (rects, cand) => rects.reduce((sum, r) => sum + overlapArea(r, cand), 0);
   const bodies = visible.map(({view, x, y}) =>
     ({view, x, y: y - 12 * mapScale, w: 16 * mapScale, h: 24 * mapScale}));
   const reactTop = new Map(); // view -> screen y of the picture's top
   for (const {view,x,y} of visible) {
-    const icon = view.reactIcon;
-    if (!icon) continue;
-    const e = REACT_EXTENTS[view.reactKind];
-    if (!e) continue;
-    icon.scale.set(iconScale, iconScale);
-    const w = (e.right - e.left) * iconScale * mapScale;
-    const h = (e.bottom - e.top) * iconScale * mapScale;
-    const idealOrigin = y - 24 * mapScale - 3 - e.bottom * iconScale * mapScale;
-    const ideal = {x, y: idealOrigin + (e.top + e.bottom) / 2 * iconScale * mapScale, w, h};
-    let bestZero = null, bestFallback = null;
-    for (let dyUp = 0; dyUp <= 48; dyUp += 6) {
-      for (let dx = -48; dx <= 48; dx += 6) {
-        const cand = {x: x + dx, y: ideal.y - dyUp, w, h};
-        if (cand.y - h / 2 < 0 || cand.x - w / 2 < 0 || cand.x + w / 2 > width) continue;
-        if (zzzRects.some(r => overlapsRect(r, cand))) continue;
-        if (occupied.some(r => overlapsRect(r, cand))) continue;
-        const bodyHits = bodies.filter(b => b.view !== view && overlapsRect(b, cand)).length;
-        const buildHits = buildingRects.filter(r => overlapsRect(r, cand)).length;
-        const disp = Math.hypot(dx, dyUp);
-        if (bodyHits === 0 && (!bestZero || disp < bestZero.disp)) bestZero = {cand, dx, dyUp, disp};
-        if (!bestFallback || bodyHits < bestFallback.bodyHits ||
-            (bodyHits === bestFallback.bodyHits && buildHits < bestFallback.buildHits) ||
-            (bodyHits === bestFallback.bodyHits && buildHits === bestFallback.buildHits && disp < bestFallback.disp))
-          bestFallback = {cand, dx, dyUp, disp, bodyHits, buildHits};
-      }
+    const icon = view.reactIcon, e = REACT_EXTENTS[view.reactKind];
+    if (!icon || !e) continue;
+    const w = (e.right - e.left) * size, h = (e.bottom - e.top) * size;
+    const bottom = y - 24 * mapScale - 3;
+    if (bottom - h < 0) continue; // it would run off the map
+    const others = bodies.filter(b => b.view !== view);
+    let best = null;
+    for (const part of [0, -.25, .25, -.5, .5]) {
+      const cand = {x: x + part * w, y: bottom - h / 2, w, h};
+      if (cand.x - w / 2 < 0 || cand.x + w / 2 > width) continue;
+      const score = covers(occupied, cand) * 10 + covers(zzzRects, cand) + covers(others, cand) + Math.abs(part) * w;
+      if (!best || score < best.score) best = {cand, score};
     }
-    const pick = bestZero || bestFallback;
-    if (!pick) continue;
-    const origin = idealOrigin - pick.dyUp;
+    if (!best) continue;
     icon.visible = true;
-    icon.x = (pick.cand.x - app.stage.x) / mapScale;
-    icon.y = (origin - app.stage.y) / mapScale;
-    reactTop.set(view, pick.cand.y - h / 2);
-    occupied.push({...pick.cand});
+    icon.scale.set(size / mapScale);
+    icon.x = (best.cand.x - app.stage.x) / mapScale;
+    icon.y = (bottom - e.bottom * size - app.stage.y) / mapScale;
+    reactTop.set(view, bottom - h);
+    occupied.push(best.cand);
   }
   const placedBadges = []; // badges only, so a pill never covers another
   for (const {v,view,x,y,priority} of visible) {
@@ -1773,14 +1730,6 @@ function badges(s, now) {
     const idealBottom = Math.round(reactTop.has(view) ? reactTop.get(view) - 3
       : y - art.people.anchor[1] * mapScale - 3);
     const rectFor = (cx, bottom) => ({x: cx, y: bottom - h / 2, w, h});
-    const overlapArea = (r, cand) => {
-      const ow = Math.min(r.x + r.w / 2, cand.x + cand.w / 2) - Math.max(r.x - r.w / 2, cand.x - cand.w / 2);
-      const oh = Math.min(r.y + r.h / 2, cand.y + cand.h / 2) - Math.max(r.y - r.h / 2, cand.y - cand.h / 2);
-      return ow > 0 && oh > 0 ? ow * oh : 0;
-    };
-    // Buildings do not enter the search at all. `buildingRects` is
-    // kept for reaction pictures, where it is only a fallback
-    // tie-break.
     const badgeHit = cand => placedBadges.some(r => overlapsRect(r, cand));
     const zzzHit = cand => zzzRects.some(r => overlapsRect(r, cand));
     const iconHit = cand => occupied.some(r => !placedBadges.includes(r) && overlapsRect(r, cand));
