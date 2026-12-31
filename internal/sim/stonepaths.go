@@ -12,14 +12,13 @@ import "slices"
 // workAs); no particular shift is required, or paving would only happen
 // while building work exists — exactly when it is gated off.
 // A stone path never fades and walks faster than a worn path; a building
-// placed on one takes the stone with it. With the rule 0 nothing here runs
-// and the game is the one before this change.
+// placed on one takes the stone with it.
 
 func (w *World) stonePathsOn() bool {
-	return w.ruleAt(ruleStonePaths) > 0 && w.layoutOn() && w.evolveOn() && w.stage >= 1
+	return w.evolveOn() && w.stage >= 1
 }
 
-// StonePaths lists the squares paved with stone, in order; none without the rule.
+// StonePaths lists the squares paved with stone, in order.
 func (w *World) StonePaths() (out []int) {
 	if !w.stonePathsOn() {
 		return nil
