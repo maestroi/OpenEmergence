@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks/school-docs.sh — the school "Done means": a README chapter for
 # the school and the teacher, an ARCHITECTURE entry for school.go, and
-# a CHANGELOG line under "Unreleased". The chapter's rule rows must
+# a CHANGELOG line newer than 0.15.5. The chapter's rule rows must
 # carry the defaults `openemergence rules` answers.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -45,13 +45,11 @@ grep -qF 'internal/sim/school.go' ARCHITECTURE.md \
 	|| die "ARCHITECTURE.md has no entry for internal/sim/school.go"
 ok "ARCHITECTURE.md has an entry for internal/sim/school.go"
 
-awk '/^## Unreleased$/ { f = 1; next } /^## / && f { exit } f' CHANGELOG.md \
-	> /tmp/opencode/school-docs-unreleased.md
-[ -s /tmp/opencode/school-docs-unreleased.md ] \
-	|| die "CHANGELOG.md has no '## Unreleased' section"
-grep -qi 'school' /tmp/opencode/school-docs-unreleased.md \
-	|| die "no entry under '## Unreleased' mentions the school"
-ok "the Unreleased part of CHANGELOG.md mentions the school"
+# Before the release that is "## Unreleased", after it the section of 0.16.0: never 0.15.5, released before the school.
+sed '/^## 0\.15\.5$/,$d' CHANGELOG.md > /tmp/opencode/school-docs-new.md
+grep -Eqi '^- .*(school|learn to write)' /tmp/opencode/school-docs-new.md \
+	|| die "no entry of CHANGELOG.md after 0.15.5 mentions the school"
+ok "CHANGELOG.md mentions the school after 0.15.5"
 
 for file in README.md CHANGELOG.md; do
 	grep -qi 'teacher stays at the school overnight' "$file" \
