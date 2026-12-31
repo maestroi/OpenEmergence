@@ -55,6 +55,8 @@ def check(cmd):
     ok, out = run(cmd[:-len(VERIFY)].removesuffix(ALL_TESTS))
     if not ok:
         return ok, out
+    if os.environ.get("GITHUB_ACTIONS"):  # ci.yml runs the same tests on the same push, split over machines
+        return True, out + "\nverify.sh: left to ci.yml\n"
     if not (verified and verified[0]):
         verified = run("./verify.sh")
     return verified[0], out + verified[1]
