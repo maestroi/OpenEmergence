@@ -586,7 +586,7 @@ const (
 	BirthFoodPerVillager = 2  // the storehouse holds at least 2 food per villager
 	BirthCooldownDays    = 3  // at most once every 3 game days per house
 	ChildGrowDays        = 4  // a child becomes an adult after 4 game days
-	PopulationCap        = 60 // the population can't pass 60
+	PopulationCap        = 60 // the default of the rule people_max
 )
 
 // Births reports the children born so far (GOAL "Families and births"; the
@@ -638,8 +638,8 @@ func (w *World) dayTurnVillage() []Event {
 			v.IsChild = false // an adult after 4 game days (its job is named in M2)
 		}
 	}
-	if w.Survivors() >= PopulationCap {
-		return events // the population can't pass 60
+	if w.Survivors() >= w.peopleMax() {
+		return events
 	}
 	// M1 economy rework, GOAL "Fish": a fish eases hunger like a berry — the
 	// storehouse's food is food+fish, so a deposited fish counts toward the

@@ -292,13 +292,16 @@ func (w *World) asks(i int) int {
 	return max(1, min(BirthScoreMin, BirthScoreMin-BirthScoreMin*(alone-choosy)/(2*choosy)))
 }
 
+// peopleMax is the rule people_max: a village with so many people has no births.
+func (w *World) peopleMax() int { return w.ruleAt(rulePeopleMax) }
+
 // birthGap is how long a couple waits for its next child, in ticks. While fewer
 // than crowd_places places are left of the limit it grows with every one taken.
 func (w *World) birthGap(people int) int {
 	gap := w.Rule("birth_gap_days") * DayTicks
-	if crowd := w.Rule("crowd_places"); w.shiftsOn() && people < PopulationCap {
+	if crowd := w.Rule("crowd_places"); w.shiftsOn() && people < w.peopleMax() {
 		quiet := w.quiet() // people.go
-		gap = max(gap, gap*max(1, crowd-quiet)/max(1, PopulationCap-quiet-people))
+		gap = max(gap, gap*max(1, crowd-quiet)/max(1, w.peopleMax()-quiet-people))
 	}
 	return gap
 }

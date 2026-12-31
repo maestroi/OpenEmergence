@@ -780,8 +780,8 @@ days: spring, summer, autumn and winter, 10 days each. The top bar says
   to the partner, else the children, else whoever lives there. An orphan stays, eats
   and grows up. A house without people is free, and nobody builds a new one while one
   is empty. A grave stays for 10 days.
-- **What keeps it going**: with fewer than 30 places left under the limit of 60
-  people (`crowd_places`) couples wait longer for the next child, so a village settles
+- **What keeps it going**: with fewer than 30 places left (`crowd_places`) under the
+  limit of 60 people (`people_max`, up to 150) couples wait longer for the next child, so a village settles
   at about 50 people of all ages (40 to 55) and doesn't fill up and then grow old all at once.
   Who stays alone for more than 5 days (`choosy_days`) asks less of a partner, and
   those who can have children find each other.
