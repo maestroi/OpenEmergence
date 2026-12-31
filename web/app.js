@@ -1438,12 +1438,13 @@ function select(id) {
 }
 
 // The picture above somebody who reacts: a heart for a birth, a tear
-// for a death, a flame for a fire. Drawn on the villager's own
-// container, above its head, so it moves with it and hides with it.
+// for a death, a flame for a fire. Laid out on the overlay in
+// badges(), above the head and clear of other pictures, bodies and
+// buildings, so a work badge laid afterwards yields to it instead of
+// covering it and it never sits on a neighbour's feet.
 function reactIcon(kind) {
   const icon = new PIXI.Container();
   icon.label = 'react-' + kind;
-  icon.x = 11; icon.y = -30;
   if (kind === 'fire') {
     const flame = art.sprite('flame_0');
     flame.anchor.set(.5, 1);
@@ -1471,7 +1472,7 @@ function updateReactIcon(view, v) {
   if (view.reactIcon) view.reactIcon.destroy({ children: true });
   view.reactKind = kind;
   view.reactIcon = reactIcon(kind);
-  view.c.addChild(view.reactIcon);
+  overlay.addChild(view.reactIcon);
 }
 
 function villagerSprite(v) {
@@ -1540,6 +1541,7 @@ function syncSprites(s) {
       view.badge.destroy({children:true});
       view.marker.destroy();
       view.ring?.destroy();
+      view.reactIcon?.destroy({children:true});
       view.c.destroy({children:true});
       views.delete(id);
       anim.delete(id);
@@ -1626,6 +1628,7 @@ function badges(s, now) {
     const view = views.get(v.id);
     if (!view) continue;
     updateReactIcon(view, v);
+    if (view.reactIcon) view.reactIcon.visible = false; // placed below, if at all
     const {badge,marker,ring,c} = view;
     marker.visible = selected===v.id && c.visible;
     marker.x = c.x;
@@ -1644,6 +1647,34 @@ function badges(s, now) {
   }
   window.__myFamilyMarked = marked; // the family's people, for a check to see
   visible.sort((a,b) => b.priority-a.priority);
+  // Reaction pictures first, like badges but on the picture's own
+  // band: centred over the head at -36 (the whole heart, tear and
+  // flame sit above the head top), moved up past other bodies,
+  // other pictures and buildings. Their rects join `occupied`, so a
+  // work badge laid below moves up past a heart instead of covering
+  // it. A picture that cannot fit above the top of the window hides
+  // rather than falling on a neighbour.
+  // Full bodies, not the head proxy in `occupied`: a picture must
+  // clear a neighbour's feet as well as its head. The picture's
+  // extents are -11.2..+8 (flame) and -9..+8 (heart), so reserve
+  // 20 by 20 centred 1.6 above the origin.
+  const bodies = visible.map(({x,y}) => ({x, y:y-12*mapScale, w:16*mapScale, h:24*mapScale}));
+  for (const {view,x,y} of visible) {
+    const icon = view.reactIcon;
+    if (!icon) continue;
+    const w = 20*mapScale, h = 20*mapScale;
+    let cy = y - 36*mapScale;
+    const ry = () => cy - 1.6*mapScale;
+    const overlaps = r => Math.abs(r.x-x) < (r.w+w)/2 && Math.abs(r.y-ry()) < (r.h+h)/2;
+    const collides = () => occupied.some(overlaps) || bodies.some(overlaps) || buildingRects.some(overlaps);
+    let attempts = 0;
+    while (collides() && ry()-h/2 >= 0 && attempts < 99) { cy -= h+2; attempts++; }
+    if (collides() || ry()-h/2 < 0) continue;
+    icon.visible = true;
+    icon.x = (x-app.stage.x)/mapScale;
+    icon.y = (cy-app.stage.y)/mapScale;
+    occupied.push({x, y:ry(), w, h});
+  }
   for (const {v,view,x,y,priority} of visible) {
     const {badge,pill,name,icon,group} = view;
     const showName = view.marker.visible || view.c.hovered;
