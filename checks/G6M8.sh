@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/G6M8.sh — goal-6 M8 yardstick: it can still go wrong (ACCEPTANCE
-# M8 + GOAL outcome 7). With --resource-scale 0.5 the village shrinks and the
+# M8 + GOAL outcome 7). With --resource-scale 0.5 and no fish (catch_fish 0) the village shrinks and the
 # day-by-day report says why: every death line names what the villager was
 # doing, how far it was from food, and how much food was in store — the
 # report form pinned here is
@@ -17,16 +17,16 @@ die() { printf 'FAIL: %s\n' "$1" | tee -a "$R"; exit 1; }
 BIN=/tmp/opencode/oe-g6m8
 W=/tmp/opencode
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-printf '{"rules": [{"name": "nature", "value": 0}]}\n' > "$W/oe-g6m8-nature0.json"
+printf '{"rules": [{"name": "catch_fish", "value": 0}, {"name": "day_talk", "value": 0}]}\n' > "$W/oe-g6m8-nofish.json"
 
 "$BIN" run --seed 1 --ticks 4320 --resource-scale 0.5 \
-	--rules "$W/oe-g6m8-nature0.json" \
+	--rules "$W/oe-g6m8-nofish.json" \
 	--metrics "$W/oe-g6m8.json" > "$W/oe-g6m8-run.log" 2>&1 \
 	|| die "the scarce run failed (rc $?)"
 
 pop=$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["days"][-1]["population"])' "$W/oe-g6m8.json")
 [ "$pop" -lt 20 ] || die "the scarce village did not shrink: $pop alive at 4320 ticks, want < 20 (ACCEPTANCE M8)"
-ok "the scarce village shrinks: $pop alive of 20 (--resource-scale 0.5)"
+ok "the scarce village shrinks: $pop alive of 20 (--resource-scale 0.5, no fish)"
 
 total=$(grep -c 'died (' "$W/oe-g6m8-run.log")
 [ "$total" -ge 1 ] || die "no death line in the report"

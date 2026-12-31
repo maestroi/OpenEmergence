@@ -420,9 +420,9 @@ function renderVillagerList(s) {
     });
     return row;
   });
-  const jobs = (s.village?.jobs || []).filter(j => j.at || j.of); // the rule sizes
+  const jobs = (s.village?.jobs || []).filter(j => j.at || j.of); // sizes.go
   if (jobs.length) rows.unshift(element('div', 'At work: ' + jobs.map(j => j.job + 's ' + j.at + (j.of ? ' of ' + j.of : '')).join(', ') + '.', 'character jobs'));
-  if (s.village?.character) rows.unshift(element('div', s.village.character, 'character')); // the rule people
+  if (s.village?.character) rows.unshift(element('div', s.village.character, 'character')); // people.go
   // A rebuild destroys the focused row and the scroll position;
   // put both back on the row of the same villager.
   const keepFocusId = document.activeElement?.id?.startsWith('vrow-') ? document.activeElement.id : null;
@@ -1024,8 +1024,8 @@ function crossings(tiles) {
   return bridges;
 }
 
-function trails(s) {
-  const roads = new Set(), bridges = crossings(s.tiles), crops = new Set(s.field?.map(at));
+function bridgesOf(s) {
+  const bridges = crossings(s.tiles);
   // Built bridges (bridges.go): the real ones over the water, a straight
   // line of squares, across when they run east-west, along when north-south.
   for (const line of s.bridges || []) {
@@ -1033,38 +1033,7 @@ function trails(s) {
     const frame = line.length > 1 && line[0] % N !== line[1] % N ? art.meadow.across : art.meadow.along;
     for (const i of line) bridges.set(i, frame);
   }
-  const open = i => s.tiles[i] === 0 && !crops.has(i);
-  s.tiles.forEach((t,i) => {
-    if (!open(i)) return;
-    if ([1,-1,N,-N,N-1,N+1,-N-1,-N+1].some(d => crops.has(i+d))) roads.add(i);
-  });
-  // Flood out from the farm once, then trace the shortest approaches.
-  const queue = [...roads], parent = new Map();
-  for (let k=0; k<queue.length; k++) {
-    const i=queue[k], x=i%N, y=Math.floor(i/N);
-    for (const j of [cell(x-1,y),cell(x+1,y),cell(x,y-1),cell(x,y+1)]) {
-      if (!open(j) || roads.has(j) || parent.has(j)) continue;
-      parent.set(j,i);
-      queue.push(j);
-    }
-  }
-  function connect(i) {
-    for (let j=i; parent.has(j) && !roads.has(j); j=parent.get(j)) roads.add(j);
-  }
-  const bushes = new Set((s.bushes || []).map(at).filter(i => parent.has(i)));
-  for (const i of queue.filter(i => bushes.has(i)).slice(0,3)) connect(i);
-  for (const [i,frame] of bridges) {
-    const step = frame === art.meadow.across ? 1 : N;
-    connect(i);
-    for (const sign of [-1,1]) {
-      for (let d=1; d<=3; d++) {
-        const j = i+d*step*sign;
-        if (!open(j) || (step===1 && Math.floor(i/N)!==Math.floor(j/N))) break;
-        roads.add(j);
-      }
-    }
-  }
-  return {roads,bridges};
+  return bridges;
 }
 
 function variation(i) {
@@ -1075,11 +1044,10 @@ function variation(i) {
 function terrain(s) {
   ripples.length = 0;
   const {meadow,grove,edges,details} = art;
-  const {roads,bridges} = trails(s);
-  if (hasDoors(s)) roads.clear(); // the rule `layout`: only real paths, see paths()
+  const bridges = bridgesOf(s);
   const bushes = new Set(s.bushes?.map(at));
   const saplings = new Set(s.saplings || []); // goal-8 M7: the sapling stands where the tree will
-  // The rule `land`: good soil is dark earth, stony ground grey with pebbles.
+  // land.go: good soil is dark earth, stony ground grey with pebbles.
   const soil = new Set(s.soil), stony = new Set(s.stony);
   s.tiles.forEach((t,i) => {
     // Stable visual variation, independent of the world's RNG.
@@ -1116,9 +1084,7 @@ function terrain(s) {
   for (let y=0;y<=N;y++) for (let x=0;x<=N;x++) {
     const corners = [cell(x-1,y-1),cell(x,y-1),cell(x-1,y),cell(x,y)];
     const mask = test => corners.reduce((m,i,k) => test(i) ? m | (1<<k) : m,0);
-    const path = mask(i => roads.has(i));
     const water = mask(i => s.tiles[i]===2 || bridges.has(i));
-    if (path) place(mapG,edges,edges.path+path,x*TILE,y*TILE,'trail');
     if (water) place(mapG,edges,edges.water+water,x*TILE,y*TILE,'bank');
   }
   s.tiles.forEach((t,i) => {
@@ -1126,10 +1092,8 @@ function terrain(s) {
     if (t===2 && n%3===0) {
       ripples.push(place(mapG,details,details.waves[0],px(i),foot(i),'ripple'));
     }
-    if (!t && !roads.has(i) && s.tiles[i+1]===2 && n%3===0)
+    if (!t && s.tiles[i+1]===2 && n%3===0)
       place(mapG,details,details.reeds,px(i)+5,foot(i),'reeds');
-    if (roads.has(i) && n%3!==0)
-      place(mapG,details,details.gravel,px(i),foot(i),'gravel');
   });
   const crops = new Set(s.field?.map(at));
   for (const i of crops) {
@@ -1154,8 +1118,7 @@ function terrain(s) {
   }
 }
 
-const hasDoors = s => !!s.buildings?.some(b => b.doors);
-// The rule `layout`: a doorstep at every door, and the squares worn to a path in
+// layout.go: a doorstep at every door, and the squares worn to a path in
 // the art of the roads. Like there every square paints a quarter of four tiles.
 function paths(s) {
   const doors = (s.buildings || []).flatMap(b => b.doors || []);
@@ -1327,7 +1290,7 @@ const BUILDING_NAMES = {
   archive: 'archive', // writing
   school: 'school', // school
 };
-// The rule `sizes`: a building it made has its size in squares (w, h).
+// A building with its size in squares (w, h).
 const nameOf = b => b.w && b.kind==='farm_plot' ? 'farm' : b.name || BUILDING_NAMES[b.kind] || b.kind;
 const sizedArt = b => !b.w ? '' : b.kind==='farm_plot' ? 'farm' : b.kind==='well' ? 'small_well' : '';
 const sizeUp = (sprite, b) => {
@@ -1412,7 +1375,7 @@ function drawMap(s) {
   }
   buildings(s);
   paths(s);
-  const key = JSON.stringify([look,s.seed,s.tiles,s.soil,s.stony,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),hasDoors(s),s.graveyard,s.bridges]);
+  const key = JSON.stringify([look,s.seed,s.tiles,s.soil,s.stony,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),s.graveyard,s.bridges]);
   if (key !== landscape) {
     landscape = key;
     harvest = null;
@@ -1959,7 +1922,7 @@ function poll() {
     // while its AI is away the village stands still, and says why (model_watch.go)
     paceEl.textContent = s.waiting ? 'Waiting: ' + s.waiting : (s.pace && s.pace.text) || '';
     paceEl.className = s.waiting ? 'waiting' : '';
-    byId('season').textContent = s.season?.text || ''; // the rule years: `winter, day 4 of 10, year 2`
+    byId('season').textContent = s.season?.text || ''; // years.go: `winter, day 4 of 10, year 2`
     if (s.pace && s.pace.mode === 'auto' && speedSel.value !== 'auto') speedSel.value = 'auto';
     renderFeed(s); // GOAL.md L7: event feed of latest decisions with reasons
     renderVillage(s); // goal-4 M3a: the village panel (stock, births/deaths, sites)

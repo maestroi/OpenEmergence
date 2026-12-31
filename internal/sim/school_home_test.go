@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"slices"
 	"testing"
 )
 
@@ -103,16 +102,16 @@ func TestSchoolHomeTeacherIsParentOrOldGrandparent(t *testing.T) {
 	}
 }
 
-// TestSchoolOffChildStillLearnsForFree — with school 0 the old game stands:
+// TestSchoolOffChildStillLearnsForFree — with shifts 0 the old game stands:
 // a child of a parent who can write knows it at the first midnight turn.
 func TestSchoolOffChildStillLearnsForFree(t *testing.T) {
 	w := schoolHomeWorld(t, 0, 1, 10) // even a small child, as before
-	if err := w.SetRule("school", 0); err != nil {
+	if err := w.SetRule("shifts", 0); err != nil {
 		t.Fatal(err)
 	}
 	w.childWriting()
 	if !w.villagers[1].CanWrite {
-		t.Fatal("with school off, a child of a parent who can write does not know it for free")
+		t.Fatal("with shifts off, a child of a parent who can write does not know it for free")
 	}
 }
 
@@ -129,7 +128,7 @@ func TestSchoolMidnightTurnLearns(t *testing.T) {
 
 // TestSchoolIdeaDeadline — forty days after the first workshop was finished
 // and nobody can write, the cleverest grown-up thinks of it anyway, with a
-// feed line; a day before, nothing happens; with school off, nothing
+// feed line; a day before, nothing happens; with shifts off, nothing
 // happens at all.
 func TestSchoolIdeaDeadline(t *testing.T) {
 	w := NewWorld(1)
@@ -155,12 +154,12 @@ func TestSchoolIdeaDeadline(t *testing.T) {
 	off.buildings = append(off.buildings, Building{Kind: "workshop", X: 20, Y: 20, Done: true, Work: 30})
 	off.workshopDone = 10 * DayTicks
 	off.tick = 100 * DayTicks
-	if err := off.SetRule("school", 0); err != nil {
+	if err := off.SetRule("shifts", 0); err != nil {
 		t.Fatal(err)
 	}
 	off.workshopIdeaDue()
 	if off.anyCanWrite() {
-		t.Fatal("with school off, the deadline idea still fired")
+		t.Fatal("with shifts off, the deadline idea still fired")
 	}
 
 	// A writer already living: no second idea.
@@ -178,7 +177,7 @@ func TestSchoolIdeaDeadline(t *testing.T) {
 
 // TestSchoolSavesHomeProgress — a child's days at home and the first
 // workshop's finish ride the save, and a tampered count changes the hash
-// with the rule on and not with it off.
+// with shifts on and not with it off.
 func TestSchoolSavesHomeProgress(t *testing.T) {
 	w := schoolHomeWorld(t, 0, 1, 50)
 	for range 7 {
@@ -208,58 +207,15 @@ func TestSchoolSavesHomeProgress(t *testing.T) {
 	}
 	loaded.villagers[1].writeDays++
 	if loaded.StateHash() == w.StateHash() {
-		t.Fatal("a tampered writeDays does not change the hash with school on")
+		t.Fatal("a tampered writeDays does not change the hash with shifts on")
 	}
 
 	off := schoolHomeWorld(t, 0, 1, 50)
-	off.SetRule("school", 0)
+	off.SetRule("shifts", 0)
 	before := off.StateHash()
 	off.villagers[1].writeDays = 9
 	off.workshopDone = 999
 	if off.StateHash() != before {
-		t.Fatal("writeDays or workshopDone change the hash with school off")
-	}
-}
-
-// TestSchoolOldSaveLoadsOff — a new world runs with school 1; a save from
-// before the rule carries no entry for it, loads with 0 and keeps its hash.
-func TestSchoolOldSaveLoadsOff(t *testing.T) {
-	w := NewWorld(1)
-	if got := w.Rule("school"); got != 1 {
-		t.Fatalf("a new world runs with school %d, want 1", got)
-	}
-	if got := w.Rule("school_home_days"); got != 30 {
-		t.Fatalf("school_home_days %d, want 30", got)
-	}
-	if got := w.Rule("school_idea_days"); got != 40 {
-		t.Fatalf("school_idea_days %d, want 40", got)
-	}
-	w.SetRule("school", 0) // the old world the save comes from
-	w.SetBrain(always("none"))
-	for range 3 * DayTicks {
-		w.Tick()
-	}
-	doc := w.Snapshot()
-	doc.Rules = slices.DeleteFunc(doc.Rules, func(r SaveRule) bool { return r.Name == "school" })
-	loaded, err := LoadSave(doc)
-	if err != nil {
-		t.Fatalf("LoadSave: %v", err)
-	}
-	if got := loaded.Rule("school"); got != 0 {
-		t.Fatalf("an old save loaded with school %d, want 0", got)
-	}
-	if loaded.StateHash() != w.StateHash() {
-		t.Fatal("the loaded world does not carry the hash it was saved with")
-	}
-
-	// A pre-change document (no RulesFormat) gets school 0 too.
-	pre := w.Snapshot()
-	pre.RulesFormat, pre.Rules = 0, nil
-	loaded2, err := LoadSave(pre)
-	if err != nil {
-		t.Fatalf("LoadSave pre-change: %v", err)
-	}
-	if got := loaded2.Rule("school"); got != 0 {
-		t.Fatalf("a pre-change save loaded with school %d, want 0", got)
+		t.Fatal("writeDays or workshopDone change the hash with shifts off")
 	}
 }

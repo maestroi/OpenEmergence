@@ -5,14 +5,12 @@ import (
 	"slices"
 )
 
-// The rule `sizes`: a building is as big as what it is, and a job has as many
-// places as what stands gives work to. A well is one square, a store three by
-// three, and a farm a small farmhouse in the corner of twelve field squares. Each
-// building remembers the rule it was built under, so nothing that stands changes
-// when the rule does; the first store of a village is always a small one. With
-// the rule off nothing changes.
+// Sizes: a building is as big as what it is, and a job has as many places as
+// what stands gives work to. A well is one square, a store three by three, and a
+// farm a small farmhouse in the corner of twelve field squares. Only the first
+// store of a village is a small one: it is not Sized.
 
-// sizedSpecs are the buildings under the rule. Here the kinds that differ from
+// sizedSpecs are the buildings a village builds. Here the kinds that differ from
 // buildingSpecs; init adds the others.
 var sizedSpecs = map[string]buildingSpec{
 	"well":       {4, 10, 24, 1, 1},
@@ -36,15 +34,8 @@ const (
 	haulerPlaces  = 2
 )
 
-// sizesOn needs land: that rule knows farms of four by four.
-func (w *World) sizesOn() bool { return w.Rule("sizes") > 0 && w.landOn() }
-
 // newSpan is the footprint a new building of kind gets now.
 func (w *World) newSpan(kind string) (fw, fh int, ok bool) {
-	s, ok := buildingSpecs[kind]
-	if !w.sizesOn() {
-		return s.fw, s.fh, ok
-	}
 	return spanOf(kind, true)
 }
 
@@ -72,7 +63,7 @@ func (b *Building) Span() (fw, fh int) {
 	return fw, fh
 }
 
-// SizeOf is the footprint of building i when it was built under the rule, else 0, 0.
+// SizeOf is the footprint of building i when it was Sized, else 0, 0.
 func (w *World) SizeOf(i int) (fw, fh int) {
 	if b := &w.buildings[i]; b.Sized {
 		return b.Span()
@@ -139,15 +130,7 @@ func (w *World) farmFields(i int) (out []int) {
 	return out
 }
 
-// fields is how many field squares a farm brings.
-func (b *Building) fields() int {
-	if b.Sized {
-		return farmSquares
-	}
-	return PlotFieldTiles
-}
-
-// hashSizes adds what the rule knows to the state hash.
+// hashSizes adds its part to the state hash.
 func (w *World) hashSizes(h *quickHash) {
 	for i := range w.buildings {
 		if b := &w.buildings[i]; b.Sized {
@@ -172,9 +155,6 @@ func (w *World) places(job string) (n int, limited bool) {
 		if w.teacherOn() {
 			return 1, true
 		}
-		return 0, false
-	}
-	if !w.sizesOn() {
 		return 0, false
 	}
 	count := func(kind string) (n int) {
@@ -203,7 +183,7 @@ func (w *World) places(job string) (n int, limited bool) {
 	return 0, false
 }
 
-// placesOf are the places of the jobs with a limit, nil without the rule.
+// placesOf are the places of the jobs with a limit.
 func (w *World) placesOf() (out map[string]int) {
 	jobs := slices.Clone(ShiftJobs)
 	if w.teacherOn() {
@@ -232,9 +212,6 @@ func (w *World) workersIn(job string, i int) (n int) {
 
 // openJobs leaves out of the options the jobs without a free place for villager i.
 func (w *World) openJobs(i int, options []string) []string {
-	if !w.sizesOn() {
-		return options
-	}
 	return slices.DeleteFunc(slices.Clone(options), func(job string) bool {
 		n, limited := w.places(job)
 		return limited && w.workersIn(job, i) >= n
@@ -242,9 +219,9 @@ func (w *World) openJobs(i int, options []string) []string {
 }
 
 // JobPlaces lists the jobs with who is in them and how many places there are;
-// none without the rule.
+// none without shifts.
 func (w *World) JobPlaces() (out []JobPlace) {
-	if !w.sizesOn() || !w.shiftsOn() {
+	if !w.shiftsOn() {
 		return nil
 	}
 	for _, job := range w.slotOptions("morning") {

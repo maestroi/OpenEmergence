@@ -43,7 +43,7 @@ type dayJSON struct {
 	Deaths []struct {
 		Name  string `json:"name"`
 		Cause string `json:"cause"`
-		Age   int    `json:"age,omitempty"` // in days, with the rule years
+		Age   int    `json:"age,omitempty"` // in days, with shifts on
 	} `json:"deaths"`
 	// Jobs counts the living villagers per job at the day's end (GOAL
 	// outcome 1: every job name, so a row never omits one).
@@ -57,9 +57,8 @@ type dayJSON struct {
 	Henhouses int `json:"henhouses"`
 	Hens      int `json:"hens"`
 	Eggs      int `json:"eggs"`
-	// Walked is every square walked that day; Layout is the rule `layout`.
+	// Walked is every square walked that day.
 	Walked int `json:"walked"`
-	Layout int `json:"layout"`
 	// goal-9 M9 (PLAN M9): the fires that ended in the day — `day` the one
 	// each began on, 0-based like the row's own — and the wells standing and
 	// the people who know how to build one (0 until M11 and M12). All three
@@ -71,7 +70,7 @@ type dayJSON struct {
 	// in days of the oldest one, omitempty like the wells and knowers.
 	Ruins      int `json:"ruins,omitempty"`
 	OldestRuin int `json:"oldest_ruin,omitempty"`
-	// With the rule years: the season of that day, the days of food in store,
+	// With shifts on: the season of that day, the days of food in store,
 	// and how many are children, too old for children, and couples.
 	*yearsRow
 }
@@ -153,7 +152,7 @@ func writeMetrics(path string, mapSize int, stats []sim.DayStat, days int, terra
 		}
 		dj := dayJSON{
 			Day: s.Day, Population: s.Population, Food: s.Food, Actions: s.Actions,
-			Buildings: s.Buildings, Births: s.Births, Walked: s.Walked, Layout: s.Layout,
+			Buildings: s.Buildings, Births: s.Births, Walked: s.Walked,
 		}
 		dj.Stock.Food = s.Stock.Food
 		dj.Stock.Wood = s.Stock.Wood

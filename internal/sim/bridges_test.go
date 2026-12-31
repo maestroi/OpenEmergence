@@ -13,8 +13,6 @@ func bridgeMeadow(t *testing.T) *World {
 	w.buildings[0].X, w.buildings[0].Y = 20, 20 // the store stays west of the river
 	w.villagers[0].X, w.villagers[0].Y = 22, 22
 	w.stage = 1
-	w.SetRule("evolve", 1)
-	w.SetRule("bridges", 1)
 	w.SetRule("bridge_work", 3)
 	w.SetRule("bridge_workers", 2)
 	w.SetRule("bridge_min_saved", 1)
@@ -26,6 +24,7 @@ func bridgeMeadow(t *testing.T) *World {
 	}
 	w.buildings = append(w.buildings, Building{Kind: "house", X: 44, Y: 30, Done: true})
 	w.villagers[0].Home = 1
+	coops(w)
 	for k := 0; k < 20; k++ {
 		addBush(w, 5+k, 5)   // west of the river
 		addBush(w, 40+k, 5)  // east of the river, so a crossing saves steps
@@ -87,7 +86,7 @@ func TestBridgeGates(t *testing.T) {
 		t.Fatal("ready meadow does not want a bridge")
 	}
 	for name, mutate := range map[string]func(*World){
-		"rule off":         func(w *World) { w.SetRule("bridges", 0) },
+		"rule off":         func(w *World) { w.SetRule("shifts", 0) },
 		"before village":   func(w *World) { w.stage = 0 },
 		"house wanted":     func(w *World) { w.buildings = append(w.buildings, Building{Kind: "house", X: 10, Y: 40}) },
 		"wood at reserve":  func(w *World) { w.village.Wood = w.Rule("bridge_wood_reserve") },
@@ -136,7 +135,7 @@ func TestBridgeNoPlanForEmptyShore(t *testing.T) {
 			delete(w.bushAt, t)
 		}
 	}
-	w.buildings[len(w.buildings)-1].X = 20 // the house stands west too
+	w.buildings[1].X, w.buildings = 20, w.buildings[:2] // the house stands west too
 	if plan := w.planBridge(); plan != nil {
 		t.Fatalf("plan %+v over an empty shore, want none", plan)
 	}
@@ -188,7 +187,7 @@ func TestBridgePlansAndBuilds(t *testing.T) {
 		t.Error("bridges discovery not found on day 1")
 	}
 	if !w.discoveryPossible("bridges") {
-		t.Error("bridges discovery not possible with the rule on")
+		t.Error("bridges discovery not possible with shifts on")
 	}
 }
 
@@ -358,45 +357,15 @@ func TestBridgeSaveLoadHash(t *testing.T) {
 	if back.villagers[0].bridgeTile != 40*MapSize+32 {
 		t.Fatalf("loaded bridgeTile %d, want the claimed square", back.villagers[0].bridgeTile)
 	}
-	// The hash carries the bridges only with the rule on: with it off,
+	// The hash carries the bridges only with shifts on: with it off,
 	// clearing the bridge state changes nothing.
 	off := bridgeMeadow(t)
-	off.SetRule("bridges", 0)
+	off.SetRule("shifts", 0)
 	off.bridgeTiles = map[int]bool{riverLine()[0]: true}
 	off.bridges = []Bridge{{Tiles: riverLine(), Done: true, Saved: 42}}
 	before := off.StateHash()
 	off.bridgeTiles, off.bridges = nil, nil
 	if off.StateHash() != before {
-		t.Fatal("hash moved by bridge state with the rule off")
-	}
-}
-
-func TestBridgeRuleOffIsOldGame(t *testing.T) {
-	a, b := bridgeMeadow(t), bridgeMeadow(t)
-	a.stage, b.stage = 0, 0 // before the stage the rule counts from
-	b.SetRule("bridges", 0)
-	for range 50 {
-		a.Tick()
-		b.Tick()
-	}
-	if a.StateHash() != b.StateHash() {
-		t.Fatal("bridges on changes the hash before the stage gate")
-	}
-	b.stage = 1
-	if b.Bridges() != nil || b.bridgeDone(riverLine()[0]) {
-		t.Fatal("bridges visible with the rule off")
-	}
-}
-
-func TestOldSaveLoadsBridgesOff(t *testing.T) {
-	doc := bridgeMeadow(t).Snapshot()
-	doc.RulesFormat = 0 // a pre-change save: only changed rules recorded
-	doc.Rules = nil
-	w, err := LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if w.Rule("bridges") != 0 {
-		t.Fatalf("old save loads bridges=%d, want 0", w.Rule("bridges"))
+		t.Fatal("hash moved by bridge state with shifts off")
 	}
 }

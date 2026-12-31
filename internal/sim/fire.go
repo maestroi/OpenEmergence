@@ -56,7 +56,7 @@ type FireRecord struct {
 
 // disastersOn reports whether disasters may strike this village.
 func (w *World) disastersOn() bool {
-	return w.Rule("disasters") > 0 && w.Rule("fire") > 0 && w.evolveOn()
+	return w.Rule("disasters") > 0 && w.Rule("fire") > 0 && w.shiftsOn()
 }
 
 // burns reports whether a building of this shape can catch fire: finished,
@@ -73,8 +73,8 @@ func usable(b Building) bool {
 // fireReason says why building i cannot catch fire, "" when it can.
 func (w *World) fireReason(i int) string {
 	switch {
-	case !w.evolveOn():
-		return "evolve is off"
+	case !w.shiftsOn():
+		return "the rule shifts is off"
 	case w.Rule("fire") == 0:
 		return "fire is off"
 	case w.fire != nil:
@@ -217,7 +217,7 @@ func (w *World) lightUp(i int) {
 		}
 		p := v.path[len(v.path)-1]
 		inside := p[0] >= b.X && p[0] < b.X+fw && p[1] >= b.Y && p[1] < b.Y+fh
-		door := w.layoutOn() && p[1] == b.Y+fh && p[0] >= b.X && p[0] < b.X+fw
+		door := p[1] == b.Y+fh && p[0] >= b.X && p[0] < b.X+fw
 		if inside || door {
 			v.path, v.shift.Goal, v.workKind = nil, "", ""
 		}
@@ -373,14 +373,14 @@ func (w *World) wouldDeadEnd(i int) bool {
 
 // fireTick burns what is alight and ends the fire when nothing burns any
 // more. It runs every tick, also with shifts off; the rules put a fire out at
-// once, buildings whole, when fire is 0, evolve is off, or disasters went from
+// once, buildings whole, when fire is 0, shifts are off, or disasters went from
 // above 0 to 0 — a fire begun at level 0 burns on.
 func (w *World) fireTick() {
 	f := w.fire
 	if f == nil {
 		return
 	}
-	if w.Rule("fire") == 0 || !w.evolveOn() || w.Rule("disasters") == 0 && f.Level > 0 {
+	if w.Rule("fire") == 0 || !w.shiftsOn() || w.Rule("disasters") == 0 && f.Level > 0 {
 		w.endFire(false)
 		return
 	}
@@ -463,8 +463,8 @@ func (w *World) spreadFire() {
 func (w *World) spreadReason(i int) string {
 	f := w.fire
 	switch {
-	case !w.evolveOn():
-		return "evolve is off"
+	case !w.shiftsOn():
+		return "the rule shifts is off"
 	case w.Rule("fire") == 0:
 		return "fire is off"
 	case w.IsRaining():
@@ -582,7 +582,7 @@ func (w *World) fireDay() {
 	case "spring", "autumn":
 		chance /= 4
 	case "":
-		chance = chance * 5 / 8 // years 0: always five eighths
+		chance = chance * 5 / 8 // shifts 0: always five eighths
 	}
 	if w.dice(100000, "fire", day) >= chance {
 		return

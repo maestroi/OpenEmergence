@@ -8,13 +8,12 @@ func stoneMeadow(t *testing.T) *World {
 	t.Helper()
 	w := meadow(t)
 	w.stage = 1
-	w.SetRule("evolve", 1)
-	w.SetRule("stone_paths", 1)
 	w.SetRule("stone_work", 3)
 	w.SetRule("stone_reserve", 10)
 	w.SetRule("stone_workers", 2)
 	w.buildings = append(w.buildings, Building{Kind: "house", X: 20, Y: 20, Done: true})
 	w.villagers[0].Home = 1
+	coops(w)
 	w.villagers[0].shift.Do = "builder"
 	for k := 0; k < 20; k++ {
 		addBush(w, 5+k, 5)
@@ -102,9 +101,9 @@ func TestStonePathGates(t *testing.T) {
 		t.Error("stone work while a site is open")
 	}
 	w = setup()
-	w.SetRule("stone_paths", 0)
+	w.SetRule("shifts", 0)
 	if w.stoneWork(0) != "" || w.StonePaths() != nil {
-		t.Error("stone work with the rule off")
+		t.Error("stone work with shifts off")
 	}
 }
 

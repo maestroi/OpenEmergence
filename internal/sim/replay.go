@@ -32,7 +32,9 @@ type ReplayResult struct {
 // re-pins every tick's decision digest, so a decision shifted anywhere inside
 // the window is caught at the tick it left or joined (M6 tamper clause).
 func ReplaySave(doc SaveDoc) ReplayResult {
-	doc = scrubSaveDoc(beforeRules(doc))
+	if err := doc.checkVersion(); err != nil {
+		return ReplayResult{Err: err}
+	}
 	// M7 (GOAL.md L42): a windowed save (baseTick > 0 — an autosave holding
 	// the whole world state plus the decisions since the previous autosave)
 	// never replays history: the saved world is the reference, and the last
@@ -80,21 +82,11 @@ func ReplaySave(doc SaveDoc) ReplayResult {
 		}
 		return ReplayResult{OK: true, Hash: want}
 	}
-	if err := CheckMapSize(doc.mapSize()); err != nil {
+	if err := CheckMapSize(doc.Size); err != nil {
 		return ReplayResult{Err: err}
 	}
-	p := NewWorldSized(doc.Seed, doc.VillagerCount, doc.ResourceScale, doc.mapSize())
+	p := NewWorldSized(doc.Seed, doc.VillagerCount, doc.ResourceScale, doc.Size)
 	p.docModelRun = doc.ModelRun // T4: the model-first loop's rec leg
-	p.oldAges = true             // until the log says "ages" (giveAges)
-	// T3b: a pre-change document (no RulesFormat 1) was saved under the
-	// pre-change defaults; the replayed world starts under them too, so it
-	// goes on under the rules the save was made with (M9: "loads and replays
-	// under the rules it was saved with").
-	if doc.RulesFormat != 1 {
-		if err := applyPreChangeDefaults(p); err != nil {
-			return ReplayResult{Err: err}
-		}
-	}
 	// goal-5 M2c: every god action recorded at a tick — rain and the admin
 	// actions alike, with their parameters — fires before the next tick, in
 	// recorded order (GOAL "Facts about the target": replaying a world with
@@ -191,8 +183,6 @@ func applyGodAction(w *World, g SaveGod) {
 		w.Rules().Set(g.Rule, g.Value)
 	case "reset_rules":
 		w.Rules().Reset()
-	case "ages":
-		w.oldAges = false
 	case "rename_family": // families are out of the state hash, but the
 		// replay's book must carry the same names as the live one did
 		w.renameFamily(g.ID, g.Name)

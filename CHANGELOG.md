@@ -8,6 +8,14 @@ are that version's section below (the release workflow extracts it verbatim).
 
 - **More people**: the rule `people_max` in the admin panel sets how many people
   a village may have, up to 150. It is 60 in a new village, as it always was.
+- **A village only goes on in the version that made it.** After an update the
+  server starts a new village; loading a save from another version says so and
+  changes nothing. The 16 rules that were only there for older saves (`layout`,
+  `evolve`, `years`, `town`, `nature`, `people`, `tidy`, `writing`, `land`,
+  `sizes`, `care`, `real_names`, `go_home`, `school`, `stone_paths`, `bridges`)
+  are gone from the admin panel: what they did is always on.
+- **A village saved while a bridge is being built** goes on exactly the same
+  after loading.
 
 ## 0.17.0
 

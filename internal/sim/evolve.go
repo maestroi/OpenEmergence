@@ -9,14 +9,14 @@ import (
 	"strings"
 )
 
-// The rule `evolve`: a village goes through the stages in village.go. It builds
+// A village goes through the stages in village.go. It builds
 // what stands already up to something better, takes buildings down, and with the
 // rule `rebuild` moves them to a better spot. The village decides this itself, a
 // moment before people choose their work, so nobody is asked anything more. Work
 // on a building that stands is a site like any other (openSites), after the new
 // buildings and never while food is short.
 
-// Numbers of the rule, chosen by measuring (evolve_proof_test.go).
+// Numbers chosen by measuring (evolve_proof_test.go).
 const (
 	planAt       = 35 // the tick of the day the village makes its plans
 	shortAt      = 20 // food in store, in tenths of a day: with less nothing is upgraded, moved or taken down
@@ -35,8 +35,6 @@ type Move struct {
 	New int    `json:"new"`
 	For string `json:"for,omitempty"`
 }
-
-func (w *World) evolveOn() bool { return w.ruleAt(ruleEvolve) > 0 && w.layoutOn() && w.shiftsOn() }
 
 // say puts a line of the village in the feed.
 func (w *World) say(format string, args ...any) {
@@ -80,7 +78,7 @@ func (w *World) Gives(i int) string {
 	case "storehouse":
 		return fmt.Sprintf("Holds %d goods.", w.holds(b))
 	case "farm_plot":
-		return fmt.Sprintf("Has %d field squares.", b.fields())
+		return fmt.Sprintf("Has %d field squares.", farmSquares)
 	case "fishing_hut":
 		return "Faster fishing nearby."
 	case "quarry_pit":
@@ -173,11 +171,9 @@ func (w *World) unclaimed() (wood, stone int) {
 // more than half of all the stone on the map. A later village keeps the room for
 // wood and stone that the rule material_share gives them.
 func (w *World) foodRoom(free int) int {
-	if w.stage == 0 || !w.evolveOn() {
-		if w.sizesOn() { // a camp keeps a tenth: with the store full of food no stone came in, so no house and no child
-			return min(free, w.villageCapacity()*9/10-w.village.Food-w.village.Fish)
-		}
-		return free
+	if w.stage == 0 || !w.shiftsOn() {
+		// a camp keeps a tenth: with the store full of food no stone came in, so no house and no child
+		return min(free, w.villageCapacity()*9/10-w.village.Food-w.village.Fish)
 	}
 	return min(free, w.villageCapacity()*(100-w.Rule("material_share"))/100-w.village.Food-w.village.Fish)
 }
@@ -187,13 +183,13 @@ func gathersFood(job string) bool {
 }
 
 // Stage is the name of the village's stage and of the next one, and what is
-// still missing for that. All empty without the rule, next empty at the last.
+// still missing for that. All empty without shifts, next empty at the last.
 func (w *World) Stage() (name, next string, missing []string) {
-	if !w.evolveOn() {
+	if !w.shiftsOn() {
 		return "", "", nil
 	}
 	name = stages[w.stage].name
-	if w.stage+1 >= w.stageLimit() { // the last stage a village can reach (town.go)
+	if w.stage+1 >= len(stages) {
 		return name, "", nil
 	}
 	s, people, outside := stages[w.stage+1], w.Survivors(), 0
@@ -225,25 +221,21 @@ func (w *World) grow() {
 	}
 }
 
-// allowed reports whether the village's stage knows how to build kind. The
-// quarry pit is the town rule's own (town.go): town 0 never allows it.
+// allowed reports whether the village's stage knows how to build kind.
 func (w *World) allowed(kind string) bool {
-	if kind == "quarry_pit" {
-		return w.townOn()
-	}
-	if kind == "henhouse" { // goal-8 M4: the henhouse is the nature rule's own
-		return w.natureOn()
+	if kind == "quarry_pit" || kind == "henhouse" {
+		return w.shiftsOn()
 	}
 	if kind == "well" { // goal-9 M11: the well needs no stage, only a living knower
 		return w.anyKnowsWell()
 	}
 	if kind == "archive" { // writing: a town and somebody living who can write
-		return w.writingOn() && w.stage >= 2 && w.anyCanWrite()
+		return w.stage >= 2 && w.anyCanWrite()
 	}
 	if kind == "school" { // school: an archive stands, somebody can write, enough children
 		return w.wantsSchool()
 	}
-	return !w.evolveOn() || w.wish(kind) != nil
+	return !w.shiftsOn() || w.wish(kind) != nil
 }
 
 func (w *World) wish(kind string) *wish {
@@ -260,7 +252,7 @@ func (w *World) wish(kind string) *wish {
 // wished names a building the stage asks for by number and the village has too
 // few of, "" when there is none.
 func (w *World) wished() string {
-	if !w.evolveOn() {
+	if !w.shiftsOn() {
 		return ""
 	}
 	have := map[string]int{}
@@ -271,12 +263,6 @@ func (w *World) wished() string {
 	}
 	for _, s := range stages[:w.stage+1] {
 		for _, x := range s.builds {
-			if x.kind == "workshop" && !w.townOn() {
-				continue // GOAL "Workshop": allowed from the town stage on, and the town rule is what opens it
-			}
-			if x.kind == "henhouse" && !w.natureOn() {
-				continue // goal-8 M4: the henhouse belongs to the nature rule
-			}
 			if have[x.kind] < x.want {
 				return x.kind
 			}
@@ -297,14 +283,14 @@ func (w *World) upgrading(kind string) bool {
 // evolve is what the village decides once a day: food, beds and storage first
 // (lacks), then an upgrade, then a move. One thing at a time.
 func (w *World) evolve() {
-	if !w.evolveOn() {
+	if !w.shiftsOn() {
 		return
 	}
 	w.grow()
 	if w.tooFew() {
 		w.dropUpgrades()
 	}
-	if w.stage == 0 { // a camp is busy enough, and plays as it did without the rule
+	if w.stage == 0 { // a camp is busy enough
 		return
 	}
 	if w.short() {
@@ -394,8 +380,8 @@ func (w *World) beginUpgrade(i int) {
 // busyReason says why nothing can be done to building i now, "" when it can.
 func (w *World) busyReason(i int) string {
 	switch {
-	case !w.evolveOn():
-		return "the rule evolve is off, or shifts or layout, which it needs"
+	case !w.shiftsOn():
+		return "the rule shifts is off"
 	case i < 0 || i >= len(w.buildings):
 		return "there is no building"
 	case w.move != nil && (w.move.Old == i || w.move.New == i):
@@ -771,7 +757,7 @@ func (w *World) beginMove(i, x, y int, why, room string) {
 	}
 	c := b.cost()
 	w.buildings = append(w.buildings, Building{
-		Kind: b.Kind, X: x, Y: y, Level: b.Level, Task: "move", Sized: w.sizesOn(),
+		Kind: b.Kind, X: x, Y: y, Level: b.Level, Task: "move", Sized: true,
 		WoodNeed: c.wood, StoneNeed: c.stone, Why: "Moving: " + why + ".",
 	})
 	w.move = &Move{Old: i, New: len(w.buildings) - 1, For: room}
@@ -800,7 +786,7 @@ func (w *World) AdminDemolish(i int) error {
 	return nil
 }
 
-// hashEvolve adds what the rule knows to the state hash.
+// hashEvolve adds its part to the state hash.
 func (w *World) hashEvolve(h hash.Hash64) {
 	fmt.Fprint(h, "evolve", w.Rule("rebuild"), w.stage, w.upgraded)
 	if w.move != nil {
@@ -814,7 +800,7 @@ func (w *World) hashEvolve(h hash.Hash64) {
 // checkEvolve reports what is wrong with the stage, levels and tasks of a
 // loaded world.
 func (w *World) checkEvolve() error {
-	if w.stage < 0 || w.stage >= w.stageLimit() { // the last stage a village can reach (town.go)
+	if w.stage < 0 || w.stage >= len(stages) {
 		return fmt.Errorf("save: there is no stage %d", w.stage)
 	}
 	for i, b := range w.buildings {

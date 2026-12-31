@@ -1,11 +1,14 @@
 package sim
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"math/rand"
 	"slices"
 	"strings"
+
+	"openemergence"
 )
 
 // The save document (PLAN contract): {seed, tick, rng, tiles, bushes, field,
@@ -164,7 +167,6 @@ type SaveVillager struct {
 	StoneTile  int    `json:"stoneTile,omitempty"`  // stonepaths.go: the square being paved
 	BridgeTile int    `json:"bridgeTile,omitempty"` // bridges.go: the water square being built
 	// goal-7 M4 (GOAL "Tools"): the uses left on the carried tool, 0 for none
-	// — omitempty, so a town-0 world's document is the one from before this goal.
 	Tool int `json:"tool,omitempty"`
 	// goal-9 M4 (firefight.go): the fight of the fire — fights while the
 	// villager helps, bucket while it carries drawn water, poured the buckets
@@ -250,7 +252,7 @@ type SaveBuilding struct {
 	Level       int    `json:"level,omitempty"`       // evolve: the stage it was built up to
 	Task        string `json:"task,omitempty"`        // evolve: what is being done to it
 	Moved       int    `json:"moved,omitempty"`       // evolve: the tick it came to stand here by a move
-	Sized       bool   `json:"sized,omitempty"`       // sizes: built under the rule
+	Sized       bool   `json:"sized,omitempty"`       // sizes.go: every building but the first store
 	Corner      int    `json:"corner,omitempty"`      // sizes: where a farmhouse stands in its block
 }
 
@@ -267,6 +269,7 @@ type SaveReactNotice struct {
 // world it rebuilds against them tick by tick and reports the first tick
 // where the state differs (GOAL.md L12/L18).
 type SaveDoc struct {
+	Version          string         `json:"version"` // of the game that wrote it; no other one loads it
 	Seed             int64          `json:"seed"`
 	Tick             int            `json:"tick"`
 	RNG              int64          `json:"rng"`
@@ -288,9 +291,11 @@ type SaveDoc struct {
 	StonePaths       map[int]bool   `json:"stonePaths,omitempty"`       // stonepaths.go: the paved squares
 	StoneWork        map[int]int    `json:"stoneWork,omitempty"`        // stonepaths.go: work banked on squares being paved
 	Bridges          []SaveBridge   `json:"bridges,omitempty"`          // bridges.go: finished and planned bridges
-	BridgeTiles      map[int]bool   `json:"bridgeTiles,omitempty"`      // bridges.go: squares of any bridge already standing, including a plan not yet done
 	BridgeWork       map[int]int    `json:"bridgeWork,omitempty"`       // bridges.go: work banked on squares being built
-	Size             int            `json:"size,omitempty"`             // squares on a side of the map (0 = 64, from before maps had a size)
+	BridgeTiles      map[int]bool   `json:"bridgeTiles,omitempty"`      // bridges.go: the finished squares, also of a bridge that is not done yet
+	BridgeChecked    int            `json:"bridgeChecked"`              // bridges.go: the tick the last place for a bridge was measured
+	LandKnew         map[int]bool   `json:"landKnew"`                   // speed.go: the bridge squares lands() has seen; null: it looks again
+	Size             int            `json:"size,omitempty"`             // squares on a side of the map
 	Stage            int            `json:"stage,omitempty"`            // evolve: the village's stage, 0 = the first
 	Move             *Move          `json:"move,omitempty"`             // evolve: the move under way
 	Upgraded         int            `json:"upgraded,omitempty"`         // evolve: the day of the last upgrade the village began by itself
@@ -312,8 +317,7 @@ type SaveDoc struct {
 	Decisions        []SaveDecision `json:"decisions"`
 	Plans            []SavePlan     `json:"plans,omitempty"`
 	God              []SaveGod      `json:"god"`
-	Rules            []SaveRule     `json:"rules,omitempty"`       // goal-5 M2c: the changed rules (GOAL "Admin changes are part of the save"); T3b: with RulesFormat 1 every rule and its value
-	RulesFormat      int            `json:"rulesFormat,omitempty"` // T3b: 1 = the document carries the world's full rule set; 0 (absent) = a pre-change document, whose rules the load keeps (save.go)
+	Rules            []SaveRule     `json:"rules,omitempty"` // every rule and its value
 	// T4: how the recorded run's brain answered — 1 = model-backed, 2 = a
 	// stub (non-model) world, 0 (absent) = a pre-T4 document, which keeps
 	// today's behaviour. The replay's model-first loop only consumes a
@@ -327,31 +331,23 @@ type SaveDoc struct {
 	States       []uint64          `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
 }
 
-// mapSize is the size of the document's map.
-func (d SaveDoc) mapSize() int {
-	if d.Size == 0 {
-		return DefaultMapSize
-	}
-	return d.Size
-}
+// ErrOtherVersion ends every load and replay of a save that this version of the
+// game did not write: the rules of a village are the game's own, so it can only
+// go on in the version it was made with.
+var ErrOtherVersion = errors.New("a village only goes on in the version it was made with")
 
-// preChangeRuleDefaults are the registry values a world ran with before the
-// jobs-system default change (T3a made the rules-less world live by
-// rules/thriving.json): shifts 0, storehouse_cap 100, catch_fish 1. A
-// pre-change save (no RulesFormat 1) carries no record of them — the old
-// build recorded only the rules it had changed — so the load and the replay
-// put them back and the world goes on under the rules it was saved with.
-var preChangeRuleDefaults = []struct {
-	name string
-	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"real_names", 0}, {"go_home", 0}, {"school", 0}, {"stone_paths", 0}, {"bridges", 0}, {"spread_day", 0}, {"day_talk", 0}, {"life_days", 120}, {"child_days", 12}}
-
-// applyPreChangeDefaults gives a world the rules a pre-change save ran with.
-func applyPreChangeDefaults(w *World) error {
-	for _, r := range preChangeRuleDefaults {
-		if err := w.Rules().setPlain(r.name, r.val); err != nil {
-			return err
-		}
+// checkVersion is an ErrOtherVersion, in one sentence for whoever asked, unless
+// the document was written by this version. Between two releases the number stays
+// the same while rules come and go, so the list of rules has to match as well.
+func (d SaveDoc) checkVersion() error {
+	this := strings.TrimSpace(openemergence.Version)
+	switch {
+	case d.Version == "":
+		return fmt.Errorf("this save is from an older version of the game and this is version %s: %w", this, ErrOtherVersion)
+	case d.Version != this:
+		return fmt.Errorf("this save is from version %s of the game and this is version %s: %w", d.Version, this, ErrOtherVersion)
+	case !slices.EqualFunc(d.Rules, defaultRuleTable, func(s SaveRule, r Rule) bool { return s.Name == r.Name }):
+		return fmt.Errorf("this save is from another build of version %s of the game: %w", this, ErrOtherVersion)
 	}
 	return nil
 }
@@ -359,6 +355,7 @@ func applyPreChangeDefaults(w *World) error {
 // Snapshot freezes the world into the save document.
 func (w *World) Snapshot() SaveDoc {
 	doc := SaveDoc{
+		Version:       strings.TrimSpace(openemergence.Version),
 		Seed:          w.seed,
 		Tick:          w.tick,
 		RNG:           w.seed,
@@ -406,8 +403,11 @@ func (w *World) Snapshot() SaveDoc {
 	if w.bridge != nil {
 		doc.Bridges = append(doc.Bridges, SaveBridge{Tiles: slices.Clone(w.bridge.Tiles), Done: w.bridge.Done, Saved: w.bridge.Saved})
 	}
-	doc.BridgeTiles = copyTileSet(w.bridgeTiles)
 	doc.BridgeWork = copyIntMap(w.bridgeWorkBank)
+	if slices.Equal(w.landOf, w.tiles) {
+		doc.LandKnew = copyTileSet(w.landKnew)
+	}
+	doc.BridgeTiles, doc.BridgeChecked = copyTileSet(w.bridgeTiles), w.bridgeChecked
 	doc.Deaths = w.Deaths()
 	doc.Lives = w.lives.copy()
 	// goal-4 M1b: the resource overlays and the work in flight ride the save
@@ -482,7 +482,7 @@ func (w *World) Snapshot() SaveDoc {
 			shift := v.shift
 			sv.Shift = &shift
 		}
-		if v.person != (Person{}) { // also while the rule is off: it may come back on
+		if v.person != (Person{}) { // also while shifts are off: they may come back on
 			person := v.person
 			sv.Person = &person
 		}
@@ -549,11 +549,6 @@ func (w *World) Snapshot() SaveDoc {
 		}
 	}
 	doc.God = append([]SaveGod(nil), w.godLog...)
-	// goal-5 M2c / T3b: the world's rules ride the save document — with
-	// RulesFormat 1 every rule and its value, so a world saved today goes on
-	// under exactly the rules it was saved with whatever the registry's
-	// defaults become (GOAL "Settings used in a run are part of the save").
-	doc.RulesFormat = 1
 	// T4: the document records how the live run's brain answered, so the
 	// replay knows whether its model-first loop may consume a recorded
 	// decision (a model-backed live run) or must leave it to the trigger
@@ -609,47 +604,13 @@ func (w *World) TrimLogs(tick int) {
 	}
 }
 
-// scrubSaveDoc rewrites pre-change fallback reasons that carried a technical
-// error (address/port/Go text) into the plain sentence, so an old save shows
-// no address once loaded. Reasons are display text only; the hash is unaffected.
-func scrubReason(r, villager string) string {
-	idx := strings.Index(r, "model failed (")
-	if idx < 0 {
-		return r
-	}
-	rest := r[idx+len("model failed ("):]
-	if end := strings.Index(rest, "), fallback: "); end >= 0 {
-		name := villager
-		if name == "" {
-			name = "The villager"
-		} else {
-			name = "The AI did not answer, so " + name
-		}
-		return r[:idx] + name + " went by habit. " + rest[end+len("), fallback: "):]
-	}
-	if end := strings.Index(rest, ")"); end >= 0 {
-		return r[:idx] + "The AI did not answer, so " + villager + " went by habit."
-	}
-	return r
-}
-
-func scrubSaveDoc(doc SaveDoc) SaveDoc {
-	for i := range doc.Decisions {
-		doc.Decisions[i].Reason = scrubReason(doc.Decisions[i].Reason, doc.Decisions[i].Villager)
-	}
-	for i := range doc.Villagers {
-		for j := range doc.Villagers[i].Recent {
-			doc.Villagers[i].Recent[j].Reason = scrubReason(doc.Villagers[i].Recent[j].Reason, doc.Villagers[i].Recent[j].Villager)
-		}
-	}
-	return doc
-}
-
 // LoadSave rebuilds a world from a save document; a document that cannot
 // describe a world is an error, never a half-loaded world.
 func LoadSave(doc SaveDoc) (*World, error) {
-	doc = scrubSaveDoc(beforeRules(doc))
-	size := doc.mapSize()
+	if err := doc.checkVersion(); err != nil {
+		return nil, err
+	}
+	size := doc.Size
 	if err := CheckMapSize(size); err != nil {
 		return nil, fmt.Errorf("save: %w", err)
 	}
@@ -671,9 +632,10 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		// goal-5 M2c: the spawn population rides the document, so a loaded
 		// world re-saved for replay rebuilds the same world (0 = the stock 20).
 		spawnCount:       doc.VillagerCount,
-		bridgeWantedTick: -1,            // bridges.go: the wanted answer is recomputed on load
-		bridgeChecked:    -3 * DayTicks, // bridges.go: the first plan may be measured at once
-		village:          doc.Village,   // goal-4: the storehouse stock (zero for a pre-storehouse document)
+		bridgeWantedTick: -1, // bridges.go: the wanted answer is recomputed on load
+		bridgeChecked:    doc.BridgeChecked,
+		bridgeTiles:      copyTileSet(doc.BridgeTiles),
+		village:          doc.Village, // goal-4: the storehouse stock (zero for a pre-storehouse document)
 		// goal-4 M1b: every map NewWorld holds, initialised (a nil map panics
 		// on the first chop/quarry of a resumed world — LESSONS).
 		stumpAt:        copyIntMap(doc.Stumps),
@@ -690,18 +652,11 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		stonePaths:     copyTileSet(doc.StonePaths),
 		stoneBank:      copyIntMap(doc.StoneWork),
 		bridgeWorkBank: copyIntMap(doc.BridgeWork),
-		bridgeTiles:    copyTileSet(doc.BridgeTiles), // bridges.go: standing squares, including a plan not yet done
 	}
 	for _, sb := range doc.Bridges { // bridges.go: done bridges stand, the plan resumes
 		b := Bridge{Tiles: slices.Clone(sb.Tiles), Done: sb.Done, Saved: sb.Saved}
 		if b.Done {
 			w.bridges = append(w.bridges, b)
-			if w.bridgeTiles == nil {
-				w.bridgeTiles = map[int]bool{}
-			}
-			for _, t := range b.Tiles {
-				w.bridgeTiles[t] = true
-			}
 		} else if w.bridge == nil {
 			bb := b
 			w.bridge = &bb
@@ -863,36 +818,12 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	// out-of-range value is an error, never a half-loaded world. A world whose
 	// document carries god actions or rule overrides is admin-touched (GOAL
 	// "Facts about the target").
-	// T3b: a document without RulesFormat 1 is a pre-change save — the old
-	// build recorded only the rules it had changed, so a world saved with the
-	// pre-change defaults (shifts 0, storehouse_cap 100, catch_fish 1) carries
-	// no record of them. The load keeps those rules and the world goes on
-	// under them; a document's own recorded rules still apply on top.
-	if doc.RulesFormat != 1 {
-		if err := applyPreChangeDefaults(w); err != nil {
-			return nil, err
-		}
-	}
 	for _, r := range doc.Rules {
 		if err := w.Rules().Set(r.Name, r.Value); err != nil {
 			return nil, err
 		}
 	}
-	// A full-rule-set document records every rule, so its admin-touched mark
-	// comes from the rules that differ from the defaults, not from the list's
-	// length; a pre-change document keeps the old mark (changed rules it
-	// recorded, or god actions).
-	w.adminTouched = slices.ContainsFunc(doc.God, func(g SaveGod) bool { return !isOff(g) })
-	if doc.RulesFormat == 1 {
-		for _, r := range w.Rules().List() {
-			if r.Changed && !asBefore(r.Name, r.Value) { // 0 in an old world; an admin's change is in the god log
-				w.adminTouched = true
-				break
-			}
-		}
-	} else if len(doc.Rules) > 0 {
-		w.adminTouched = true
-	}
+	w.adminTouched = len(doc.God) > 0 || slices.ContainsFunc(w.Rules().List(), func(r Rule) bool { return r.Changed })
 	w.hashes = append([]uint64(nil), doc.Hashes...)
 	w.states = append([]uint64(nil), doc.States...)
 	w.dayActions = map[string]int{}
@@ -907,7 +838,14 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	w.classCounts = map[string]int{}
 	w.askCounts = map[string]int{}
 	w.initAskState() // M1b-2: the spacing clock and met-today pairs start fresh on a load
-	w.loadLives(doc.Lives)
+	if doc.LandKnew != nil {
+		w.bridgeTiles = doc.LandKnew
+		w.lands()
+		w.bridgeTiles = copyTileSet(doc.BridgeTiles)
+	}
+	if err := w.loadLives(doc.Lives); err != nil {
+		return nil, err
+	}
 	return w, nil
 }
 

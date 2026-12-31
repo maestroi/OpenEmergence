@@ -12,18 +12,15 @@ import (
 	"testing"
 	"time"
 
-	"openemergence/internal/llm"
 	"openemergence/internal/sim"
 )
 
-// The proof for the rule `years`, written down before the first line of the
-// rule and before any tuning. The built-in brain plays, on maps of 64 and of
+// The proof for years and ages, written down before the first line of the
+// feature and before any tuning. The built-in brain plays, on maps of 64 and of
 // 128, and every point has to hold on each of the two sizes. Numbers are tuned
 // on seeds 1-20 only; seeds 801-820 are run once at the end and reported
 // whatever they say. "Nearly all" is 16 of 20, "most" 14 of 20.
 //
-//  0. years 0: the same state hash as before the change, seeds 1-20, day 30
-//     and day 120.
 //  1. Seasons are real: in winter no crop and no bush gains anything and a
 //     fish takes longer; in spring they go on. The same seed gives the same.
 //  2. The village prepares: nearly all have more days of food in store on the
@@ -41,10 +38,8 @@ import (
 //  7. It keeps running: of 1,000 days the last 100 take at most twice as long
 //     as days 200 to 300, and the save of day 1,000 is at most twice the size
 //     of that of day 300. Seeds 1 and 2.
-//  8. Old villages stay as they are: a save from before the rule plays on
-//     with the same hashes, also with rules/thriving.json. With the rule
-//     switched on, everybody gets an age from the seed, and in no ten days
-//     does more than a third die of it.
+//  8. When life_days is switched on in a village that stands, everybody gets an
+//     age from the seed, and in no ten days does more than a third die of it.
 //  9. The outcomes of before hold: the replay is exact, and a villager with a
 //     model is asked at most 10 times a day.
 //  10. Over 400 days most villages neither die out nor sit at the limit: alive
@@ -55,71 +50,6 @@ import (
 //     down keeps points 3, 4 and 10.
 //  13. Saved in winter, just before a death and just after an inheritance, and
 //     loaded, a village has the hashes of one that was never saved.
-
-// The state hashes of the base (21e6da4), its own rules, seeds 1-20.
-var beforeYears = map[int]struct{ day30, day120 [20]uint64 }{
-	64: {
-		day30: [20]uint64{
-			0xf97dfd43c6088278, 0x63ec539be54cef6a, 0x7d30b6f2e5e5913c, 0xcf3bf19628e944d8,
-			0xce05b988df40f8cd, 0xdfd44f23d775540f, 0xa49468d03846f8e4, 0xb8aedeb50ed9fed0,
-			0x9df2a16edc3c24a5, 0xca5702c6b566ecf9, 0x49d12c2874b30369, 0x9aec601c7c99b839,
-			0x2cf2672c1807c524, 0x38a067ef9fc590af, 0xf1f032a167357012, 0x70bbff45f2ed24ae,
-			0x95cb7c00cd633693, 0xbb9129e97b14a9d3, 0x7e8751ea4ce36c66, 0x62f298fb0767cfa7,
-		},
-		day120: [20]uint64{
-			0x2113efbd6c59bba6, 0x6de0d9b214156245, 0x77288a8cc64ee618, 0x717ef5ee3dbc2e42,
-			0x9f5f1af4ec1d258a, 0xe317f35c552ffec2, 0x49f378a9b5f66e1c, 0xd8d2ec1706227fde,
-			0xac6d0c36e77c0209, 0x205de6a653f37f93, 0xd7c813615473c3f7, 0xba307e352fa59e3f,
-			0xe4f45052c4f7113b, 0x0b94f1e7cbcc7bc7, 0x8ef2d88d71c2f81b, 0x5bdfdec4c4370e14,
-			0xdc690f022150ee46, 0x03efbbcaa0be5ed2, 0x6890deaf7e07470e, 0x8fd8038a464e18cf,
-		},
-	},
-	128: {
-		day30: [20]uint64{
-			0x784cf9a84e6e2b63, 0xb22d4edb1afc7018, 0x8d01c5b89a1bfec3, 0x11f3121b4221befa,
-			0x38b7c18756fa2ed5, 0xbd65b2bc81c950cf, 0xbf7d7ef29ca96ac8, 0x6208b5657aeed063,
-			0x720a6c8068be2841, 0x60ccb7d2d53f9bc3, 0x425aba1cf808557e, 0x27f8320d45ce4703,
-			0x4c6ee63fdb90a39f, 0xd071e76ff1190d8f, 0xed9d8f7909477841, 0x1d729e998f410d1d,
-			0x4c8acd471d63997e, 0x3e38632a7862286a, 0xf4b2bec33699ec85, 0x8c5a887e147a5115,
-		},
-		day120: [20]uint64{
-			0x46c6c1367d3bc8e5, 0x833c0e7cd2f1762f, 0x67f12573b26b8659, 0xf2f6e4555641f5fc,
-			0xec28b2e36cf5eff1, 0xdfc78477a0f909c3, 0x62a2e8c684117209, 0x33c3f13eb30d3771,
-			0x0669574cab690467, 0xd577d08ecfba0fe4, 0x57ebaf2e920c3e23, 0xb563dfe68212b37d,
-			0xcbcedd1532c77a6f, 0xaa13ea79cb443ba7, 0x7401d97c0c39b0a1, 0x0e1a398cbd53d32a,
-			0x77407f4e20fe99b0, 0x0b45770f6b119087, 0xa5f24989738cfc9b, 0xe87695d095545ec7,
-		},
-	},
-}
-
-// Point 0. YEARS_PROOF=1-20 also plays the maps of 128 and the 120 days.
-func TestYearsOffIsTheOldGame(t *testing.T) {
-	all := os.Getenv("YEARS_PROOF") != ""
-	for size, want := range beforeYears {
-		for i := range want.day30 {
-			t.Run(fmt.Sprintf("%d-seed%d", size, i+1), func(t *testing.T) {
-				if size != 64 && !all {
-					t.Skip("YEARS_PROOF=1-20 runs it")
-				}
-				t.Parallel()
-				w := sized(int64(i+1), size, 1)
-				if err := w.SetRule("years", 0); err != nil {
-					t.Fatal(err)
-				}
-				w.RulesFromBefore("tidy")
-				if ticks(w, month); w.StateHash() != want.day30[i] {
-					t.Fatalf("state %016x after 30 days, was %016x", w.StateHash(), want.day30[i])
-				}
-				if !all {
-					return
-				}
-				if ticks(w, 90*sim.DayTicks); w.StateHash() != want.day120[i] {
-					t.Errorf("state %016x after 120 days, was %016x", w.StateHash(), want.day120[i])
-				}
-			})
-		}
-	}
-}
 
 // aYears is what became of one village.
 type aYears struct {
@@ -135,7 +65,7 @@ type aYears struct {
 // playYears plays one village with the stub brain. Every day it looks for what
 // point 6 forbids.
 func playYears(seed int64, size, days int, rules map[string]int) (r aYears) {
-	w := sized(seed, size, 1)
+	w := sized(seed, size)
 	for name, v := range rules {
 		if err := w.SetRule(name, v); err != nil {
 			panic(err)
@@ -347,7 +277,7 @@ func TestYearsLong(t *testing.T) {
 	from, to := seedsOf(t)
 	for _, size := range []int{64, 128} {
 		for seed := from; seed <= to; seed++ {
-			w, whole := sized(int64(seed), size, 1), sized(int64(seed), size, 1)
+			w, whole := sized(int64(seed), size), sized(int64(seed), size)
 			took, saves, all, people := map[int]time.Duration{}, map[int]int{}, map[int]int{}, []int{}
 			for day := 100; day <= 1000; day += 100 {
 				begin := time.Now()
@@ -378,47 +308,6 @@ func TestYearsLong(t *testing.T) {
 	}
 }
 
-// Point 8, the second half: 60 days without the rule, saved, loaded and then
-// switched on. In no ten days does more than a third die of old age.
-func TestYearsSwitchedOn(t *testing.T) {
-	from, to := seedsOf(t)
-	for _, size := range []int{64, 128} {
-		worst := make([]string, to-from+1)
-		eachSeed(from, to, func(seed int64) (r aYears) {
-			w := sized(seed, size, 1)
-			w.SetRule("years", 0)
-			ticks(w, 60*sim.DayTicks)
-			w, err := sim.LoadSave(w.Snapshot())
-			if err != nil {
-				t.Error(err)
-				return r
-			}
-			w.SetBrain(llm.NewStub(seed))
-			w.SetRule("years", 1)
-			pop := []int{w.Survivors()}
-			for range 200 {
-				ticks(w, sim.DayTicks)
-				pop = append(pop, w.Survivors())
-			}
-			share := 0
-			for day := 0; day+10 <= 200; day++ {
-				n := 0
-				for _, d := range w.Deaths() {
-					if at := d.Tick/sim.DayTicks - 60; d.Cause == "old age" && at >= day && at < day+10 {
-						n++
-					}
-				}
-				share = max(share, 100*n/max(1, pop[day]))
-			}
-			if worst[int(seed)-from] = fmt.Sprintf("%d%%, %d people at the end", share, pop[200]); share > 33 {
-				t.Errorf("map %d, seed %d: %d%% died of old age in ten days", size, seed, share)
-			}
-			return r
-		})
-		t.Logf("map %d, most that died of old age in ten days: %s", size, strings.Join(worst, "; "))
-	}
-}
-
 // Point 11: villages that are made to fail in different ways. What the report
 // says is checked against the news, counted here and not by the rule.
 func TestYearsWhyItEnds(t *testing.T) {
@@ -433,7 +322,7 @@ func TestYearsWhyItEnds(t *testing.T) {
 		lines, right, ended := map[string]int{}, 0, 0
 		var mu sync.Mutex
 		eachSeed(from, to, func(seed int64) (r aYears) {
-			w := sized(seed, 64, 1)
+			w := sized(seed, 64)
 			for _, rule := range strings.Fields(how.rules) {
 				name, v, _ := strings.Cut(rule, "=")
 				n, _ := strconv.Atoi(v)
@@ -511,26 +400,5 @@ func TestYearsWhyItEnds(t *testing.T) {
 			return r
 		})
 		t.Logf("%s: %d of %d died out or lost half; the numbers were right for %d; reasons %v", how.rules, ended, to-from+1, right, lines)
-	}
-}
-
-// Switched on in a village of 100 days, `years` does not take most of its
-// people: they die one after the other and children come after them. It was 60
-// people down to 16, 18 and 22.
-func TestYearsSwitchedOnLate(t *testing.T) {
-	for seed := int64(1); seed <= 3; seed++ {
-		t.Run(fmt.Sprint("seed", seed), func(t *testing.T) {
-			t.Parallel()
-			w := sized(seed, 64, 1)
-			w.SetRule("years", 0)
-			ticks(w, 100*sim.DayTicks)
-			w.SetRule("years", 1)
-			start := w.Survivors()
-			for day := 101; day <= 200; day++ {
-				if ticks(w, sim.DayTicks); w.Survivors() < 40 {
-					t.Fatalf("%d of %d people are left on day %d", w.Survivors(), start, day)
-				}
-			}
-		})
 	}
 }

@@ -1,11 +1,11 @@
 #!/bin/sh
 # checks/G8nature.sh — goal-8 M6 yardstick: real villages live with it (GOAL
 # outcomes 1, 2, 3 and 5). Builds the binary, plays seeds 1-5, 512 and 650
-# for 28800 ticks with `nature` 1 and with 0, all side by side, each once,
+# for 28800 ticks, all side by side, each once,
 # and reads the outcomes from the metrics files, one line for each village:
 # the trees standing on day 200 against the map's, the saplings planted, the
 # winter root harvests, the henhouses with their hens and gathered eggs, and
-# the starved deaths beside the nature-0 run. With seeds as arguments it
+# the starved deaths. With seeds as arguments it
 # plays only those and checks outcomes 1 and 5 (for CI: GOAL "Done means" —
 # outcomes 1 and 5 on seeds 1 and 512). Red until M6 closes. Headless, stub
 # only; artifacts under /tmp/opencode; report to
@@ -21,14 +21,13 @@ command -v jq >/dev/null 2>&1 || die "jq missing"
 BIN=/tmp/opencode/oe-g8nature
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 W=/tmp/opencode
-printf '{"rules": [{"name": "nature", "value": 0}, {"name": "disasters", "value": 0}]}\n' > "$W/g8nature-nature0.json" # disasters 0: the comparison predates fires (M14)
-printf '{"rules": [{"name": "disasters", "value": 0}]}\n' > "$W/g8nature-nature1.json" # disasters 0 on both sides (M14)
+printf '{"rules": [{"name": "disasters", "value": 0}]}\n' > "$W/g8nature-rules.json" # no fires: this is about the forest
 
-# play1 TAG SEED NATURE — one run; NATURE picks the rules file.
+# play1 SEED — one run.
 play1() {
-	"$BIN" run --seed "$2" --ticks 28800 --llm stub --rules "$W/g8nature-nature$3.json" \
-		--metrics "$W/g8nature-$1.json" > "$W/g8nature-$1.out" 2>&1 \
-		|| die "run $1 (seed $2, nature $3) failed"
+	"$BIN" run --seed "$1" --ticks 28800 --llm stub --rules "$W/g8nature-rules.json" \
+		--metrics "$W/g8nature-a$1.json" > "$W/g8nature-a$1.out" 2>&1 \
+		|| die "the run of seed $1 failed"
 }
 need() { [ -s "$1" ] || die "missing metrics file $1"; }
 
@@ -41,14 +40,14 @@ hens_eggs() { jq -r '"\(.days[-1].henhouses) \(.days[-1].hens) \([.days[].eggs] 
 starved()  { jq -r '[.days[].deaths[] | select(.cause=="starved")] | length' "$1"; }
 
 # vill SEED — the one line for each village: the day-200 forest, the nature
-# work, the chickens and the starvation beside the nature-0 run.
+# work, the chickens and the starved.
 vill() {
-	A="$W/g8nature-a$1.json"; B="$W/g8nature-b$1.json"; need "$A"; need "$B"
+	A="$W/g8nature-a$1.json"; need "$A"
 	SEED="$1"
 	set -- $(hens_eggs "$A")
-	printf 'seed %s: trees %s%% of the map, saplings %s, winter roots %s, henhouses %s hens %s eggs %s, starved %s (nature 0 %s)\n' \
+	printf 'seed %s: trees %s%% of the map, saplings %s, winter roots %s, henhouses %s hens %s eggs %s, starved %s\n' \
 		"$SEED" "$(tree_pct "$A")" "$(saplings "$A")" "$(roots_ok "$A")" "$1" "$2" "$3" \
-		"$(starved "$A")" "$(starved "$B")" | tee -a "$R"
+		"$(starved "$A")" | tee -a "$R"
 }
 
 # forest1 SEEDS... — outcome 1: at least 40% of the trees the map began with
@@ -67,23 +66,23 @@ forest1() {
 	ok "outcome 1: every seed keeps 40%+ of its trees and plants saplings"
 }
 
-# starve5 SEEDS... — outcome 5: nobody starves by day 200 with nature 1
-# than with nature 0.
+# starve5 SEEDS... — outcome 5: nobody starves by day 200 (the villages
+# without living nature, up to 0.16.0, had no starved either).
 starve5() {
 	for S in "$@"; do
-		A="$W/g8nature-a$S.json"; B="$W/g8nature-b$S.json"; need "$A"; need "$B"
-		na=$(starved "$A"); n0=$(starved "$B")
-		if [ "$na" -gt "$n0" ]; then
-			die "seed $S starves $na with nature 1 where nature 0 starves $n0 (GOAL outcome 5)"
+		A="$W/g8nature-a$S.json"; need "$A"
+		na=$(starved "$A")
+		if [ "$na" -gt 0 ]; then
+			die "$na starved on seed $S (GOAL outcome 5)"
 		fi
 	done
-	ok "outcome 5: no seed starves more with nature 1 than with nature 0"
+	ok "outcome 5: nobody starves on any seed"
 }
 
 if [ $# -ge 1 ]; then
 	# CI shape: play only the given seeds, check outcomes 1 and 5.
 	for S in "$@"; do
-		play1 "a$S" "$S" 1 & play1 "b$S" "$S" 0 &
+		play1 "$S" &
 	done
 	wait
 	for S in "$@"; do vill "$S"; done
@@ -91,9 +90,9 @@ if [ $# -ge 1 ]; then
 	exit 0
 fi
 
-# full shape: the GOAL's seeds, nature 1 beside nature 0, all side by side.
+# full shape: the GOAL's seeds, all side by side.
 for S in 1 2 3 4 5 512 650; do
-	play1 "a$S" "$S" 1 & play1 "b$S" "$S" 0 &
+	play1 "$S" &
 done
 wait
 for S in 1 2 3 4 5 512 650; do vill "$S"; done

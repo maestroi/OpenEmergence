@@ -53,7 +53,7 @@ func TestStubFavouriteJob(t *testing.T) {
 }
 
 // The prompt says in a few words what somebody is like, and full jobs are off the
-// list but still allowed. Without the rule it is the prompt it was.
+// list but still allowed. Without shifts it is the prompt it was.
 func TestPeoplePrompt(t *testing.T) {
 	v := woodsman()
 	v.Jobs = map[string]int{"forager": 9}

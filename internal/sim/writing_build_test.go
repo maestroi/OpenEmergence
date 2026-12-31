@@ -11,9 +11,6 @@ import "testing"
 // write while the two work together.
 func TestWritingIdeaHolderBuildsArchive(t *testing.T) {
 	w := hamlet(t, 20, 2)
-	w.Rules().Set("writing", 1)
-	w.Rules().Set("town", 1)
-	w.Rules().Set("years", 0)
 	w.Rules().Set("fire_chance", 0)
 	w.tick = 1
 	bi := len(w.buildings)

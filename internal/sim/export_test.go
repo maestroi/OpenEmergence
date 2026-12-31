@@ -237,6 +237,11 @@ func (g *Guard) Check() string {
 		wood += max(0, v.CarryWood-g.wood[i])
 		stone += max(0, v.CarryStone-g.stone[i])
 	}
+	if w.tick%DayTicks == 0 { // the hens are fed at the turn of the day
+		for _, b := range w.buildings {
+			ate += (b.Hens*w.Rule("hen_feed") + 9) / 10
+		}
+	}
 	if lost := g.stock.Food + g.stock.Fish - w.village.Food - w.village.Fish; lost > ate {
 		return fmt.Sprintf("%d food left the store, %d were eaten", lost, ate)
 	}

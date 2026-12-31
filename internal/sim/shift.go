@@ -14,7 +14,7 @@ import (
 // GOAL "Jobs" leg that carries goods between the storehouse, the sites and the
 // workers (goal-4 GOAL; README ships the name) — it answers the material
 // need a site leaves while the storehouse holds the materials. The toolmaker
-// (goal-7 M3, GOAL "The new job") is on offer only when townOn() and a
+// (goal-7 M3, GOAL "The new job") is on offer only when a
 // workshop stands; slotOptions keeps it out of every other world's list.
 var ShiftJobs = []string{"farmer", "forager", "fisher", "woodcutter", "quarrier", "builder", "hauler", "toolmaker"}
 
@@ -77,19 +77,19 @@ type ChoiceView struct {
 	SchoolDist               int  // steps from here to the school's door, -1 without a school
 	NearWriter               bool // another old writer lives within reach of the school
 	Pupils                   int
-	// years.go: the season ("" without the rule), the days until winter (0 in
+	// years.go: the season ("" without shifts), the days until winter (0 in
 	// winter, -1 without one), how long winter lasts or goes on, and the own
 	// age in days (-1 when nobody ages).
 	Season                  string
 	Winter, WinterDays, Age int
 	// people.go: what it is like in a few words, its jobs from the one it likes
-	// best to the one it likes least, and its levels; empty without the rule.
+	// best to the one it likes least, and its levels; empty without shifts.
 	Nature string
 	Tastes []string
 	Skills map[string]int
 	// WoodRoom and StoneRoom are what the store still takes.
 	WoodRoom, StoneRoom int
-	// Stumps is how many stumps wait for a sapling; -1 when nobody plants.
+	// Stumps is how many stumps wait for a sapling.
 	Stumps int
 	// React is what the choice is about, when Slot is "react": a birth,
 	// a death or a burned building. Mind is one short line about what
@@ -473,7 +473,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 		// 92). Waking un-rested or grown-up sleepers on the
 		// projection broke a town seed, so both are kept out.
 		nearMeal := false
-		if w.schoolOn() && v.Hunger >= 85 { // school off is the old game: no projection wakes
+		if w.schoolOn() && v.Hunger >= 85 {
 			if d, ok := w.ticksToStore(i); ok && d <= 5 && v.Hunger+w.ruleAt(ruleHungerTick)*d >= HealthHungerAt-1 {
 				nearMeal = true
 			}
@@ -497,10 +497,10 @@ func (w *World) shiftStep(i int) (act, note string) {
 		// 10:00 with energy 34, napping to energy 70).
 		morning := tod >= schoolMorningStart && w.schoolOpen() && w.schoolMorningParticipant(i)
 		if !starving && !morning && (night || v.Energy < napUntil) {
-			// Rule go_home: a nap that runs into the night does not stay
+			// A nap that runs into the night does not stay
 			// where it fell — wake and walk home instead. At home
 			// (at the door) goHomeToSleep says no and the sleep holds.
-			if w.goHomeOn() && v.Energy >= 5 && (night || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
+			if v.Energy >= 5 && (night || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
 				return "", ""
 			}
 			// school.go: a school-goer (a pupil or the teacher)
@@ -554,18 +554,18 @@ func (w *World) shiftStep(i int) (act, note string) {
 		// school or to the archive turns too — the projection is
 		// about the store walk from here, not about the destination
 		// being kept — while an idle participant at school keeps
-		// its breakfast gate. With school off nothing here changes.
+		// its breakfast gate. With shifts off nothing here changes.
 		if act, found := w.seekMeal(i, true); found {
 			return act, ""
 		}
 	}
-	// Rule go_home: at night or on low energy, a villager with a standing
+	// At night or on low energy, a villager with a standing
 	// house turns for home before it walks any further — a work walk that
 	// started in the day must not carry it past bedtime and drop it where
 	// it stands. Only at the very end of its strength (energy below 5)
 	// may it fall asleep where it is. A pupil or the teacher finishes a walk
 	// to a meal, and by day stays with the open school.
-	if w.goHomeOn() && !(s.Goal == "meal" && w.teacherOn() && w.schoolGoer(i)) && !(w.schoolOpen() && w.schoolMorningParticipant(i)) && !w.schoolEarly(i) && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.ruleAt(ruleEnergyAt) || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
+	if !(s.Goal == "meal" && w.teacherOn() && w.schoolGoer(i)) && !(w.schoolOpen() && w.schoolMorningParticipant(i)) && !w.schoolEarly(i) && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.ruleAt(ruleEnergyAt) || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
 		return "", ""
 	}
 	if v.dayTalkUntil > w.tick {
@@ -617,23 +617,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 			v.Action = "idle"
 			return "", ""
 		}
-		if w.goHomeOn() && v.Energy >= 5 && w.goHomeToSleep(i) {
-			return "", ""
-		}
-		if !w.goHomeOn() && night && w.teacherOn() && w.schoolGoer(i) {
-			// school.go: a school-goer sleeps at home and walks
-			// to the school at 06:00 (the branch below), never
-			// at the school's door overnight. At night it walks
-			// home, or sleeps where it stands when home is near
-			// or there is none — a teacher without a home, or
-			// whose home burns, sleeps where it stands.
-			if w.goHome(i, 2) {
-				return "", ""
-			}
-			v.Sleeping, v.Action = true, "sleep"
-			return "sleep", ""
-		}
-		if !w.goHomeOn() && night && v.Energy >= 5 && v.Energy < 95 && w.goHome(i, 2) {
+		if v.Energy >= 5 && w.goHomeToSleep(i) {
 			return "", ""
 		}
 		v.Sleeping, v.Action = true, "sleep"
@@ -759,8 +743,7 @@ func (w *World) bite(v *Villager, atStore bool) bool {
 // hunger+d — the projection therefore fires at HealthHungerAt-1.
 // Only a villager already hungry enough to be worth a bite is
 // turned round: a child at eat_relief or above, a grown-up at 80
-// or above. With school off this never fires, so the old game is
-// unchanged.
+// or above. Without shifts there is no school and this never fires.
 func (w *World) wouldPassHungerLine(i int) bool {
 	if !w.schoolOn() {
 		return false
@@ -845,9 +828,6 @@ func (w *World) goHome(i, near int) bool {
 	return w.visit(i, w.buildings[v.Home], near)
 }
 
-// goHomeOn: the rule needs doors to go to, so it counts only with `layout`.
-func (w *World) goHomeOn() bool { return w.ruleAt(ruleGoHome) == 1 && w.layoutOn() }
-
 // doorDist is the straight-line steps from villager i to the nearest
 // square at its house's front door (the row just south of the footprint,
 // over its squares), so a real walk is never shorter.
@@ -916,10 +896,7 @@ func (w *World) find(i int, fits func(tile int) bool) (int, int, bool) {
 	if fits(v.Y*w.size + v.X) {
 		return v.X, v.Y, true
 	}
-	if w.layoutOn() {
-		return w.nearestSquare(v.Y*w.size+v.X, fits)
-	}
-	return w.gatherTileMatching(v.X, v.Y, func(x, y int) bool { return fits(y*w.size + x) })
+	return w.nearestSquare(v.Y*w.size+v.X, fits)
 }
 
 // goWork walks villager i to the nearest tile that fits and nobody else walks to.
@@ -1162,7 +1139,7 @@ func (w *World) cut(i int, wood bool, load int) string {
 			w.goWork(i, func(t int) bool { return w.adjacentStumpToPlant(t) >= 0 })
 			return ""
 		}
-		if w.natureOn() && w.forestThin() {
+		if w.forestThin() {
 			// goal-8 M2: the forest is thin — plant a sapling where a tree
 			// fell, before the load check: planting needs nothing in hand.
 			if w.adjacentStumpToPlant(v.Y*w.size+v.X) >= 0 {
@@ -1358,11 +1335,11 @@ func (w *World) lacks() string {
 	case w.wantsPit(): // town.go: the loose rocks it can reach are nearly used up
 		return "quarry_pit"
 	case w.villageCapacity() < 3*need && stores < 1+all/12,
-		w.layoutOn() && stores < min(2, 1+all/12): // the second one shortens the ways the most
+		stores < min(2, 1+all/12): // the second one shortens the ways the most
 		return "storehouse"
 	case (outside > 0 || w.homesShort()) && !w.homesEmpty() && w.toUpgrade("house") < 0 && !w.upgrading("house"):
 		return "house"
-	case w.layoutOn() && stores < 1+all/12, !w.roomForWinter(stores, all, need): // also with room left, for the ways
+	case stores < 1+all/12, !w.roomForWinter(stores, all, need): // also with room left, for the ways
 		return "storehouse"
 	case supply*10 < crops*16:
 		return "farm_plot"

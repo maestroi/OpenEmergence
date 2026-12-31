@@ -132,7 +132,7 @@ func (w *World) households() []Event {
 		}
 		if v.IsChild && w.tick-v.bornTick >= w.childDays()*DayTicks {
 			v.IsChild = false
-			if w.yearsOn() {
+			if w.shiftsOn() {
 				w.say("%s is grown up and starts to work.", v.Name)
 			}
 		}
@@ -262,7 +262,7 @@ func (w *World) Family(i int) []string {
 			add(j+1, "child")
 		}
 	}
-	if w.yearsOn() {
+	if w.shiftsOn() {
 		return append(out, w.parents(i)...)
 	}
 	add(s.Parents[0], "parent")

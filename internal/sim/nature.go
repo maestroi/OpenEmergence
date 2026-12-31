@@ -3,10 +3,6 @@ package sim
 import "slices"
 
 // nature.go — goal-8 "living nature": the forest that has to be looked after.
-// natureOn() is the one switch everything new asks first (PLAN goal 8); with
-// nature 0 the world is exactly the world from before this goal.
-
-func (w *World) natureOn() bool { return w.Rule("nature") > 0 && w.evolveOn() }
 
 // treeNear reports whether a standing tree — tile Tree, not a stump — is
 // within 2 squares (Chebyshev) of tile i. It reads only tiles and stumpAt and
@@ -82,12 +78,12 @@ func (w *World) stumpsToPlant() int {
 }
 
 // rootsNow reports whether a square planted now holds roots instead of grain
-// (goal-8 M3): with natureOn() in winter, and in autumn when a crop planted
+// (goal-8 M3): in winter, and in autumn when a crop planted
 // now would not ripen before winter in dry weather (fewer than CropRipeTicks
-// ticks left, from Season() — Until is the days before winter). With years 0
+// ticks left, from Season() — Until is the days before winter). With shifts 0
 // there is no winter and the Season is empty: only grain, ever.
 func (w *World) rootsNow() bool {
-	if !w.natureOn() {
+	if !w.shiftsOn() {
 		return false
 	}
 	s := w.Season()
@@ -97,10 +93,9 @@ func (w *World) rootsNow() bool {
 	return s.Name == "autumn" && s.Until >= 0 && s.Until*DayTicks < CropRipeTicks
 }
 
-// hashNature adds what the rule knows to the state hash (GOAL
+// hashNature adds its part to the state hash (GOAL
 // "Conventions"): the saplings in the ground and the field squares that hold
-// roots (goal-8 M3). It runs only with the rule on,
-// so a nature-0 world keeps the hash from before this goal. treeWork already
+// roots (goal-8 M3). It runs only with shifts on. treeWork
 // rides the hash for every world, planting progress with it.
 func (w *World) hashNature(h *quickHash) {
 	m := make(map[int]int, len(w.saplings))

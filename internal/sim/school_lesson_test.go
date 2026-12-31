@@ -92,11 +92,11 @@ func TestSchoolLesson(t *testing.T) {
 	// The rule switched off: no lesson.
 	w = schoolMorningWorld(t, 100)
 	w.villagers[1].schoolMornings = 2
-	if err := w.SetRule("school", 0); err != nil {
+	if err := w.SetRule("shifts", 0); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, _, ok := w.SchoolLesson(1); ok {
-		t.Fatal("a lesson with the school rule off")
+		t.Fatal("a lesson with shifts off")
 	}
 
 	// A small child and a grown-up: no lesson.
@@ -134,7 +134,7 @@ func TestSchoolLesson(t *testing.T) {
 // TestSchoolPupilsOfTeacher — SchoolPupils names, in villagers order,
 // the children who go to school, and only for today's teacher while a
 // school stands: not for anybody else, not after the teacher dies in
-// the morning, not after the school burns, not with the rule off, and
+// the morning, not after the school burns, not with shifts off, and
 // the old teacher loses the line when somebody else teaches the next
 // morning. It also pins the afternoon focus line and Gives.
 func TestSchoolPupilsOfTeacher(t *testing.T) {
@@ -193,11 +193,11 @@ func TestSchoolPupilsOfTeacher(t *testing.T) {
 	w = schoolMorningWorld(t, 100)
 	w.villagers[0].wasTeacher = true
 	w.villagers[1].schoolMornings = 1
-	if err := w.SetRule("school", 0); err != nil {
+	if err := w.SetRule("shifts", 0); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.SchoolPupils(0); got != nil {
-		t.Fatalf("SchoolPupils with the school rule off = %v, want nil", got)
+		t.Fatalf("SchoolPupils with shifts off = %v, want nil", got)
 	}
 	// After noon nobody teaches: the teacher helps with the harvest.
 	// Before noon the teaching line stays.

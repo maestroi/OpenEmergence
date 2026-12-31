@@ -1,10 +1,6 @@
 package sim_test
 
 import (
-	"compress/gzip"
-	"encoding/json"
-	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -35,72 +31,6 @@ func load(t *testing.T, doc sim.SaveDoc) *sim.World {
 	}
 	w.SetBrain(llm.NewStub(w.Seed()))
 	return w
-}
-
-// The states of origin/main (0c041f1) after 30 days with its own rules.
-func TestPeopleOffIsTheOldGame(t *testing.T) {
-	for size, want := range map[int][3]uint64{
-		64:  {0x758d5fe5586cd8af, 0xb762cdfaeca323a7, 0x00aaaf7335758923},
-		128: {0xa6f0053b1b82f1e6, 0xc526381a88941bf2, 0xa0b002b40b9833ee},
-	} {
-		for i, want := range want {
-			t.Run(fmt.Sprintf("%d-seed%d", size, i+1), func(t *testing.T) {
-				t.Parallel()
-				w := peopled(t, int64(i+1), size, map[string]int{"people": 0, "nature": 0}) // from before all of them
-				w.RulesFromBefore("disasters")
-				w.SetSafetyNet(true)
-				if ticks(w, month); w.StateHash() != want {
-					t.Errorf("state %016x, was %016x", w.StateHash(), want)
-				}
-				for _, v := range w.Snapshot().Villagers {
-					if v.Person != nil {
-						t.Fatalf("%s has stats without the rule", v.Name)
-					}
-				}
-			})
-		}
-	}
-}
-
-// Saves written by the releases 0.8.0 and 0.9.0 (seed 5, tick 2000) replay, go on
-// as they did in those releases, and take the rule when somebody switches it on.
-func TestPeopleOldReleases(t *testing.T) {
-	for version, want := range map[string]uint64{"0.8.0": 0x34735d97adb03fe8, "0.9.0": 0xa8fd7ae27a077be4} {
-		f, err := os.Open("testdata/save-" + version + ".json.gz")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		z, err := gzip.NewReader(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var doc sim.SaveDoc
-		if err := json.NewDecoder(z).Decode(&doc); err != nil {
-			t.Fatal(err)
-		}
-		if r := sim.ReplaySave(doc); !r.OK {
-			t.Errorf("%s: replay differs at tick %d (%v)", version, r.DifferTick, r.Err)
-		}
-		w := load(t, doc)
-		w.SetSafetyNet(true)
-		if w.Rule("people") != 0 || w.AdminTouched() {
-			t.Errorf("%s: people %d, touched by an admin %v; want neither", version, w.Rule("people"), w.AdminTouched())
-		}
-		if ticks(w, 1440); w.StateHash() != want {
-			t.Errorf("%s: state %016x after 1440 more ticks, was %016x", version, w.StateHash(), want)
-		}
-		w.AdminSetRule("people", 1)
-		ticks(w, 1440)
-		for i, v := range w.Villagers() {
-			if _, ok := w.Person(i); !ok && !v.Dead {
-				t.Errorf("%s: %s is nobody after the rule came on", version, v.Name)
-			}
-		}
-		if r := sim.ReplaySave(roundTrip(t, w.Snapshot())); !r.OK {
-			t.Errorf("%s: with the rule switched on the replay differs at tick %d (%v)", version, r.DifferTick, r.Err)
-		}
-	}
 }
 
 // A village saved at any moment, also halfway through a piece of work, goes on
@@ -145,10 +75,10 @@ func TestPeopleSaves(t *testing.T) {
 // Switched on in an old village, off and on again: everybody has stats at once,
 // children look like their parents, and what people are stays while it is off.
 func TestPeopleSwitchedOnLate(t *testing.T) {
-	w := peopled(t, 3, 64, map[string]int{"people": 0})
+	w := peopled(t, 4, 64, map[string]int{"shifts": 0})
 	ticks(w, 60*sim.DayTicks)
-	w.AdminSetRule("people", 1)
-	ticks(w, sim.DayTicks)
+	w.AdminSetRule("shifts", 1)
+	ticks(w, 20*sim.DayTicks) // the first children with two parents
 	alike(t, w)
 	was := map[string][4]int{}
 	for i, v := range w.Villagers() {
@@ -156,10 +86,10 @@ func TestPeopleSwitchedOnLate(t *testing.T) {
 			was[v.Name] = p.Stats
 		}
 	}
-	w.AdminSetRule("people", 0)
+	w.AdminSetRule("shifts", 0)
 	ticks(w, 100)
 	w = load(t, w.Snapshot())
-	w.AdminSetRule("people", 1)
+	w.AdminSetRule("shifts", 1)
 	ticks(w, 20*sim.DayTicks)
 	for i, v := range w.Villagers() {
 		p, ok := w.Person(i)
@@ -210,8 +140,7 @@ func alike(t *testing.T, w *sim.World) {
 // A newborn has stats and a wish from its first tick but knows nothing; when it
 // has grown up it has learned something from others, never more than level 2.
 func TestPeopleChildren(t *testing.T) {
-	w := peopled(t, 4, 64, map[string]int{"nature": 0})
-	w.RulesFromBefore("care")
+	w := peopled(t, 4, 64, map[string]int{"life_days": 120, "child_days": 12, "teach_work": 100}) // a short childhood with much to learn
 	seen, learned := map[string]bool{}, 0
 	was := map[string]bool{}
 	for range 45 * sim.DayTicks {
@@ -283,7 +212,7 @@ func TestPeopleLastSkilledDies(t *testing.T) {
 // stays when somebody takes another job.
 func TestPeopleSkillIsFaster(t *testing.T) {
 	stone := func(stat, work int) int {
-		w := peopled(t, 1, 64, map[string]int{"years": 0, "town": 0, "level_work": 100})
+		w := peopled(t, 1, 64, map[string]int{"level_work": 100})
 		ticks(w, 1)
 		doc := roundTrip(t, w.Snapshot())
 		doc.Rocks, doc.Bushes, doc.Hashes, doc.States = map[int]int{}, nil, nil, nil
@@ -333,10 +262,10 @@ func TestPeopleFromTheSeed(t *testing.T) {
 
 // With a full store a woodcutter fells nothing and replants the stumps, which is
 // woodcutter's work; with every stump planted it leaves the job. With room in the
-// store, and without the rule nature, it fells.
+// store it fells.
 func TestPeopleFullStorePlants(t *testing.T) {
-	run := func(wood, nature int) (chopped, bare, learned int, do string) {
-		w := peopled(t, 1, 64, map[string]int{"nature": nature, "years": 0})
+	run := func(wood int) (chopped, bare, learned int, do string) {
+		w := peopled(t, 1, 64, nil)
 		ticks(w, 1)
 		doc := roundTrip(t, w.Snapshot())
 		doc.Bushes, doc.Hashes, doc.States = nil, nil, nil
@@ -359,13 +288,10 @@ func TestPeopleFullStorePlants(t *testing.T) {
 		after := w.Snapshot()
 		return len(after.Stumps) - 2, 2 - len(after.Saplings), after.Villagers[0].Person.Work[3], after.Villagers[0].Shift.Failed
 	}
-	if chopped, bare, learned, failed := run(10000, 1); chopped != 0 || bare != 0 || learned == 0 || failed != "woodcutter" {
+	if chopped, bare, learned, failed := run(10000); chopped != 0 || bare != 0 || learned == 0 || failed != "woodcutter" {
 		t.Errorf("full store: %d trees felled, %d stumps bare, %d learned, out of work as %q", chopped, bare, learned, failed)
 	}
-	if chopped, _, _, _ := run(0, 1); chopped == 0 {
+	if chopped, _, _, _ := run(0); chopped == 0 {
 		t.Error("nobody fells for an empty store")
-	}
-	if chopped, bare, _, _ := run(10000, 0); chopped == 0 || bare != 2 {
-		t.Errorf("without nature: %d trees felled, %d stumps bare", chopped, bare)
 	}
 }

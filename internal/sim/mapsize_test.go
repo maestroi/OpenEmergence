@@ -13,21 +13,9 @@ import (
 	"openemergence/internal/sim"
 )
 
-// sized is a new world of that size with the stub brain, before the rules town,
-// nature, people and disasters (the proof hashes are the ones from before them).
-func sized(seed int64, size, layout int) *sim.World {
+// sized is a new world of that size with the stub brain.
+func sized(seed int64, size int) *sim.World {
 	w := sim.NewWorldSized(seed, 20, 1, size)
-	if err := w.SetRule("layout", layout); err != nil {
-		panic(err)
-	}
-	for _, later := range []string{"town", "nature", "people", "disasters"} {
-		if err := w.SetRule(later, 0); err != nil {
-			panic(err)
-		}
-	}
-	if err := w.SetRule("tidy", 0); err != nil { // the proof hashes are the ones from before it
-		panic(err)
-	}
 	w.SetBrain(llm.NewStub(seed))
 	return w
 }
@@ -35,52 +23,6 @@ func sized(seed int64, size, layout int) *sim.World {
 func ticks(w *sim.World, n int) {
 	for i := 0; i < n; i++ {
 		w.Tick()
-	}
-}
-
-// The state after 30 days on seeds 1-10 before maps had a size, for layout 0
-// and layout 1.
-var hashes64 = [2][10]uint64{
-	{
-		0x95b033ea25bfe45d,
-		0xbf6a875688d892cd,
-		0x40c894601fc0c5a2,
-		0xba711679adf622bd,
-		0xd58a75d981178bdd,
-		0x18b8ab0d6c8572f2,
-		0x57967aeef343a0e2,
-		0xe56b7a2247b6c8c6,
-		0x6bf460a65707fcd2,
-		0x3d2169ca79a5e5af,
-	},
-	{
-		0x8281a21dbb355977,
-		0x3f2588eb1557ac9a,
-		0x46ee04f7249b0116,
-		0xba4bd7aa744bc3f6,
-		0xdeb0683456dd9837,
-		0x5d999f3149eccaee,
-		0x28071b4e2067fc79,
-		0x527ae18a9acc987a,
-		0xe2e9af706bc0ed51,
-		0x589c0d113a3121e5,
-	},
-}
-
-func TestMapSize64IsTheOldGame(t *testing.T) {
-	for layout, want := range hashes64 {
-		for i, want := range want {
-			t.Run(fmt.Sprintf("layout%d-seed%d", layout, i+1), func(t *testing.T) {
-				t.Parallel()
-				w := sized(int64(i+1), 64, layout)
-				w.Rules().Set("evolve", 0)
-				w.Rules().Set("years", 0)
-				w.RulesFromBefore("writing")
-				if ticks(w, month); w.StateHash() != want {
-					t.Errorf("state %016x after 30 days, was %016x", w.StateHash(), want)
-				}
-			})
-		}
 	}
 }
 
@@ -97,34 +39,15 @@ func roundTrip(t *testing.T, doc sim.SaveDoc) sim.SaveDoc {
 	return out
 }
 
-// A save from before maps had a size is a 64 map, and goes on as one.
-func TestMapSizeOldSaveIs64(t *testing.T) {
-	w := sized(1, 64, 1)
-	ticks(w, 500)
-	b, err := json.Marshal(w.Snapshot())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var raw map[string]any
-	if err := json.Unmarshal(b, &raw); err != nil {
-		t.Fatal(err)
-	}
-	if raw["size"] != 64.0 {
-		t.Errorf("a new save says size %v, want 64", raw["size"])
-	}
+// A save whose map is not the size it says does not load.
+func TestMapSizeWrongInASave(t *testing.T) {
+	w := sized(1, 64)
+	ticks(w, 50)
 	doc := roundTrip(t, w.Snapshot())
-	doc.Size = 0
-	old, err := sim.LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
+	if doc.Size != 64 {
+		t.Errorf("a save says size %d, want 64", doc.Size)
 	}
-	if old.Size() != 64 || old.StateHash() != w.StateHash() {
-		t.Errorf("a save without a size loads as %d, state %016x, want 64 and %016x", old.Size(), old.StateHash(), w.StateHash())
-	}
-	if r := sim.ReplaySave(doc); !r.OK {
-		t.Errorf("a save without a size does not replay: tick %d, %v", r.DifferTick, r.Err)
-	}
-	for _, bad := range []int{65, 128, -64} { // 128 has four times the tiles
+	for _, bad := range []int{0, 65, 128, -64} { // 128 has four times the tiles
 		doc.Size = bad
 		if _, err := sim.LoadSave(doc); err == nil {
 			t.Errorf("a save of 64x64 tiles that says size %d loads", bad)
@@ -138,34 +61,32 @@ func TestMapSizeOldSaveIs64(t *testing.T) {
 func TestMapSizeSaveHalfwayAndReplay(t *testing.T) {
 	for _, size := range []int{96, 128} {
 		for seed := int64(1); seed <= 3; seed++ {
-			for layout := 0; layout <= 1; layout++ {
-				t.Run(fmt.Sprintf("%d-seed%d-layout%d", size, seed, layout), func(t *testing.T) {
-					t.Parallel()
-					w := sized(seed, size, layout)
-					ticks(w, month/2+50) // in the middle of a day, with people on their way
-					half, err := sim.LoadSave(roundTrip(t, w.Snapshot()))
-					if err != nil {
-						t.Fatal(err)
+			t.Run(fmt.Sprintf("%d-seed%d", size, seed), func(t *testing.T) {
+				t.Parallel()
+				w := sized(seed, size)
+				ticks(w, month/2+50) // in the middle of a day, with people on their way
+				half, err := sim.LoadSave(roundTrip(t, w.Snapshot()))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if half.Size() != size {
+					t.Fatalf("saved %d, loaded %d", size, half.Size())
+				}
+				half.SetBrain(llm.NewStub(seed))
+				for i := w.TickCount(); i < month; i++ {
+					w.Tick()
+					if half.Tick(); w.StateHash() != half.StateHash() {
+						t.Fatalf("the loaded world differs at tick %d", i+1)
 					}
-					if half.Size() != size {
-						t.Fatalf("saved %d, loaded %d", size, half.Size())
-					}
-					half.SetBrain(llm.NewStub(seed))
-					for i := w.TickCount(); i < month; i++ {
-						w.Tick()
-						if half.Tick(); w.StateHash() != half.StateHash() {
-							t.Fatalf("the loaded world differs at tick %d", i+1)
-						}
-					}
-					again := sized(seed, size, layout)
-					if ticks(again, month); again.StateHash() != w.StateHash() {
-						t.Error("the same seed, size and rules give another village")
-					}
-					if r := sim.ReplaySave(roundTrip(t, half.Snapshot())); !r.OK {
-						t.Errorf("the replay differs at tick %d: %v", r.DifferTick, r.Err)
-					}
-				})
-			}
+				}
+				again := sized(seed, size)
+				if ticks(again, month); again.StateHash() != w.StateHash() {
+					t.Error("the same seed, size and rules give another village")
+				}
+				if r := sim.ReplaySave(roundTrip(t, half.Snapshot())); !r.OK {
+					t.Errorf("the replay differs at tick %d: %v", r.DifferTick, r.Err)
+				}
+			})
 		}
 	}
 }
@@ -176,7 +97,7 @@ func TestMapSizeReplaysTheOlderEngine(t *testing.T) {
 	for _, size := range []int{96, 128} {
 		t.Run(fmt.Sprint(size), func(t *testing.T) {
 			t.Parallel()
-			w := sized(2, size, 1)
+			w := sized(2, size)
 			w.SetRule("shifts", 0)
 			ticks(w, 10*sim.DayTicks)
 			if r := sim.ReplaySave(roundTrip(t, w.Snapshot())); !r.OK {
@@ -189,7 +110,7 @@ func TestMapSizeReplaysTheOlderEngine(t *testing.T) {
 func TestMapSizeIsInTheHash(t *testing.T) {
 	seen := map[uint64]int{}
 	for _, size := range sim.MapSizes {
-		h := sized(1, size, 1).StateHash()
+		h := sized(1, size).StateHash()
 		if other, ok := seen[h]; ok {
 			t.Errorf("sizes %d and %d have the same state", size, other)
 		}
@@ -202,7 +123,7 @@ func TestMapSizeNobodyIsEverCutOff(t *testing.T) {
 		for seed := int64(1); seed <= 2; seed++ {
 			t.Run(fmt.Sprintf("%d-%d", size, seed), func(t *testing.T) {
 				t.Parallel()
-				w := sized(seed, size, 1)
+				w := sized(seed, size)
 				for i := 1; i <= month; i++ {
 					if w.Tick(); w.CutOff() != "" {
 						t.Fatalf("tick %d: %s", i, w.CutOff())
@@ -238,7 +159,7 @@ func TestMapSizeProof(t *testing.T) {
 				defer wg.Done()
 				slots <- true
 				defer func() { <-slots }()
-				w := sized(int64(from+s), size, 1)
+				w := sized(int64(from+s), size)
 				people, cut := 0, ""
 				var busy time.Duration
 				for i, d := 0, 0; d < len(days); i++ {

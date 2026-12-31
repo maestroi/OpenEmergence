@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks/families-tree-life-heading.sh — a life story opened from a
 # family tree is headed with the full name, the family name as a
-# button: seed 1, day 400, Dina of the Neryn tree, at 1280x800 and
+# button: seed 1, day 400, Hugo of the Ives tree, at 1280x800 and
 # 390x844. Runs TestLifeCarriesFamily, then drives a real browser.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -14,12 +14,12 @@ CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go test ./cmd/openemergence -run '^TestLifeCarriesFamily$' -count=1 -v || die "the life story does not carry the family name"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
+"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/short-lives.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
-NERYN=$(curl -sf "$S/api/families" | jq -r '.families[] | select(.name == "Neryn") | .id') || die "no Neryn family"
-[ -n "$NERYN" ] || die "no Neryn family in /api/families"
+IVES=$(curl -sf "$S/api/families" | jq -r '.families[] | select(.name == "Ives") | .id') || die "no Ives family"
+[ -n "$IVES" ] || die "no Ives family in /api/families"
 cat > "$TMP/drive.js" <<'JS'
 const { spawn } = require('child_process');
 const [chrome, port, url, tmp, width, height, name, familyId] = process.argv.slice(2);
@@ -61,10 +61,10 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await sleep(500);
   await click(`document.getElementById('familiesBtn')`, 'the Families button');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li.alive').length > 0`, 'the families list');
-  await click(`document.getElementById('family-row-${familyId}')`, 'the Neryn family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 43`, 'the Neryn tree');
-  await click(`[...document.querySelectorAll('#familyTreeInner .tree-node')].find(e => e.querySelector('.who').textContent === 'Dina')`, 'Dina in the tree');
-  await until(`!!document.getElementById('treeBack') && !!document.querySelector('#life h3')`, 'Dina life story');
+  await click(`document.getElementById('family-row-${familyId}')`, 'the Ives family');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the Ives tree');
+  await click(`[...document.querySelectorAll('#familyTreeInner .tree-node')].find(e => e.querySelector('.who').textContent === 'Hugo')`, 'Hugo in the tree');
+  await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('Hugo')`, 'Hugo life story');
   const head = await run(`(() => {
     const h = document.querySelector('#life h3');
     const b = h.querySelector('wa-button');
@@ -73,20 +73,20 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
       underline: cs ? cs.textDecorationLine : null, color: cs ? cs.color : null, headingColor: getComputedStyle(h).color,
       height: b ? b.getBoundingClientRect().height : null };
   })()`);
-  need(head.text.trim() === 'Dina Neryn', name + ': the story is headed ' + JSON.stringify(head.text) + ', want "Dina Neryn"');
-  need((head.tag === 'BUTTON' || head.tag === 'WA-BUTTON') && head.btnText === 'Neryn', name + ': the family name is not a button: ' + JSON.stringify(head));
+  need(head.text.trim() === 'Hugo Ives', name + ': the story is headed ' + JSON.stringify(head.text) + ', want "Hugo Ives"');
+  need((head.tag === 'BUTTON' || head.tag === 'WA-BUTTON') && head.btnText === 'Ives', name + ': the family name is not a button: ' + JSON.stringify(head));
   need(head.underline && head.underline.includes('underline'), name + ': the family name reads as plain text (no underline): ' + JSON.stringify(head));
   need(head.color !== head.headingColor, name + ': the family name has the heading colour, not a button colour: ' + JSON.stringify(head));
   if (+width < 500) need(head.height >= 44, name + ': the family name button is ' + head.height + 'px high on a phone, want at least 44px');
   await click(`document.querySelector('#life h3 wa-button')`, 'the family name button');
   await until(`!document.getElementById('families').hidden && !document.getElementById('familiesList').hidden && !!document.querySelector('#family-${familyId} .here')`, 'the families list on the family');
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
-  console.log('PASS ' + name + ': "Dina Neryn" with the family name as a button at ' + width + 'x' + height);
+  console.log('PASS ' + name + ': "Hugo Ives" with the family name as a button at ' + width + 'x' + height);
   ch.kill();
   process.exit(0);
 })().catch(e => { console.log('FAIL: ' + e.message); process.exitCode = 1; }).finally(() => ch.kill());
 JS
-node "$TMP/drive.js" "$CHROME" "${CDP:-9364}" "$S" "$TMP" 1280 800 desktop "$NERYN" || die "the desktop leg failed"
-node "$TMP/drive.js" "$CHROME" "${CDP2:-9365}" "$S" "$TMP" 390 844 phone "$NERYN" || die "the phone leg failed"
+node "$TMP/drive.js" "$CHROME" "${CDP:-9364}" "$S" "$TMP" 1280 800 desktop "$IVES" || die "the desktop leg failed"
+node "$TMP/drive.js" "$CHROME" "${CDP2:-9365}" "$S" "$TMP" 390 844 phone "$IVES" || die "the phone leg failed"
 kill "$SERVE" 2>/dev/null; SERVE=
-echo "PASS: families-tree-life-heading (Dina Neryn, family name as a button, at 1280x800 and 390x844)"
+echo "PASS: families-tree-life-heading (Hugo Ives, family name as a button, at 1280x800 and 390x844)"

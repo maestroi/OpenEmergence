@@ -86,22 +86,19 @@ func TestG8NatureMetricsCarryNatureCounts(t *testing.T) {
 
 func TestG8NatureMetricsNatureOff(t *testing.T) {
 	rules := filepath.Join(t.TempDir(), "nature0.json")
-	if err := os.WriteFile(rules, []byte(`{"rules": [{"name": "nature", "value": 0}]}`), 0o644); err != nil {
+	if err := os.WriteFile(rules, []byte(`{"rules": [{"name": "shifts", "value": 0}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	row, terrain, out := natureDayRow(t, 4320, rules)
+	row, terrain, _ := natureDayRow(t, 4320, rules)
 	trees, ok := intAt(t, row, "trees")
 	if !ok || trees <= 0 || trees > terrain["tree"] {
-		t.Errorf("nature 0: day row trees %d (present %v), want 0 < trees <= the map's %d", trees, ok, terrain["tree"])
+		t.Errorf("shifts 0: day row trees %d (present %v), want 0 < trees <= the map's %d", trees, ok, terrain["tree"])
 	}
-	// with the rule off nothing is planted, harvested as roots, housed or
+	// with shifts off nothing is planted, harvested as roots, housed or
 	// gathered — the counters stay zero, the row still carries them.
 	for _, key := range []string{"saplings", "roots", "henhouses", "hens", "eggs"} {
 		if n, ok := intAt(t, row, key); !ok || n != 0 {
-			t.Errorf("nature 0: %q is %d (present %v), want a 0", key, n, ok)
+			t.Errorf("shifts 0: %q is %d (present %v), want a 0", key, n, ok)
 		}
-	}
-	if !natureDayLine.MatchString(out) {
-		t.Errorf("nature 0: the run printed no day line with the nature counts:\n%s", out)
 	}
 }

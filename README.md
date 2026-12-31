@@ -68,7 +68,9 @@ The page also has:
 - **Autosave** — `serve` writes the whole world at 06:00 every game day into
   `autosave/` next to the start dir (`--autosave DIR` to choose it), keeping
   the newest 7; `serve --resume DIR` continues from the newest one, so a
-  village left running survives a restart;
+  village left running survives a restart. A village only goes on in the
+  version it was made with: a save from another version is refused in one
+  sentence, and `--resume` on the server's own autosaves begins a new village;
 - an event feed of the latest decisions: the time, an icon for the action, the
   name (click it to select that villager) and the reason, repeats as `×3`; up
   to 25 news lines stay in it when newer decisions arrive. It stands still
@@ -155,8 +157,8 @@ no accounts. From then on the name stands on the map, and a tap on it takes you 
 The server writes the stories down for everybody, also while nobody watches, and keeps
 them in the save, so they survive a restart like the village does: from the last
 autosave. They come only from what happened, never from a language model, and the village
-plays exactly as it would without them. A save from before there were stories starts
-with `Nothing is known from before day 41.` The last 4000 dead keep their story, those of
+plays exactly as it would without them.
+The last 4000 dead keep their story, those of
 some 10,000 days.
 
 `GET /api/life?person=ID` (or `?villager=ID` with an id from `/api/state`) is the story
@@ -186,21 +188,16 @@ The **Discoveries** button in the header opens what the village has found
 so far, with the count beside it — `3 of 11` on a day-100 seed-1 village.
 Each found entry says the name, the day and season, and one line on what
 it gives the village: House on day 3, Farm plot on day 9 and Well on
-day 90. The school is the last of the thirteen: it is possible only while
-`school`, `writing`, `care` and `town` are on, so a world saved before
-the school rule, and a world with `care` off, still counts of 10.
+day 90. The school is the last of the thirteen.
 What has not been found yet shows as `???` with one hint — what kind of
 trouble or growth leads there, never the name. The list updates while
 it is open, and a finding that came since your last look is marked
 **New** until you close it; the mark is remembered in this browser
 only, and a new world starts with an empty list. The storehouse stands
 from the first day, so it is not a discovery, and only what the current
-rules can bring is listed — turn `town` off and the quarry pit,
-workshop, town and school leave the list, though what was found before
-stays. The server writes the findings down with the life
-stories, so they survive a save, a restart and a burned-down building;
-a save from before the stories started says `before day N` for what
-already stood there.
+rules can bring is listed — with `shifts` 0 the quarry pit, workshop,
+town and school leave the list, though what was found before stays. The server writes the findings down with the life
+stories, so they survive a save, a restart and a burned-down building.
 
 `GET /api/discoveries` is the list itself — found entries with their
 day, unfound ones with a hint only. `checks/discoveries-page.sh` tries
@@ -257,8 +254,7 @@ words are made the same way as in the evening, from the same facts, and
 checked the same way; a day talk is refused if it mentions the evening or
 done work.
 
-It is the rule `day_talk`, 1 in a new world; a save from before the rule
-loads with it 0. The limits are admin rules:
+It is the rule `day_talk`, 1 in a new world. The limits are admin rules:
 
 | Rule | Default | Meaning |
 | --- | --- | --- |
@@ -357,8 +353,7 @@ unit, default and allowed min/max (118 rules ship):
 A world started without a rules file lives by the default values in
 `rules/thriving.json` — the shipped source of the registry's defaults
 (`shifts` 1, `storehouse_cap` 300, `eat_relief` 50, `harvest_food` 3,
-`catch_fish` 2). A new world also starts with `layout`, `evolve`, `years`, `town`, `people`, `tidy`, `land`, `sizes` and `care` 1, which are
-not in that file, so that an old village loaded with it goes on as it was.
+`catch_fish` 2).
 `starting_stock` is the food a new village begins with; later it changes nothing.
 An unknown name or an out-of-range value is refused with a clear message
 naming the rule and its bound, and the process exits 2:
@@ -470,7 +465,7 @@ exits 0. The day-by-day report says for each death what the villager was
 doing, how far it was from food and how much food was in store — for
 example `Dina: died (starved: was sleep 1 tiles from food, 0 food in store)`
 (a hungry world), or `Dina: died (old age, 118 days old; Ben keeps the house)`.
-With the rule `years` every day ends with a line such as `day 34: winter, day 4 of
+Every day ends with a line such as `day 34: winter, day 4 of
 10, year 1. 42 people, food for 7.5 days, born 1, died 0`.
 `--rain-at TICK` makes it rain at that tick (the rainy run harvests
 more crops than the same run without rain). `run` prints a line for every
@@ -548,10 +543,10 @@ A new world starts with 20 villagers, one storehouse beside the field holding
   house with a free bed while the storehouse holds ≥2 food per villager,
   have a child (at most once every 3 game days per house). A child eats but
   never works and becomes an adult with a job after 4 game days; the
-  population cap is 60. With the rule `real_names` on (a new world), a child
+  population cap is 60. A child
   gets a common first name like the founders', unique among everybody still
   in the list, living and dead alike (a name frees up when its grave is
-  cleared); a world saved before the rule keeps its old seed names.
+  cleared).
 - **The page**: the **village panel**, the thin bar at the top, shows the stock
   (`food 34 · wood 12 · stone 5 · fish 3`), the population with births and
   deaths so far, and the open sites with progress; the **villager list**
@@ -594,7 +589,7 @@ in Docker without that file, set the same five rules in the admin panel:
   grown-up in its house, and with nobody at home its own hours. When
   a child grows up it stops following its house and uses the hours
   its own name draws, so growing up can change its waking, meals and
-  bedtime. A save from before the rule loads with it off.
+  bedtime.
 - **Work**: each morning a villager chooses a job (farmer, forager, fisher,
   woodcutter, quarrier or builder), and the engine works on it all day. When
   the work runs out, the villager chooses again.
@@ -619,7 +614,7 @@ Why it works this way, with the measurements:
 
 ## Where a building stands
 
-With the rule `layout` on 1, as in a new world, the place of a building matters:
+The place of a building matters:
 
 - **Doors**: people walk around houses, storehouses and fishing huts, and use
   them from the two squares in front of the south side. Farm plots stay open
@@ -628,8 +623,7 @@ With the rule `layout` on 1, as in a new world, the place of a building matters:
 - **Paths**: a square with `path_steps` steps (30) on it becomes a path, where
   walking goes at `path_speed` percent (120). Every day takes `path_fade` steps
   (5) off again, so a path nobody uses goes away. People take the quickest way,
-  not the shortest. From the stone village stage on, with the rule
-  `stone_paths` (1 in a new world), any adult paves the busiest
+  not the shortest. From the stone village stage on, any adult paves the busiest
   worn paths with stone, square by square: one stone from the store and
   `stone_work` ticks of work, only when food is not short, no home, store,
   well, archive or school is wanted or being built, and the store keeps
@@ -637,8 +631,7 @@ With the rule `layout` on 1, as in a new world, the place of a building matters:
   `stone_speed` percent (50); a building placed on one takes the stone
   with it. The map draws stone paths grey, and Discoveries lists
   `Stone paths`.
-- **Bridges**: from the stone village stage on, with the rule `bridges`
-  (1 in a new world), a village builds a bridge where the water makes
+- **Bridges**: from the stone village stage on, a village builds a bridge where the water makes
   ways long: one straight line of water squares with land at both ends,
   at most `bridge_max` squares, costing `bridge_wood` wood and
   `bridge_stone` stone and `bridge_work` ticks of work per square. Where
@@ -664,12 +657,10 @@ With the rule `layout` on 1, as in a new world, the place of a building matters:
   stands there. `run --metrics m.json` reports the squares walked a day
   (`walked`) and the average for a person (`walked_per_person_day`).
 
-A world saved without the rule goes on with `layout` 0, exactly as before.
-
 ## A village that evolves with the pit
 
-With the rule `evolve` on 1, as in a new world, a village goes through stages:
-a wooden camp, a stone village and, with the rule `town` on 1, a town. It
+A village goes through stages: a wooden camp, a stone village and a town.
+This and what follows needs the rule `shifts`, 1 in a new world. It
 starts as a wooden camp. With 50 people, a home for everybody, food for 3 days, 60
 wood and 40 stone in store it becomes a stone village; the bar above the map shows
 what is still missing. It never falls back. From then on it can:
@@ -692,7 +683,7 @@ upgrades or demolishes the building last tapped on the map, or says why not.
 
 ### The quarry pit, the town and the tools
 
-With the rule `town` on 1 (a new world has it; `evolve` 0 ignores it), a village
+A village
 never runs out of stone for good:
 
 - **Quarry pit**: when the stone in the loose rocks within reach falls below
@@ -724,21 +715,17 @@ never runs out of stone for good:
   building site, a missing house or storehouse is waiting for, and nobody makes
   tools while there is less than 2 days of food in store.
 
-All of it is rules — `town`, `pit_work`, `pit_at`, `tool_wood`, `tool_stone`,
-`tool_work`, `tool_uses`, `tool_speed` — in the admin panel with the other 53.
+The numbers are rules — `pit_work`, `pit_at`, `tool_wood`, `tool_stone`,
+`tool_work`, `tool_uses`, `tool_speed` — in the admin panel with the others.
 The top bar shows the tools in store beside stone once the village has a
 workshop or a tool; a villager's panel says `Has a tool`; the feed tells of the
 first pit, the town and the first tool; `run` prints the
 tools in store each day, and `--metrics` writes `stage`, `stone_in` and `tools`
 per day.
 
-A world saved without the rule goes on with `evolve` 0 (and `town` 0), exactly
-as before, also with `rules/thriving.json` — the same state hash — and replays.
-
 ## Forest, crops and chickens
 
-With the rule `nature` on 1 (a new world has it; `evolve` 0 ignores it), the
-village lives from the land and has to give back what it takes:
+The village lives from the land and has to give back what it takes:
 
 - **The forest**: a felled tree gives 2 wood and leaves a stump. The stump is
   a tree again after `tree_days` (4) days — but only near a standing tree
@@ -764,9 +751,9 @@ village lives from the land and has to give back what it takes:
   slaughtered for `hen_meat` (2) food into the store; when there is plenty
   again, new hens come. A forager fetches the eggs like berries.
 
-All of it is rules — `nature`, `tree_days`, `sapling_days`, `plant_work`,
+The numbers are rules — `tree_days`, `sapling_days`, `plant_work`,
 `plant_below`, `root_food`, `hen_feed`, `hen_eggs`, `hen_days`, `hen_max`,
-`hen_meat` — in the admin panel with the other 50. `run` prints one line a
+`hen_meat` — in the admin panel with the others. `run` prints one line a
 day with the stage, quarry pits, workshops, henhouses, hens, standing trees
 and tools, and `--metrics` writes the same numbers per day; the page draws
 stump, sapling and tree, and grain and roots, apart, a tap on a henhouse says
@@ -774,14 +761,9 @@ how many hens live there and how many eggs lie ready, and the feed tells the
 first sapling, the first winter roots, the first henhouse and the first hen
 slaughtered in a hungry time.
 
-A world saved before this version loads with `nature` 0 and goes on with the
-same state hash, also with `rules/thriving.json`; switched on in such a world
-it works from the next day, and switched off again the world goes on, saves
-and loads.
-
 ## A village through the years
 
-With the rule `years` on 1, as in a new world, time does something. A year has 40
+Time does something. A year has 40
 days: spring, summer, autumn and winter, 10 days each. The top bar says
 `winter, day 4 of 10, year 2`, and the map turns yellow in autumn and white in winter.
 
@@ -800,7 +782,7 @@ days: spring, summer, autumn and winter, 10 days each. The top bar says
   is empty. A grave stays for 10 days.
 - **What keeps it going**: with fewer than 30 places left (`crowd_places`) under the
   limit of 60 people (`people_max`, up to 150) couples wait longer for the next child, so a village settles
-  at about 50 people of all ages (40 to 55 with the rule `people`) and doesn't fill up and then grow old all at once.
+  at about 50 people of all ages (40 to 55) and doesn't fill up and then grow old all at once.
   Who stays alone for more than 5 days (`choosy_days`) asks less of a partner, and
   those who can have children find each other.
 
@@ -812,15 +794,9 @@ took, it stops upgrading.
 A model is told its age, the season, the days until winter and the days of food in
 store, in the same words as the page, and decides by itself.
 
-A world saved without the rule goes on with `years` 0, exactly as before, also with
-`rules/thriving.json`. Switched on there, everybody grown gets an age from the seed,
-spread over a whole life: who was there first is the oldest, and children keep their
-birthdays. A full village of 60 shrinks to some 35 to 50 people and then holds.
-
 ## No two people alike
 
-With the rule `people` on 1, as in a new world, people differ, and so do villages.
-It needs the rule `shifts`.
+People differ, and so do villages. It needs the rule `shifts`.
 
 - **Stats**: everybody has strength, dexterity, intelligence and charisma, from 1 to
   10, drawn from the world's seed. The founders of a village come from one stock, so
@@ -851,9 +827,6 @@ It needs the rule `shifts`.
 
 Select a villager to see its stats, levels and favourite job. The Villagers list
 begins with what the people of the village are like, and what that does to its size.
-
-A world saved without the rule goes on with `people` 0, exactly as before. Switched
-on there, everybody gets stats at once and starts to learn from then on.
 
 ## Families
 
@@ -997,9 +970,7 @@ family that died out; `checks/family-rename.sh` tries renaming in
 the panel the same way, with refusals, a login, and a save, a load
 and a restart.
 
-A save from before family names loads and gets them: its people are
-given names as far as the book still knows who was whose parent, and a
-couple and its children at home share one. Names and trees ride the
+Names and trees ride the
 save and a replay, so a family is the same after a load as before it.
 In 400 days of twelve villages (seeds 1–12, stub brain, default rules)
 5 to 12 families are alive on day 400, the biggest with 6 to 16 living
@@ -1011,9 +982,7 @@ With the rule `disasters` on (0 off, 1 calm, 2 normal, 3 harsh — 2 in a new
 world), a village can be struck by fire, people put it out with water they
 carry, and out of that trouble somebody gets the first invention, the well.
 `disasters` counts all disasters together; the rule `fire` switches this one
-kind off, and nothing strikes while `evolve` is 0. A world saved before this
-version loads with `disasters` 0 and goes on with the same state hash;
-switched on there it works from the next day, and switched off in the middle
+kind off, and nothing strikes while `shifts` is 0. Switched off in the middle
 of a fire, the fire goes out and nothing breaks.
 
 ### The four levels
@@ -1037,8 +1006,7 @@ is deadly at its level.
 
 In summer the heat strikes any building that can catch fire — the feed says
 "the summer heat" set it alight; in the other seasons a hearth in a house
-where people live does. Spring and autumn get a quarter of the level's chance,
-and a world without the rule `years` five eighths. The admin's button strikes
+where people live does. Spring and autumn get a quarter of the level's chance. The admin's button strikes
 with the cause "an admin".
 
 ### What burns and how fast
@@ -1070,13 +1038,12 @@ fire in that building goes out and it stays whole — and nobody walks into
 flames to reach work, food or bed. From `ruin_days` (3) days the oldest ruin
 is offered to be cleared — no material and little work, like a demolition that
 gives nothing back — one at a time and only while the village is not short of
-food; with `evolve` 0 the ruins just stay.
+food.
 
 ### The idea
 
 After a fire each adult who carried water has a chance to think of the well —
-`idea_chance` (10) per 1000 and point of intelligence, and with the rule
-`people` 0 everybody has the same chance. When nobody living knows and the
+`idea_chance` (10) per 1000 and point of intelligence. When nobody living knows and the
 village has fought at least three fires, the cleverest carrier does for
 certain: the feed says "Mira fought the fire and thought of a well".
 
@@ -1135,7 +1102,7 @@ Every one is a number in the admin panel, changed while the village runs:
 
 ## Writing and the archive
 
-With the rule `writing` on 1, as in a new world, a village that has lost
+A village that has lost
 something it knew writes it down. Once a workshop stands, the first time
 the last person skilled in a job dies, or the last person who can build a
 well dies, the cleverest adult alive thinks of writing things down — the
@@ -1168,15 +1135,12 @@ what else it knows, and its life story tells of the idea, the books it
 wrote and what it learned from one. The archive is also one of the
 discoveries: the **Discoveries** list shows "Archive" with the hint that
 after a loss somebody might keep what the village knows, and "Books
-keep what nobody living knows any more." once it stands. A save from
-before the rule loads with `writing` 0 and goes on as before; switching
-`writing` on in the admin panel makes it work from then on.
+keep what nobody living knows any more." once it stands.
 
 ### The rules
 
 | rule | default | what it is |
 |---|---|---|
-| `writing` | 1 | writing and the archive on and off |
 | `archive_wood` | 20 | wood for an archive |
 | `archive_stone` | 6 | stone for an archive |
 | `archive_work` | 30 | ticks to build an archive |
@@ -1185,9 +1149,7 @@ before the rule loads with `writing` 0 and goes on as before; switching
 
 ## The school and the teacher
 
-With the rule `school` on 1, as in a new world, a child no longer knows
-how to write because a parent can. It counts only while `writing` and
-`care` do. What a person sees: the feed says "The school is open." when
+A child does not know how to write because a parent can. What a person sees: the feed says "The school is open." when
 the school is finished, "… is the first teacher." when somebody takes
 the job first, and "… learned to write at school." or "… learned to
 write from …" when a child can write. A pupil's panel says "At school ·
@@ -1242,15 +1204,12 @@ workshop." Grown-ups still learn it by building the archive together,
 as before. When there is no school — with less than two days of food
 in store, while a building burns, or when no school stands — nobody
 goes; children and the teacher help like everybody else, and what was
-learned stays. A save from before the rule loads with `school` 0, and
-the village goes on as before; new worlds have thirteen discoveries,
-old saves stay at ten.
+learned stays.
 
 ### The rules
 
 | rule | default | what it is |
 |---|---|---|
-| `school` | 1 | children learn to write at school or at home instead of for free, and the idea does not wait for ever (only while `writing` and `care` are on) |
 | `school_home_days` | 30 | days at home to learn to write |
 | `school_idea_days` | 40 | days after the first workshop before somebody thinks of writing anyway |
 | `school_wood` | 24 | wood for a school |
@@ -1262,27 +1221,23 @@ old saves stay at ten.
 
 ## A tidy village
 
-With the rule `tidy` on 1, as in a new world, the village keeps its dead in one
+The village keeps its dead in one
 place and its new fields in one block.
 
 - **Graveyard**: at the first death the village picks a reachable spot just
   outside it, about 4–8 squares from the nearest building, off paths, doors
   and fields, with room to grow. Graves go there in rows and the page draws
   a fence. Nothing else is built on it. When the yard is full, the oldest grave
-  is reused or the yard grows. With `years` off, graves do not pile up without
-  end. If there is no room, the grave stays where the person died.
+  is reused or the yard grows. If there is no room, the grave stays where the person died.
 - **Fields**: a new farm plot gets its eight squares as one neat block and
   prefers a place beside another plot. If no full block fits, another spot is
-  chosen. Old fields stay where they are.
+  chosen.
 - **Walking**: a planted square costs more to walk (`crop_cost`, default 250),
   so people go around unless they work there. Planted squares stay walkable.
 
-A world saved without the rule goes on with `tidy` 0, exactly as before.
-
 ## The land
 
-With the rule `land` on 1, as in a new world, some ground is better than other
-ground. It needs `layout` and `tidy`.
+Some ground is better than other ground.
 
 - **Good soil** (dark on the map): a few large patches, one of them always near
   the middle. Outside winter a field square on it grows `soil_growth` % faster
@@ -1299,14 +1254,13 @@ ground. It needs `layout` and `tidy`.
   bridge nearby.
 
 The village does not count on the extra harvest: it builds as many farms as it
-would on plain ground. A world saved without the rule goes on with `land` 0,
-exactly as before. The ground follows from the seed, so a save does not hold it;
+would on plain ground.
+The ground follows from the seed, so a save does not hold it;
 `GET /api/state` has it as `soil` and `stony`, next to `tiles`.
 
 ## Building sizes and places in a job
 
-With the rule `sizes` on 1, as in a new world, a building is as big as what it
-is, and a job has as many places as there is work. It needs `land`.
+A building is as big as what it is, and a job has as many places as there is work.
 
 | building | squares |
 |---|---|
@@ -1333,13 +1287,10 @@ next house always fit.
 
 A villager is not offered a job without a free place. `GET /api/state` has the
 list as `village.jobs`: `at` is how many work there, `of` how many places it has.
-A world saved without the rule goes on with `sizes` 0, exactly as before.
 
 ## Children and the old
 
-With the rule `care` on 1, as in a new world, people live long and those who
-cannot do a full day's work cost the village something. It needs `years` and
-`people`.
+People live long, and those who cannot do a full day's work cost the village something.
 
 - **Small children**, for the first half of their childhood, have to be looked
   after. That takes 40% of somebody's work (`care_time`): a grandparent who is old
@@ -1354,9 +1305,7 @@ cannot do a full day's work cost the village something. It needs `years` and
 - **In need**, with less than two days of food in store (`birth_reserve`),
   everybody works as hard as they can.
 
-Choose somebody on the page to see whom they look after. A world saved without the
-rule goes on with `care` 0, a life of 120 days and a childhood of 12, exactly as
-before.
+Choose somebody on the page to see whom they look after.
 
 ## The size of the map
 
@@ -1366,8 +1315,7 @@ A world is 64×64 squares unless you ask for more:
 
 `--map-size` takes 64, 96 or 128, on `serve`, `run` and `sweep`, and **New
 world** in the admin panel has the same choice. The size belongs to the world:
-it is in the save, the metrics (`map_size`) and `/api/state` (`size`), and a
-save from before maps had a size is a 64 map. `--load` and `--resume` keep the
+it is in the save, the metrics (`map_size`) and `/api/state` (`size`). `--load` and `--resume` keep the
 size of the save.
 
 - The middle 64×64 squares of a bigger map are made like a whole small map, so
@@ -1555,13 +1503,12 @@ you change are needed:
     docker stack deploy -c deploy/stack.yml openemergence
 
 **Update**: set `OE_IMAGE_TAG` to the new version and run the same
-`docker stack deploy` — Swarm replaces the container and the village goes on
-from its last autosave on the `oe-data` volume (`--resume` picks the newest
-one up).
+`docker stack deploy` — Swarm replaces the container. A new version begins a new village; with the
+same version the village goes on from its last autosave on the `oe-data` volume.
 
 **Going back a version** (rollback): set `OE_IMAGE_TAG` back to the previous
-version and deploy again — the autosave on the volume is the same file either
-way, so the village continues from wherever it last saved.
+version and deploy again. That version goes on with its own last village only if its
+autosave is still the newest on the volume; else it begins a new one.
 
 ## Notes
 

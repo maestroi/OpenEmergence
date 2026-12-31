@@ -67,14 +67,14 @@ func TestSourceMarkFeedLines(t *testing.T) {
 		}
 	}
 	w := sim.NewWorld(1)
-	if err := w.SetRule("years", 0); err != nil { // the first day of spring is nobody's decision
-		t.Fatal(err)
-	}
 	w.SetBrain(llm.NewStub(1))
 	for i := 0; i < 40; i++ {
 		w.Tick()
 	}
 	for _, e := range stateFeed(t, w, nil) {
+		if strings.HasPrefix(e, "Spring of year 1 begins") { // nobody's decision
+			continue
+		}
 		if !strings.HasSuffix(e, " (stub)") && !strings.HasSuffix(e, " (routine)") {
 			t.Errorf("stub decision unmarked in /api/state: %q", e)
 		}

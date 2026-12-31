@@ -444,8 +444,8 @@ type DayStat struct {
 	// (GOAL outcome 1: "how many villagers hold each job"; every job name in
 	// ActionJobs, so a row never omits a job).
 	Jobs map[string]int
-	// Walked counts the squares everybody walked that day; Layout is the rule.
-	Walked, Layout int
+	// Walked counts the squares everybody walked that day.
+	Walked int
 	// goal-8 M6 (PLAN M6): the metrics have, per day, the standing trees
 	// (tile Tree, not a stump), the saplings planted, the roots harvested,
 	// the finished henhouses, the hens living in them and the eggs the
@@ -578,15 +578,14 @@ type World struct {
 	// nearStore and nearStoreKey are the squares next to a finished
 	// storehouse, rebuilt only when a storehouse changes (engine.go);
 	// the scratch holds the key being read off the storehouses, so a
-	// call allocates nothing. blockedCache, blockedKey and
-	// blockedLayout are the same for blocked() (layout.go), with
+	// call allocates nothing. blockedCache and blockedKey
+	// are the same for blocked() (layout.go), with
 	// blockedScratch for its key.
 	nearStore        []bool
 	nearStoreKey     []int64
 	nearStoreScratch []int64
 	blockedCache     []bool
 	blockedKey       []buildingSig
-	blockedLayout    bool
 	blockedScratch   []buildingSig
 	// dayStoneIn is the stone brought into the store today (goal-7 M6: the
 	// metrics row carries it; endTick resets it with the day's counters).
@@ -628,15 +627,15 @@ type World struct {
 
 	calendar calendar     // years.go
 	seasons  []SeasonStat // years.go: what happened in each season so far
-	oldAges  bool         // years.go: a replay of a save from before giveAges gave everybody grown an age
 
 	// speed.go: room to work in, no part of the world.
-	goals  marks
-	hasher quickHash
-	land   []int32 // lands() of landOf
-	landOf []int
-	landAt int
-	queues [3][]int32
+	goals    marks
+	hasher   quickHash
+	land     []int32 // lands() of landOf
+	landOf   []int
+	landAt   int
+	landKnew map[int]bool // the bridge squares that stood then
+	queues   [3][]int32
 
 	talks []Talk // talk.go: for whoever watches, no part of the world
 
@@ -1184,7 +1183,7 @@ func (w *World) daySnapshot(day int) DayStat {
 			}
 		}
 	}
-	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Layout: w.Rule("layout"), Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs, Fires: fires, Wells: wells, Knowers: knowers, Ruins: ruins, OldestRuin: oldest}
+	row := DayStat{Day: day, Population: w.Survivors(), Food: food, Actions: actions, Buildings: buildings, Births: w.birthDay, Stock: w.village, Tools: w.village.Tools, Deaths: deaths, Jobs: jobs, Walked: w.dayWalked, Stage: stages[w.stage].name, StoneIn: w.dayStoneIn, Trees: trees, Saplings: w.daySaplings, Roots: w.dayRoots, Henhouses: henhouses, Hens: hens, Eggs: w.dayEggs, Fires: fires, Wells: wells, Knowers: knowers, Ruins: ruins, OldestRuin: oldest}
 	w.yearsRow(&row)
 	return row
 }
@@ -1283,45 +1282,37 @@ func (w *World) StateHash() uint64 {
 			putInt(h, int64(w.relations[i][j]))
 		}
 	}
-	if w.layoutOn() {
-		w.hashLayout(h)
-	}
+	w.hashLayout(h)
 	w.hashSizes(h)
-	if w.Rule("evolve") > 0 {
-		w.hashEvolve(h)
-	}
-	if w.yearsOn() {
+	w.hashEvolve(h)
+	if w.shiftsOn() {
 		w.hashYears(h)
 	}
-	if w.townOn() {
-		w.hashTown(h) // goal-7 M5: the tools and the Dug ride the hash only with the rule on
+	if w.shiftsOn() {
+		w.hashTown(h) // goal-7 M5: the tools and the Dug ride the hash only with shifts on
 	}
-	if w.natureOn() {
-		w.hashNature(h) // goal-8 M2: the saplings ride the state hash only with the rule on
+	if w.shiftsOn() {
+		w.hashNature(h) // goal-8 M2: the saplings ride the state hash only with shifts on
 	}
-	if w.peopleOn() {
+	if w.shiftsOn() {
 		w.hashPeople(h)
 	}
 	if w.fire != nil || len(w.fires) > 0 {
 		w.hashFire(h) // goal-9 M1: the fire rides the hash only once one has started
 	}
-	if w.tidyOn() {
-		w.hashTidy(h)
-	}
-	if w.writingOn() {
-		w.hashWriting(h) // writing.go: books, can-write and work in flight ride the hash only with the rule on
-	}
+	w.hashTidy(h)
+	w.hashWriting(h)
 	if w.schoolOn() {
-		w.hashSchool(h) // school.go: the first workshop's finish and home learning ride the hash only with the rule on
+		w.hashSchool(h) // school.go: the first workshop's finish and home learning ride the hash only with shifts on
 	}
 	if w.stonePathsOn() {
-		w.hashStonePaths(h) // stonepaths.go: paved squares and work in flight ride the hash only with the rule on
+		w.hashStonePaths(h) // stonepaths.go: paved squares and work in flight ride the hash only with shifts on
 	}
 	if w.bridgesOn() {
-		w.hashBridges(h) // bridges.go: bridges and work in flight ride the hash only with the rule on
+		w.hashBridges(h) // bridges.go: bridges and work in flight ride the hash only with shifts on
 	}
 	if w.spreadOn() {
-		w.hashSpread(h) // spread.go: the rule and every person's shift ride the hash only with the rule on
+		w.hashSpread(h) // spread.go: the rule and every person's shift ride the hash only with spread_day on
 	}
 	if w.dayTalkOn() {
 		w.hashDayTalk(h) // daytalk.go: the counters ride the hash only with the rule on

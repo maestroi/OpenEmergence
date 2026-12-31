@@ -206,7 +206,7 @@ func runTo(out io.Writer, args []string) int {
 					d.Day+1, d.Season, d.Population, d.FoodDays/10, d.FoodDays%10, d.Births, len(d.Deaths))
 				// goal-8 M6 (GOAL "How a person uses it"): one line a day
 				// with the stage and the nature counts — the `tools: N`
-				// line stays for the older checks. With years 0 the report
+				// line stays for the older checks. With shifts 0 the report
 				// tells of no days at all (TestYearsOffReport), so this
 				// line rides the calendar like the one above.
 				r := rows[len(rows)-2]
@@ -234,7 +234,7 @@ func runTo(out io.Writer, args []string) int {
 			}
 		}
 	}
-	if why := w.Decline(); why != "" { // the rule years: it died out or lost half its people
+	if why := w.Decline(); why != "" { // years.go: it died out or lost half its people
 		fmt.Fprintln(out, why)
 	}
 	fmt.Fprintf(out, "survivors: %d\n", w.Survivors())
@@ -335,6 +335,11 @@ func serve(args []string) int {
 	}
 	if newest != "" {
 		loaded, err := loadSaveFile(newest)
+		if errors.Is(err, sim.ErrOtherVersion) && filepath.Clean(*resumeFlag) == filepath.Clean(autosaveDir) {
+			// A new version means a new village, also for a container that always passes --resume.
+			fmt.Fprintf(os.Stderr, "resume: %v, starting a new village\n", err)
+			loaded, err = sim.NewWorldSized(*seed, *villagers, *resScale, *mapSize), nil
+		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "resume: %v\n", err)
 			return 1

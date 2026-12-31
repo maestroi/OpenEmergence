@@ -32,12 +32,12 @@ func TestFirstBuildTileShoreNearWater(t *testing.T) {
 	// The shore-side placement (M1 chain): the legal storehouse tile closest
 	// to water must beat the storehouse-distance tile on water distance, and
 	// must itself be legal (the propose rules hold). Red on the pre-knob tree
-	// (no firstBuildTileShore).
+	// (no firstBuildTile).
 	w := NewWorld(1)
 	// proposeReason gates on the village's materials too — stock them so the
 	// footprint legality is what the scan measures.
 	w.village.Wood, w.village.Stone = 20, 10
-	sx, sy := w.firstBuildTileShore("storehouse")
+	sx, sy := w.firstBuildTile("storehouse")
 	if sx < 0 {
 		t.Fatalf("no legal storehouse tile at all")
 	}
@@ -67,7 +67,7 @@ func TestFirstBuildTileShoreNearWater(t *testing.T) {
 		t.Errorf("shore tile water distance %d not below the default %d", shoreD, defD)
 	}
 	// The hut tile: legal and by the water (the 4-tick fish scales within 5).
-	hx, hy := w.firstBuildTileShore("fishing_hut")
+	hx, hy := w.firstBuildTile("fishing_hut")
 	if hx < 0 {
 		t.Fatalf("no legal fishing_hut tile at all")
 	}

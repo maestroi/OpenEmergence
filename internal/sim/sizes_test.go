@@ -49,18 +49,15 @@ func TestSizesFarm(t *testing.T) {
 	}
 }
 
-// What stands keeps its size when the rule changes, and so in an old save.
+// The first store and what an admin made without a size keep the old one.
 func TestSizesStay(t *testing.T) {
 	w := NewWorld(1)
 	w.buildings = append(w.buildings, Building{Kind: "well", X: 5, Y: 5, Done: true}, Building{Kind: "well", X: 9, Y: 9, Done: true, Sized: true})
 	n := len(w.buildings)
-	for _, on := range []int{0, 1} {
-		w.SetRule("sizes", on)
-		old, _ := w.buildings[n-2].Span()
-		small, _ := w.buildings[n-1].Span()
-		if old != 2 || small != 1 {
-			t.Errorf("sizes %d: wells of %d and %d squares wide, want 2 and 1", on, old, small)
-		}
+	old, _ := w.buildings[n-2].Span()
+	small, _ := w.buildings[n-1].Span()
+	if old != 2 || small != 1 {
+		t.Errorf("wells of %d and %d squares wide, want 2 and 1", old, small)
 	}
 	if fw, fh := w.buildings[0].Span(); fw != 2 || fh != 2 {
 		t.Error("the first store is not a small one")
@@ -105,10 +102,6 @@ func TestSizesPlaces(t *testing.T) {
 	if w.applyChoice(5, Choice{Do: "farmer"}, false); w.villagers[5].shift.Do == "farmer" {
 		t.Error("a full job was taken")
 	}
-	w.SetRule("sizes", 0)
-	if len(w.openJobs(5, morning)) != len(morning) || w.JobPlaces() != nil {
-		t.Error("places without the rule")
-	}
 }
 
 // A brain that wants everybody to haul gets a few haulers: the others find
@@ -123,9 +116,5 @@ func TestSizesFewHaulers(t *testing.T) {
 	_, adults, _ := w.people()
 	if n, want := w.workersIn("hauler", -1), haulerPlaces+adults/12; n != want {
 		t.Errorf("%d of %d adults haul, want %d", n, adults, want)
-	}
-	w.SetRule("sizes", 0)
-	if _, limited := w.places("hauler"); limited {
-		t.Error("a limit without the rule")
 	}
 }

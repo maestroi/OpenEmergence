@@ -30,20 +30,14 @@ func TestSchoolOutcomes12(t *testing.T) {
 		starved                        int
 	}
 	results := make([]outcome, 12)
-	offResults := make([]outcome, 12)
 	var wg sync.WaitGroup
 	for s := 1; s <= 12; s++ {
 		wg.Add(1)
 		go func(s int) {
 			defer wg.Done()
-			run := func(school bool) outcome {
+			run := func() outcome {
 				w := sim.NewWorld(int64(s))
 				w.SetRule("day_talk", 0) // pinning the school goal's game, before day talk
-				if !school {
-					if err := w.SetRule("school", 0); err != nil {
-						t.Error(err)
-					}
-				}
 				w.SetBrain(llm.NewStub(int64(s)))
 				o := outcome{firstWriter: -1, firstSchool: -1}
 				childDays := w.Rule("child_days")
@@ -54,11 +48,11 @@ func TestSchoolOutcomes12(t *testing.T) {
 					for range sim.DayTicks {
 						w.Tick()
 						tod := w.TickCount() % sim.DayTicks
-						if school && tod == 48 && w.School() && w.Pupils() > 0 && !w.Short() {
+						if tod == 48 && w.School() && w.Pupils() > 0 && !w.Short() {
 							o.qualifying++
 							pending = true
 						}
-						if school && tod == 100 && pending {
+						if tod == 100 && pending {
 							pending = false
 							taught, allCanWrite := w.TeacherTaught()
 							if !allCanWrite {
@@ -68,7 +62,7 @@ func TestSchoolOutcomes12(t *testing.T) {
 								o.taught++
 							}
 						}
-						if school && tod == 60 && w.SchoolOpen() {
+						if tod == 60 && w.SchoolOpen() {
 							for _, v := range w.Villagers() {
 								if v.Action == "school" {
 									o.breakfastSeen++
@@ -78,7 +72,7 @@ func TestSchoolOutcomes12(t *testing.T) {
 								}
 							}
 						}
-						if school && tod == 16 && w.School() {
+						if tod == 16 && w.School() {
 							if ti, ok := w.SchoolTeacher(); ok {
 								vs := w.Villagers()
 								if ti >= 0 && ti < len(vs) {
@@ -101,7 +95,7 @@ func TestSchoolOutcomes12(t *testing.T) {
 							}
 						}
 						if tod == sim.DayTicks-1 {
-							if school && o.firstWriter < 0 {
+							if o.firstWriter < 0 {
 								for _, v := range w.Villagers() {
 									if v.CanWrite {
 										o.firstWriter = day + 1
@@ -109,19 +103,17 @@ func TestSchoolOutcomes12(t *testing.T) {
 									}
 								}
 							}
-							if school && o.firstSchool < 0 && w.School() {
+							if o.firstSchool < 0 && w.School() {
 								o.firstSchool = day + 1
 							}
-							if school {
-								for i, v := range w.Villagers() {
-									if !v.IsChild || v.Dead {
-										continue
-									}
-									if age := w.Age(i); age >= half && age < childDays {
-										seen[i] = true
-										if !w.School() {
-											missed[i] = true
-										}
+							for i, v := range w.Villagers() {
+								if !v.IsChild || v.Dead {
+									continue
+								}
+								if age := w.Age(i); age >= half && age < childDays {
+									seen[i] = true
+									if !w.School() {
+										missed[i] = true
 									}
 								}
 							}
@@ -137,41 +129,38 @@ func TestSchoolOutcomes12(t *testing.T) {
 						o.starved++
 					}
 				}
-				if school {
-					need := w.Rule("school_home_days")
-					for _, v := range w.Snapshot().Villagers {
-						// The idea gives writing to a grown-up, never to a
-						// child: a child who can write must have learned it.
-						if v.IsChild && v.CanWrite && v.WriteDays < need {
-							o.freeWriting++
-						}
+				need := w.Rule("school_home_days")
+				for _, v := range w.Snapshot().Villagers {
+					// The idea gives writing to a grown-up, never to a
+					// child: a child who can write must have learned it.
+					if v.IsChild && v.CanWrite && v.WriteDays < need {
+						o.freeWriting++
 					}
-					for i, v := range w.Villagers() {
-						if v.Dead || v.IsChild || !seen[i] || missed[i] {
-							continue
-						}
-						if w.Age(i) < childDays {
-							continue
-						}
-						o.grown++
-						if v.CanWrite {
-							o.grownWrite++
-						}
+				}
+				for i, v := range w.Villagers() {
+					if v.Dead || v.IsChild || !seen[i] || missed[i] {
+						continue
+					}
+					if w.Age(i) < childDays {
+						continue
+					}
+					o.grown++
+					if v.CanWrite {
+						o.grownWrite++
 					}
 				}
 				return o
 			}
-			results[s-1] = run(true)
-			offResults[s-1] = run(false)
+			results[s-1] = run()
 		}(s)
 	}
 	wg.Wait()
 	for s, o := range results {
 		t.Logf("seed %d: writer day %d, school day %d, taught %d of %d, grown %d/%d, pop %v", s+1, o.firstWriter, o.firstSchool, o.taught, o.qualifying, o.grownWrite, o.grown, o.pop)
 	}
-	schools, qualifying, taught, grown, grownWrite, onPop, offPop, onStarved, offStarved := 0, 0, 0, 0, 0, 0, 0, 0, 0
+	schools, qualifying, taught, grown, grownWrite, onPop, onStarved := 0, 0, 0, 0, 0, 0, 0
 	breakfastSeen, breakfastHungry, nightsSeen, nightsAway := 0, 0, 0, 0
-	for s, o := range results {
+	for _, o := range results {
 		if o.firstSchool >= 0 && o.firstSchool <= 250 {
 			schools++
 		}
@@ -182,10 +171,6 @@ func TestSchoolOutcomes12(t *testing.T) {
 			onPop += p
 		}
 		onStarved += o.starved
-		for _, p := range offResults[s].pop {
-			offPop += p
-		}
-		offStarved += offResults[s].starved
 	}
 	// One subtest per GOAL outcome, so each has its own check; the
 	// twelve villages above run once for all of them.
@@ -243,6 +228,9 @@ func TestSchoolOutcomes12(t *testing.T) {
 		}
 	})
 	t.Run("outcome5", func(t *testing.T) {
+		// The same villages in version 0.16.0 with the rule `school` off, the
+		// last version that had it.
+		const offPop, offStarved = 1961, 0
 		if float64(onPop) < 0.95*float64(offPop) {
 			t.Errorf("with the school the villages have %d people at days 200/300/400, want at least 95%% of the %d without", onPop, offPop)
 		}

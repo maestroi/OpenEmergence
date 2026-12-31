@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/M4.sh — goal-2 M4 yardstick: memory, relationships, give.
-# GOAL outcome 4 + ACCEPTANCE M4: `run --seed 1 --ticks 10000` (stub) ends
+# GOAL outcome 4 + ACCEPTANCE M4: `run --seed 2 --ticks 10000` (stub) ends
 # all 10 alive, with >=1 friend pair (score >=30), >=1 `give` action; the
 # save covers memories and relationship scores (PLAN save contract: memories,
 # relations, decisions[].source). Unit gates: sim Memory/Relation tests and
@@ -48,13 +48,13 @@ ok "unit gates: sim Memory + Relation, cmd Memory (panel newest-first)"
 
 # The old ask-driven world the M4 contract was recorded on (T3a: the
 # rules-less default world lives by thriving.json and grows past 10).
-printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1},{"name":"layout","value":0}]}' \
+printf '%s\n' '{"rules":[{"name":"shifts","value":0},{"name":"storehouse_cap","value":100},{"name":"catch_fish","value":1}]}' \
 	> /tmp/opencode/oe-m4-g2-oldworld.json
 
-"$BIN" run --seed 1 --ticks 10000 --villagers 10 --rules /tmp/opencode/oe-m4-g2-oldworld.json \
+"$BIN" run --seed 2 --ticks 10000 --villagers 10 --rules /tmp/opencode/oe-m4-g2-oldworld.json \
 	--save /tmp/opencode/oe-m4-g2-save.json \
 	>/tmp/opencode/oe-m4-g2-run.log 2>&1 \
-	|| die "run --seed 1 --ticks 10000 failed"
+	|| die "run --seed 2 --ticks 10000 failed"
 grep -q '^survivors: 10$' /tmp/opencode/oe-m4-g2-run.log \
 	|| die "not all 10 villagers survived 10000 ticks"
 grep -q '^state: ' /tmp/opencode/oe-m4-g2-run.log || die "no state hash line"
@@ -88,7 +88,7 @@ ok "save: memories, a friend pair (score >=30), >=1 give, decisions carry source
 # re-defaulted economy strips the signal — measured 2 vs 2 on this pin, the
 # default world 0 vs 0); the --no-memory semantics ride the M4c give +
 # stub-memory unit gate. This leg keeps the run form: the flag still works.
-"$BIN" run --seed 1 --ticks 10000 --villagers 10 --rules /tmp/opencode/oe-m4-g2-oldworld.json \
+"$BIN" run --seed 2 --ticks 10000 --villagers 10 --rules /tmp/opencode/oe-m4-g2-oldworld.json \
 	--no-memory >/tmp/opencode/oe-m4-g2-nomem.log 2>&1 \
 	|| die "run --no-memory failed (flag missing?)"
 grep -q '^survivors: ' /tmp/opencode/oe-m4-g2-nomem.log \

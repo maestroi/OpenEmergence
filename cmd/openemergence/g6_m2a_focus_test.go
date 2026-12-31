@@ -70,10 +70,10 @@ func TestG6M2aFocusLine(t *testing.T) {
 	// 3. run prints the focus line for the feed's villagers, in GOAL's words.
 	var buf bytes.Buffer
 	// M3-pre re-recorded: the rebalanced village feeds everyone by t720; seed-1
-	// t1440 is the measured state that still carries a hungry villager (1 focus line).
+	// t1512 is the measured state that still carries a hungry villager (1 focus line).
 	// T3a: the rules-less world lives by thriving now; this golden measures the
-	// old ask-driven world's t1440 state.
-	if rc := runTo(&buf, []string{"--seed", "1", "--ticks", "1440", "--rules", oldWorldRules(t)}); rc != 0 {
+	// old ask-driven world's t1512 state.
+	if rc := runTo(&buf, []string{"--seed", "1", "--ticks", "1512", "--rules", oldWorldRules(t)}); rc != 0 {
 		t.Fatalf("run rc = %d", rc)
 	}
 	out := buf.String()

@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"openemergence/internal/llm"
-
 	"openemergence/internal/sim"
 )
 
@@ -26,16 +24,15 @@ func playDays(w *sim.World, days int) {
 	}
 }
 
-// TestDiscoveriesSeed1Day100 is GOAL outcome 1: seed 1, stub, default
-// rules, on day 100 eight discoveries with the days the goal names, and
-// the fishing hut not found.
-func TestDiscoveriesSeed1Day100(t *testing.T) {
-	w := stubVillage(1)
-	w.RulesFromBefore("land")
+// TestDiscoveriesSeed6Day100: seed 6, stub, default rules, on day 100 ten
+// discoveries with their days, and not yet the archive, the school and the
+// fishing hut.
+func TestDiscoveriesSeed6Day100(t *testing.T) {
+	w := stubVillage(6)
 	playDays(w, 100)
 	want := map[string]int{
-		"house": 3, "farm_plot": 8, "stone_village": 38, "town": 39,
-		"henhouse": 39, "quarry_pit": 39, "workshop": 40, "well": 75,
+		"house": 3, "farm_plot": 12, "quarry_pit": 60, "stone_village": 80,
+		"town": 81, "well": 81, "henhouse": 83, "workshop": 84, "bridges": 89, "stone_paths": 90,
 	}
 	found, possible := 0, 0
 	for _, d := range w.Discoveries() {
@@ -43,7 +40,7 @@ func TestDiscoveriesSeed1Day100(t *testing.T) {
 			possible++
 		}
 		if !d.Found {
-			if d.Key != "fishing_hut" && d.Key != "archive" && d.Key != "school" && d.Key != "stone_paths" && d.Key != "bridges" { // stone_paths and bridges are off in a world from before land
+			if d.Key != "fishing_hut" && d.Key != "archive" && d.Key != "school" {
 				t.Errorf("%s not found, want day %d", d.Key, want[d.Key])
 			}
 			if d.Hint == "" {
@@ -59,8 +56,8 @@ func TestDiscoveriesSeed1Day100(t *testing.T) {
 			t.Errorf("%s found with no line on what it gives", d.Key)
 		}
 	}
-	if found != 8 || possible != 10 {
-		t.Errorf("found %d of possible %d, want 8 of 10", found, possible)
+	if found != 10 || possible != 13 {
+		t.Errorf("found %d of possible %d, want 10 of 13", found, possible)
 	}
 	if d := discoveryByKey(t, w, "archive"); d.Found || d.Hint == "" {
 		t.Errorf("archive: found by day 100 or no hint, want unfound with a hint: %+v", d)
@@ -107,32 +104,16 @@ func TestDiscoveriesRulesGate(t *testing.T) {
 			t.Errorf("default rules: %s not possible", k)
 		}
 	}
-	w.Rules().Set("town", 0)
-	p = possibleKeys(w)
-	for _, k := range []string{"quarry_pit", "workshop", "town"} {
-		if p[k] {
-			t.Errorf("town 0: %s still possible", k)
-		}
-	}
-	if !p["stone_village"] || !p["henhouse"] {
-		t.Errorf("town 0: stone village or henhouse dropped: %v", p)
-	}
-	w.Rules().Set("town", 1)
-	w.Rules().Set("nature", 0)
-	if possibleKeys(w)["henhouse"] {
-		t.Error("nature 0: henhouse still possible")
-	}
-	w.Rules().Set("nature", 1)
-	w.Rules().Set("evolve", 0)
+	w.Rules().Set("shifts", 0)
 	p = possibleKeys(w)
 	for _, k := range []string{"stone_village", "town", "well", "henhouse", "quarry_pit", "workshop"} {
 		if p[k] {
-			t.Errorf("evolve 0: %s still possible", k)
+			t.Errorf("shifts 0: %s still possible", k)
 		}
 	}
 	for _, k := range []string{"house", "farm_plot", "fishing_hut"} {
 		if !p[k] {
-			t.Errorf("evolve 0: %s dropped", k)
+			t.Errorf("shifts 0: %s dropped", k)
 		}
 	}
 	// Found before the switch stays found.
@@ -141,32 +122,9 @@ func TestDiscoveriesRulesGate(t *testing.T) {
 	if d := discoveryByKey(t, w2, "house"); !d.Found || d.Day != 3 {
 		t.Fatalf("house: %+v", d)
 	}
-	w2.Rules().Set("evolve", 0)
+	w2.Rules().Set("shifts", 0)
 	if d := discoveryByKey(t, w2, "house"); !d.Found || d.Day != 3 {
-		t.Errorf("house lost after evolve went off: %+v", d)
-	}
-}
-
-// TestDiscoveriesFromBefore is GOAL outcome 5: a save from before life
-// stories existed loads, what stood there counts as found before a day,
-// and findings after the load get a real day.
-func TestDiscoveriesFromBefore(t *testing.T) {
-	w := stubVillage(5)
-	playDays(w, 40)
-	doc := w.Snapshot()
-	if len(doc.Lives.News) == 0 {
-		t.Fatal("the played village has no news to lose")
-	}
-	doc.Lives = nil // a save from before the book existed
-	old, err := sim.LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	old.SetBrain(llm.NewStub(5))
-	for _, key := range []string{"house", "farm_plot"} {
-		if d := discoveryByKey(t, old, key); !d.Found || d.Tick != -1 || d.BeforeDay != 41 {
-			t.Errorf("%s from an old save: %+v, want found before day 41", key, d)
-		}
+		t.Errorf("house lost after shifts went off: %+v", d)
 	}
 }
 

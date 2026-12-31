@@ -29,7 +29,7 @@ func TestG6M2bFocusPanel(t *testing.T) {
 	w := sim.NewWorld(1)
 	pinOldWorld(t, w) // T3a: this test pins the ask-driven world (the rules-less world lives by thriving)
 	w.SetBrain(llm.NewStub(1))
-	for tick := 0; tick < 1440; tick++ { // M3-pre re-recorded: t1440 is the measured seed-1 state with a hungry villager (t720 is now fully fed)
+	for tick := 0; tick < 1512; tick++ { // t1512 is the measured seed-1 state with a hungry villager (t720 is now fully fed)
 		w.Tick()
 	}
 	st := stateOf(w, nil)
@@ -46,7 +46,7 @@ func TestG6M2bFocusPanel(t *testing.T) {
 		}
 	}
 	if sel == nil {
-		t.Fatal("no hungry villager in the seed-1 1440-tick state")
+		t.Fatal("no hungry villager in the seed-1 1512-tick state")
 	}
 	var other *villagerJSON
 	for i := range st.Villagers {

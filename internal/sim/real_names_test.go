@@ -95,18 +95,3 @@ func TestRealNamesNotReusedWhileGraveStandsAndFocusOwnDeath(t *testing.T) {
 		}
 	}
 }
-
-func TestRealNamesRuleDefaults(t *testing.T) {
-	if got := NewWorld(1).Rule("real_names"); got != 1 {
-		t.Fatalf("new world real_names=%d, want 1", got)
-	}
-	doc := NewWorld(1).Snapshot()
-	doc.Rules = slices.DeleteFunc(doc.Rules, func(r SaveRule) bool { return r.Name == "real_names" })
-	w, err := LoadSave(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := w.Rule("real_names"); got != 0 {
-		t.Fatalf("old save real_names=%d, want 0", got)
-	}
-}

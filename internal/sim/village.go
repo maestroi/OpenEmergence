@@ -30,7 +30,7 @@ type Village struct {
 	Stone int `json:"stone"`
 	Fish  int `json:"fish"`
 	// Tools is the number of tools in store (goal-7 M3, GOAL "Tools"): they
-	// take no room. Saved with omitempty, so a town-0 world's save stays as it
+	// take no room. Saved with omitempty, so a shifts 0 world's save stays as it
 	// was (M5: hashTown covers them).
 	Tools int `json:"tools,omitempty"`
 }
@@ -41,7 +41,7 @@ type Village struct {
 // is an open construction site: WoodNeed/StoneNeed are the materials still
 // to deliver and Work the build ticks banked (M1c).
 type Building struct {
-	Sized               bool // sizes.go: built under the rule sizes, with the footprint of sizedSpecs
+	Sized               bool // sizes.go: with the footprint of sizedSpecs; all but the first store
 	Corner              int  // sizes.go: 1 + the corner of its block a farmhouse stands in, 0 before it has a field
 	Kind                string
 	X, Y                int
@@ -71,7 +71,7 @@ const (
 	OutsideEnergyPerTick = 3  // …instead of 3 sleeping outside
 	SiteCap              = 2  // at most 2 sites are open at once
 	BuildStorehouseRange = 12 // a building's nearest tile is ≤12 tiles from a storehouse
-	PlotFieldTiles       = 8  // a farm plot adds 8 field tiles next to it
+	PlotFieldTiles       = 8  // good soil under a farm is judged in eighths of its field
 )
 
 // buildingSpec is one building kind's cost and footprint.
@@ -99,7 +99,7 @@ func (w *World) specFor(kind string) buildingSpec {
 	if kind == "school" {
 		return buildingSpec{w.Rule("school_wood"), w.Rule("school_stone"), w.Rule("school_work"), 4, 3}
 	}
-	if s, ok := sizedSpecs[kind]; ok && w.sizesOn() {
+	if s, ok := sizedSpecs[kind]; ok {
 		return s
 	}
 	return buildingSpecs[kind]
@@ -337,10 +337,10 @@ func (w *World) openSites() []int {
 }
 
 // offeredRuin is the index of the oldest ruin the village may clear now, -1
-// when none: from ruin_days days after Ruined, while evolveOn() and not
-// short() (goal-9 M7). With evolve 0 the ruins just stay.
+// when none: from ruin_days days after Ruined, while shiftsOn() and not
+// short() (goal-9 M7). With shifts 0 the ruins just stay.
 func (w *World) offeredRuin() int {
-	if !w.evolveOn() || w.short() {
+	if !w.shiftsOn() || w.short() {
 		return -1
 	}
 	best, bestAt := -1, 0
@@ -406,16 +406,16 @@ func (w *World) clearFootprint(kind string, x, y int) bool {
 				return false
 			}
 			if dx >= 0 && dx < fw && dy >= 0 && dy < fh {
-				if w.isField(i) || w.landOn() && w.plotFieldAt(tx, ty) { // isField knows only the field of the first day
+				if w.isField(i) || w.plotFieldAt(tx, ty) { // isField knows only the field of the first day
 					return false
 				}
 			}
-			if w.tidyOn() && w.inGraveyard(tx, ty) {
+			if w.inGraveyard(tx, ty) {
 				return false
 			}
 		}
 	}
-	farms := kind == "farm_plot" && w.landOn()
+	farms := kind == "farm_plot"
 	for i := range w.buildings { // no copies: asked for every square of the map
 		b := &w.buildings[i]
 		bw, bh := b.Span()
@@ -458,7 +458,7 @@ func (w *World) proposeReason(kind string, x, y int) string {
 		return "nobody knows how to build a well"
 	}
 	if kind == "archive" && !w.allowed(kind) { // writing: the archive's own refusal
-		if !w.writingOn() || w.stage < 2 {
+		if w.stage < 2 {
 			return "a " + stages[w.stage].name + " cannot build that yet"
 		}
 		return "nobody living can write"
@@ -466,7 +466,7 @@ func (w *World) proposeReason(kind string, x, y int) string {
 	if kind == "school" && !w.allowed(kind) { // school: the school's own refusal
 		switch {
 		case !w.schoolOn():
-			return "the school is off"
+			return "there is no school without shifts"
 		case !w.anyCanWrite():
 			return "nobody living can write"
 		case func() bool { _, ok := w.archive(); return !ok }():
@@ -495,7 +495,7 @@ func (w *World) proposeReason(kind string, x, y int) string {
 	if w.buildDist(kind, x, y) > BuildStorehouseRange {
 		return "far from the storehouse"
 	}
-	if w.layoutOn() && w.cutsOff(kind, x, y) {
+	if w.cutsOff(kind, x, y) {
 		return "it would block a door or cut somebody off"
 	}
 	spec := w.specFor(kind)
@@ -505,12 +505,10 @@ func (w *World) proposeReason(kind string, x, y int) string {
 	return ""
 }
 
-// firstBuildTile returns the tile where kind may open a site closest to the
-// storehouse (row-major on ties), -1,-1 when none does — the village builds
-// at its centre, where the hauls are short (the stub's proposal target).
+// firstBuildTile returns the tile where kind may open a site and stands best
+// (bestSpot), -1,-1 when there is none.
 func (w *World) firstBuildTile(kind string) (int, int) {
-	fw, fh, ok := w.newSpan(kind)
-	if !ok {
+	if _, _, ok := w.newSpan(kind); !ok {
 		return -1, -1
 	}
 	// what proposeReason asks of the village is the same for every tile; a
@@ -524,21 +522,7 @@ func (w *World) firstBuildTile(kind string) (int, int) {
 	if sp := w.specFor(kind); open >= SiteCap || w.village.Wood < sp.wood || w.village.Stone < sp.stone {
 		return -1, -1
 	}
-	if w.layoutOn() {
-		return w.bestSpot(kind)
-	}
-	if w.tidyOn() && kind == "farm_plot" {
-		return w.neatPlotSpot()
-	}
-	bestX, bestY, bestDist := -1, -1, BuildStorehouseRange+1
-	for y := 0; y <= w.size-fh; y++ {
-		for x := 0; x <= w.size-fw; x++ {
-			if d := w.buildDist(kind, x, y); d < bestDist && w.clearFootprint(kind, x, y) {
-				bestX, bestY, bestDist = x, y, d
-			}
-		}
-	}
-	return bestX, bestY
+	return w.bestSpot(kind)
 }
 
 // waterDistMap returns the BFS distance to the nearest water tile for every
@@ -577,40 +561,6 @@ func (w *World) waterDistMap() []int {
 	}
 	w.wdist = dist
 	return dist
-}
-
-// firstBuildTileShore returns the legal tile for kind whose footprint sits
-// closest to water (the M1 chain's shore-side placement: a storehouse within
-// BuildStorehouseRange of the water the hut scales, GOAL L36/L37/L40).
-func (w *World) firstBuildTileShore(kind string) (int, int) {
-	fw, fh, ok := w.newSpan(kind)
-	if !ok {
-		return -1, -1
-	}
-	if w.layoutOn() {
-		return w.firstBuildTile(kind)
-	}
-	dist := w.waterDistMap()
-	bestX, bestY, bestD := -1, -1, 1<<30
-	for y := 0; y <= w.size-fh; y++ {
-		for x := 0; x <= w.size-fw; x++ {
-			if w.proposeReason(kind, x, y) != "" {
-				continue
-			}
-			d := 1 << 30
-			for dy := 0; dy < fh; dy++ {
-				for dx := 0; dx < fw; dx++ {
-					if v := dist[(y+dy)*w.size+(x+dx)]; v >= 0 && v < d {
-						d = v
-					}
-				}
-			}
-			if d < bestD {
-				bestX, bestY, bestD = x, y, d
-			}
-		}
-	}
-	return bestX, bestY
 }
 
 // assignBeds gives the finished building's beds to the villagers who sleep
@@ -757,23 +707,21 @@ func (w *World) birth(bi, i, j int) Event {
 	return ev
 }
 
-// childName picks a child's first name: with real_names on, a common name
+// childName picks a child's first name: a common name
 // unique among everybody still in the list, living and dead alike — a name
 // shared with a grave would make name-keyed lookups (decisions, plans,
 // Focus) pick the wrong person. A name frees up only when clearGraves
 // takes the grave away, so the pool still lasts for hundreds of births.
-// Otherwise the old seed name.
+// After that a name is made from the seed.
 func (w *World) childName() string {
-	if w.Rule("real_names") == 1 {
-		taken := map[string]bool{}
-		for _, v := range w.villagers {
-			if v.Name != "" {
-				taken[v.Name] = true
-			}
+	taken := map[string]bool{}
+	for _, v := range w.villagers {
+		if v.Name != "" {
+			taken[v.Name] = true
 		}
-		if name, ok := pickRealName(w.seed, w.births, taken); ok {
-			return name
-		}
+	}
+	if name, ok := pickRealName(w.seed, w.births, taken); ok {
+		return name
 	}
 	return birthName(w.seed, w.births, w.taken())
 }
@@ -829,33 +777,14 @@ func birthName(seed int64, n int, taken map[string]bool) string {
 
 var childSyllables = []string{"a", "e", "i", "o", "u", "ka", "ke", "li", "lo", "lu", "mi", "mo", "mu", "na", "ni", "no", "nu", "pi", "po", "pu", "ri", "ro", "ru", "sa", "se", "si", "so", "su", "ta", "te", "ti", "to", "tu", "za", "ze", "zi", "zo", "zu", "nia", "rio", "sei", "tuo"}
 
-// addPlotTiles adds the farm plot's 8 field tiles next to its footprint
-// (GOAL "Buildings" table: a farm plot gives 8 more field tiles), row-major
-// around the plot, grass tiles only.
+// addPlotTiles gives farm bi its field squares, in the corner of its block with
+// the most room (sizes.go).
 func (w *World) addPlotTiles(bi int) {
-	if w.tidyOn() && w.addNeatPlot(bi) {
-		return
+	b := &w.buildings[bi]
+	squares, corner, _, _ := w.farmhouse(b.X, b.Y, w.farmland())
+	for _, t := range squares {
+		w.field = append(w.field, FieldTile{X: t % w.size, Y: t / w.size})
+		w.fieldGen++
 	}
-	b := w.buildings[bi]
-	added := 0
-	for y := b.Y - 1; y <= b.Y+2 && added < PlotFieldTiles; y++ {
-		for x := b.X - 1; x <= b.X+4 && added < PlotFieldTiles; x++ {
-			// ring: orthogonally adjacent to the 4×2 footprint
-			inRow := y >= b.Y && y <= b.Y+1
-			inCol := x >= b.X && x <= b.X+3
-			if !((x == b.X-1 || x == b.X+4) && inRow) && !((y == b.Y-1 || y == b.Y+2) && inCol) {
-				continue
-			}
-			if x < 0 || y < 0 || x >= w.size || y >= w.size {
-				continue
-			}
-			i := y*w.size + x
-			if w.tiles[i] != Grass || w.isField(i) || w.isBush(i) {
-				continue
-			}
-			w.field = append(w.field, FieldTile{X: x, Y: y})
-			w.fieldGen++
-			added++
-		}
-	}
+	b.Corner = corner + 1
 }

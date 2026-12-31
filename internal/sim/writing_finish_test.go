@@ -8,8 +8,6 @@ import "testing"
 // done beside a writer, even if not in the same six ticks.
 func TestWritingBuildersLearnWhenArchiveStands(t *testing.T) {
 	w := hamlet(t, 20, 0)
-	w.Rules().Set("writing", 1)
-	w.Rules().Set("town", 1)
 	w.tick = 1
 	bi := len(w.buildings)
 	w.buildings = append(w.buildings, Building{Kind: "archive", X: 40, Y: 40})

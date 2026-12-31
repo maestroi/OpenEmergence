@@ -7,7 +7,6 @@ import "testing"
 // somebody can still write builds a new one and writes again.
 func TestWritingArchiveBurnsAndRebuilds(t *testing.T) {
 	w := hamlet(t, 20, 2) // a town
-	w.Rules().Set("writing", 1)
 	w.Rules().Set("disasters", 2)
 	w.Rules().Set("fire_burn", 10)
 	w.Rules().Set("fire_chance", 0)
@@ -66,7 +65,6 @@ func TestWritingArchiveBurnsAndRebuilds(t *testing.T) {
 // both worlds go on alike.
 func TestWritingSaveBurningArchive(t *testing.T) {
 	w := hamlet(t, 20, 2)
-	w.Rules().Set("writing", 1)
 	w.Rules().Set("disasters", 2)
 	w.Rules().Set("fire_burn", 10)
 	w.Rules().Set("fire_chance", 0)

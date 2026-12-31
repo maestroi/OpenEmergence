@@ -23,10 +23,10 @@ func (w *World) learn(i int) {
 }
 
 // ideaPoints is what villager i's mind is worth to the idea: its
-// intelligence with the people rule on, 5 for all without (GOAL "What an
-// idea is": with `people` 0 everybody has the same chance).
+// intelligence with shifts on, 5 for all without (GOAL "What an
+// idea is": then everybody has the same chance).
 func (w *World) ideaPoints(i int) int {
-	if w.peopleOn() {
+	if w.shiftsOn() {
 		return w.villagers[i].person.Stats[Intelligence]
 	}
 	return 5
@@ -98,11 +98,11 @@ func (w *World) anyKnowsWell() bool {
 	return false
 }
 
-// wantsWell reports whether the village wants a well now: the rule on,
+// wantsWell reports whether the village wants a well now: shifts on,
 // somebody living knows, and the wells that stand or are begun are fewer than
 // max(1, people / well_people).
 func (w *World) wantsWell() bool {
-	if !w.evolveOn() || !w.anyKnowsWell() {
+	if !w.shiftsOn() || !w.anyKnowsWell() {
 		return false
 	}
 	people := 0

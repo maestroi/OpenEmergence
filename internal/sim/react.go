@@ -150,10 +150,7 @@ func (w *World) noteBirth(bi, i, j, child int) {
 	x, y := w.villagers[i].X, w.villagers[i].Y // no home building: go to the parents
 	if bi >= 0 && bi < len(w.buildings) {
 		b := w.buildings[bi]
-		x, y = b.X, b.Y
-		if w.layoutOn() {
-			y = w.doorTile(b) / w.size
-		}
+		x, y = b.X, w.doorTile(b)/w.size
 	}
 	ev := Reaction{Kind: "birth", Tick: w.tick, Subject: w.villagers[child].Name,
 		Other:    w.villagers[i].Name + " and " + w.villagers[j].Name,
@@ -221,10 +218,7 @@ func (w *World) noteFire(bi int) {
 	if len(residents) == 0 {
 		return
 	}
-	x, y := b.X, b.Y
-	if w.layoutOn() {
-		y = w.doorTile(b) / w.size
-	}
+	x, y := b.X, w.doorTile(b)/w.size
 	ev := Reaction{Kind: "fire", Tick: w.tick, Subject: b.Kind,
 		Other: fmt.Sprintf("(%d, %d)", b.X, b.Y), Building: bi, X: x, Y: y, Residents: residents}
 	var cands []int

@@ -1,7 +1,7 @@
 # Try it: the school and the teacher, talking by day, and reacting
 
 This is the guide to check the school goal, the day-talk goal and
-the reactions goal yourself: the rule `school`, the idea of writing
+the reactions goal yourself: the idea of writing
 coming at latest 40 days after the first workshop, children learning
 to write at school in ten mornings or at home in 30 days from a
 parent or an old grandparent who can write, the teacher, the school
@@ -204,7 +204,7 @@ and nothing is fetched from another site.
     line, the `react` and `mind` fields in `/api/state`, and that
     AI line.
 
-## The old games with a rule off
+## The village without day talk
 
 19. A world played with `day_talk` 0 goes on exactly as before day
     talk. Make a rules file and play seed 1 for 100 days:
@@ -220,37 +220,22 @@ and nothing is fetched from another site.
     That is the state of the version before day talk. Seeds 2 and 3
     give `04d31dbc1d54b15f` and `5ad358555d583bef`.
 
-20. A world saved before the school rule, or one played with `school`
-    0, goes on exactly as before the school. Make a rules file and
-    play seed 1 for 100 days:
-
-        printf '{"rules":[{"name":"school","value":0},{"name":"spread_day","value":0},{"name":"day_talk","value":0}]}\n' > /tmp/school-off.json
-        ./openemergence run --seed 1 --ticks 14400 --llm stub --rules /tmp/school-off.json 2>/dev/null | grep '^state:'
-
-    You should see:
-
-        state: 15f923006e48f5fb
-
-   That is the state of version 0.15.5, which had no school.
-
 ## Families on day 400
 
-21. Play seed 1 for 400 days with the rules of a world from before
-    the school, and serve it paused:
+20. Play seed 1 for 400 days and serve it:
 
-        ./openemergence run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save day400.json >/dev/null 2>&1
+        ./openemergence run --seed 1 --ticks 57600 --llm stub --save day400.json >/dev/null 2>&1
         ./openemergence serve --load day400.json --port 8949 --llm stub
 
     Open the page, press **Pause**, then **Families**: the list holds
-    20 families — `7 alive · 13 died out`.
+    20 families — `10 alive · 10 died out`.
 
 ## The checks
 
-22. Run the checks for the school, day-talk and reaction goals:
+21. Run the checks for the school, day-talk and reaction goals:
 
         sh checks/school-home.sh
         sh checks/school-day200.sh
-        sh checks/school-old.sh
         sh checks/school-save.sh
         sh checks/school-teaches.sh
         sh checks/school-pupil-sleeps.sh
@@ -288,7 +273,7 @@ and nothing is fetched from another site.
    `school-home` covers a child learning at home in 30 days, the
    teacher being a parent or an old grandparent, and the panel lines;
    `school-day200` covers somebody who can write by day 200 in all 12
-   villages; `school-old` covers the state above and old saves;
+   villages;
    `school-save` covers a child partly taught at home surviving a save
    and a load exactly. `school-tryit-day180` covers steps 2 and 4
    above: every line the 28800-tick run prints, and Margit teaching
@@ -297,7 +282,7 @@ and nothing is fetched from another site.
    map 64) for 200 days side by side: every one averages at least 20
    day conversations between 08:00 and 17:00 and more than half of its
    grown-ups talk by day on an average day (measured 28.9–43.2 a day,
-   91–97%). `day-talk-off` covers the states above. `day-talk-lines`
+   91–97%). `day-talk-off` covers the state above. `day-talk-lines`
    covers day lines never saying it is evening or the work is done,
    and fitting the work, weather and hour. `day-talk-save` covers a
    save taken while day talks have begun loading to the same state
@@ -341,7 +326,7 @@ and nothing is fetched from another site.
 
 ## Quit
 
-23. Go back to the terminal running `serve` and press **Ctrl+C**. The
+22. Go back to the terminal running `serve` and press **Ctrl+C**. The
     server stops and the port closes. The files `openemergence`,
     `day240.json`, `day10.json`, `day100.json`, `day400.json`,
     `birth.json`, `death.json` and `fire.json` are build and save

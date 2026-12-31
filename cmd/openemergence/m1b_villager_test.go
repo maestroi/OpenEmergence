@@ -159,7 +159,7 @@ func TestM1bRainDrawnWhileStateRain(t *testing.T) {
 
 func TestVillageSeedSix(t *testing.T) {
 	w := sim.NewWorld(6)
-	pinOldWorld(t, w) // the rule `layout` draws the paths people walked instead of these trails
+	pinOldWorld(t, w)
 	snapshot := stateOf(w, newAskTracker())
 	data, err := json.Marshal(snapshot)
 	if err != nil {
@@ -176,7 +176,7 @@ func TestVillageSeedSix(t *testing.T) {
 			t.Errorf("%s sprites = %d, want %d", kind, sprites[kind], want)
 		}
 	}
-	if sprites["trail"] == 0 || sprites["tree"] == 0 {
-		t.Error("missing trail or canopy")
+	if sprites["tree"] == 0 {
+		t.Error("missing canopy")
 	}
 }

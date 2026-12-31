@@ -7,7 +7,7 @@ import (
 	"openemergence/internal/sim"
 )
 
-// personJSON is what the panel shows of the rule `people`.
+// personJSON is what the panel shows of a person.
 type personJSON struct {
 	Stats  []statJSON  `json:"stats"`
 	Levels []levelJSON `json:"levels"` // the best first
@@ -24,7 +24,7 @@ type levelJSON struct {
 	Level int    `json:"level"` // 1 to 5
 }
 
-// personOf is nil without the rule and for the dead.
+// personOf is nil without shifts and for the dead.
 func personOf(w *sim.World, i int) *personJSON {
 	p, ok := w.Person(i)
 	if !ok || w.Villagers()[i].Dead {

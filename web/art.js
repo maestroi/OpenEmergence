@@ -24,7 +24,7 @@ async function loadAtlas() {
   }});
 }
 
-// Winter and autumn (the rule years) turn the greens of the same art into snow,
+// Winter and autumn (years.go) turn the greens of the same art into snow,
 // dry grass and yellow leaves, by how light they are. The sheets keep the turned
 // frames under the name of the season; spring and summer have none.
 const TURN = {

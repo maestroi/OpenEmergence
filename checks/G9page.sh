@@ -297,9 +297,9 @@ sys.exit(0 if wells and knowers else 1)
 found=""
 for idea in "" 200; do
 	if [ -n "$idea" ]; then
-		printf '{"rules": [{"name": "land", "value": 0}, {"name": "care", "value": 0}, {"name": "go_home", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "real_names", "value": 0}, {"name": "stone_paths", "value": 0}, {"name": "bridges", "value": 0}, {"name": "spread_day", "value": 0}, {"name": "day_talk", "value": 0}, {"name": "disasters", "value": 2}, {"name": "idea_chance", "value": %s}]}\n' "$idea" > "$RULES"
+		printf '{"rules": [{"name": "disasters", "value": 2}, {"name": "idea_chance", "value": %s}]}\n' "$idea" > "$RULES"
 	else
-		printf '{"rules": [{"name": "land", "value": 0}, {"name": "care", "value": 0}, {"name": "go_home", "value": 0}, {"name": "life_days", "value": 120}, {"name": "child_days", "value": 12}, {"name": "real_names", "value": 0}, {"name": "stone_paths", "value": 0}, {"name": "bridges", "value": 0}, {"name": "spread_day", "value": 0}, {"name": "day_talk", "value": 0}, {"name": "disasters", "value": 2}]}\n' > "$RULES"
+		printf '{"rules": [{"name": "disasters", "value": 2}]}\n' > "$RULES"
 	fi
 	for days in 200 300 400; do
 		"$BIN" run --seed 1 --ticks "$((days * 144))" --llm stub --rules "$RULES" --save "$SAVE" >/dev/null 2>&1 || continue
@@ -403,7 +403,7 @@ setTimeout(async () => {
     };
     const rects = [];
     const grabRects = async phase => {
-      for (const l of ["well", "ruin", "smoke", "flames", "house_site"]) {
+      for (const l of ["small_well", "ruin", "smoke", "flames", "house_site"]) {
         const pt = await evalv(`(() => {
           let sp = null; const walk = o => { if (o.label === ${JSON.stringify(l)}) sp = sp || o; (o.children || []).forEach(walk); };
           walk(app.stage); if (!sp) return null;
@@ -450,7 +450,7 @@ setTimeout(async () => {
           if ((phase === "day" && !dayShot) || (phase === "night" && !nightShot)) {
             await post("/api/pause"); await sleep(900);
             const ls = await labels();
-            for (const l of ["well", "ruin", burn.burning]) {
+            for (const l of ["small_well", "ruin", burn.burning]) {
               if (!ls.includes(l)) { await post("/api/play"); return fail(size + ": the " + phase + " view lacks the " + l + " sprite (" + ls.join(",") + ")"); }
             }
             await shot(phase); await grabRects(phase);
@@ -479,7 +479,7 @@ setTimeout(async () => {
     // stands, nearest the well's face first, and a failed round moves the
     // world a moment (the cover moves) and tries again.
     const wpts = () => evalv(`(() => {
-      let sp = null; const walk = o => { if (o.label === "well") sp = sp || o; (o.children || []).forEach(walk); };
+      let sp = null; const walk = o => { if (o.label === "small_well") sp = sp || o; (o.children || []).forEach(walk); };
       walk(app.stage); if (!sp) return null;
       const r = app.canvas.getBoundingClientRect();
       const rects = [];
@@ -743,7 +743,7 @@ for size in dims:
 bad = 0
 for size in dims:
     labs = sorted(l for (s, l) in crops if s == size)
-    need = {"well", "ruin", "house_site"}
+    need = {"small_well", "ruin", "house_site"}
     fire = {"smoke", "flames"} & set(labs)
     if not need <= set(labs) or not fire:
         print(f"{size}: missing sprites: {sorted((need | fire) - set(labs))}, have {labs}")

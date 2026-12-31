@@ -10,7 +10,7 @@ type Bridge struct {
 	Saved int
 }
 
-// The rule `bridges`: from the stone village stage on, the village builds a
+// Bridges: from the stone village stage on, the village builds a
 // bridge where the water makes ways long. A bridge is one straight line of
 // water squares with land at both ends, at most `bridge_max` squares long,
 // costing `bridge_wood` wood and `bridge_stone` stone and `bridge_work`
@@ -34,11 +34,10 @@ type Bridge struct {
 // the last thing a village spends wood and stone on: only with food not
 // short, no home, store, well, archive or school wanted or being built, and
 // the store above `bridge_wood_reserve` wood and `stone_reserve` stone,
-// and before stone paths. With the rule 0 nothing here runs and the game
-// is the one before this change.
+// and before stone paths.
 
 func (w *World) bridgesOn() bool {
-	return w.ruleAt(ruleBridges) > 0 && w.layoutOn() && w.evolveOn() && w.stage >= 1
+	return w.shiftsOn() && w.stage >= 1
 }
 
 // bridgeDone reports whether t is a square of a finished bridge.
@@ -521,7 +520,7 @@ func (w *World) finishBridgeTile(t int) {
 }
 
 // hashBridges adds the bridges and work in flight to the state hash, only
-// with the rule on.
+// with shifts on.
 func (w *World) hashBridges(h *quickHash) {
 	putInt(h, int64(len(w.bridges)))
 	for _, b := range w.bridges {

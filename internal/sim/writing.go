@@ -7,10 +7,7 @@ import "slices"
 // village builds an archive and fills it with books, one per subject — the
 // eight jobs and how to build a well. A subject nobody living knows well can
 // be read back from its book, up to the level at which somebody counts as
-// skilled, never more. Everything here asks writingOn() first; with the rule
-// off nothing changes and the state hash keeps its old value.
-
-func (w *World) writingOn() bool { return w.ruleAt(ruleWriting) > 0 }
+// skilled, never more.
 
 // Book is one book kept in an archive: one per subject at a time.
 type Book struct {
@@ -99,10 +96,10 @@ func (w *World) workshopStands() bool {
 	return false
 }
 
-// wantsArchive reports whether the village wants an archive now: the rule on,
+// wantsArchive reports whether the village wants an archive now:
 // a town, somebody living who can write, and none standing or begun.
 func (w *World) wantsArchive() bool {
-	if !w.writingOn() || w.stage < 2 || !w.anyCanWrite() {
+	if w.stage < 2 || !w.anyCanWrite() {
 		return false
 	}
 	for _, b := range w.buildings {
@@ -128,15 +125,14 @@ func (w *World) archive() (bi int, ok bool) {
 // block, whatever the cause: when the dead one was the last who knew a job
 // well or the last who knew how to build a well, and the workshop stands and
 // nobody living can write yet, the cleverest adult alive thinks of writing
-// things down for certain. With `people` 0 any adult may be chosen, by the
-// seed.
+// things down for certain.
 func (w *World) writingIdea(i int) {
-	if !w.writingOn() || !w.workshopStands() || w.anyCanWrite() {
+	if !w.workshopStands() || w.anyCanWrite() {
 		return
 	}
 	dead := &w.villagers[i]
 	loss := slices.Contains(dead.Knows, "well") && !w.anyKnowsWell()
-	if !loss && w.peopleOn() {
+	if !loss && w.shiftsOn() {
 		for k, work := range dead.person.Work {
 			if w.level(work) >= skilled && !slices.ContainsFunc(w.villagers, func(o Villager) bool {
 				return !o.Dead && w.level(o.person.Work[k]) >= skilled
@@ -173,14 +169,10 @@ func (w *World) lifeNote(i int, kind string, who int, what, by string) {
 	}
 }
 
-// childWriting is the midnight turn beside childKnowledge. With the rule
-// `school` on, an older child learns slowly at home instead (school.go);
-// with it off, a child with a living parent who can write can write, without
-// a line — the old game, unchanged.
+// childWriting is the midnight turn beside childKnowledge: an older child
+// learns slowly at home or at school (school.go). Without shifts there is no
+// school, and a child with a living parent who can write can write.
 func (w *World) childWriting() {
-	if !w.writingOn() {
-		return
-	}
 	if w.schoolOn() {
 		taught := w.schoolMorningTurn() // school.go: this morning's mornings count first
 		w.homeWriting(taught)
@@ -211,9 +203,6 @@ func (w *World) childWriting() {
 // writer who builds once and walks away still teaches the builders who
 // work on it afterwards.
 func (w *World) archiveBuildTick(i, si int) {
-	if !w.writingOn() {
-		return
-	}
 	v := &w.villagers[i]
 	v.ArchiveBuilt = w.tick
 	b := &w.buildings[si]
@@ -246,7 +235,7 @@ func (w *World) openArchiveSite() int {
 // like archiveWork; when there is no open archive site or the villager
 // cannot write it reports nothing and the day's job carries on.
 func (w *World) archiveBuildWork(i int) (act, note string) {
-	if !w.writingOn() || !w.villagers[i].CanWrite {
+	if !w.villagers[i].CanWrite {
 		return "", ""
 	}
 	si := w.openArchiveSite()
@@ -345,7 +334,7 @@ func (w *World) busyWith(j int, bi int) string {
 // no book is written. Never while the village is short of food or fighting
 // a fire, and one person at a time on a subject.
 func (w *World) archiveWork(i int) (act, note string) {
-	if !w.writingOn() || w.short() || w.fire != nil {
+	if w.short() || w.fire != nil {
 		return "", ""
 	}
 	bi, ok := w.archive()
@@ -406,9 +395,9 @@ func (w *World) archiveWork(i int) (act, note string) {
 	return "", ""
 }
 
-// hashWriting adds what the rule knows to the state hash: the books kept in
+// hashWriting adds its part to the state hash: the books kept in
 // the archives and every villager's can-write, work in flight and last
-// archive build tick. It runs only with the rule on.
+// archive build tick. It runs only with shifts on.
 func (w *World) hashWriting(h *quickHash) {
 	for _, b := range w.buildings {
 		if b.Kind != "archive" {

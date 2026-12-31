@@ -2,7 +2,7 @@
 # checks/families-tree-singular.sh — fault 20: a one-person family
 # (Aldric, seed 1, day 400) is headed "1 person · 1 generation" in
 # its tree, not "1 people · 1 generations". The plural form must stay
-# for a larger family (Neryn: 43 people · 10 generations).
+# for a larger family (Ives: 40 people · 13 generations).
 set -u
 cd "$(dirname "$0")/.." || exit 1
 OUT=${OUT:-$(git rev-parse --absolute-git-dir)/openloop-evidence}; mkdir -p "$OUT"
@@ -13,7 +13,7 @@ die() { echo "FAIL: $1"; exit 1; }
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/before-land.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
+"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules checks/short-lives.json --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
@@ -55,9 +55,9 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   need((await count()) === '1 person · 1 generation', 'Aldric heading is "' + (await count()) + '", want "1 person · 1 generation"');
   await click(`document.getElementById('familyTreeBack')`, 'back to all families');
   await until(`!document.getElementById('familiesList').hidden`, 'the families list again');
-  await click(`document.getElementById('family-row-13')`, 'the Neryn family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 43`, 'the Neryn tree');
-  need((await count()) === '43 people · 10 generations', 'Neryn heading is "' + (await count()) + '", want "43 people · 10 generations"');
+  await click(`document.getElementById('family-row-8')`, 'the Ives family');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the Ives tree');
+  need((await count()) === '40 people · 13 generations', 'Ives heading is "' + (await count()) + '", want "40 people · 13 generations"');
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
   console.log('PASS ' + name + ': tree headings use singular and plural correctly at ' + width + 'x' + height);
   ch.kill();
@@ -67,4 +67,4 @@ JS
 node "$TMP/drive.js" "$CHROME" "${CDP:-9393}" "$S" "$OUT" "$TMP" 1280 800 desktop || die "the desktop leg failed"
 node "$TMP/drive.js" "$CHROME" "${CDP2:-9394}" "$S" "$OUT" "$TMP" 390 844 phone || die "the phone leg failed"
 kill "$SERVE" 2>/dev/null; SERVE=
-echo "PASS: families-tree-singular (1 person · 1 generation, 43 people · 10 generations)"
+echo "PASS: families-tree-singular (1 person · 1 generation, 40 people · 13 generations)"

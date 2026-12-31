@@ -21,7 +21,6 @@ func archiveStands(w *sim.World) bool {
 // banked and the world goes on exactly as the never-saved one.
 func TestWritingSaveMidBook(t *testing.T) {
 	w := sim.NewWorld(1)
-	w.RulesFromBefore("care")
 	w.SetBrain(llm.NewStub(1))
 	caught := false
 	for tick := 0; tick < 250*sim.DayTicks && !caught; tick++ {
