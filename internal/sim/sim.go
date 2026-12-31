@@ -1212,7 +1212,7 @@ func (w *World) StateHash() uint64 {
 	if w.Rule("evolve") > 0 {
 		w.hashEvolve(h)
 	}
-	if w.yearsOn() {
+	if w.shiftsOn() {
 		w.hashYears(h)
 	}
 	if w.shiftsOn() {

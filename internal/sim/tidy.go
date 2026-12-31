@@ -55,7 +55,7 @@ func (w *World) bury(i int) {
 		return
 	}
 	slot, ok := w.freeGrave()
-	if !ok && w.yearsOn() {
+	if !ok && w.shiftsOn() {
 		ok = w.extendGraveyard()
 		if ok {
 			slot, ok = w.freeGrave()

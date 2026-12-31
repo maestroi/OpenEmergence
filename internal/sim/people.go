@@ -329,7 +329,7 @@ func (w *World) average(stat int) int {
 // sociable one feels crowded later, and it is less than 0. The limits
 // keep a village between about 38 and 56 people.
 func (w *World) quiet() int {
-	if !w.shiftsOn() || !w.yearsOn() {
+	if !w.shiftsOn() {
 		return 0
 	}
 	crowd := w.Rule("crowd_places")

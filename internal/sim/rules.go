@@ -86,9 +86,7 @@ var defaultRuleTable = []Rule{
 	// saves walking on big maps, but on a map of 64 not often enough to be on.
 	{Name: "evolve", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
 	{Name: "rebuild", Unit: "0 off, 1 on", Default: 0, Min: 0, Max: 1},
-	// Years (years.go): 1 gives the year its seasons and people an age. It
-	// needs `shifts`. The rules after it only count while it is 1.
-	{Name: "years", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	// Years (years.go): the seasons of the year and people's age.
 	{Name: "life_days", Unit: "game days, 0 nobody ages", Default: 320, Min: 0, Max: 1000},
 	{Name: "winter_days", Unit: "game days, 0 no winter", Default: 10, Min: 0, Max: 20},
 	{Name: "winter_fish", Unit: "times the work for a fish in winter", Default: 15, Min: 1, Max: 50},
@@ -284,7 +282,6 @@ var (
 	ruleShifts     = ruleIndex("shifts")
 	ruleLayout     = ruleIndex("layout")
 	ruleEvolve     = ruleIndex("evolve")
-	ruleYears      = ruleIndex("years")
 	ruleLife       = ruleIndex("life_days")
 	ruleChildDays  = ruleIndex("child_days")
 	ruleEatRelief  = ruleIndex("eat_relief")

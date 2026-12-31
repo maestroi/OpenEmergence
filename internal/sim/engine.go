@@ -236,7 +236,7 @@ func (w *World) Tick() []Event {
 			if isBurned {
 				de.Reason = burnedText // goal-9 M8b: killed by the fire in the building
 			}
-			if w.yearsOn() {
+			if w.shiftsOn() {
 				if last := w.farewell(i, cause); old {
 					de.Reason = cause + ", " + last
 				} else if last != "" { // the other causes keep their line
