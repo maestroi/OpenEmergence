@@ -5,9 +5,9 @@ import (
 	"strings"
 )
 
-// The rule `people`: no two people are alike, so no two villages are. Everybody
+// People: no two people are alike, so no two villages are. Everybody
 // has a few stats, gets better at the work it does, and has a job it likes best.
-// It needs the rule `shifts`, whose work it is about.
+// Without the rule `shifts` there is none of this.
 //
 // Two things make whole villages differ. The founders come from one stock, which
 // is strong in one village and shy in another, and children take after their
@@ -32,11 +32,10 @@ const (
 	maxLevel = 5
 	taught   = 2 // the highest level a child can learn from somebody else
 	skilled  = 2 // from this level on somebody knows a job
-	quietAt  = 6 // the average charisma with which a village is crowded as without the rule
+	quietAt  = 6 // the average charisma with which a village is as crowded as crowd_places says
 )
 
-// Person is what makes a villager different. The save and, with the rule on, the
-// state hash carry it.
+// Person is what makes a villager different. The save and the state hash carry it.
 type Person struct {
 	Stats [4]int `json:"stats"` // all 0: not given yet
 	// Work is the experience in each job, in the order of ShiftJobs: the ticks
@@ -49,12 +48,10 @@ type Person struct {
 // jobStat is the stat that helps in each job, in the order of ShiftJobs.
 var jobStat = [8]int{Intelligence, Dexterity, Dexterity, Strength, Strength, Intelligence, Charisma, Dexterity}
 
-func (w *World) peopleOn() bool { return w.ruleAt(rulePeople) > 0 && w.shiftsOn() }
-
-// Person returns what villager i is like; false when the rule is off.
+// Person returns what villager i is like; false without shifts.
 func (w *World) Person(i int) (Person, bool) {
 	p := w.villagers[i].person
-	return p, w.peopleOn() && p.Likes != ""
+	return p, w.shiftsOn() && p.Likes != ""
 }
 
 // level is the level that so much experience gives, from 0 to maxLevel. Each
@@ -78,10 +75,10 @@ func (w *World) Skills(i int) map[string]int {
 	return out
 }
 
-// peopleTick closes a tick for the rule: whoever is new gets its stats, and at
+// peopleTick closes a tick: whoever is new gets its stats, and at
 // midnight children learn and everybody thinks about what it likes to do.
 func (w *World) peopleTick() {
-	if !w.peopleOn() {
+	if !w.shiftsOn() {
 		return
 	}
 	var fresh []int
@@ -94,7 +91,7 @@ func (w *World) peopleTick() {
 			w.learnFrom(i, w.teacher(i))
 		}
 	}
-	// In a village that stood before the rule: the parents before the children.
+	// In a village that stood before `shifts` was on: the parents before the children.
 	slices.SortStableFunc(fresh, func(a, b int) int { return w.villagers[a].bornTick - w.villagers[b].bornTick })
 	for _, i := range fresh {
 		w.beSomebody(i)
@@ -201,9 +198,7 @@ func (w *World) workAs(i int) (act, note string) {
 	if act = w.pause(i); act != "" { // care.go
 		return act, ""
 	}
-	if act, note = w.work(i); !w.peopleOn() {
-		return act, note
-	}
+	act, note = w.work(i)
 	p := &w.villagers[i].person
 	k := w.practise(i, act)
 	if k < 0 {
@@ -276,7 +271,7 @@ func (w *World) practise(i int, act string) int {
 
 // lost says so when villager i, who dies, was the last one who knew a job.
 func (w *World) lost(i int) {
-	if !w.peopleOn() {
+	if !w.shiftsOn() {
 		return
 	}
 	for k, work := range w.villagers[i].person.Work {
@@ -290,12 +285,9 @@ func (w *World) lost(i int) {
 }
 
 // keepRoom is how much more wood or stone the store takes when it holds so much
-// of it. Under the rule neither gets more than two thirds of the room for both: a
+// of it. Neither gets more than two thirds of the room for both: a
 // village of woodcutters would fill it all, and then there is no stone for tools.
 func (w *World) keepRoom(share, held int) int {
-	if !w.peopleOn() {
-		return share
-	}
 	return share*2/3 - held
 }
 
@@ -306,16 +298,16 @@ func (w *World) materialRoom(held int) int {
 	return min(w.villageFree(), share-w.village.Wood-w.village.Stone, w.keepRoom(share, held))
 }
 
-// plantsInstead reports whether a woodcutter leaves the trees alone: under the
-// rules people and nature nobody fells for a store that takes no more wood, but
+// plantsInstead reports whether a woodcutter leaves the trees alone: nobody
+// fells for a store that takes no more wood, but
 // plants until no stump is left, and then looks for other work.
 func (w *World) plantsInstead(i int) bool {
-	return w.peopleOn() && w.natureOn() && w.villagers[i].shift.Do == "woodcutter" && w.materialRoom(w.village.Wood) <= 0
+	return w.villagers[i].shift.Do == "woodcutter" && w.materialRoom(w.village.Wood) <= 0
 }
 
 // charm is what the charisma of two people adds to a talk that they enjoy.
 func (w *World) charm(i, j, warmth int) int {
-	if !w.peopleOn() || warmth <= 0 {
+	if !w.shiftsOn() || warmth <= 0 {
 		return warmth
 	}
 	return warmth + (w.villagers[i].person.Stats[Charisma]+w.villagers[j].person.Stats[Charisma])/8
@@ -337,7 +329,7 @@ func (w *World) average(stat int) int {
 // sociable one feels crowded later, and it is less than 0. The limits
 // keep a village between about 38 and 56 people.
 func (w *World) quiet() int {
-	if !w.peopleOn() || !w.yearsOn() {
+	if !w.shiftsOn() || !w.yearsOn() {
 		return 0
 	}
 	crowd := w.Rule("crowd_places")
@@ -345,10 +337,10 @@ func (w *World) quiet() int {
 }
 
 // Character says in a line what the people of the village are like, "" without
-// the rule: the two stats furthest from the middle, and what the shy ones mean
+// shifts: the two stats furthest from the middle, and what the shy ones mean
 // for how big the village gets.
 func (w *World) Character() string {
-	if !w.peopleOn() || w.Survivors() == 0 {
+	if !w.shiftsOn() || w.Survivors() == 0 {
 		return ""
 	}
 	words := []string{}

@@ -1221,7 +1221,7 @@ func (w *World) StateHash() uint64 {
 	if w.natureOn() {
 		w.hashNature(h) // goal-8 M2: the saplings ride the state hash only with the rule on
 	}
-	if w.peopleOn() {
+	if w.shiftsOn() {
 		w.hashPeople(h)
 	}
 	if w.fire != nil || len(w.fires) > 0 {

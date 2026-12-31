@@ -26,7 +26,7 @@ func (w *World) learn(i int) {
 // intelligence with the people rule on, 5 for all without (GOAL "What an
 // idea is": with `people` 0 everybody has the same chance).
 func (w *World) ideaPoints(i int) int {
-	if w.peopleOn() {
+	if w.shiftsOn() {
 		return w.villagers[i].person.Stats[Intelligence]
 	}
 	return 5

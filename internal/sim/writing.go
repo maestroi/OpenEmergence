@@ -133,7 +133,7 @@ func (w *World) writingIdea(i int) {
 	}
 	dead := &w.villagers[i]
 	loss := slices.Contains(dead.Knows, "well") && !w.anyKnowsWell()
-	if !loss && w.peopleOn() {
+	if !loss && w.shiftsOn() {
 		for k, work := range dead.person.Work {
 			if w.level(work) >= skilled && !slices.ContainsFunc(w.villagers, func(o Villager) bool {
 				return !o.Dead && w.level(o.person.Work[k]) >= skilled

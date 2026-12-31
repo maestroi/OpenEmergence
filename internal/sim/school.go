@@ -575,7 +575,7 @@ func (w *World) cleverestAdult() int {
 		return -1
 	}
 	best := adults[0]
-	if w.peopleOn() {
+	if w.shiftsOn() {
 		for _, j := range adults[1:] {
 			if w.ideaPoints(j) > w.ideaPoints(best) {
 				best = j // ties to the lowest index

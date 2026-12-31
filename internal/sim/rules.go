@@ -129,9 +129,7 @@ var defaultRuleTable = []Rule{
 	{Name: "hen_days", Unit: "game days per new hen", Default: 3, Min: 1, Max: 60},
 	{Name: "hen_max", Unit: "hens in one henhouse", Default: 8, Min: 0, Max: 40},
 	{Name: "hen_meat", Unit: "food per slaughtered hen", Default: 2, Min: 0, Max: 20},
-	// People (people.go): 1 gives everybody stats, experience and a favourite
-	// job. It needs `shifts`. The rules after it only count while it is 1.
-	{Name: "people", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	// People (people.go): stats, experience and a favourite job.
 	{Name: "stat_speed", Unit: "% faster per point of the stat a job needs", Default: 2, Min: 0, Max: 10},
 	{Name: "level_speed", Unit: "% faster per level in a job", Default: 8, Min: 0, Max: 20},
 	{Name: "level_work", Unit: "ticks of work for level 1, 4 times that for level 2, 9 for level 3", Default: 150, Min: 10, Max: 2000},
@@ -293,7 +291,6 @@ var (
 	ruleLayout     = ruleIndex("layout")
 	ruleEvolve     = ruleIndex("evolve")
 	ruleYears      = ruleIndex("years")
-	rulePeople     = ruleIndex("people")
 	ruleLife       = ruleIndex("life_days")
 	ruleChildDays  = ruleIndex("child_days")
 	ruleEatRelief  = ruleIndex("eat_relief")

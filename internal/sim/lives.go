@@ -440,7 +440,7 @@ func (w *World) lifeEnds(i, partner, d int, add func(int, LifeEvent)) {
 		}
 		add(o.ID, LifeEvent{Kind: LifeLost, Who: id, What: as})
 	}
-	if !w.peopleOn() {
+	if !w.shiftsOn() {
 		return
 	}
 	for k, work := range v.person.Work { // as World.lost says it in the feed
