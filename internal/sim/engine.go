@@ -2148,31 +2148,79 @@ func (w *World) nearFishingHut(i int) bool {
 	return false
 }
 
-// nextToStorehouse reports whether the villager stands orthogonally adjacent
-// to a finished storehouse's footprint — the tiles deposit/take and the
-// routine storehouse meal work from (GOAL "Storehouse").
-func (w *World) nextToStorehouse(i int) bool {
-	x, y, layout := i%w.size, i/w.size, w.layoutOn()
+// storehouseKey reads off the storehouses what nearStore depends on —
+// place, whether they stand, whether they burn, and the footprint the
+// Sized flag chooses — into the scratch buffer and returns it. A
+// change to any of them changes the key, so a change anywhere
+// invalidates the cache. The scratch is reused, so a call allocates
+// nothing.
+func (w *World) storehouseKey() []int64 {
+	key := w.nearStoreScratch[:0]
+	for _, b := range w.buildings {
+		if b.Kind != "storehouse" {
+			continue
+		}
+		key = append(key, int64(b.X), int64(b.Y), int64(b2(b.Done)), int64(b.Burn), int64(b2(b.Sized)))
+	}
+	key = append(key, int64(b2(w.layoutOn())))
+	w.nearStoreScratch = key
+	return key
+}
+
+// buildNearStore marks the squares next to a finished storehouse: the
+// row south of its footprint when layout is on, else its 2x2 footprint
+// and the squares one out along its sides.
+func (w *World) buildNearStore() []bool {
+	out := make([]bool, len(w.tiles))
 	for _, b := range w.buildings {
 		if b.Kind != "storehouse" || !usable(b) {
 			continue
 		}
-		if layout {
-			// atDoor, with one Span call instead of two: the door is
-			// the row south of the footprint, over its squares.
-			if fw, fh := b.Span(); fh > 0 && y == b.Y+fh && x >= b.X && x < b.X+fw {
-				return true
+		if w.layoutOn() {
+			if fw, fh := b.Span(); fh > 0 {
+				for x := b.X; x < b.X+fw; x++ {
+					if x >= 0 && x < w.size && b.Y+fh >= 0 && b.Y+fh < w.size {
+						out[(b.Y+fh)*w.size+x] = true
+					}
+				}
 			}
 			continue
 		}
-		for _, d := range dirs {
-			nx, ny := x+d[0], y+d[1]
-			if nx >= b.X && nx <= b.X+1 && ny >= b.Y && ny <= b.Y+1 {
-				return true
+		// the footprint itself and one square out along each side of
+		// it: a square is next to it when one of its neighbours stands
+		// in it, and every square of the 2x2 has such a neighbour.
+		// Diagonals are not next to it.
+		ring := func(x, y int) {
+			if x >= 0 && x < w.size && y >= 0 && y < w.size {
+				out[y*w.size+x] = true
 			}
 		}
+		for y := b.Y; y <= b.Y+1; y++ {
+			ring(b.X-1, y)
+			ring(b.X, y)
+			ring(b.X+1, y)
+			ring(b.X+2, y)
+		}
+		for x := b.X; x <= b.X+1; x++ {
+			ring(x, b.Y-1)
+			ring(x, b.Y+2)
+		}
 	}
-	return false
+	return out
+}
+
+// nextToStorehouse reports whether the villager stands orthogonally adjacent
+// to a finished storehouse's footprint — the tiles deposit/take and the
+// routine storehouse meal work from (GOAL "Storehouse"). The squares are
+// kept and rebuilt only when a storehouse changes; the key is read off the
+// storehouses themselves, so a change anywhere invalidates it.
+func (w *World) nextToStorehouse(i int) bool {
+	key := w.storehouseKey()
+	if w.nearStore != nil && slices.Equal(key, w.nearStoreKey) {
+		return i < len(w.nearStore) && w.nearStore[i]
+	}
+	w.nearStore, w.nearStoreKey = w.buildNearStore(), slices.Clone(key)
+	return i < len(w.nearStore) && w.nearStore[i]
 }
 
 // villageCapacity is the sum of the village's storehouses (100 items each,

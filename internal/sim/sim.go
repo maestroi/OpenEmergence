@@ -483,6 +483,9 @@ type World struct {
 	villagers      []Villager
 	bushes         []Bush
 	field          []FieldTile // the farm field tiles (GOAL.md L25): FieldSize² at scale 1, scaled by T1's --resource-scale
+	fieldGen       int         // bumped when a field tile is added or taken down
+	fieldIndex     []int32     // tile -> field index, -1 for none; rebuilt when fieldGen moves
+	fieldIndexGen  int         // the fieldGen fieldIndex was built for
 	fieldSize      int         // T1: field side in tiles (4 at scale 1)
 	bushCap        int         // T1: berries a bush holds (5 at scale 1)
 	resScale       float64     // T1: the --resource-scale F this world was built with (1 = stock)
@@ -552,6 +555,7 @@ type World struct {
 	// layout.go: the steps on every square that has any, the squares walked
 	// today, and what picks among the allowed spots (only the proof sets it).
 	wear      map[int]int
+	wearList  []int // the key set of wear, kept by walk and fadePaths
 	dayWalked int
 	// stonepaths.go: squares paved with stone, and work banked on squares
 	// being paved (nil until the first stone work).
@@ -571,6 +575,19 @@ type World struct {
 	// built once by the first search (layout.go, tidy.go). The map
 	// size never changes while a world lives, so it is never rebuilt.
 	nbrs [][]int
+	// nearStore and nearStoreKey are the squares next to a finished
+	// storehouse, rebuilt only when a storehouse changes (engine.go);
+	// the scratch holds the key being read off the storehouses, so a
+	// call allocates nothing. blockedCache, blockedKey and
+	// blockedLayout are the same for blocked() (layout.go), with
+	// blockedScratch for its key.
+	nearStore        []bool
+	nearStoreKey     []int64
+	nearStoreScratch []int64
+	blockedCache     []bool
+	blockedKey       []buildingSig
+	blockedLayout    bool
+	blockedScratch   []buildingSig
 	// dayStoneIn is the stone brought into the store today (goal-7 M6: the
 	// metrics row carries it; endTick resets it with the day's counters).
 	dayStoneIn int
@@ -753,6 +770,7 @@ func NewWorldSized(seed int64, villagers int, resourceScale float64, size int) *
 			x, y := FieldX0+w.margin()+fx, FieldY0+w.margin()+fy
 			w.tiles[y*w.size+x] = Grass
 			w.field = append(w.field, FieldTile{X: x, Y: y})
+			w.fieldGen++
 		}
 	}
 	// The berry bushes stand on grass next to a forest (GOAL.md L29), so
@@ -924,14 +942,26 @@ func (w *World) BushRegrowEvery() int {
 	return n
 }
 
-// fieldAt returns the index of the field tile at (x,y), or -1.
+// fieldAt returns the index of the field tile at (x,y), or -1. The
+// field changes only when a tile is added or taken down, so the tile
+// to index map is kept and rebuilt when fieldGen moves.
 func (w *World) fieldAt(x, y int) int {
-	for i := range w.field {
-		if w.field[i].X == x && w.field[i].Y == y {
-			return i
+	if w.fieldIndex == nil || w.fieldIndexGen != w.fieldGen {
+		w.fieldIndex = make([]int32, len(w.tiles))
+		for i := range w.fieldIndex {
+			w.fieldIndex[i] = -1
 		}
+		for i, f := range w.field {
+			if f.X >= 0 && f.X < w.size && f.Y >= 0 && f.Y < w.size && w.fieldIndex[f.Y*w.size+f.X] < 0 {
+				w.fieldIndex[f.Y*w.size+f.X] = int32(i) // the first tile there, as the loop gave
+			}
+		}
+		w.fieldIndexGen = w.fieldGen
 	}
-	return -1
+	if x < 0 || x >= w.size || y < 0 || y >= w.size {
+		return -1
+	}
+	return int(w.fieldIndex[y*w.size+x])
 }
 
 func (w *World) Feed() []Event {

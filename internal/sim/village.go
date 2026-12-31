@@ -854,6 +854,7 @@ func (w *World) addPlotTiles(bi int) {
 				continue
 			}
 			w.field = append(w.field, FieldTile{X: x, Y: y})
+			w.fieldGen++
 			added++
 		}
 	}

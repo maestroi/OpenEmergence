@@ -757,6 +757,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	}
 	for _, f := range doc.Field {
 		w.field = append(w.field, FieldTile{X: f.X, Y: f.Y, Planted: f.Planted, Growth: f.Growth, Roots: f.Roots})
+		w.fieldGen++
 	}
 	for _, sv := range doc.Villagers {
 		job := sv.Job

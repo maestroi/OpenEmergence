@@ -383,6 +383,7 @@ func (w *World) addNeatPlot(bi int) bool {
 		squares, corner, _, _ := w.farmhouse(b.X, b.Y, w.farmland())
 		for _, t := range squares {
 			w.field = append(w.field, FieldTile{X: t % w.size, Y: t / w.size})
+			w.fieldGen++
 		}
 		w.buildings[bi].Corner = corner + 1
 		return true
@@ -399,6 +400,7 @@ func (w *World) addNeatPlot(bi int) bool {
 	for dy := 0; dy < fh; dy++ {
 		for dx := 0; dx < fw; dx++ {
 			w.field = append(w.field, FieldTile{X: x + dx, Y: y + dy})
+			w.fieldGen++
 		}
 	}
 	return true
@@ -514,11 +516,7 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 	for t := range enter {
 		enter[t], cost[t] = grass, -1
 	}
-	for t, steps := range w.wear {
-		if steps >= worn {
-			enter[t] = 100
-		}
-	}
+	w.markWorn(enter, worn)
 	if w.stonePathsOn() {
 		for t := range w.stonePaths {
 			enter[t] = stone
@@ -551,33 +549,20 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 		cost[t] = 0
 		paths = append(paths, int32(t))
 	}
-	tiles := w.tiles
+	tiles, bridgeTiles, bridgeHyp := w.tiles, w.bridgeTiles, w.bridgeHyp
 	nbrs := w.neighbours()
 	for nextS < len(stones) || nextP < len(paths) || nextR < len(rest) || nextC < len(crops) {
 		// The head of each queue in turn: the cheapest head goes
 		// first, ties take stone, then path, then grass, then crop.
-		which, best := -1, int32(0)
-		if nextS < len(stones) && (which < 0 || cost[stones[nextS]] < best) {
-			which, best = 0, cost[stones[nextS]]
-		}
-		if nextP < len(paths) && (which < 0 || cost[paths[nextP]] < best) {
-			which, best = 1, cost[paths[nextP]]
-		}
-		if nextR < len(rest) && (which < 0 || cost[rest[nextR]] < best) {
-			which, best = 2, cost[rest[nextR]]
-		}
-		if nextC < len(crops) && (which < 0 || cost[crops[nextC]] < best) {
-			which, best = 3, cost[crops[nextC]]
-		}
 		var t int
-		switch which {
-		case 0:
+		switch {
+		case nextS < len(stones) && (nextP >= len(paths) || cost[stones[nextS]] <= cost[paths[nextP]]) && (nextR >= len(rest) || cost[stones[nextS]] <= cost[rest[nextR]]) && (nextC >= len(crops) || cost[stones[nextS]] <= cost[crops[nextC]]):
 			t = int(stones[nextS])
 			nextS++
-		case 1:
+		case nextP < len(paths) && (nextR >= len(rest) || cost[paths[nextP]] <= cost[rest[nextR]]) && (nextC >= len(crops) || cost[paths[nextP]] <= cost[crops[nextC]]):
 			t = int(paths[nextP])
 			nextP++
-		case 2:
+		case nextR < len(rest) && (nextC >= len(crops) || cost[rest[nextR]] <= cost[crops[nextC]]):
 			t = int(rest[nextR])
 			nextR++
 		default:
@@ -587,8 +572,9 @@ func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, pr
 		if fits != nil && cost[t] > 0 && fits(t) {
 			return t, cost, prev
 		}
+		wallT := walls[t]
 		for _, u := range nbrs[t] {
-			if cost[u] >= 0 || tiles[u] != Grass && !(bridges && w.bridgeTiles[u]) && !w.bridgeHyp[u] || walls[u] && !walls[t] {
+			if cost[u] >= 0 || tiles[u] != Grass && !(bridges && bridgeTiles[u]) && !bridgeHyp[u] || walls[u] && !wallT {
 				continue
 			}
 			cost[u], prev[u] = cost[t]+enter[u], int32(t)
