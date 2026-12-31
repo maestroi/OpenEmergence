@@ -70,6 +70,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     // follow somebody of another pair, by the page's own button
     await js(`select(state.talks.find(t => !talksSeen.has(talkKey(t))).a)`);
     await sleep(300);
+    await js(`document.querySelector("#follow").scrollIntoView({ block: "center" })`); // below the screen on a phone
     await click(await middle("#follow"));
     await until(`!talkBox.hidden && document.querySelectorAll("#talk .lines p:not(.note)").length > 2`, name + ": following opens no words");
     console.log(name + ", followed:\n  " + (await whole()).join("\n  "));

@@ -442,6 +442,11 @@ func (w *World) bridgeWork(i int) string {
 						w.bridgeTiles = map[int]bool{}
 					}
 					w.bridgeTiles[t] = true
+					// The square is walkable now, but no tile changed:
+					// lands() must not reuse the pieces keyed on the
+					// tiles alone (speed.go), or the two shores stay
+					// separate until a save and load starts afresh.
+					w.landAt, w.landOf = -1, nil
 					w.finishBridgeTile(t)
 				}
 				return "bridge"

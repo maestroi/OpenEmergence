@@ -512,7 +512,7 @@ func TestTownToolmaker(t *testing.T) {
 	}
 	v := &w.villagers[0]
 	v.shift.Slot, v.shift.Need, v.shift.Do = "morning", true, ""
-	if ev := w.applyChoice(0, Choice{Do: "toolmaker", Why: "test", Source: "stub"}); len(ev) != 1 {
+	if ev := w.applyChoice(0, Choice{Do: "toolmaker", Why: "test", Source: "stub"}, false); len(ev) != 1 {
 		t.Fatal("the toolmaker answer was dropped")
 	}
 	if v.Job != "toolmaker" || v.shift.Do != "toolmaker" {
@@ -633,7 +633,7 @@ func TestTownToolmaker(t *testing.T) {
 		t.Fatal("town 0: tools are wanted or offered")
 	}
 	w5.villagers[0].shift.Need, w5.villagers[0].shift.Slot = true, "morning"
-	if ev := w5.applyChoice(0, Choice{Do: "toolmaker", Source: "stub"}); len(ev) != 0 {
+	if ev := w5.applyChoice(0, Choice{Do: "toolmaker", Source: "stub"}, false); len(ev) != 0 {
 		t.Fatal("town 0: a toolmaker answer was accepted")
 	}
 	w6 := townHamlet(t, 45, 2)

@@ -105,6 +105,7 @@ const {chromium} = require(process.env.OE_PWDIR);
   const ok = await p.waitForFunction(() => {
     const sel = document.querySelector('select#speed');
     if (!sel) return false;
+    document.getElementById('more').open = true; // on a phone it is in the menu
     const sr = sel.getBoundingClientRect();
     if (sr.width === 0) return false;
     const vals = [...sel.options].map(o => o.value);

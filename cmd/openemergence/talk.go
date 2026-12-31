@@ -25,15 +25,16 @@ const (
 
 // talkJSON is a conversation that goes on now, for /api/state.
 type talkJSON struct {
-	A     int `json:"a"`
-	B     int `json:"b"`
-	Since int `json:"since"` // with the two ids this names it
+	A     int  `json:"a"`
+	B     int  `json:"b"`
+	Since int  `json:"since"`         // with the two ids this names it
+	Day   bool `json:"day,omitempty"` // begun by day, not in the evening
 }
 
 func talksOf(w *sim.World) []talkJSON {
 	var out []talkJSON
 	for _, t := range w.Talks() {
-		out = append(out, talkJSON{t.A, t.B, t.Since})
+		out = append(out, talkJSON{t.A, t.B, t.Since, t.Day})
 	}
 	return out
 }
@@ -116,6 +117,16 @@ func (t *talkRoom) hear(box *worldBox, mu *sync.Mutex, panel *brainPanel, a, b i
 		}
 		go t.write(s, w.TalkView(talk), model)
 		return s
+	}
+	// They no longer talk: a conversation somebody already opened stays
+	// readable to its last line after the two have parted, so return
+	// the one being written or written for this pair.
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for k, s := range t.spoken {
+		if k.world == w && ((k.a == a && k.b == b) || (k.a == b && k.b == a)) {
+			return s
+		}
 	}
 	return nil
 }

@@ -49,8 +49,8 @@ go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 printf '{"rules":[{"name":"school_children","value":20}]}\n' > "$RULES_B"
 "$BIN" run --seed 1 --ticks "$TICKS" --llm stub --save "$SAVE_A" >/dev/null 2>&1 \
 	|| die "the saved village could not be played (seed 1, $TICKS ticks)"
-"$BIN" run --seed 4 --ticks "$TICKS" --llm stub --rules "$RULES_B" --save "$SAVE_B" >/dev/null 2>&1 \
-	|| die "world B could not be played (seed 4, $TICKS ticks, school_children 20)"
+"$BIN" run --seed 10 --ticks "$TICKS" --llm stub --rules "$RULES_B" --save "$SAVE_B" >/dev/null 2>&1 \
+	|| die "world B could not be played (seed 10, $TICKS ticks, school_children 20)"
 
 # World B, if it has no child with home_teacher at TICKS: home
 # teaching shows before the school stands and is hidden once a child
@@ -72,7 +72,7 @@ if ! b_has_home "$SAVE_B"; then
 	_back=21
 	_start=$((TICKS - _back*144))
 	_prev=/tmp/opencode/school-page-B-back.json
-	"$BIN" run --seed 4 --ticks "$_start" --llm stub --rules "$RULES_B" --save "$_prev" >/dev/null 2>&1 \
+	"$BIN" run --seed 10 --ticks "$_start" --llm stub --rules "$RULES_B" --save "$_prev" >/dev/null 2>&1 \
 		|| die "world B could not be played back to tick $_start"
 	for _day in $(seq 1 $_back); do
 		_next=/tmp/opencode/school-page-B-day$((TICKS/144 - _back + _day)).json

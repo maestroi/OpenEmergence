@@ -91,6 +91,24 @@ type ChoiceView struct {
 	WoodRoom, StoneRoom int
 	// Stumps is how many stumps wait for a sapling; -1 when nobody plants.
 	Stumps int
+	// React is what the choice is about, when Slot is "react": a birth,
+	// a death or a burned building. Mind is one short line about what
+	// stays on the person's mind, for every slot.
+	React ReactionView
+	Mind  string
+	// Charisma is the person's own sociability (people.go), 0 without it.
+	Charisma int
+}
+
+// ReactionView is what a villager knows when asked to go there or carry
+// on: what happened, to whom, and how it feels about that person.
+type ReactionView struct {
+	Kind    string // "birth", "death" or "fire"
+	Subject string
+	Other   string
+	Tick    int
+	Feeling int  // what it feels for the person it happened to
+	Close   bool // family, not only friends
 }
 
 // Chooser is a Brain that answers choices. ErrChoicePending says that the
@@ -188,6 +206,7 @@ func (w *World) shiftTick(events []Event) []Event {
 		}
 	}
 	events = append(events, w.choices()...)
+	w.reactPendingStep() // react.go: after the job choices, queue reactions for the next tick
 	for i := range w.villagers {
 		v := &w.villagers[i]
 		if v.Dead {
@@ -217,14 +236,14 @@ func (w *World) shiftTick(events []Event) []Event {
 // replay applies the recorded ones instead, at this same point of the tick.
 func (w *World) choices() []Event {
 	var events []Event
-	apply := func(name string, c Choice) {
+	apply := func(name string, c Choice, react bool) {
 		if i := w.villagerByName(name); i >= 0 {
-			events = append(events, w.applyChoice(i, c)...)
+			events = append(events, w.applyChoice(i, c, react)...)
 		}
 	}
 	if rb, ok := w.brain.(*replayBrain); ok {
 		for _, d := range rb.queue {
-			apply(d.Villager, Choice{Do: d.Action, Why: d.Reason, Source: d.Source})
+			apply(d.Villager, Choice{Do: d.Action, Why: d.Reason, Source: d.Source}, d.Action == "go there" || d.Action == "carry on")
 		}
 		return events
 	}
@@ -238,7 +257,7 @@ func (w *World) choices() []Event {
 	})
 	if late != nil {
 		for _, a := range late.ChoiceArrivals() {
-			apply(a.Name, a.Choice)
+			apply(a.Name, a.Choice, a.Choice.Do == "go there" || a.Choice.Do == "carry on")
 		}
 	}
 	asked := 0
@@ -251,21 +270,72 @@ func (w *World) choices() []Event {
 	if w.spreadOn() && len(w.villagers) > 0 {
 		start = w.tick % len(w.villagers)
 	}
+	// One scan collects who has a job choice due and who has a
+	// reaction due (react.go); the asks then run in three phases over
+	// that list: job and evening choices first (up to four of the
+	// five), reactions with the fifth, then jobs again. A job choice
+	// never waits for a reaction, and a reaction never starves behind
+	// a busy morning: the spread_day cap of five a tick still holds.
+	// The ask order is the old three-pass order, but one scan.
+	var jobs, reacts []int
 	for off := range len(w.villagers) {
 		i := (start + off) % len(w.villagers)
 		v := &w.villagers[i]
-		// spread.go: with the rule on, at most five questions land in
-		// one tick; the rest stay due and are asked on the next tick.
+		if v.Dead || v.Sleeping || v.reactActive || late != nil && late.Waiting(v.Name) {
+			continue
+		}
+		if v.shift.Need {
+			jobs = append(jobs, i)
+		}
+		if v.reactNeed {
+			reacts = append(reacts, i)
+		}
+	}
+	ask := func(i int, react bool, limit int) {
+		if w.spreadOn() && asked >= limit {
+			return
+		}
+		slot := w.villagers[i].shift.Slot
+		if react {
+			slot = "react"
+		}
+		if c, err := ch.Choose(w.choiceViewSlot(i, slot)); err == nil {
+			asked++
+			apply(w.villagers[i].Name, c, react)
+		}
+	}
+	askedJobs := 0
+	for _, i := range jobs {
+		if w.spreadOn() && asked >= 4 {
+			break
+		}
+		ask(i, false, 4)
+		askedJobs++
+	}
+	for _, i := range reacts {
+		if w.reactScarce() {
+			break // scarce: no react ask this tick, so a job choice keeps the fifth slot
+		}
 		if w.spreadOn() && asked >= 5 {
 			break
 		}
-		if v.Dead || v.Sleeping || !v.shift.Need || late != nil && late.Waiting(v.Name) {
-			continue
+		ask(i, true, 5)
+	}
+	// Jobs not yet attempted, plus any attempted ask that failed and
+	// left the choice due — as the old third pass re-scanned.
+	for _, i := range jobs[:askedJobs] {
+		if w.villagers[i].shift.Need {
+			if w.spreadOn() && asked >= 5 {
+				break
+			}
+			ask(i, false, 5)
 		}
-		if c, err := ch.Choose(w.choiceView(i)); err == nil {
-			asked++
-			apply(v.Name, c)
+	}
+	for _, i := range jobs[askedJobs:] {
+		if w.spreadOn() && asked >= 5 {
+			break
 		}
+		ask(i, false, 5)
 	}
 	return events
 }
@@ -276,6 +346,9 @@ func (w *World) choices() []Event {
 // teacher (school.go) only while a school stands. Person.Work stays the
 // eight jobs of ShiftJobs: teacher is a job a day, not an experience.
 func (w *World) slotOptions(slot string) []string {
+	if slot == "react" {
+		return []string{"go there", "carry on"}
+	}
 	if slot == "evening" {
 		return EveningChoices
 	}
@@ -303,8 +376,42 @@ func (w *World) offeredJobs(i int, slot string) []string {
 // applyChoice starts what villager i chose. An answer that is not on offer now
 // is dropped, like a morning's answer that lands in the evening; the choice
 // stays due and is asked again.
-func (w *World) applyChoice(i int, c Choice) []Event {
+func (w *World) applyChoice(i int, c Choice, react bool) []Event {
 	v, s := &w.villagers[i], &w.villagers[i].shift
+	if react && v.reactNeed {
+		// A reaction keeps the job it was doing: only the walk changes.
+		// First things first: if the village has turned scarce since
+		// the ask was queued, the ask stays pending instead of being
+		// answered, so nobody sets out while the store is short. A
+		// `go there` answered while hungry, carrying water or while a
+		// building still burns is recorded but starts no trip.
+		if v.Dead || v.reactAsk.ID == 0 || !slices.Contains(w.offeredJobs(i, "react"), c.Do) || w.reactScarce() {
+			return nil
+		}
+		ev2 := v.reactAsk
+		v.reactAsk = Reaction{}
+		v.reactNeed = false
+		w.reactAsked++
+		if c.Do == "go there" {
+			w.reactWent++
+		}
+		w.askCounts["decision"]++
+		w.countSource(c.Source)
+		w.countClass(Decision{Source: c.Source}, "decision")
+		w.decisions = append(w.decisions, SaveDecision{Tick: w.tick, Villager: v.Name, Action: c.Do, Reason: c.Why, Source: c.Source})
+		v.recent = append(v.recent, RecentDecision{Tick: w.tick, Action: c.Do, Reason: c.Why})
+		if len(v.recent) > 10 {
+			v.recent = v.recent[len(v.recent)-10:]
+		}
+		ev := Event{Tick: w.tick, Villager: v.Name, Action: c.Do, Reason: c.Why, Source: c.Source}
+		w.pushFeed(ev)
+		if c.Do == "go there" && ev2.ID != 0 && w.fire == nil && !w.reactExcluded(i, ev2) {
+			if w.startReactTrip(i, ev2) {
+				w.reactFeedLine(v.Name, ev2)
+			}
+		}
+		return []Event{ev}
+	}
 	if v.Dead || !s.Need || !slices.Contains(w.offeredJobs(i, s.Slot), c.Do) {
 		return nil
 	}
@@ -314,8 +421,8 @@ func (w *World) applyChoice(i int, c Choice) []Event {
 			s.Last = s.Do
 		}
 		s.Do, s.Why = c.Do, c.Why
-		if s.Goal != "meal" {
-			v.path = nil
+		if s.Goal != "meal" && !v.reactActive {
+			v.path = nil // a trip keeps its own walk (react.go)
 		}
 	}
 	if slices.Contains(ShiftJobs, c.Do) || c.Do == "teacher" {
@@ -347,6 +454,12 @@ func (w *World) applyChoice(i int, c Choice) []Event {
 func (w *World) shiftStep(i int) (act, note string) {
 	if w.fightStep(i) { // goal-9 M4: the fire comes before every other tick
 		return "carry_water", ""
+	}
+	if v := &w.villagers[i]; v.reactActive {
+		if act := w.reactStep(i); act != "" {
+			return act, ""
+		}
+		// the trip is over: fall through to the day's work
 	}
 	v, s := &w.villagers[i], &w.villagers[i].shift
 	sh := w.ShiftOf(i) // spread.go: this person's hours, 0 with the rule off
@@ -455,6 +568,12 @@ func (w *World) shiftStep(i int) (act, note string) {
 	if w.goHomeOn() && !(s.Goal == "meal" && w.teacherOn() && w.schoolGoer(i)) && !(w.schoolOpen() && w.schoolMorningParticipant(i)) && !w.schoolEarly(i) && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.ruleAt(ruleEnergyAt) || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
 		return "", ""
 	}
+	if v.dayTalkUntil > w.tick {
+		// daytalk.go: a day talk pauses a walk for its few ticks; the
+		// path is kept and resumed when it is over.
+		v.Action = "talk"
+		return "talk", ""
+	}
 	if len(v.path) > 0 {
 		if night && w.teacherOn() && w.schoolGoer(i) && v.Energy < w.ruleAt(ruleEnergyAt) {
 			// school.go: a school-goer never walks itself to
@@ -550,6 +669,9 @@ func (w *World) shiftStep(i int) (act, note string) {
 			w.walkTo(i, x, y, "")
 		}
 		return "", ""
+	}
+	if act = w.dayTalk(i); act != "" {
+		return act, ""
 	}
 	defer func() {
 		if act == "" && len(v.path) == 0 {
@@ -861,7 +983,7 @@ func (w *World) chat(i int) string {
 	d := w.charm(i, bj, w.pairWarmth(v.Name, w.villagers[bj].Name))
 	w.adjustRelation(i, bj, d)
 	w.adjustRelation(bj, i, d)
-	w.noteChat(i, bj, d) // talk.go: for whoever watches
+	w.noteChat(i, bj, d, false) // talk.go: for whoever watches
 	v.Action = "talk"
 	return "talk"
 }
@@ -1266,9 +1388,15 @@ func (w *World) foodReserve(n int) int {
 }
 
 func (w *World) choiceView(i int) ChoiceView {
+	return w.choiceViewSlot(i, w.villagers[i].shift.Slot)
+}
+
+// choiceViewSlot builds the view for one ask: the job or evening slot,
+// or "react" (react.go) with the event it is about.
+func (w *World) choiceViewSlot(i int, slot string) ChoiceView {
 	v, s := &w.villagers[i], &w.villagers[i].shift
 	c := ChoiceView{
-		Name: v.Name, Personality: v.Personality, Slot: s.Slot, Options: w.offeredJobs(i, s.Slot), Places: w.placesOf(), Tick: w.tick,
+		Name: v.Name, Personality: v.Personality, Slot: slot, Options: w.offeredJobs(i, slot), Places: w.placesOf(), Tick: w.tick,
 		Hunger: v.Hunger, Energy: v.Energy, Health: v.Health, Home: v.Home >= 0, Last: s.Last, Failed: s.Failed,
 		Food: w.village.Food + w.village.Fish, Wood: w.village.Wood, Stone: w.village.Stone,
 		Free: w.villageFree(), Cap: w.villageCapacity(), Tiles: len(w.field), Lacks: w.lacks(), Jobs: map[string]int{},
@@ -1298,6 +1426,15 @@ func (w *World) choiceView(i int) ChoiceView {
 		}
 	} else {
 		c.SchoolDist = -1
+	}
+	if slot == "react" && v.reactAsk.ID != 0 {
+		c.React = w.reactionView(i, v.reactAsk)
+	}
+	if mind, ok := w.Mind(i); ok {
+		c.Mind = mind.About
+	}
+	if p, ok := w.Person(i); ok {
+		c.Charisma = p.Stats[Charisma]
 	}
 	c.Pop, c.Adults, c.Outside = w.people()
 	c.Reserve = w.foodReserve(c.Pop)

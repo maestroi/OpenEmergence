@@ -185,10 +185,26 @@ type SaveVillager struct {
 	WasTeacher     bool     `json:"wasTeacher,omitempty"`     // school.go: chose teacher this morning
 	Stride         int      `json:"stride,omitempty"`         // layout: the part of a step that is left over
 	FieldWalk      bool     `json:"fieldWalk,omitempty"`      // tidy: this walk starts or ends on a field
-	Action         string   `json:"action"`
-	Dead           bool     `json:"dead"`
-	Sleeping       bool     `json:"sleeping"`
-	Path           [][2]int `json:"path"`
+	// daytalk.go: the day-talk counters and partners ride the save, so a
+	// village loaded mid-day keeps its limits (omitempty: a world without
+	// the rule keeps its document as it was).
+	DayTalkDay      int   `json:"dayTalkDay,omitempty"`
+	DayTalkBegun    int   `json:"dayTalkBegun,omitempty"`
+	DayTalkPartners []int `json:"dayTalkPartners,omitempty"`
+	LastDayTalk     int   `json:"lastDayTalk,omitempty"`
+	DayTalkUntil    int   `json:"dayTalkUntil,omitempty"`
+	// react.go: what the person has heard, the reaction it is asked
+	// about, and a trip to an event it went to (omitempty: a world
+	// without the rule keeps its document as it was).
+	Mind         *Reaction `json:"mind,omitempty"`
+	ReactAsk     *Reaction `json:"reactAsk,omitempty"`
+	ReactTrip    *Reaction `json:"reactTrip,omitempty"`
+	ReactUntil   int       `json:"reactUntil,omitempty"`
+	ReactArrived bool      `json:"reactArrived,omitempty"`
+	Action       string    `json:"action"`
+	Dead         bool      `json:"dead"`
+	Sleeping     bool      `json:"sleeping"`
+	Path         [][2]int  `json:"path"`
 	// GatherIntent is M5's walk-fulfilled model gather: the save holds the
 	// whole world state, so a resumed walker keeps finishing its gather.
 	GatherIntent bool `json:"gatherIntent,omitempty"`
@@ -238,6 +254,12 @@ type SaveBuilding struct {
 	Corner      int    `json:"corner,omitempty"`      // sizes: where a farmhouse stands in its block
 }
 
+// SaveReactNotice is one reaction event not all asked about yet.
+type SaveReactNotice struct {
+	Event Reaction `json:"event"`
+	Left  []int    `json:"left,omitempty"`
+}
+
 // SaveDoc is the whole save file's shape. RNG records the seed the world's
 // RNG was built from — math/rand is deterministic from its seed, so the
 // seed is the state (the engine never draws from it after world creation).
@@ -266,6 +288,7 @@ type SaveDoc struct {
 	StonePaths       map[int]bool   `json:"stonePaths,omitempty"`       // stonepaths.go: the paved squares
 	StoneWork        map[int]int    `json:"stoneWork,omitempty"`        // stonepaths.go: work banked on squares being paved
 	Bridges          []SaveBridge   `json:"bridges,omitempty"`          // bridges.go: finished and planned bridges
+	BridgeTiles      map[int]bool   `json:"bridgeTiles,omitempty"`      // bridges.go: squares of any bridge already standing, including a plan not yet done
 	BridgeWork       map[int]int    `json:"bridgeWork,omitempty"`       // bridges.go: work banked on squares being built
 	Size             int            `json:"size,omitempty"`             // squares on a side of the map (0 = 64, from before maps had a size)
 	Stage            int            `json:"stage,omitempty"`            // evolve: the village's stage, 0 = the first
@@ -296,9 +319,12 @@ type SaveDoc struct {
 	// today's behaviour. The replay's model-first loop only consumes a
 	// recorded decision for a model-backed live run: a stub world's
 	// recorded decision belongs to the trigger that recorded it (Isla @224).
-	ModelRun int      `json:"modelRun,omitempty"`
-	Hashes   []uint64 `json:"hashes,omitempty"`
-	States   []uint64 `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
+	ModelRun int `json:"modelRun,omitempty"`
+	// react.go: events not all asked about yet, and the event count.
+	ReactPending []SaveReactNotice `json:"reactPending,omitempty"`
+	ReactSeq     int               `json:"reactSeq,omitempty"`
+	Hashes       []uint64          `json:"hashes,omitempty"`
+	States       []uint64          `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
 }
 
 // mapSize is the size of the document's map.
@@ -318,7 +344,7 @@ func (d SaveDoc) mapSize() int {
 var preChangeRuleDefaults = []struct {
 	name string
 	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"real_names", 0}, {"go_home", 0}, {"school", 0}, {"stone_paths", 0}, {"bridges", 0}, {"spread_day", 0}, {"life_days", 120}, {"child_days", 12}}
+}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"layout", 0}, {"evolve", 0}, {"years", 0}, {"town", 0}, {"nature", 0}, {"people", 0}, {"disasters", 0}, {"tidy", 0}, {"writing", 0}, {"land", 0}, {"sizes", 0}, {"care", 0}, {"real_names", 0}, {"go_home", 0}, {"school", 0}, {"stone_paths", 0}, {"bridges", 0}, {"spread_day", 0}, {"day_talk", 0}, {"life_days", 120}, {"child_days", 12}}
 
 // applyPreChangeDefaults gives a world the rules a pre-change save ran with.
 func applyPreChangeDefaults(w *World) error {
@@ -380,6 +406,7 @@ func (w *World) Snapshot() SaveDoc {
 	if w.bridge != nil {
 		doc.Bridges = append(doc.Bridges, SaveBridge{Tiles: slices.Clone(w.bridge.Tiles), Done: w.bridge.Done, Saved: w.bridge.Saved})
 	}
+	doc.BridgeTiles = copyTileSet(w.bridgeTiles)
 	doc.BridgeWork = copyIntMap(w.bridgeWorkBank)
 	doc.Deaths = w.Deaths()
 	doc.Lives = w.lives.copy()
@@ -409,25 +436,47 @@ func (w *World) Snapshot() SaveDoc {
 			WorkKind: v.workKind, WorkTile: v.workTile, StoneTile: v.stoneTile, BridgeTile: v.bridgeTile,
 			Tool:   v.Tool,
 			Fights: v.fights, Bucket: v.bucket, Poured: v.poured,
-			Knows:          slices.Clone(v.Knows),
-			WellBuilt:      v.WellBuilt,
-			CanWrite:       v.CanWrite,
-			BookWork:       v.bookWork,
-			BookSubject:    v.bookSubject,
-			ArchiveBuilt:   v.ArchiveBuilt,
-			WriteDays:      v.writeDays,
-			SchoolMornings: v.schoolMornings,
-			AtSchoolTicks:  v.atSchoolTicks,
-			WasTeacher:     v.wasTeacher,
-			Stride:         v.stride,
-			FieldWalk:      v.fieldWalk,
-			Action:         v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
+			Knows:           slices.Clone(v.Knows),
+			WellBuilt:       v.WellBuilt,
+			CanWrite:        v.CanWrite,
+			BookWork:        v.bookWork,
+			BookSubject:     v.bookSubject,
+			ArchiveBuilt:    v.ArchiveBuilt,
+			WriteDays:       v.writeDays,
+			SchoolMornings:  v.schoolMornings,
+			AtSchoolTicks:   v.atSchoolTicks,
+			WasTeacher:      v.wasTeacher,
+			Stride:          v.stride,
+			FieldWalk:       v.fieldWalk,
+			DayTalkDay:      v.dayTalkDay,
+			DayTalkBegun:    v.dayTalkBegun,
+			DayTalkPartners: append([]int(nil), v.dayTalkPartners...),
+			LastDayTalk:     v.lastDayTalk,
+			DayTalkUntil:    v.dayTalkUntil,
+			ReactUntil:      v.reactUntil,
+			ReactArrived:    v.reactArrived,
+			Action:          v.Action, Dead: v.Dead, Sleeping: v.Sleeping,
 			Job:          v.Job,
 			IsChild:      v.IsChild,
 			BornTick:     v.bornTick,
 			Path:         append([][2]int(nil), v.path...),
 			GatherIntent: v.gatherIntent,
 			PlanIdx:      -1,
+		}
+		if v.mind.ID != 0 {
+			mind := v.mind
+			mind.Residents = append([]int(nil), v.mind.Residents...)
+			sv.Mind = &mind
+		}
+		if v.reactAsk.ID != 0 {
+			ask := v.reactAsk
+			ask.Residents = append([]int(nil), v.reactAsk.Residents...)
+			sv.ReactAsk = &ask
+		}
+		if v.reactActive {
+			trip := v.reactTrip
+			trip.Residents = append([]int(nil), v.reactTrip.Residents...)
+			sv.ReactTrip = &trip
 		}
 		if v.shift != (ShiftState{}) {
 			shift := v.shift
@@ -514,6 +563,12 @@ func (w *World) Snapshot() SaveDoc {
 	} else {
 		doc.ModelRun = 2
 	}
+	for _, n := range w.reactPending {
+		ev := n.Event
+		ev.Residents = append([]int(nil), n.Event.Residents...)
+		doc.ReactPending = append(doc.ReactPending, SaveReactNotice{Event: ev, Left: append([]int(nil), n.Left...)})
+	}
+	doc.ReactSeq = w.reactSeq
 	for _, r := range w.Rules().List() {
 		doc.Rules = append(doc.Rules, SaveRule{Name: r.Name, Value: r.Value})
 	}
@@ -628,12 +683,14 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		rockWork:       copyIntMap(doc.RockWork),
 		rockAt:         copyIntMap(doc.Rocks),
 		birthCooldown:  copyIntMap(doc.BirthCooldown), // goal-4 M1d (a pre-M1d document reads no cooldown)
+		reactSeq:       doc.ReactSeq,                  // react.go
 		births:         doc.Births,
 		deaths:         slices.Clone(doc.Deaths),
 		wear:           copyIntMap(doc.Wear),
 		stonePaths:     copyTileSet(doc.StonePaths),
 		stoneBank:      copyIntMap(doc.StoneWork),
 		bridgeWorkBank: copyIntMap(doc.BridgeWork),
+		bridgeTiles:    copyTileSet(doc.BridgeTiles), // bridges.go: standing squares, including a plan not yet done
 	}
 	for _, sb := range doc.Bridges { // bridges.go: done bridges stand, the plan resumes
 		b := Bridge{Tiles: slices.Clone(sb.Tiles), Done: sb.Done, Saved: sb.Saved}
@@ -688,6 +745,11 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	// As NewWorldSized does it. Not from the number of saved field tiles: farm
 	// plots add to those, and the village would keep clear of a bigger field.
 	w.fieldSize = max(1, int(math.Ceil(math.Sqrt(FieldSize*FieldSize*w.resScale))))
+	for _, n := range doc.ReactPending { // react.go (a pre-reaction document reads none)
+		ev := n.Event
+		ev.Residents = append([]int(nil), n.Event.Residents...)
+		w.reactPending = append(w.reactPending, reactNotice{Event: ev, Left: append([]int(nil), n.Left...)})
+	}
 	for _, b := range doc.Bushes {
 		i := b.Y*w.size + b.X
 		w.bushAt[i] = len(w.bushes)
@@ -695,6 +757,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 	}
 	for _, f := range doc.Field {
 		w.field = append(w.field, FieldTile{X: f.X, Y: f.Y, Planted: f.Planted, Growth: f.Growth, Roots: f.Roots})
+		w.fieldGen++
 	}
 	for _, sv := range doc.Villagers {
 		job := sv.Job
@@ -709,19 +772,26 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			workKind: sv.WorkKind, workTile: sv.WorkTile, stoneTile: sv.StoneTile, bridgeTile: sv.BridgeTile,
 			Tool:   sv.Tool,
 			fights: sv.Fights, bucket: sv.Bucket, poured: sv.Poured,
-			Knows:          append([]string(nil), sv.Knows...),
-			WellBuilt:      sv.WellBuilt,
-			CanWrite:       sv.CanWrite,
-			bookWork:       sv.BookWork,
-			bookSubject:    sv.BookSubject,
-			ArchiveBuilt:   sv.ArchiveBuilt,
-			writeDays:      sv.WriteDays,
-			schoolMornings: sv.SchoolMornings,
-			atSchoolTicks:  sv.AtSchoolTicks,
-			wasTeacher:     sv.WasTeacher,
-			stride:         sv.Stride,
-			fieldWalk:      sv.FieldWalk,
-			Action:         sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
+			Knows:           append([]string(nil), sv.Knows...),
+			WellBuilt:       sv.WellBuilt,
+			CanWrite:        sv.CanWrite,
+			bookWork:        sv.BookWork,
+			bookSubject:     sv.BookSubject,
+			ArchiveBuilt:    sv.ArchiveBuilt,
+			writeDays:       sv.WriteDays,
+			schoolMornings:  sv.SchoolMornings,
+			atSchoolTicks:   sv.AtSchoolTicks,
+			wasTeacher:      sv.WasTeacher,
+			stride:          sv.Stride,
+			fieldWalk:       sv.FieldWalk,
+			dayTalkDay:      sv.DayTalkDay,
+			dayTalkBegun:    sv.DayTalkBegun,
+			dayTalkPartners: append([]int(nil), sv.DayTalkPartners...),
+			lastDayTalk:     sv.LastDayTalk,
+			dayTalkUntil:    sv.DayTalkUntil,
+			reactUntil:      sv.ReactUntil,
+			reactArrived:    sv.ReactArrived,
+			Action:          sv.Action, Dead: sv.Dead, Sleeping: sv.Sleeping,
 			Job:          job,
 			path:         append([][2]int(nil), sv.Path...),
 			gatherIntent: sv.GatherIntent,
@@ -729,6 +799,15 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			IsChild:      sv.IsChild,
 			bornTick:     sv.BornTick,
 			since:        sv.Since,
+		}
+		if sv.Mind != nil {
+			v.mind = *sv.Mind
+		}
+		if sv.ReactAsk != nil {
+			v.reactAsk, v.reactNeed = *sv.ReactAsk, true
+		}
+		if sv.ReactTrip != nil {
+			v.reactActive, v.reactTrip = true, *sv.ReactTrip
 		}
 		copy(v.from[:], sv.From)
 		if sv.Home != nil {

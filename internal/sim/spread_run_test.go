@@ -40,6 +40,9 @@ func TestSpreadAsksHalved(t *testing.T) {
 		if err := w.SetRule("spread_day", on); err != nil {
 			t.Fatal(err)
 		}
+		if err := w.SetRule("day_talk", 0); err != nil { // this test is about spread_day alone
+			t.Fatal(err)
+		}
 		a := &askCounter{Stub: llm.NewStub(1), byTick: map[int]int{}}
 		w.SetBrain(a)
 		for range 28800 {
@@ -61,7 +64,7 @@ func TestSpreadAsksHalved(t *testing.T) {
 // With spread_day 0 the game is exactly the one before this change:
 // seed 1 for 100 days ends in the state the old rules produced.
 func TestSpreadOffIsTheOldGame(t *testing.T) {
-	w := peopled(t, 1, 64, map[string]int{"spread_day": 0})
+	w := peopled(t, 1, 64, map[string]int{"spread_day": 0, "day_talk": 0})
 	ticks(w, 14400)
 	if got := w.StateHash(); got != 0x038b0d0c7cb3c6d2 {
 		t.Errorf("state %016x after 14400 ticks with spread_day 0, want 038b0d0c7cb3c6d2", got)

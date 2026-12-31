@@ -20,6 +20,10 @@ type Talk struct {
 	A, B        int
 	Since, Last int  // ticks
 	Closer      bool // they like each other better for it
+	Day         bool // begun by day (daytalk.go), not in the evening
+	Until       int  // day talks only: the tick the talk runs to (Since +
+	// day_talk_ticks). Evening talks have no Until; they end by
+	// talkPause after their last word instead.
 }
 
 // nearEnough reports whether villagers i and j can talk.
@@ -29,15 +33,33 @@ func (w *World) nearEnough(i, j int) bool {
 }
 
 // noteChat keeps that i has just talked to j.
-func (w *World) noteChat(i, j, warmth int) {
-	w.talks = slices.DeleteFunc(w.talks, func(t Talk) bool { return w.tick-t.Last > talkPause })
+func (w *World) noteChat(i, j, warmth int, day bool) {
+	w.talks = slices.DeleteFunc(w.talks, func(t Talk) bool {
+		if t.Day && t.Until > 0 {
+			return w.tick >= t.Until
+		}
+		return w.tick-t.Last > talkPause
+	})
+	if day {
+		// A day talk is noted once, when it begins, and lasts
+		// day_talk_ticks ticks (daytalk.go sets the same end on
+		// dayTalkUntil). Start a fresh entry for the pair so an
+		// older entry keeps neither its Since nor its evening
+		// pause: Talks() must not list a day talk for talkPause
+		// ticks after it began.
+		w.talks = slices.DeleteFunc(w.talks, func(t Talk) bool {
+			return t.A == i && t.B == j || t.A == j && t.B == i
+		})
+		w.talks = append(w.talks, Talk{A: i, B: j, Since: w.tick, Last: w.tick, Closer: warmth > 0, Day: true, Until: w.tick + w.ruleAt(ruleDayTalkLen)})
+		return
+	}
 	for k := range w.talks {
 		if t := &w.talks[k]; t.A == i && t.B == j || t.A == j && t.B == i {
 			t.Last, t.Closer = w.tick, warmth > 0
 			return
 		}
 	}
-	w.talks = append(w.talks, Talk{A: i, B: j, Since: w.tick, Last: w.tick, Closer: warmth > 0})
+	w.talks = append(w.talks, Talk{A: i, B: j, Since: w.tick, Last: w.tick, Closer: warmth > 0, Day: day})
 }
 
 // Talks are the conversations going on now, the longest first. Nobody is in two
@@ -47,7 +69,7 @@ func (w *World) Talks() []Talk {
 	busy := map[int]bool{}
 	for _, t := range w.talks {
 		a, b := &w.villagers[t.A], &w.villagers[t.B]
-		if w.tick-t.Last > talkPause || busy[t.A] || busy[t.B] || a.Dead || b.Dead || a.IsChild || b.IsChild ||
+		if (t.Day && t.Until > 0 && w.tick >= t.Until) || w.tick-t.Last > talkPause || busy[t.A] || busy[t.B] || a.Dead || b.Dead || a.IsChild || b.IsChild ||
 			a.Sleeping || b.Sleeping || !w.nearEnough(t.A, t.B) {
 			continue
 		}
@@ -64,6 +86,8 @@ type TalkView struct {
 	Tie    string // what the two are to each other
 	Season string // "" without the rule years
 	Winter int    // days until winter, 0 in winter, -1 without one
+	Day    bool   // a day talk (daytalk.go), not an evening one
+	Tod    int    // tick of the day it began
 	Rain   bool
 	Pop    int
 	Food   int      // in store, in tenths of a day for everybody
@@ -87,6 +111,8 @@ type TalkPerson struct {
 	Born                      []Kin // its children of the last days
 	Lost                      []Kin // who died in the last days and was close to it
 	Memories                  []string
+	Mind                      ReactionMind // react.go: what it has heard of, still on its mind
+	MindSet                   bool
 }
 
 // Kin is somebody close, and how many days ago it was born or died.
@@ -106,6 +132,7 @@ func (w *World) TalkView(t Talk) TalkView {
 	s := w.Season()
 	c := TalkView{
 		Closer: t.Closer, Tie: w.tie(t.A, t.B), Season: s.Name, Winter: s.Until, Rain: w.IsRaining(),
+		Day: t.Day, Tod: t.Since % DayTicks,
 		Pop: w.Survivors(), Food: w.FoodDays(), News: w.recentNews(),
 	}
 	if s.Name == "" {
@@ -199,6 +226,9 @@ func (w *World) talkPerson(i, other int) TalkPerson {
 		if as != "" {
 			p.Lost = append(p.Lost, Kin{Name: d.Name, As: as, Days: days})
 		}
+	}
+	if mind, ok := w.Mind(i); ok {
+		p.Mind, p.MindSet = mind, true
 	}
 	for _, m := range w.Memories(i) { // newest first
 		if len(p.Memories) < 3 && w.tick-m.Tick <= mindDays*DayTicks &&

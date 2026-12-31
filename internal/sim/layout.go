@@ -32,30 +32,62 @@ func (w *World) doorTile(b Building) int {
 	return (b.Y+fh)*w.size + b.X
 }
 
+// buildingSig is what blocked() reads of one building, kept as the key
+// of the last result: a square can only stop being walkable when a
+// building moves, burns or becomes a ruin.
+type buildingSig struct {
+	kind  string
+	x, y  int
+	burn  bool // Burn > 0
+	ruin  bool // Task == "ruin"
+	sized bool
+}
+
 // blocked marks the squares nobody can walk on because of a building: all but
 // the farm plots, from the moment the site opens, and the door squares of a
 // burning building and of a ruin (goal-9 M3: no path leads through the flames).
-func (w *World) blocked() []bool {
-	out := make([]bool, len(w.tiles))
-	if !w.layoutOn() {
-		return out
-	}
+// The search asks for it thousands of times a day, so the last result is
+// kept and rebuilt only when a building changes; the key is read off the
+// buildings themselves, so a change anywhere invalidates it.
+// buildingSigs reads off every building what blocked() reads — kind,
+// place, burning, ruin, footprint — into the scratch buffer and
+// returns it. A change to any of them changes the key, so a change
+// anywhere invalidates the cache. The scratch is reused, so a call
+// allocates nothing.
+func (w *World) buildingSigs() []buildingSig {
+	key := w.blockedScratch[:0]
 	for _, b := range w.buildings {
-		if b.Kind == "farm_plot" {
-			continue
-		}
-		fw, fh := b.Span()
-		for y := b.Y; y < b.Y+fh; y++ {
-			for x := b.X; x < b.X+fw; x++ {
-				out[y*w.size+x] = true
+		key = append(key, buildingSig{b.Kind, b.X, b.Y, b.Burn > 0, b.Task == "ruin", b.Sized})
+	}
+	w.blockedScratch = key
+	return key
+}
+
+func (w *World) blocked() []bool {
+	key := w.buildingSigs()
+	if w.blockedCache != nil && w.blockedLayout == w.layoutOn() && slices.Equal(key, w.blockedKey) {
+		return w.blockedCache
+	}
+	out := make([]bool, len(w.tiles))
+	if w.layoutOn() {
+		for _, b := range w.buildings {
+			if b.Kind == "farm_plot" {
+				continue
 			}
-		}
-		if b.Burn > 0 || b.Task == "ruin" {
-			for x := 0; x < fw; x++ {
-				out[w.doorTile(b)+x] = true
+			fw, fh := b.Span()
+			for y := b.Y; y < b.Y+fh; y++ {
+				for x := b.X; x < b.X+fw; x++ {
+					out[y*w.size+x] = true
+				}
+			}
+			if b.Burn > 0 || b.Task == "ruin" {
+				for x := 0; x < fw; x++ {
+					out[w.doorTile(b)+x] = true
+				}
 			}
 		}
 	}
+	w.blockedCache, w.blockedKey, w.blockedLayout = out, slices.Clone(key), w.layoutOn()
 	return out
 }
 
@@ -103,6 +135,28 @@ func (w *World) Reason(i int) string {
 
 func (w *World) isPath(t int) bool { return w.wear[t] >= w.ruleAt(rulePathSteps) }
 
+// neighbours builds, once, the neighbour squares of every square in
+// dirs order — the same order the search loops used to walk, so a
+// search that takes neighbours from this table takes the same ways.
+func (w *World) neighbours() [][]int {
+	if w.nbrs != nil {
+		return w.nbrs
+	}
+	w.nbrs = make([][]int, w.size*w.size)
+	for y := 0; y < w.size; y++ {
+		for x := 0; x < w.size; x++ {
+			var ns []int
+			for _, d := range dirs {
+				if nx, ny := x+d[0], y+d[1]; nx >= 0 && ny >= 0 && nx < w.size && ny < w.size {
+					ns = append(ns, ny*w.size+nx)
+				}
+			}
+			w.nbrs[y*w.size+x] = ns
+		}
+	}
+	return w.nbrs
+}
+
 // search looks for the quickest ways from the squares in from, until it comes
 // to a square that fits (nil: over the whole map). It returns that square or
 // -1, the time to every square it saw (path_speed for a square of grass, 100
@@ -125,11 +179,7 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 	for t := range enter {
 		enter[t], cost[t] = grass, -1
 	}
-	for t, steps := range w.wear {
-		if steps >= worn {
-			enter[t] = 100
-		}
-	}
+	w.markWorn(enter, worn)
 	if w.stonePathsOn() {
 		for t := range w.stonePaths {
 			enter[t] = stone
@@ -155,7 +205,8 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 		cost[t] = 0
 		paths = append(paths, int32(t))
 	}
-	size, tiles := w.size, w.tiles
+	tiles, bridgeTiles, bridgeHyp := w.tiles, w.bridgeTiles, w.bridgeHyp
+	nbrs := w.neighbours()
 	for nextS < len(stones) || nextP < len(paths) || nextR < len(rest) {
 		var t int
 		switch {
@@ -172,16 +223,11 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 		if fits != nil && cost[t] > 0 && fits(t) {
 			return t, cost, prev
 		}
-		tx, ty := t%size, t/size
-		for _, d := range dirs {
-			x, y := tx+d[0], ty+d[1]
-			if x < 0 || y < 0 || x >= size || y >= size {
-				continue
-			}
-			u := y*size + x
+		wallT := walls[t]
+		for _, u := range nbrs[t] {
 			// out of a building is allowed, into one is not; a finished
 			// bridge (or one being measured) is water that may be walked
-			if cost[u] >= 0 || tiles[u] != Grass && !(bridges && w.bridgeTiles[u]) && !w.bridgeHyp[u] || walls[u] && !walls[t] {
+			if cost[u] >= 0 || tiles[u] != Grass && !(bridges && bridgeTiles[u]) && !bridgeHyp[u] || walls[u] && !wallT {
 				continue
 			}
 			cost[u], prev[u] = cost[t]+enter[u], int32(t)
@@ -279,6 +325,9 @@ func (w *World) walk(i int) {
 		v.stride -= cost
 		v.X, v.Y = v.path[0][0], v.path[0][1]
 		if !w.bridgeDone(t) { // a bridge is built, not worn
+			if _, ok := w.wear[t]; !ok {
+				w.wearList = append(w.wearList, t) // the key set of w.wear, for the search
+			}
 			w.wear[t] = min(w.wear[t]+1, 3*worn) // so that a busy path is gone some days after its last step
 		}
 		w.dayWalked++
@@ -291,6 +340,27 @@ func (w *World) fadePaths() {
 	for t := range w.wear {
 		if w.wear[t] -= w.Rule("path_fade"); w.wear[t] <= 0 {
 			delete(w.wear, t)
+		}
+	}
+	w.wearList = w.wearList[:0]
+	for t := range w.wear {
+		w.wearList = append(w.wearList, t)
+	}
+}
+
+// markWorn lists the squares with wear >= worn for the search's enter
+// array. The list of keys is kept by walk and fadePaths; a write that
+// bypasses them (a save loaded, a test) is caught by the length.
+func (w *World) markWorn(enter []int32, worn int) {
+	if len(w.wearList) != len(w.wear) {
+		w.wearList = w.wearList[:0]
+		for t := range w.wear {
+			w.wearList = append(w.wearList, t)
+		}
+	}
+	for _, t := range w.wearList {
+		if w.wear[t] >= worn {
+			enter[t] = 100
 		}
 	}
 }
@@ -615,7 +685,7 @@ func (w *World) hashLayout(h *quickHash) {
 }
 
 // laterRules are 1 in a new world and 0 in one from before they existed.
-var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school", "stone_paths", "bridges", "spread_day"}
+var laterRules = []string{"layout", "evolve", "years", "town", "nature", "people", "disasters", "tidy", "writing", "land", "sizes", "care", "real_names", "go_home", "school", "stone_paths", "bridges", "spread_day", "day_talk"}
 
 // shortLives are the days people lived and grew up in before the rule `care`.
 var shortLives = []SaveRule{{Name: "life_days", Value: 120}, {Name: "child_days", Value: 12}}

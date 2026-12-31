@@ -239,6 +239,83 @@ other, the season, the food in store, a recent birth or death.
 `GET /api/talk?a=ID&b=ID` gives the lines of two villagers who are talking now
 (`talks` in `/api/state` names them); for any other two it has none.
 
+## Talking during the day
+
+By day, too, people who work side by side or meet at the storehouse talk.
+Two grown-ups who are awake and within three squares of each other between
+08:00 and the evening choice may talk for three ticks and then go on with
+what they were doing, so it costs no work. Both like each other a little
+better or worse for it — by the same rules as in the evening, but half as
+much. Nobody begins more than two conversations a day, and the same two
+talk by day only once a day. The small sign `…` shows above them as in the
+evening, and a conversation somebody opened stays readable to its last line
+after the two have parted.
+
+What they say fits the moment: the work they are doing now, the weather
+and the hour. It never says it is evening or that the work is done. The
+words are made the same way as in the evening, from the same facts, and
+checked the same way; a day talk is refused if it mentions the evening or
+done work.
+
+It is the rule `day_talk`, 1 in a new world; a save from before the rule
+loads with it 0. The limits are admin rules:
+
+| Rule | Default | Meaning |
+| --- | --- | --- |
+| `day_talk` | 1 | 0 off, 1 on |
+| `day_talk_per_day` | 2 | conversations a person begins a day, at most |
+| `day_talk_near` | 3 | squares, at most |
+| `day_talk_gap` | 6 | ticks between two day talks of one person |
+| `day_talk_ticks` | 3 | ticks a day talk lasts |
+
+## Reactions to births, deaths and fires
+
+When a child is born, somebody dies or a building burns down, the
+people close to it hear of it: the family and the friends of whom it
+happened to — for a building, who lived or worked there and their
+friends — at most six people, the closest first. Who sleeps hears it
+after waking. Each is asked like a choice of a job: `go there` or
+`carry on`, with a reason in a few words. The village's AI decides
+from what happened, to whom, how it feels about that person, its
+character and its work, its age, how long the stock food lasts, and
+the season and how long until winter; the built-in brain goes more
+often when the person is close and sociable. The ask goes through the ordinary
+choice queue after the job choices, so at most five questions land in
+one tick, and a job choice is never delayed for a reaction.
+
+Nobody goes who is very hungry, looking after small children whose
+care falls due now, teaching or at school that morning, or carrying
+water, and nobody while a building still burns; the ask waits while
+it lasts, until the end of the next day, and while the village is
+short of food the ask waits until there is food enough. Who goes
+walks to the parents' home, to the grave or to the burned building,
+stands with the others for an hour, talks about it, and goes back
+to work. The one it happened to likes those who came better for it.
+The feed says it in one line, as in `Dina goes to the grave of
+Nila.`
+
+It stays on the mind for three days: conversations come back to it
+first, and the AI hears it in one short line when it chooses a job or
+how to spend the evening (`On your mind: Per died.`).
+
+Whoever watches sees it too. While somebody walks to an event or
+stands with the others, a small picture floats above their head: a
+heart for a birth, a tear for a death, a flame for a fire, on their
+head band, dodged sideways past neighbours and house sleepers
+signs so it covers nobody else, clear of work badges, and large
+enough at Fit zoom to read as a heart, a tear or a flame. A
+selected person's name pill stacks directly on their picture, or
+just above their head, rather than climbing past the crowd.
+Selecting a person shows what is on its mind near the top of its panel, mood
+first — `Happy · Ada had a child today`, `Sad · its friend Per died
+yesterday`. Reactions belong to the rule `day_talk`:
+
+| Rule | Default | Meaning |
+| --- | --- | --- |
+| `react_max` | 6 | people who hear of a birth, death or fire, at most |
+| `react_days` | 3 | days a birth, death or fire stays on a person's mind |
+| `react_ticks` | 6 | ticks a visitor stands with the others (an hour) |
+
 ## The admin panel
 
 The page carries an **admin panel**, opened with the **Admin** button: in the
