@@ -72,22 +72,7 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 				best, most = c, score
 			}
 		}
-		do, why := ownPlanOption(best), ""
-		switch best.Kind {
-		case "trade":
-			why = "wants to become a " + levelWords[best.Target] + " " + best.Job
-		case "closer":
-			why = "wants to get closer to " + best.Other
-		case "teacher":
-			if best.Level >= 1 {
-				why = "wants to become the teacher"
-			} else {
-				why = "wants to learn to write, then become the teacher"
-			}
-		case "near":
-			why = "wants to live near " + best.Other
-		}
-		return sim.Choice{Do: do, Why: why, Source: "stub"}, nil
+		return sim.Choice{Do: ownPlanOption(best), Why: stubPlanWhy(v, best), Source: "stub"}, nil
 	}
 	if v.Slot == "react" {
 		// Closer people go more often, and sociable ones more often
@@ -168,10 +153,13 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	}
 	fav := favourite(v, want, build, good)
 	foodFav := fav == "farmer" || fav == "forager" || fav == "fisher"
-	if v.Plan.Kind == "teacher" && v.CanWrite && v.TeacherWanted && v.Failed != "teacher" && slices.Contains(v.Options, "teacher") && v.Reserve >= reserveShort && v.Jobs["teacher"] == 0 && (v.SchoolDist < 0 || v.SchoolDist <= sim.SchoolReach) && (v.Old || !v.NearWriter) {
+	if v.Plan.Kind == "teacher" && v.CanWrite && v.TeacherWanted && v.Failed != "teacher" && slices.Contains(v.Options, "teacher") && v.Reserve >= reserveShort && v.Jobs["teacher"] == 0 && (v.SchoolDist < 0 || v.SchoolDist <= sim.SchoolReach) {
 		// A teacher plan steers the morning to the school when the
 		// village can spare a hand; hunger and the village's lack
-		// still come first.
+		// still come first. Unlike the ordinary teacher pick below,
+		// a plan holder is not held back by an old writer living
+		// nearer the school: the wish is to teach, and any writer
+		// at the door teaches the morning.
 		return sim.Choice{Do: "teacher", Why: "teaches the children in the morning", Source: "stub"}, nil
 	}
 	if v.Plan.Kind == "teacher" && v.Plan.Level < 1 && !foodFav && v.Reserve >= reserveShort && v.Failed != "builder" && slices.Contains(v.Options, "builder") && (v.Site == "archive" || v.Lacks == "archive") {
@@ -229,7 +217,7 @@ const reactSystem = `You are one villager in a small village. Something has happ
 Reply with JSON only: {"do": one of the actions, "why": "under 10 words, in your own voice"}`
 
 const planSystem = `You are one villager in a small village. You make a plan of your own that lasts for days, or choose no plan. A plan is a wish, not an order: hunger, small children and what the village lacks come first.
-Reply with JSON only: {"do": one of the actions, "why": "under 10 words, in your own voice"}`
+Reply with JSON only: {"do": one of the actions, "why": "under 10 words, why you want it, not the wish itself, in your own voice"}`
 
 // HTTPClient.Choose for a plan: the model chooses from what it knows of
 // itself — character, work, family, friends and what is on its mind.
@@ -408,6 +396,46 @@ func planPrompt(v sim.ChoiceView) string {
 	fmt.Fprintf(&b, " The village has stock food for %s days.", days(v.Reserve))
 	fmt.Fprintf(&b, " Actions: %s.", strings.Join(v.Options, ", "))
 	return b.String()
+}
+
+// stubPlanWhy is the built-in brain's reason for a plan, read off
+// what the view knows of the person: a job it likes, the children
+// who need a teacher, a person on its mind, or family it is far
+// from. It never repeats the wish itself — the panel line states
+// the wish, and this is the why.
+func stubPlanWhy(v sim.ChoiceView, c sim.OwnPlanCandidate) string {
+	switch c.Kind {
+	case "trade":
+		if slices.Index(v.Tastes, c.Job) < 4 {
+			return "likes " + c.Job
+		}
+		if v.Skills[c.Job] >= 2 {
+			return "is good at " + c.Job
+		}
+		return "has a bent for " + c.Job
+	case "closer":
+		if c.Score >= 15 {
+			return "likes " + c.Other + " a lot"
+		}
+		return "has met " + c.Other
+	case "teacher":
+		if c.Level < 1 {
+			return "the children need a teacher who can write"
+		}
+		if v.Pupils > 0 {
+			return "the children need a teacher"
+		}
+		return "likes the children"
+	case "near":
+		if strings.HasSuffix(v.Mind, " died") {
+			return "just lost " + strings.TrimSuffix(v.Mind, " died")
+		}
+		if c.Rel != "" && c.Rel != "close friend" {
+			return "misses its " + c.Rel
+		}
+		return "is close to " + c.Other
+	}
+	return ""
 }
 
 // ownPlanOption words a candidate the way the choices name it.

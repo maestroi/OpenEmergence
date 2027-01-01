@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Own plans (rule `own_plans`, 1 in a new world): a grown-up without a
@@ -167,6 +168,14 @@ func (w *World) teacherCandidate(i int) (OwnPlanCandidate, bool) {
 		return OwnPlanCandidate{}, false
 	}
 	if w.villagers[i].CanWrite {
+		if w.villagers[i].wasTeacher {
+			// Already the teacher: wasTeacher is set by the morning
+			// choice and stands until the next one, so this person
+			// taught yesterday or this morning. Offering it a plan
+			// to become the teacher would end on the next check,
+			// with the wish and the reaching side by side.
+			return OwnPlanCandidate{}, false
+		}
 		if !w.schoolComing() {
 			return OwnPlanCandidate{}, false
 		}
@@ -366,6 +375,104 @@ func (w *World) planAsksDue() {
 	}
 }
 
+// planWhyRestatesWish reports whether a "why" only repeats the wish
+// the plan states: "wants to become a beginning builder" for a trade,
+// "wants to get closer to Ada", "wants to become the teacher" (or, for
+// a non-writer, "wants to learn to write, then become the teacher"),
+// or "wants to live near Ana". The panel line states the wish once,
+// so such a why is not a reason.
+func planWhyRestatesWish(kind, job, other, why string) bool {
+	lower := strings.ToLower(why)
+	switch kind {
+	case "trade":
+		return strings.HasPrefix(lower, "wants to become a ") && strings.Contains(lower, strings.ToLower(job))
+	case "closer":
+		return lower == "wants to get closer to "+strings.ToLower(other)
+	case "teacher":
+		return lower == "wants to become the teacher" || lower == "wants to learn to write, then become the teacher"
+	case "near":
+		return lower == "wants to live near "+strings.ToLower(other)
+	}
+	return false
+}
+
+// recentCloseLoss is the name of somebody close to villager i who died
+// in the last mindDays days, or "" when nobody did.
+func (w *World) recentCloseLoss(i int) string {
+	v := &w.villagers[i]
+	for k := len(w.deaths) - 1; k >= 0; k-- {
+		d := w.deaths[k]
+		if (w.tick-d.Tick)/DayTicks > mindDays {
+			break
+		}
+		if slices.Contains(v.from[:], d.Name) {
+			return d.Name
+		}
+		j := w.villagerByName(d.Name)
+		if j < 0 || j == i {
+			continue
+		}
+		if slices.Contains(w.villagers[j].from[:], v.Name) || w.familyOf(i, j) || w.Relation(i, j) >= FriendAt {
+			return d.Name
+		}
+	}
+	return ""
+}
+
+// ownPlanReason is the reason a begun plan keeps: the chooser's why
+// when it says why, and a reason read off the world when it only
+// repeats the wish. It is a function of the world at the tick the
+// plan begins, so a replay derives the same reason.
+func (w *World) ownPlanReason(i int, p OwnPlan, why string) string {
+	v := &w.villagers[i]
+	other := ""
+	if p.Other > 0 && p.Other <= len(w.villagers) {
+		other = w.villagers[p.Other-1].Name
+	}
+	if why != "" && !planWhyRestatesWish(p.Kind, p.Job, other, why) {
+		return why
+	}
+	switch p.Kind {
+	case "trade":
+		if slices.Index(w.tastes(i), p.Job) < 4 {
+			return "likes " + p.Job
+		}
+		k := slices.Index(ShiftJobs, p.Job)
+		if k >= 0 && w.level(v.person.Work[k]) > 0 {
+			return "has worked at " + p.Job
+		}
+		return "has a bent for " + p.Job
+	case "closer":
+		if other != "" && p.Other > 0 && p.Other <= len(w.villagers) && w.Relation(i, p.Other-1) >= 15 {
+			return "likes " + other + " a lot"
+		}
+		if other != "" {
+			return "has met " + other
+		}
+		return "wants company"
+	case "teacher":
+		if !v.CanWrite {
+			return "the children need a teacher who can write"
+		}
+		if w.pupils() > 0 {
+			return "the children need a teacher"
+		}
+		return "likes the children"
+	case "near":
+		if lost := w.recentCloseLoss(i); lost != "" {
+			return "just lost " + lost
+		}
+		if p.Rel != "" && p.Rel != "close friend" {
+			return "misses its " + p.Rel
+		}
+		if other != "" {
+			return "is close to " + other
+		}
+		return "misses its family"
+	}
+	return why
+}
+
 // applyPlanChoice takes a plan answer. An answer that is not on offer
 // now is dropped and the ask stays due. "no plan" sets the next ask
 // back by the gap; a chosen plan is said in the feed and counts from
@@ -430,6 +537,7 @@ func (w *World) applyPlanChoice(i int, c Choice) []Event {
 		v.ownPlanNeed = true
 		return nil
 	}
+	p.Why = w.ownPlanReason(i, p, c.Why)
 	v.ownPlan = p
 	w.ownPlanBegun++
 	if w.ownPlanBegunBy == nil {
@@ -617,26 +725,26 @@ func (w *World) OwnPlanLine(i int) string {
 	switch pv.Kind {
 	case "trade":
 		line := fmt.Sprintf("Wants to become a %s %s · level %d of %d · %s", ownLevelWords[min(pv.Target, maxLevel)], pv.Job, pv.Level, pv.Target, day)
-		if pv.Why != "" {
+		if pv.Why != "" && !planWhyRestatesWish(pv.Kind, pv.Job, pv.Other, pv.Why) {
 			line += " · " + pv.Why
 		}
 		return line
 	case "closer":
 		line := fmt.Sprintf("Wants to get closer to %s · %d of %d · %s", pv.Other, pv.Score, FriendAt, day)
-		if pv.Why != "" {
+		if pv.Why != "" && !planWhyRestatesWish(pv.Kind, pv.Job, pv.Other, pv.Why) {
 			line += " · " + pv.Why
 		}
 		return line
 	case "teacher":
 		if pv.Level < 1 {
 			line := fmt.Sprintf("Wants to become the teacher · learning to write first · step 1 of 2 · %s", day)
-			if pv.Why != "" {
+			if pv.Why != "" && !planWhyRestatesWish(pv.Kind, pv.Job, pv.Other, pv.Why) {
 				line += " · " + pv.Why
 			}
 			return line
 		}
 		line := fmt.Sprintf("Wants to become the teacher · teaching at the school · step 2 of 2 · %s", day)
-		if pv.Why != "" {
+		if pv.Why != "" && !planWhyRestatesWish(pv.Kind, pv.Job, pv.Other, pv.Why) {
 			line += " · " + pv.Why
 		}
 		return line
@@ -647,13 +755,13 @@ func (w *World) OwnPlanLine(i int) string {
 		}
 		if pv.Dist >= 0 {
 			line := fmt.Sprintf("Wants to live near its %s %s · %d squares from its home · looking for a place · %s", rel, pv.Other, pv.Dist, day)
-			if pv.Why != "" {
+			if pv.Why != "" && !planWhyRestatesWish(pv.Kind, pv.Job, pv.Other, pv.Why) {
 				line += " · " + pv.Why
 			}
 			return line
 		}
 		line := fmt.Sprintf("Wants to live near its %s %s · looking for a place · %s", rel, pv.Other, day)
-		if pv.Why != "" {
+		if pv.Why != "" && !planWhyRestatesWish(pv.Kind, pv.Job, pv.Other, pv.Why) {
 			line += " · " + pv.Why
 		}
 		return line
