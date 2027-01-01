@@ -55,7 +55,7 @@ var webTag = sync.OnceValue(func() string {
 		}
 		return err
 	})
-	return fmt.Sprintf("%q", strconv.FormatUint(h.Sum64(), 36))
+	return fmt.Sprintf("W/%q", strconv.FormatUint(h.Sum64(), 36))
 })
 
 // serveModel answers /3dassets/. A browser keeps a model for a week without

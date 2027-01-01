@@ -467,7 +467,7 @@ func serve(args []string) int {
 		fmt.Fprintf(os.Stderr, "watch-only: bound to %s without an admin password — serving the watching page only, mutating requests are refused\n", *addr)
 		handler = watchOnlyWrap(handler)
 	}
-	srv := &http.Server{Addr: fmt.Sprintf("%s:%d", *addr, *port), Handler: newAdminAuth(adminPW).wrap(handler)}
+	srv := &http.Server{Addr: fmt.Sprintf("%s:%d", *addr, *port), Handler: lighter(newAdminAuth(adminPW).wrap(handler))}
 	go func() {
 		<-ctx.Done() // Ctrl+C / SIGTERM stops the server
 		shCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

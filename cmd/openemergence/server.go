@@ -214,15 +214,19 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		rw.WriteHeader(http.StatusOK)
 		io.WriteString(rw, "ok\n")
 	})
+	var sent sentStates
 	mux.HandleFunc("/api/state", func(rw http.ResponseWriter, r *http.Request) {
+		unlock := func() {}
 		if mu != nil {
 			mu.Lock()
-			defer mu.Unlock()
+			unlock = sync.OnceFunc(mu.Unlock)
+			defer unlock()
 		}
 		w := box.get()
 		st := stateOfPanel(w, tracker, panel)
+		ground := &groundJSON{st.Tiles, st.Soil, st.Stony}
 		if r.URL.Query().Get("map") == st.Map {
-			st.Tiles, st.Soil, st.Stony = nil, nil, nil
+			st.Tiles, st.Soil, st.Stony, ground = nil, nil, nil, nil
 		}
 		if only := r.URL.Query().Get("detail"); only != "" {
 			st.leaveOut(only)
@@ -232,8 +236,19 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 			st.Paused, _ = ctrl.current()
 			st.Waiting = ctrl.waitingFor()
 		}
-		rw.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(rw).Encode(st)
+		if r.URL.Query().Has("since") { // a page that looks again and again: lighter.go
+			st.Tiles, st.Soil, st.Stony = nil, nil, nil
+			body, err := json.Marshal(st)
+			unlock() // the village goes on while the two states are compared
+			if err != nil {
+				http.Error(rw, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			rw.Header().Set("Cache-Control", "no-store")
+			writeJSON(rw, sent.reply(r.URL.Query().Get("since"), fmt.Sprint(st.Seed, " ", st.Map), body, ground))
+			return
+		}
+		writeJSON(rw, st)
 	})
 	// Page controls (GOAL.md L7, PLAN contract): pause the world, resume it,
 	// or pick its speed. The speed body may be JSON {"speed":N}, a form field
