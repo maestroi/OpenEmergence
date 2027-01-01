@@ -17,9 +17,10 @@ import (
 // alive, 0 deaths, births and a house by day 20 in all three, our build,
 // 1440 ticks (.git/openloop-evidence/hauler-seeds123.txt). Recorded again on
 // 0.16.0 with its default rules but for the ones set below, and again
-// for families' own houses, which changed how every village plays.
+// for families' own houses and the fisher cap on a site only, which
+// changed how every village plays.
 func TestTickHashesUnchanged(t *testing.T) {
-	for seed, want := range map[int64]uint64{1: 0xaf9eb679c96e2272, 2: 0x2fc341a7c12204e0, 3: 0x66e68578b7f00823} {
+	for seed, want := range map[int64]uint64{1: 0xcaa97e1439dcf6f0, 2: 0x2139a30822e87378, 3: 0xae7468f9e3b50eb1} {
 		w := sim.NewWorld(seed)
 		w.Rules().Set("disasters", 0) // recorded before fires (M14)
 		w.Rules().Set("life_days", 120)

@@ -296,9 +296,18 @@ func (w *World) evolve() {
 	if w.short() {
 		return
 	}
-	// a stone house has the beds that are missing without more land
-	if _, _, outside := w.people(); (outside > 0 || w.homesShort()) && !w.upgrading("house") && w.upgradeOne("house") {
-		return
+	// A stone house has the beds that are missing without more land,
+	// but only an upgrade that would house a homeless household is
+	// worth a day's work: upgrading a full house to stone gives it
+	// room for one family, not for a second family beside the
+	// people who live there, so when no upgrade fits anybody the
+	// village builds a new house instead.
+	if _, _, outside := w.people(); (outside > 0 || w.homesShort()) && !w.upgrading("house") {
+		if i := w.houseUpgradeForHomeless(); i >= 0 {
+			w.beginUpgrade(i)
+			w.upgraded = w.tick / DayTicks
+			return
+		}
 	}
 	if slices.ContainsFunc(w.buildings, func(b Building) bool { return !b.Done || b.Task != "" }) {
 		return
@@ -369,6 +378,38 @@ func (w *World) upgradeOne(kind string) bool {
 		w.upgraded = w.tick / DayTicks
 	}
 	return i >= 0
+}
+
+// houseUpgradeForHomeless is the most-used house that can be
+// upgraded now and whose upgrade would give a homeless household a
+// fitting house, -1 when no upgrade would house anybody. The level
+// is tried in place and restored, so the check sees the stone
+// house's room — sharedRoom beside the people who live there, the
+// full room when the household would have it to itself.
+func (w *World) houseUpgradeForHomeless() int {
+	homeless := w.homelessGroups()
+	if len(homeless) == 0 {
+		return -1
+	}
+	type candidate struct{ i, uses int }
+	var candidates []candidate
+	for i, b := range w.buildings {
+		if b.Kind == "house" && w.upgradeReason(i) == "" {
+			candidates = append(candidates, candidate{i, w.uses(i)})
+		}
+	}
+	slices.SortStableFunc(candidates, func(a, b candidate) int { return b.uses - a.uses })
+	for _, c := range candidates {
+		b := &w.buildings[c.i]
+		old := b.Level
+		b.Level = w.next(*b)
+		fits := slices.ContainsFunc(homeless, func(group []int) bool { return w.fittingHouse(c.i, group) })
+		b.Level = old
+		if fits {
+			return c.i
+		}
+	}
+	return -1
 }
 
 func (w *World) beginUpgrade(i int) {

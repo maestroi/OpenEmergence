@@ -224,6 +224,45 @@ func TestEvolveUpgradeBeforeANewHouse(t *testing.T) {
 	}
 }
 
+// An upgrade that fits nobody is not a reason to wait: a household
+// whose house burned sleeps outside while every other house is
+// full, and upgrading a full house to stone gives it room for one
+// family, not for this household beside the people who live there.
+// The village builds a new house instead.
+func TestEvolveHouseUpgradeMustFitTheHomeless(t *testing.T) {
+	w := hamlet(t, 30, 1)
+	w.rules.Set("house_beds", 4) // five places, and five people live in each house
+	for x := 8; x < 18; x++ {    // more field: food is no reason to build now
+		w.field = append(w.field, FieldTile{X: x, Y: 52}, FieldTile{X: x, Y: 53})
+	}
+	w.SetRule("rebuild", 0)
+	// Villagers 0 and 1 a couple, 2, 3 and 4 their children: one
+	// household of five, all of the house's people.
+	w.villagers[0].shift.Partner, w.villagers[1].shift.Partner = 2, 1
+	for _, i := range []int{2, 3, 4} {
+		w.villagers[i].shift.Parents = [2]int{1, 2}
+	}
+	// Their house burns: a ruin, and the household outside.
+	w.buildings[1].Task, w.buildings[1].Done = "ruin", false // their house, after the storehouse
+	for _, i := range []int{0, 1, 2, 3, 4} {
+		w.villagers[i].Home = -1
+	}
+	if !w.homesShort() {
+		t.Fatal("the household with no fitting house is not short of homes")
+	}
+	if i := w.houseUpgradeForHomeless(); i >= 0 {
+		t.Errorf("house %d upgraded would house them beside five people: %+v", i, w.buildings[i])
+	}
+	if w.lacks() != "house" {
+		t.Errorf("lacks %q, want a house", w.lacks())
+	}
+	w.tick = 2*DayTicks + planAt
+	w.evolve()
+	if slices.ContainsFunc(w.buildings, func(b Building) bool { return b.Task == "upgrade" }) {
+		t.Errorf("an upgrade that fits nobody: %+v", w.buildings)
+	}
+}
+
 // Work on what stands never keeps a new building from its site.
 func TestEvolveTasksLeaveRoomForSites(t *testing.T) {
 	w := hamlet(t, 15, 1)

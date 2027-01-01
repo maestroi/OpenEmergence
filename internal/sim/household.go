@@ -261,11 +261,12 @@ func (w *World) ownHouse(i int) int {
 	return -1
 }
 
-// homesShort reports whether the village needs another house: some
-// household has no house of its own and no fitting house stands —
-// one that fits it and holds no other family. A house that merely
-// has a place free is no reason to build.
-func (w *World) homesShort() bool {
+// homelessGroups lists the households that need a house: a household
+// is not housed together in a house that fits it, and no fitting
+// house stands — one that fits it and holds no other family. A house
+// that merely has a place free is no reason to build.
+func (w *World) homelessGroups() [][]int {
+	var out [][]int
 	for _, group := range w.homeGroups() {
 		home := w.villagers[group[0]].Home
 		ok := home >= 0 && home < len(w.buildings) && w.buildings[home].Kind == "house" && usable(w.buildings[home])
@@ -283,11 +284,14 @@ func (w *World) homesShort() bool {
 			ok = ok && !w.hasOtherFamily(others) && len(residents) <= w.capacityFor(home, residents)
 		}
 		if !ok && w.ownHouse(group[0]) < 0 {
-			return true
+			out = append(out, group)
 		}
 	}
-	return false
+	return out
 }
+
+// homesShort reports whether the village needs another house.
+func (w *World) homesShort() bool { return len(w.homelessGroups()) > 0 }
 
 // households is the day's turn: children grow up, couples form, everybody gets
 // a home and children are born.
