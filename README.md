@@ -412,7 +412,7 @@ work.
 ## Rules file
 
 `openemergence rules > rules.json` writes every game number as JSON — name,
-unit, default and allowed min/max (118 rules ship):
+unit, default and allowed min/max (117 rules ship):
 
     ./openemergence rules > rules.json
 
@@ -665,10 +665,11 @@ in Docker without that file, set the same five rules in the admin panel:
   goes back to work. That needs no choice.
 - **Evenings**: at 17:00 a villager chooses company, rest or more work.
   Company makes friends.
-- **Families**: two adults who both score 50 or more become a couple and share
-  a house. They have children when the village holds enough food (2 days, rule
-  `birth_reserve`), at most one every 10 days. A child grows up in
-  80 days (`child_days`).
+- **Families**: two adults who both score 50 or more become a couple and
+  get a house of their own. They have children when the village holds
+  enough food (2 days, rule `birth_reserve`), at most one every 10 days.
+  A child grows up in 80 days (`child_days`). See "Homes of their own"
+  below for who lives in a house with whom.
 - **Who chooses**: the built-in brain or the model, about 2.3 times a day for
   each adult, instead of about 8 model requests a day. The panel lists each
   villager's partner, children and parents.
@@ -1043,6 +1044,44 @@ save and a replay, so a family is the same after a load as before it.
 In 400 days of twelve villages (seeds 1–12, stub brain, default rules)
 5 to 12 families are alive on day 400, the biggest with 6 to 16 living
 people, and every family alive on day 400 has its whole tree.
+
+## Homes of their own
+
+A house belongs to a family. At each midnight turn the village houses
+people by household: a couple with their children, a lone parent with
+their children, and a grown child without a partner with a living
+parent. A grown child who has a partner starts a household of their
+own. People without family — no partner and no living parent they
+live with — are housed together in houses of their own, not squeezed
+into a family's house while there is another place. A household that
+already lives together in a house that fits them, with no other family
+in it, stays where it is; a home once had is never lost, only shared
+or split by a house that fits better.
+
+How many a house holds depends on who lives there. A wooden house
+holds 5, as before. A stone house holds 10 people of one family and
+6 who are not one family. The two numbers are admin rules,
+`stone_house_family` (10) and `stone_house_shared` (6), each allowed
+from 1 to 20, changeable in the admin panel's Rules section like the
+others. A house is wanted only when a household has no fitting house
+— one that fits it and holds no other family — so an empty house that
+fits, or a house with room for the household, is no reason to build.
+When a couple becomes a couple they get a house, and if there is none
+that fits, the village wants one; an upgrade to a stone house comes
+before a new wooden one. There is no fixed number of houses.
+
+Over twelve villages (seeds 1 to 12, built-in brain, `people_max` 60)
+played to day 200, nobody lives apart from their partner, no small
+child lives away from a living parent, 50 of 50 grown children
+without a partner who have a living parent live with one, 0 of 196
+houses hold two families, no house is over its capacity, and the
+longest anybody lived outside while the store held the wood and
+stone for a house was 3 days. The checks are
+`sh checks/homes-families-together.sh`, `sh checks/homes-one-family.sh`,
+`sh checks/homes-not-packed.sh` and `sh checks/homes-demand-builds.sh`;
+a village saved on the day a family moves goes on and replays exactly
+(`sh checks/homes-save-on-move.sh`), and 300 days of a village of 60
+people stays fast (`sh checks/homes-stay-fast.sh`).
 
 ## Fire and the well
 
