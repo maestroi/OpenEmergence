@@ -718,6 +718,10 @@ type villagerJSON struct {
 	// with ("birth", "death" or "fire"), for the picture above it.
 	Mind  string `json:"mind,omitempty"`
 	React string `json:"react,omitempty"`
+	// ownplans.go: the plan of their own, what it wants, why and how
+	// far it is ("Wants to become a good builder · level 1 of 2 ·
+	// day 3"), when the person has one.
+	OwnPlan string `json:"own_plan,omitempty"`
 }
 
 // schoolJSON is a child's progress at school (sim.SchoolLesson).
@@ -1175,6 +1179,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Trait:       w.DayTrait(i),
 			Mind:        mind,
 			React:       react,
+			OwnPlan:     w.OwnPlanLine(i),
 		})
 	}
 	st.FeedTicks = []int{}

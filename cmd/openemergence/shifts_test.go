@@ -139,6 +139,7 @@ func TestShiftsBehindServe(t *testing.T) {
 	c.Parallel = 4
 	tracker := newAskTracker()
 	w := thrivingWorld(t, 1)
+	w.SetRule("own_plans", 0) // the fake server only answers job and evening asks
 	panel := newBrainPanel(llm.NewStub(1), c, tracker)
 	panel.set("stub", "Mira")
 	w.SetBrain(panel)

@@ -30,6 +30,7 @@ import (
 func TestSchoolSaveStaysExact200Days(t *testing.T) {
 	w := sim.NewWorld(1)
 	w.SetRule("spread_day", 0) // pins the recorded hash of the unspread day
+	w.SetRule("own_plans", 0)  // and the game before own plans
 	w.SetBrain(llm.NewStub(1))
 	var doc sim.SaveDoc
 	caught := false

@@ -6,6 +6,60 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Plans of their own, part 4** (the twelve-village proof and the
+  tuning): seeds 1 to 12, map 64, built-in brain, 200 days, each
+  village played once with `own_plans` on and once off, side by side.
+  On an average day 53% to 60% of the grown-ups hold a plan; the
+  begun plans split closer 59%, live near 12%, teacher 11% and
+  trade 18%; 53.5% of the ended plans were reached, each kind reached
+  in at least 8 villages; trade-plan holders did the plan's job on
+  2583 plan days against 1341 with the rule off; and with the rule on
+  the villages together have 645 of 650 people at the end, 98.2% of
+  the food in store summed over the days, and 3 starved deaths
+  against 2 without it. The tuning that got there: `own_plans_gap`
+  5 to 10 days; the built-in brain now values a live-near plan
+  (family before friends), steers a trade plan only with four days
+  of food in store, never off a farmer, forager or fisher, and at
+  most an eighth of the adults into one plan job; teacher-plan
+  steering mirrors the normal teacher rule. A village of 300 days
+  takes about the same time either way.
+- **Teacher plans are not offered to current teachers, and plan
+  whys are reasons.** A writer who taught yesterday or this
+  morning (its `wasTeacher` still set) is no longer offered a plan
+  to become the teacher, which ended on the next line after being
+  begun; a "teach" answer landing then is dropped. A plan whose
+  "why" only repeats the wish now keeps a reason read off the
+  world — a job it likes, a close death, the children who need a
+  teacher — and the panel line drops a restating why, so the wish
+  is stated once. The built-in brain's plan "why" is a reason too.
+- **Plans of their own, part 1** (rule `own_plans`, on in a new world):
+  grown-ups without a plan are asked about one — at most four that are
+  possible for them now and "no plan" — of two kinds so far: a trade
+  (reach the next level in a job they are not the best in yet) and get
+  closer (become friends with somebody they know a little). The plan is
+  a wish, not an order: it steers the morning job and the evening when
+  the village can spare it, and hunger, small children and what the
+  village lacks still come first. Plans end reached or given up after
+  `own_plans_days` days (20 at first), each end said once in the feed,
+  and the selected person's panel shows the plan with why and how far
+  it is. `own_plans_gap` (5 days) spaces two plan asks.
+- **Plans of their own, part 2** (the other two kinds): the teacher —
+  teach at the school, learning to write first when the person cannot
+  write yet — and live near a parent, a grown-up child, a sibling or a
+  close friend, moving at midnight with a partner and small children
+  into a free place within `own_plans_near` squares (6 at first) of
+  the other person's home, so nobody else loses a bed. Both kinds end
+  reached, given up after `own_plans_days`, or given up at once when
+  impossible (the other person died, the school burned down), each end
+  said once in the feed and shown as a simple line in the panel.
+- **Plans of their own, part 3** (saying them truly and showing them):
+  the talk view carries the plan's own numbers, so conversations say
+  the same as the panel line — the holder states the wish ("I want to
+  live near you.", "I want to get closer to Ada.") and friends ask how
+  it is going, with the built-in lines passing the same truth check
+  the model's lines have to pass. Ended plans are kept in the life
+  story, reached and given up alike. Teacher panel lines now say which
+  of the two steps the person is on ("step 1 of 2", "step 2 of 2").
 - **More people**: the rule `people_max` in the admin panel sets how many people
   a village may have, up to 150. It is 60 in a new village, as it always was.
 - **A village only goes on in the version that made it.** After an update the

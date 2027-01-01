@@ -404,6 +404,9 @@ func talkFacts(v sim.TalkView) string {
 		if p.MindSet {
 			fmt.Fprintf(&b, " On its mind: %s.", p.Mind.About)
 		}
+		if p.PlanSet {
+			fmt.Fprintf(&b, " %s", planFact(p))
+		}
 		fmt.Fprintf(&b, " %s\n", feeling(p.Score, v.Pair[1-i].Name))
 	}
 	switch v.Tie {
@@ -416,6 +419,36 @@ func talkFacts(v sim.TalkView) string {
 		fmt.Fprintf(&b, "%s.\n", v.Tie)
 	}
 	return b.String()
+}
+
+// planFact is what a conversation is told of a person's own plan, in
+// the same words and numbers as the panel line.
+func planFact(p sim.TalkPerson) string {
+	var what string
+	switch p.Plan {
+	case "trade":
+		what = fmt.Sprintf("wants to become a %s %s. It is level %d of %d.", levelWords[min(p.PlanTarget, len(levelWords)-1)], p.PlanJob, p.PlanLevel, p.PlanTarget)
+	case "teacher":
+		if p.PlanLevel < 1 {
+			what = "wants to become the teacher, and first to learn to write."
+		} else {
+			what = "wants to become the teacher."
+		}
+	case "near":
+		if p.PlanDist >= 0 {
+			what = fmt.Sprintf("wants to live near %s, its %s. The homes are %d squares apart.", p.PlanOther, p.PlanRel, p.PlanDist)
+		} else {
+			what = fmt.Sprintf("wants to live near %s, its %s.", p.PlanOther, p.PlanRel)
+		}
+	case "closer":
+		what = fmt.Sprintf("wants to get closer to %s. It likes %s %d of %d.", p.PlanOther, p.PlanOther, p.PlanScore, sim.FriendAt)
+	default:
+		return ""
+	}
+	if p.PlanWhy != "" {
+		what += fmt.Sprintf(" It said why: %q.", p.PlanWhy)
+	}
+	return "Has a plan, on day " + fmt.Sprint(p.PlanDay) + ": " + what
 }
 
 func stored(tenths int) string {

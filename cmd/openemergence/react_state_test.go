@@ -13,7 +13,8 @@ import (
 // line for what is on its mind.
 func TestReactStateCarriesKindAndMind(t *testing.T) {
 	w := sim.NewWorld(1)
-	w.SetSafetyNet(true) // the run's default
+	w.SetRule("own_plans", 0) // pinning the reaction goal's game
+	w.SetSafetyNet(true)      // the run's default
 	w.SetBrain(llm.NewStub(1))
 	for range 1280 {
 		w.Tick()

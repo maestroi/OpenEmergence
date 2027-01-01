@@ -198,6 +198,15 @@ var defaultRuleTable = []Rule{
 	{Name: "react_max", Unit: "people who hear of a birth, death or fire, at most", Default: 6, Min: 1, Max: 12},
 	{Name: "react_days", Unit: "days a birth, death or fire stays on a person's mind", Default: 3, Min: 1, Max: 10},
 	{Name: "react_ticks", Unit: "ticks a visitor stands with the others", Default: 6, Min: 1, Max: 24},
+	// Own plans (ownplans.go): 1 in a new world. A grown-up
+	// without a plan is asked about one, at most once in own_plans_gap
+	// days; a plan is given up after own_plans_days without reaching it.
+	// Two homes at most own_plans_near squares apart count as "near" for
+	// the "live near" kind.
+	{Name: "own_plans", Unit: "0 off, 1 on", Default: 1, Min: 0, Max: 1},
+	{Name: "own_plans_days", Unit: "game days before a plan is given up", Default: 20, Min: 1, Max: 60},
+	{Name: "own_plans_gap", Unit: "game days between two plan asks", Default: 10, Min: 3, Max: 30},
+	{Name: "own_plans_near", Unit: "squares, at most, for two homes to count as near", Default: 6, Min: 1, Max: 12},
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.
@@ -253,6 +262,27 @@ func (rs *Ruleset) Set(name string, value int) error {
 	return fmt.Errorf("unknown rule %s", name)
 }
 
+// setPlain sets one rule's value without the admin mark —
+// applyPreChangeDefaults (save.go) gives a world the pre-change values
+// of the rules that still exist, as its own rules did then.
+func (rs *Ruleset) setPlain(name string, value int) error {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	for i := range rs.rules {
+		if rs.rules[i].Name != name {
+			continue
+		}
+		if value < rs.rules[i].Min || value > rs.rules[i].Max {
+			return fmt.Errorf("rule %s: value %d outside %d..%d", name, value, rs.rules[i].Min, rs.rules[i].Max)
+		}
+		rs.rules[i].Value = value
+		rs.rules[i].Changed = value != rs.rules[i].Default
+		rs.republish()
+		return nil
+	}
+	return fmt.Errorf("unknown rule %s", name)
+}
+
 // Reset puts every rule back to its default and clears the changed marks —
 // the admin panel's one reset button.
 func (rs *Ruleset) Reset() {
@@ -287,27 +317,31 @@ func (w *World) Rule(name string) int {
 // The on/off rules the engine asks for the most, by their place in the table:
 // looking them up by name was a quarter of a village's computing time.
 var (
-	ruleShifts      = ruleIndex("shifts")
-	ruleLife        = ruleIndex("life_days")
-	ruleChildDays   = ruleIndex("child_days")
-	ruleEatRelief   = ruleIndex("eat_relief")
-	ruleHungerTick  = ruleIndex("hunger_per_tick")
-	ruleEnergyAt    = ruleIndex("energy_routine_at")
-	rulePathSpeed   = ruleIndex("path_speed")
-	rulePathSteps   = ruleIndex("path_steps")
-	ruleStoneSpeed  = ruleIndex("stone_speed")
-	ruleCropCost    = ruleIndex("crop_cost")
-	ruleSpreadDay   = ruleIndex("spread_day")
-	ruleSpreadMax   = ruleIndex("spread_max")
-	rulePeopleMax   = ruleIndex("people_max")
-	ruleDayTalk     = ruleIndex("day_talk")
-	ruleDayTalkMax  = ruleIndex("day_talk_per_day")
-	ruleDayTalkNear = ruleIndex("day_talk_near")
-	ruleDayTalkGap  = ruleIndex("day_talk_gap")
-	ruleDayTalkLen  = ruleIndex("day_talk_ticks")
-	ruleReactMax    = ruleIndex("react_max")
-	ruleReactDays   = ruleIndex("react_days")
-	ruleReactTicks  = ruleIndex("react_ticks")
+	ruleShifts       = ruleIndex("shifts")
+	ruleLife         = ruleIndex("life_days")
+	ruleChildDays    = ruleIndex("child_days")
+	ruleEatRelief    = ruleIndex("eat_relief")
+	ruleHungerTick   = ruleIndex("hunger_per_tick")
+	ruleEnergyAt     = ruleIndex("energy_routine_at")
+	rulePathSpeed    = ruleIndex("path_speed")
+	rulePathSteps    = ruleIndex("path_steps")
+	ruleStoneSpeed   = ruleIndex("stone_speed")
+	ruleCropCost     = ruleIndex("crop_cost")
+	ruleSpreadDay    = ruleIndex("spread_day")
+	ruleSpreadMax    = ruleIndex("spread_max")
+	rulePeopleMax    = ruleIndex("people_max")
+	ruleDayTalk      = ruleIndex("day_talk")
+	ruleDayTalkMax   = ruleIndex("day_talk_per_day")
+	ruleDayTalkNear  = ruleIndex("day_talk_near")
+	ruleDayTalkGap   = ruleIndex("day_talk_gap")
+	ruleDayTalkLen   = ruleIndex("day_talk_ticks")
+	ruleReactMax     = ruleIndex("react_max")
+	ruleReactDays    = ruleIndex("react_days")
+	ruleReactTicks   = ruleIndex("react_ticks")
+	ruleOwnPlans     = ruleIndex("own_plans")
+	ruleOwnPlansDay  = ruleIndex("own_plans_days")
+	ruleOwnPlansGap  = ruleIndex("own_plans_gap")
+	ruleOwnPlansNear = ruleIndex("own_plans_near")
 )
 
 func ruleIndex(name string) int {

@@ -19,7 +19,11 @@ LOG="$TMP/react-clear-serve.log"
 S="http://localhost:$PORT"
 trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -rf "$TMP"' EXIT
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-"$BIN" run --seed 1 --ticks 10535 --llm stub --save "$TMP/fire-10535.json" >/dev/null 2>&1 \
+# The fire crowd at tick 10535 is the world from before own plans:
+# pin own_plans 0, as GOAL.md "Done means" says for older fixed-seed
+# checks (own_plans 1 moves the fire and Ana is no longer a reactor).
+printf '{"rules":[{"name":"own_plans","value":0}]}' > "$TMP/own-plans-off.json"
+"$BIN" run --seed 1 --ticks 10535 --llm stub --rules "$TMP/own-plans-off.json" --save "$TMP/fire-10535.json" >/dev/null 2>&1 \
 	|| die "seed 1 to tick 10535 could not be played"
 
 start_serve() {

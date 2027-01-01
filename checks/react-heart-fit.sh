@@ -21,7 +21,10 @@ LOG="$TMP/react-heart-fit-serve.log"
 S="http://localhost:$PORT"
 trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -rf "$TMP"' EXIT
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-"$BIN" run --seed 1 --ticks 1389 --llm stub --save "$TMP/birth-1389.json" >/dev/null 2>&1 \
+# The birth save is the world from before own plans: pin own_plans 0
+# (GOAL.md "Done means" for older fixed-seed checks).
+printf '{"rules":[{"name":"own_plans","value":0}]}' > "$TMP/own-plans-off.json"
+"$BIN" run --seed 1 --ticks 1389 --llm stub --rules "$TMP/own-plans-off.json" --save "$TMP/birth-1389.json" >/dev/null 2>&1 \
 	|| die "seed 1 to tick 1389 could not be played"
 
 start_serve() {
