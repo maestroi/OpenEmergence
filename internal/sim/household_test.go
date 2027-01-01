@@ -349,6 +349,29 @@ func TestCampWantsNoHouseWhileFittingHouseStands(t *testing.T) {
 	}
 }
 
+// A couple split across present homes (one housed, one outside) with
+// no house that fits them sleeps outside together: restoring each
+// member's own present home would split the couple and pack the
+// house past its room.
+func TestHomesSplitPresentSleepsOutsideTogether(t *testing.T) {
+	w := village(t, 6, 1) // one house of five
+	for i := 0; i < 5; i++ { // the house is full of singles
+		w.villagers[i].Home = 1
+	}
+	marry(w, 4, 5) // 4 is housed, 5 sleeps outside
+	w.SetRule("birth_reserve", 10000) // no births in this test
+	w.households()
+	if w.villagers[4].Home != w.villagers[5].Home {
+		t.Errorf("the couple lives apart: %d and %d", w.villagers[4].Home, w.villagers[5].Home)
+	}
+	if w.villagers[4].Home != -1 {
+		t.Errorf("the couple stayed in the full house: home %d", w.villagers[4].Home)
+	}
+	if got := w.livesIn(1); got > w.room(1) {
+		t.Errorf("house 1 holds %d people, over its room of %d", got, w.room(1))
+	}
+}
+
 // A house that finishes while four people already live in it hands its
 // beds only to people who fit beside them, whole households at a time:
 // never past the house's room, and never squeezed in with a family.

@@ -511,11 +511,27 @@ func (w *World) assignHomes() {
 			}
 			continue
 		}
-		// No house fits: keep the home they had. A home
-		// once had is never lost, only shared or split
-		// by a house that fits better.
+		// No house fits: keep the home they had, but only
+		// when the whole household had it together. Restoring
+		// each member's own present home would split a
+		// household and pack a house past its capacity;
+		// split households sleep outside together instead,
+		// and their lack is what wants another house.
+		shared := present[group[0]]
 		for _, i := range group {
-			w.villagers[i].Home = present[i]
+			if present[i] != shared {
+				shared = -1
+				break
+			}
+		}
+		if shared >= 0 {
+			for _, i := range group {
+				w.villagers[i].Home = shared
+			}
+		} else {
+			for _, i := range group {
+				w.villagers[i].Home = -1
+			}
 		}
 	}
 }
