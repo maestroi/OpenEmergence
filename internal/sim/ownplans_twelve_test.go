@@ -9,8 +9,8 @@ import (
 
 // ownPlansTwelveDays is the length of the twelve-village proof, inside
 // GOAL's "days 100 to 300": long enough for plans to end (own_plans_days
-// is 20) and for each kind to be reached, short enough that all 24
-// villages (12 with the rule on, 12 without) play side by side in about
+// is 20) and for each kind to be reached, short enough that all 36
+// villages (24 with the rule on, 12 without) play side by side in about
 // a minute on 4 cores.
 const ownPlansTwelveDays = 200
 
@@ -146,9 +146,14 @@ func runOwnPlansOff(t *testing.T, seed int64, planDays []planDayT) ownPlans12 {
 // whether that person did the plan's job in each run; outcome 4 counts
 // the people at the end and the people and food in store summed over
 // the end-of-day samples, so one harvest-phase snapshot decides nothing.
+// Only "each kind was reached at least once" (outcome 2) counts 24 villages:
+// a kind is reached in about two villages of three, so a count over twelve
+// says more about chance than about the plans. Seeds 13 to 24 play with the
+// rule on for that, and are in no other number.
 func TestOwnPlansOutcomes12(t *testing.T) {
 	ons := make([]ownPlans12, 12)
 	offs := make([]ownPlans12, 12)
+	more := make([]ownPlans12, 12) // seeds 13 to 24
 	var wg sync.WaitGroup
 	for s := int64(1); s <= 12; s++ {
 		wg.Add(1)
@@ -157,6 +162,13 @@ func TestOwnPlansOutcomes12(t *testing.T) {
 			on, planDays := runOwnPlansOn(t, s)
 			ons[s-1] = on
 			offs[s-1] = runOwnPlansOff(t, s, planDays)
+		}(s)
+	}
+	for s := int64(13); s <= 24; s++ {
+		wg.Add(1)
+		go func(s int64) {
+			defer wg.Done()
+			more[s-13], _ = runOwnPlansOn(t, s)
 		}(s)
 	}
 	wg.Wait()
@@ -175,15 +187,19 @@ func TestOwnPlansOutcomes12(t *testing.T) {
 		}
 		for k, n := range r.reachedBy {
 			totReached[k] += n
-			if n > 0 {
-				reachedSeeds[k]++
-			}
 		}
 		onPop, offPop = onPop+r.pop, offPop+offs[s].pop
 		onPopSum, offPopSum = onPopSum+r.popSum, offPopSum+offs[s].popSum
 		onFoodSum, offFoodSum = onFoodSum+r.foodSum, offFoodSum+offs[s].foodSum
 		onStarved, offStarved = onStarved+r.starved, offStarved+offs[s].starved
 		onTrade, offTrade = onTrade+r.tradeDays, offTrade+offs[s].tradeDays
+	}
+	for _, r := range append(ons[:12:12], more...) {
+		for k, n := range r.reachedBy {
+			if n > 0 {
+				reachedSeeds[k]++
+			}
+		}
 	}
 	totBegunAll, reachedAll, givenAll := 0, 0, 0
 	for _, n := range totBegun {
@@ -218,8 +234,8 @@ func TestOwnPlansOutcomes12(t *testing.T) {
 			t.Errorf("reached %d of %d ended plans (%.1f%%), want 40%% to 85%%", reachedAll, reachedAll+givenAll, 100*rate)
 		}
 		for _, kind := range []string{"trade", "teacher", "near", "closer"} {
-			if reachedSeeds[kind] < 8 {
-				t.Errorf("%s plans were reached in %d villages, want at least 8", kind, reachedSeeds[kind])
+			if reachedSeeds[kind] < 12 {
+				t.Errorf("%s plans were reached in %d of 24 villages, want at least 12", kind, reachedSeeds[kind])
 			}
 		}
 	})

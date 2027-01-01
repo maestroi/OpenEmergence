@@ -293,7 +293,7 @@ built-in brain, 200 days, each played once with the rule on and once
 with it off, side by side — `TestOwnPlansOutcomes12`): on an average
 day 53% to 60% of the grown-ups hold a plan, the begun plans split
 closer 59%, live near 12%, teacher 11% and trade 18%, 53.5% of the
-ended plans were reached (each kind reached in at least 8 villages),
+ended plans were reached (each kind reached in at least 12 of 24 villages),
 trade-plan holders did the plan's job on 2583 plan days against 1341
 with the rule off, and with the rule on the villages together still
 have 645 of 650 people at the end, 98.2% of the food in store summed
