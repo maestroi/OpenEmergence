@@ -583,6 +583,12 @@ type World struct {
 	ticking   bool // in Tick: nothing but the engine changes the map
 	nbrs      [][4]int32
 	unseen    []int32
+	// The ways back from where people walk to, those to fill again, and the
+	// ground and the store doors they were made for.
+	backs     map[wayBackKey]*wayBack
+	oldBacks  []*wayBack
+	backsGen  int
+	backsNear []bool
 	// nearStore and nearStoreKey are the squares next to a finished
 	// storehouse, rebuilt only when a storehouse changes (engine.go);
 	// the scratch holds the key being read off the storehouses, so a
@@ -643,7 +649,7 @@ type World struct {
 	landOf   []int
 	landAt   int
 	landKnew map[int]bool // the bridge squares that stood then
-	queues   [4][]int32
+	line     queues       // for search
 
 	talks []Talk // talk.go: for whoever watches, no part of the world
 

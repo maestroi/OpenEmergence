@@ -2184,12 +2184,17 @@ func (w *World) buildNearStore() []bool {
 // kept and rebuilt only when a storehouse changes; the key is read off the
 // storehouses themselves, so a change anywhere invalidates it.
 func (w *World) nextToStorehouse(i int) bool {
+	near := w.storeSquares()
+	return i < len(near) && near[i]
+}
+
+// storeSquares are all squares next to a finished storehouse.
+func (w *World) storeSquares() []bool {
 	key := w.storehouseKey()
-	if w.nearStore != nil && slices.Equal(key, w.nearStoreKey) {
-		return i < len(w.nearStore) && w.nearStore[i]
+	if w.nearStore == nil || !slices.Equal(key, w.nearStoreKey) {
+		w.nearStore, w.nearStoreKey = w.buildNearStore(), slices.Clone(key)
 	}
-	w.nearStore, w.nearStoreKey = w.buildNearStore(), slices.Clone(key)
-	return i < len(w.nearStore) && w.nearStore[i]
+	return w.nearStore
 }
 
 // villageCapacity is the sum of the village's storehouses (100 items each,

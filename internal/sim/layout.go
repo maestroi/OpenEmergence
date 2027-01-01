@@ -136,13 +136,18 @@ func (w *World) nearest(x0, y0 int, fits func(x, y int) bool) (int, int, bool) {
 }
 
 func (w *World) nearestSquare(from int, fits func(t int) bool) (int, int, bool) {
+	return w.nearestOf(from, func() (int, []int32, []int32) { return w.search([]int{from}, fits) })
+}
+
+// nearestOf is the square where search, which begins at from, ends.
+func (w *World) nearestOf(from int, search func() (int, []int32, []int32)) (int, int, bool) {
 	was := w.fieldDest
 	if !was && w.fieldAt(from%w.size, from/w.size) >= 0 {
 		w.fieldDest = true
 	}
-	end, cost, _ := w.search([]int{from}, fits)
+	end, cost, _ := search()
 	w.fieldDest = was
-	w.spare = cost[:cap(cost)]
+	w.giveBack(cost)
 	if end < 0 {
 		return -1, -1, false
 	}
@@ -152,14 +157,17 @@ func (w *World) nearestSquare(from int, fits func(t int) bool) (int, int, bool) 
 // route is pathTo without its check: the quickest way, not the shortest.
 func (w *World) route(x0, y0, x1, y1 int) (steps [][2]int) {
 	from, to := y0*w.size+x0, y1*w.size+x1
+	if from == to {
+		return nil
+	}
 	was := w.fieldDest
 	w.fieldDest = was || w.fieldAt(x0, y0) >= 0 || w.fieldAt(x1, y1) >= 0
-	end, cost, prev := w.search([]int{from}, func(t int) bool { return t == to })
+	end, cost, prev := w.searchTo(from, to)
 	w.fieldDest = was
-	w.spare = cost[:cap(cost)]
 	for t := end; t >= 0 && t != from; t = int(prev[t]) {
 		steps = append(steps, [2]int{t % w.size, t / w.size})
 	}
+	w.giveBack(cost)
 	slices.Reverse(steps)
 	return steps
 }

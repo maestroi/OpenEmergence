@@ -356,7 +356,7 @@ func (w *World) planBridge() *Bridge {
 func (w *World) bridgeTake(i int) string {
 	v := &w.villagers[i]
 	if !w.nextToStorehouse(v.Y*w.size + v.X) {
-		if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+		if x, y, ok := w.findStore(i); ok {
 			w.walkTo(i, x, y, "")
 		}
 		return ""

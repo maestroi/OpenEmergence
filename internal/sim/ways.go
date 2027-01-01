@@ -173,10 +173,20 @@ func (w *World) neighbours() [][4]int32 {
 // themselves. The cheapest head goes first; ties take stone, then path, then
 // grass, then crop.
 func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev []int32) {
-	f, n := w.footing(), len(w.tiles)
-	on, dear := f.on, 0
-	if !w.fieldDest && f.costs.crop != f.costs.grass {
-		dear = 1
+	return w.searchAlong(w.footing(), from, fits, nil)
+}
+
+// searchAlong is search that only looks at squares on a quickest way from the
+// one square in from to guide's destinations (nil: everywhere). The squares it
+// leaves out are no part of any quickest way, and it sees the rest in the same
+// order as search does, so of equally quick ways it takes the same one.
+func (w *World) searchAlong(f *footing, from []int, fits func(t int) bool, guide *wayBack) (end int, cost, prev []int32) {
+	n, on, dear := len(w.tiles), f.on, w.cropsDear(f)
+	var back []int32
+	var whole int32 // the time the quickest way takes
+	if guide != nil {
+		back = guide.cost
+		whole = back[from[0]] - f.cost[dear][on[from[0]]%wall]
 	}
 	queue, price := &f.queue[dear], &f.cost[dear]
 	if len(w.bridgeHyp) > 0 { // a bridge being measured is walked like a finished one
@@ -191,39 +201,22 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 		buf = make([]int32, 2*n)
 	}
 	cost, prev = buf[:n], buf[n:]
-	if w.unseen == nil {
-		w.unseen = make([]int32, n)
-		for t := range w.unseen {
-			w.unseen[t] = -1
-		}
-	}
-	copy(cost, w.unseen)
-	queues := w.queues
-	w.queues = [4][]int32{} // fits may search too
-	for q := range queues {
-		queues[q] = queues[q][:0]
-	}
-	var next [4]int
+	copy(cost, w.allUnseen())
+	line := w.line
+	w.line = queues{} // fits may search too
+	line.clear()
 	for _, t := range from {
 		cost[t] = 0
-		queues[1] = append(queues[1], int32(t))
+		line.at[1] = append(line.at[1], int32(t))
 	}
 	nbrs := w.neighbours()
 	end = -1
 	for {
-		first, least := -1, int32(0)
-		for q := range queues {
-			if next[q] < len(queues[q]) {
-				if c := cost[queues[q][next[q]]]; first < 0 || c < least {
-					first, least = q, c
-				}
-			}
-		}
-		if first < 0 {
+		t := line.pop(cost)
+		if t < 0 {
 			break
 		}
-		t := queues[first][next[first]]
-		next[first]++
+		least := cost[t]
 		if fits != nil && least > 0 && fits(int(t)) {
 			end = int(t)
 			break
@@ -235,10 +228,181 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 			if q == noQueue || cost[u] >= 0 || k&wall > inside {
 				continue
 			}
+			if back != nil && least+back[u] != whole {
+				continue
+			}
 			cost[u], prev[u] = least+price[k%wall], t
-			queues[q] = append(queues[q], u)
+			line.at[q] = append(line.at[q], u)
 		}
 	}
-	w.queues = queues
+	w.line = line
 	return end, cost, prev
+}
+
+// giveBack keeps the room of a search whose result is no longer needed.
+func (w *World) giveBack(cost []int32) {
+	if cost != nil {
+		w.spare = cost[:cap(cost)]
+	}
+}
+
+func (w *World) allUnseen() []int32 {
+	if w.unseen == nil {
+		w.unseen = make([]int32, len(w.tiles))
+		for t := range w.unseen {
+			w.unseen[t] = -1
+		}
+	}
+	return w.unseen
+}
+
+// cropsDear is 1 when a planted square costs crop_cost in a search made now.
+func (w *World) cropsDear(f *footing) int {
+	if w.fieldDest || f.costs.crop == f.costs.grass {
+		return 0
+	}
+	return 1
+}
+
+// queues are the squares a search still has to look at, a queue for each cost.
+type queues struct {
+	at   [4][]int32
+	next [4]int
+}
+
+func (l *queues) clear() {
+	for q := range l.at {
+		l.at[q], l.next[q] = l.at[q][:0], 0
+	}
+}
+
+// pop takes the square reached soonest, the first queue's of equals; -1 when
+// all are empty.
+func (l *queues) pop(cost []int32) int32 {
+	first, square, least := -1, int32(-1), int32(0)
+	for q := range l.at {
+		if l.next[q] < len(l.at[q]) {
+			if t := l.at[q][l.next[q]]; first < 0 || cost[t] < least {
+				first, square, least = q, t, cost[t]
+			}
+		}
+	}
+	if first >= 0 {
+		l.next[first]++
+	}
+	return square
+}
+
+// wayBack is the search from a destination back to everybody who walks there:
+// cost is the time from a square to the nearest destination, with the step onto
+// that square, -1 for a square not seen yet. It is kept until the ground
+// changes, and goes on from where it was when somebody further off asks.
+type wayBack struct {
+	cost []int32
+	line queues
+}
+
+type wayBackKey struct {
+	to   int // a square, or storeDoors
+	dear int
+}
+
+const storeDoors = -1
+
+// wayBack is the search back from a square, or from all doors of a store, as far
+// as from. It returns nil when there is no way at all.
+func (w *World) wayBack(f *footing, to, from int) *wayBack {
+	if w.backsGen != f.gen {
+		for _, b := range w.backs {
+			w.oldBacks = append(w.oldBacks, b)
+		}
+		clear(w.backs)
+		w.backsGen = f.gen
+	}
+	if to == storeDoors {
+		if near := w.storeSquares(); w.backsNear == nil || &w.backsNear[0] != &near[0] {
+			for dear := range f.queue {
+				delete(w.backs, wayBackKey{storeDoors, dear})
+			}
+			w.backsNear = near
+		}
+	}
+	key := wayBackKey{to, w.cropsDear(f)}
+	queue, price := &f.queue[key.dear], &f.cost[key.dear]
+	b := w.backs[key]
+	if b == nil {
+		if n := len(w.oldBacks); n > 0 {
+			b, w.oldBacks = w.oldBacks[n-1], w.oldBacks[:n-1]
+			b.line.clear()
+		} else {
+			b = &wayBack{cost: make([]int32, len(w.tiles))}
+		}
+		copy(b.cost, w.allUnseen())
+		begin := func(t int) {
+			if k := f.on[t] % wall; queue[k] != noQueue {
+				b.cost[t] = price[k]
+				b.line.at[queue[k]] = append(b.line.at[queue[k]], int32(t))
+			}
+		}
+		if to != storeDoors {
+			begin(to)
+		} else {
+			for t, door := range w.backsNear {
+				if door {
+					begin(t)
+				}
+			}
+		}
+		if w.backs == nil {
+			w.backs = map[wayBackKey]*wayBack{}
+		}
+		w.backs[key] = b
+	}
+	nbrs := w.neighbours()
+	for b.cost[from] < 0 {
+		t := b.line.pop(b.cost)
+		if t < 0 {
+			return nil
+		}
+		inside := f.on[t] & wall
+		for _, u := range nbrs[t] {
+			k := f.on[u]
+			q := queue[k%wall]
+			if q == noQueue || b.cost[u] >= 0 || inside > k&wall { // from u into a building
+				continue
+			}
+			b.cost[u] = b.cost[t] + price[k%wall]
+			b.line.at[q] = append(b.line.at[q], u)
+		}
+	}
+	return b
+}
+
+// searchTo is search from one square to another or to the nearest store's door
+// (to is storeDoors). Somebody can stand on a square that is shut by now: no
+// way leads back to it, so that is a plain search.
+func (w *World) searchTo(from, to int) (end int, cost, prev []int32) {
+	fits := func(t int) bool { return t == to }
+	if to == storeDoors {
+		near := w.storeSquares()
+		fits = func(t int) bool { return near[t] }
+	}
+	f := w.footing()
+	var guide *wayBack
+	if len(w.bridgeHyp) == 0 && f.on[from]%footingKinds != shut {
+		if guide = w.wayBack(f, to, from); guide == nil {
+			return -1, nil, nil
+		}
+	}
+	return w.searchAlong(f, []int{from}, fits, guide)
+}
+
+// findStore is find for the door of a store.
+func (w *World) findStore(i int) (int, int, bool) {
+	v := &w.villagers[i]
+	from := v.Y*w.size + v.X
+	if w.nextToStorehouse(from) {
+		return v.X, v.Y, true
+	}
+	return w.nearestOf(from, func() (int, []int32, []int32) { return w.searchTo(from, storeDoors) })
 }

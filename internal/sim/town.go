@@ -179,7 +179,7 @@ func (w *World) toolWork(i int) string {
 	}
 	if v.CarryWood < w.Rule("tool_wood") || v.CarryStone < w.Rule("tool_stone") {
 		if !w.nextToStorehouse(v.Y*w.size + v.X) {
-			if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+			if x, y, ok := w.findStore(i); ok {
 				w.walkTo(i, x, y, "")
 			}
 			return ""

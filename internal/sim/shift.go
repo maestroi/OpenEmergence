@@ -681,7 +681,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 		if v.carryTotal() > 0 {
 			return "", ""
 		}
-		if x, y, ok := w.find(i, w.nextToStorehouse); ok && abs(x-v.X)+abs(y-v.Y) > 4 {
+		if x, y, ok := w.findStore(i); ok && abs(x-v.X)+abs(y-v.Y) > 4 {
 			w.walkTo(i, x, y, "")
 		}
 		return "", ""
@@ -811,7 +811,7 @@ func (w *World) ticksToStore(i int) (int, bool) {
 	if manhattan < 0 {
 		return 0, false
 	}
-	if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+	if x, y, ok := w.findStore(i); ok {
 		if p := w.pathTo(v.X, v.Y, x, y); len(p) > 0 {
 			return len(p), true
 		}
@@ -824,7 +824,7 @@ func (w *World) ticksToStore(i int) (int, bool) {
 // then working for food is the best it can do.
 func (w *World) seekMeal(i int, stored bool) (act string, found bool) {
 	if stored {
-		if x, y, ok := w.find(i, w.nextToStorehouse); ok && w.walkTo(i, x, y, "meal") {
+		if x, y, ok := w.findStore(i); ok && w.walkTo(i, x, y, "meal") {
 			return "", true
 		}
 	}
@@ -1024,7 +1024,7 @@ func (w *World) haul(i int) string {
 		}
 	}
 	if !w.nextToStorehouse(v.Y*w.size + v.X) {
-		if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+		if x, y, ok := w.findStore(i); ok {
 			w.walkTo(i, x, y, "")
 		}
 		return ""
@@ -1262,7 +1262,7 @@ func (w *World) buildWork(i, room int) (act, note string) {
 			return w.haul(i), ""
 		}
 		if !w.nextToStorehouse(v.Y*w.size + v.X) {
-			if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+			if x, y, ok := w.findStore(i); ok {
 				w.walkTo(i, x, y, "")
 			}
 			return "", ""
@@ -1300,7 +1300,7 @@ func (w *World) haulWork(i, room int) (act, note string) {
 			}
 		case needs:
 			if !w.nextToStorehouse(v.Y*w.size + v.X) {
-				if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+				if x, y, ok := w.findStore(i); ok {
 					w.walkTo(i, x, y, "")
 				}
 				return "", ""

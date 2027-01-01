@@ -60,12 +60,18 @@ func eventful(t *testing.T, seed int64, days int, check func(w *sim.World) strin
 	t.Logf("seed %d: %d alive, %d buildings, %d fires, %d stone squares, %d bridges", seed, w.Survivors(), len(w.Buildings()), len(w.Fires()), len(w.StonePaths()), len(w.Bridges()))
 }
 
-// The ground kept between searches is the ground there is, after every tick.
-func TestWaysKeepTheGroundThereIs(t *testing.T) {
+// keeps runs check after every tick of three eventful villages.
+func keeps(t *testing.T, check func(w *sim.World) string) {
 	for seed := int64(1); seed <= 3; seed++ {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
-			eventful(t, seed, 120, (*sim.World).StaleWays)
+			eventful(t, seed, 120, check)
 		})
 	}
 }
+
+// The ground kept between searches is the ground there is, after every tick.
+func TestWaysKeepTheGroundThereIs(t *testing.T) { keeps(t, (*sim.World).StaleWays) }
+
+// A kept search back leads along the squares a search over the whole map takes.
+func TestWaysBackLeadTheSameWay(t *testing.T) { keeps(t, (*sim.World).StaleWaysBack) }
