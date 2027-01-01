@@ -350,7 +350,9 @@ setTimeout(async () => {
     await sleep(400);
     if (errors.length) return fail(size + ": page errors before noon: " + errors.join(" ; "));
     // Past noon (tick target: 13:00, tod 78): the teacher and pupils are
-    // back at work, and the feed has lines to render.
+    // back at work. The feed is not saved, and no decision falls
+    // between the morning choice and the evening one, so the feed
+    // lines only appear once the evening choice is made (tod 125).
     const startTick = s.tick, target = startTick - (startTick % 144) + 78;
     await post("/api/speed", { speed: 16 });
     await post("/api/play");
@@ -365,8 +367,17 @@ setTimeout(async () => {
     const morningIds = new Set([...pupils.map(v => v.id), teacher.id]);
     const still = (after.villagers || []).filter(v => morningIds.has(v.id) && (v.action === "school" || v.action === "teach"));
     if (still.length) return fail(size + ": after noon, " + still.map(v => v.name + " " + v.action).join(", ") + " still at school");
+    const eveningTarget = startTick - (startTick % 144) + 125;
+    await post("/api/play");
+    for (let t = 0; t < 200 && (!after || after.tick < eveningTarget); t++) {
+      await sleep(300);
+      after = await state();
+    }
+    if (!after || after.tick < eveningTarget) return fail(size + ": never reached the evening choice (tick " + (after && after.tick) + ", want >= " + eveningTarget + ")");
+    await post("/api/pause");
+    await sleep(900);
     const feedText = await evalv(`document.getElementById("feed").textContent || ""`);
-    if (!feedText.trim()) return fail(size + ": the feed renders no lines after noon");
+    if (!feedText.trim()) return fail(size + ": the feed renders no lines after the evening choice");
     await shot("afternoon");
     await noOverflow("after noon");
     if (errors.length) return fail(size + ": page errors: " + errors.join(" ; "));
