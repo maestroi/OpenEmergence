@@ -329,5 +329,5 @@
 {"name":"plan fix: Rework hunger-before-90 as one whole meal-interruption","cmd":"go build -o /tmp/opencode/oe ./cmd/openemergence && BIN=/tmp/opencode/oe sh checks/school-hunger.sh && sh checks/school-breakfast.sh && go test ./internal/sim -run '^(TestSchoolOutcomes12|TestSchoolOffIsTheOldGame)$' -count=1","secs":361},
 {"name":"plan fix: A pupil sleeps at school in the morning — at day 180 10","cmd":"go build -o /tmp/opencode/oe ./cmd/openemergence && BIN=/tmp/opencode/oe sh checks/school-pupil-asleep.sh","secs":32},
 {"name":"plan prerequisite for the re-check below: create checks/school-f","cmd":"go build -o /tmp/opencode/oe ./cmd/openemergence && BIN=/tmp/opencode/oe sh checks/school-fresh-day200.sh","secs":31},
-{"name":"plan M9 The docs match the game, without a version bump or a rele","cmd":"sh checks/school-docs.sh && grep -q '10 alive · 10 died out' TRY-IT.md && ! grep -q '9 alive · 11 died out' TRY-IT.md","secs":0}
+{"name":"plan M9 The docs match the game, without a version bump or a rele","cmd":"sh checks/school-docs.sh && grep -q '7 alive · 13 died out' TRY-IT.md && ! grep -q '9 alive · 11 died out' TRY-IT.md","secs":0}
 ]
