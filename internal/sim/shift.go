@@ -98,6 +98,12 @@ type ChoiceView struct {
 	Mind  string
 	// Charisma is the person's own sociability (people.go), 0 without it.
 	Charisma int
+	// Plan is the plan of their own the villager holds (ownplans.go),
+	// for the job and evening slots; Candidates are the plans offered
+	// when Slot is "plan".
+	Plan       PlanView
+	Candidates []OwnPlanCandidate
+	Idea       IdeaView // inventions.go: what the question is about when Slot is "invent"
 }
 
 // ReactionView is what a villager knows when asked to go there or carry
@@ -180,6 +186,10 @@ func (w *World) shiftTick(events []Event) []Event {
 	if tod == planAt {
 		w.evolve()
 	}
+	if w.ownPlansOn() {
+		w.checkOwnPlans()
+		w.planAsksDue()
+	}
 	teacherWanted := w.teacherOn() && w.pupils() > 0 // once for the whole morning loop
 	for i := range w.villagers {
 		v, s := &w.villagers[i], &w.villagers[i].shift
@@ -238,6 +248,14 @@ func (w *World) choices() []Event {
 	var events []Event
 	apply := func(name string, c Choice, react bool) {
 		if i := w.villagerByName(name); i >= 0 {
+			if isPlanAction(c.Do) {
+				events = append(events, w.applyPlanChoice(i, c)...)
+				return
+			}
+			if isInventAction(c.Do) {
+				w.applyInventChoice(i, c)
+				return
+			}
 			events = append(events, w.applyChoice(i, c, react)...)
 		}
 	}
@@ -277,7 +295,7 @@ func (w *World) choices() []Event {
 	// never waits for a reaction, and a reaction never starves behind
 	// a busy morning: the spread_day cap of five a tick still holds.
 	// The ask order is the old three-pass order, but one scan.
-	var jobs, reacts []int
+	var jobs, reacts, plans []int
 	for off := range len(w.villagers) {
 		i := (start + off) % len(w.villagers)
 		v := &w.villagers[i]
@@ -289,6 +307,9 @@ func (w *World) choices() []Event {
 		}
 		if v.reactNeed {
 			reacts = append(reacts, i)
+		}
+		if v.ownPlanNeed {
+			plans = append(plans, i)
 		}
 	}
 	ask := func(i int, react bool, limit int) {
@@ -321,6 +342,19 @@ func (w *World) choices() []Event {
 		}
 		ask(i, true, 5)
 	}
+	// Plan asks (ownplans.go) take the fifth slot only, after job and
+	// reaction asks: a plan never waits for a job choice, and a job
+	// choice never waits for a plan. A plan ask that does not fit
+	// stays due for the next tick.
+	for _, i := range plans {
+		if w.spreadOn() && asked >= 5 {
+			break
+		}
+		if c, err := ch.Choose(w.choiceViewSlot(i, "plan")); err == nil {
+			asked++
+			apply(w.villagers[i].Name, c, false)
+		}
+	}
 	// Jobs not yet attempted, plus any attempted ask that failed and
 	// left the choice due — as the old third pass re-scanned.
 	for _, i := range jobs[:askedJobs] {
@@ -336,6 +370,13 @@ func (w *World) choices() []Event {
 			break
 		}
 		ask(i, false, 5)
+	}
+	if len(jobs) == 0 && asked < 5 { // inventions.go: never beside a job choice
+		if i := w.inventAsk(late); i >= 0 {
+			if c, err := ch.Choose(w.choiceViewSlot(i, "invent")); err == nil {
+				apply(w.villagers[i].Name, c, false)
+			}
+		}
 	}
 	return events
 }
@@ -366,6 +407,12 @@ func (w *World) slotOptions(slot string) []string {
 // options with the places taken out, and teacher out for somebody who
 // cannot write.
 func (w *World) offeredJobs(i int, slot string) []string {
+	if slot == "plan" {
+		return w.planOptions(i)
+	}
+	if slot == "invent" {
+		return w.inventOptions(i)
+	}
 	out := w.openJobs(i, w.slotOptions(slot))
 	if !w.villagers[i].CanWrite {
 		out = slices.DeleteFunc(slices.Clone(out), func(j string) bool { return j == "teacher" })
@@ -649,7 +696,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 		if v.carryTotal() > 0 {
 			return "", ""
 		}
-		if x, y, ok := w.find(i, w.nextToStorehouse); ok && abs(x-v.X)+abs(y-v.Y) > 4 {
+		if x, y, ok := w.findStore(i); ok && abs(x-v.X)+abs(y-v.Y) > 4 {
 			w.walkTo(i, x, y, "")
 		}
 		return "", ""
@@ -678,6 +725,9 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 		v.Action = "idle"
 		return "", ""
+	}
+	if act = w.inventWork(i); act != "" || len(v.path) > 0 { // inventions.go
+		return act, ""
 	}
 	if act, note = w.archiveBuildWork(i); act != "" || len(v.path) > 0 {
 		return act, note
@@ -764,6 +814,9 @@ func (w *World) wouldPassHungerLine(i int) bool {
 // storehouse door, by the exact path when one can be planned.
 func (w *World) ticksToStore(i int) (int, bool) {
 	v := &w.villagers[i]
+	if n := w.stepsToStore(v.Y*w.size + v.X); n > 0 {
+		return n, true
+	}
 	manhattan := -1
 	for _, b := range w.buildings {
 		if b.Kind != "storehouse" || !usable(b) {
@@ -776,15 +829,7 @@ func (w *World) ticksToStore(i int) (int, bool) {
 			}
 		}
 	}
-	if manhattan < 0 {
-		return 0, false
-	}
-	if x, y, ok := w.find(i, w.nextToStorehouse); ok {
-		if p := w.pathTo(v.X, v.Y, x, y); len(p) > 0 {
-			return len(p), true
-		}
-	}
-	return manhattan, true
+	return max(0, manhattan), manhattan >= 0
 }
 
 // seekMeal sends a hungry villager to the store when it holds food, else to
@@ -792,7 +837,7 @@ func (w *World) ticksToStore(i int) (int, bool) {
 // then working for food is the best it can do.
 func (w *World) seekMeal(i int, stored bool) (act string, found bool) {
 	if stored {
-		if x, y, ok := w.find(i, w.nextToStorehouse); ok && w.walkTo(i, x, y, "meal") {
+		if x, y, ok := w.findStore(i); ok && w.walkTo(i, x, y, "meal") {
 			return "", true
 		}
 	}
@@ -949,6 +994,9 @@ func (w *World) chat(i int) string {
 		if w.couldPair(i, j) {
 			score += 2 * RelationMax
 		}
+		if v.ownPlan.Kind == "closer" && j == v.ownPlan.Other-1 { // ownplans.go: spend the evening with the one it wants to know better
+			score += 2 * RelationMax
+		}
 		if bj < 0 || score > best {
 			best, bj = score, j
 		}
@@ -989,7 +1037,7 @@ func (w *World) haul(i int) string {
 		}
 	}
 	if !w.nextToStorehouse(v.Y*w.size + v.X) {
-		if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+		if x, y, ok := w.findStore(i); ok {
 			w.walkTo(i, x, y, "")
 		}
 		return ""
@@ -1227,7 +1275,7 @@ func (w *World) buildWork(i, room int) (act, note string) {
 			return w.haul(i), ""
 		}
 		if !w.nextToStorehouse(v.Y*w.size + v.X) {
-			if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+			if x, y, ok := w.findStore(i); ok {
 				w.walkTo(i, x, y, "")
 			}
 			return "", ""
@@ -1265,7 +1313,7 @@ func (w *World) haulWork(i, room int) (act, note string) {
 			}
 		case needs:
 			if !w.nextToStorehouse(v.Y*w.size + v.X) {
-				if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+				if x, y, ok := w.findStore(i); ok {
 					w.walkTo(i, x, y, "")
 				}
 				return "", ""
@@ -1406,6 +1454,15 @@ func (w *World) choiceViewSlot(i int, slot string) ChoiceView {
 	}
 	if slot == "react" && v.reactAsk.ID != 0 {
 		c.React = w.reactionView(i, v.reactAsk)
+	}
+	if slot == "plan" {
+		c.Candidates = w.ownPlanCandidates(i)
+	}
+	if slot == "invent" {
+		c.Idea = w.ideaView(i)
+	}
+	if w.ownPlansOn() && v.ownPlan.Kind != "" && slot != "plan" {
+		c.Plan = w.planView(i)
 	}
 	if mind, ok := w.Mind(i); ok {
 		c.Mind = mind.About

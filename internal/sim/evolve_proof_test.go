@@ -193,7 +193,8 @@ func TestEvolveProof(t *testing.T) {
 // demolition of seed 8, each saved halfway.
 func TestEvolveSaveAndReplay(t *testing.T) {
 	w := sized(8, 64)
-	w.SetRule("day_talk", 0) // seed 8 does all three before day talk
+	w.SetRule("day_talk", 0)  // seed 8 does all three before day talk
+	w.SetRule("own_plans", 0) // and before plans of their own
 	if err := w.SetRule("rebuild", 1); err != nil {
 		t.Fatal(err)
 	}

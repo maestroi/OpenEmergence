@@ -13,7 +13,6 @@ package sim
 import (
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"slices"
 	"strings"
 )
@@ -645,7 +644,7 @@ func (w *World) dice(n int, what string, k ...int) int {
 	if n <= 0 {
 		return 0
 	}
-	h := fnv.New64a()
+	h := &quickHash{sum: fnvStart}
 	putInt(h, w.seed)
 	putStr(h, what)
 	for _, x := range k {

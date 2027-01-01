@@ -20,7 +20,8 @@ func TestSchoolSomebodyWritesByDay200(t *testing.T) {
 		go func(s int) {
 			defer wg.Done()
 			w := sim.NewWorld(int64(s))
-			w.SetRule("day_talk", 0) // pinning the school goal's game, before day talk
+			w.SetRule("day_talk", 0)  // pinning the school goal's game, before day talk
+			w.SetRule("own_plans", 0) // and before own plans
 			w.SetBrain(llm.NewStub(int64(s)))
 			w.SetSafetyNet(true) // run's default (--safety-net on)
 			for day := 0; day < 200 && !anyCanWrite(w); day++ {

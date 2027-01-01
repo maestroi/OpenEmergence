@@ -126,7 +126,7 @@ function element(tag, text, className) {
 
 // The chat box under the map: births, deaths, couples, buildings and
 // village-wide family news are news, every other line is a villager's.
-const NEWS = /^admin:|^Fire:|fought the fire|how to build a well| died:|have a child|have died out|are now the biggest family|^(?:Spring of year \d+|Summer|Autumn|Winter) begins|is grown up|was \d+ days old|are a couple|proposes|finished|^(?:A|The) [a-z ]+(?: is now a | has moved| moves:| is taken down)|\brain\b|fallback:/i;
+const NEWS = /^admin:|^Fire:|fought the fire|how to build a well|wonders if|starts a trial|tries again: a|gives up on|trial worked:|'s [a-z ]+ failed: |was the last who knew|learned about  | died:|have a child|have died out|are now the biggest family|^(?:Spring of year \d+|Summer|Autumn|Winter) begins|is grown up|was \d+ days old|are a couple|proposes|finished|^(?:A|The) [a-z ]+(?: is now a | has moved| moves:| is taken down)|\brain\b|fallback:/i;
 let chatKind = '';
 const chatKinds = [['chatAll',''],['chatPeople','people'],['chatNews','news']];
 for (const [id, kind] of chatKinds) {
@@ -142,7 +142,7 @@ for (const [id, kind] of chatKinds) {
 // the name of a frame in actions.png.
 const CHAT_ICONS = {
   chop: [4,6], woodcutter: [4,6], quarry: [5,6], quarrier: [5,6], fish: [6,6], fisher: [6,6],
-  farmer: [7,6], build: [0,7], builder: [0,7], propose: [0,7], toolmaker: [0,7],
+  farmer: [7,6], try: [0,7], build: [0,7], builder: [0,7], propose: [0,7], toolmaker: [0,7],
   hauler: [1,7], deposit: [1,7], take: [1,7], deliver: [1,7], forager: 'gather', company: 'talk', rest: 'sleep',
 };
 function chatIcon(action) {
@@ -499,7 +499,7 @@ const activities = {
   gather: 'gathering berries', give: 'sharing food', harvest: 'harvesting', plant: 'planting crops',
   plant_tree: 'planting a tree', propose: 'proposing a building', quarry: 'quarrying stone',
   sleep: 'sleeping', take: 'taking food from the storehouse', talk: 'talking',
-  toolmake: 'making a tool', write: 'writing', school: 'at school', teach: 'teaching',
+  toolmake: 'making a tool', write: 'writing', try: 'trying something out', school: 'at school', teach: 'teaching',
 };
 
 function sentence(text) {
@@ -528,6 +528,9 @@ function buildPerson() {
   const now = element('p', '', 'person-now');
   const reason = element('p', '', 'focus');
   const mind = element('p', '', 'person-mind');
+  const ownplan = element('p', '', 'person-bio person-plan');
+  const trying = element('p', '', 'person-bio person-plan');
+  trying.id = 'person-trying';
   const school = element('p', '', 'person-bio');
   const facts = element('p', '', 'person-bio');
   const thinking = element('p', 'Waiting for an AI reply (thinking…)', 'person-thinking');
@@ -563,9 +566,9 @@ function buildPerson() {
     return [key, { details, list }];
   }));
   const row = byId('person-row');
-  selEl.replaceChildren(title, warning, now, reason, mind, school, facts, thinking, atDeath, needs, ...(row ? [row] : []),
+  selEl.replaceChildren(title, warning, now, reason, mind, trying, ownplan, school, facts, thinking, atDeath, needs, ...(row ? [row] : []),
     ...Object.values(sections).map(section => section.details));
-  return { name, portrait, firstName, familyName, bio, warning, now, reason, mind, school, facts, thinking, atDeath, meters, sections };
+  return { name, portrait, firstName, familyName, bio, warning, now, reason, mind, trying, ownplan, school, facts, thinking, atDeath, meters, sections };
 }
 
 function updatePersonSection(section, entries) {
@@ -672,6 +675,11 @@ function renderSel(s) {
   // died yesterday". Shown even when it is the person's only line.
   view.mind.hidden = dead || !v.mind;
   setText(view.mind, v.mind || '');
+  // The plan of their own (own_plans), near the top of the panel.
+  view.ownplan.hidden = dead || !v.own_plan;
+  setText(view.ownplan, v.own_plan || '');
+  view.trying.hidden = dead || !v.trying; // an idea or a trial (sim/inventions.go)
+  setText(view.trying, v.trying || '');
   // school: how far a child is, or whom the teacher teaches, without opening a section
   const lesson = [
     v.school ? 'At school' + (!v.can_write ? ' · ' + v.school.days + ' of ' + v.school.need + ' days, learns to write' :
@@ -701,7 +709,7 @@ function renderSel(s) {
       ...v.person.stats.map(stat => stat.name + ' · ' + stat.value),
       'Levels · ' + (v.person.levels.map(l => l.job + ' ' + l.level).join(', ') || 'none yet') +
       (v.person.levels.length ? ' (of 5)' : '')] : [])),
-    knowledge: rows(...(v.knows || []).map(k => k === 'well' ? 'Knows · how to build a well' : k), v.can_write ? 'Can write' : ''),
+    knowledge: rows(...(v.knows || []).map(k => k === 'well' ? 'Knows · how to build a well' : 'Knows · ' + (BOOK_SUBJECTS[k] || k)), v.can_write ? 'Can write' : ''),
     activity: [
       ...(priority && !dead ? [{ key: 'priority', text: priority }] : []),
       ...groupedHistory((v.last || []).slice(-10).reverse(), s.day, d =>
@@ -1201,7 +1209,8 @@ function listAsleep(s) {
 // writing: a tap on an archive goes on to list its books — what each is
 // about, who wrote it and on which day, and whether anybody living still
 // knows it. A subject only the books still know stands out.
-const BOOK_SUBJECTS = {farmer: 'farming', forager: 'foraging', fisher: 'fishing', woodcutter: 'woodcutting', quarrier: 'quarrying', builder: 'building', hauler: 'hauling', toolmaker: 'toolmaking', well: 'building a well'};
+const BOOK_SUBJECTS = {farmer: 'farming', forager: 'foraging', fisher: 'fishing', woodcutter: 'woodcutting', quarrier: 'quarrying', builder: 'building', hauler: 'hauling', toolmaker: 'toolmaking', well: 'building a well',
+  rotation: 'crop rotation', traps: 'fish traps', drying: 'drying racks', pits: 'grain pits', orchard: 'fruit trees', ovens: 'better ovens'};
 function listBooks(b) {
   const books = b.books || [];
   const node = element('span', '', 'books');
@@ -1376,6 +1385,7 @@ function drawMap(s) {
   }
   buildings(s);
   paths(s);
+  inventions(s);
   const key = JSON.stringify([look,s.seed,s.tiles,s.soil,s.stony,s.field?.map(at),s.bushes?.map(at),s.saplings?.join(),s.graveyard,s.bridges]);
   if (key !== landscape) {
     landscape = key;
@@ -1402,6 +1412,41 @@ function drawMap(s) {
   for (const b of s.bushes || []) {
     const kind = b.berries ? 'berries' : 'bush';
     place(villagersL,art.shrubs,art.shrubs[kind],px(at(b)),foot(at(b)),kind);
+  }
+}
+
+// What the inventions put on the map (sim/inventions.go). A trial stands under a
+// red flag. A tap says what it is and whose.
+const MADE = {
+  rotation: 'field with beans between the grain', traps: 'fish trap', drying: 'drying rack for food',
+  pits: 'grain pit', orchard: 'fruit tree', ovens: 'better oven',
+};
+let inventionsKey;
+function inventions(s) {
+  const key = JSON.stringify([look, s.seed, s.inventions]);
+  if (key === inventionsKey) return;
+  inventionsKey = key;
+  villagersL.children.slice().filter(o => o.label === 'invention').forEach(o => o.destroy());
+  for (const m of s.inventions || []) {
+    const sheet = art.inventions;
+    const frame = sheet[m.kind + (m.full ? '_full' : m.young || m.trial && m.kind === 'orchard' ? '_young' : '')] ?? sheet[m.kind];
+    if (frame === undefined) continue;
+    const sprite = place(villagersL, sheet, frame, px(at(m)), foot(at(m)), 'invention');
+    sprite.zIndex -= TILE / 2; // who works there stands in front of it
+    if (m.trial) {
+      const flag = place(villagersL, sheet, sheet.trial, px(at(m)), foot(at(m)) - 4, 'invention');
+      flag.zIndex = sprite.zIndex + .1;
+    }
+    sprite.eventMode = 'static';
+    sprite.cursor = 'pointer';
+    sprite.hitArea = new PIXI.Rectangle(-TILE, -TILE*1.5, TILE*2, TILE*2);
+    sprite.addEventListener('pointertap', () => {
+      if (drag?.moved) return;
+      select(null);
+      byId('why').textContent = m.trial ? m.by + ' tries out an idea here: a ' + MADE[m.kind] + '. It may fail.' :
+        'A ' + MADE[m.kind] + ', made by ' + m.by + '.' + (m.young ? ' It bears no fruit yet.' : m.full && m.kind === 'traps' ? ' There is fish in it.' : m.full ? ' The fruit is ripe.' : '');
+      keepWhyClear(sprite);
+    });
   }
 }
 

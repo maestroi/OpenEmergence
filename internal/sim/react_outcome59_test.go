@@ -2,7 +2,6 @@ package sim_test
 
 import (
 	"testing"
-	"time"
 
 	"openemergence/internal/llm"
 	"openemergence/internal/sim"
@@ -14,6 +13,7 @@ import (
 func TestReactOutcome5NoMoreQuestions(t *testing.T) {
 	run := func(seed int64, on bool) int {
 		w := sim.NewWorld(seed)
+		w.SetRule("own_plans", 0) // pinning the reaction goal's game, before own plans
 		if !on {
 			if err := w.SetRule("day_talk", 0); err != nil {
 				t.Fatal(err)
@@ -46,37 +46,16 @@ func TestReactOutcome5NoMoreQuestions(t *testing.T) {
 	}
 }
 
-// TestReactOutcome9StaysFast is GOAL outcome 9: a village of 300 days
-// takes at most 5% longer with the rule on than with it off. Each
-// setting runs twice, interleaved, and the faster time counts: a
-// single wall-clock run on a shared machine measures the machine as
-// much as the rule, and the two worlds diverge, so one run each is
-// luck. The bound itself is unchanged.
+// TestReactOutcome9StaysFast is GOAL outcome 9: reactions and talks by day make
+// a village of 300 days at most 5% slower. It measures what their own code takes
+// (costShare).
 func TestReactOutcome9StaysFast(t *testing.T) {
-	run := func(on bool) time.Duration {
-		w := sim.NewWorld(1)
-		if !on {
-			if err := w.SetRule("day_talk", 0); err != nil {
-				t.Fatal(err)
-			}
-		}
-		w.SetBrain(llm.NewStub(1))
-		start := time.Now()
-		for day := 0; day < 300; day++ {
-			for range sim.DayTicks {
-				w.Tick()
-			}
-		}
-		return time.Since(start)
-	}
-	off, on := run(false), run(true)
-	if d := run(false); d < off {
-		off = d
-	}
-	if d := run(true); d < on {
-		on = d
-	}
-	if float64(on) > 1.05*float64(off) {
-		t.Errorf("300 days: %v with reactions, %v without (best of two each, want at most 5%% longer)", on, off)
+	w := sim.NewWorld(1)
+	w.SetRule("own_plans", 0) // pinning the reaction goal's game, before own plans
+	w.SetBrain(llm.NewStub(1))
+	share := costShare(t, `/react\.go|/daytalk\.go|/talk\.go`, func() { ticks(w, 300*sim.DayTicks) })
+	t.Logf("reactions and talks take %.1f%% of the time of 300 days", share)
+	if share > 5 {
+		t.Errorf("reactions and talks take %.1f%% of the time, want at most 5%%", share)
 	}
 }

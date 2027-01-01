@@ -27,6 +27,8 @@ import (
 // MaxAsksPerTick asks per villager per tick bounds instant-action chains.
 func (w *World) Tick() []Event {
 	w.tick++
+	w.ticking = true
+	defer func() { w.ticking = false }()
 	w.burned = nil // goal-9 M8b: last tick's burns are spent, never saved
 	w.yearsTick()
 	w.clearTheWay()
@@ -664,6 +666,7 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		w.henDay()          // goal-8 M4: the henhouses eat, lay and multiply at the day's turn
 		w.childKnowledge()  // goal-9 M12: a child with a living parent who knows learns at midnight
 		w.childWriting()    // writing: a child with a living parent who can write can write (school.go: slowly at home)
+		w.inventDay()       // inventions.go
 		w.workshopIdeaDue() // school: the idea of writing does not wait for ever past the first workshop
 	}
 	w.peopleTick()
@@ -1186,6 +1189,7 @@ func (w *World) execute(i int, d Decision) bool {
 			return false
 		}
 		w.field[fi].Planted = true
+		w.groundChanged()
 		w.field[fi].Growth = 0
 		w.field[fi].Roots = w.rootsNow() // goal-8 M3: roots late in autumn and in winter
 		w.rootsPlanted(fi)               // goal-8 M7: the feed tells of the first winter roots
@@ -1204,11 +1208,13 @@ func (w *World) execute(i int, d Decision) bool {
 			add = w.Rule("root_food") // goal-8 M3: a root tile gives root_food
 			w.dayRoots++              // goal-8 M6: the metrics row carries the day's root harvests
 		}
+		add += w.rotated(i, fi) // inventions.go
 		if v.carryTotal()+add > w.Rule("carry_cap") {
 			add = w.Rule("carry_cap") - v.carryTotal()
 		}
 		v.Carry += add
 		w.field[fi].Planted = false // the tile is bare again
+		w.groundChanged()
 		w.field[fi].Growth = 0
 		w.field[fi].Roots = false // a bare square holds no crop (goal-8 M3)
 		w.wearTool(i, 1)          // one harvest is one use (GOAL "Tools")
@@ -1661,7 +1667,7 @@ func (w *World) execute(i int, d Decision) bool {
 			if d.Action == "write" {
 				b.Books = append(b.Books, Book{Subject: d.Target, Author: v.Name, Day: w.tick/DayTicks + 1})
 				w.say("%s wrote a book about %s.", v.Name, subjectLabel(d.Target))
-				w.lifeNote(i, LifeWrote, 0, d.Target, "")
+				w.lifeNote(i, LifeWrote, 0, 0, d.Target, "")
 			} else {
 				author := w.villagerByName(bk.Author)
 				v.CanWrite = true
@@ -1671,7 +1677,10 @@ func (w *World) execute(i int, d Decision) bool {
 					v.person.Work[k] = w.Rule("level_work") * skilled * skilled
 				}
 				what := "how to build a well"
-				if d.Target != "well" {
+				if c := inventionOf(d.Target); c != nil {
+					w.learnInvention(i, c.key)
+					what = "about " + c.name
+				} else if d.Target != "well" {
 					what = "the work of a " + d.Target
 				}
 				w.say("%s learned %s from %s's book.", v.Name, what, bk.Author)
@@ -1682,7 +1691,7 @@ func (w *World) execute(i int, d Decision) bool {
 				if author >= 0 && author < len(w.lives.Places) {
 					who = w.lives.Places[author]
 				}
-				w.lifeNote(i, LifeLearned, who, d.Target, bk.Author)
+				w.lifeNote(i, LifeLearned, who, 0, d.Target, bk.Author)
 			}
 		}
 		return true
@@ -2180,12 +2189,17 @@ func (w *World) buildNearStore() []bool {
 // kept and rebuilt only when a storehouse changes; the key is read off the
 // storehouses themselves, so a change anywhere invalidates it.
 func (w *World) nextToStorehouse(i int) bool {
+	near := w.storeSquares()
+	return i < len(near) && near[i]
+}
+
+// storeSquares are all squares next to a finished storehouse.
+func (w *World) storeSquares() []bool {
 	key := w.storehouseKey()
-	if w.nearStore != nil && slices.Equal(key, w.nearStoreKey) {
-		return i < len(w.nearStore) && w.nearStore[i]
+	if w.nearStore == nil || !slices.Equal(key, w.nearStoreKey) {
+		w.nearStore, w.nearStoreKey = w.buildNearStore(), slices.Clone(key)
 	}
-	w.nearStore, w.nearStoreKey = w.buildNearStore(), slices.Clone(key)
-	return i < len(w.nearStore) && w.nearStore[i]
+	return w.nearStore
 }
 
 // villageCapacity is the sum of the village's storehouses (100 items each,
@@ -2201,7 +2215,7 @@ func (w *World) villageCapacity() int {
 }
 
 func (w *World) villageFree() int {
-	free := w.villageCapacity() - (w.village.Food + w.village.Wood + w.village.Stone + w.village.Fish)
+	free := w.villageCapacity() + w.extraRoom() - (w.village.Food + w.village.Wood + w.village.Stone + w.village.Fish)
 	if free < 0 {
 		return 0
 	}

@@ -23,7 +23,11 @@ trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -rf "$TMP"' EXIT
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 
 make_save() { # $1 = tick, $2 = file
-	"$BIN" run --seed 1 --ticks "$1" --llm stub --save "$2" >/dev/null 2>&1 \
+	# The reaction saves are the world from before own plans: pin
+	# own_plans 0 (GOAL.md "Done means" for older fixed-seed checks;
+	# own_plans 1 moves the fire, so tick 10535 has no fire reactor).
+	printf '{"rules":[{"name":"own_plans","value":0}]}' > "$TMP/own-plans-off.json"
+	"$BIN" run --seed 1 --ticks "$1" --llm stub --rules "$TMP/own-plans-off.json" --save "$2" >/dev/null 2>&1 \
 		|| die "seed 1 to tick $1 could not be played"
 }
 

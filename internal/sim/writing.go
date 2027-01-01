@@ -19,7 +19,11 @@ type Book struct {
 // bookSubjects is every subject a book can be about, in writing order.
 var bookSubjects = func() []string {
 	out := slices.Clone(ShiftJobs)
-	return append(out, "well")
+	out = append(out, "well")
+	for _, v := range inventionTable {
+		out = append(out, v.key)
+	}
+	return out
 }()
 
 // subjectLabel is how a subject reads in a sentence about a book: fishing,
@@ -46,6 +50,9 @@ func subjectLabel(subject string) string {
 	case "well":
 		return "building a well"
 	}
+	if v := inventionOf(subject); v != nil {
+		return v.name
+	}
 	return subject
 }
 
@@ -56,11 +63,10 @@ func (w *World) knowsSubjectWell(i int, subject string) bool {
 	if v.Dead {
 		return false
 	}
-	if subject == "well" {
-		return slices.Contains(v.Knows, "well")
+	if k := slices.Index(ShiftJobs, subject); k >= 0 {
+		return w.level(v.person.Work[k]) >= skilled
 	}
-	k := slices.Index(ShiftJobs, subject)
-	return k >= 0 && w.level(v.person.Work[k]) >= skilled
+	return slices.Contains(v.Knows, subject) // the well and the inventions
 }
 
 // subjectKnown reports whether somebody living knows the subject well.
@@ -151,7 +157,7 @@ func (w *World) writingIdea(i int) {
 	}
 	w.villagers[best].CanWrite = true
 	w.say("%s thought of writing things down.", w.villagers[best].Name)
-	w.lifeNote(best, LifeIdea, 0, "", "")
+	w.lifeNote(best, LifeIdea, 0, 0, "", "")
 }
 
 // lifeNote writes one line of villager i's life story, for the book in
@@ -159,13 +165,13 @@ func (w *World) writingIdea(i int) {
 // who is a life-book ID (not a villager index); by names the book's
 // author for LifeLearned, so the story still says who wrote it when
 // the author is no longer in the villagers list.
-func (w *World) lifeNote(i int, kind string, who int, what, by string) {
+func (w *World) lifeNote(i int, kind string, who, n int, what, by string) {
 	if i < 0 || i >= len(w.lives.Places) {
 		return
 	}
 	id := w.lives.Places[i]
 	if p := w.lives.Find(id); p != nil {
-		p.Events = append(p.Events, LifeEvent{Tick: w.tick, Kind: kind, Who: who, What: what, By: by})
+		p.Events = append(p.Events, LifeEvent{Tick: w.tick, Kind: kind, Who: who, N: n, What: what, By: by})
 	}
 }
 
@@ -266,7 +272,7 @@ func (w *World) archiveBuildWork(i int) (act, note string) {
 	}
 	if b.WoodNeed > 0 && w.village.Wood > 0 || b.StoneNeed > 0 && w.village.Stone > 0 {
 		if !w.nextToStorehouse(v.Y*w.size + v.X) {
-			if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+			if x, y, ok := w.findStore(i); ok {
 				w.walkTo(i, x, y, "")
 			}
 			return "", ""

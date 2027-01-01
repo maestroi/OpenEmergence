@@ -19,7 +19,12 @@ if [ ! -x "$BIN" ]; then
 	BIN=/tmp/opencode/oe-school-fresh-day200
 fi
 
-"$BIN" run --seed 42 --ticks 28800 --llm stub \
+# The seed-42 day-200 village is the world from before own plans:
+# pin own_plans 0 (GOAL.md "Done means" for older fixed-seed checks;
+# own_plans 1 builds no archive or school by day 200, so there is
+# no pupil in the morning window at all).
+printf '{"rules":[{"name":"own_plans","value":0}]}\n' > /tmp/opencode/school-fresh-day200-own0.json
+"$BIN" run --seed 42 --ticks 28800 --llm stub --rules /tmp/opencode/school-fresh-day200-own0.json \
 	--save /tmp/opencode/school-fresh-day200.json >/tmp/opencode/school-fresh-day200-run.log 2>&1 \
 	|| { tail -n 20 /tmp/opencode/school-fresh-day200-run.log; exit 1; }
 

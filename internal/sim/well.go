@@ -124,7 +124,8 @@ func (w *World) wantsWell() bool {
 // wellNear reports whether (x, y) lies within d squares (Manhattan, to the
 // footprint) of a finished well.
 func (w *World) wellNear(x, y, d int) bool {
-	for _, b := range w.buildings {
+	for i := range w.buildings {
+		b := &w.buildings[i]
 		if b.Kind != "well" || !b.Done {
 			continue
 		}
@@ -268,6 +269,7 @@ func (w *World) wellBuildTick(i, si int) {
 // childKnowledge is the midnight turn of goal-9 M12: a child with a living
 // parent who knows learns it, without a line.
 func (w *World) childKnowledge() {
+	w.inventSpread() // inventions.go
 	for j := range w.villagers {
 		c := &w.villagers[j]
 		if c.Dead || !c.IsChild || w.knowsWell(j) {
@@ -286,6 +288,7 @@ func (w *World) childKnowledge() {
 // cause and whatever the `people` rule: when the dead one knew and nobody
 // living knows any more, the feed says it once.
 func (w *World) lastWellKnower(i int) {
+	w.lastInventor(i) // inventions.go
 	if !slices.Contains(w.villagers[i].Knows, "well") || w.anyKnowsWell() {
 		return
 	}

@@ -25,6 +25,7 @@ func TestReactOutcomes12(t *testing.T) {
 	}
 	run := func(seed int64, on bool) outcome {
 		w := sim.NewWorld(seed)
+		w.SetRule("own_plans", 0) // pinning the reaction goal's game, before own plans
 		if !on {
 			if err := w.SetRule("day_talk", 0); err != nil {
 				t.Error(err)

@@ -241,6 +241,150 @@ other, the season, the food in store, a recent birth or death.
 `GET /api/talk?a=ID&b=ID` gives the lines of two villagers who are talking now
 (`talks` in `/api/state` names them); for any other two it has none.
 
+## Plans of their own
+
+Grown-ups make plans of their own that last for days. A grown-up without a
+plan is asked about one, like a job choice, with at most four plans that are
+possible for it now and "no plan". Four kinds: a trade — reach the next
+level in a job it is not the best in yet; the teacher — teach at the school,
+learning to write first when it cannot write yet; live near — a home at
+most `own_plans_near` squares (6 at first) from a parent, a grown-up child,
+a brother or sister, or a close friend; and get closer to somebody it knows
+a little, to become friends. The feed says when one begins
+("Mira wants to become a good builder.", "Mira wants to become the teacher,
+and first to learn to write.", "Mira wants to live near Ada, its sibling.")
+and when it ends: reached ("Mira is a good builder now, as wanted.",
+"Mira lives near Ada now, as wanted.") or given up after `own_plans_days`
+days without getting there, or at once when it becomes impossible — the
+other person died, or the school burned down. After an end or a "no plan"
+the person is not asked again for `own_plans_gap` days.
+
+A plan is a wish, not an order. It is one short line in the job and evening
+choices: a trade plan steers the morning toward that job when the village
+can spare a hand, a teacher plan steers a writer to the school and a
+non-writer to build on the archive site, and a get-closer plan spends the
+evening in company, with talking to that person first. A "live near" plan
+moves at midnight, with its partner and small children, into a free place
+in a house within reach of the other person's home — nobody else loses a
+bed by it. Hunger, small children, an empty store and what the village
+lacks still come first. The selected person's panel shows the plan near
+the top, with why and how far it is: "Wants to become a fair builder · level
+1 of 2 · day 3", "Wants to become the teacher · learning to write first ·
+step 1 of 2 · day 3 · the children need a teacher who can write",
+"Wants to live near its sibling Ada · 25 squares from its home · looking
+for a place · day 3 · misses its sibling". The why is a reason, not the
+wish repeated, and a writer who taught yesterday or this morning is not
+offered a teacher plan at all — it is already the teacher.
+
+People talk about their plans, too: the holder says what it wants — "I want
+to live near you.", "My plan is to become a good builder. I am at level 1 of
+2." — and the friend asks how it is going. The words use the plan's own
+numbers, and what the AI is told is the same line as the panel's. The life
+story keeps the plans that worked out and the ones given up, in the same
+words as the feed: "became friends with Ada, as wanted", "gave up becoming
+the teacher".
+
+It is the rule `own_plans`, 1 in a new world. The numbers are admin rules:
+
+| Rule | Default | Meaning |
+| --- | --- | --- |
+| `own_plans` | 1 | 0 off, 1 on |
+| `own_plans_days` | 20 | game days before a plan is given up |
+| `own_plans_gap` | 10 | game days between two plan asks |
+| `own_plans_near` | 6 | squares, at most, for two homes to count as near |
+
+The numbers above are tuned on twelve villages (seeds 1 to 12, map 64,
+built-in brain, 200 days, each played once with the rule on and once
+with it off, side by side — `TestOwnPlansOutcomes12`): on an average
+day 53% to 60% of the grown-ups hold a plan, the begun plans split
+closer 59%, live near 12%, teacher 11% and trade 18%, 53.5% of the
+ended plans were reached (each kind reached in at least 8 villages),
+trade-plan holders did the plan's job on 2583 plan days against 1341
+with the rule off, and with the rule on the villages together still
+have 645 of 650 people at the end, 98.2% of the food in store summed
+over the days, and 3 starved deaths against 2 without it. The
+built-in brain values a live-near plan (family first), steers a trade
+plan only with four days of food in store and never off a farmer,
+forager or fisher, and at most an eighth of the adults into one plan
+job; the plans' own code takes 1% to 2% of the time of a village of
+300 days (`TestOwnPlansStaysFast`: seeds 1 to 3, at most 5%).
+
+## Inventions
+
+Somebody who has done a job for a while may get an idea from it: "Ben has farmed
+for 30 days and wonders if beans between the grain would help." They are asked
+whether to try it, and may let it go. A trial takes hours and some food, wood or
+stone, and stands on the map under a small red flag; tap it to read what it is.
+It can fail: "Ben's trial field failed: the beans choked the grain." Then some
+try again, and each try is more likely to work, and some give up. What works is
+knowledge in people's heads, like the well. It spreads at work, from parents, at
+school and in the archive's books, and it is lost when the last one who knows it
+dies without a book. Then somebody may think of it anew.
+
+It is the rule `inventions`, **0 in a new world** for now. With 0 a village plays
+exactly as before.
+
+| Invention | Who thinks of it | What it gives | What it costs |
+| --- | --- | --- | --- |
+| Crop rotation | farmers | one food more per harvest of somebody who knows it | more work for each harvest |
+| Fish traps | fishers | fish without standing there, in winter half as much | wood; they rot after 20 days, and more than three share the same fish |
+| Drying racks | fishers, foragers | dried food takes half the room | wood and work for every batch |
+| Grain pits | haulers, quarriers, builders | room for 30 food beside the store | wood and digging every year; a food a day goes bad in each |
+| Fruit trees | foragers | fruit every summer and autumn | nothing for the first 40 days |
+| Better ovens | builders, toolmakers, haulers, quarriers | at home with somebody who knows how, people eat an eighth less, and hard bread keeps under the roof | stone to build, wood to burn |
+
+The person's panel says what they try and how far it is. **Discoveries** has the
+six with a hint, and once found with who found it and when. Every village leans
+its own way, so two villages find different things in a different order, and some
+never find one of them.
+
+**Measured** with the built-in brain over 400 days, food in store per person
+from day 300 on. The numbers were chosen on seeds 1 to 12, and 37 to 72 are the check. Each row below "all
+six" leaves one invention out; the last number is its share of the gain.
+
+| | seeds 1–12 | seeds 37–72 | seeds 1–12, `people_max` 150 |
+| --- | --- | --- | --- |
+| rule off | 40.12 | 39.13 | 28.11 |
+| all six | 46.49 (+15.9%) | 43.70 (+11.7%) | 31.69 (+12.7%) |
+| without crop rotation | 47.27 (+17.8%), −12% | 44.43 (+13.5%), −16% | 31.84 (+13.3%), −4% |
+| without fish traps | 46.44 (+15.8%), 1% | 44.08 (+12.6%), −8% | 33.29 (+18.4%), −45% |
+| without drying racks | 43.80 (+9.2%), 42% | 43.05 (+10.0%), 14% | 31.01 (+10.3%), 19% |
+| without grain pits | 45.35 (+13.0%), 18% | 42.23 (+7.9%), 32% | 31.05 (+10.5%), 18% |
+| without fruit trees | 46.04 (+14.8%), 7% | 43.99 (+12.4%), −6% | 32.37 (+15.1%), −19% |
+| without ovens | 44.41 (+10.7%), 33% | 42.73 (+9.2%), 21% | 30.12 (+7.1%), 44% |
+
+Room in the store is what these villages lack, not harvest. So the three that
+give room (racks, pits, ovens) bring the gain, each less than half of it. Crop
+rotation, fish traps and fruit trees bring nothing measurable while the store is
+full, and in villages of 150 the traps even cost some, probably because whoever finds them finds
+the others later. Single villages swing by several percent from one change to the
+next, so small shares are chance.
+
+The twelve villages, `people_max` 60:
+
+| seed | food each, off / on | trials | failed | worked after failing | found on day |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 39.9 / 46.8 | 13 | 7 | 3 | orchard 38, rotation 45, ovens 102, drying 176, pits 211, traps 295 |
+| 2 | 36.2 / 41.5 | 12 | 8 | 2 | drying 32, ovens 32, orchard 181, traps 302 |
+| 3 | 34.7 / 47.3 | 13 | 8 | 3 | orchard 175, rotation 200, drying 206, ovens 294, pits 308 |
+| 4 | 35.5 / 43.9 | 9 | 5 | 3 | drying 60, traps 151, ovens 161, pits 201 |
+| 5 | 38.6 / 41.7 | 9 | 4 | 2 | rotation 72, orchard 80, pits 192, traps 253, drying 358 |
+| 6 | 44.6 / 51.5 | 6 | 2 | 1 | ovens 72, drying 100, orchard 165, traps 262 |
+| 7 | 35.0 / 47.3 | 8 | 4 | 2 | drying 194, ovens 230, traps 243, rotation 274 |
+| 8 | 49.6 / 54.7 | 5 | 2 | 2 | rotation 54, drying 101, pits 206 |
+| 9 | 39.8 / 42.2 | 13 | 8 | 4 | rotation 118, drying 122, traps 199, orchard 249, pits 368 |
+| 10 | 52.8 / 59.7 | 12 | 7 | 3 | drying 29, pits 58, rotation 102, traps 161, ovens 351 |
+| 11 | 42.8 / 45.9 | 9 | 6 | 2 | rotation 47, pits 80, traps 160 |
+| 12 | 38.9 / 43.0 | 6 | 3 | 1 | traps 71, ovens 117, rotation 310 |
+
+64 of 115 trials failed. Hunger killed 1 person with the rule and 4 without
+(seeds 37 to 72: 12 and 21; `people_max` 150: 7 and 39). The village gives goods for
+a trial only when it has five days of food and no hard winter ahead.
+
+The tables come from `INVENTIONS_PROOF=60,150 INVENTIONS_EACH=1 go test -run
+TestInventionsProof -v -timeout 60m ./internal/sim` (`INVENTIONS_FROM=37
+INVENTIONS_SEEDS=36` for the others). `docs/INVENTIONS.md` has the why.
+
 ## Talking during the day
 
 By day, too, people who work side by side or meet at the storehouse talk.

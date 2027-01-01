@@ -22,6 +22,16 @@ import (
 	"openemergence/internal/sim"
 )
 
+// ownPlansOffRules writes a rules file with only plans off.
+func ownPlansOffRules(t *testing.T) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "own-plans-off.json")
+	if err := os.WriteFile(p, []byte(`{"rules":[{"name":"own_plans","value":0}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
 // TestSourceMarkFeedLines pins the three feed marks in both places the feed
 // is shown — the headless run's lines and /api/state's feed[] entries.
 func TestSourceMarkFeedLines(t *testing.T) {
@@ -53,7 +63,8 @@ func TestSourceMarkFeedLines(t *testing.T) {
 	}
 
 	// (a) stub decisions carry (stub) — run output and /api/state alike.
-	out, code := captureRun(t, "--seed", "1", "--ticks", "40")
+	// Plans off: a plan's begin line is not a decision and carries no mark.
+	out, code := captureRun(t, "--seed", "1", "--ticks", "40", "--rules", ownPlansOffRules(t))
 	if code != 0 {
 		t.Fatalf("run exited %d: %s", code, out)
 	}
@@ -67,6 +78,7 @@ func TestSourceMarkFeedLines(t *testing.T) {
 		}
 	}
 	w := sim.NewWorld(1)
+	w.SetRule("own_plans", 0)
 	w.SetBrain(llm.NewStub(1))
 	for i := 0; i < 40; i++ {
 		w.Tick()

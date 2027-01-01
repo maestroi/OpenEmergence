@@ -33,6 +33,7 @@ func TestDiscoveriesAPI(t *testing.T) {
 	w := sim.NewWorld(6)
 	w.SetRule("spread_day", 0) // the days of TestDiscoveriesSeed6Day100
 	w.SetRule("day_talk", 0)
+	w.SetRule("own_plans", 0)
 	w.SetBrain(llm.NewStub(6))
 	for range 100 * sim.DayTicks {
 		w.Tick()

@@ -17,6 +17,7 @@ func TestNatureSaves(t *testing.T) {
 	// different ticks, and replays ---
 	{
 		w := sim.NewWorld(9)
+		w.SetRule("own_plans", 0) // the save points are those of this seed before plans of their own
 		w.SetBrain(llm.NewStub(9))
 		const budget = 150 * sim.DayTicks
 		var hs []uint64 // the never-saved world's hash after every tick

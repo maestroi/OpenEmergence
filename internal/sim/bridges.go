@@ -356,7 +356,7 @@ func (w *World) planBridge() *Bridge {
 func (w *World) bridgeTake(i int) string {
 	v := &w.villagers[i]
 	if !w.nextToStorehouse(v.Y*w.size + v.X) {
-		if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+		if x, y, ok := w.findStore(i); ok {
 			w.walkTo(i, x, y, "")
 		}
 		return ""
@@ -441,6 +441,7 @@ func (w *World) bridgeWork(i int) string {
 						w.bridgeTiles = map[int]bool{}
 					}
 					w.bridgeTiles[t] = true
+					w.groundChanged()
 					// The square is walkable now, but no tile changed:
 					// lands() must not reuse the pieces keyed on the
 					// tiles alone (speed.go), or the two shores stay

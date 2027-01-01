@@ -723,6 +723,23 @@ type villagerJSON struct {
 	// with ("birth", "death" or "fire"), for the picture above it.
 	Mind  string `json:"mind,omitempty"`
 	React string `json:"react,omitempty"`
+	// ownplans.go: the plan of their own, what it wants, why and how
+	// far it is ("Wants to become a good builder · level 1 of 2 ·
+	// day 3"), when the person has one.
+	OwnPlan string `json:"own_plan,omitempty"`
+	// inventions.go: the idea on its mind or the trial in hand.
+	Trying string `json:"trying,omitempty"`
+}
+
+// madeJSON is something an invention put on the map, or a trial (sim.MadeView).
+type madeJSON struct {
+	Kind  string `json:"kind"`
+	X     int    `json:"x"`
+	Y     int    `json:"y"`
+	By    string `json:"by"`
+	Trial bool   `json:"trial,omitempty"`
+	Full  bool   `json:"full,omitempty"`
+	Young bool   `json:"young,omitempty"`
 }
 
 // schoolJSON is a child's progress at school (sim.SchoolLesson).
@@ -846,7 +863,8 @@ type stateJSON struct {
 	// layout: the squares worn to a path
 	Paths []int `json:"paths,omitempty"`
 	// stonepaths.go: the squares paved with stone
-	StonePaths []int `json:"stone_paths,omitempty"`
+	StonePaths []int      `json:"stone_paths,omitempty"`
+	Inventions []madeJSON `json:"inventions,omitempty"`
 	// bridges.go: the finished bridges, each as its squares in order
 	Bridges [][]int `json:"bridges,omitempty"`
 	// tidy: the graveyard, once the first death has found room for it
@@ -1060,6 +1078,9 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	}
 	st.Paths = w.Paths()
 	st.StonePaths = w.StonePaths()
+	for _, m := range w.Inventions() {
+		st.Inventions = append(st.Inventions, madeJSON{m.Kind, m.X, m.Y, m.By, m.Trial, m.Full && m.Kind != sim.Ovens, m.Young})
+	}
 	st.Bridges = w.Bridges()
 	st.Talks = talksOf(w)
 	st.Saplings = w.Saplings() // goal-8 M7: the page draws the saplings where they stand
@@ -1191,6 +1212,8 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Trait:       w.DayTrait(i),
 			Mind:        mind,
 			React:       react,
+			OwnPlan:     w.OwnPlanLine(i),
+			Trying:      w.TryLine(i),
 		})
 	}
 	st.FeedTicks = []int{}

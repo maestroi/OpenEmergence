@@ -13,8 +13,11 @@ import (
 // a building that goes or changes frees its squares by itself.
 
 func (b *Building) covers(x, y int) bool {
+	if x < b.X || y < b.Y { // half of them, without looking the size up
+		return false
+	}
 	fw, fh := b.Span()
-	return x >= b.X && x < b.X+fw && y >= b.Y && y < b.Y+fh
+	return x < b.X+fw && y < b.Y+fh
 }
 
 // atDoor reports whether (x,y) is in front of the building: its door is drawn in
@@ -41,29 +44,22 @@ type buildingSig struct {
 	sized bool
 }
 
+func (b *Building) sig() buildingSig {
+	return buildingSig{b.Kind, b.X, b.Y, b.Burn > 0, b.Task == "ruin", b.Sized}
+}
+
 // blocked marks the squares nobody can walk on because of a building: all but
 // the farm plots, from the moment the site opens, and the door squares of a
 // burning building and of a ruin (goal-9 M3: no path leads through the flames).
 // The search asks for it thousands of times a day, so the last result is
-// kept and rebuilt only when a building changes; the key is read off the
-// buildings themselves, so a change anywhere invalidates it.
-// buildingSigs reads off every building what blocked() reads — kind,
-// place, burning, ruin, footprint — into the scratch buffer and
-// returns it. A change to any of them changes the key, so a change
-// anywhere invalidates the cache. The scratch is reused, so a call
-// allocates nothing.
-func (w *World) buildingSigs() []buildingSig {
-	key := w.blockedScratch[:0]
-	for _, b := range w.buildings {
-		key = append(key, buildingSig{b.Kind, b.X, b.Y, b.Burn > 0, b.Task == "ruin", b.Sized})
-	}
-	w.blockedScratch = key
-	return key
-}
-
+// kept and made again only when a building changes; the key is read off the
+// buildings themselves, so a change anywhere is seen.
 func (w *World) blocked() []bool {
-	key := w.buildingSigs()
-	if w.blockedCache != nil && slices.Equal(key, w.blockedKey) {
+	same := w.blockedCache != nil && len(w.blockedKey) == len(w.buildings)
+	for i := 0; same && i < len(w.buildings); i++ {
+		same = w.buildings[i].sig() == w.blockedKey[i]
+	}
+	if same {
 		return w.blockedCache
 	}
 	out := make([]bool, len(w.tiles))
@@ -83,7 +79,10 @@ func (w *World) blocked() []bool {
 			}
 		}
 	}
-	w.blockedCache, w.blockedKey = out, slices.Clone(key)
+	w.blockedCache, w.blockedKey = out, w.blockedKey[:0]
+	for i := range w.buildings {
+		w.blockedKey = append(w.blockedKey, w.buildings[i].sig())
+	}
 	return out
 }
 
@@ -130,128 +129,24 @@ func (w *World) Reason(i int) string {
 
 func (w *World) isPath(t int) bool { return w.wear[t] >= w.ruleAt(rulePathSteps) }
 
-// neighbours builds, once, the neighbour squares of every square in
-// dirs order — the same order the search loops used to walk, so a
-// search that takes neighbours from this table takes the same ways.
-func (w *World) neighbours() [][]int {
-	if w.nbrs != nil {
-		return w.nbrs
-	}
-	w.nbrs = make([][]int, w.size*w.size)
-	for y := 0; y < w.size; y++ {
-		for x := 0; x < w.size; x++ {
-			var ns []int
-			for _, d := range dirs {
-				if nx, ny := x+d[0], y+d[1]; nx >= 0 && ny >= 0 && nx < w.size && ny < w.size {
-					ns = append(ns, ny*w.size+nx)
-				}
-			}
-			w.nbrs[y*w.size+x] = ns
-		}
-	}
-	return w.nbrs
-}
-
-// search looks for the quickest ways from the squares in from, until it comes
-// to a square that fits (nil: over the whole map). It returns that square or
-// -1, the time to every square it saw (path_speed for a square of grass, 100
-// for one of path, crop_cost for a planted square, -1 for a square
-// it did not see) and the square before it. All walking is planned
-// here.
-func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev []int32) {
-	if w.cropSearch() {
-		return w.searchCrop(from, fits)
-	}
-	n, walls := len(w.tiles), w.blocked()
-	buf := w.spare
-	w.spare = nil // whoever is done with the result gives it back
-	if buf == nil {
-		buf = make([]int32, 3*n)
-	}
-	cost, prev, enter := buf[:n], buf[n:2*n], buf[2*n:]
-	grass, worn := int32(w.ruleAt(rulePathSpeed)), w.ruleAt(rulePathSteps)
-	stone := int32(w.ruleAt(ruleStoneSpeed))
-	for t := range enter {
-		enter[t], cost[t] = grass, -1
-	}
-	w.markWorn(enter, worn)
-	if w.stonePathsOn() {
-		for t := range w.stonePaths {
-			enter[t] = stone
-		}
-	}
-	// A finished bridge is walked like a path; one being measured is too.
-	bridges := w.bridgesOn() // once: rules and stage do not change mid-search
-	if bridges {
-		for t := range w.bridgeTiles {
-			enter[t] = 100
-		}
-	}
-	for t := range w.bridgeHyp {
-		enter[t] = 100
-	}
-	// A step costs one of three numbers (stone < path < grass), so three
-	// plain queues stay in order by themselves.
-	stones, paths, rest := w.queues[0][:0], w.queues[1][:0], w.queues[2][:0]
-	w.queues = [3][]int32{} // fits may search too
-	defer func(s, p, r *[]int32) { w.queues = [3][]int32{*s, *p, *r} }(&stones, &paths, &rest)
-	nextS, nextP, nextR := 0, 0, 0
-	for _, t := range from {
-		cost[t] = 0
-		paths = append(paths, int32(t))
-	}
-	tiles, bridgeTiles, bridgeHyp := w.tiles, w.bridgeTiles, w.bridgeHyp
-	nbrs := w.neighbours()
-	for nextS < len(stones) || nextP < len(paths) || nextR < len(rest) {
-		var t int
-		switch {
-		case nextS < len(stones) && (nextP >= len(paths) || cost[stones[nextS]] <= cost[paths[nextP]]) && (nextR >= len(rest) || cost[stones[nextS]] <= cost[rest[nextR]]):
-			t = int(stones[nextS])
-			nextS++
-		case nextP < len(paths) && (nextR >= len(rest) || cost[paths[nextP]] <= cost[rest[nextR]]):
-			t = int(paths[nextP])
-			nextP++
-		default:
-			t = int(rest[nextR])
-			nextR++
-		}
-		if fits != nil && cost[t] > 0 && fits(t) {
-			return t, cost, prev
-		}
-		wallT := walls[t]
-		for _, u := range nbrs[t] {
-			// out of a building is allowed, into one is not; a finished
-			// bridge (or one being measured) is water that may be walked
-			if cost[u] >= 0 || tiles[u] != Grass && !(bridges && bridgeTiles[u]) && !bridgeHyp[u] || walls[u] && !wallT {
-				continue
-			}
-			cost[u], prev[u] = cost[t]+enter[u], int32(t)
-			switch enter[u] {
-			case stone:
-				stones = append(stones, int32(u))
-			case 100:
-				paths = append(paths, int32(u))
-			default:
-				rest = append(rest, int32(u))
-			}
-		}
-	}
-	return -1, cost, prev
-}
-
 // nearest is the square that fits and is reached soonest from (x0,y0).
 func (w *World) nearest(x0, y0 int, fits func(x, y int) bool) (int, int, bool) {
 	return w.nearestSquare(y0*w.size+x0, func(t int) bool { return fits(t%w.size, t/w.size) })
 }
 
 func (w *World) nearestSquare(from int, fits func(t int) bool) (int, int, bool) {
+	return w.nearestOf(from, func() (int, []int32, []int32) { return w.search([]int{from}, fits) })
+}
+
+// nearestOf is the square where search, which begins at from, ends.
+func (w *World) nearestOf(from int, search func() (int, []int32, []int32)) (int, int, bool) {
 	was := w.fieldDest
 	if !was && w.fieldAt(from%w.size, from/w.size) >= 0 {
 		w.fieldDest = true
 	}
-	end, cost, _ := w.search([]int{from}, fits)
+	end, cost, _ := search()
 	w.fieldDest = was
-	w.spare = cost[:cap(cost)]
+	w.giveBack(cost)
 	if end < 0 {
 		return -1, -1, false
 	}
@@ -261,14 +156,17 @@ func (w *World) nearestSquare(from int, fits func(t int) bool) (int, int, bool) 
 // route is pathTo without its check: the quickest way, not the shortest.
 func (w *World) route(x0, y0, x1, y1 int) (steps [][2]int) {
 	from, to := y0*w.size+x0, y1*w.size+x1
+	if from == to {
+		return nil
+	}
 	was := w.fieldDest
 	w.fieldDest = was || w.fieldAt(x0, y0) >= 0 || w.fieldAt(x1, y1) >= 0
-	end, cost, prev := w.search([]int{from}, func(t int) bool { return t == to })
+	end, cost, prev := w.searchTo(from, to)
 	w.fieldDest = was
-	w.spare = cost[:cap(cost)]
 	for t := end; t >= 0 && t != from; t = int(prev[t]) {
 		steps = append(steps, [2]int{t % w.size, t / w.size})
 	}
+	w.giveBack(cost)
 	slices.Reverse(steps)
 	return steps
 }
@@ -280,7 +178,7 @@ func (w *World) walk(i int) {
 	if w.wear == nil {
 		w.wear = map[int]int{}
 	}
-	speed, worn := w.Rule("path_speed"), w.Rule("path_steps")
+	speed, worn := w.ruleAt(rulePathSpeed), w.ruleAt(rulePathSteps)
 	if w.cropSearch() && !v.fieldWalk && len(v.path) > 0 {
 		crosses := false
 		for _, s := range v.path {
@@ -302,12 +200,12 @@ func (w *World) walk(i int) {
 		if w.bridgeDone(t) {
 			cost = 100
 		} else if w.stonePathsOn() && w.stonePaths[t] {
-			cost = w.Rule("stone_speed")
+			cost = w.ruleAt(ruleStoneSpeed)
 		} else if w.wear[t] >= worn {
 			cost = 100
 		}
-		if w.planted(t) && !v.fieldWalk && w.Rule("crop_cost") != w.Rule("path_speed") {
-			cost = w.Rule("crop_cost")
+		if w.planted(t) && !v.fieldWalk && w.ruleAt(ruleCropCost) != w.ruleAt(rulePathSpeed) {
+			cost = w.ruleAt(ruleCropCost)
 		}
 		if v.stride < cost {
 			return
@@ -315,10 +213,10 @@ func (w *World) walk(i int) {
 		v.stride -= cost
 		v.X, v.Y = v.path[0][0], v.path[0][1]
 		if !w.bridgeDone(t) { // a bridge is built, not worn
-			if _, ok := w.wear[t]; !ok {
-				w.wearList = append(w.wearList, t) // the key set of w.wear, for the search
+			if w.wear[t]++; w.wear[t] == worn {
+				w.groundChanged()
 			}
-			w.wear[t] = min(w.wear[t]+1, 3*worn) // so that a busy path is gone some days after its last step
+			w.wear[t] = min(w.wear[t], 3*worn) // so that a busy path is gone some days after its last step
 		}
 		w.dayWalked++
 	}
@@ -332,27 +230,7 @@ func (w *World) fadePaths() {
 			delete(w.wear, t)
 		}
 	}
-	w.wearList = w.wearList[:0]
-	for t := range w.wear {
-		w.wearList = append(w.wearList, t)
-	}
-}
-
-// markWorn lists the squares with wear >= worn for the search's enter
-// array. The list of keys is kept by walk and fadePaths; a write that
-// bypasses them (a save loaded, a test) is caught by the length.
-func (w *World) markWorn(enter []int32, worn int) {
-	if len(w.wearList) != len(w.wear) {
-		w.wearList = w.wearList[:0]
-		for t := range w.wear {
-			w.wearList = append(w.wearList, t)
-		}
-	}
-	for _, t := range w.wearList {
-		if w.wear[t] >= worn {
-			enter[t] = 100
-		}
-	}
+	w.groundChanged()
 }
 
 // clearTheWay moves whoever stands where a building is to the nearest free

@@ -28,7 +28,7 @@ S="http://localhost:$PORT"
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 # Seed 612, 115 days — winter of year 3, the henhouses and the winter roots
 # stand.
-printf '{"rules": [{"name": "disasters", "value": 0}]}\n' > /tmp/opencode/g8page-rules.json # no fires
+printf '{"rules": [{"name": "disasters", "value": 0}, {"name": "own_plans", "value": 0}]}\n' > /tmp/opencode/g8page-rules.json # no fires; own_plans off, as the village was before the rule
 "$BIN" run --seed 612 --ticks 16560 --llm stub --rules /tmp/opencode/g8page-rules.json --save "$SAVE" >/dev/null 2>&1 \
 	|| die "the saved winter village could not be played (seed 612, day 115)"
 ( "$BIN" serve --load "$SAVE" --port "$PORT" >"$LOG" 2>&1 & echo $! > "$PID" )

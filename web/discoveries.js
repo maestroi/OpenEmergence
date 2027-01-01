@@ -80,6 +80,7 @@
       if (d.found) {
         const kids = [make('strong', {}, d.name), make('time', {}, d.when)];
         if (snapshot && !snapshot.has(d.key)) kids.push(make('span', { className: 'new' }, 'New'));
+        if (d.by) kids.push(make('p', { className: 'by' }, 'Found by ' + d.by + (d.forgotten ? '. Nobody living knows it any more.' : '.')));
         if (d.description) kids.push(make('p', {}, d.description));
         return make('li', { className: 'found' }, ...kids);
       }

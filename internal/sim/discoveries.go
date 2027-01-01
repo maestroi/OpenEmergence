@@ -1,6 +1,9 @@
 package sim
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+)
 
 // Discoveries: what the village has found, and when. It is only for whoever
 // watches. The first building of a kind and every new stage are already
@@ -13,7 +16,8 @@ import "strconv"
 
 type FoundEntry struct {
 	Key  string `json:"key"`
-	Tick int    `json:"tick"` // -1: it stood there when the book began
+	Tick int    `json:"tick"`         // -1: it stood there when the book began
+	By   string `json:"by,omitempty"` // an invention: who found it
 }
 
 // Discovery is one of the thirteen things a village can find.
@@ -26,6 +30,8 @@ type Discovery struct {
 	Day         int // the day it was found, counted from day 1
 	Season      string
 	Possible    bool
+	By          string // an invention: who found it
+	Forgotten   bool   // an invention that nobody living knows any more
 	Description string // found only: one line on what it gives the village
 }
 
@@ -72,6 +78,18 @@ func (w *World) Discoveries() []Discovery {
 			}
 			d.Day = f.Tick/DayTicks + 1
 			d.Season = w.SeasonOn(f.Tick / DayTicks).Name
+		}
+		out = append(out, d)
+	}
+	for _, c := range inventionTable { // inventions.go
+		d := Discovery{Key: c.key, Name: strings.ToUpper(c.name[:1]) + c.name[1:], Hint: c.hint, Possible: w.inventionsOn()}
+		f, ok := found[c.key]
+		if !ok && !d.Possible {
+			continue
+		}
+		if ok {
+			d.Found, d.Tick, d.By, d.Description = true, f.Tick, f.By, strings.ToUpper(c.works[:1])+c.works[1:]+"."
+			d.Forgotten, d.Day, d.Season = !w.somebodyKnows(c.key), f.Tick/DayTicks+1, w.SeasonOn(f.Tick/DayTicks).Name
 		}
 		out = append(out, d)
 	}
