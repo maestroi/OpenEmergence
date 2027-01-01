@@ -89,7 +89,7 @@ jobs:
       # six named tests (goal-9 M17). Literal names; the count guard fails on
       # a renamed or missing test as well as on any failure.
       - name: Fire and the well (outcomes 3, 5, 7, 8, 10)
-        run: go test ./internal/sim -run 'TestWellBuilt$|TestWellKnowledge$|TestFireKeepsOut$|TestFireNoDeadEnd$|TestFireSwitched$|TestFireQuestions$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^6$'
+        run: go test ./internal/sim -run 'TestWellBuilt$|TestWellKnowledge$|TestFireKeepsOut$|TestFireNoDeadEnd$|TestFireOldVillages$|TestFireQuestions$' -count=1 -v 2>&1 | grep -c '^--- PASS' | grep -q '^6$'
       # GOAL "Done means": the terrain check for seeds 1-20. The -v + PASS
       # guard fails on an empty test set (a bare `go test -run` exits 0 on
       # "no tests to run" — the recorded false green).

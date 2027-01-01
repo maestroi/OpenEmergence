@@ -98,6 +98,11 @@ type ChoiceView struct {
 	Mind  string
 	// Charisma is the person's own sociability (people.go), 0 without it.
 	Charisma int
+	// Plan is the plan of their own the villager holds (ownplans.go),
+	// for the job and evening slots; Candidates are the plans offered
+	// when Slot is "plan".
+	Plan       PlanView
+	Candidates []OwnPlanCandidate
 }
 
 // ReactionView is what a villager knows when asked to go there or carry
@@ -180,6 +185,10 @@ func (w *World) shiftTick(events []Event) []Event {
 	if tod == planAt {
 		w.evolve()
 	}
+	if w.ownPlansOn() {
+		w.checkOwnPlans()
+		w.planAsksDue()
+	}
 	teacherWanted := w.teacherOn() && w.pupils() > 0 // once for the whole morning loop
 	for i := range w.villagers {
 		v, s := &w.villagers[i], &w.villagers[i].shift
@@ -238,6 +247,10 @@ func (w *World) choices() []Event {
 	var events []Event
 	apply := func(name string, c Choice, react bool) {
 		if i := w.villagerByName(name); i >= 0 {
+			if isPlanAction(c.Do) {
+				events = append(events, w.applyPlanChoice(i, c)...)
+				return
+			}
 			events = append(events, w.applyChoice(i, c, react)...)
 		}
 	}
@@ -277,7 +290,7 @@ func (w *World) choices() []Event {
 	// never waits for a reaction, and a reaction never starves behind
 	// a busy morning: the spread_day cap of five a tick still holds.
 	// The ask order is the old three-pass order, but one scan.
-	var jobs, reacts []int
+	var jobs, reacts, plans []int
 	for off := range len(w.villagers) {
 		i := (start + off) % len(w.villagers)
 		v := &w.villagers[i]
@@ -289,6 +302,9 @@ func (w *World) choices() []Event {
 		}
 		if v.reactNeed {
 			reacts = append(reacts, i)
+		}
+		if v.ownPlanNeed {
+			plans = append(plans, i)
 		}
 	}
 	ask := func(i int, react bool, limit int) {
@@ -320,6 +336,19 @@ func (w *World) choices() []Event {
 			break
 		}
 		ask(i, true, 5)
+	}
+	// Plan asks (ownplans.go) take the fifth slot only, after job and
+	// reaction asks: a plan never waits for a job choice, and a job
+	// choice never waits for a plan. A plan ask that does not fit
+	// stays due for the next tick.
+	for _, i := range plans {
+		if w.spreadOn() && asked >= 5 {
+			break
+		}
+		if c, err := ch.Choose(w.choiceViewSlot(i, "plan")); err == nil {
+			asked++
+			apply(w.villagers[i].Name, c, false)
+		}
 	}
 	// Jobs not yet attempted, plus any attempted ask that failed and
 	// left the choice due — as the old third pass re-scanned.
@@ -366,6 +395,9 @@ func (w *World) slotOptions(slot string) []string {
 // options with the places taken out, and teacher out for somebody who
 // cannot write.
 func (w *World) offeredJobs(i int, slot string) []string {
+	if slot == "plan" {
+		return w.planOptions(i)
+	}
 	out := w.openJobs(i, w.slotOptions(slot))
 	if !w.villagers[i].CanWrite {
 		out = slices.DeleteFunc(slices.Clone(out), func(j string) bool { return j == "teacher" })
@@ -949,6 +981,9 @@ func (w *World) chat(i int) string {
 		if w.couldPair(i, j) {
 			score += 2 * RelationMax
 		}
+		if v.ownPlan.Kind == "closer" && j == v.ownPlan.Other-1 { // ownplans.go: spend the evening with the one it wants to know better
+			score += 2 * RelationMax
+		}
 		if bj < 0 || score > best {
 			best, bj = score, j
 		}
@@ -1406,6 +1441,12 @@ func (w *World) choiceViewSlot(i int, slot string) ChoiceView {
 	}
 	if slot == "react" && v.reactAsk.ID != 0 {
 		c.React = w.reactionView(i, v.reactAsk)
+	}
+	if slot == "plan" {
+		c.Candidates = w.ownPlanCandidates(i)
+	}
+	if w.ownPlansOn() && v.ownPlan.Kind != "" && slot != "plan" {
+		c.Plan = w.planView(i)
 	}
 	if mind, ok := w.Mind(i); ok {
 		c.Mind = mind.About

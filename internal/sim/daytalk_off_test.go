@@ -16,7 +16,7 @@ func TestDayTalkOffIsTheOldGame(t *testing.T) {
 	} {
 		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
 			t.Parallel()
-			w := peopled(t, seed, 64, map[string]int{"day_talk": 0})
+			w := peopled(t, seed, 64, map[string]int{"day_talk": 0, "own_plans": 0})
 			w.SetSafetyNet(true) // run's default (--safety-net on)
 			ticks(w, 14400)
 			if got := w.StateHash(); got != want {

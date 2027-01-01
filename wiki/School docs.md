@@ -15,8 +15,10 @@ CHANGELOG and TRY-IT describe the school as built.
   saves stay of 10 (see [[School discovery]]).
 - **verified** (our build): `sh checks/school-tryit-day180.sh` → PASS
   after the TRY-IT rewrite (step 2: 14 lines, step 4 Tsipu/Lzolu at
-  25980). TRY-IT keeps `7 alive · 13 died out` (day-400,
-  `checks/before-land.json`) and no `9 alive · 11 died out`.
+  25980). TRY-IT keeps `7 alive · 13 died out` (day-400, played with
+  `life_days` 120, `child_days` 12, `spread_day` 0 and `own_plans` 0 —
+  the pins of the deleted `checks/before-land.json` that still exist)
+  and no `9 alive · 11 died out`.
 - **verified** (our build): `./verify.sh` → `verify: OK`.
 - **verified** (our build, live seed 1 at 25980 ticks): `/api/state`
   `.village.jobs` is farmer … toolmaker, then `{"job":"teacher","at":1,"of":1}`

@@ -236,6 +236,74 @@ other, the season, the food in store, a recent birth or death.
 `GET /api/talk?a=ID&b=ID` gives the lines of two villagers who are talking now
 (`talks` in `/api/state` names them); for any other two it has none.
 
+## Plans of their own
+
+Grown-ups make plans of their own that last for days. A grown-up without a
+plan is asked about one, like a job choice, with at most four plans that are
+possible for it now and "no plan". Four kinds: a trade — reach the next
+level in a job it is not the best in yet; the teacher — teach at the school,
+learning to write first when it cannot write yet; live near — a home at
+most `own_plans_near` squares (6 at first) from a parent, a grown-up child,
+a brother or sister, or a close friend; and get closer to somebody it knows
+a little, to become friends. The feed says when one begins
+("Mira wants to become a good builder.", "Mira wants to become the teacher,
+and first to learn to write.", "Mira wants to live near Ada, its sibling.")
+and when it ends: reached ("Mira is a good builder now, as wanted.",
+"Mira lives near Ada now, as wanted.") or given up after `own_plans_days`
+days without getting there, or at once when it becomes impossible — the
+other person died, or the school burned down. After an end or a "no plan"
+the person is not asked again for `own_plans_gap` days.
+
+A plan is a wish, not an order. It is one short line in the job and evening
+choices: a trade plan steers the morning toward that job when the village
+can spare a hand, a teacher plan steers a writer to the school and a
+non-writer to build on the archive site, and a get-closer plan spends the
+evening in company, with talking to that person first. A "live near" plan
+moves at midnight, with its partner and small children, into a free place
+in a house within reach of the other person's home — nobody else loses a
+bed by it. Hunger, small children, an empty store and what the village
+lacks still come first. The selected person's panel shows the plan near
+the top, with why and how far it is: "Wants to become a fair builder · level
+1 of 2 · day 3", "Wants to become the teacher · learning to write first ·
+step 1 of 2 · day 3 · the children need a teacher who can write",
+"Wants to live near its sibling Ada · 25 squares from its home · looking
+for a place · day 3 · misses its sibling". The why is a reason, not the
+wish repeated, and a writer who taught yesterday or this morning is not
+offered a teacher plan at all — it is already the teacher.
+
+People talk about their plans, too: the holder says what it wants — "I want
+to live near you.", "My plan is to become a good builder. I am at level 1 of
+2." — and the friend asks how it is going. The words use the plan's own
+numbers, and what the AI is told is the same line as the panel's. The life
+story keeps the plans that worked out and the ones given up, in the same
+words as the feed: "became friends with Ada, as wanted", "gave up becoming
+the teacher".
+
+It is the rule `own_plans`, 1 in a new world. The numbers are admin rules:
+
+| Rule | Default | Meaning |
+| --- | --- | --- |
+| `own_plans` | 1 | 0 off, 1 on |
+| `own_plans_days` | 20 | game days before a plan is given up |
+| `own_plans_gap` | 10 | game days between two plan asks |
+| `own_plans_near` | 6 | squares, at most, for two homes to count as near |
+
+The numbers above are tuned on twelve villages (seeds 1 to 12, map 64,
+built-in brain, 200 days, each played once with the rule on and once
+with it off, side by side — `TestOwnPlansOutcomes12`): on an average
+day 53% to 60% of the grown-ups hold a plan, the begun plans split
+closer 59%, live near 12%, teacher 11% and trade 18%, 53.5% of the
+ended plans were reached (each kind reached in at least 8 villages),
+trade-plan holders did the plan's job on 2583 plan days against 1341
+with the rule off, and with the rule on the villages together still
+have 645 of 650 people at the end, 98.2% of the food in store summed
+over the days, and 3 starved deaths against 2 without it. The
+built-in brain values a live-near plan (family first), steers a trade
+plan only with four days of food in store and never off a farmer,
+forager or fisher, and at most an eighth of the adults into one plan
+job; a village of 300 days takes about the same time either way
+(`TestOwnPlansStaysFast`: seeds 1 to 3, best of two each).
+
 ## Talking during the day
 
 By day, too, people who work side by side or meet at the storehouse talk.

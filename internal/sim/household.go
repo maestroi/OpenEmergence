@@ -157,6 +157,7 @@ func (w *World) households() []Event {
 	}
 	w.clearGraves()
 	w.assignHomes()
+	w.planMoves()       // ownplans.go: a "live near" plan moves into a free place
 	missing := noCouple // for a birth today
 	for i, n := 0, len(w.villagers); i < n; i++ {
 		v := &w.villagers[i]

@@ -16,7 +16,6 @@ The AI has nothing to do for most of a day: everybody asks at the same moment in
 - **More people by default**: `people_max` allows up to 150, and is 60 in a new village. With 150 people up to 10 live in one house (4 with 60): build more houses first. The AI also gets more questions.
 - **More conversations in the day**: people who work side by side or meet at the storehouse talk. It hardly touches food and work.
 - **People react to what happens**: a birth, a death, a fire, a nearly empty store.
-- **Plans of their own** that last for days: "I want to become a teacher", "I want to live near my sister".
 
 ## Next
 

@@ -227,6 +227,64 @@ func bookAbout(subject string) string {
 	return subject
 }
 
+// planLevelWord is the word for a level in a job, as the panel says it.
+func planLevelWord(n int) string {
+	switch n {
+	case 1:
+		return "beginning"
+	case 2:
+		return "fair"
+	case 3:
+		return "good"
+	case 4:
+		return "very good"
+	case 5:
+		return "master"
+	}
+	return "higher"
+}
+
+// planInWords is what an ended plan of their own says in the life story:
+// the same kind, the same other person and the same end the feed said.
+func planInWords(t teller, p *sim.Life, e sim.LifeEvent) string {
+	kind, rest, _ := strings.Cut(e.What, ":")
+	switch kind {
+	case "trade":
+		job, level, _ := strings.Cut(rest, ":")
+		if e.N == 1 {
+			return pick(p.ID, e.Tick, "became a "+planLevelWord(mustAtoi(level))+" "+job+", as wanted",
+				"was a "+planLevelWord(mustAtoi(level))+" "+job+" now, as wanted")
+		}
+		return pick(p.ID, e.Tick, "gave up getting better at "+job, "gave up becoming a "+planLevelWord(mustAtoi(level))+" "+job)
+	case "teacher":
+		if e.N == 1 {
+			return pick(p.ID, e.Tick, "became the teacher, as wanted", "taught at the school, as wanted")
+		}
+		return "gave up becoming the teacher"
+	case "closer":
+		if e.N == 1 {
+			return pick(p.ID, e.Tick, "became friends with "+t.name(e.Who)+", as wanted",
+				"got closer to "+t.name(e.Who)+" and became friends, as wanted")
+		}
+		return "gave up getting closer to " + t.name(e.Who)
+	case "near":
+		if e.N == 1 {
+			if rest != "" {
+				return pick(p.ID, e.Tick, "moved to live near their "+rest+" "+t.name(e.Who)+", as wanted",
+					"lived near their "+rest+" "+t.name(e.Who)+" now, as wanted")
+			}
+			return "moved to live near " + t.name(e.Who) + ", as wanted"
+		}
+		if rest != "" {
+			return "gave up living near their " + rest + " " + t.name(e.Who)
+		}
+		return "gave up living near " + t.name(e.Who)
+	}
+	return e.Kind // a newer version's plan
+}
+
+func mustAtoi(s string) int { n, _ := strconv.Atoi(s); return n }
+
 // says is what happened to p in words that go after its name.
 func (t teller) says(p *sim.Life, e sim.LifeEvent) string {
 	ways := func(w ...string) string { return pick(p.ID, e.Tick, w...) }
@@ -263,6 +321,8 @@ func (t teller) says(p *sim.Life, e sim.LifeEvent) string {
 			author = t.name(e.Who)
 		}
 		return "learned " + what + " from " + author + "'s book"
+	case sim.LifePlan:
+		return planInWords(t, p, e)
 	case sim.LifeDied:
 		how, known := map[string]string{"old age": "died of old age", "starved": "died of hunger", "exhausted": "died of exhaustion", "fire": "died in a fire"}[e.What]
 		if !known {
@@ -406,6 +466,8 @@ func weight(e sim.LifeEvent) int {
 		return 55
 	case sim.LifeHome:
 		return 40
+	case sim.LifePlan:
+		return 50
 	}
 	return 0
 }
@@ -435,13 +497,16 @@ func (t teller) away(p *sim.Life, since int) []awayJSON {
 		if e.Kind == sim.LifeHome {
 			return fmt.Sprintf("%s on %d", e.Kind, e.Tick)
 		}
+		if e.Kind == sim.LifePlan {
+			return fmt.Sprintf("%s %d %d", e.Kind, e.Who, e.Tick)
+		}
 		return fmt.Sprintf("%s %d", e.Kind, e.Who)
 	}
 	for _, e := range p.Events {
 		if e.Tick <= since {
 			continue
 		}
-		told[key(p.ID, e)] = e.Kind != sim.LifeSkill && e.Kind != sim.LifeGrown
+		told[key(p.ID, e)] = e.Kind != sim.LifeSkill && e.Kind != sim.LifeGrown && e.Kind != sim.LifePlan
 		if e.Kind == sim.LifeLost {
 			told[fmt.Sprintf("death of %d", e.Who)] = true
 		}
@@ -531,6 +596,9 @@ func (t teller) familyAway(id int, info sim.FamilyInfo, since int) []awayJSON {
 		}
 		if e.Kind == sim.LifeHome {
 			return fmt.Sprintf("%s on %d", e.Kind, e.Tick)
+		}
+		if e.Kind == sim.LifePlan {
+			return fmt.Sprintf("%s %d %d", e.Kind, e.Who, e.Tick)
 		}
 		return fmt.Sprintf("%s %d", e.Kind, e.Who)
 	}

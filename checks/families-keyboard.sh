@@ -15,7 +15,11 @@ die() { echo "FAIL: $1"; exit 1; }
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
+# The short-lived day-400 village: life_days 120, child_days 12,
+# spread_day 0 and own_plans 0 — all four pins, or the list is not
+# 7 alive / 13 died out (own_plans 0 alone gives 10 died out).
+printf '{"rules":[{"name":"life_days","value":120},{"name":"child_days","value":12},{"name":"spread_day","value":0},{"name":"own_plans","value":0}]}\n' > "$TMP/day400-families.json"
+"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules "$TMP/day400-families.json" --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
@@ -64,7 +68,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList .family-row').length > 0`, 'the families list');
   const want = await run(`[...document.querySelectorAll('#familiesList .family-row')].map(e => e.id)`);
   need(want.length === 20, 'the list does not have 20 family rows: ' + JSON.stringify(want));
-  need(await run(`document.querySelectorAll('#familiesList li.died-out').length === 10`), 'the list does not have 10 died-out families');
+  need(await run(`document.querySelectorAll('#familiesList li.died-out').length === 13`), 'the list does not have 13 died-out families');
   need(await run(`document.activeElement.id === 'familiesClose'`), 'opening the list did not focus the close button');
   const got = [];
   for (let i = 0; i < want.length; i++) {

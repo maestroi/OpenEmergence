@@ -24,7 +24,11 @@ LOG=/tmp/opencode/archive-page-serve.log
 S="http://localhost:$PORT"
 trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null' EXIT
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-"$BIN" run --seed 8 --ticks 23040 --llm stub --save "$SAVE" >/dev/null 2>&1 \
+# The seed-8 village is the world from before own plans: pin
+# own_plans 0 (GOAL.md "Done means" for older fixed-seed checks;
+# own_plans 1 leaves only two books by day 160).
+printf '{"rules":[{"name":"own_plans","value":0}]}\n' > /tmp/opencode/archive-page-own0.json
+"$BIN" run --seed 8 --ticks 23040 --llm stub --rules /tmp/opencode/archive-page-own0.json --save "$SAVE" >/dev/null 2>&1 \
 	|| die "the saved village could not be played (seed 8, 160 days)"
 "$BIN" serve --load "$SAVE" --port "$PORT" --llm stub >"$LOG" 2>&1 &
 echo $! > "$PID"
