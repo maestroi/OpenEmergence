@@ -31,6 +31,13 @@ func (w *World) StaleWays() string {
 	return ""
 }
 
+func (b *wayBack) keptSteps() map[int]int {
+	if b == nil {
+		return nil
+	}
+	return maps.Clone(b.steps)
+}
+
 // StaleWaysBack compares, for one villager a tick and every destination that is
 // kept, the way the kept search back leads to with the way a search over the
 // whole map takes: square for square, or equally quick ways would do.
@@ -40,6 +47,21 @@ func (w *World) StaleWaysBack() string {
 	v := &w.villagers[w.tick%len(w.villagers)]
 	from, near := v.Y*w.size+v.X, w.buildNearStore()
 	w.footing()
+	w.stepsToStore(from)
+	for dear := range 2 {
+		b, left := w.backs[wayBackKey{storeDoors, dear}], 3
+		for at := range b.keptSteps() {
+			if left--; left < 0 { // three a tick, each tick others
+				break
+			}
+			kept, backs, doors := w.stepsToStore(at), w.backs, w.backsNear
+			w.backs = nil
+			fresh := w.stepsToStore(at)
+			if w.backs, w.backsNear = backs, doors; kept != fresh {
+				return fmt.Sprintf("tick %d: from %d a store is %d steps, kept is %d", w.tick, at, fresh, kept)
+			}
+		}
+	}
 	for key := range maps.Clone(w.backs) {
 		to, fits := key.to, func(t int) bool { return t == key.to }
 		if to == storeDoors {

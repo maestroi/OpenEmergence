@@ -279,8 +279,10 @@ func (w *World) fieldFits(x, y, fw, fh int) bool {
 	}
 	for i := range w.buildings {
 		b := &w.buildings[i]
-		bw, bh := b.Span()
-		if b.X < x+fw && b.X+bw > x && b.Y < y+fh && b.Y+bh > y {
+		if b.X >= x+fw || b.Y >= y+fh {
+			continue
+		}
+		if bw, bh := b.Span(); b.X+bw > x && b.Y+bh > y {
 			return false
 		}
 	}

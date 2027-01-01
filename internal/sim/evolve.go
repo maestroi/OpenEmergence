@@ -64,7 +64,7 @@ func (w *World) Name(i int) string { return w.buildings[i].name() }
 
 // holds is what storehouse b has room for.
 func (w *World) holds(b Building) int {
-	return w.Rule("storehouse_cap") * (100 + b.made().hold) / 100
+	return w.ruleAt(ruleStoreCap) * (100 + b.made().hold) / 100
 }
 
 // Gives says what building i is good for.

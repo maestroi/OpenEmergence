@@ -796,6 +796,9 @@ func (w *World) wouldPassHungerLine(i int) bool {
 // storehouse door, by the exact path when one can be planned.
 func (w *World) ticksToStore(i int) (int, bool) {
 	v := &w.villagers[i]
+	if n := w.stepsToStore(v.Y*w.size + v.X); n > 0 {
+		return n, true
+	}
 	manhattan := -1
 	for _, b := range w.buildings {
 		if b.Kind != "storehouse" || !usable(b) {
@@ -808,15 +811,7 @@ func (w *World) ticksToStore(i int) (int, bool) {
 			}
 		}
 	}
-	if manhattan < 0 {
-		return 0, false
-	}
-	if x, y, ok := w.findStore(i); ok {
-		if p := w.pathTo(v.X, v.Y, x, y); len(p) > 0 {
-			return len(p), true
-		}
-	}
-	return manhattan, true
+	return max(0, manhattan), manhattan >= 0
 }
 
 // seekMeal sends a hungry villager to the store when it holds food, else to

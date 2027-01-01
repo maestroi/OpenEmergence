@@ -13,8 +13,11 @@ import (
 // a building that goes or changes frees its squares by itself.
 
 func (b *Building) covers(x, y int) bool {
+	if x < b.X || y < b.Y { // half of them, without looking the size up
+		return false
+	}
 	fw, fh := b.Span()
-	return x >= b.X && x < b.X+fw && y >= b.Y && y < b.Y+fh
+	return x < b.X+fw && y < b.Y+fh
 }
 
 // atDoor reports whether (x,y) is in front of the building: its door is drawn in

@@ -81,40 +81,40 @@ func (w *World) readGround(on []uint8, walls []bool) []uint8 {
 	if on == nil {
 		on = make([]uint8, len(w.tiles)+1)
 	}
+	walls = walls[:len(w.tiles)]
 	for t, tile := range w.tiles {
-		on[t] = shut
+		k := uint8(shut)
 		if tile == Grass {
-			on[t] = onGrass
+			k = onGrass
 		}
+		if walls[t] {
+			k |= wall
+		}
+		on[t] = k
 	}
 	worn := w.ruleAt(rulePathSteps)
 	for t, steps := range w.wear {
-		if steps >= worn && on[t] == onGrass {
-			on[t] = onPath
+		if steps >= worn && on[t]%footingKinds == onGrass {
+			on[t] = on[t]&^(footingKinds-1) | onPath
 		}
 	}
 	if w.stonePathsOn() {
 		for t := range w.stonePaths {
-			if on[t] != shut {
-				on[t] = onStone
+			if on[t]%footingKinds != shut {
+				on[t] = on[t]&^(footingKinds-1) | onStone
 			}
 		}
 	}
 	if w.bridgesOn() {
 		for t, done := range w.bridgeTiles {
-			if done || on[t] != shut { // a finished bridge is walked like a path
-				on[t] = onPath
+			if done || on[t]%footingKinds != shut { // a finished bridge is walked like a path
+				on[t] = on[t]&^(footingKinds-1) | onPath
 			}
 		}
 	}
 	for _, f := range w.field {
 		if t := f.Y*w.size + f.X; f.Planted && !w.stonePaths[t] {
 			on[t] |= crops
-		}
-	}
-	for t, in := range walls {
-		if in {
-			on[t] |= wall
 		}
 	}
 	return on
@@ -333,8 +333,10 @@ func (l *queues) pop() (time, t int32) {
 // that square, -1 for a square not seen yet. It is kept until the ground
 // changes, and goes on from where it was when somebody further off asks.
 type wayBack struct {
-	cost []int32
-	line queues
+	cost   []int32
+	line   queues
+	steps  map[int]int // stepsToStore by square, for the fields of fieldGen
+	fields int
 }
 
 type wayBackKey struct {
@@ -397,6 +399,7 @@ func (w *World) wayBack(f *footing, to, from int) *wayBack {
 		}
 		copy(b.cost, w.allUnseen())
 		b.line.clear()
+		clear(b.steps)
 		begin := func(t int) {
 			if k := f.on[t] % wall; queue[k] != noQueue {
 				b.cost[t] = price[k]
@@ -464,4 +467,42 @@ func (w *World) findStore(i int) (int, int, bool) {
 		return v.X, v.Y, true
 	}
 	return w.nearestOf(from, func() (int, []int32, []int32) { return w.searchTo(from, storeDoors) })
+}
+
+// stepsToStore is how many steps the quickest way from a square to a store's
+// door has, 0 when there is none. It is asked several times a tick for everybody
+// who gets hungry, so the numbers are kept with the search back from the doors.
+func (w *World) stepsToStore(from int) int {
+	onField := w.fieldAt(from%w.size, from/w.size) >= 0
+	defer func(was bool) { w.fieldDest = was }(w.fieldDest)
+	w.fieldDest = w.fieldDest || onField
+	var b *wayBack
+	if f := w.footing(); f.on[from]%footingKinds != shut {
+		if b = w.wayBack(f, storeDoors, from); b == nil {
+			return 0
+		}
+		if b.fields != w.fieldGen {
+			clear(b.steps)
+			b.fields = w.fieldGen
+		}
+		if n, ok := b.steps[from]; ok {
+			return n
+		}
+	}
+	end, cost, prev := w.searchTo(from, storeDoors)
+	n := 0
+	for t := end; t >= 0 && t != from; t = int(prev[t]) {
+		n++
+	}
+	w.giveBack(cost)
+	if end >= 0 && !onField && w.fieldAt(end%w.size, end/w.size) >= 0 { // crops cost a walk to there nothing extra
+		return len(w.route(from%w.size, from/w.size, end%w.size, end/w.size))
+	}
+	if b != nil {
+		if b.steps == nil {
+			b.steps = map[int]int{}
+		}
+		b.steps[from] = n
+	}
+	return n
 }
