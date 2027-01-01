@@ -57,10 +57,12 @@ in the repository.
 
 ## Assets
 
-Quaternius, CC0, served from disk at `/3dassets/` (`OE_3DASSETS`, default
-`./3dassets`), not embedded. Of the 797 MB the view loads 43 files, 47 MB. Without
-them land, water and paths are drawn as always, houses are boxes, villagers are
-pawns in the colours of their jobs, and there are no plants.
+Quaternius, CC0, served from a folder at `/3dassets/` (`OE_3DASSETS`, default
+`./3dassets`), not embedded. That is either the full packs (797 MB), of which the
+view loads 43 files, or the small folder `tools/pack-3d-models.py` makes of them
+(`GAME-UI.md`, "The models"). Without them land, water and paths are drawn as
+always, houses are boxes, villagers are pawns in the colours of their jobs, and
+there are no plants.
 
 ## Limits
 

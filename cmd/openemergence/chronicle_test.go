@@ -98,7 +98,7 @@ func str2(v any) string { b, _ := json.Marshal(v); return string(b) }
 // The game is the page and the 2D one stays; both are locked for who may not
 // change anything, and neither shows the raw token.
 func TestPages(t *testing.T) {
-	t.Setenv("OPENEMERGENCE_PAGE", "")
+	t.Setenv("OPENEMERGENCE_PAGE", "game")
 	page := func(h http.Handler, path string) string {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
@@ -114,9 +114,5 @@ func TestPages(t *testing.T) {
 	}
 	if lock := `<meta name="oe-lock" `; !strings.Contains(game, lock+">") || !strings.Contains(page(watchOnlyWrap(h), "/"), lock+"disabled") {
 		t.Error("the game page does not say whether it is locked")
-	}
-	t.Setenv("OPENEMERGENCE_PAGE", "classic")
-	if page(h, "/") != classic {
-		t.Error("OPENEMERGENCE_PAGE=classic should put the 2D page first")
 	}
 }

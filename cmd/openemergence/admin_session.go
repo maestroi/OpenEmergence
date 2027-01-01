@@ -71,13 +71,13 @@ const oeLockToken = "{{OE_LOCK}}"
 const oeLockAttrs = `disabled title="log in to change"`
 
 // pageFile is the embedded file behind a page's path, "" for what is no page.
-// The 3D game is the page; the 2D village page it took the place of stays at
-// /classic, and OPENEMERGENCE_PAGE=classic puts that one first again: for a
-// machine without a graphics card, and for the checks written for it.
+// "/" is the 3D game where the server has its models (models.go) and the 2D
+// village page where it has not; OPENEMERGENCE_PAGE=game or =classic chooses by
+// hand. Both are always there, at /game and /classic.
 func pageFile(path string) string {
 	switch path {
 	case "/", "/index.html":
-		if os.Getenv("OPENEMERGENCE_PAGE") != "classic" {
+		if page := os.Getenv("OPENEMERGENCE_PAGE"); page == "game" || page != "classic" && modelsDir() != "" {
 			return "game/index.html"
 		}
 		return "index.html"

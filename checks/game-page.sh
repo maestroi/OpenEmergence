@@ -5,8 +5,9 @@
 # opens, by button and by key; a claimed person and family are still there after
 # a reload; the clock can be stopped; who is not logged in can look at all of it
 # and change nothing; and no model is asked by looking. No page may log an error.
-# Needs the asset pack in ./3dassets (OE_3DASSETS), which is not in the
-# repository: not in ci-list.json, as scene3d-page.sh.
+# Needs the 3D models in ./3dassets (OE_3DASSETS), which are not in the
+# repository: not in ci-list.json, as scene3d-page.sh. It runs on what
+# tools/pack-3d-models.py makes of them.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1
@@ -24,6 +25,8 @@ CHROME=${CHROME:-$HOME/.local/bin/chrome-headless-shell}
 PORT=8973; LOCKED=8974
 unset OPENEMERGENCE_PAGE OPENEMERGENCE_ADMIN_PASSWORD
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
+python3 tools/pack-3d-models.py "$OE_3DASSETS" "$TMP/models" || die "tools/pack-3d-models.py"
+OE_3DASSETS="$TMP/models"
 "$TMP/oe" run --seed 42 --ticks 2940 --llm stub --save "$TMP/w.json" >/dev/null 2>&1 || die "no world to serve"
 echo open-sesame > "$TMP/pw"
 (cd "$TMP" && exec ./oe serve --load w.json --port $PORT --llm stub --autosave a1 --saves s1 >log1 2>&1) & echo $! > "$TMP/pid1"

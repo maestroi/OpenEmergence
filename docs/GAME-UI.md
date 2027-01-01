@@ -1,13 +1,36 @@
 # The game page
 
-`/` is the game: the 3D world fills the window and everything else floats over
-it. `/classic` is the 2D page, unchanged. `OPENEMERGENCE_PAGE=classic` puts the
-2D page back at `/`; the older page checks need that (`checks/ci-part.py` sets
-it, a check run by hand wants it in front).
+The game page fills the window with the 3D world and everything else floats over
+it. It is `/` on a server that has the 3D models; on one that has not, `/` is the
+2D page. Both are always there, at `/game` and `/classic`, and
+`OPENEMERGENCE_PAGE=game` or `=classic` puts one at `/` by hand.
 
-The models come from the asset pack (`OE_3DASSETS`, see `3D-RENDERER.md`). It is
-neither in the repository nor in the binary. Without it houses are boxes and
-people pawns; the page says so and World tools links to the 2D page.
+The older page checks open `/` and mean the 2D page. In a checkout without the
+models they find it there. Where `./3dassets` lies beside them, run them with
+`OPENEMERGENCE_PAGE=classic`; `checks/ci-part.py` always does.
+
+## The models
+
+They are not in the repository, the binary or the image. From the full packs
+
+    python3 tools/pack-3d-models.py          3dassets -> 3dmodels
+
+copies the 43 files the page uses, with the packs' licences (CC0), and leaves out
+textures and movements nobody sees: 15 MB of 797, 4 MB on the way to a browser,
+which keeps them for a week. A server gets the folder like this:
+
+- started by hand: put it in the folder the server starts in, named `3dassets`, or
+  name its place: `OE_3DASSETS=/path/to/3dmodels ./openemergence serve`;
+- a container: `docker run -v /path/to/3dmodels:/models:ro -e OE_3DASSETS=/models ...`;
+- a swarm: an image of your own, so that every node has it, and its name in the
+  stack file:
+
+      FROM ghcr.io/OWNER/openemergence:VERSION
+      COPY 3dmodels /models
+      ENV OE_3DASSETS=/models
+
+No restart is needed when the folder is put there later. If one of four files
+that every village needs is missing, the folder counts as not there.
 
 ## Three parts that know little of each other
 
@@ -56,4 +79,4 @@ interface, Home goes to the village, Escape closes.
 ## Checks
 
     node web/game/words.test.mjs     the words and the tree
-    sh checks/game-page.sh           a real browser and a real mouse; needs the asset pack
+    sh checks/game-page.sh           a real browser and a real mouse; needs the full packs or the small folder
