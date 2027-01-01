@@ -350,25 +350,26 @@ func TestCampWantsNoHouseWhileFittingHouseStands(t *testing.T) {
 }
 
 // A couple split across present homes (one housed, one outside) with
-// no house that fits them sleeps outside together: restoring each
-// member's own present home would split the couple and pack the
-// house past its room.
-func TestHomesSplitPresentSleepsOutsideTogether(t *testing.T) {
-	w := village(t, 6, 1) // one house of five
+// no house that fits them beside the present residents is housed
+// together in a present home: the people without family who were
+// there give way, so restoring each member's own present home would
+// split the couple and the house stays within its room.
+func TestHomesSplitPresentCoupleHousedTogether(t *testing.T) {
+	w := village(t, 6, 1)    // one house of five
 	for i := 0; i < 5; i++ { // the house is full of singles
 		w.villagers[i].Home = 1
 	}
-	marry(w, 4, 5) // 4 is housed, 5 sleeps outside
-	w.SetRule("birth_reserve", 10000) // no births in this test
+	marry(w, 4, 5)     // 4 is housed, 5 sleeps outside
+	w.village.Food = 0 // no births in this test
 	w.households()
-	if w.villagers[4].Home != w.villagers[5].Home {
-		t.Errorf("the couple lives apart: %d and %d", w.villagers[4].Home, w.villagers[5].Home)
+	if w.villagers[4].Home != 1 || w.villagers[5].Home != 1 {
+		t.Errorf("the couple is not housed together in house 1: %d and %d", w.villagers[4].Home, w.villagers[5].Home)
 	}
-	if w.villagers[4].Home != -1 {
-		t.Errorf("the couple stayed in the full house: home %d", w.villagers[4].Home)
+	if got := w.livesIn(1); got != w.room(1) {
+		t.Errorf("house 1 holds %d people, want its room (%d): the couple plus as many singles as fit", got, w.room(1))
 	}
-	if got := w.livesIn(1); got > w.room(1) {
-		t.Errorf("house 1 holds %d people, over its room of %d", got, w.room(1))
+	if w.villagers[3].Home != -1 {
+		t.Errorf("the last single (3) still has home %d, want it displaced outside", w.villagers[3].Home)
 	}
 }
 

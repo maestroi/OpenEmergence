@@ -43,9 +43,9 @@ func TestDiscoveriesAPI(t *testing.T) {
 		t.Errorf("found %d of possible %d, want 10 of 13", out.Found, out.Possible)
 	}
 	want := map[string]string{
-		"house": "Day 2", "farm_plot": "Day 10", "quarry_pit": "Day 53", "stone_village": "Day 64",
-		"town": "Day 65", "well": "Day 54", "henhouse": "Day 64", "workshop": "Day 66",
-		"bridges": "Day 70", "stone_paths": "Day 64",
+		"house": "Day 2", "farm_plot": "Day 10", "quarry_pit": "Day 50", "stone_village": "Day 64",
+		"town": "Day 65", "well": "Day 55", "henhouse": "Day 64", "workshop": "Day 66",
+		"bridges": "Day 71", "stone_paths": "Day 64",
 	}
 	unfound := 0
 	for _, d := range out.Discoveries {

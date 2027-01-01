@@ -141,13 +141,13 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   for (const [size, width, height, mobile] of [['desktop', 1280, 800, false], ['phone', 390, 844, true]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
     await blank(); await run('localStorage.clear()'); await open();
-    await until(`document.getElementById('discoveriesCount').textContent === '9 of 13'`, '9 of 13 on arrival');
+    await until(`document.getElementById('discoveriesCount').textContent === '10 of 13'`, '10 of 13 on arrival');
     need(await click(`document.getElementById('discoveriesBtn')`, 'the Discoveries button') >= (mobile ? 44 : 30), 'the Discoveries button is too small');
     await until(`!document.getElementById('discoveries').hidden`, 'the list');
     const list = await text('#discoveriesList');
-    for (const want of ['House', 'Day 2', 'Farm plot', 'Day 12', 'Quarry pit', 'Day 61', 'Stone village', 'Day 96', 'Town', 'Stone paths', 'Day 97', 'Henhouse', 'Workshop', 'Day 98', 'Bridges', 'Day 100', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
-    need(!/fishing hut|archive|school|well/i.test(list), size + ': the list names an unfound one: ' + list);
-    need((await run(`document.querySelectorAll('#discoveriesList li.unfound').length`)) === 4, size + ': not four ???');
+    for (const want of ['House', 'Day 2', 'Farm plot', 'Day 11', 'Quarry pit', 'Day 58', 'Well', 'Day 80', 'Stone village', 'Day 91', 'Town', 'Stone paths', 'Day 92', 'Henhouse', 'Workshop', 'Day 93', 'Bridges', 'Day 97', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
+    need(!/fishing hut|archive|school/i.test(list), size + ': the list names an unfound one: ' + list);
+    need((await run(`document.querySelectorAll('#discoveriesList li.unfound').length`)) === 3, size + ': not three ???');
     need(await run(`document.querySelectorAll('#discoveriesList .new').length === 0`), size + ': a first look marks things new');
     const inside = await run(`(() => { const r = document.getElementById('discoveries').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`);
     need(inside, size + ': the list is cut off');

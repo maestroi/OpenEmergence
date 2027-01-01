@@ -11,13 +11,13 @@ import (
 // TestOwnPlansOffIsTheOldGame is GOAL outcome 8: with own_plans 0,
 // seeds 1 to 3 for 14400 ticks end in the state the current rules
 // produce with it off (families' own houses, the fisher cap on a
-// site only, and household beds on a finished house changed the
-// villages).
+// site only, household beds on a finished house and the couple
+// housing fix changed the villages).
 func TestOwnPlansOffIsTheOldGame(t *testing.T) {
 	for seed, want := range map[int64]uint64{
-		1: 0x0251d184f9768cff,
-		2: 0x1902afd24821f7cb,
-		3: 0x6a0b30cf877c00bf,
+		1: 0x781d89ffe1c695c6,
+		2: 0x9d726472175c52df,
+		3: 0xd6638833ef012ce2,
 	} {
 		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
 			t.Parallel()

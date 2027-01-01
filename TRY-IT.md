@@ -240,7 +240,7 @@ another site. The browser checks also need `chrome-headless-shell`.
         survivors: 42
         state: f55f4efe6ce22491
 
-    Seeds 2 and 3 give `9933aa4c66f4be6e` and `0b6f67f38c2fee09`.
+    Seeds 2 and 3 give `f4c7be53e6772391` and `c16a5e7ada8e5835`.
 
 ## Families on day 400
 
