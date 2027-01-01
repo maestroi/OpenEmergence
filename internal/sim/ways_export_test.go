@@ -39,13 +39,13 @@ func (w *World) StaleWaysBack() string {
 	defer func(was bool) { w.ticking, w.fieldDest = false, was }(w.fieldDest)
 	v := &w.villagers[w.tick%len(w.villagers)]
 	from, near := v.Y*w.size+v.X, w.buildNearStore()
-	f := w.footing()
+	w.footing()
 	for key := range maps.Clone(w.backs) {
 		to, fits := key.to, func(t int) bool { return t == key.to }
 		if to == storeDoors {
 			fits = func(t int) bool { return near[t] }
 		}
-		if fits(from) || w.backsGen != f.gen { // the next search drops what an older ground gave
+		if fits(from) {
 			continue
 		}
 		w.fieldDest = key.dear == 0

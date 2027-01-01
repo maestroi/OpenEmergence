@@ -583,10 +583,9 @@ type World struct {
 	nbrs      [][4]int32
 	unseen    []int32
 	// The ways back from where people walk to, those to fill again, and the
-	// ground and the store doors they were made for.
+	// store doors they were made for.
 	backs     map[wayBackKey]*wayBack
 	oldBacks  []*wayBack
-	backsGen  int
 	backsNear []bool
 	// nearStore and nearStoreKey are the squares next to a finished
 	// storehouse, rebuilt only when a storehouse changes (engine.go);

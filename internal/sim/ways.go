@@ -44,7 +44,6 @@ type footing struct {
 	walls []bool // the blocked() it was made with
 	tick  int    // when the map was read
 	stale bool
-	gen   int     // goes up whenever on or costs changes
 	next  []uint8 // room for the next on
 	// queue and cost of a step by what lies on the square, without and with
 	// dearer crops: see search.
@@ -62,12 +61,14 @@ func (w *World) footing() *footing {
 		return f
 	}
 	f.next = w.readGround(f.next, walls)
-	if f.costs != costs || !slices.Equal(f.on, f.next) {
-		f.on, f.next = f.next, f.on
+	if f.costs != costs {
+		w.dropBacks(nil)
 		f.costs = costs
 		f.price()
-		f.gen++
+	} else if !slices.Equal(f.on, f.next) {
+		w.dropBacks(f)
 	}
+	f.on, f.next = f.next, f.on
 	f.walls, f.tick, f.stale = walls, w.tick, false
 	return f
 }
@@ -307,18 +308,39 @@ type wayBackKey struct {
 	dear int
 }
 
-const storeDoors = -1
+const (
+	storeDoors = -1
+	mostBacks  = 160 // ways back kept at most, or a big map takes a lot of memory
+)
+
+// dropBacks forgets the ways back that the change of the ground from f.on to
+// f.next can touch, all of them without f. A search that has seen neither the
+// changed square nor one beside it would have gone the same way so far.
+func (w *World) dropBacks(f *footing) {
+	var changed []int
+	for t := 0; f != nil && t < len(w.tiles); t++ {
+		if f.on[t] != f.next[t] {
+			changed = append(changed, t)
+		}
+	}
+	nbrs := w.neighbours()
+	for key, b := range w.backs {
+		if f != nil && !slices.ContainsFunc(changed, func(t int) bool {
+			if key.dear == 0 && (f.on[t]^f.next[t]) == crops {
+				return false // a crop costs these searches nothing
+			}
+			return t == key.to || key.to == storeDoors && w.backsNear[t] || b.cost[t] >= 0 || slices.ContainsFunc(nbrs[t][:], func(u int32) bool { return int(u) < len(b.cost) && b.cost[u] >= 0 })
+		}) {
+			continue
+		}
+		w.oldBacks = append(w.oldBacks, b)
+		delete(w.backs, key)
+	}
+}
 
 // wayBack is the search back from a square, or from all doors of a store, as far
 // as from. It returns nil when there is no way at all.
 func (w *World) wayBack(f *footing, to, from int) *wayBack {
-	if w.backsGen != f.gen {
-		for _, b := range w.backs {
-			w.oldBacks = append(w.oldBacks, b)
-		}
-		clear(w.backs)
-		w.backsGen = f.gen
-	}
 	if to == storeDoors {
 		if near := w.storeSquares(); w.backsNear == nil || &w.backsNear[0] != &near[0] {
 			for dear := range f.queue {
@@ -331,6 +353,9 @@ func (w *World) wayBack(f *footing, to, from int) *wayBack {
 	queue, price := &f.queue[key.dear], &f.cost[key.dear]
 	b := w.backs[key]
 	if b == nil {
+		if len(w.backs) == mostBacks {
+			w.dropBacks(nil)
+		}
 		if n := len(w.oldBacks); n > 0 {
 			b, w.oldBacks = w.oldBacks[n-1], w.oldBacks[:n-1]
 			b.line.clear()
