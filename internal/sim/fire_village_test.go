@@ -9,9 +9,12 @@ import (
 	"openemergence/internal/sim"
 )
 
-// TestFireSwitched: a new world has `disasters` 2 (M14); switched off in the
-// middle of a fire all is whole; the toggles and new harsh worlds replay exactly.
-func TestFireSwitched(t *testing.T) {
+// TestFireOldVillages: a new world has `disasters` 2 (M14); switched off in
+// the middle of a fire all is whole; the toggles and new harsh worlds replay
+// exactly. The old-release and stripped-snapshot legs it once carried went
+// with old-save support (783b2f5: a save plays on only in the version that
+// made it); the name stays, as the M14 check asks for it by name.
+func TestFireOldVillages(t *testing.T) {
 	t.Run("newWorldHasTwo", func(t *testing.T) {
 		if got := sim.NewWorld(1).Rule("disasters"); got != 2 {
 			t.Errorf("a new world has disasters %d, want 2", got)
