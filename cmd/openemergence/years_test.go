@@ -20,7 +20,11 @@ import (
 // places of the dead.
 func shortLives(t *testing.T, days int) *sim.World {
 	t.Helper()
-	w := sim.NewWorld(1)
+	// Seed 2: with family housing, seed 1 has no small child left by
+	// day 33 (its one child grew up before any other was born), so
+	// the day-33 state below is seed 2's — same short lives, same
+	// assertions.
+	w := sim.NewWorld(2)
 	if err := w.SetRule("spread_day", 0); err != nil { // pinning the unspread day's births and deaths
 		t.Fatal(err)
 	}
@@ -28,7 +32,7 @@ func shortLives(t *testing.T, days int) *sim.World {
 	if err := w.SetRule("life_days", 48); err != nil {
 		t.Fatal(err)
 	}
-	w.SetBrain(llm.NewStub(1))
+	w.SetBrain(llm.NewStub(2))
 	for i := 0; i < days*sim.DayTicks; i++ {
 		w.Tick()
 	}
