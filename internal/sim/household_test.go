@@ -303,20 +303,37 @@ func TestHomesShortOnlyWhenNoFittingHouse(t *testing.T) {
 	}
 }
 
-// A camp with fewer than two free places wants another house, even
-// when every household has a fitting one; a stone village, which
-// can upgrade a house, wants no house on free places alone.
-func TestCampWantsHouseWhenFreePlacesRunLow(t *testing.T) {
-	w := village(t, 5, 1) // one wooden house of five: no free place
+// A house that fits everybody in it wants no house, however few
+// free places it has left: two families filling nine of ten
+// places, and a family of five in its house of five, are both
+// housed well enough. Ordering a house on free places alone
+// builds houses in the first days instead of the village's
+// other lacks.
+func TestCampWantsNoHouseWhileFittingHouseStands(t *testing.T) {
+	// Two families, each in a house of its own, fill nine of the
+	// ten places: one free place in all, but every household has
+	// a fitting house.
+	w := village(t, 9, 2)
 	marry(w, 0, 1)
+	marry(w, 5, 6)
+	for i := 2; i < 5; i++ {
+		w.villagers[i].IsChild = true
+		w.villagers[i].shift.Parents = [2]int{1, 2}
+	}
+	for i := 7; i < 9; i++ {
+		w.villagers[i].IsChild = true
+		w.villagers[i].shift.Parents = [2]int{6, 7}
+	}
 	for i := range w.villagers {
-		w.villagers[i].Home = 1
+		if i < 5 {
+			w.villagers[i].Home = 1
+		} else {
+			w.villagers[i].Home = 2
+		}
 	}
-	if !w.homesShort() {
-		t.Error("a camp with no free place: no house is wanted")
+	if w.homesShort() {
+		t.Error("two families with fitting houses and one free place: a house is wanted")
 	}
-	// A family of five fills a house outright and still fits it:
-	// past the first month, free places alone want no house.
 	w = village(t, 5, 1)
 	w.tick = 31 * DayTicks
 	marry(w, 0, 1)
@@ -328,7 +345,7 @@ func TestCampWantsHouseWhenFreePlacesRunLow(t *testing.T) {
 		w.villagers[i].Home = 1
 	}
 	if w.homesShort() {
-		t.Error("a stone village with a family that fits: a house is wanted on free places alone")
+		t.Error("a family that fits its house: a house is wanted on free places alone")
 	}
 }
 
