@@ -86,7 +86,7 @@ export async function look() {
   } catch { if (!game.offline) set({ offline: true }); }
 }
 export function start() {
-  fetch('/3dassets/', { method: 'HEAD' }).then(r => r.status === 404 && set({ models: false })).catch(() => {});
+  fetch('/3dassets/').then(r => r.json()).then(models => set({ models })).catch(() => {});
   (async function poll() { await look(); setTimeout(poll, document.hidden ? HIDDEN : POLL); })(); }
 
 // ---- what the person at the screen does -------------------------------------

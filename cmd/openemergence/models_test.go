@@ -55,9 +55,17 @@ func TestPageByModels(t *testing.T) {
 		if is("/") != c.want || is("/index.html") != c.want || is("/game") != "game" || is("/classic") != "classic" {
 			t.Errorf("models %v, OPENEMERGENCE_PAGE=%q: / is %s, want %s", c.dir == with, c.page, is("/"), c.want)
 		}
+		if has := strings.TrimSpace(get("/3dassets/").Body.String()) == "true"; has != (c.dir == with) {
+			t.Errorf("the page is told that there are models: %v, in %s", has, c.dir)
+		}
 	}
 
-	// A folder that lost one of them does not count.
+	file := get("/game/main.js")
+	if again := get("/game/main.js", "If-None-Match", file.Header().Get("ETag")); file.Code != 200 || again.Code != http.StatusNotModified {
+		t.Errorf("a page file, and the same again: %d, %d", file.Code, again.Code)
+	}
+
+	// Models: kept for a week, checked after that, packed for who can unpack.
 	t.Setenv("OPENEMERGENCE_PAGE", "")
 	t.Setenv("OE_3DASSETS", with)
 	house := "/3dassets/Ultimate%20Fantasy%20RTS%20-%20Aug%202022/glTF/Houses_SecondAge_1_Level1.gltf"
@@ -88,6 +96,8 @@ func TestPageByModels(t *testing.T) {
 	if out := get("/3dassets/..%2f..%2f..%2fetc%2fpasswd"); out.Code == 200 {
 		t.Error("a file from outside the folder")
 	}
+
+	// A folder that lost one of them does not count.
 	os.Remove(filepath.Join(with, modelFiles[0]))
 	if is("/") != "classic" || get(house).Code != 404 {
 		t.Error("half a folder should not put the 3D page first")

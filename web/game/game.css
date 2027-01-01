@@ -63,7 +63,7 @@ small { font-size: .87rem; } kbd { font: 700 .8rem var(--sans); border: 1px soli
 .tabs { display: flex; gap: .15rem; border-bottom: 1px solid #6d582640; } .tabs button { flex: 1; text-align: center; padding: .5rem .3rem; color: var(--ink-2); font-weight: 500; border-radius: .35rem .35rem 0 0; white-space: nowrap; } .tabs button:hover { color: var(--ink); background: #6d582614; } .tabs [aria-selected=true] { color: var(--ink); box-shadow: 0 -3px var(--gold-ink) inset; }
 .who { display: flex; align-items: center; gap: .65rem; padding: .3rem .4rem; border-radius: .45rem; min-width: 0; } .who:hover { background: #6d582621; } .who > span:last-child { min-width: 0; } .who b { display: block; font: 700 1.02rem/1.15 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .who small { display: block; line-height: 1.2; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .whos { display: grid; grid-template-columns: 1fr 1fr; gap: .15rem .3rem; margin: 0 -.4rem; } .whos.wide { grid-template-columns: 1fr; }
-.fact { display: flex; gap: .5rem; padding: .15rem 0; } .fact .i { color: var(--moss); margin-top: .1rem; }
+.fact { display: flex; gap: .5rem; padding: .15rem 0; } .fact small { display: block; color: var(--ink-2); font-size: .93rem; } .card.small { padding-bottom: 1.2rem; } .fact .i { color: var(--moss); margin-top: .1rem; }
 time { color: var(--gold-ink); font-weight: 500; }
 
 /* ---- over the world ---- */
@@ -158,4 +158,14 @@ table { width: 100%; border-collapse: collapse; } th { text-align: left; font-we
   .dial { width: 4.8rem; height: 4.8rem; } .when strong { font-size: 1.1rem; } .dock button span { display: none; } .dock button { padding: .6rem .8rem; } .view .slab:nth-child(-n+2) { display: none; }
   .page.split { display: flex; flex-direction: column; gap: .6rem; } .side { flex-direction: row; overflow-x: auto; flex: none; padding-bottom: .3rem; } .side button:not(.link) { width: auto; white-space: nowrap; } .side.families { flex-direction: column; height: 11rem; } .side.families button:not(.link) { width: 100%; } .page.split > .pagebody { flex: 1; min-height: 0; }
   .page-head { padding-right: 3.4rem; padding-bottom: .6rem; } .page-head h2 { font-size: 1.8rem; } .ladder { flex-direction: column; gap: .5rem; } .goods button, .trades button[aria-expanded] { grid-template-columns: 1.5rem 5.6rem 1fr 2.6rem; } .trades button small { display: none; } .log td:first-child { white-space: normal; } .homes { grid-template-columns: 1fr; } .log, .rules { font-size: .93rem; }
+}
+/* ---- fingers: nothing to press is smaller than 44 by 44, and the stores take a
+   second line instead of hiding behind the edge ---- */
+@media (max-width: 700px), (pointer: coarse) {
+  button, a.btn, summary, .paper select, .paper input:not([type=range], [type=checkbox], [type=radio]), .rules td input { min-height: 44px !important; min-width: 44px; } .pace button { min-width: 44px; } .view .btn, .shut { width: 44px; height: 44px; }
+  .paper .link { min-width: 0; min-height: 0 !important; padding-block: 12px; margin-block: -12px; } .shut { top: .4rem; right: .4rem; } summary { display: flex; align-items: center; }
+}
+@media (max-width: 700px) {
+  .hud .stores { flex-wrap: wrap; overflow: visible; width: 100%; padding: .15rem; } .stores .good { flex: 1 1 auto; justify-content: center; padding: 0 .45rem; } .stores .gap { display: none; }
+  .view { bottom: 4.9rem; } .news { bottom: 8.3rem; } .book, .card { bottom: 4.9rem; }
 }

@@ -1,12 +1,20 @@
 package main
 
 import (
+	"fmt"
+	"hash/fnv"
+	"io"
+	"io/fs"
 	"mime"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
+
+	"openemergence"
 )
 
 // The 3D view's models are a folder beside the server, not part of the binary:
@@ -36,11 +44,29 @@ func modelsDir() string {
 	return dir
 }
 
+// webTag names this build's page files, for the browsers that have them already.
+var webTag = sync.OnceValue(func() string {
+	h := fnv.New64a()
+	fs.WalkDir(openemergence.Web, ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			b, _ := openemergence.Web.ReadFile(p)
+			io.WriteString(h, p)
+			h.Write(b)
+		}
+		return err
+	})
+	return fmt.Sprintf("%q", strconv.FormatUint(h.Sum64(), 36))
+})
+
 // serveModel answers /3dassets/. A browser keeps a model for a week without
 // asking and asks after that whether it has changed. The folder may hold
 // NAME.gz beside NAME: a quarter of the size on the way.
 func serveModel(rw http.ResponseWriter, r *http.Request) {
 	dir := modelsDir()
+	if r.URL.Path == "/3dassets/" { // the pages ask whether there are any
+		writeJSON(rw, dir != "")
+		return
+	}
 	if dir == "" || r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.NotFound(rw, r)
 		return

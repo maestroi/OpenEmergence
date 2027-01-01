@@ -202,6 +202,8 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 			serveOEPage(rw, r, "")
 			return
 		}
+		rw.Header().Set("ETag", webTag()) // a browser asks each time, and gets a file again only from another build
+		rw.Header().Set("Cache-Control", "no-cache")
 		files.ServeHTTP(rw, r)
 	}))
 	// M7a (GOAL outcome 5, PLAN contract "GET /healthz → 200 ok"): the

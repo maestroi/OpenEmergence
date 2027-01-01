@@ -1,8 +1,9 @@
 # 3D renderer
 
 A second view of the same world: it reads the `/api/state` the 2D page reads and
-holds no rules of the simulation. The **3D** button switches (kept in
-`localStorage oe-view`, or `?view=3d`). Three.js 0.160 is vendored in
+holds no rules of the simulation. On the 2D page the **3D** button switches
+(kept in `localStorage oe-view`, or `?view=3d`); it is there when the server has the
+models. Three.js 0.160 is vendored in
 `web/vendor/three/`.
 
 | file (`web/3d/`) | what it does |

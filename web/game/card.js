@@ -33,10 +33,13 @@ function Today({ v }) {
   const lately = []; for (const d of [...(v.last || [])].reverse()) { const day = dayOf(d.tick), text = did(d.action), last = lately.at(-1); if (last && last.text === text && last.reason === d.reason) { last.n++; continue; } lately.push({ tick: d.tick, day, text, reason: d.reason, n: 1 }); }
   return html`${other && html`<${Talk} v=${v} other=${other} since=${s.talk.since} />`}
     ${v.school && html`<p class="fact"><${Icon} name="school" /><span>At school${!v.can_write ? `: learning to write, ${v.school.days} of ${v.school.need} days` : v.school.learns ? `: learning ${bookAbout(v.school.learns)}` : ''}.</span></p>`}${v.home_teacher && html`<p class="fact"><${Icon} name="book" /><span>Learns to write from ${v.home_teacher}, ${v.write_days} of ${v.write_need} days.</span></p>`}${v.teaches?.length > 0 && html`<p class="fact"><${Icon} name="teacher" /><span>Teaches ${v.teaches.join(', ')}.</span></p>`}${v.care?.length > 0 && html`<p class="fact"><${Icon} name="birth" /><span>Looks after ${v.care.join(', ')}.</span></p>`}
+    ${v.trying && html`<${Aim} icon="discoveries" line=${v.trying} />`}${v.own_plan && html`<${Aim} icon="wish" line=${v.own_plan} />`}
     ${v.plan?.goal && html`<h3>The plan for today</h3><p>${cap(v.plan.goal)}</p><ol class="plan">${v.plan.steps.map((p, i) => html`<li class=${i < v.plan.current ? 'done' : i === v.plan.current ? 'here' : ''} aria-current=${i === v.plan.current ? 'step' : undefined}>${cap(plain(p.action))}${p.target ? ' ' + plain(p.target) : ''}${p.why && html`<small>${p.why}</small>`}</li>`)}</ol>`}
     <h3>Lately</h3>${lately.length ? html`<ol class="lately">${lately.slice(0, 7).map(d => html`<li key=${d.tick}><time>${d.day === s.day + 1 ? clock(d.tick) : 'Day ' + d.day}</time><span>${d.text}${d.n > 1 ? `, ${d.n} times` : ''}${d.reason && html`<small>${cap(d.reason)}</small>`}</span></li>`)}</ol>` : html`<${Empty}>Nothing decided yet.<//>`}
     ${v.memories?.length > 0 && html`<h3>On their mind</h3><ul class="memories">${v.memories.slice(0, 6).map(m => html`<li><time>Day ${dayOf(m.tick)}</time>${cap(m.text)}</li>`)}</ul>`}`;
 }
+// An idea in hand, or a wish of their own: "Wants to become a good builder · level 1 of 2 · day 3"
+function Aim({ icon, line }) { const [what, ...how] = line.split(' · '); return html`<p class="fact"><${Icon} name=${icon} /><span>${what}.${how.length > 0 && html`<small>${cap(how.join(', '))}</small>`}</span></p>`; }
 // The words are fetched when somebody asks to hear them, never before: with a
 // model as its brain the village would write each of them for nobody.
 function Talk({ v, other, since }) {

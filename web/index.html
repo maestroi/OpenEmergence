@@ -41,9 +41,10 @@ header { position:relative; background:var(--pine); box-shadow:0 2px #12282855; 
 #camera { margin-left:12px; padding-left:18px; border-left:1px solid var(--edge); gap:0 }
 #camera button { border-radius:0; margin-left:-1px }
 #camera button:first-child { border-radius:7px 0 0 7px }
-#camera button:last-child { border-radius:0 7px 7px 0 }
+#camera button:nth-last-child(1 of :not([hidden])) { border-radius:0 7px 7px 0 }
 #zoomIn,#zoomOut,#close { font-size:20px; font-weight:400; width:38px }
 #fit { width:50px }
+#view3d[hidden],#worldFit[hidden] { display:none }
 #speed[hidden] { display:none }
 nav { position:relative; justify-self:end; gap:10px; min-width:0; width:100%; justify-content:flex-end }
 nav > :is(button,details) { flex:none }
@@ -320,9 +321,9 @@ body:not(.admin-open) #admin { display:none }
     <div id="camera">
       <button id="zoomOut" aria-label="Zoom out">−</button>
       <button id="fit" title="Show the settlement">Fit</button>
-      <button id="worldFit" title="Show the whole world">World</button>
+      <button id="worldFit" hidden title="Show the whole world">World</button>
       <button id="zoomIn" aria-label="Zoom in">+</button>
-      <button id="view3d" aria-pressed="false" title="Toggle 3D view">3D</button>
+      <button id="view3d" hidden aria-pressed="false" title="Toggle 3D view">3D</button>
     </div>
   </div>
   <nav aria-label="Village">
@@ -506,14 +507,15 @@ body:not(.admin-open) #admin { display:none }
 <script src="/list-helper.js"></script>
 <script src="/app.js"></script>
 <script type="module">
-let Renderer3D;
-try { ({ Renderer3D } = await import('/3d/renderer.js')); }
+let Renderer3D; // only where the server has the 3D models; without them this page is the 2D one alone
+const models = await fetch('/3dassets/').then(r => r.json()).catch(() => false);
+if (models) try { ({ Renderer3D } = await import('/3d/renderer.js')); }
 catch (e) { document.getElementById('why').textContent = '3D failed to load: ' + e.message; console.error('3D load failed', e); }
 let r3d = null, on = (new URLSearchParams(location.search).get('view') === '3d' || localStorage.getItem('oe-view') === '3d') && !!Renderer3D;
-const btn = document.getElementById('view3d');
+const btn = document.getElementById('view3d'); btn.hidden = !models;
 const set = v => {
   on = v; localStorage.setItem('oe-view', v ? '3d' : '2d');
-  btn.setAttribute('aria-pressed', String(v)); document.body.classList.toggle('view3d', v);
+  btn.setAttribute('aria-pressed', String(v)); document.body.classList.toggle('view3d', v); document.getElementById('worldFit').hidden = !v;
   const wrap = document.getElementById('mapwrap');
   if (v && !r3d) {
     const host = document.createElement('div'); host.id = 'gl3d'; host.style.cssText = 'position:absolute;inset:0';

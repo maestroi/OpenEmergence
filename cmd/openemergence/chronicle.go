@@ -83,7 +83,7 @@ func (t teller) moments(after, before int, want map[string]bool) []moment {
 				add(moment{e.Tick, "grown", p, e, 0})
 			case e.Kind == sim.LifeSkill && e.N >= 5:
 				add(moment{e.Tick, "craft", p, e, 0})
-			case e.Kind == sim.LifeIdea || e.Kind == sim.LifeWrote:
+			case e.Kind == sim.LifeIdea || e.Kind == sim.LifeWrote || e.Kind == sim.LifeInvented:
 				add(moment{e.Tick, "craft", p, e, 0})
 			}
 		}

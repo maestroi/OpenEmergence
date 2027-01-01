@@ -93,6 +93,14 @@ await key(' ', 'Space'); await until('!game.state.paused', 'the space bar lets t
 await open(port); await must(await run(`document.querySelectorAll('.mine .own').length===2`), 'my person and my family are there after a reload');
 await must(!asked.some(a => a.includes('/api/talk')), 'nobody was made to talk for the page');
 
+// a phone: nothing to press is smaller than a finger, and all the stores are there
+await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await open(port);
+const small = `[...document.querySelectorAll('button,a,select,input:not([type=range]),summary')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.top<innerHeight&&r.bottom>0&&(r.height<43.5||r.width<43.5&&!e.matches('.link'))}).map(e=>(e.getAttribute('aria-label')||e.textContent).trim().slice(0,30)+' '+Math.round(e.getBoundingClientRect().width)+'x'+Math.round(e.getBoundingClientRect().height))`;
+await must(await run('game.models') && !(await run(`document.querySelector('.hud').textContent.includes('models are missing')`)), 'the page knows that the models are there');
+await must(await run(`[...document.querySelectorAll('.stores .good')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth}) && document.documentElement.scrollWidth<=innerWidth`), 'all stores are in sight on a phone'); await shot('phone');
+for (const at of ['', ...['chronicle', 'people', 'families', 'settlement', 'discoveries', 'tools'].map(p => `m.openBook('${p}')`), ...['rules', 'saves', 'brain', 'log'].map(t => `m.openBook('tools',{tab:'${t}'})`), `m.openBook(null);m.selectPerson(game.state.villagers.find(v=>v.action!=='grave').id)`]) { if (at) await run(`import('/game/store.js').then(m=>{${at}})`); await sleep(500); const few = await run(small); await must(!few.length, 'a finger finds everything: ' + (at.match(/'(\w+)'\}?\)$/)?.[1] || (at ? 'a villager' : 'the village')) + ' ' + few.slice(0, 5).join(', ')); }
+await send('Emulation.clearDeviceMetricsOverride'); await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+
 asked.length = 0; await open(locked);
 await must(await run(`[...document.querySelectorAll('.pace button')].every(b=>b.disabled)`), 'not logged in, the clock is not mine'); await key(' ', 'Space'); await key('t');
 await must(await run(`!!document.querySelector('.login') && [...document.querySelectorAll('.tool.world .cols button, .tool.world .cols input')].every(b=>b.disabled)`), 'and the tools are only to look at');
