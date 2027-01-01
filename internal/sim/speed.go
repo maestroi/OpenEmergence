@@ -142,9 +142,16 @@ const (
 type quickHash struct {
 	hash.Hash64 // the methods nobody calls here
 	sum         uint64
-	seen        []uint64 // for resources: which keys there are
+	seen        []uint64 // for note: which keys there are
 	value       []int
 	text        []byte
+	shifts      []shiftText // by villager
+}
+
+// shiftText is what shiftOf last wrote for one villager.
+type shiftText struct {
+	of   ShiftState
+	text []byte
 }
 
 func (h *quickHash) Sum64() uint64 { return h.sum }
@@ -193,13 +200,23 @@ func (h *quickHash) long(x uint64) {
 func (h *quickHash) resources(m map[int]int) {
 	h.int(int64(len(m)))
 	for k, v := range m {
-		if k >= len(h.value) {
-			h.value = append(h.value, make([]int, k+1-len(h.value))...)
-			h.seen = append(h.seen, make([]uint64, k/64+1-len(h.seen))...)
-		}
-		h.value[k] = v
-		h.seen[k/64] |= 1 << (k % 64)
+		h.note(k, v)
 	}
+	h.noted()
+}
+
+// note keeps a square and its number for noted.
+func (h *quickHash) note(k, v int) {
+	if k >= len(h.value) {
+		h.value = append(h.value, make([]int, k+1-len(h.value))...)
+		h.seen = append(h.seen, make([]uint64, k/64+1-len(h.seen))...)
+	}
+	h.value[k] = v
+	h.seen[k/64] |= 1 << (k % 64)
+}
+
+// noted adds what note kept, in the order of the squares, and forgets it.
+func (h *quickHash) noted() {
 	for i, word := range h.seen {
 		for ; word != 0; word &= word - 1 {
 			k := i*64 + bits.TrailingZeros64(word)
@@ -213,7 +230,24 @@ func (h *quickHash) resources(m map[int]int) {
 // shift adds what fmt writes for "%+v". The fields are written out because the
 // hashes of old saves depend on them: a new field of a villager goes elsewhere.
 func (h *quickHash) shift(s *ShiftState) {
-	b := h.text[:0]
+	h.text = s.appendText(h.text[:0])
+	h.Write(h.text)
+}
+
+// shiftOf is shift for villager i: its text is written again only when its
+// state is another one.
+func (h *quickHash) shiftOf(i int, s *ShiftState) {
+	for i >= len(h.shifts) {
+		h.shifts = append(h.shifts, shiftText{})
+	}
+	last := &h.shifts[i]
+	if last.text == nil || last.of != *s {
+		last.of, last.text = *s, s.appendText(last.text[:0])
+	}
+	h.Write(last.text)
+}
+
+func (s *ShiftState) appendText(b []byte) []byte {
 	str := func(name, v string) { b = append(append(b, name...), v...) }
 	num := func(name string, v int) { b = strconv.AppendInt(append(b, name...), int64(v), 10) }
 	str("{Do:", s.Do)
@@ -231,6 +265,5 @@ func (h *quickHash) shift(s *ShiftState) {
 	num(" Parents:[", s.Parents[0])
 	num(" ", s.Parents[1])
 	num("] LastKid:", s.LastKid)
-	h.text = append(b, '}')
-	h.Write(h.text)
+	return append(b, '}')
 }

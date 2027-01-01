@@ -1279,7 +1279,7 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.shiftsOn() {
 		for i := range w.villagers {
-			h.shift(&w.villagers[i].shift)
+			h.shiftOf(i, &w.villagers[i].shift)
 		}
 	}
 	// GOAL.md L52: the state hash covers memories and relationship scores.
