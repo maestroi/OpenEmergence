@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- The renderer's test scene: scenario.js drawn without a server or a simulation.
+     /3d/scene.html?hour=18.5&view=close&season=autumn&villagers=300&blocks=2&rain=1&t=4
+     With t (seconds) it draws that one moment and stops, always the same picture;
+     without it the village moves. ?state=/api/state draws a running world instead. -->
+<html lang="en"><head><meta charset="utf-8"><title>3D test scene</title>
+<style>html,body,#view{margin:0;height:100%;overflow:hidden;background:#1c2745}#view{position:relative}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script></head>
+<body><div id="view"></div>
+<script type="module">
+import { Renderer3D } from '/3d/renderer.js';
+import { scenario } from '/3d/scenario.js';
+const q = new URLSearchParams(location.search), num = (k, d) => q.has(k) ? +q.get(k) : d, still = q.has('t');
+const args = { hour: num('hour', 10), villagers: num('villagers', 60), season: q.get('season') || 'summer', rain: q.has('rain'), blocks: num('blocks', 1), fire: q.has('fire') };
+const real = q.has('state') && { ...await (await fetch(q.get('state'))).json() };
+if (real && q.has('hour')) real.time = scenario(args).time;
+if (real && q.has('season')) real.season = { name: q.get('season') };
+const at = tick => real || scenario({ ...args, tick });
+let chosen = q.has('select') ? num('select') : null;
+const r = window.view3d = new Renderer3D(document.getElementById('view'), { selectedId: () => chosen, selectVillager: id => { chosen = id; }, selectBuilding: b => console.log(b.kind) }, { manual: still });
+await r.people.ready.catch(() => {});
+await r.setState(at(0));
+const o = args.blocks > 1 ? 64 : 0, VIEWS = { village: {}, close: { x: 26 + o, z: 31 + o, zoom: 8 }, street: { x: 27 + o, z: 30 + o, zoom: 14 }, farm: { x: 17 + o, z: 42 + o, zoom: 13 }, river: { x: 42 + o, z: 27 + o, zoom: 17 }, forest: { x: 10 + o, z: 14 + o, zoom: 15 }, world: { x: 32 * args.blocks, z: 32 * args.blocks, zoom: 62 * args.blocks } };
+Object.assign(r.goal, VIEWS[q.get('view')] || {}, ...['x', 'z', 'zoom', 'az'].filter(k => q.has(k)).map(k => ({ [k]: num(k) }))); Object.assign(r.view, r.goal);
+if (still) { // half-second states and 30 steps a second, up to the moment asked for
+  const end = num('t'); for (let i = 1; i <= end * 30; i++) { if (i % 15 === 0) await r.setState(at(i / 15)); r.people.update(i / 30, 1 / 30, r.frustum || { intersectsSphere: () => false }, r.camera.position, 24); r.time = i / 30; }
+  r.step(end, 1 / 30); for (let i = 0; i < 3; i++) { await new Promise(requestAnimationFrame); r.step(end, 0); } // the first frame only compiles the shaders
+} else { let tick = 0; setInterval(() => r.setState(at(++tick)), 500); await new Promise(f => setTimeout(f, 300)); }
+window.stats = { calls: r.renderer.info.render.calls, triangles: r.renderer.info.render.triangles, people: r.people.all.size, buildings: r.buildings.list.length };
+window.ready = true;
+</script></body></html>

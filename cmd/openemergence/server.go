@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -196,6 +197,15 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 	// the mux serve it locked when no session exists, so a raw {{OE_LOCK}}
 	// never reaches a browser.
 	files := http.FileServerFS(web)
+	// 3D asset pack: served from disk (241 MB, not embedded). OE_3DASSETS
+	// overrides the default ./3dassets next to the working directory.
+	assetsDir := os.Getenv("OE_3DASSETS")
+	if assetsDir == "" {
+		assetsDir = "3dassets"
+	}
+	if st, err := os.Stat(assetsDir); err == nil && st.IsDir() {
+		mux.Handle("/3dassets/", http.StripPrefix("/3dassets/", http.FileServer(http.Dir(assetsDir))))
+	}
 	mux.Handle("/", http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if isPagePath(r) && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 			serveOEPage(rw, r, "")
