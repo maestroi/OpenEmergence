@@ -61,3 +61,8 @@ User reports from the web UI. The lead files each open `- [ ]` ticket into PLAN.
   Everything else stays as it is: exact replay (T4), `sweep` (outcome 1), outcomes 2, 3 and 4 on seeds 1-10, outcome 8, the docs and the 0.6.0 release. The README says plainly that the default rules were measured on seeds 1-10 for 30 game days, and not longer or on other maps.
   
   Outcomes 2, 3 and 4 are all read from the same `sweep --seeds 1-10 --ticks 4320` table. When the default rules already meet them, one run of that table proves all three and nothing needs building for them.
+
+- [ ] T6 · goal change · normal · 2027-01-01 21:02
+  The limit "somebody can write by day 200" from the school goal is loosened: it has to hold in at least 10 of the 12 villages (seeds 1 to 12), no longer in all 12. This is for TestSchoolSomebodyWritesByDay200 and for outcome1 of TestSchoolOutcomes12, and so for the check school-writes-by-200. The other limits in those tests stay as they are, also the one of at least 11 villages with a school by day 250.
+  
+  Why: over 60 villages it is late in 3 of 60 before this goal and in 2 of 60 with the families' houses, on average on day 151 and day 153. So the houses hardly change it, and one village that is late is chance, not a fault. Change only the tests and the check for this, not the way villages play. Keep naming the late villages and their day in the output, and say in a comment that this was loosened and why.
