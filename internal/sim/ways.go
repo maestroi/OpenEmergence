@@ -48,6 +48,8 @@ type footing struct {
 	tick  int    // when the map was read
 	stale bool
 	next  []uint8 // room for the next on
+	tiles []int   // the map that bare was made with
+	bare  []uint8 // the land and the walls, without anything that lies on it
 	// queue and cost of a step by what lies on the square, without and with
 	// dearer crops: see search.
 	queue [2][wall]uint8
@@ -63,7 +65,11 @@ func (w *World) footing() *footing {
 	if w.ticking && !f.stale && f.tick == w.tick && f.costs == costs && &f.walls[0] == &walls[0] {
 		return f
 	}
-	f.next = w.readGround(f.next, walls)
+	if f.bare == nil || &f.walls[0] != &walls[0] || !slices.Equal(f.tiles, w.tiles) {
+		f.bare, f.tiles = w.readLand(walls), slices.Clone(w.tiles)
+	}
+	f.next = append(f.next[:0], f.bare...)
+	w.readGround(f.next)
 	if f.costs != costs {
 		w.dropBacks(nil)
 		f.costs = costs
@@ -76,22 +82,23 @@ func (w *World) footing() *footing {
 	return f
 }
 
-// readGround reads off the map what lies on every square.
-func (w *World) readGround(on []uint8, walls []bool) []uint8 {
-	if on == nil {
-		on = make([]uint8, len(w.tiles)+1)
-	}
-	walls = walls[:len(w.tiles)]
+// readLand reads off the map where there is land and what is a wall. Nothing in
+// the game changes either, but for the buildings.
+func (w *World) readLand(walls []bool) []uint8 {
+	on := make([]uint8, len(w.tiles)+1)
 	for t, tile := range w.tiles {
-		k := uint8(shut)
 		if tile == Grass {
-			k = onGrass
+			on[t] = onGrass
 		}
 		if walls[t] {
-			k |= wall
+			on[t] |= wall
 		}
-		on[t] = k
 	}
+	return on
+}
+
+// readGround adds what lies on the land: paths, stone, bridges and crops.
+func (w *World) readGround(on []uint8) {
 	worn := w.ruleAt(rulePathSteps)
 	for t, steps := range w.wear {
 		if steps >= worn && on[t]%footingKinds == onGrass {
@@ -117,7 +124,6 @@ func (w *World) readGround(on []uint8, walls []bool) []uint8 {
 			on[t] |= crops
 		}
 	}
-	return on
 }
 
 // price fills queue and cost. A step costs one of four numbers, and each has a
