@@ -158,7 +158,7 @@ func (c *paceCtrl) paceOf() paceJSON {
 	// second (the auto tuner's +25% steps land on fractions like
 	// 98.876953125 s; 4.5 and whole seconds survive untouched).
 	secs := math.Round(d.Seconds()/float64(speed)*10) / 10
-	return paceJSON{Mode: map[bool]string{true: "auto", false: "fixed"}[auto], DaySeconds: secs, Text: formatPace(secs, auto)}
+	return paceJSON{Mode: map[bool]string{true: "auto", false: "fixed"}[auto], DaySeconds: secs, Text: formatPace(secs, auto), Speed: speed}
 }
 
 // tickBase is the per-tick interval at 1× from the day length (GOAL.md L6:
@@ -230,6 +230,9 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		st := stateOfPanel(w, tracker, panel)
 		if r.URL.Query().Get("map") == st.Map {
 			st.Tiles, st.Soil, st.Stony = nil, nil, nil
+		}
+		if only := r.URL.Query().Get("detail"); only != "" {
+			st.leaveOut(only)
 		}
 		st.Pace = paceOfCtrl(ctrl) // M6a (GOAL.md L6): the panel shows the pace
 		if ctrl != nil {           // goal-6 pause-sync fix: the page starts synced to the server's pause
@@ -480,6 +483,7 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 	registerLives(mux, box, mu)
 	registerDiscoveries(mux, box, mu)
 	registerFamilies(mux, box, mu)
+	registerChronicle(mux, box, mu)
 	// goal-5 M5b (GOAL.md L10 "Brain"): the admin switches the whole village
 	// between stub and model while the village runs, or gives one selected
 	// villager the other brain; the switch rides the feed like every admin
@@ -960,6 +964,17 @@ type buildingJSON struct {
 	// page redraws all the time.
 	Burning string `json:"burning,omitempty"`
 	Ruin    bool   `json:"ruin,omitempty"`
+}
+
+// leaveOut drops what only a person's own panel shows from everybody but the
+// villager with this id: in a large village it is most of the answer, and the
+// game page asks twice a second (/api/state?detail=ID, "none" for nobody).
+func (st *stateJSON) leaveOut(id string) {
+	for i := range st.Villagers {
+		if v := &st.Villagers[i]; strconv.Itoa(v.ID) != id {
+			v.Last, v.Memories, v.Relations, v.Plan = []any{}, []memoryJSON{}, []relationJSON{}, planJSON{Steps: []planStepJSON{}, Current: -1}
+		}
+	}
 }
 
 // paceOfCtrl reports ctrl's pace, defaulting to the fixed 72s day.

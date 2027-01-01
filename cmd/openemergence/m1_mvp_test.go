@@ -44,7 +44,7 @@ func TestM1MvpVillage(t *testing.T) {
 	}
 
 	cdn := regexp.MustCompile(`cdn|unpkg|jsdelivr|https?://`)
-	for _, path := range []string{"/", "/app.js"} {
+	for _, path := range []string{"/classic", "/app.js"} {
 		body := get(path)
 		if m := cdn.FindString(body); m != "" {
 			t.Errorf("%s must carry no runtime CDN URL, found %q", path, m)

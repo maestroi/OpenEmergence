@@ -41,6 +41,13 @@ For a two-minute tour, see [TRY-IT.md](TRY-IT.md).
 
 ## The page
 
+`/` is the game in 3D ([docs/GAME-UI.md](docs/GAME-UI.md)). Its models are an asset
+pack that is not in this repository or the binary: put it in `./3dassets` or name
+its place in `OE_3DASSETS`. Without it houses are boxes. The 2D page, which needs
+no models, is at `/classic`, or at `/` with `OPENEMERGENCE_PAGE=classic`. The rest
+of this section describes the 2D page; the page checks named in this file need
+`OPENEMERGENCE_PAGE=classic` too.
+
 The header shows the version of the running program, small and out of the
 way. The page shows the map — lakes, a river with fords, forests, berry
 bushes and the farm field, all generated from the seed — with the villagers as

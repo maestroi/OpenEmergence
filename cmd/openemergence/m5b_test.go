@@ -209,7 +209,7 @@ func TestM5bPageSaveHeadless(t *testing.T) {
 	// The served page carries the Save button and the path element.
 	srv := httptest.NewServer(newHandler(sim.NewWorld(1)))
 	defer srv.Close()
-	resp, err := http.Get(srv.URL + "/")
+	resp, err := http.Get(srv.URL + "/classic")
 	if err != nil {
 		t.Fatal(err)
 	}

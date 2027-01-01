@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="oe-lock" {{OE_LOCK}}>
+<title>OpenEmergence</title>
+<link rel="icon" type="image/png" sizes="512x512" href="/art/icon.png">
+<link rel="apple-touch-icon" href="/art/icon.png">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/game/fonts/alegreya-latin-wght-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/game/fonts/alegreya-sans-latin-400-normal.woff2">
+<link rel="stylesheet" href="/game/game.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+</head>
+<body>
+<main id="world" aria-label="The village"></main>
+<div id="labels" aria-hidden="true"></div>
+<div id="game"></div>
+<noscript>This page draws the village with JavaScript and WebGL.</noscript>
+<script type="module" src="/game/main.js"></script>
+</body>
+</html>

@@ -43,7 +43,7 @@ func TestM1a2AppJSUsesRealPixi(t *testing.T) {
 		}
 	}
 	for _, s := range []struct{ name, body string }{
-		{"/app.js", appJS}, {"/", get("/")},
+		{"/app.js", appJS}, {"/classic", get("/classic")},
 	} {
 		if strings.Contains(s.body, "getContext") {
 			t.Errorf("%s must not contain getContext (the canvas 2d drawing is gone; PLAN M1a ruling)", s.name)

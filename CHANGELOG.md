@@ -6,6 +6,11 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **The game page**: `/` opens the village in 3D over the whole window, with a card
+  for whoever or whatever you tap, family trees, a chronicle of what the village
+  remembers, and views of its people, stores, buildings and work. The 2D page is at
+  `/classic`; `OPENEMERGENCE_PAGE=classic` puts it back at `/`. The 3D models are a
+  separate asset pack (`OE_3DASSETS`). See `docs/GAME-UI.md`.
 - **More people**: the rule `people_max` in the admin panel sets how many people
   a village may have, up to 150. It is 60 in a new village, as it always was.
 - **A village only goes on in the version that made it.** After an update the

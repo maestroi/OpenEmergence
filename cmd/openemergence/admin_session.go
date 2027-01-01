@@ -70,13 +70,30 @@ const adminSessionCookie = "oe_session"
 const oeLockToken = "{{OE_LOCK}}"
 const oeLockAttrs = `disabled title="log in to change"`
 
-// isPagePath reports whether the request asks for the watching page itself
-// (the only resource the lock rendering applies to).
-func isPagePath(r *http.Request) bool {
-	return r.URL.Path == "/" || r.URL.Path == "/index.html"
+// pageFile is the embedded file behind a page's path, "" for what is no page.
+// The 3D game is the page; the 2D village page it took the place of stays at
+// /classic, and OPENEMERGENCE_PAGE=classic puts that one first again: for a
+// machine without a graphics card, and for the checks written for it.
+func pageFile(path string) string {
+	switch path {
+	case "/", "/index.html":
+		if os.Getenv("OPENEMERGENCE_PAGE") != "classic" {
+			return "game/index.html"
+		}
+		return "index.html"
+	case "/classic":
+		return "index.html"
+	case "/game", "/game/", "/game/index.html":
+		return "game/index.html"
+	}
+	return ""
 }
 
-// serveOEPage renders the embedded index.html with every oeLockToken
+// isPagePath reports whether the request asks for a watching page itself
+// (the only resource the lock rendering applies to).
+func isPagePath(r *http.Request) bool { return pageFile(r.URL.Path) != "" }
+
+// serveOEPage renders the embedded page with every oeLockToken
 // replaced by attrs ("" for the unlocked page, oeLockAttrs for the locked
 // one) and writes it as the response.
 func serveOEPage(rw http.ResponseWriter, r *http.Request, attrs string) {
@@ -85,7 +102,7 @@ func serveOEPage(rw http.ResponseWriter, r *http.Request, attrs string) {
 		http.Error(rw, "page: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	b, err := fs.ReadFile(web, "index.html")
+	b, err := fs.ReadFile(web, pageFile(r.URL.Path))
 	if err != nil {
 		http.Error(rw, "page: "+err.Error(), http.StatusInternalServerError)
 		return
