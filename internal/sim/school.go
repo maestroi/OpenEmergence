@@ -119,8 +119,8 @@ const SchoolReach = 20
 
 // school is the index of the finished, usable school, ok false when none.
 func (w *World) school() (bi int, ok bool) {
-	for i, b := range w.buildings {
-		if b.Kind == "school" && usable(b) {
+	for i := range w.buildings { // no copy of every building: this is asked all the time
+		if b := &w.buildings[i]; b.Kind == "school" && usable(*b) {
 			return i, true
 		}
 	}

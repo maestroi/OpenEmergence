@@ -47,13 +47,31 @@ func (w *World) appetite(i int) int {
 // carers are those who look after child c and share the time it takes: its old
 // grandparents, else its parents, else all the old, else every adult.
 func (w *World) carers(c int) []int {
-	parents := w.villagers[c].shift.Parents[:]
-	for _, fits := range []func(i int) bool{
-		func(i int) bool { return w.Old(i) && w.grandparent(i, c) },
-		func(i int) bool { return slices.Contains(parents, i+1) },
-		w.Old,
-		func(int) bool { return true },
-	} {
+	parents := w.villagers[c].shift.Parents
+	near := make([]int, 0, 6) // its grandparents and parents, in order: nearly always one of them does it
+	for _, p := range parents {
+		if p > 0 {
+			near = append(append(near, p), w.villagers[p-1].shift.Parents[:]...)
+		}
+	}
+	slices.Sort(near)
+	near = slices.Compact(near)
+	for _, old := range []bool{true, false} {
+		var out []int
+		for _, p := range near {
+			if p == 0 {
+				continue
+			}
+			v := &w.villagers[p-1]
+			if fits := old && w.Old(p-1) && w.grandparent(p-1, c) || !old && slices.Contains(parents[:], p); fits && !v.Dead && !v.IsChild {
+				out = append(out, p-1)
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	for _, fits := range []func(i int) bool{w.Old, func(int) bool { return true }} {
 		var out []int
 		for i := range w.villagers {
 			if v := &w.villagers[i]; !v.Dead && !v.IsChild && fits(i) {

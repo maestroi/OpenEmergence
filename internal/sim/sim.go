@@ -592,14 +592,12 @@ type World struct {
 	// storehouse, rebuilt only when a storehouse changes (engine.go);
 	// the scratch holds the key being read off the storehouses, so a
 	// call allocates nothing. blockedCache and blockedKey
-	// are the same for blocked() (layout.go), with
-	// blockedScratch for its key.
+	// are the same for blocked() (layout.go).
 	nearStore        []bool
 	nearStoreKey     []int64
 	nearStoreScratch []int64
 	blockedCache     []bool
 	blockedKey       []buildingSig
-	blockedScratch   []buildingSig
 	// dayStoneIn is the stone brought into the store today (goal-7 M6: the
 	// metrics row carries it; endTick resets it with the day's counters).
 	dayStoneIn int

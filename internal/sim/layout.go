@@ -41,29 +41,22 @@ type buildingSig struct {
 	sized bool
 }
 
+func (b *Building) sig() buildingSig {
+	return buildingSig{b.Kind, b.X, b.Y, b.Burn > 0, b.Task == "ruin", b.Sized}
+}
+
 // blocked marks the squares nobody can walk on because of a building: all but
 // the farm plots, from the moment the site opens, and the door squares of a
 // burning building and of a ruin (goal-9 M3: no path leads through the flames).
 // The search asks for it thousands of times a day, so the last result is
-// kept and rebuilt only when a building changes; the key is read off the
-// buildings themselves, so a change anywhere invalidates it.
-// buildingSigs reads off every building what blocked() reads — kind,
-// place, burning, ruin, footprint — into the scratch buffer and
-// returns it. A change to any of them changes the key, so a change
-// anywhere invalidates the cache. The scratch is reused, so a call
-// allocates nothing.
-func (w *World) buildingSigs() []buildingSig {
-	key := w.blockedScratch[:0]
-	for _, b := range w.buildings {
-		key = append(key, buildingSig{b.Kind, b.X, b.Y, b.Burn > 0, b.Task == "ruin", b.Sized})
-	}
-	w.blockedScratch = key
-	return key
-}
-
+// kept and made again only when a building changes; the key is read off the
+// buildings themselves, so a change anywhere is seen.
 func (w *World) blocked() []bool {
-	key := w.buildingSigs()
-	if w.blockedCache != nil && slices.Equal(key, w.blockedKey) {
+	same := w.blockedCache != nil && len(w.blockedKey) == len(w.buildings)
+	for i := 0; same && i < len(w.buildings); i++ {
+		same = w.buildings[i].sig() == w.blockedKey[i]
+	}
+	if same {
 		return w.blockedCache
 	}
 	out := make([]bool, len(w.tiles))
@@ -83,7 +76,10 @@ func (w *World) blocked() []bool {
 			}
 		}
 	}
-	w.blockedCache, w.blockedKey = out, slices.Clone(key)
+	w.blockedCache, w.blockedKey = out, w.blockedKey[:0]
+	for i := range w.buildings {
+		w.blockedKey = append(w.blockedKey, w.buildings[i].sig())
+	}
 	return out
 }
 
