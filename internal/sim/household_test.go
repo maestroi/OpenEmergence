@@ -349,6 +349,33 @@ func TestCampWantsNoHouseWhileFittingHouseStands(t *testing.T) {
 	}
 }
 
+// A house that finishes while four people already live in it hands its
+// beds only to people who fit beside them, whole households at a time:
+// never past the house's room, and never squeezed in with a family.
+func TestAssignBedsFitsBesideResidents(t *testing.T) {
+	w := village(t, 12, 1)   // house at index 1, room 5, nobody housed
+	for i := 0; i < 4; i++ { // four singles already live in it
+		w.villagers[i].Home = 1
+	}
+	marry(w, 4, 5) // a couple sleeps outside
+	w.assignBeds(1)
+	if got := w.livesIn(1); got > w.room(1) {
+		t.Errorf("house 1 holds %d people, over its room of %d", got, w.room(1))
+	}
+	if w.villagers[4].Home != w.villagers[5].Home {
+		t.Errorf("assignBeds split the couple: %d and %d", w.villagers[4].Home, w.villagers[5].Home)
+	}
+	// A house holding a family takes no outsider while another place
+	// could hold them; the family itself is untouched.
+	w2 := village(t, 6, 1)
+	marry(w2, 0, 1)
+	w2.villagers[0].Home, w2.villagers[1].Home = 1, 1
+	w2.assignBeds(1)
+	if got := w2.livesIn(1); got != 2 {
+		t.Errorf("house 1 holding a family holds %d people, want 2", got)
+	}
+}
+
 // Seven people without family in one stone house: six fit, one waits.
 func TestStoneHouseSharedCap(t *testing.T) {
 	w := village(t, 7, 1)

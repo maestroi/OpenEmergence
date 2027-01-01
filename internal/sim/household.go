@@ -488,22 +488,34 @@ func (w *World) assignHomes() {
 			w.villagers[i].Home = present[i]
 		}
 	}
+	// First pass: every household takes a house that holds no other
+	// family. Only when none does a household share a house with a
+	// family, so a house is never packed with a second family while
+	// a family-free place stands for one.
+	placed := make(map[int]bool, len(rest))
 	for _, group := range rest {
-		h := w.pickHouse(group, true, present)
-		if h < 0 {
-			h = w.pickHouse(group, false, present)
-		}
-		if h >= 0 {
+		if h := w.pickHouse(group, true, present); h >= 0 {
 			for _, i := range group {
 				w.villagers[i].Home = h
 			}
-		} else {
-			// No house fits: keep the home they had. A home
-			// once had is never lost, only shared or split
-			// by a house that fits better.
+			placed[group[0]] = true
+		}
+	}
+	for _, group := range rest {
+		if placed[group[0]] {
+			continue
+		}
+		if h := w.pickHouse(group, false, present); h >= 0 {
 			for _, i := range group {
-				w.villagers[i].Home = present[i]
+				w.villagers[i].Home = h
 			}
+			continue
+		}
+		// No house fits: keep the home they had. A home
+		// once had is never lost, only shared or split
+		// by a house that fits better.
+		for _, i := range group {
+			w.villagers[i].Home = present[i]
 		}
 	}
 }
