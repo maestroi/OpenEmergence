@@ -124,7 +124,8 @@ func (w *World) wantsWell() bool {
 // wellNear reports whether (x, y) lies within d squares (Manhattan, to the
 // footprint) of a finished well.
 func (w *World) wellNear(x, y, d int) bool {
-	for _, b := range w.buildings {
+	for i := range w.buildings {
+		b := &w.buildings[i]
 		if b.Kind != "well" || !b.Done {
 			continue
 		}

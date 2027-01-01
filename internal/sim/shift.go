@@ -681,7 +681,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 		if v.carryTotal() > 0 {
 			return "", ""
 		}
-		if x, y, ok := w.find(i, w.nextToStorehouse); ok && abs(x-v.X)+abs(y-v.Y) > 4 {
+		if x, y, ok := w.findStore(i); ok && abs(x-v.X)+abs(y-v.Y) > 4 {
 			w.walkTo(i, x, y, "")
 		}
 		return "", ""
@@ -796,6 +796,9 @@ func (w *World) wouldPassHungerLine(i int) bool {
 // storehouse door, by the exact path when one can be planned.
 func (w *World) ticksToStore(i int) (int, bool) {
 	v := &w.villagers[i]
+	if n := w.stepsToStore(v.Y*w.size + v.X); n > 0 {
+		return n, true
+	}
 	manhattan := -1
 	for _, b := range w.buildings {
 		if b.Kind != "storehouse" || !usable(b) {
@@ -808,15 +811,7 @@ func (w *World) ticksToStore(i int) (int, bool) {
 			}
 		}
 	}
-	if manhattan < 0 {
-		return 0, false
-	}
-	if x, y, ok := w.find(i, w.nextToStorehouse); ok {
-		if p := w.pathTo(v.X, v.Y, x, y); len(p) > 0 {
-			return len(p), true
-		}
-	}
-	return manhattan, true
+	return max(0, manhattan), manhattan >= 0
 }
 
 // seekMeal sends a hungry villager to the store when it holds food, else to
@@ -824,7 +819,7 @@ func (w *World) ticksToStore(i int) (int, bool) {
 // then working for food is the best it can do.
 func (w *World) seekMeal(i int, stored bool) (act string, found bool) {
 	if stored {
-		if x, y, ok := w.find(i, w.nextToStorehouse); ok && w.walkTo(i, x, y, "meal") {
+		if x, y, ok := w.findStore(i); ok && w.walkTo(i, x, y, "meal") {
 			return "", true
 		}
 	}
@@ -1024,7 +1019,7 @@ func (w *World) haul(i int) string {
 		}
 	}
 	if !w.nextToStorehouse(v.Y*w.size + v.X) {
-		if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+		if x, y, ok := w.findStore(i); ok {
 			w.walkTo(i, x, y, "")
 		}
 		return ""
@@ -1262,7 +1257,7 @@ func (w *World) buildWork(i, room int) (act, note string) {
 			return w.haul(i), ""
 		}
 		if !w.nextToStorehouse(v.Y*w.size + v.X) {
-			if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+			if x, y, ok := w.findStore(i); ok {
 				w.walkTo(i, x, y, "")
 			}
 			return "", ""
@@ -1300,7 +1295,7 @@ func (w *World) haulWork(i, room int) (act, note string) {
 			}
 		case needs:
 			if !w.nextToStorehouse(v.Y*w.size + v.X) {
-				if x, y, ok := w.find(i, w.nextToStorehouse); ok {
+				if x, y, ok := w.findStore(i); ok {
 					w.walkTo(i, x, y, "")
 				}
 				return "", ""

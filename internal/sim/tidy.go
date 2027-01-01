@@ -279,8 +279,10 @@ func (w *World) fieldFits(x, y, fw, fh int) bool {
 	}
 	for i := range w.buildings {
 		b := &w.buildings[i]
-		bw, bh := b.Span()
-		if b.X < x+fw && b.X+bw > x && b.Y < y+fh && b.Y+bh > y {
+		if b.X >= x+fw || b.Y >= y+fh {
+			continue
+		}
+		if bw, bh := b.Span(); b.X+bw > x && b.Y+bh > y {
 			return false
 		}
 	}
@@ -363,98 +365,4 @@ func (w *World) hashTidy(h *quickHash) {
 	for i := range w.villagers {
 		putByte(h, b2(w.villagers[i].fieldWalk))
 	}
-}
-
-// searchCrop is search with a third step cost: a planted square. Three queues
-// stay in order the same way the two-queue search does: path, grass, then crop.
-// Ties take path first, then grass, then crop, so with no planted square the
-// way is the same as the two-queue search.
-func (w *World) searchCrop(from []int, fits func(t int) bool) (end int, cost, prev []int32) {
-	n, walls := len(w.tiles), w.blocked()
-	buf := w.spare
-	w.spare = nil
-	if buf == nil {
-		buf = make([]int32, 3*n)
-	}
-	cost, prev, enter := buf[:n], buf[n:2*n], buf[2*n:]
-	grass, worn, crop := int32(w.ruleAt(rulePathSpeed)), w.ruleAt(rulePathSteps), int32(w.ruleAt(ruleCropCost))
-	stone := int32(w.ruleAt(ruleStoneSpeed))
-	for t := range enter {
-		enter[t], cost[t] = grass, -1
-	}
-	w.markWorn(enter, worn)
-	if w.stonePathsOn() {
-		for t := range w.stonePaths {
-			enter[t] = stone
-		}
-	}
-	bridges := w.bridgesOn() // once: rules and stage do not change mid-search
-	if bridges {
-		for t := range w.bridgeTiles {
-			enter[t] = 100
-		}
-	}
-	for t := range w.bridgeHyp {
-		enter[t] = 100
-	}
-	if !w.fieldDest {
-		// Only the field tiles can be planted: the field has a few,
-		// the map has thousands.
-		for _, f := range w.field {
-			if t := f.Y*w.size + f.X; f.Planted && !w.stonePaths[t] {
-				enter[t] = crop
-			}
-		}
-	}
-	paths, rest, crops := w.queues[0][:0], w.queues[1][:0], w.queues[2][:0]
-	var stones []int32      // stone < path < grass < crop; only when stone paths exist
-	w.queues = [3][]int32{} // fits may search too
-	defer func(p, r, c *[]int32) { w.queues = [3][]int32{*p, *r, *c} }(&paths, &rest, &crops)
-	nextS, nextP, nextR, nextC := 0, 0, 0, 0
-	for _, t := range from {
-		cost[t] = 0
-		paths = append(paths, int32(t))
-	}
-	tiles, bridgeTiles, bridgeHyp := w.tiles, w.bridgeTiles, w.bridgeHyp
-	nbrs := w.neighbours()
-	for nextS < len(stones) || nextP < len(paths) || nextR < len(rest) || nextC < len(crops) {
-		// The head of each queue in turn: the cheapest head goes
-		// first, ties take stone, then path, then grass, then crop.
-		var t int
-		switch {
-		case nextS < len(stones) && (nextP >= len(paths) || cost[stones[nextS]] <= cost[paths[nextP]]) && (nextR >= len(rest) || cost[stones[nextS]] <= cost[rest[nextR]]) && (nextC >= len(crops) || cost[stones[nextS]] <= cost[crops[nextC]]):
-			t = int(stones[nextS])
-			nextS++
-		case nextP < len(paths) && (nextR >= len(rest) || cost[paths[nextP]] <= cost[rest[nextR]]) && (nextC >= len(crops) || cost[paths[nextP]] <= cost[crops[nextC]]):
-			t = int(paths[nextP])
-			nextP++
-		case nextR < len(rest) && (nextC >= len(crops) || cost[rest[nextR]] <= cost[crops[nextC]]):
-			t = int(rest[nextR])
-			nextR++
-		default:
-			t = int(crops[nextC])
-			nextC++
-		}
-		if fits != nil && cost[t] > 0 && fits(t) {
-			return t, cost, prev
-		}
-		wallT := walls[t]
-		for _, u := range nbrs[t] {
-			if cost[u] >= 0 || tiles[u] != Grass && !(bridges && bridgeTiles[u]) && !bridgeHyp[u] || walls[u] && !wallT {
-				continue
-			}
-			cost[u], prev[u] = cost[t]+enter[u], int32(t)
-			switch enter[u] {
-			case stone:
-				stones = append(stones, int32(u))
-			case 100:
-				paths = append(paths, int32(u))
-			case crop:
-				crops = append(crops, int32(u))
-			default:
-				rest = append(rest, int32(u))
-			}
-		}
-	}
-	return -1, cost, prev
 }

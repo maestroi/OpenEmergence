@@ -27,6 +27,8 @@ import (
 // MaxAsksPerTick asks per villager per tick bounds instant-action chains.
 func (w *World) Tick() []Event {
 	w.tick++
+	w.ticking = true
+	defer func() { w.ticking = false }()
 	w.burned = nil // goal-9 M8b: last tick's burns are spent, never saved
 	w.yearsTick()
 	w.clearTheWay()
@@ -1186,6 +1188,7 @@ func (w *World) execute(i int, d Decision) bool {
 			return false
 		}
 		w.field[fi].Planted = true
+		w.groundChanged()
 		w.field[fi].Growth = 0
 		w.field[fi].Roots = w.rootsNow() // goal-8 M3: roots late in autumn and in winter
 		w.rootsPlanted(fi)               // goal-8 M7: the feed tells of the first winter roots
@@ -1209,6 +1212,7 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		v.Carry += add
 		w.field[fi].Planted = false // the tile is bare again
+		w.groundChanged()
 		w.field[fi].Growth = 0
 		w.field[fi].Roots = false // a bare square holds no crop (goal-8 M3)
 		w.wearTool(i, 1)          // one harvest is one use (GOAL "Tools")
@@ -2180,12 +2184,17 @@ func (w *World) buildNearStore() []bool {
 // kept and rebuilt only when a storehouse changes; the key is read off the
 // storehouses themselves, so a change anywhere invalidates it.
 func (w *World) nextToStorehouse(i int) bool {
+	near := w.storeSquares()
+	return i < len(near) && near[i]
+}
+
+// storeSquares are all squares next to a finished storehouse.
+func (w *World) storeSquares() []bool {
 	key := w.storehouseKey()
-	if w.nearStore != nil && slices.Equal(key, w.nearStoreKey) {
-		return i < len(w.nearStore) && w.nearStore[i]
+	if w.nearStore == nil || !slices.Equal(key, w.nearStoreKey) {
+		w.nearStore, w.nearStoreKey = w.buildNearStore(), slices.Clone(key)
 	}
-	w.nearStore, w.nearStoreKey = w.buildNearStore(), slices.Clone(key)
-	return i < len(w.nearStore) && w.nearStore[i]
+	return w.nearStore
 }
 
 // villageCapacity is the sum of the village's storehouses (100 items each,

@@ -4,7 +4,6 @@ package sim
 
 import (
 	"fmt"
-	"hash"
 	"hash/fnv"
 	"math"
 	"math/rand"
@@ -562,7 +561,6 @@ type World struct {
 	// layout.go: the steps on every square that has any, the squares walked
 	// today, and what picks among the allowed spots (only the proof sets it).
 	wear      map[int]int
-	wearList  []int // the key set of wear, kept by walk and fadePaths
 	dayWalked int
 	// stonepaths.go: squares paved with stone, and work banked on squares
 	// being paved (nil until the first stone work).
@@ -578,22 +576,28 @@ type World struct {
 	bridgeChecked    int
 	bridgeWantedTick int // -1 until bridgesWanted computes once
 	bridgeWantedVal  bool
-	// nbrs is the neighbour squares of every square, in dirs order,
-	// built once by the first search (layout.go, tidy.go). The map
-	// size never changes while a world lives, so it is never rebuilt.
-	nbrs [][]int
+	// ways.go: what lies on every square and the room to search in. The map
+	// size never changes while a world lives, so nbrs and unseen stay.
+	underfoot footing
+	ticking   bool // in Tick: nothing but the engine changes the map
+	nbrs      [][4]int32
+	trace     []int32 // as spare, for searches with a guide: its costs are all -1
+	unseen    []int32
+	// The ways back from where people walk to, those to fill again, and the
+	// store doors they were made for.
+	backs     map[wayBackKey]*wayBack
+	oldBacks  []*wayBack
+	backsNear []bool
 	// nearStore and nearStoreKey are the squares next to a finished
 	// storehouse, rebuilt only when a storehouse changes (engine.go);
 	// the scratch holds the key being read off the storehouses, so a
 	// call allocates nothing. blockedCache and blockedKey
-	// are the same for blocked() (layout.go), with
-	// blockedScratch for its key.
+	// are the same for blocked() (layout.go).
 	nearStore        []bool
 	nearStoreKey     []int64
 	nearStoreScratch []int64
 	blockedCache     []bool
 	blockedKey       []buildingSig
-	blockedScratch   []buildingSig
 	// dayStoneIn is the stone brought into the store today (goal-7 M6: the
 	// metrics row carries it; endTick resets it with the day's counters).
 	dayStoneIn int
@@ -642,7 +646,7 @@ type World struct {
 	landOf   []int
 	landAt   int
 	landKnew map[int]bool // the bridge squares that stood then
-	queues   [3][]int32
+	line     queues       // for search
 
 	talks []Talk // talk.go: for whoever watches, no part of the world
 
@@ -1213,7 +1217,8 @@ func (w *World) StateHash() uint64 {
 	h.sum = fnvStart
 	putInt(h, w.seed)
 	putInt(h, int64(w.tick))
-	for _, v := range w.villagers {
+	for i := range w.villagers {
+		v := &w.villagers[i]
 		putInt(h, int64(v.ID))
 		putInt(h, int64(v.X))
 		putInt(h, int64(v.Y))
@@ -1229,8 +1234,7 @@ func (w *World) StateHash() uint64 {
 		putByte(h, b2(v.IsChild)) // goal-4 M1d: the child rides the hash (GOAL Conventions)
 		putInt(h, int64(v.bornTick))
 		putByte(h, b2(v.Dead))
-		putInt(h, int64(len(v.Action)))
-		h.Write([]byte(v.Action))
+		putStr(h, v.Action)
 	}
 	for _, b := range w.bushes {
 		putInt(h, int64(b.X))
@@ -1249,9 +1253,9 @@ func (w *World) StateHash() uint64 {
 	putInt(h, int64(w.village.Wood))
 	putInt(h, int64(w.village.Stone))
 	putInt(h, int64(w.village.Fish))
-	for _, b := range w.buildings {
-		putInt(h, int64(len(b.Kind)))
-		h.Write([]byte(b.Kind))
+	for i := range w.buildings {
+		b := &w.buildings[i]
+		putStr(h, b.Kind)
 		putInt(h, int64(b.X))
 		putInt(h, int64(b.Y))
 		putByte(h, b2(b.Done))
@@ -1270,18 +1274,18 @@ func (w *World) StateHash() uint64 {
 	// too (GOAL "Conventions": everything new rides the state hash).
 	putInt(h, int64(w.births))
 	putResourceMap(h, w.birthCooldown)
-	for _, v := range w.villagers {
-		putInt(h, int64(len(v.Job)))
-		h.Write([]byte(v.Job))
+	for i := range w.villagers {
+		putStr(h, w.villagers[i].Job)
 	}
 	if w.shiftsOn() {
 		for i := range w.villagers {
-			h.shift(&w.villagers[i].shift)
+			h.shiftOf(i, &w.villagers[i].shift)
 		}
 	}
 	// GOAL.md L52: the state hash covers memories and relationship scores.
-	for _, v := range w.villagers {
-		for _, m := range v.memories {
+	for i := range w.villagers {
+		for j := range w.villagers[i].memories {
+			m := &w.villagers[i].memories[j]
 			putInt(h, int64(m.Tick))
 			putStr(h, m.Kind)
 			putStr(h, m.Text)
@@ -1291,11 +1295,10 @@ func (w *World) StateHash() uint64 {
 		}
 	}
 	for i := range w.villagers {
-		for j := range w.villagers {
-			if i == j {
-				continue
+		for j, score := range w.relations[i][:len(w.villagers)] {
+			if i != j {
+				putInt(h, int64(score))
 			}
-			putInt(h, int64(w.relations[i][j]))
 		}
 	}
 	w.hashLayout(h)
@@ -1348,7 +1351,7 @@ func (w *World) StateHash() uint64 {
 // M6 item: the hash covers the decision log, so a tampered decision prints
 // `tick N differs`).
 func decisionDigest(ds []SaveDecision) uint64 {
-	h := fnv.New64a()
+	h := &quickHash{sum: fnvStart}
 	putInt(h, int64(len(ds)))
 	for _, d := range ds {
 		putInt(h, int64(d.Tick))
@@ -1366,30 +1369,20 @@ func decisionDigest(ds []SaveDecision) uint64 {
 // mixTickHash combines the world state hash with the tick's decision digest
 // into the value the save's per-tick hashes carry.
 func mixTickHash(state uint64, decisions uint64) uint64 {
-	h := fnv.New64a()
+	h := &quickHash{sum: fnvStart}
 	putInt(h, int64(state))
 	putInt(h, int64(decisions))
 	return h.Sum64()
 }
 
-func putStr(h hash.Hash64, s string) {
-	putInt(h, int64(len(s)))
-	h.Write([]byte(s))
+func putStr(h *quickHash, s string) {
+	h.int(int64(len(s)))
+	h.str(s)
 }
 
-func putInt(h hash.Hash64, x int64) {
-	if q, ok := h.(*quickHash); ok {
-		q.int(x)
-		return
-	}
-	var buf [8]byte
-	for i := 0; i < 8; i++ {
-		buf[i] = byte(x >> (8 * i))
-	}
-	h.Write(buf[:])
-}
+func putInt(h *quickHash, x int64) { h.int(x) }
 
-func putByte(h hash.Hash64, b byte) { h.Write([]byte{b}) }
+func putByte(h *quickHash, b byte) { h.sum = (h.sum ^ uint64(b)) * fnvPrime }
 
 // putResourceMap mixes a tile-keyed resource map (rock, stump, work in
 // flight) into the hash in tile order — deterministic for the state hash

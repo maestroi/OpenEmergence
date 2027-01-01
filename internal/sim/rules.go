@@ -309,6 +309,8 @@ var (
 	ruleSpreadDay    = ruleIndex("spread_day")
 	ruleSpreadMax    = ruleIndex("spread_max")
 	rulePeopleMax    = ruleIndex("people_max")
+	ruleLevelWork    = ruleIndex("level_work")
+	ruleStoreCap     = ruleIndex("storehouse_cap")
 	ruleDayTalk      = ruleIndex("day_talk")
 	ruleDayTalkMax   = ruleIndex("day_talk_per_day")
 	ruleDayTalkNear  = ruleIndex("day_talk_near")

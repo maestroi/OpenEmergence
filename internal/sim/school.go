@@ -119,8 +119,8 @@ const SchoolReach = 20
 
 // school is the index of the finished, usable school, ok false when none.
 func (w *World) school() (bi int, ok bool) {
-	for i, b := range w.buildings {
-		if b.Kind == "school" && usable(b) {
+	for i := range w.buildings { // no copy of every building: this is asked all the time
+		if b := &w.buildings[i]; b.Kind == "school" && usable(*b) {
 			return i, true
 		}
 	}
@@ -370,14 +370,11 @@ func (w *World) schoolBreakfast(i int) bool {
 // a school must stand: in a world without one, nobody is a participant.
 func (w *World) schoolMorningParticipant(i int) bool {
 	tod := w.tick % DayTicks
-	if tod < schoolWalkStart || tod >= schoolMorningEnd || !w.teacherOn() {
+	if tod < schoolWalkStart || tod >= schoolMorningEnd {
 		return false
 	}
 	v := &w.villagers[i]
-	if v.IsChild {
-		return w.olderChild(i)
-	}
-	return v.wasTeacher
+	return (v.wasTeacher && !v.IsChild || w.olderChild(i)) && w.teacherOn()
 }
 
 // schoolEarly reports whether i has breakfast before the 06:00 walk: an
