@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { model, pieces, paint, merge, thin, scatter, spread, empty, hash2, noise } from './assets.js';
 import { worldMaterial, LEAF } from './light.js';
-import { TREES, ROCKS, PEBBLE, WHEAT, MOUNTAINS, STUMPS, FENCE } from './registry.js';
+import { TREES, ROCKS, PEBBLE, WHEAT, STUMPS, FENCE } from './registry.js';
 import { LEVEL } from './terrain.js';
 
 const still = worldMaterial(), swaying = worldMaterial({ sway: .012 }), grassy = worldMaterial({ sway: .35 }), corn = worldMaterial({ sway: .16 });
@@ -45,9 +45,9 @@ const GRAVE = merge([paint(new THREE.BoxGeometry(.24, .3, .07).translate(0, .15,
 
 let kit; // the pack's pieces, cut and coloured once
 const loadKit = () => kit ||= (async () => {
-  const [trees, rocks, pebble, wheat, mountains, stumps, fence] = await Promise.all([
+  const [trees, rocks, pebble, wheat, stumps, fence] = await Promise.all([
     Promise.all(TREES.map(u => model(u))), Promise.all(ROCKS.map(u => model(u))), model(PEBBLE), model(WHEAT),
-    Promise.all(MOUNTAINS.map(u => model(u, { tint: { Dirt: 0x7f8f55, Stone: 0xa8a79f } }))), model(STUMPS), model(FENCE)]);
+    model(STUMPS), model(FENCE)]);
   const stalks = pieces(wheat), crowns = pieces(await model(TREES[1], { only: ['Green'] }));
   // One square of corn: three rows of the pack's own stalks, and for the ripe
   // field an ear on each, which the pack's stalks lack.
@@ -60,7 +60,7 @@ const loadKit = () => kit ||= (async () => {
   const rail = pieces(fence).filter(g => g.boundingBox.min.z > .5 && g.boundingBox.max.x < 0); // one corner's side of the fence
   const full = trees.map(g => leafy(grounded(g)));
   return { trees: full, distant: full.map(g => thin(g, .09)), rocks: rocks.map(g => grounded(g, 1, .03)), pebble: grounded(pebble, 1, .03), rows, ears, heads,
-    bush: leafy(grounded(merge([crowns[0].clone(), crowns[1].clone().translate(.24, -.06, .08)]), 1.35, .05), .66, 1.15), mountains: mountains.map(g => grounded(g, 1, .06)),
+    bush: leafy(grounded(merge([crowns[0].clone(), crowns[1].clone().translate(.24, -.06, .08)]), 1.35, .05), .66, 1.15),
     stump: grounded(pieces(stumps).find(g => g.attributes.position.count === 108), 1.6), fence: rail.length ? grounded(merge(rail)) : null };
 })();
 
@@ -75,34 +75,34 @@ function foliage(season, pine, r, drift) {
 
 export class Nature {
   constructor(terrain) { this.t = terrain; this.group = new THREE.Group(); this.keys = {}; for (const k of ['far', 'woods', 'meadow', 'crops', 'berries', 'graves']) this.group.add(this[k] = new THREE.Group()); }
+  // dots: how many a square of the map is high on the screen. With the whole island in
+  // sight on a phone that is two or three: coarser trees do, and no blade of grass shows.
+  seen(dots) {
+    const far = dots < 4.5; if (far === this.isFar) return; this.isFar = far;
+    this.group.traverse(m => { const u = m.userData; if (u.shapes) m.geometry = u.shapes[+far]; if (u.tiny) m.visible = !far; });
+  }
   // Rebuild only the layers whose input changed.
   async build(s, blocked, moved) {
     const k = await loadKit().catch(e => { if (!this.bare) console.warn('3D: no plants or rocks,', e.message); this.bare = true; }); if (!k) return;
     const season = s.season?.name || '', n = s.size, t = this.t, seed = t.seed;
-    const again = (name, ...v) => { const key = JSON.stringify(v); if (!moved && this.keys[name] === key) return false; this.keys[name] = key; empty(this[name]); return true; };
+    const again = (name, ...v) => { const key = JSON.stringify(v); if (!moved && this.keys[name] === key) return false; this.keys[name] = key; empty(this[name]); this.isFar = null; return true; };
     const on = (x, z, extra) => ({ x, y: t.heightAt(x, z), z, ...extra }), xy = i => [i % n, Math.floor(i / n)];
     const tree = (x, z, s0, r, out) => {
       const drift = noise(x / 7, z / 7, seed + 5), pine = noise(x / 9, z / 9, seed + 8) + (r - .5) * .25 > .56;
       const size = pine ? 2.5 + 2.2 * r : 1.6 + 1.5 * r;
       out[pine ? 2 : r * 7.3 % 1 > .5 ? 1 : 0].push(on(x, z, { ry: r * 40, s: [size * s0, size * s0 * (.92 + .2 * (r * 5.7 % 1)), size * s0], color: foliage(season, pine, r, drift) }));
     };
-    const stand = (group, lists, shapes = k.trees) => lists.forEach((l, i) => l.length && group.add(spread(shapes[i], swaying, l)));
+    const stand = (group, lists, shapes = k.trees) => lists.forEach((l, i) => { if (!l.length) return; const g = spread(shapes[i], swaying, l); for (const m of g.children) m.userData.shapes = [shapes[i], k.distant[i]]; group.add(g); });
 
-    if (again('far', season, n)) { // the land around the map: groves, and mountains in the haze
-      const out = [[], [], []], R = 44;
+    if (again('far', season, n)) { // groves on the land between the map and the beach
+      const out = [[], [], []], R = 30;
       for (let z = -R; z < n + R; z += 2.4) for (let x = -R; x < n + R; x += 2.4) {
         if (x > -1 && z > -1 && x < n + 1 && z < n + 1) continue;
         const r = hash2(Math.round(x * 10), Math.round(z * 10), seed + 31);
         if (noise(x / 10, z / 10, seed + 33) + r * .22 < .66) continue;
-        const px = x + r * 1.6, pz = z + (r * 9.1 % 1) * 1.6; if (t.wet(px, pz) < .02) tree(px, pz, 1.1, r, out);
+        const px = x + r * 1.6, pz = z + (r * 9.1 % 1) * 1.6; if (t.coast(px, pz) < -6 && t.wet(px, pz) < .02) tree(px, pz, 1.1, r, out);
       }
       stand(this.far, out, k.distant);
-      const peaks = [[], [], []];
-      for (let i = 0; i < 15; i++) {
-        const a = i / 15 * 6.283 + hash2(i, 1, seed) * .2, r = n * .5 + 33 + 9 * hash2(i, 2, seed), x = n / 2 + Math.cos(a) * r * 1.1, z = n / 2 + Math.sin(a) * r * 1.1;
-        if (t.wet(x, z) < .01) peaks[i % 3].push(on(x, z, { ry: hash2(i, 3, seed) * 6, s: (i % 3 === 2 ? 7.5 : 5.5) * (.8 + .5 * hash2(i, 4, seed)) }));
-      }
-      peaks.forEach((l, i) => l.length && this.far.add(scatter(k.mountains[i], still, l)));
     }
     const young = new Set(s.saplings || []), wood = i => s.tiles[i] === 1 && !young.has(i);
     if (again('woods', season, s.map)) {
@@ -139,7 +139,7 @@ export class Nature {
         if (season !== 'winter' && !soil.has(i) && noise(x / 4, y / 4, seed + 49) > (season === 'autumn' ? .76 : .62)) for (let j = 0; j < 1 + r * 4; j++) { const [a, b] = spot(j + 20); if (t.heightAt(a, b) > LEVEL + .1) flowers.push(on(a, b, { ry: a * 9, s: .8 + .6 * q, color: petals[Math.floor(noise(x / 6, y / 6, seed + 50) * 7 + j * .4) % 5] })); }
       }
       const quiet = { shadow: false };
-      for (const [g, m, l, o] of [[TUFT, grassy, tufts, quiet], [FLOWER, grassy, flowers, quiet], [REED, grassy, reeds, quiet], [k.pebble, still, stones], ...k.rocks.map((g, i) => [g, still, boulders[i]])]) if (l.length) this.meadow.add(spread(g, m, l, o));
+      for (const [g, m, l, o] of [[TUFT, grassy, tufts, quiet], [FLOWER, grassy, flowers, quiet], [REED, grassy, reeds, quiet], [k.pebble, still, stones], ...k.rocks.map((g, i) => [g, still, boulders[i]])]) if (l.length) { const p = spread(g, m, l, o); for (const c of p.children) c.userData.tiny = o === quiet; this.meadow.add(p); }
     }
     if (again('crops', s.field)) {
       const sprouts = [], rows = [], ears = [], heads = [];

@@ -10,7 +10,11 @@ import { Buildings, spanOf } from './buildings.js';
 import { People } from './people.js';
 
 const FOV = 27, WIDE = 2 * Math.tan(FOV * Math.PI / 360);
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), warn = e => console.warn('3D:', e);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// How far the camera stands for so many squares from top to bottom, and how steeply it
+// looks: near the ground along the village, far out down on the map.
+const lens = zoom => { const k = clamp(Math.log(zoom / 7) / Math.log(64 / 7), 0, 1); return { far: zoom / WIDE, pitch: (27 + 26 * k * k * (3 - 2 * k)) * Math.PI / 180 }; };
+const warn = e => console.warn('3D:', e);
 
 // The house v sleeps in, when it lies in its own bed (as bedOf in app.js).
 function bedOf(v, s) {
@@ -91,11 +95,17 @@ export class Renderer3D {
     return { x, z, zoom: clamp(far * 1.55 + 5, 15, 40) };
   }
   settlementFit() { Object.assign(this.goal, this.settlement()); }
-  worldFit() { const n = this.state?.size || 64; Object.assign(this.goal, { x: n / 2, z: n / 2, zoom: n * .98 }); }
-  zoomBy(f) { this.goal.zoom = clamp(this.goal.zoom * f, 5, (this.state?.size || 64) * 1.25); }
-  place() { // near the ground the camera looks along the village, far out down on the map
-    const { x, z, zoom, az } = this.view, far = zoom / WIDE, k = clamp(Math.log(zoom / 7) / Math.log(64 / 7), 0, 1), pitch = (27 + 26 * k * k * (3 - 2 * k)) * Math.PI / 180;
-    const y = this.terrain.n ? Math.max(-.2, this.terrain.heightAt(clamp(x, 0, this.terrain.n - .01), clamp(z, 0, this.terrain.n - .01))) + .25 : 0; this.eyeY = this.eyeY === undefined || !this.soft ? y : this.eyeY + (y - this.eyeY) * .1;
+  worldFit() { const n = this.state?.size || 64; Object.assign(this.goal, { x: n / 2, z: n / 2, zoom: this.islandZoom() }); }
+  islandZoom() { // from how far the whole coast is in the picture, whatever its shape, with sea around it and, below, room for the page's buttons
+    if (!this.terrain.outline) return (this.state?.size || 64) * 1.25; // not drawn yet
+    const { points, n } = this.terrain.outline, { az } = this.goal, c = Math.cos(az), s = Math.sin(az); let zoom = n;
+    const seen = ([x, z]) => { const { far, pitch } = lens(zoom), ahead = -(x - n / 2) * c - (z - n / 2) * s, half = (far + ahead * Math.cos(pitch)) * WIDE / 2, up = ahead * Math.sin(pitch) / half; return Math.abs((x - n / 2) * s - (z - n / 2) * c) < .9 * half * this.camera.aspect && up < .9 && up > -.78; };
+    while (!points.every(seen)) zoom *= 1.03;
+    return zoom;
+  }
+  zoomBy(f) { this.goal.zoom = clamp(this.goal.zoom * f, 5, Math.max((this.state?.size || 64) * 1.25, this.islandZoom())); }
+  place() {
+    const { x, z, zoom, az } = this.view, { far, pitch } = lens(zoom), y = this.terrain.n ? Math.max(-.2, this.terrain.heightAt(x, z)) + .25 : 0; this.eyeY = this.eyeY === undefined || !this.soft ? y : this.eyeY + (y - this.eyeY) * .1;
     this.target = new THREE.Vector3(x, this.eyeY, z);
     this.camera.position.set(x + Math.cos(az) * Math.cos(pitch) * far, this.eyeY + Math.sin(pitch) * far, z + Math.sin(az) * Math.cos(pitch) * far);
     this.camera.lookAt(this.target); this.camera.near = Math.max(.5, far * .15); this.camera.far = far + 260; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld();
@@ -111,8 +121,8 @@ export class Renderer3D {
       const p = down.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; if (!moved && Math.hypot(dx, dy) < 5) return; moved = true; p.x = e.clientX; p.y = e.clientY;
       if (down.size === 2) { const g = gap(); this.zoomBy(spread / g); spread = g; return; }
       if (e.buttons & 2 || e.shiftKey) { this.goal.az += dx * .006; return; }
-      const at = this.onGround(e).at; if (!at || !grab) return; const n = this.state?.size || 64; // the ground stays under the pointer
-      for (const k of ['x', 'z']) this.goal[k] = this.view[k] = clamp(this.view[k] + clamp(grab[k] - at[k], -20, 20), 0, n); this.place();
+      const at = this.onGround(e).at; if (!at || !grab) return; // the ground stays under the pointer, as far as the beach
+      const to = this.terrain.ashore(...['x', 'z'].map(k => this.view[k] + clamp(grab[k] - at[k], -20, 20))); Object.assign(this.view, to); Object.assign(this.goal, to); this.place();
     });
     const up = e => { if (down.size === 1 && !moved && e.type === 'pointerup' && down.has(e.pointerId)) this.pick(e); down.delete(e.pointerId); if (!down.size) grab = null; };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('contextmenu', e => e.preventDefault());
@@ -135,7 +145,7 @@ export class Renderer3D {
     let h = this.hourGoal - this.hour; if (h < -12) h += 24; if (h > 12) h -= 24; this.hour = (this.hour + h * (Math.abs(h) > 3 ? 1 : 1 - Math.exp(-dt * 2.5)) + 24) % 24; this.day.set(this.hour, this.state.rain);
     const who = this.followId != null && this.people.all.get(this.followId); if (who) { this.goal.x = who.x; this.goal.z = who.z; }
     const k = 1 - Math.exp(-dt * 7); this.soft = dt < 1; for (const a of ['x', 'z', 'az']) this.view[a] += (this.goal[a] - this.view[a]) * k; this.view.zoom *= (this.goal.zoom / this.view.zoom) ** k;
-    this.place();
+    this.place(); this.nature.seen(this.el.clientHeight / this.view.zoom);
     const f = this.frustum ||= new THREE.Frustum(); f.setFromProjectionMatrix((this.pv ||= new THREE.Matrix4()).multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     this.people.update(time, dt, f, this.camera.position, 24, 1 + .3 * clamp((this.view.zoom - 12) / 24, 0, 1)); this.buildings.update(time, this.hour > 17 || this.hour < 9 || this.season === 'winter');
     const chosen = this.people.all.get(this.hooks.selectedId?.()); this.ring.visible = !!chosen && !chosen.inside; if (this.ring.visible) { this.ring.position.set(chosen.x, chosen.y + .05, chosen.z); this.ring.scale.setScalar(1 + .07 * Math.sin(time * 4)); }

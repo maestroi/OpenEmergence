@@ -62,7 +62,8 @@ ${clip ? 'varying vec2 vState; varying float vY;' : ''}
 ${NOISE}${pars}`)
       .replace('#include <color_fragment>', `${clip ? 'if (vY > vState.y) discard;' : ''}
 #include <color_fragment>
-vec4 detail = texture2D(uDetail, vW.xz / uSize); float snowy = ${snow.toFixed(2)};
+vec2 off = abs(vW.xz - uSize * .5) - uSize * .5; // beyond the map there is none of it
+vec4 detail = texture2D(uDetail, vW.xz / uSize) * (1. - smoothstep(0., 2., max(off.x, off.y))); float snowy = ${snow.toFixed(2)};
 ${diffuse}
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74, .81, .9), uSnow * snowy * (1. - vPane) * smoothstep(.22, .7, vUp));
 diffuseColor.rgb *= 1. - .18 * uWet;`)
