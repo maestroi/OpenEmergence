@@ -19,6 +19,11 @@ The AI has nothing to do for most of a day: everybody asks at the same moment in
 
 ## Next
 
+Learned from Banished, Manor Lords, Dwarf Fortress and RimWorld. The test for each idea: does it give people a harder or more personal choice?
+
+- **Firewood and cold**: in winter a house needs wood, or the people in it get cold and ill. Now winter only touches food. Wood becomes a choice: build, or stay warm.
+- **A garden of your own**: a family grows vegetables or keeps hens behind its house, and decides itself whether to share. The first step to "mine and yours".
+- **Mood with reasons**: how somebody feels, and why, in a few words: "Sad: lost a friend. Glad: a warm house." It steers what they choose.
 - **Stone paths**: a busy path becomes a stone one, for stone and work, and people walk faster on it. Worn paths, 20% faster, exist.
 - **Fish and food differ**: now both fill the same hunger. For example fish spoils sooner, or eating both keeps people healthier.
 - **Better storehouses**: more steps than the one that exists (half as much room again, from the stone village on), such as a cellar where food keeps.
