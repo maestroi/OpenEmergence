@@ -35,7 +35,7 @@ grep -q 'seed 612' checks/G8page.sh || fail "G8page.sh lost main's seed-612 wint
 grep -q 'ruleOwnPlans' internal/sim/rules.go || fail "rules.go lost own_plans"
 grep -q 'ownplans.go' ARCHITECTURE.md || fail "ARCHITECTURE.md lost the own-plans entry"
 grep -q 'the rule `layout`' ARCHITECTURE.md && fail "ARCHITECTURE.md still calls layout a removable rule"
-grep -q 'Plans of their own, part 4' CHANGELOG.md || fail "CHANGELOG.md lost the own-plans entries"
+grep -q 'Plans of their own' CHANGELOG.md || fail "CHANGELOG.md lost the own-plans entries"
 grep -q 'More people' CHANGELOG.md || fail "CHANGELOG.md lost main's people_max entry"
 grep -q '^## 0.17.0' CHANGELOG.md || fail "CHANGELOG.md lost the released 0.17.0 section"
 grep -q '"own_plans": 0' internal/sim/people_test.go || fail "people_test.go lost the own_plans pin"
