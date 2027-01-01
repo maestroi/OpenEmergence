@@ -103,6 +103,7 @@ type ChoiceView struct {
 	// when Slot is "plan".
 	Plan       PlanView
 	Candidates []OwnPlanCandidate
+	Idea       IdeaView // inventions.go: what the question is about when Slot is "invent"
 }
 
 // ReactionView is what a villager knows when asked to go there or carry
@@ -251,6 +252,10 @@ func (w *World) choices() []Event {
 				events = append(events, w.applyPlanChoice(i, c)...)
 				return
 			}
+			if isInventAction(c.Do) {
+				w.applyInventChoice(i, c)
+				return
+			}
 			events = append(events, w.applyChoice(i, c, react)...)
 		}
 	}
@@ -366,6 +371,13 @@ func (w *World) choices() []Event {
 		}
 		ask(i, false, 5)
 	}
+	if len(jobs) == 0 && asked < 5 { // inventions.go: never beside a job choice
+		if i := w.inventAsk(late); i >= 0 {
+			if c, err := ch.Choose(w.choiceViewSlot(i, "invent")); err == nil {
+				apply(w.villagers[i].Name, c, false)
+			}
+		}
+	}
 	return events
 }
 
@@ -397,6 +409,9 @@ func (w *World) slotOptions(slot string) []string {
 func (w *World) offeredJobs(i int, slot string) []string {
 	if slot == "plan" {
 		return w.planOptions(i)
+	}
+	if slot == "invent" {
+		return w.inventOptions(i)
 	}
 	out := w.openJobs(i, w.slotOptions(slot))
 	if !w.villagers[i].CanWrite {
@@ -710,6 +725,9 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 		v.Action = "idle"
 		return "", ""
+	}
+	if act = w.inventWork(i); act != "" || len(v.path) > 0 { // inventions.go
+		return act, ""
 	}
 	if act, note = w.archiveBuildWork(i); act != "" || len(v.path) > 0 {
 		return act, note
@@ -1439,6 +1457,9 @@ func (w *World) choiceViewSlot(i int, slot string) ChoiceView {
 	}
 	if slot == "plan" {
 		c.Candidates = w.ownPlanCandidates(i)
+	}
+	if slot == "invent" {
+		c.Idea = w.ideaView(i)
 	}
 	if w.ownPlansOn() && v.ownPlan.Kind != "" && slot != "plan" {
 		c.Plan = w.planView(i)

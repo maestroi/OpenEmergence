@@ -207,6 +207,7 @@ var defaultRuleTable = []Rule{
 	{Name: "own_plans_days", Unit: "game days before a plan is given up", Default: 20, Min: 1, Max: 60},
 	{Name: "own_plans_gap", Unit: "game days between two plan asks", Default: 10, Min: 3, Max: 30},
 	{Name: "own_plans_near", Unit: "squares, at most, for two homes to count as near", Default: 6, Min: 1, Max: 12},
+	{Name: "inventions", Unit: "0 off, 1 on", Default: 0, Min: 0, Max: 1}, // inventions.go
 }
 
 // NewRuleset returns the registry at its defaults, nothing marked changed.
@@ -323,6 +324,7 @@ var (
 	ruleOwnPlansDay  = ruleIndex("own_plans_days")
 	ruleOwnPlansGap  = ruleIndex("own_plans_gap")
 	ruleOwnPlansNear = ruleIndex("own_plans_near")
+	ruleInventions   = ruleIndex("inventions")
 )
 
 func ruleIndex(name string) int {

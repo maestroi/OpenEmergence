@@ -6,6 +6,14 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **Inventions** (rule `inventions`, off in a new world): people get ideas
+  from their own work, are asked whether to try them, and try them out on a
+  square of the map. A trial costs hours and goods and can fail; somebody
+  may try again or give up. Six to find: crop rotation, fish traps, drying
+  racks, grain pits, fruit trees and better ovens. What works is knowledge,
+  like the well: it spreads at work, from parents, at school and in books,
+  and dies with the last one who knows it. Discoveries names who found what
+  and when. With the rule off every village plays exactly as before.
 - **Plans of their own, part 4** (the twelve-village proof and the
   tuning): seeds 1 to 12, map 64, built-in brain, 200 days, each
   village played once with `own_plans` on and once off, side by side.

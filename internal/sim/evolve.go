@@ -173,9 +173,9 @@ func (w *World) unclaimed() (wood, stone int) {
 func (w *World) foodRoom(free int) int {
 	if w.stage == 0 || !w.shiftsOn() {
 		// a camp keeps a tenth: with the store full of food no stone came in, so no house and no child
-		return min(free, w.villageCapacity()*9/10-w.village.Food-w.village.Fish)
+		return min(free, w.villageCapacity()*9/10+w.extraRoom()-w.village.Food-w.village.Fish)
 	}
-	return min(free, w.villageCapacity()*(100-w.Rule("material_share"))/100-w.village.Food-w.village.Fish)
+	return min(free, w.villageCapacity()*(100-w.Rule("material_share"))/100+w.extraRoom()-w.village.Food-w.village.Fish)
 }
 
 func gathersFood(job string) bool {

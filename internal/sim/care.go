@@ -41,6 +41,9 @@ func (w *World) appetite(i int) int {
 	if w.tick%2 == 1 && w.Small(i) {
 		return 0
 	}
+	if w.villagers[i].inventor.Fed && w.tick%8 == 3 { // inventions.go: bread from a better oven
+		return 0
+	}
 	return w.ruleAt(ruleHungerTick)
 }
 

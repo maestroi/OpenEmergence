@@ -5,6 +5,8 @@ const art = {
   shrubs: { file:"shrubs.png", size:[20,16], anchor:[10,16], columns:2, bush:0, berries:1 },
   crops: { file:"crops.png", size:[16,16], anchor:[8,16], columns:4, bare:0, planted:1, growing:2, ripe:3 },
   roots: { file:"roots.png", size:[16,16], anchor:[8,16], columns:3, planted:0, growing:1, ripe:2 }, // goal-8 M7: the winter crop
+  inventions: { file:"inventions.png", size:[16,24], anchor:[8,24], columns:10, // tools/gen_inventions_art.py
+    rotation:0, traps:1, traps_full:2, drying:3, pits:4, orchard_young:5, orchard:6, orchard_full:7, ovens:8, trial:9 },
   actions: { file:"actions.png", size:[16,16], anchor:[8,16], columns:9,
     gather:0, plant:1, sleep:2, talk:3, eat:4, move_to:5, give:6, harvest:7, idle:8 },
   details: { file: "details.png", size: [16,16], anchor: [8,16], columns: 6,

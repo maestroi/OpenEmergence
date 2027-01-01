@@ -229,10 +229,11 @@ type SaveVillager struct {
 	OwnPlan     *OwnPlan    `json:"ownPlan,omitempty"`
 	OwnPlanNeed bool        `json:"ownPlanNeed,omitempty"`
 	OwnPlanNext int         `json:"ownPlanNext,omitempty"`
-	Shift       *ShiftState `json:"shift,omitempty"`  // the chosen job and family (shift.go)
-	Since       int         `json:"since,omitempty"`  // years: the tick it became single, or died
-	From        []string    `json:"from,omitempty"`   // years: the names of its parents
-	Person      *Person     `json:"person,omitempty"` // people: stats, experience and favourite job
+	Inventor    *Inventor   `json:"inventor,omitempty"` // inventions.go
+	Shift       *ShiftState `json:"shift,omitempty"`    // the chosen job and family (shift.go)
+	Since       int         `json:"since,omitempty"`    // years: the tick it became single, or died
+	From        []string    `json:"from,omitempty"`     // years: the names of its parents
+	Person      *Person     `json:"person,omitempty"`   // people: stats, experience and favourite job
 }
 
 // SaveBuilding is one village building in the save document (GOAL
@@ -341,6 +342,7 @@ type SaveDoc struct {
 	OwnPlanBegunBy   map[string]int `json:"ownPlanBegunBy,omitempty"`
 	OwnPlanReachedBy map[string]int `json:"ownPlanReachedBy,omitempty"`
 	OwnPlanNearBad   int            `json:"ownPlanNearBad,omitempty"`
+	Inventions       *Inventions    `json:"inventions,omitempty"` // inventions.go
 	Hashes           []uint64       `json:"hashes,omitempty"`
 	States           []uint64       `json:"states,omitempty"` // the raw StateHash per tick (M6: windowed replay re-pins every tick's decision digest)
 }
@@ -521,6 +523,9 @@ func (w *World) Snapshot() SaveDoc {
 			sv.OwnPlan = &own
 		}
 		sv.OwnPlanNeed, sv.OwnPlanNext = v.ownPlanNeed, v.ownPlanNext
+		if in := v.inventor; in != (Inventor{}) {
+			sv.Inventor = &in
+		}
 		for _, r := range v.recent {
 			sv.Recent = append(sv.Recent, SaveDecision{
 				Tick: r.Tick, Villager: v.Name, Action: r.Action,
@@ -591,6 +596,9 @@ func (w *World) Snapshot() SaveDoc {
 		}
 	}
 	doc.OwnPlanNearBad = w.ownPlanNearBad
+	if w.inventionsOn() {
+		doc.Inventions = w.inventions.copy()
+	}
 	if len(w.ownPlanReachedBy) > 0 {
 		doc.OwnPlanReachedBy = make(map[string]int, len(w.ownPlanReachedBy))
 		for k, n := range w.ownPlanReachedBy {
@@ -685,6 +693,7 @@ func LoadSave(doc SaveDoc) (*World, error) {
 		ownPlanBegunBy:   doc.OwnPlanBegunBy,            // ownplans.go
 		ownPlanReachedBy: doc.OwnPlanReachedBy,          // ownplans.go
 		ownPlanNearBad:   doc.OwnPlanNearBad,            // ownplans.go
+		inventions:       *doc.Inventions.copy(),        // inventions.go
 		births:           doc.Births,
 		deaths:           slices.Clone(doc.Deaths),
 		wear:             copyIntMap(doc.Wear),
@@ -823,6 +832,9 @@ func LoadSave(doc SaveDoc) (*World, error) {
 			v.ownPlan = *sv.OwnPlan
 		}
 		v.ownPlanNeed, v.ownPlanNext = sv.OwnPlanNeed, sv.OwnPlanNext
+		if sv.Inventor != nil {
+			v.inventor = *sv.Inventor
+		}
 		for _, r := range sv.Recent {
 			v.recent = append(v.recent, RecentDecision{
 				Tick: r.Tick, Action: r.Action, Target: r.Target, Say: r.Say, Reason: r.Reason,
