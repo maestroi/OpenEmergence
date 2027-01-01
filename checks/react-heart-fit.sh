@@ -4,7 +4,7 @@
 # 12 screen pixels across, with a notch between its two lobes and a
 # point at its bottom. Measured on the rendered screenshot itself
 # (heart-red pixels in the picture's own bounds), at 1280x800 and
-# 390x844, on seed 1 tick 1389 (birth) with the built-in brain.
+# 390x844, on seed 1 tick 2400 (birth) with the built-in brain.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1
@@ -24,23 +24,23 @@ go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 # The birth save is the world from before own plans: pin own_plans 0
 # (GOAL.md "Done means" for older fixed-seed checks).
 printf '{"rules":[{"name":"own_plans","value":0}]}' > "$TMP/own-plans-off.json"
-"$BIN" run --seed 1 --ticks 1389 --llm stub --rules "$TMP/own-plans-off.json" --save "$TMP/birth-1389.json" >/dev/null 2>&1 \
-	|| die "seed 1 to tick 1389 could not be played"
+"$BIN" run --seed 1 --ticks 2400 --llm stub --rules "$TMP/own-plans-off.json" --save "$TMP/birth-2400.json" >/dev/null 2>&1 \
+	|| die "seed 1 to tick 2400 could not be played"
 
 start_serve() {
-	"$BIN" serve --load "$TMP/birth-1389.json" --port "$PORT" --llm stub >"$LOG" 2>&1 &
+	"$BIN" serve --load "$TMP/birth-2400.json" --port "$PORT" --llm stub >"$LOG" 2>&1 &
 	echo $! > "$PID"
 	for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40; do
 		tick=$(curl -s "$S/api/state" | jq -r '.tick // -1' 2>/dev/null)
 		case "$tick" in ''|*[!0-9-]*) tick=-1 ;; esac
-		if [ "$tick" -ge 1389 ] 2>/dev/null; then
+		if [ "$tick" -ge 2400 ] 2>/dev/null; then
 			curl -s -X POST "$S/api/pause" >/dev/null
 			break
 		fi
 		sleep 0.2
 	done
-	good=$(curl -s "$S/api/state" | jq -e '.paused and .tick >= 1389 and .tick <= 1393' >/dev/null 2>&1 && echo yes || echo no)
-	[ "$good" = yes ] || die "served village is not paused at tick 1389-1393 (tick $(curl -s "$S/api/state" | jq -r .tick))"
+	good=$(curl -s "$S/api/state" | jq -e '.paused and .tick >= 2400 and .tick <= 2404' >/dev/null 2>&1 && echo yes || echo no)
+	[ "$good" = yes ] || die "served village is not paused at tick 2400-2404 (tick $(curl -s "$S/api/state" | jq -r .tick))"
 }
 stop_serve() { [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -f "$PID"; sleep 1; }
 
