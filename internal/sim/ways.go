@@ -1,6 +1,9 @@
 package sim
 
-import "slices"
+import (
+	"math"
+	"slices"
+)
 
 // Ways: all walking is planned here, by one search over the map, and what a
 // step onto every square costs is kept between searches.
@@ -180,7 +183,8 @@ func (w *World) search(from []int, fits func(t int) bool) (end int, cost, prev [
 // searchAlong is search that only looks at squares on a quickest way from the
 // one square in from to guide's destinations (nil: everywhere). The squares it
 // leaves out are no part of any quickest way, and it sees the rest in the same
-// order as search does, so of equally quick ways it takes the same one.
+// order as search does, so of equally quick ways it takes the same one. With a
+// guide cost is nil, and prev is good until the next such search.
 func (w *World) searchAlong(f *footing, from []int, fits func(t int) bool, guide *wayBack) (end int, cost, prev []int32) {
 	n, on, dear := len(w.tiles), f.on, w.cropsDear(f)
 	var back []int32
@@ -197,27 +201,33 @@ func (w *World) searchAlong(f *footing, from []int, fits func(t int) bool, guide
 		}
 	}
 	buf := w.spare
-	w.spare = nil // whoever is done with the result gives it back
-	if buf == nil {
+	if guide != nil {
+		buf = w.trace
+	} else {
+		w.spare = nil // whoever is done with the result gives it back
+	}
+	fresh := buf == nil
+	if fresh {
 		buf = make([]int32, 2*n)
 	}
 	cost, prev = buf[:n], buf[n:]
-	copy(cost, w.allUnseen())
+	if fresh || guide == nil {
+		copy(cost, w.allUnseen())
+	}
 	line := w.line
 	w.line = queues{} // fits may search too
 	line.clear()
 	for _, t := range from {
 		cost[t] = 0
-		line.at[1] = append(line.at[1], int32(t))
+		line.push(1, 0, int32(t))
 	}
 	nbrs := w.neighbours()
 	end = -1
 	for {
-		t := line.pop(cost)
+		least, t := line.pop()
 		if t < 0 {
 			break
 		}
-		least := cost[t]
 		if fits != nil && least > 0 && fits(int(t)) {
 			end = int(t)
 			break
@@ -233,10 +243,18 @@ func (w *World) searchAlong(f *footing, from []int, fits func(t int) bool, guide
 				continue
 			}
 			cost[u], prev[u] = least+price[k%wall], t
-			line.at[q] = append(line.at[q], u)
+			line.push(q, cost[u], u)
 		}
 	}
 	w.line = line
+	if guide != nil {
+		for q := range line.at { // wipe what was seen, for the next one
+			for _, e := range line.at[q] {
+				cost[e&(1<<queueBits-1)] = -1
+			}
+		}
+		w.trace, cost = cost[:cap(cost)], nil
+	}
 	return end, cost, prev
 }
 
@@ -266,32 +284,48 @@ func (w *World) cropsDear(f *footing) int {
 }
 
 // queues are the squares a search still has to look at, a queue for each cost.
+// An entry is one number: the time to the square, the queue and the square. So
+// the smallest of the four heads is the square reached soonest, and of equals
+// the one in the first queue.
 type queues struct {
-	at   [4][]int32
+	at   [4][]int64
 	next [4]int
+	head [4]int64
 }
+
+const (
+	timeBits  = 32
+	queueBits = 24
+	allDone   = math.MaxInt64
+)
 
 func (l *queues) clear() {
 	for q := range l.at {
-		l.at[q], l.next[q] = l.at[q][:0], 0
+		l.at[q], l.next[q], l.head[q] = l.at[q][:0], 0, allDone
 	}
 }
 
-// pop takes the square reached soonest, the first queue's of equals; -1 when
-// all are empty.
-func (l *queues) pop(cost []int32) int32 {
-	first, square, least := -1, int32(-1), int32(0)
-	for q := range l.at {
-		if l.next[q] < len(l.at[q]) {
-			if t := l.at[q][l.next[q]]; first < 0 || cost[t] < least {
-				first, square, least = q, t, cost[t]
-			}
-		}
+func (l *queues) push(q uint8, time, t int32) {
+	e := int64(time)<<timeBits | int64(q)<<queueBits | int64(t)
+	if l.head[q] == allDone {
+		l.head[q] = e
 	}
-	if first >= 0 {
-		l.next[first]++
+	l.at[q] = append(l.at[q], e)
+}
+
+// pop takes the square reached soonest; -1 when all queues are empty.
+func (l *queues) pop() (time, t int32) {
+	e := min(l.head[0], l.head[1], l.head[2], l.head[3])
+	if e == allDone {
+		return 0, -1
 	}
-	return square
+	q := e >> queueBits & 3
+	l.next[q]++
+	l.head[q] = allDone
+	if n := l.next[q]; n < len(l.at[q]) {
+		l.head[q] = l.at[q][n]
+	}
+	return int32(e >> timeBits), int32(e & (1<<queueBits - 1))
 }
 
 // wayBack is the search from a destination back to everybody who walks there:
@@ -358,15 +392,15 @@ func (w *World) wayBack(f *footing, to, from int) *wayBack {
 		}
 		if n := len(w.oldBacks); n > 0 {
 			b, w.oldBacks = w.oldBacks[n-1], w.oldBacks[:n-1]
-			b.line.clear()
 		} else {
 			b = &wayBack{cost: make([]int32, len(w.tiles))}
 		}
 		copy(b.cost, w.allUnseen())
+		b.line.clear()
 		begin := func(t int) {
 			if k := f.on[t] % wall; queue[k] != noQueue {
 				b.cost[t] = price[k]
-				b.line.at[queue[k]] = append(b.line.at[queue[k]], int32(t))
+				b.line.push(queue[k], price[k], int32(t))
 			}
 		}
 		if to != storeDoors {
@@ -385,7 +419,7 @@ func (w *World) wayBack(f *footing, to, from int) *wayBack {
 	}
 	nbrs := w.neighbours()
 	for b.cost[from] < 0 {
-		t := b.line.pop(b.cost)
+		time, t := b.line.pop()
 		if t < 0 {
 			return nil
 		}
@@ -396,8 +430,8 @@ func (w *World) wayBack(f *footing, to, from int) *wayBack {
 			if q == noQueue || b.cost[u] >= 0 || inside > k&wall { // from u into a building
 				continue
 			}
-			b.cost[u] = b.cost[t] + price[k%wall]
-			b.line.at[q] = append(b.line.at[q], u)
+			b.cost[u] = time + price[k%wall]
+			b.line.push(q, b.cost[u], u)
 		}
 	}
 	return b

@@ -581,6 +581,7 @@ type World struct {
 	underfoot footing
 	ticking   bool // in Tick: nothing but the engine changes the map
 	nbrs      [][4]int32
+	trace     []int32 // as spare, for searches with a guide: its costs are all -1
 	unseen    []int32
 	// The ways back from where people walk to, those to fill again, and the
 	// store doors they were made for.
