@@ -235,7 +235,11 @@ setTimeout(async () => {
     if (!pupils.length) return fail(size + ": no child with action school stands in the door row y=" + doorY + " at tick " + s.tick);
     const visible = await evalv(`(() => { const ids = ${JSON.stringify(pupils.map(v => v.id))}; return ids.filter(id => views.get(id) && views.get(id).c.visible === true); })()`);
     if (!visible.length) return fail(size + ": no door-row pupil is drawn (views.get(id).c.visible) at tick " + s.tick);
-    const teacher = (s.villagers || []).find(v => v.job === "teacher");
+    // The first villager whose last job is "teacher" may be dead
+    // (its job stays on the death panel); today's teacher is the
+    // living one with pupils in `teaches`.
+    const teacher = (s.villagers || []).find(v => v.job === "teacher" && v.teaches?.length) ||
+      (s.villagers || []).find(v => v.action === "teach");
     if (!teacher) return fail(size + ": no teacher in the state");
     const ls = await labels();
     if (!ls.includes("school")) return fail(size + ": no sprite labelled school is drawn (" + ls.join(",") + ")");

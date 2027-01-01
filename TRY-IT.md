@@ -44,13 +44,13 @@ another site. The browser checks also need `chrome-headless-shell`.
         Leo learned to write at school.
         Molly learned to write at school.
         Katarina learned to write at school.
-        Maria learned to write from Ada.
+        Maria learned to write at school.
         survivors: 60
-        state: 3fe05b07459be4f2
+        state: a21795aea9d994cb
 
    The first line is the idea. Children learn to write at school
-   and at home, and by day 240 a teacher teaches and children who
-   can write are at school, as in step 4.
+   in this run, and at home in others, and by day 240 a teacher
+   teaches and children who can write are at school, as in step 4.
 
 3. Save the same village on day 240 at 10:00 and serve it, so you can
    watch a school morning in full swing:

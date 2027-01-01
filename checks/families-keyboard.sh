@@ -15,7 +15,11 @@ die() { echo "FAIL: $1"; exit 1; }
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
+# The day-400 village is the world from before own plans: pin
+# own_plans 0 (GOAL.md "Done means" for older fixed-seed checks;
+# own_plans 1 moves the families, and the list is not 10 died out).
+printf '{"rules":[{"name":"own_plans","value":0}]}\n' > "$TMP/own-plans-off.json"
+"$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules "$TMP/own-plans-off.json" --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
