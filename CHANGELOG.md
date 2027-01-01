@@ -4,94 +4,40 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## Unreleased
+## 0.18.0
 
 - **The game page**: the village in 3D over the whole window, with a card for
   whoever or whatever you tap, family trees, a chronicle of what the village
   remembers, and views of its people, stores, buildings and work. It is `/` on a
-  server that has the 3D models (`OE_3DASSETS`, `tools/pack-3d-models.py`), and the
-  2D page is there as before on one that has not. Both are always at `/game` and
+  server that has the 3D models (`OE_3DASSETS`, `tools/pack-3d-models.py`); the
+  2D page is at `/` on one that has not. Both are always at `/game` and
   `/classic`. See `docs/GAME-UI.md`.
-- **The village lies on an island**: beyond the edge of the map the 3D page now draws
-  a beach and the sea, up to the horizon. The coast follows from the world's seed, the
-  river runs into the sea, and the sea follows the hour, the season and the rain. The
-  button for the whole land shows the whole island. Only the picture changed: the map
-  and the simulation are as they were. See `docs/3D-RENDERER.md`.
+- **The village lies on an island**, with a beach and the sea around it. Only
+  the picture changed: the map and the simulation are as they were.
+- **Plans of their own** (rule `own_plans`, on in a new world): grown-ups have a
+  wish that lasts for weeks: get better at a trade, become the teacher, live
+  near somebody, or get closer to a friend. It steers their work and evenings
+  when the village can spare it, shows in their panel and their talks, and ends
+  reached or given up. Rules `own_plans_days`, `own_plans_gap` and
+  `own_plans_near` tune it.
+- **Inventions** (rule `inventions`, off in a new world): people get ideas from
+  their own work and try them out, at a cost and not always with success. Crop
+  rotation, fish traps, drying racks, grain pits, fruit trees and better ovens.
+  What works spreads at work, in families, at school and in books, and dies with
+  the last one who knows it.
+- **More people**: the rule `people_max` sets how many people a village may have,
+  up to 150. It is 60 in a new village, as it always was.
 - **Less to download**: text goes compressed, and of the village only what
-  changed since the last look is sent. In a town of 60 the 3D page took 8.8 MB
-  in the first 20 seconds and 8.5 MB a minute after that, and now 4.8 and 0.12;
-  the 2D page took 11 and 23, and now 1.2 and 0.21. See `docs/GAME-UI.md`.
-- **Inventions** (rule `inventions`, off in a new world): people get ideas
-  from their own work, are asked whether to try them, and try them out on a
-  square of the map. A trial costs hours and goods and can fail; somebody
-  may try again or give up. Six to find: crop rotation, fish traps, drying
-  racks, grain pits, fruit trees and better ovens. What works is knowledge,
-  like the well: it spreads at work, from parents, at school and in books,
-  and dies with the last one who knows it. Discoveries names who found what
-  and when. With the rule off every village plays exactly as before.
-- **Plans of their own, part 4** (the twelve-village proof and the
-  tuning): seeds 1 to 12, map 64, built-in brain, 200 days, each
-  village played once with `own_plans` on and once off, side by side.
-  On an average day 53% to 60% of the grown-ups hold a plan; the
-  begun plans split closer 59%, live near 12%, teacher 11% and
-  trade 18%; 53.5% of the ended plans were reached, each kind reached
-  in at least 8 villages; trade-plan holders did the plan's job on
-  2583 plan days against 1341 with the rule off; and with the rule on
-  the villages together have 645 of 650 people at the end, 98.2% of
-  the food in store summed over the days, and 3 starved deaths
-  against 2 without it. The tuning that got there: `own_plans_gap`
-  5 to 10 days; the built-in brain now values a live-near plan
-  (family before friends), steers a trade plan only with four days
-  of food in store, never off a farmer, forager or fisher, and at
-  most an eighth of the adults into one plan job; teacher-plan
-  steering mirrors the normal teacher rule. A village of 300 days
-  takes about the same time either way.
-- **Teacher plans are not offered to current teachers, and plan
-  whys are reasons.** A writer who taught yesterday or this
-  morning (its `wasTeacher` still set) is no longer offered a plan
-  to become the teacher, which ended on the next line after being
-  begun; a "teach" answer landing then is dropped. A plan whose
-  "why" only repeats the wish now keeps a reason read off the
-  world — a job it likes, a close death, the children who need a
-  teacher — and the panel line drops a restating why, so the wish
-  is stated once. The built-in brain's plan "why" is a reason too.
-- **Plans of their own, part 1** (rule `own_plans`, on in a new world):
-  grown-ups without a plan are asked about one — at most four that are
-  possible for them now and "no plan" — of two kinds so far: a trade
-  (reach the next level in a job they are not the best in yet) and get
-  closer (become friends with somebody they know a little). The plan is
-  a wish, not an order: it steers the morning job and the evening when
-  the village can spare it, and hunger, small children and what the
-  village lacks still come first. Plans end reached or given up after
-  `own_plans_days` days (20 at first), each end said once in the feed,
-  and the selected person's panel shows the plan with why and how far
-  it is. `own_plans_gap` (5 days) spaces two plan asks.
-- **Plans of their own, part 2** (the other two kinds): the teacher —
-  teach at the school, learning to write first when the person cannot
-  write yet — and live near a parent, a grown-up child, a sibling or a
-  close friend, moving at midnight with a partner and small children
-  into a free place within `own_plans_near` squares (6 at first) of
-  the other person's home, so nobody else loses a bed. Both kinds end
-  reached, given up after `own_plans_days`, or given up at once when
-  impossible (the other person died, the school burned down), each end
-  said once in the feed and shown as a simple line in the panel.
-- **Plans of their own, part 3** (saying them truly and showing them):
-  the talk view carries the plan's own numbers, so conversations say
-  the same as the panel line — the holder states the wish ("I want to
-  live near you.", "I want to get closer to Ada.") and friends ask how
-  it is going, with the built-in lines passing the same truth check
-  the model's lines have to pass. Ended plans are kept in the life
-  story, reached and given up alike. Teacher panel lines now say which
-  of the two steps the person is on ("step 1 of 2", "step 2 of 2").
-- **More people**: the rule `people_max` in the admin panel sets how many people
-  a village may have, up to 150. It is 60 in a new village, as it always was.
+  changed since the last look. In a town of 60 the 3D page took 8.5 MB a minute,
+  and now 0.12; the 2D page took 23, and now 0.21.
+- **The simulation is 2.7 to 2.9 times as fast**, with every village the same.
 - **A village only goes on in the version that made it.** After an update the
   server starts a new village; loading a save from another version says so and
   changes nothing. The 16 rules that were only there for older saves (`layout`,
   `evolve`, `years`, `town`, `nature`, `people`, `tidy`, `writing`, `land`,
   `sizes`, `care`, `real_names`, `go_home`, `school`, `stone_paths`, `bridges`)
   are gone from the admin panel: what they did is always on.
-- **A village saved while a bridge is being built** goes on exactly the same
+- Fixed: a village saved while a bridge is being built goes on exactly the same
   after loading.
 
 ## 0.17.0
