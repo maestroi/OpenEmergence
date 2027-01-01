@@ -301,8 +301,8 @@ over the days, and 3 starved deaths against 2 without it. The
 built-in brain values a live-near plan (family first), steers a trade
 plan only with four days of food in store and never off a farmer,
 forager or fisher, and at most an eighth of the adults into one plan
-job; a village of 300 days takes about the same time either way
-(`TestOwnPlansStaysFast`: seeds 1 to 3, best of two each).
+job; the plans' own code takes 1% to 2% of the time of a village of
+300 days (`TestOwnPlansStaysFast`: seeds 1 to 3, at most 5%).
 
 ## Talking during the day
 

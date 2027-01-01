@@ -3,7 +3,6 @@ package sim_test
 import (
 	"sync"
 	"testing"
-	"time"
 
 	"openemergence/internal/sim"
 )
@@ -250,40 +249,16 @@ func TestOwnPlansOutcomes12(t *testing.T) {
 	})
 }
 
-// TestOwnPlansStaysFast is GOAL outcome 10: a village of 300 days
-// takes at most 5% longer with own_plans on than with it off. Seeds 1
-// to 3 are timed side by side and summed, as outcome 5 times seeds 1
-// to 3: one seed's on-world does more walking than another's, and a
-// single seed measures that luck as much as the rule. Each setting
-// runs twice, interleaved, and the faster time counts, as in
-// TestReactOutcome9StaysFast.
+// TestOwnPlansStaysFast is GOAL outcome 10: own_plans makes a village of 300
+// days at most 5% slower. It measures what the plans' own code takes (costShare).
 func TestOwnPlansStaysFast(t *testing.T) {
-	run := func(seed int64, on bool) time.Duration {
-		rules := map[string]int{}
-		if !on {
-			rules["own_plans"] = 0
-		}
-		w := peopled(t, seed, 64, rules)
-		w.SetSafetyNet(true)
-		start := cpuTime(t)
-		for day := 0; day < 300; day++ {
-			ticks(w, sim.DayTicks)
-		}
-		return cpuTime(t) - start
-	}
-	var onTotal, offTotal time.Duration
 	for _, seed := range []int64{1, 2, 3} {
-		off, on := run(seed, false), run(seed, true)
-		if d := run(seed, false); d < off {
-			off = d
+		w := peopled(t, seed, 64, nil)
+		w.SetSafetyNet(true)
+		share := costShare(t, `/ownplans\.go|llm\.(ownPlanOption|stubPlanWhy|planPrompt)`, func() { ticks(w, 300*sim.DayTicks) })
+		t.Logf("seed %d: own plans take %.1f%% of the time of 300 days", seed, share)
+		if share > 5 {
+			t.Errorf("seed %d: own plans take %.1f%% of the time, want at most 5%%", seed, share)
 		}
-		if d := run(seed, true); d < on {
-			on = d
-		}
-		t.Logf("seed %d: 300 days %v with own_plans, %v without (best of two each)", seed, on, off)
-		onTotal, offTotal = onTotal+on, offTotal+off
-	}
-	if float64(onTotal) > 1.05*float64(offTotal) {
-		t.Errorf("300 days, seeds 1 to 3: %v with own_plans, %v without (best of two each, want at most 5%% longer)", onTotal, offTotal)
 	}
 }

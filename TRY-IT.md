@@ -321,17 +321,16 @@ another site. The browser checks also need `chrome-headless-shell`.
 
         sh checks/own-plans-speed.sh
 
-    `TestOwnPlansStaysFast` times seeds 1 to 3 over 300 days, each
-    setting twice interleaved (best of two), and sums them. The
-    report (`.git/openloop-evidence/own-plans-speed.txt`) reads,
-    for example:
+    `TestOwnPlansStaysFast` plays seeds 1 to 3 for 300 days and
+    measures what share of the time the plans' own code takes: at
+    most 5%. The report (`.git/openloop-evidence/own-plans-speed.txt`)
+    reads, for example:
 
-        seed 1: 300 days 16.77s with own_plans, 15.93s without (best of two each)
-        seed 2: 300 days 20.04s with own_plans, 19.62s without (best of two each)
-        seed 3: 300 days 15.39s with own_plans, 15.93s without (best of two each)
+        seed 1: own plans take 1.4% of the time of 300 days
+        seed 2: own plans take 0.9% of the time of 300 days
+        seed 3: own plans take 1.2% of the time of 300 days
 
-    The three together take about the same time either way. This
-    check takes about three and a half minutes.
+    This check takes about a minute.
 
 25. The checks for the earlier parts of the plans goal:
 
@@ -420,7 +419,7 @@ The reports land in `.git/openloop-evidence/own-plans-*.txt`.
    go, and the village keeps at least 95% of its people and food);
    `react-asks` covers the five-a-tick cap and job choices first;
    `react-save` covers save, load and replay mid-walk and mid-stand;
-   `react-speed` covers 300 days within 5% of the rule off;
+   `react-speed` covers that the reactions take at most 5% of the time;
    `react-prompt` covers a reaction ask telling the AI the age, the
    stock food and the season, like every other question;
    `react-page` is the real-browser proof of outcome 6 — the noon

@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        letters: [F, MS, DLNW]
+        letters: [F, MS, DLNW, OR]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -61,7 +61,7 @@ jobs:
       - name: verify (gofmt, go vet, go build, go test)
         run: ./verify.sh
         env: # the tests are half an hour of work on a slow runner: the job "tests" runs the ones skipped here
-          GOFLAGS: -timeout=30m -skip=^Test[DFLMNSW]
+          GOFLAGS: -timeout=30m -skip=^Test[DFLMNORSW]
       # GOAL "Done means": outcome 1 on seeds 512 and 650 — the village gets
       # there (a stone village or a town) with the quarry pit. The script
       # plays both seeds side by side with --metrics and reads the outcomes
