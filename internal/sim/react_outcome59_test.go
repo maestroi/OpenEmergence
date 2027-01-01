@@ -63,13 +63,13 @@ func TestReactOutcome9StaysFast(t *testing.T) {
 			}
 		}
 		w.SetBrain(llm.NewStub(1))
-		start := time.Now()
+		start := cpuTime(t)
 		for day := 0; day < 300; day++ {
 			for range sim.DayTicks {
 				w.Tick()
 			}
 		}
-		return time.Since(start)
+		return cpuTime(t) - start
 	}
 	off, on := run(false), run(true)
 	if d := run(false); d < off {

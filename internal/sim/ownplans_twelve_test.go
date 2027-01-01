@@ -265,11 +265,11 @@ func TestOwnPlansStaysFast(t *testing.T) {
 		}
 		w := peopled(t, seed, 64, rules)
 		w.SetSafetyNet(true)
-		start := time.Now()
+		start := cpuTime(t)
 		for day := 0; day < 300; day++ {
 			ticks(w, sim.DayTicks)
 		}
-		return time.Since(start)
+		return cpuTime(t) - start
 	}
 	var onTotal, offTotal time.Duration
 	for _, seed := range []int64{1, 2, 3} {

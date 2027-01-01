@@ -41,7 +41,7 @@ status=0
 # The engine's tests play whole villages, one after the other: a quarter of an hour on one core. So they run side by
 # side, in shares by the first letter of their name. The last share is everything the others skip, so every test runs
 # exactly once. GitHub makes shares of its own with GOFLAGS, one per machine.
-shares="S R F M L DN AW"
+shares="S R F M L DN AW O"
 case "${GOFLAGS:-}" in *-run* | *-skip*) shares="" ;; esac
 [ "$(nproc 2>/dev/null || echo 1)" -ge 4 ] || shares=""
 if [ -z "$shares" ]; then
