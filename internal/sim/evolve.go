@@ -3,9 +3,9 @@ package sim
 import (
 	"errors"
 	"fmt"
-	"hash"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -787,13 +787,17 @@ func (w *World) AdminDemolish(i int) error {
 }
 
 // hashEvolve adds its part to the state hash.
-func (w *World) hashEvolve(h hash.Hash64) {
+func (w *World) hashEvolve(h *quickHash) {
 	fmt.Fprint(h, "evolve", w.Rule("rebuild"), w.stage, w.upgraded)
 	if w.move != nil {
 		fmt.Fprintf(h, "%+v", *w.move)
 	}
-	for _, b := range w.buildings {
-		fmt.Fprintf(h, "%d %q %d;", b.Level, b.Task, b.Moved)
+	for i := range w.buildings { // as "%d %q %d;"
+		b := &w.buildings[i]
+		h.text = strconv.AppendInt(h.text[:0], int64(b.Level), 10)
+		h.text = strconv.AppendQuote(append(h.text, ' '), b.Task)
+		h.text = strconv.AppendInt(append(h.text, ' '), int64(b.Moved), 10)
+		h.Write(append(h.text, ';'))
 	}
 }
 

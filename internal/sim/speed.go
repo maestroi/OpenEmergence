@@ -131,14 +131,12 @@ const (
 	fnvPrime = 1099511628211
 )
 
-// fnvZeros is what seven zero bytes multiply the sum by.
-var fnvZeros = func() uint64 {
-	p := uint64(1)
-	for i := 0; i < 7; i++ {
-		p *= fnvPrime
-	}
-	return p
-}()
+// What a byte and the zero bytes after it multiply the sum by: fnvPrime to the
+// power of 7 and of 8.
+const (
+	fnvPrime7 = fnvPrime * fnvPrime * fnvPrime * fnvPrime * fnvPrime * fnvPrime * fnvPrime % (1 << 64)
+	fnvPrime8 = fnvPrime7 * fnvPrime % (1 << 64)
+)
 
 // quickHash gives the sums of fnv.New64a.
 type quickHash struct {
@@ -160,11 +158,28 @@ func (h *quickHash) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// str is Write for a string.
+func (h *quickHash) str(text string) {
+	s := h.sum
+	for i := 0; i < len(text); i++ {
+		s = (s ^ uint64(text[i])) * fnvPrime
+	}
+	h.sum = s
+}
+
 // int adds the eight bytes of x, the lowest first. Nearly every number of a
-// village is small, and then seven of them are zero.
+// village is small, and then six or seven of them are zero.
 func (h *quickHash) int(x int64) {
-	if x >= 0 && x < 256 {
-		h.sum = (h.sum ^ uint64(x)) * fnvPrime * fnvZeros
+	if uint64(x) < 256 {
+		h.sum = (h.sum ^ uint64(x)) * fnvPrime8
+		return
+	}
+	h.long(uint64(x))
+}
+
+func (h *quickHash) long(x uint64) {
+	if x < 1<<16 {
+		h.sum = ((h.sum^x&255)*fnvPrime ^ x>>8) * fnvPrime7
 		return
 	}
 	s := h.sum
