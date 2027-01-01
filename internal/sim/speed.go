@@ -148,6 +148,8 @@ type quickHash struct {
 	shifts      []shiftText   // by villager
 	inventors   []inventorSum // by villager (inventions.go)
 	made        madeSum
+
+	events []uint64 // by the number of the event (react.go)
 }
 
 // shiftText is what shiftOf last wrote for one villager.

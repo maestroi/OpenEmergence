@@ -14,6 +14,12 @@ are that version's section below (the release workflow extracts it verbatim).
   like the well: it spreads at work, from parents, at school and in books,
   and dies with the last one who knows it. Discoveries names who found what
   and when. With the rule off every village plays exactly as before.
+- **Visitors no longer starve on the way.** Who went to a grave, a birth
+  or a burned building walked without eating or sleeping, up to 90 steps,
+  and some died of it beside a full store. Now a meal and the bed come
+  first and then the walk goes on, and nobody sets out on a way they can't
+  make there and back. Over 144 villages of 400 days, 1 person starved on
+  or after a visit, 57 before; 87 of 100 visits still arrive.
 - **Plans of their own, part 4** (the twelve-village proof and the
   tuning): seeds 1 to 12, map 64, built-in brain, 200 days, each
   village played once with `own_plans` on and once off, side by side.

@@ -355,7 +355,8 @@ func sortReactions(w *World, ev *Reaction, cands []int) {
 // reaction ask. It runs after the choices of the tick, so job choices
 // go first; the reaction is then asked in the next tick's second pass,
 // still under the five-a-tick cap. Sleepers, the hungry, carers, people at
-// school that morning, water carriers and anybody while a building
+// school that morning, water carriers, those too tired or hungry for the way
+// there and back (canVisit) and anybody while a building
 // still burns keep waiting in the queue; the queue is dropped at the
 // end of the next day.
 func (w *World) reactPendingStep() {
@@ -364,7 +365,7 @@ func (w *World) reactPendingStep() {
 	}
 	var kept []reactNotice
 	for _, n := range w.reactPending {
-		if w.tick >= (n.Event.Tick/DayTicks+2)*DayTicks {
+		if w.tick >= reactEnds(n.Event) {
 			if len(n.Left) > 0 {
 				w.reactExpiredEvents++
 			}
@@ -384,7 +385,7 @@ func (w *World) reactPendingStep() {
 			if v.Dead || v.IsChild {
 				continue
 			}
-			if v.Sleeping || v.reactActive || v.reactNeed || v.reactAsk.ID != 0 || w.reactExcluded(c, n.Event) {
+			if v.Sleeping || v.reactActive || v.reactNeed || v.reactAsk.ID != 0 || !w.canVisit(c, n.Event) || w.reactExcluded(c, n.Event) {
 				left = append(left, c)
 				continue
 			}
@@ -479,71 +480,102 @@ func (w *World) reactFeedLine(name string, ev Reaction) {
 	}
 }
 
+// visitSquares are the squares a visitor of ev can stand on, the best first:
+// the door, the grave, or the first free square around a ruin, whose door
+// squares are blocked (layout.go).
+func (w *World) visitSquares(i int, ev Reaction) [][2]int {
+	if ev.Kind == "death" || ev.Building < 0 || ev.Building >= len(w.buildings) {
+		return [][2]int{{ev.X, ev.Y}}
+	}
+	b := w.buildings[ev.Building]
+	squares := [][2]int{{b.X + i%2, w.doorTile(b) / w.size}, {ev.X, ev.Y}}
+	if ev.Kind == "fire" {
+		fw, fh := b.Span()
+		for x := b.X - 1; x <= b.X+fw; x++ {
+			squares = append(squares, [2]int{x, b.Y + fh + 1}, [2]int{x, b.Y - 1})
+		}
+		for y := b.Y; y < b.Y+fh; y++ {
+			squares = append(squares, [2]int{b.X - 1, y}, [2]int{b.X + fw, y})
+		}
+	}
+	return squares
+}
+
+func (w *World) atVisit(i int, ev Reaction) bool {
+	v := &w.villagers[i]
+	return abs(v.X-ev.X)+abs(v.Y-ev.Y) <= 1
+}
+
+// canVisit reports whether villager i has the strength to walk to ev, stand
+// there and walk back, and comes from there to a store before it is very hungry;
+// a bite it carries counts. Where no way leads it says yes: the visit then ends
+// where it begins.
+func (w *World) canVisit(i int, ev Reaction) bool {
+	v := &w.villagers[i]
+	stay, speed := w.ruleAt(ruleReactTicks), w.ruleAt(rulePathSpeed)
+	energy := v.Energy - HealthEnergyAt - stay
+	if w.atVisit(i, ev) {
+		return energy >= 0
+	}
+	hunger := max(0, v.Hunger-(v.Carry+v.CarryFish)*w.ruleAt(ruleEatRelief)) + stay*w.ruleAt(ruleHungerTick)
+	least := (abs(v.X-ev.X) + abs(v.Y-ev.Y) - 2) * min(100, w.ruleAt(ruleStoneSpeed)) / speed
+	if 2*least > energy || hunger+least*w.ruleAt(ruleHungerTick) >= HealthHungerAt {
+		return false // even on the best of paths: spares the search
+	}
+	for _, s := range w.visitSquares(i, ev) {
+		p := w.pathFor(i, s[0], s[1])
+		if len(p) == 0 {
+			continue
+		}
+		cost := 0
+		for _, q := range p {
+			cost += w.stepCost(q[1]*w.size + q[0])
+		}
+		there := cost/speed + 1
+		if 2*there > energy {
+			return false
+		}
+		hunger += (there + w.stepsToStore(s[1]*w.size+s[0])) * w.ruleAt(ruleHungerTick)
+		return hunger < HealthHungerAt
+	}
+	return true
+}
+
 // startReactTrip sends villager i to the event, if it can walk there.
 // The job is left alone: the walk only replaces the path.
 func (w *World) startReactTrip(i int, ev Reaction) bool {
 	v := &w.villagers[i]
-	begun := func() bool {
-		if w.reactVisited == nil {
-			w.reactVisited = map[int]bool{}
-		}
-		if !w.reactVisited[ev.ID] {
-			w.reactVisited[ev.ID] = true
-			w.reactVisitedEvents++
-		}
-		w.reactTrips++
-		v.reactActive, v.reactTrip, v.reactUntil, v.reactArrived = true, ev, 0, false
-		if len(v.path) == 0 && abs(v.X-ev.X)+abs(v.Y-ev.Y) <= 1 { // already at the door or the grave
-			w.reactArrive(i)
-		}
+	if !w.walkToVisit(i, ev) {
+		return false
+	}
+	if w.reactVisited == nil {
+		w.reactVisited = map[int]bool{}
+	}
+	if !w.reactVisited[ev.ID] {
+		w.reactVisited[ev.ID] = true
+		w.reactVisitedEvents++
+	}
+	w.reactTrips++
+	v.reactActive, v.reactTrip, v.reactUntil, v.reactArrived = true, ev, 0, false
+	if len(v.path) == 0 {
+		w.reactArrive(i)
+	}
+	return true
+}
+
+// walkToVisit sets villager i on its way to ev; without a path it is there.
+func (w *World) walkToVisit(i int, ev Reaction) bool {
+	v := &w.villagers[i]
+	if w.atVisit(i, ev) {
+		v.path, v.shift.Goal = nil, ""
 		return true
 	}
-	switch ev.Kind {
-	case "birth":
-		if ev.Building >= 0 && ev.Building < len(w.buildings) {
-			if w.visit(i, w.buildings[ev.Building], 1) {
-				return begun()
-			}
-			if abs(v.X-ev.X)+abs(v.Y-ev.Y) <= 1 {
-				return begun()
-			}
-			return w.walkTo(i, ev.X, ev.Y, "") && begun() // the door walk failed: try the door square itself
+	for _, s := range w.visitSquares(i, ev) {
+		if w.walkTo(i, s[0], s[1], "visit") {
+			return true
 		}
-		fallthrough
-	case "fire":
-		if ev.Building >= 0 && ev.Building < len(w.buildings) {
-			b := w.buildings[ev.Building]
-			if w.visit(i, b, 1) {
-				return begun()
-			}
-			if abs(v.X-ev.X)+abs(v.Y-ev.Y) <= 1 {
-				return begun()
-			}
-			// A ruin's door squares are blocked (layout.go), so the
-			// visit above always fails for a burned building: stand
-			// on the first walkable square around its footprint.
-			fw, fh := b.Span()
-			var spots [][2]int
-			for x := b.X - 1; x <= b.X+fw; x++ {
-				spots = append(spots, [2]int{x, b.Y + fh + 1}, [2]int{x, b.Y - 1})
-			}
-			for y := b.Y; y < b.Y+fh; y++ {
-				spots = append(spots, [2]int{b.X - 1, y}, [2]int{b.X + fw, y})
-			}
-			for _, s := range spots {
-				if w.walkTo(i, s[0], s[1], "") {
-					return begun()
-				}
-			}
-			return false
-		}
-		fallthrough
-	default: // a grave, or a building no longer in the list
-		if abs(v.X-ev.X)+abs(v.Y-ev.Y) <= 1 {
-			return begun()
-		}
-		return w.walkTo(i, ev.X, ev.Y, "") && begun()
 	}
+	return false
 }
 
 // reactArrive brings the standing time in: the one it happened to likes
@@ -582,16 +614,33 @@ func (w *World) likingSubjects(ev Reaction) []int {
 	return nil
 }
 
-// reactStep is one tick of a reaction trip, at the head of shiftStep.
+// reactStep is one tick of a visit, in shiftStep behind eating and sleeping.
 // It walks, then stands with the others and talks about it, then lets
-// the day's work resume. "" means the trip is over and the tick goes on.
-func (w *World) reactStep(i int) string {
+// the day's work resume. After a meal or a night the walk goes on, when it
+// still can be made there and back and the next day is not over; otherwise the
+// visitor gives up. In the evening no walk begins (fresh is false). "" means
+// that the tick goes on with the day's work.
+func (w *World) reactStep(i int, fresh bool) string {
 	w.reactActiveTicks++
 	v := &w.villagers[i]
+	if !v.reactArrived && (len(v.path) == 0 || v.shift.Goal != "visit") {
+		if !fresh && w.tick < reactEnds(v.reactTrip) {
+			return ""
+		}
+		v.path, v.shift.Goal = nil, ""
+		if w.tick >= reactEnds(v.reactTrip) || w.reactExcluded(i, v.reactTrip) || !w.canVisit(i, v.reactTrip) || !w.walkToVisit(i, v.reactTrip) {
+			w.endVisit(i)
+			return ""
+		}
+		if len(v.path) == 0 {
+			w.reactArrive(i)
+		}
+	}
 	if len(v.path) > 0 {
 		w.walk(i)
 		v.Action = "move_to"
 		if len(v.path) == 0 {
+			v.shift.Goal = ""
 			w.reactArrive(i)
 		}
 		return "move_to"
@@ -619,9 +668,17 @@ func (w *World) reactStep(i int) string {
 		v.Action = "idle"
 		return "idle"
 	}
-	v.reactActive, v.reactTrip, v.reactUntil, v.reactArrived = false, Reaction{}, 0, false
+	w.endVisit(i)
 	return ""
 }
+
+func (w *World) endVisit(i int) {
+	v := &w.villagers[i]
+	v.reactActive, v.reactTrip, v.reactUntil, v.reactArrived = false, Reaction{}, 0, false
+}
+
+// reactEnds is when it is too late for a visit: the next day is over.
+func reactEnds(ev Reaction) int { return (ev.Tick/DayTicks + 2) * DayTicks }
 
 // hashReaction adds one event — everything a person carries about it,
 // so two worlds that differ in parents, destination or residents
@@ -629,11 +686,26 @@ func (w *World) reactStep(i int) string {
 // packed: an empty event is one int, and the small numbers share
 // one (ids, ticks, parents and indices all fit in 16 or 32 bits in
 // any village this game builds).
-func hashReaction(h *quickHash, r Reaction) {
+//
+// An event never changes once pushReaction has numbered it, and everybody who
+// heard of it carries the same one, so its sum is worked out once a number.
+func hashReaction(h *quickHash, r *Reaction) {
 	if r.ID == 0 && r.Tick == 0 && r.Kind == "" {
 		putInt(h, 0)
 		return
 	}
+	for r.ID >= len(h.events) {
+		h.events = append(h.events, 0)
+	}
+	if h.events[r.ID] == 0 {
+		one := quickHash{sum: fnvStart}
+		sumReaction(&one, r)
+		h.events[r.ID] = one.sum
+	}
+	h.sum = (h.sum ^ h.events[r.ID]) * fnvPrime
+}
+
+func sumReaction(h *quickHash, r *Reaction) {
 	putInt(h, int64(uint64(r.ID)<<32|uint64(r.Tick)))
 	kind := 0
 	switch r.Kind {
@@ -661,13 +733,13 @@ func hashReaction(h *quickHash, r Reaction) {
 // hashReact adds the reactions to the state hash. It runs only with
 // day_talk on, so a world with it off keeps the hash from before.
 func (w *World) hashReact(h *quickHash) {
-	putInt(h, int64(w.Rule("react_max")))
-	putInt(h, int64(w.Rule("react_days")))
-	putInt(h, int64(w.Rule("react_ticks")))
+	putInt(h, int64(w.ruleAt(ruleReactMax)))
+	putInt(h, int64(w.ruleAt(ruleReactDays)))
+	putInt(h, int64(w.ruleAt(ruleReactTicks)))
 	putInt(h, int64(w.reactSeq))
 	putInt(h, int64(len(w.reactPending)))
 	for _, n := range w.reactPending {
-		hashReaction(h, n.Event)
+		hashReaction(h, &n.Event)
 		putInt(h, int64(len(n.Left)))
 		for _, c := range n.Left {
 			putInt(h, int64(c))
@@ -675,11 +747,11 @@ func (w *World) hashReact(h *quickHash) {
 	}
 	for i := range w.villagers {
 		v := &w.villagers[i]
-		hashReaction(h, v.mind)
-		hashReaction(h, v.reactAsk)
+		hashReaction(h, &v.mind)
+		hashReaction(h, &v.reactAsk)
 		putByte(h, b2(v.reactNeed))
 		putByte(h, b2(v.reactActive))
-		hashReaction(h, v.reactTrip)
+		hashReaction(h, &v.reactTrip)
 		putInt(h, int64(v.reactUntil))
 		putByte(h, b2(v.reactArrived))
 	}

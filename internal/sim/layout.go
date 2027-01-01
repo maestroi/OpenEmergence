@@ -171,6 +171,20 @@ func (w *World) route(x0, y0, x1, y1 int) (steps [][2]int) {
 	return steps
 }
 
+// stepCost is what a step onto square t takes, of the path_speed that somebody
+// walks a tick.
+func (w *World) stepCost(t int) int {
+	switch {
+	case w.bridgeDone(t):
+		return 100
+	case w.stonePathsOn() && w.stonePaths[t]:
+		return w.ruleAt(ruleStoneSpeed)
+	case w.isPath(t):
+		return 100
+	}
+	return w.ruleAt(rulePathSpeed)
+}
+
 // walk moves villager i along its way: one square a tick on grass, path_speed
 // percent of that on a path. Every step wears the square.
 func (w *World) walk(i int) {
@@ -196,14 +210,8 @@ func (w *World) walk(i int) {
 		}
 	}
 	for v.stride += speed; len(v.path) > 0; v.path = v.path[1:] {
-		t, cost := v.path[0][1]*w.size+v.path[0][0], speed
-		if w.bridgeDone(t) {
-			cost = 100
-		} else if w.stonePathsOn() && w.stonePaths[t] {
-			cost = w.ruleAt(ruleStoneSpeed)
-		} else if w.wear[t] >= worn {
-			cost = 100
-		}
+		t := v.path[0][1]*w.size + v.path[0][0]
+		cost := w.stepCost(t)
 		if w.planted(t) && !v.fieldWalk && w.ruleAt(ruleCropCost) != w.ruleAt(rulePathSpeed) {
 			cost = w.ruleAt(ruleCropCost)
 		}

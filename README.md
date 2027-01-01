@@ -427,7 +427,11 @@ Nobody goes who is very hungry, looking after small children whose
 care falls due now, teaching or at school that morning, or carrying
 water, and nobody while a building still burns; the ask waits while
 it lasts, until the end of the next day, and while the village is
-short of food the ask waits until there is food enough. Who goes
+short of food the ask waits until there is food enough. It also waits
+for somebody too tired or hungry for the way there and back, and a
+place too far for a day's strength gets no visit from them. Whoever
+gets hungry or tired on the way eats or sleeps first, and then goes
+on, or gives up when it has become too late or too far. Who goes
 walks to the parents' home, to the grave or to the burned building,
 stands with the others for an hour, talks about it, and goes back
 to work. The one it happened to likes those who came better for it.

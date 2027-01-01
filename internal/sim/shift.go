@@ -141,7 +141,7 @@ type ShiftState struct {
 	Failed   string `json:"failed,omitempty"` // the job that ran out of work today
 	Slot     string `json:"slot,omitempty"`   // which choice is due or was made last
 	Need     bool   `json:"need,omitempty"`   // a choice is due
-	Goal     string `json:"goal,omitempty"`   // what the walk is for: "meal" or ""
+	Goal     string `json:"goal,omitempty"`   // what the walk is for: "meal", "visit" or ""
 	TX       int    `json:"tx,omitempty"`     // where the walk ends
 	TY       int    `json:"ty,omitempty"`
 	AskedAt  int    `json:"askedAt,omitempty"`  // tick of the last "again"
@@ -452,7 +452,7 @@ func (w *World) applyChoice(i int, c Choice, react bool) []Event {
 		}
 		ev := Event{Tick: w.tick, Villager: v.Name, Action: c.Do, Reason: c.Why, Source: c.Source}
 		w.pushFeed(ev)
-		if c.Do == "go there" && ev2.ID != 0 && w.fire == nil && !w.reactExcluded(i, ev2) {
+		if c.Do == "go there" && ev2.ID != 0 && w.fire == nil && !w.reactExcluded(i, ev2) && w.canVisit(i, ev2) {
 			if w.startReactTrip(i, ev2) {
 				w.reactFeedLine(v.Name, ev2)
 			}
@@ -501,12 +501,6 @@ func (w *World) applyChoice(i int, c Choice, react bool) []Event {
 func (w *World) shiftStep(i int) (act, note string) {
 	if w.fightStep(i) { // goal-9 M4: the fire comes before every other tick
 		return "carry_water", ""
-	}
-	if v := &w.villagers[i]; v.reactActive {
-		if act := w.reactStep(i); act != "" {
-			return act, ""
-		}
-		// the trip is over: fall through to the day's work
 	}
 	v, s := &w.villagers[i], &w.villagers[i].shift
 	sh := w.ShiftOf(i) // spread.go: this person's hours, 0 with the rule off
@@ -614,6 +608,14 @@ func (w *World) shiftStep(i int) (act, note string) {
 	// to a meal, and by day stays with the open school.
 	if !(s.Goal == "meal" && w.teacherOn() && w.schoolGoer(i)) && !(w.schoolOpen() && w.schoolMorningParticipant(i)) && !w.schoolEarly(i) && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.ruleAt(ruleEnergyAt) || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
 		return "", ""
+	}
+	// A visit has its turn here, behind the meal, the bed and the walk to
+	// either (react.go).
+	if v.reactActive && s.Goal != "meal" && !night && v.Energy >= w.ruleAt(ruleEnergyAt) && (s.Goal == "visit" || !w.isHomeWalk(i)) {
+		if act := w.reactStep(i, tod < 120+sh); act != "" {
+			return act, ""
+		}
+		// the visit is over, or it waits for the morning
 	}
 	if v.dayTalkUntil > w.tick {
 		// daytalk.go: a day talk pauses a walk for its few ticks; the

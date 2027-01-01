@@ -34,7 +34,8 @@ func watchVisit(t *testing.T, w *World, v *Villager) (arrived bool) {
 
 // Somebody hungry eats before the visit, somebody tired sleeps, and then they go.
 func TestReactHungryEatsFirst(t *testing.T) {
-	w, v := visitor(t, 25, 80, 100)
+	w, v := visitor(t, 25, 75, 100)
+	farAway(t, w, 1, 10) // no meal at hand
 	if !watchVisit(t, w, v) {
 		t.Error("the hungry visitor never came to the grave")
 	}
@@ -56,7 +57,7 @@ func TestReactEatsOnTheWay(t *testing.T) {
 		}
 	}
 	ticks(w, 5)
-	v.Hunger = 85
+	v.Hunger = 75
 	if !watchVisit(t, w, v) {
 		t.Error("the visitor never came to the grave after the meal")
 	}
