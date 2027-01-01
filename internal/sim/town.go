@@ -20,29 +20,26 @@ func (w *World) wantsPit() bool {
 	return w.pitStone() < w.Rule("pit_at")
 }
 
-// pitStone is the stone the loose rocks on the first storehouse's land hold —
-// what a quarrier can reach (lands, speed.go: nobody walks from one land to
-// another).
+// quarryWalk is how many ticks from a store a rock may lie to count: there, back
+// and some time to dig are then a day's strength (canMake in shift.go).
+const quarryWalk = 35
+
+// pitStone is the stone that the loose rocks within a day's work of a store
+// hold. What lies further out is no use to a quarrier, and a village with
+// nothing else would wait for its first stone for ever.
 func (w *World) pitStone() int {
-	if len(w.rockAt) == 0 {
-		return 0
-	}
-	sh := -1
-	for i, b := range w.buildings {
-		if b.Kind == "storehouse" {
-			sh = i
-			break
-		}
-	}
-	if sh < 0 {
-		return 0
-	}
-	land := w.lands()
-	at := land[w.buildings[sh].Y*w.size+w.buildings[sh].X]
-	total := 0
-	for t, n := range w.rockAt {
-		if land[t] == at {
-			total += n
+	f, speed, total := w.footing(), w.ruleAt(rulePathSpeed), 0
+	for r, n := range w.rockAt {
+		for _, d := range dirs {
+			x, y := r%w.size+d[0], r/w.size+d[1]
+			if !w.passable(x, y) {
+				continue
+			}
+			t := y*w.size + x
+			if b := w.wayBack(f, storeDoors, t); b != nil && int(b.cost[t]) <= quarryWalk*speed {
+				total += n
+				break
+			}
 		}
 	}
 	return total

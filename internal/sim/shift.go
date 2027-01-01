@@ -176,6 +176,7 @@ const (
 	againEvery   = 24 // ticks between two choices when the work runs out
 	companyEvery = 6  // ticks between two talks in company
 	homeEvery    = 12 // and at rest at home
+	lookAgain    = 6  // ticks between two looks for work by somebody whose work ran out
 	materialLoad = 8  // wood or stone a woodcutter or quarrier brings at once
 )
 
@@ -604,9 +605,10 @@ func (w *World) shiftStep(i int) (act, note string) {
 	// house turns for home before it walks any further — a work walk that
 	// started in the day must not carry it past bedtime and drop it where
 	// it stands. Only at the very end of its strength (energy below 5)
-	// may it fall asleep where it is. A pupil or the teacher finishes a walk
-	// to a meal, and by day stays with the open school.
-	if !(s.Goal == "meal" && w.teacherOn() && w.schoolGoer(i)) && !(w.schoolOpen() && w.schoolMorningParticipant(i)) && !w.schoolEarly(i) && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.ruleAt(ruleEnergyAt) || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
+	// may it fall asleep where it is. A walk to a meal is finished first, or
+	// the hungry turn round for the meal and for bed at every other step; and a
+	// pupil or the teacher stays with the open school by day.
+	if s.Goal != "meal" && !(w.schoolOpen() && w.schoolMorningParticipant(i)) && !w.schoolEarly(i) && !w.isHomeWalk(i) && v.Energy >= 5 && (night || v.Energy < w.ruleAt(ruleEnergyAt) || tod >= 120+sh && w.homeFar(i, 138+sh-tod)) && w.goHomeToSleep(i) {
 		return "", ""
 	}
 	// A visit has its turn here, behind the meal, the bed and the walk to
@@ -624,7 +626,13 @@ func (w *World) shiftStep(i int) (act, note string) {
 		return "talk", ""
 	}
 	if len(v.path) > 0 {
-		if night && w.teacherOn() && w.schoolGoer(i) && v.Energy < w.ruleAt(ruleEnergyAt) {
+		if v.Energy == 0 && v.Hunger < wakeToEatAt && !(len(v.path) <= 5 && w.isHomeWalk(i)) {
+			// The end of its strength: it sleeps where it is and keeps its
+			// path, whatever it was up to. Only the last steps to bed are
+			// walked all the same.
+			v.Sleeping, v.Action = true, "sleep"
+			return "sleep", ""
+		} else if night && w.teacherOn() && w.schoolGoer(i) && v.Energy < w.ruleAt(ruleEnergyAt) {
 			// school.go: a school-goer never walks itself to
 			// energy 0 at night on a daytime errand. It sleeps
 			// where it stands and keeps its path, resuming it
@@ -706,6 +714,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 	if act = w.dayTalk(i); act != "" {
 		return act, ""
 	}
+	idle := v.Action == "idle"
 	defer func() {
 		if act == "" && len(v.path) == 0 {
 			v.Action = "idle" // or the page still shows the last meal
@@ -731,6 +740,9 @@ func (w *World) shiftStep(i int) (act, note string) {
 	if act = w.inventWork(i); act != "" || len(v.path) > 0 { // inventions.go
 		return act, ""
 	}
+	if idle && s.Failed != "" && (w.tick+i)%lookAgain != 0 {
+		return "", "" // all work was too far or gone a moment ago: the search over the map can wait
+	}
 	if act, note = w.archiveBuildWork(i); act != "" || len(v.path) > 0 {
 		return act, note
 	}
@@ -747,6 +759,7 @@ func (w *World) shiftStep(i int) (act, note string) {
 			return act, ""
 		}
 	}
+	w.tooTired, w.tooHungry = false, false
 	act, note = w.workAs(i)
 	if act == "" && len(v.path) == 0 {
 		// The work ran out: bridges come before stone paths, and both
@@ -760,9 +773,17 @@ func (w *World) shiftStep(i int) (act, note string) {
 		}
 	}
 	if act == "" && len(v.path) == 0 && s.Do != "" && !s.Need {
+		later := w.tooTired || w.tooHungry
+		if later {
+			if act = w.bodyFirst(i); act != "" || len(v.path) > 0 {
+				return act, note
+			}
+		}
 		// The work ran out: ask for something else and pick berries meanwhile.
-		s.Failed = s.Do
-		if w.tick-s.AskedAt >= againEvery && w.tick-s.AskedAt >= againEvery+w.spreadExtra(i, "again", 24) { // spread.go: re-asks spread like the rest
+		if !later {
+			s.Failed = s.Do
+		}
+		if !later && w.tick-s.AskedAt >= againEvery && w.tick-s.AskedAt >= againEvery+w.spreadExtra(i, "again", 24) { // spread.go: re-asks spread like the rest
 			s.Need, s.Slot, s.AskedAt = true, "again", w.tick
 		}
 		if act = w.forage(i, 5, ""); act == "" && len(v.path) == 0 {
@@ -851,11 +872,13 @@ func (w *World) seekMeal(i int, stored bool) (act string, found bool) {
 	return act, act != "" || v.shift.Goal == "meal"
 }
 
-// walkTo sets villager i on its way; goal is "meal" or "".
+// walkTo sets villager i on its way; goal is "meal", "visit", "school",
+// "archive" or "". All walking by shifts starts here, so this is where work that
+// is too far is refused, like work no way leads to (canMake).
 func (w *World) walkTo(i, x, y int, goal string) bool {
 	v := &w.villagers[i]
 	p := w.pathFor(i, x, y)
-	if len(p) == 0 {
+	if len(p) == 0 || (goal == "" || goal == "archive") && !w.canMake(i, p) {
 		return false
 	}
 	v.path, v.Action, v.Sleeping = p, "move_to", false
@@ -949,20 +972,63 @@ func (w *World) find(i int, fits func(tile int) bool) (int, int, bool) {
 // goWork walks villager i to the nearest tile that fits and nobody else walks to.
 func (w *World) goWork(i int, fits func(tile int) bool) bool {
 	x, y, ok := w.find(i, func(t int) bool { return fits(t) && !w.claimed(i, t%w.size, t/w.size) })
-	return ok && w.walkTo(i, x, y, "") && !w.tooFar(i)
+	return ok && w.walkTo(i, x, y, "")
 }
 
-// tooFar stops villager i when the walk to work it has just begun leads out of
-// the middle of a bigger map and its energy does not last there and back. When
-// everything nearby is used up the next rock can be a hundred squares away, and
-// nobody eats or sleeps on the way.
-func (w *World) tooFar(i int) bool {
-	v := &w.villagers[i]
-	if w.inMiddle(v.shift.TY*w.size+v.shift.TX) || 2*len(v.path) <= v.Energy {
-		return false
+// canMake reports whether villager i has the strength to walk p and then to a
+// store, comes to the work before it wants a meal, and to the store before it is
+// very hungry. A bite it carries counts, and hunger only matters while there is
+// a meal in store. Else it eats or sleeps first, or does something nearer: the
+// next rock can be a hundred squares away. The way to a store, to bed or to a
+// fire is always right.
+func (w *World) canMake(i int, p [][2]int) bool {
+	v, to := &w.villagers[i], p[len(p)-1]
+	t := to[1]*w.size + to[0]
+	if v.fights || w.nextToStorehouse(t) || v.Home >= 0 && usable(w.buildings[v.Home]) && w.buildings[v.Home].atDoor(to[0], to[1]) {
+		return true
 	}
-	v.path, v.Action = nil, "idle"
-	return true
+	there, back := w.ticksAlong(p), w.stepsToStore(t)
+	arrive, home := there*w.ruleAt(ruleHungerTick), (there+back)*w.ruleAt(ruleHungerTick)
+	hunger := max(0, v.Hunger-(v.Carry+v.CarryFish)*w.ruleAt(ruleEatRelief))
+	tired := v.Energy-there-back < HealthEnergyAt
+	hungry := w.village.Food+w.village.Fish > 0 && (hunger+arrive >= eatAtDay || hunger+home >= HealthHungerAt)
+	if (tired || hungry) && there+back <= 100-HealthEnergyAt && arrive < eatAtDay && home < HealthHungerAt {
+		w.tooTired, w.tooHungry = w.tooTired || tired, w.tooHungry || hungry
+	}
+	return !tired && !hungry
+}
+
+// bodyFirst lets villager i, who could do its work but is too tired or too
+// hungry for the way (canMake), eat or sleep now. "" without a walk begun means
+// that it is too early for either.
+func (w *World) bodyFirst(i int) string {
+	v := &w.villagers[i]
+	stock, relief := w.village.Food+w.village.Fish, w.ruleAt(ruleEatRelief)
+	if d, ok := w.ticksToStore(i); w.tooHungry && ok && stock > 0 && v.Hunger+d*w.ruleAt(ruleHungerTick) >= relief {
+		if !w.nextToStorehouse(v.Y*w.size + v.X) {
+			act, _ := w.seekMeal(i, true)
+			return act
+		}
+		for v.Hunger >= relief && w.bite(v, true) {
+			v.Hunger -= relief
+		}
+		v.Action = "eat"
+		return "eat"
+	}
+	if w.tooTired && v.Energy < napUntil && !w.goHomeToSleep(i) {
+		v.Sleeping, v.Action = true, "sleep"
+		return "sleep"
+	}
+	return ""
+}
+
+// ticksAlong is how long the walk along p takes.
+func (w *World) ticksAlong(p [][2]int) int {
+	cost := 0
+	for _, q := range p {
+		cost += w.stepCost(q[1]*w.size + q[0])
+	}
+	return cost/w.ruleAt(rulePathSpeed) + 1
 }
 
 // company spends the evening with others: a couple at home on two evenings of
@@ -1085,9 +1151,6 @@ func (w *World) forage(i, least int, goal string) string {
 	for ; least > 0; least -= 2 {
 		if x, y, ok := w.findBush(i, least); ok {
 			w.walkTo(i, x, y, goal)
-			if goal == "" {
-				w.tooFar(i)
-			}
 			return ""
 		}
 	}
@@ -1199,7 +1262,7 @@ func (w *World) cut(i int, wood bool, load int) string {
 			} else if _, _, ok := w.find(i, func(t int) bool { return beside(t) >= 0 }); !ok {
 				// no tree to reach: walk to the nearest stump without a
 				// sapling and plant there.
-				if x, y, ok := w.find(i, func(t int) bool { return w.adjacentStumpToPlant(t) >= 0 }); ok && w.walkTo(i, x, y, "") && !w.tooFar(i) {
+				if x, y, ok := w.find(i, func(t int) bool { return w.adjacentStumpToPlant(t) >= 0 }); ok && w.walkTo(i, x, y, "") {
 					return ""
 				}
 			}
@@ -1214,8 +1277,8 @@ func (w *World) cut(i int, wood bool, load int) string {
 	if wood {
 		w.goWork(i, func(t int) bool { return beside(t) >= 0 })
 	} else if x, y, ok := w.findRock(i); ok && w.walkTo(i, x, y, "") {
-		w.tooFar(i)
-	} else if bi, ok := w.pit(); ok { // town.go: no rock to reach — the pit's door gives stone
+		return ""
+	} else if bi, ok := w.pit(); ok { // town.go: no rock within reach — the pit's door gives stone
 		if w.do(i, act, "") {
 			return act
 		}

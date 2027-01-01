@@ -527,11 +527,7 @@ func (w *World) canVisit(i int, ev Reaction) bool {
 		if len(p) == 0 {
 			continue
 		}
-		cost := 0
-		for _, q := range p {
-			cost += w.stepCost(q[1]*w.size + q[0])
-		}
-		there := cost/speed + 1
+		there := w.ticksAlong(p)
 		if 2*there > energy {
 			return false
 		}

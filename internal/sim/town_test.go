@@ -186,8 +186,7 @@ func TestTownPit(t *testing.T) {
 	far := -1
 	for i := range w2.tiles {
 		x, y := i%w2.size, i/w2.size
-		if i != rock && w2.passable(x, y) && w2.adjacentRock(i) < 0 &&
-			abs(x-rock%w2.size)+abs(y-rock/w2.size) > 3 {
+		if d := abs(x-rock%w2.size) + abs(y-rock/w2.size); w2.passable(x, y) && w2.adjacentRock(i) < 0 && d > 3 && d < 12 { // near enough to come back from (canMake)
 			far = i
 			break
 		}
@@ -241,7 +240,7 @@ func TestTownPit(t *testing.T) {
 	far3 := -1
 	for i := range w3.tiles {
 		x, y := i%w3.size, i/w3.size
-		if i != door && w3.passable(x, y) && abs(x-door%w3.size)+abs(y-door/w3.size) > 5 {
+		if d := abs(x-door%w3.size) + abs(y-door/w3.size); w3.passable(x, y) && d > 5 && d < 15 { // near enough to come back from (canMake)
 			far3 = i
 			break
 		}

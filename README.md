@@ -834,8 +834,8 @@ upgrades or demolishes the building last tapped on the map, or says why not.
 A village
 never runs out of stone for good:
 
-- **Quarry pit**: when the stone in the loose rocks within reach falls below
-  `pit_at` (20), the village builds one — a 2x2 building with a door, costing
+- **Quarry pit**: when the stone in the loose rocks within a day's work of a
+  store (35 ticks' walk) falls below `pit_at` (20), the village builds one — a 2x2 building with a door, costing
   only 12 wood, so a village without any stone can still build one. Loose rocks
   are used first; a quarrier with no rock beside it digs at the pit's door, one
   stone every `pit_work` (10) ticks. A rock holds 10 stone and is then gone; on
@@ -1470,8 +1470,9 @@ size of the save.
   a village starts with food, water, wood and stone as near as ever. Around it
   the land goes on with as many trees, bushes, rocks and as much water a square.
   The same seed gives another map at every size.
-- Out there a villager goes to work only as far as its energy lasts, there and
-  back. A 64 map has no such outside and plays exactly as before.
+- On every map a villager goes to work only as far as its strength lasts, there
+  and back to a store. Who is too tired or too hungry for the way sleeps or
+  eats first.
 - The population limit is the same on every size.
 
 `GET /api/state?map=ID` leaves the tiles out when ID is the `map` of the last

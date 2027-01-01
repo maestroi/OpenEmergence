@@ -602,6 +602,9 @@ type World struct {
 	// dayStoneIn is the stone brought into the store today (goal-7 M6: the
 	// metrics row carries it; endTick resets it with the day's counters).
 	dayStoneIn int
+	// In this tick somebody was too tired or too hungry for the way to work that
+	// it can do later (canMake). Good for one person's tick only.
+	tooTired, tooHungry bool
 	// goal-8 M6: the saplings planted, the roots harvested and the eggs
 	// gathered today — the metrics row carries them (endTick resets them
 	// with the day's other counters).

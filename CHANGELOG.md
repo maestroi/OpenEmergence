@@ -14,6 +14,13 @@ are that version's section below (the release workflow extracts it verbatim).
   like the well: it spreads at work, from parents, at school and in books,
   and dies with the last one who knows it. Discoveries names who found what
   and when. With the rule off every village plays exactly as before.
+- **Nobody walks to work until they drop.** Who was sent to a rock 60 to
+  100 steps away walked on without strength, through the night, and some
+  starved beside a full store. Now nobody takes work they can't walk to and
+  come back from: the tired sleep and the hungry eat first, and a village
+  whose rocks are all too far opens a quarry pit. Whoever has no strength
+  left sleeps where they are, and a walk to a meal is no longer broken off
+  for bed. Over 144 villages of 400 days 3 people starved, 65 before.
 - **Visitors no longer starve on the way.** Who went to a grave, a birth
   or a burned building walked without eating or sleeping, up to 90 steps,
   and some died of it beside a full store. Now a meal and the bed come
