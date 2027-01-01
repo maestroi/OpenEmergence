@@ -75,3 +75,6 @@ func TestWaysKeepTheGroundThereIs(t *testing.T) { keeps(t, (*sim.World).StaleWay
 
 // A kept search back leads along the squares a search over the whole map takes.
 func TestWaysBackLeadTheSameWay(t *testing.T) { keeps(t, (*sim.World).StaleWaysBack) }
+
+// What the state hash keeps of every villager is what it would write now.
+func TestHashKeepsNothingOld(t *testing.T) { keeps(t, (*sim.World).StaleHash) }

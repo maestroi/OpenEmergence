@@ -84,3 +84,14 @@ func (w *World) StaleWaysBack() string {
 	}
 	return ""
 }
+
+// StaleHash compares the state hash with the one a hasher that kept nothing gives.
+func (w *World) StaleHash() string {
+	kept, was := w.StateHash(), w.hasher
+	w.hasher = quickHash{}
+	fresh := w.StateHash()
+	if w.hasher = was; kept != fresh {
+		return fmt.Sprintf("tick %d: the state hash is %x, want %x", w.tick, kept, fresh)
+	}
+	return ""
+}
