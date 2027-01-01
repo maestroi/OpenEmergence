@@ -1018,8 +1018,8 @@ func (w *World) Recent(i int) []RecentDecision {
 // health leaves a grave on the map).
 func (w *World) Survivors() int {
 	n := 0
-	for _, v := range w.villagers {
-		if !v.Dead {
+	for i := range w.villagers { // not a copy of everybody: this is asked many times a tick
+		if !w.villagers[i].Dead {
 			n++
 		}
 	}
