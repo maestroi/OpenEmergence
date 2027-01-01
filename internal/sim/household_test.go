@@ -210,6 +210,113 @@ func (w *World) crowd(n int) {
 	}
 }
 
+// The stone-house rules hold: 10 of one family, 6 who are not, and a
+// wooden house holds 5 whoever lives there.
+func TestStoneHouseCapacities(t *testing.T) {
+	w := village(t, 6, 1)
+	w.buildings[1].Level = 1 // a stone house
+	if got := w.room(1); got != 10 {
+		t.Errorf("a stone house holds %d of one family, want 10", got)
+	}
+	if got := w.houseCapacity(1); got != 10 {
+		t.Errorf("an empty stone house holds %d, want 10", got)
+	}
+	marry(w, 0, 1)
+	w.villagers[2].IsChild, w.villagers[2].shift.Parents = true, [2]int{1, 2}
+	for i := 0; i < 3; i++ {
+		w.villagers[i].Home = 1
+	}
+	if got := w.houseCapacity(1); got != 10 {
+		t.Errorf("one family in a stone house holds %d, want 10", got)
+	}
+	w.villagers[3].Home = 1 // a stranger joins them
+	if got := w.houseCapacity(1); got != 6 {
+		t.Errorf("a family and a stranger in a stone house holds %d, want 6", got)
+	}
+	if err := w.SetRule("stone_house_family", 9); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.SetRule("stone_house_shared", 4); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.room(1); got != 9 {
+		t.Errorf("stone_house_family set to 9: room %d", got)
+	}
+	if err := w.SetRule("stone_house_shared", 99); err == nil {
+		t.Error("stone_house_shared 99 was accepted")
+	}
+	wood := village(t, 2, 1)
+	if got := wood.room(1); got != 5 {
+		t.Errorf("a wooden house holds %d, want 5", got)
+	}
+}
+
+// Families live together, a grown single child with a living parent, a
+// lone parent with their child, and people without family together.
+func TestHomesByFamily(t *testing.T) {
+	w := village(t, 10, 4)
+	w.SetRule("birth_reserve", 10000) // no births in this test
+	marry(w, 0, 1)
+	marry(w, 2, 3)
+	w.villagers[4].IsChild, w.villagers[4].shift.Parents = true, [2]int{1, 2}
+	w.villagers[5].shift.Parents = [2]int{1, 0}                               // grown, single, parent 0 lives
+	w.villagers[7].IsChild, w.villagers[7].shift.Parents = true, [2]int{7, 0} // parent 6
+	for i := range w.villagers {
+		w.villagers[i].Home = 1
+	}
+	w.households()
+	h := func(i int) int { return w.villagers[i].Home }
+	if h(0) != h(1) || h(0) != h(4) || h(0) != h(5) {
+		t.Errorf("couple, child and grown child live in %d, %d, %d, %d", h(0), h(1), h(4), h(5))
+	}
+	if h(2) != h(3) || h(2) == h(0) {
+		t.Errorf("second couple lives in %d, %d (first family in %d)", h(2), h(3), h(0))
+	}
+	if h(6) != h(7) || h(6) == h(0) || h(6) == h(2) {
+		t.Errorf("lone parent and child live in %d, %d", h(6), h(7))
+	}
+	if h(8) < 0 || h(8) != h(9) || h(8) == h(0) || h(8) == h(2) || h(8) == h(6) {
+		t.Errorf("people without family live in %d and %d, want one house of their own", h(8), h(9))
+	}
+}
+
+// A house is wanted only when a household has no fitting house: an
+// empty house that fits is no reason to build.
+func TestHomesShortOnlyWhenNoFittingHouse(t *testing.T) {
+	w := village(t, 2, 1)
+	marry(w, 0, 1)
+	if w.homesShort() {
+		t.Error("an empty house that fits the couple wants another house")
+	}
+	w = village(t, 4, 1)
+	marry(w, 0, 1)
+	marry(w, 2, 3)
+	for i := range w.villagers {
+		w.villagers[i].Home = 1
+	}
+	if !w.homesShort() {
+		t.Error("two couples in one house: no house is wanted")
+	}
+	w = village(t, 1, 0)
+	if !w.homesShort() {
+		t.Error("a person with no house at all: no house is wanted")
+	}
+}
+
+// Seven people without family in one stone house: six fit, one waits.
+func TestStoneHouseSharedCap(t *testing.T) {
+	w := village(t, 7, 1)
+	w.buildings[1].Level = 1
+	w.SetRule("birth_reserve", 10000)
+	w.households()
+	if got := w.livesIn(1); got != 6 {
+		t.Errorf("a stone house with only singles holds %d, want 6", got)
+	}
+	if !w.homesShort() {
+		t.Error("a seventh person without family: no house is wanted")
+	}
+}
+
 func TestFamily(t *testing.T) {
 	w := village(t, 4, 0)
 	marry(w, 0, 1)

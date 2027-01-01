@@ -91,11 +91,11 @@ func TestFamilyTreeTwelveVillages(t *testing.T) {
 // The shapes outcome 3 names must actually occur: a person with
 // children by two partners (both parents standing in each child's
 // tree), and a person who married in (a parent outside the tree)
-// and has children in it. Seed 3, 400 days, has both (of the
-// seeds 1 to 12 only that one has children by two partners).
+// and has children in it. Seed 1, 400 days, has both (seeds 4 and
+// 9 do too, after the families' housing changed the villages).
 func TestFamilyTreeTwoPartnersAndMarriedIn(t *testing.T) {
 	t.Parallel()
-	w := playedVillages[3]().w
+	w := playedVillages[1]().w
 	multiPartner, marriedIn := false, false
 	// Children by two partners: a child takes the name its parents
 	// have on the birth day, so children by a first partner can stand

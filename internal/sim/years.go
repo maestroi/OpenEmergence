@@ -499,10 +499,17 @@ func (w *World) taken() map[string]bool {
 	return names
 }
 
-// homesEmpty reports whether a finished house has nobody in it: then nobody
-// builds another.
+// homesEmpty reports whether a finished house has nobody in it.
 func (w *World) homesEmpty() bool {
-	return w.shiftsOn() && w.house(1, func(h int) bool { return w.livesIn(h) == 0 }) >= 0
+	if !w.shiftsOn() {
+		return false
+	}
+	for h, b := range w.buildings {
+		if b.Kind == "house" && usable(b) && w.livesIn(h) == 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // tooFew reports whether the village has shrunk so far that its people have

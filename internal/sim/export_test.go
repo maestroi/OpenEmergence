@@ -96,6 +96,36 @@ func (w *World) ProbeStumpDue(i int) (int, bool) {
 // ProbeTreeNear reports a standing tree within 2 squares of tile i.
 func (w *World) ProbeTreeNear(i int) bool { return w.treeNear(i) }
 
+// ProbeKin is villager i's partner and parents by villager place, for
+// the housing proof: Partner is -1 when single, Parents hold 0 for
+// none. It rides no save and no hash; it only reads.
+type ProbeKin struct {
+	Partner int
+	Parents []int
+}
+
+// ProbeKin lists every villager's partner and parents, in villager
+// order, parallel to Villagers().
+func (w *World) ProbeKin() []ProbeKin {
+	out := make([]ProbeKin, len(w.villagers))
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		out[i] = ProbeKin{Partner: -1, Parents: make([]int, 0, 2)}
+		if v.shift.Partner > 0 {
+			out[i].Partner = v.shift.Partner - 1
+		}
+		for _, p := range v.shift.Parents {
+			if p > 0 {
+				out[i].Parents = append(out[i].Parents, p-1)
+			}
+		}
+	}
+	return out
+}
+
+// ProbeHomesShort reports whether the village wants another house.
+func (w *World) ProbeHomesShort() bool { return w.homesShort() }
+
 // ProbeStands reports whether tile i is a standing tree.
 func (w *World) ProbeStands(i int) bool { return w.tiles[i] == Tree && !w.isStump(i) }
 

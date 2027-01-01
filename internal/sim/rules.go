@@ -62,6 +62,8 @@ var defaultRuleTable = []Rule{
 	{Name: "bed_energy_per_tick", Unit: "energy per tick", Default: BedEnergyPerTick, Min: 1, Max: 10},
 	{Name: "outside_energy_per_tick", Unit: "energy per tick", Default: OutsideEnergyPerTick, Min: 1, Max: 10},
 	{Name: "house_beds", Unit: "beds", Default: HouseBeds, Min: 1, Max: 8},
+	{Name: "stone_house_family", Unit: "people in a stone house, one family", Default: 10, Min: 1, Max: 20},
+	{Name: "stone_house_shared", Unit: "people in a stone house, not one family", Default: 6, Min: 1, Max: 20},
 	// people_max: 60 is what the balance runs were made with. Six villages with
 	// room for 150 had 86 to 150 people on day 300, fed as well as those of 60.
 	{Name: "people_max", Unit: "people, no births above it", Default: PopulationCap, Min: 1, Max: 150},

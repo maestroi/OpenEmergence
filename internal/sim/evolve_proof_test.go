@@ -190,7 +190,9 @@ func TestEvolveProof(t *testing.T) {
 }
 
 // Point 8, on a village of its own accord: the first upgrade, move and
-// demolition of seed 8, each saved halfway.
+// demolition of seed 8, each saved halfway. The window is 200 days:
+// families' own houses slow seed 8's road to the stone village by a
+// few days, and the first move and demolition come after it.
 func TestEvolveSaveAndReplay(t *testing.T) {
 	w := sized(8, 64)
 	w.SetRule("day_talk", 0)  // seed 8 does all three before day talk
@@ -199,7 +201,7 @@ func TestEvolveSaveAndReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	docs := map[string]sim.SaveDoc{}
-	for i := 0; i < 80*sim.DayTicks && len(docs) < 3; i++ {
+	for i := 0; i < 200*sim.DayTicks && len(docs) < 3; i++ {
 		w.Tick()
 		for _, b := range w.Buildings() {
 			if _, ok := docs[b.Task]; !ok && b.Task != "" && b.Work > 0 {
@@ -208,7 +210,7 @@ func TestEvolveSaveAndReplay(t *testing.T) {
 		}
 	}
 	if len(docs) < 3 {
-		t.Fatalf("in 80 days only %d of an upgrade, a move and a demolition", len(docs))
+		t.Fatalf("in 200 days only %d of an upgrade, a move and a demolition", len(docs))
 	}
 	end := w.TickCount() + 2*sim.DayTicks
 	ticks(w, end-w.TickCount())

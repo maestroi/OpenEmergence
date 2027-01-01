@@ -486,7 +486,24 @@ func (w *World) rehome(old int, do bool) bool {
 		before[i] = w.villagers[i].Home
 	}
 	w.buildings[old].Done = false // so that it does not count as a place
-	room := func(h int) bool { return w.couplesIn(h) < w.couplesFit(h) }
+	// houseFor picks the emptiest house the family fits in, with no
+	// other family in it when it can; only then any house it fits in.
+	houseFor := func(family []int, noOtherFamily bool) int {
+		best, fewest := -1, 0
+		for h, b := range w.buildings {
+			if b.Kind != "house" || !usable(b) {
+				continue
+			}
+			residents := w.residentsOf(h)
+			if noOtherFamily && w.hasOtherFamily(residents) {
+				continue
+			}
+			if w.fitsGroup(h, residents, family) && (best < 0 || len(residents) < fewest) {
+				best, fewest = h, len(residents)
+			}
+		}
+		return best
+	}
 	ok := true
 	for i := range w.villagers {
 		v := &w.villagers[i]
@@ -501,9 +518,9 @@ func (w *World) rehome(old int, do bool) bool {
 				family = append(family, j)
 			}
 		}
-		h := w.house(len(family), room)
+		h := houseFor(family, true)
 		if h < 0 {
-			h = w.house(len(family), nil)
+			h = houseFor(family, false)
 		}
 		if h < 0 {
 			ok = false

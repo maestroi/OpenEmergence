@@ -143,8 +143,8 @@ func TestEvolveUpgrade(t *testing.T) {
 	if b.X != 20 || b.Y != 24 || !slices.Equal(doors, w.Doors(1)) || b.Task != "" {
 		t.Errorf("the stone house is another building: %+v", b)
 	}
-	if w.room(1) != room+up.beds || up.beds < 1 || w.Name(1) != "stone house" {
-		t.Errorf("%s for %d people, was for %d", w.Name(1), w.room(1), room)
+	if w.room(1) != 10 || w.room(1) <= room || w.Name(1) != "stone house" {
+		t.Errorf("%s for %d people of one family, was for %d", w.Name(1), w.room(1), room)
 	}
 	if w.village.Wood > wood-up.wood || w.village.Stone > stone-up.stone {
 		t.Errorf("wood %d and stone %d left of %d and %d", w.village.Wood, w.village.Stone, wood, stone)
@@ -433,11 +433,20 @@ func TestEvolveMovesOnlyWhenItPays(t *testing.T) {
 	still("rebuild 0", func(w *World) { w.SetRule("rebuild", 0) })
 	still("shifts 0", func(w *World) { w.SetRule("shifts", 0) })
 	still("a food shortage", func(w *World) { w.village.Food = 10; w.rules.Set("harvest_food", 1); w.SetBrain(always("none")) })
-	still("nobody lives there", func(w *World) {
+	// A house with nobody in it does not move. This one is asked
+	// directly: households() would house the people moved out of
+	// house 3 in the empty house again, which is right — the move
+	// decision itself is what is under test here.
+	t.Run("nobody lives there", func(t *testing.T) {
+		t.Parallel()
+		w := farHouse(t)
 		for i := range w.villagers {
 			if v := &w.villagers[i]; v.Home == 3 {
 				v.Home = 1 + i%2
 			}
+		}
+		if w.moveOne(); w.move != nil && w.move.Old == 3 {
+			t.Fatalf("moves %+v", w.buildings[w.move.Old])
 		}
 	})
 	spot := func(w *World) (int, int) { // the best one, once the farm of the first morning stands

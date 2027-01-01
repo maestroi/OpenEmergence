@@ -90,7 +90,13 @@ func TestAdminRenameFamily(t *testing.T) {
 	if _, err := w.AdminRenameFamily(target.ID, old); err != nil {
 		t.Errorf("rename back to the family's own former name: %v", err)
 	}
-	other := w.Families()[1]
+	var other sim.FamilyInfo
+	for _, f := range w.Families() {
+		if f.ID != target.ID {
+			other = f
+			break
+		}
+	}
 	if _, err := w.AdminRenameFamily(target.ID, other.Name); err == nil || !strings.Contains(err.Error(), "already used by another family") {
 		t.Errorf("rename to another family's name: %v, want an already-used refusal", err)
 	}

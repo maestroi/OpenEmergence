@@ -879,15 +879,13 @@ func (w *World) planMoves() {
 				continue
 			}
 			lives := w.livesIn(h)
-			if w.room(h)-lives < len(group) {
+			if w.hasOtherFamily(w.residentsOf(h)) {
+				continue // a family lives there: the group keeps its own house
+			}
+			if !w.fitsGroup(h, w.residentsOf(h), group) {
 				continue // not a free place for the whole group
 			}
-			if couple && w.couplesIn(h)+1 > w.couplesFit(h) {
-				continue // the house is not made for another couple
-			}
-			if w.couplesIn(h) > 0 && w.room(h)-lives-len(group) < 1 {
-				continue // a single adult joining a couple must leave a bed spare
-			}
+			_ = couple
 			if best < 0 || dist < bestDist || dist == bestDist && lives < fewest {
 				best, bestDist, fewest = h, dist, lives
 			}
