@@ -91,6 +91,9 @@ func TestAdminRenameFamily(t *testing.T) {
 		t.Errorf("rename back to the family's own former name: %v", err)
 	}
 	other := w.Families()[1]
+	if other.ID == target.ID {
+		other = w.Families()[0]
+	}
 	if _, err := w.AdminRenameFamily(target.ID, other.Name); err == nil || !strings.Contains(err.Error(), "already used by another family") {
 		t.Errorf("rename to another family's name: %v, want an already-used refusal", err)
 	}

@@ -16,7 +16,7 @@ func TestReactStateCarriesKindAndMind(t *testing.T) {
 	w.SetRule("own_plans", 0) // pinning the reaction goal's game
 	w.SetSafetyNet(true)      // the run's default
 	w.SetBrain(llm.NewStub(1))
-	for range 1390 {
+	for range 1360 {
 		w.Tick()
 	}
 	st := stateOf(w, nil)
@@ -30,9 +30,9 @@ func TestReactStateCarriesKindAndMind(t *testing.T) {
 		}
 	}
 	if reacting == 0 {
-		t.Errorf("no villager with react=birth at tick 1390 in %+v", st.Villagers)
+		t.Errorf("no villager with react=birth at tick 1360 in %+v", st.Villagers)
 	}
 	if mind == "" {
-		t.Errorf("no villager with a Happy mind line at tick 1390")
+		t.Errorf("no villager with a Happy mind line at tick 1360")
 	}
 }

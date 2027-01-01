@@ -2,6 +2,14 @@ package sim
 
 import "testing"
 
+// sendFar puts villager i on a walk that it would not choose itself, however
+// far it is (canMake).
+func (w *World) sendFar(i, x, y int) bool {
+	w.villagers[i].fights = true
+	defer func() { w.villagers[i].fights = false }()
+	return w.walkTo(i, x, y, "")
+}
+
 // hungerWorld is a prepared world (schoolHomeWorld, with hunger_per_tick
 // restored to 1): villager 1 (an older child) stands 34-38 ticks from the
 // storehouse, carrying nothing, on a long walk away from the store, with
@@ -28,7 +36,7 @@ func hungerWorldFor(t *testing.T, idx, hunger int) *World {
 			if !ok || d < 34 || d > 38 {
 				continue
 			}
-			if !w.walkTo(idx, w.size-1-x, w.size-1-y, "") || len(v.path) < 30 {
+			if !w.sendFar(idx, w.size-1-x, w.size-1-y) || len(v.path) < 30 {
 				v.path = nil
 				continue
 			}
@@ -146,7 +154,7 @@ func TestSchoolHungerWalkingThroughDoorTurnsForMeal(t *testing.T) {
 	v := &w.villagers[1]
 	v.X, v.Y = 21, 23 // school door row
 	w.tick = 64
-	if !w.walkTo(1, 21, 40, "") {
+	if !w.sendFar(1, 21, 40) {
 		t.Fatal("could not set a southward walk through the door row")
 	}
 	w.Tick()
@@ -167,7 +175,7 @@ func TestSchoolHungerParticipantWalkTurnsForMeal(t *testing.T) {
 	if w.schoolBreakfast(1) {
 		t.Fatal("schoolBreakfast fires off the door row; this test wants the walk gate")
 	}
-	if !w.walkTo(1, 21, 45, "") {
+	if !w.sendFar(1, 21, 45) {
 		t.Fatal("could not set a southward walk")
 	}
 	w.Tick()

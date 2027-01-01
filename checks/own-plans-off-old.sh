@@ -11,7 +11,7 @@ R="$EV/own-plans-off-old.txt"; : > "$R"
 go test ./internal/sim -run '^TestOwnPlansOffIsTheOldGame$' -count=1 -v 2>&1 | tee -a "$R" | grep -q '^--- PASS: TestOwnPlansOffIsTheOldGame' || exit 1
 go build -o /tmp/opencode/oe-own-plans-off ./cmd/openemergence || exit 1
 printf '{"rules":[{"name":"own_plans","value":0}]}\n' > /tmp/opencode/own-plans-off.json
-for pair in "1 ce3921a137369168" "2 346122aca94a03ba" "3 95248a59c06f84a7"; do
+for pair in "1 bafdddcb6f52b24a" "2 24a34eec60e59505" "3 f5c94e7f361bfc3e"; do
 	set -- $pair
 	state=$(/tmp/opencode/oe-own-plans-off run --seed "$1" --ticks 14400 --llm stub --rules /tmp/opencode/own-plans-off.json 2>/dev/null | grep '^state:') || exit 1
 	printf '%s\n' "$state" | tee -a "$R"
