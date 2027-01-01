@@ -801,19 +801,10 @@ function layoutMap() {
   byId('fit').setAttribute('aria-pressed', String(!zoom));
 }
 
-// takeMap gives a new state its tiles. They never change while a world lives,
-// so the server leaves them out for a page that names the map it has. False: a
-// late answer about a map that is gone.
-let mapId = '', tiles, soil, stony;
+// takeMap fits the page to the size of the map.
 function takeMap(s) {
-  const id = s.map || '';
-  if (!s.tiles) {
-    [s.tiles, s.soil, s.stony] = [tiles, soil, stony];
-    return id === mapId;
-  }
-  [tiles, soil, stony] = [s.tiles, s.soil, s.stony];
-  mapId = id;
-  const size = Math.sqrt(tiles.length);
+  if (!s.tiles) return;
+  const size = Math.sqrt(s.tiles.length);
   if (size !== N) {
     N = size;
     MAP_PX = N*TILE;
@@ -821,7 +812,6 @@ function takeMap(s) {
     coverMap();
     layoutMap();
   }
-  return true;
 }
 // The night and the ground to tap on cover the whole map.
 function coverMap() {
@@ -1955,8 +1945,9 @@ function frame(now) {
 }
 
 function poll() {
-  fetch('/api/state' + (mapId && '?map=' + mapId)).then(r => r.json()).then(s => {
-    if (!takeMap(s)) return;
+  askState().then(s => { // state.js: /api/state
+    if (!s) return; // a later answer was faster
+    takeMap(s);
     state = s; window.__oeState = s; window.__oeSelected = selected;
     if (window.__oe3d && document.body.classList.contains('view3d')) window.__oe3d.setState(s);
     // goal-6 pause-sync fix: the page starts synced to the server's pause —

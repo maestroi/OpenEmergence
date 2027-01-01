@@ -505,6 +505,7 @@ body:not(.admin-open) #admin { display:none }
 <script src="/villagers.js"></script>
 <script type="module" src="/wa.js"></script>
 <script src="/list-helper.js"></script>
+<script src="/state.js"></script>
 <script src="/app.js"></script>
 <script type="module">
 let Renderer3D; // only where the server has the 3D models; without them this page is the 2D one alone
@@ -544,18 +545,17 @@ window.__oeSet3D = set; if (on) set(true);
 <script src="/families.js"></script>
 <script>
 // goal-5 M1 walking skeleton + M2b World actions + M2c new world and saves:
-// the admin panel reads the live village from the same /api/state the map
-// polls (brain mode, storehouse stock), its World controls POST
+// the admin panel reads the live village from the /api/state that the map
+// has (brain mode, storehouse stock), its World controls POST
 // /api/admin/storehouse|villager|rain, the new-world control POSTs
 // /api/admin/world, the Saves controls use /api/admin/saves(+ /load,
 // /download), its Save button uses the existing POST /api/save, and the
 // phone tab opens/closes the aside.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var map = ''; // the map this script has seen; it needs no tiles, so it names it
   function pollAdmin() {
-    fetch('/api/state' + (map && '?map=' + map)).then(function (r) { return r.json(); }).then(function (s) {
-      map = s.map || '';
+    var s = window.__oeState; // app.js asks for it
+    if (s) {
       var v = s.village || {}, b = s.brain || {};
       $('admin-brain-mode').textContent = b.mode === 'model' ? 'model' : 'stub';
       $('admin-brain-model').textContent = b.model || 'none';
@@ -568,8 +568,8 @@ window.__oeSet3D = set; if (on) set(true);
       $('admin-world-stock').textContent = 'food ' + (v.food || 0) + ' · wood ' + (v.wood || 0) +
         ' · stone ' + (v.stone || 0) + ' · fish ' + (v.fish || 0) +
         ' · population ' + (v.population || 0);
-    }).catch(function () { /* server not up yet */ });
-    setTimeout(pollAdmin, 1000);
+    }
+    setTimeout(pollAdmin, s ? 1000 : 100);
   }
   function showAdmin(open) { // layoutMap: the map takes the space a closed panel leaves
     document.body.classList.toggle('admin-open', open);

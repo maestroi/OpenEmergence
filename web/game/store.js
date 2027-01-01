@@ -2,6 +2,7 @@
 // view gets each state, and a panel draws again only when the part it asked for
 // has changed (useGame). Nothing here decides anything about the village.
 import { useState, useEffect, useRef } from '/vendor/preact/standalone.module.js';
+import '/state.js'; // askState
 
 const POLL = 500, HIDDEN = 5000; // milliseconds between two looks, and in a tab nobody sees
 
@@ -63,7 +64,7 @@ export async function post(url, body) {
 }
 
 // ---- the village's state ---------------------------------------------------
-let map = '', ground = {}, asked = 0;
+let asked = 0;
 export function person(id, s = game.state) { return s?.villagers.find(v => v.id === id); }
 export const living = s => (s?.villagers || []).filter(v => v.action !== 'grave');
 export const buildingAt = (s, x, y) => s?.buildings.find(b => b.x === x && b.y === y);
@@ -71,11 +72,7 @@ export const buildingAt = (s, x, y) => s?.buildings.find(b => b.x === x && b.y =
 export async function look() {
   const mine = ++asked, who = game.selected?.type === 'person' ? game.selected.id : 'none';
   try {
-    const r = await fetch(`/api/state?detail=${who}${map && '&map=' + map}`); if (!r.ok) throw Error(r.status);
-    const text = await r.text(), s = JSON.parse(text); if (mine !== asked) return; // a later one is on its way
-    s.seed = /"seed":(-?\d+)/.exec(text)?.[1] ?? s.seed; // longer than a number here can be
-    if (s.tiles) { map = s.map; ground = { tiles: s.tiles, soil: s.soil, stony: s.stony }; } else if (s.map !== map) { map = ''; return look(); } // another village
-    else Object.assign(s, ground);
+    const s = await askState(who); if (!s || mine !== asked) return; // a later one is on its way
     const old = game.state, patch = { state: s, offline: false };
     if (old && (old.seed !== s.seed || s.tick < old.tick)) { patch.samples = []; patch.selected = null; patch.follow = false; }
     // a place among the villagers may have somebody new in it

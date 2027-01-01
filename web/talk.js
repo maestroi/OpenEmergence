@@ -20,7 +20,7 @@ talkBox.append(talkHead, talkLines);
 mapWrap.append(talkBox);
 talkClose.addEventListener('click', () => { talkOpen = null; talkBox.hidden = true; });
 
-const talkKey = t => [mapId, t.a, t.b, t.since].join(' ');
+const talkKey = t => [state.map, t.a, t.b, t.since].join(' ');
 const pause = ms => new Promise(done => setTimeout(done, ms));
 
 async function openTalk(t) {

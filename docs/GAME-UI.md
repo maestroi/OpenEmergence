@@ -32,6 +32,21 @@ which keeps them for a week. A server gets the folder like this:
 No restart is needed when the folder is put there later. If one of four files
 that every village needs is missing, the folder counts as not there.
 
+## What goes over the line
+
+`cmd/openemergence/lighter.go`. Text is sent compressed (gzip), and a browser that
+has an answer already gets 304. The pages ask `/api/state?since=TAG`, where TAG
+names the state they have: the server remembers the last ones it sent and answers
+with what changed (`patchOf`), or with the whole state when it no longer knows that
+one. `web/state.js` puts it together, for both pages; what didn't change is the
+same object as before, so nothing may write into a state. Without `since` the
+answer is the whole state, as always.
+
+On a phone, with an empty cache and a town of 60: 4.8 MB in the first 20 seconds,
+4.1 of it models, then 0.12 MB a minute. `sh checks/phone-bytes.sh` measures it
+and fails above 7 MB and 1 MB a minute. A browser's network list shows 9 MB more:
+those are `data:` addresses inside the models, which come from memory.
+
 ## Three parts that know little of each other
 
     /api/state ──> store.js ──> world.js ──> web/3d/renderer.js
@@ -79,4 +94,5 @@ interface, Home goes to the village, Escape closes.
 ## Checks
 
     node web/game/words.test.mjs     the words and the tree
+    sh checks/phone-bytes.sh         what a phone downloads; without the models only the 2D page
     sh checks/game-page.sh           a real browser and a real mouse; needs the full packs or the small folder

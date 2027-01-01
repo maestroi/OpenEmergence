@@ -1477,7 +1477,7 @@ size of the save.
 
 `GET /api/state?map=ID` leaves the tiles out when ID is the `map` of the last
 answer, because they never change while a world lives. Without it the answer is
-complete.
+complete. The pages ask `?since=TAG` and get what changed (`docs/GAME-UI.md`).
 
 ## What comes first
 

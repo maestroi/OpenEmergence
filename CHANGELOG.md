@@ -12,6 +12,10 @@ are that version's section below (the release workflow extracts it verbatim).
   server that has the 3D models (`OE_3DASSETS`, `tools/pack-3d-models.py`), and the
   2D page is there as before on one that has not. Both are always at `/game` and
   `/classic`. See `docs/GAME-UI.md`.
+- **Less to download**: text goes compressed, and of the village only what
+  changed since the last look is sent. In a town of 60 the 3D page took 8.8 MB
+  in the first 20 seconds and 8.5 MB a minute after that, and now 4.8 and 0.12;
+  the 2D page took 11 and 23, and now 1.2 and 0.21. See `docs/GAME-UI.md`.
 - **Inventions** (rule `inventions`, off in a new world): people get ideas
   from their own work, are asked whether to try them, and try them out on a
   square of the map. A trial costs hours and goods and can fail; somebody
