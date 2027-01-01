@@ -178,7 +178,7 @@ func (w *World) walk(i int) {
 	if w.wear == nil {
 		w.wear = map[int]int{}
 	}
-	speed, worn := w.Rule("path_speed"), w.Rule("path_steps")
+	speed, worn := w.ruleAt(rulePathSpeed), w.ruleAt(rulePathSteps)
 	if w.cropSearch() && !v.fieldWalk && len(v.path) > 0 {
 		crosses := false
 		for _, s := range v.path {
@@ -200,12 +200,12 @@ func (w *World) walk(i int) {
 		if w.bridgeDone(t) {
 			cost = 100
 		} else if w.stonePathsOn() && w.stonePaths[t] {
-			cost = w.Rule("stone_speed")
+			cost = w.ruleAt(ruleStoneSpeed)
 		} else if w.wear[t] >= worn {
 			cost = 100
 		}
-		if w.planted(t) && !v.fieldWalk && w.Rule("crop_cost") != w.Rule("path_speed") {
-			cost = w.Rule("crop_cost")
+		if w.planted(t) && !v.fieldWalk && w.ruleAt(ruleCropCost) != w.ruleAt(rulePathSpeed) {
+			cost = w.ruleAt(ruleCropCost)
 		}
 		if v.stride < cost {
 			return

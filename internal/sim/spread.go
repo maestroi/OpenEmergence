@@ -85,8 +85,8 @@ func (w *World) underlyingShift(i int) int {
 			}
 		}
 		if v.Home >= 0 {
-			for j, o := range w.villagers {
-				if j != i && !o.Dead && !o.IsChild && o.Home == v.Home {
+			for j := range w.villagers {
+				if o := &w.villagers[j]; j != i && !o.Dead && !o.IsChild && o.Home == v.Home {
 					return w.spreadRaw(o.Name)
 				}
 			}
@@ -145,7 +145,7 @@ func (w *World) spreadNight(i int) bool {
 		}
 	}
 	v := &w.villagers[i]
-	if w.teacherOn() && (w.olderChild(i) || !v.IsChild && v.CanWrite && w.pupils() > 0) {
+	if (w.olderChild(i) || !v.IsChild && v.CanWrite) && w.teacherOn() && (v.IsChild || w.pupils() > 0) {
 		return w.IsNight()
 	}
 	bed, wake := 132+w.ShiftOf(i), 36+w.ShiftOf(i)

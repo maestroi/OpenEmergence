@@ -78,9 +78,10 @@ func (w *World) stoneTarget(i int) int {
 	}
 	slices.Sort(tiles) // map order is random: ties must go to the lowest tile
 	best, bestScore := -1, -1
+	worn := w.ruleAt(rulePathSteps)
 	for _, t := range tiles {
 		steps := w.wear[t]
-		if steps < w.Rule("path_steps") || w.stonePaths[t] || w.tiles[t] != Grass || walls[t] {
+		if steps < worn || w.stonePaths[t] || w.tiles[t] != Grass || walls[t] {
 			continue
 		}
 		claimed := false

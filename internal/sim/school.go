@@ -370,14 +370,11 @@ func (w *World) schoolBreakfast(i int) bool {
 // a school must stand: in a world without one, nobody is a participant.
 func (w *World) schoolMorningParticipant(i int) bool {
 	tod := w.tick % DayTicks
-	if tod < schoolWalkStart || tod >= schoolMorningEnd || !w.teacherOn() {
+	if tod < schoolWalkStart || tod >= schoolMorningEnd {
 		return false
 	}
 	v := &w.villagers[i]
-	if v.IsChild {
-		return w.olderChild(i)
-	}
-	return v.wasTeacher
+	return (v.wasTeacher && !v.IsChild || w.olderChild(i)) && w.teacherOn()
 }
 
 // schoolEarly reports whether i has breakfast before the 06:00 walk: an

@@ -41,7 +41,7 @@ func (w *World) appetite(i int) int {
 	if w.tick%2 == 1 && w.Small(i) {
 		return 0
 	}
-	return w.Rule("hunger_per_tick")
+	return w.ruleAt(ruleHungerTick)
 }
 
 // carers are those who look after child c and share the time it takes: its old
