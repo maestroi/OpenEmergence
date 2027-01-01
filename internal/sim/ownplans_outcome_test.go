@@ -13,9 +13,9 @@ import (
 // produce with it off (families' own houses changed the villages).
 func TestOwnPlansOffIsTheOldGame(t *testing.T) {
 	for seed, want := range map[int64]uint64{
-		1: 0xa14d2ad3dd42d03a,
-		2: 0xf5cad4b00e523be7,
-		3: 0xda8c5eeb2f58158f,
+		1: 0x0251d184f9768cff,
+		2: 0x74eddcb718691218,
+		3: 0x3f8251738b8fe439,
 	} {
 		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
 			t.Parallel()

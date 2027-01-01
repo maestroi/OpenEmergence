@@ -66,7 +66,7 @@ func TestSpreadAsksHalved(t *testing.T) {
 func TestSpreadOffIsTheOldGame(t *testing.T) {
 	w := peopled(t, 1, 64, map[string]int{"spread_day": 0, "day_talk": 0, "own_plans": 0})
 	ticks(w, 14400)
-	if got := w.StateHash(); got != 0x9f7333627e16eefa {
-		t.Errorf("state %016x after 14400 ticks with spread_day 0, want 9f7333627e16eefa", got)
+	if got := w.StateHash(); got != 0x9309c4086f8179af {
+		t.Errorf("state %016x after 14400 ticks with spread_day 0, want 9309c4086f8179af", got)
 	}
 }

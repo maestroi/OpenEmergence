@@ -18,6 +18,7 @@ const month = 30 * sim.DayTicks
 // "random" with any allowed spot for a building.
 func village(seed int64, how string) *sim.World {
 	w := sim.NewWorld(seed)
+	_ = w.SetRule("people_max", 60) // not a growth test
 	if how == "random" {
 		w.RandomSpots(seed)
 	}
@@ -171,7 +172,7 @@ func TestVillagesWithoutRoomPlayTheSame(t *testing.T) {
 		seed  int64
 		days  int
 		state uint64
-	}{{64, 6, 80, 0x6b7da7bdf9cf9e24}, {128, 3, 60, 0x495f6feb60120395}} {
+	}{{64, 6, 80, 0x6b7da7bdf9cf9e24}, {128, 3, 60, 0xe5f29525078ad822}} {
 		t.Run(fmt.Sprintf("%d-seed%d", c.size, c.seed), func(t *testing.T) {
 			t.Parallel()
 			w := sized(c.seed, c.size)

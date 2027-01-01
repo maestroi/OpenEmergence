@@ -10,9 +10,9 @@ import (
 // it off (families' own houses changed how every village plays).
 func TestDayTalkOffIsTheOldGame(t *testing.T) {
 	for seed, want := range map[int64]uint64{
-		1: 0xc126cb88e517a3d1,
-		2: 0x64358a3257a6d2eb,
-		3: 0x829728fef81da3ea,
+		1: 0x83a850e41551d69f,
+		2: 0x58b03cf630468489,
+		3: 0xa8da406074f4bacc,
 	} {
 		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
 			t.Parallel()

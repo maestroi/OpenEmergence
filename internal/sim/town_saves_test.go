@@ -16,8 +16,11 @@ import (
 func townWorld(t *testing.T, seed int64) *sim.World {
 	t.Helper()
 	w := sim.NewWorld(seed)
-	w.SetRule("day_talk", 0)  // the save points are those of these seeds before day talk
-	w.SetRule("own_plans", 0) // and before plans of their own
+	w.SetRule("day_talk", 0)                            // the save points are those of these seeds before day talk
+	w.SetRule("own_plans", 0)                           // and before plans of their own
+	if err := w.SetRule("people_max", 60); err != nil { // and not about growth
+		t.Fatal(err)
+	}
 	if err := w.SetRule("pit_at", 1000); err != nil {
 		t.Fatal(err)
 	}

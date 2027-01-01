@@ -197,8 +197,19 @@ func TestEvolveUpgradeBeforeANewHouse(t *testing.T) {
 	w := farHouse(t)
 	until(t, w, 2, "a move", func() bool { return w.move != nil })
 	w.buildings[1].Level = 0
-	w.rules.Set("house_beds", 4) // full now
-	w.villagers[0].Home = -1
+	w.rules.Set("house_beds", 3) // four places, and four people are left in it
+	// Take the whole household outside, not one member: a house
+	// that fits the household reunited is a fitting house. The
+	// stone houses hold five singles each, full at the shared cap
+	// of five, so the household has no fitting house.
+	w.rules.Set("stone_house_shared", 5)
+	for _, group := range w.homeGroups() {
+		if slices.Contains(group, 0) {
+			for _, i := range group {
+				w.villagers[i].Home = -1
+			}
+		}
+	}
 	if w.lacks() == "house" {
 		t.Error("the village wants a new house")
 	}
