@@ -106,3 +106,35 @@ func TestReactKeptSums(t *testing.T) {
 		t.Error("nobody went anywhere, so this test saw nothing")
 	}
 }
+
+// A village saved while somebody has broken off a visit to eat or sleep goes on
+// like one that was never saved, and it replays.
+func TestReactSavesBrokenOff(t *testing.T) {
+	w := peopled(t, 1, 64, nil)
+	waits := func() bool {
+		for i, v := range w.Villagers() {
+			if !v.Dead && w.VisitWaits(i) {
+				return true
+			}
+		}
+		return false
+	}
+	for range 3 {
+		for !waits() {
+			if w.Tick(); w.CurrentTick() > 200*sim.DayTicks {
+				t.Fatal("nobody broke off a visit in 200 days")
+			}
+		}
+		doc := w.Snapshot()
+		loaded := load(t, doc)
+		for range 3 * sim.DayTicks {
+			w.Tick()
+			if loaded.Tick(); w.StateHash() != loaded.StateHash() {
+				t.Fatalf("tick %d: the loaded village differs from the one that was never saved", w.CurrentTick())
+			}
+		}
+		if r := sim.ReplaySave(roundTrip(t, doc)); !r.OK {
+			t.Errorf("replay differs at tick %d (%v)", r.DifferTick, r.Err)
+		}
+	}
+}

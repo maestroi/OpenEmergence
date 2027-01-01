@@ -305,3 +305,9 @@ func (w *World) Free(x, y int) bool { return w.groundFree(x, y) }
 
 // VisitArrived reports whether villager i has come to where its visit leads.
 func (w *World) VisitArrived(i int) bool { return w.villagers[i].reactArrived }
+
+// VisitWaits reports whether villager i has broken off a visit to eat or sleep.
+func (w *World) VisitWaits(i int) bool {
+	v := &w.villagers[i]
+	return v.reactActive && !v.reactArrived && v.shift.Goal != "visit"
+}
