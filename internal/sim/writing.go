@@ -63,11 +63,10 @@ func (w *World) knowsSubjectWell(i int, subject string) bool {
 	if v.Dead {
 		return false
 	}
-	if subject == "well" || inventionOf(subject) != nil {
-		return slices.Contains(v.Knows, subject)
+	if k := slices.Index(ShiftJobs, subject); k >= 0 {
+		return w.level(v.person.Work[k]) >= skilled
 	}
-	k := slices.Index(ShiftJobs, subject)
-	return k >= 0 && w.level(v.person.Work[k]) >= skilled
+	return slices.Contains(v.Knows, subject) // the well and the inventions
 }
 
 // subjectKnown reports whether somebody living knows the subject well.

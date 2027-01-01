@@ -145,7 +145,9 @@ type quickHash struct {
 	seen        []uint64 // for note: which keys there are
 	value       []int
 	text        []byte
-	shifts      []shiftText // by villager
+	shifts      []shiftText   // by villager
+	inventors   []inventorSum // by villager (inventions.go)
+	made        madeSum
 }
 
 // shiftText is what shiftOf last wrote for one villager.

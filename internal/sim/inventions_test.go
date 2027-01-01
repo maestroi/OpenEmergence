@@ -215,3 +215,18 @@ func TestInventionsStayFast(t *testing.T) {
 		t.Errorf("inventions take %.1f%% of the time, want at most 3%%", share)
 	}
 }
+
+// What the state hash keeps of the inventions is what it would work out now,
+// in every tick of a village that finds things, makes them and loses them.
+func TestInventionsKeptSums(t *testing.T) {
+	w := peopled(t, 1, 64, withInventions)
+	for range 150 * sim.DayTicks {
+		w.Tick()
+		if stale := w.StaleHash(); stale != "" {
+			t.Fatal(stale)
+		}
+	}
+	if s := w.InventionStats(); s.Trials == 0 || len(w.Inventions()) == 0 {
+		t.Error("nothing was tried or made, so this test saw no change")
+	}
+}

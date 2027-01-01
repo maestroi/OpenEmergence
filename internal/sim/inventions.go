@@ -456,7 +456,11 @@ func (w *World) groundFree(x, y int) bool {
 func (w *World) inventWork(i int) string {
 	v := &w.villagers[i]
 	in := &v.inventor
-	if !w.inventionsOn() || in.Task == "" && len(v.Knows) == 0 || w.fire != nil || w.short() {
+	if in.Task == "" && len(v.Knows) == 0 || !w.inventionsOn() {
+		return ""
+	}
+	look := w.tick%DayTicks == 50+i%40 // once a day: the search for a square is long
+	if in.Task == "" && !look && v.shift.Do != "fisher" && v.shift.Do != "forager" || w.fire != nil || w.short() {
 		return ""
 	}
 	if in.Task != "" {
@@ -481,7 +485,7 @@ func (w *World) inventWork(i int) string {
 	if act := w.empty(i); act != "" || len(v.path) > 0 {
 		return act
 	}
-	if w.tick%DayTicks == 50+i%40 { // once a day: the search for a square is long
+	if look {
 		w.makeMore(i)
 	}
 	return ""
@@ -622,18 +626,19 @@ func (in *Inventor) task(c *invention, x, y, tick int) {
 // foragers the other, when they know how.
 func (w *World) empty(i int) string {
 	v := &w.villagers[i]
-	kind, room := Traps, w.Rule("carry_cap")-v.carryTotal()
+	kind := Traps
 	if v.shift.Do == "forager" {
 		kind = Orchard
 	} else if v.shift.Do != "fisher" {
 		return ""
 	}
-	if room < 4 || !w.knows(i, kind) || w.foodRoom(w.villageFree()) <= 0 {
+	if !w.knows(i, kind) {
 		return ""
 	}
 	best, near := -1, 0
-	for k, m := range w.inventions.Made {
-		if m.Kind != kind || m.N < 4 {
+	for k := range w.inventions.Made {
+		m := &w.inventions.Made[k]
+		if m.N < 4 || m.Kind != kind {
 			continue
 		}
 		if d := abs(m.X-v.X) + abs(m.Y-v.Y); (best < 0 || d < near) && !w.claimed(i, m.X, m.Y) {
@@ -641,6 +646,10 @@ func (w *World) empty(i int) string {
 		}
 	}
 	if best < 0 {
+		return ""
+	}
+	room := w.Rule("carry_cap") - v.carryTotal()
+	if room < 4 || w.foodRoom(w.villageFree()) <= 0 {
 		return ""
 	}
 	m := &w.inventions.Made[best]
@@ -882,34 +891,78 @@ func (w *World) TryLine(i int) string {
 	return ""
 }
 
-// hashInventions adds its part to the state hash.
+// hashInventions adds its part to the state hash: the numbers that change, and
+// one sum each for the things on the map and for every villager.
 func (w *World) hashInventions(h *quickHash) {
 	in := &w.inventions
-	for _, n := range []int{in.Dried, in.Ideas, in.Trials, in.Failed, in.Again, in.Asked, len(in.Made)} {
+	for _, n := range [...]int{in.Dried, in.Ideas, in.Trials, in.Failed, in.Again, in.Asked} {
 		putInt(h, int64(n))
 	}
-	for _, m := range in.Made {
+	if k := &h.made; k.sum == 0 || !slices.Equal(k.of, in.Made) {
+		k.of, k.sum = append(k.of[:0], in.Made...), sumMade(in.Made)
+	}
+	h.add(h.made.sum)
+	for i := range w.villagers {
+		h.add(h.inventorOf(i, &w.villagers[i]))
+	}
+}
+
+// add takes a whole sum in one step.
+func (h *quickHash) add(sum uint64) { h.sum = (h.sum ^ sum) * fnvPrime }
+
+// inventorOf is the sum of sumInventor for villager i, worked out again only
+// when its part is another one.
+func (h *quickHash) inventorOf(i int, v *Villager) uint64 {
+	for i >= len(h.inventors) {
+		h.inventors = append(h.inventors, inventorSum{})
+	}
+	k := &h.inventors[i]
+	if k.sum == 0 || k.of != v.inventor || !slices.Equal(k.knows, v.Knows) {
+		k.of, k.knows, k.sum = v.inventor, append(k.knows[:0], v.Knows...), sumInventor(v)
+	}
+	return k.sum
+}
+
+// What hashInventions keeps, with what it was worked out from.
+type (
+	inventorSum struct {
+		of    Inventor
+		knows []string
+		sum   uint64
+	}
+	madeSum struct {
+		of  []Made
+		sum uint64
+	}
+)
+
+func sumMade(made []Made) uint64 {
+	h := &quickHash{sum: fnvStart}
+	putInt(h, int64(len(made)))
+	for _, m := range made {
 		putStr(h, m.Kind)
 		putStr(h, m.By)
 		for _, n := range [...]int{m.X, m.Y, m.Since, m.N, m.HX, m.HY} {
 			putInt(h, int64(n))
 		}
 	}
-	for i := range w.villagers {
-		v := &w.villagers[i]
-		p := &v.inventor
-		for _, n := range p.Days {
-			putInt(h, int64(n))
-		}
-		putStr(h, p.Idea)
-		putStr(h, p.Task)
-		for _, n := range [...]int{p.Tries, p.Next, p.X, p.Y, p.Began, p.Work, p.Hours} {
-			putInt(h, int64(n))
-		}
-		putByte(h, b2(p.Ask)|b2(p.Trial)<<1|b2(p.Fed)<<2)
-		putInt(h, int64(len(v.Knows)))
-		for _, k := range v.Knows {
-			putStr(h, k)
-		}
+	return h.sum
+}
+
+func sumInventor(v *Villager) uint64 {
+	h, p := &quickHash{sum: fnvStart}, &v.inventor
+	for _, n := range p.Days {
+		putInt(h, int64(n))
 	}
+	putStr(h, p.Idea)
+	putStr(h, p.Task)
+	for _, n := range [...]int{p.Tries, p.Next, p.X, p.Y, p.Began, p.Work, p.Hours} {
+		putInt(h, int64(n))
+	}
+	putByte(h, b2(p.Ask)|b2(p.Trial)<<1|b2(p.Fed)<<2)
+	putInt(h, int64(len(v.Knows)))
+	for _, k := range v.Knows {
+		putStr(h, k)
+	}
+	return h.sum
 }
