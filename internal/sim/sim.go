@@ -562,7 +562,6 @@ type World struct {
 	// layout.go: the steps on every square that has any, the squares walked
 	// today, and what picks among the allowed spots (only the proof sets it).
 	wear      map[int]int
-	wearList  []int // the key set of wear, kept by walk and fadePaths
 	dayWalked int
 	// stonepaths.go: squares paved with stone, and work banked on squares
 	// being paved (nil until the first stone work).
@@ -578,10 +577,12 @@ type World struct {
 	bridgeChecked    int
 	bridgeWantedTick int // -1 until bridgesWanted computes once
 	bridgeWantedVal  bool
-	// nbrs is the neighbour squares of every square, in dirs order,
-	// built once by the first search (layout.go, tidy.go). The map
-	// size never changes while a world lives, so it is never rebuilt.
-	nbrs [][]int
+	// ways.go: what lies on every square and the room to search in. The map
+	// size never changes while a world lives, so nbrs and unseen stay.
+	underfoot footing
+	ticking   bool // in Tick: nothing but the engine changes the map
+	nbrs      [][4]int32
+	unseen    []int32
 	// nearStore and nearStoreKey are the squares next to a finished
 	// storehouse, rebuilt only when a storehouse changes (engine.go);
 	// the scratch holds the key being read off the storehouses, so a
@@ -642,7 +643,7 @@ type World struct {
 	landOf   []int
 	landAt   int
 	landKnew map[int]bool // the bridge squares that stood then
-	queues   [3][]int32
+	queues   [4][]int32
 
 	talks []Talk // talk.go: for whoever watches, no part of the world
 

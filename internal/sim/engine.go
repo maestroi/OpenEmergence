@@ -27,6 +27,8 @@ import (
 // MaxAsksPerTick asks per villager per tick bounds instant-action chains.
 func (w *World) Tick() []Event {
 	w.tick++
+	w.ticking = true
+	defer func() { w.ticking = false }()
 	w.burned = nil // goal-9 M8b: last tick's burns are spent, never saved
 	w.yearsTick()
 	w.clearTheWay()
@@ -1186,6 +1188,7 @@ func (w *World) execute(i int, d Decision) bool {
 			return false
 		}
 		w.field[fi].Planted = true
+		w.groundChanged()
 		w.field[fi].Growth = 0
 		w.field[fi].Roots = w.rootsNow() // goal-8 M3: roots late in autumn and in winter
 		w.rootsPlanted(fi)               // goal-8 M7: the feed tells of the first winter roots
@@ -1209,6 +1212,7 @@ func (w *World) execute(i int, d Decision) bool {
 		}
 		v.Carry += add
 		w.field[fi].Planted = false // the tile is bare again
+		w.groundChanged()
 		w.field[fi].Growth = 0
 		w.field[fi].Roots = false // a bare square holds no crop (goal-8 M3)
 		w.wearTool(i, 1)          // one harvest is one use (GOAL "Tools")

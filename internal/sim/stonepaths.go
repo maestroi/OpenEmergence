@@ -138,6 +138,7 @@ func (w *World) stoneWork(i int) (act string) {
 					w.stonePaths = map[int]bool{}
 				}
 				w.stonePaths[t] = true
+				w.groundChanged()
 				v.workKind, v.stoneTile = "", -1
 				if len(w.stonePaths) == 1 {
 					w.say("The first stone path is laid.")
