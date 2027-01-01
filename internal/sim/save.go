@@ -350,28 +350,6 @@ type SaveDoc struct {
 // go on in the version it was made with.
 var ErrOtherVersion = errors.New("a village only goes on in the version it was made with")
 
-// preChangeRuleDefaults are the registry values a world ran with before the
-// jobs-system default change (T3a made the rules-less world live by
-// rules/thriving.json): shifts 0, storehouse_cap 100, catch_fish 1, and
-// the later rules that still exist at 0. A save from another version is
-// refused by checkVersion, so this list now only records what those
-// rules were before they existed — applyPreChangeDefaults gives a world
-// those values (TestOwnPlansOldSaveLoadsOff).
-var preChangeRuleDefaults = []struct {
-	name string
-	val  int
-}{{"shifts", 0}, {"storehouse_cap", 100}, {"catch_fish", 1}, {"spread_day", 0}, {"day_talk", 0}, {"own_plans", 0}, {"life_days", 120}, {"child_days", 12}}
-
-// applyPreChangeDefaults gives a world the rules a pre-change save ran with.
-func applyPreChangeDefaults(w *World) error {
-	for _, r := range preChangeRuleDefaults {
-		if err := w.Rules().setPlain(r.name, r.val); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // checkVersion is an ErrOtherVersion, in one sentence for whoever asked, unless
 // the document was written by this version. Between two releases the number stays
 // the same while rules come and go, so the list of rules has to match as well.
