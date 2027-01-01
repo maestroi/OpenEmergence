@@ -889,6 +889,7 @@ chatSize.addEventListener('keydown', e => {
 let drag, following = false;
 function follow(enabled) {
   following = enabled;
+  if (window.__oe3d) window.__oe3d.followId = enabled ? selected : null;
   byId('follow').textContent = enabled ? 'Stop following' : 'Follow';
   byId('follow').setAttribute('aria-pressed', String(enabled));
 }
@@ -1464,6 +1465,8 @@ function personNear(p) {
   }
   return id;
 }
+window.__oeSelect = id => select(id);
+window.__oeBuilding = b => { building = { x: b.x, y: b.y, name: b.name || b.kind }; byId('why').textContent = (b.name || b.kind) + (b.why ? ' — ' + b.why : '') + (b.gives ? ' · ' + b.gives : ''); };
 function select(id) {
   if (drag?.moved) return;
   byId('why').textContent = '';
@@ -1954,7 +1957,8 @@ function frame(now) {
 function poll() {
   fetch('/api/state' + (mapId && '?map=' + mapId)).then(r => r.json()).then(s => {
     if (!takeMap(s)) return;
-    state = s;
+    state = s; window.__oeState = s; window.__oeSelected = selected;
+    if (window.__oe3d && document.body.classList.contains('view3d')) window.__oe3d.setState(s);
     // goal-6 pause-sync fix: the page starts synced to the server's pause —
     // a reload over a paused world shows "Play" and one click resumes.
     const wantPaused = !!s.paused;

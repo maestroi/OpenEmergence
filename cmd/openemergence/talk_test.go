@@ -257,7 +257,7 @@ func TestTalkOnThePage(t *testing.T) {
 		t.Errorf("the state has no %s", want)
 	}
 	get("/talk.css")
-	if js := get("/talk.js"); strings.Contains(js, "innerHTML") || !strings.Contains(get("/"), `src="/talk.js"`) {
+	if js := get("/talk.js"); strings.Contains(js, "innerHTML") || !strings.Contains(get("/classic"), `src="/talk.js"`) {
 		t.Error("the page doesn't have talk.js as it should")
 	}
 }

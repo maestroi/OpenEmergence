@@ -6,6 +6,12 @@ are that version's section below (the release workflow extracts it verbatim).
 
 ## Unreleased
 
+- **The game page**: the village in 3D over the whole window, with a card for
+  whoever or whatever you tap, family trees, a chronicle of what the village
+  remembers, and views of its people, stores, buildings and work. It is `/` on a
+  server that has the 3D models (`OE_3DASSETS`, `tools/pack-3d-models.py`), and the
+  2D page is there as before on one that has not. Both are always at `/game` and
+  `/classic`. See `docs/GAME-UI.md`.
 - **Inventions** (rule `inventions`, off in a new world): people get ideas
   from their own work, are asked whether to try them, and try them out on a
   square of the map. A trial costs hours and goods and can fail; somebody

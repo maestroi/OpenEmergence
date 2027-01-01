@@ -7,6 +7,7 @@ skips exactly those on its own machine and runs the rest there. A check with a `
 import hashlib, json, os, signal, subprocess, sys, tempfile, time
 
 LIMIT = 2700  # seconds for one check
+os.environ.setdefault("OPENEMERGENCE_PAGE", "classic")  # the checks of the 2D page open "/" (admin_session.go, pageFile)
 VERIFY = " && ./verify.sh"  # checks that end in it go to one part, where it runs once for all of them
 ALL_TESTS = " && go test ./... -count=1"  # right before it: verify.sh runs the same tests
 

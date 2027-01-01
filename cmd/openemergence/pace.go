@@ -56,4 +56,5 @@ type paceJSON struct {
 	Mode       string  `json:"mode"`
 	DaySeconds float64 `json:"day_seconds"`
 	Text       string  `json:"text"`
+	Speed      int     `json:"speed,omitempty"` // 1, 4 or 16: which one is chosen
 }

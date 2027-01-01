@@ -41,6 +41,11 @@ For a two-minute tour, see [TRY-IT.md](TRY-IT.md).
 
 ## The page
 
+On a server that has the 3D models `/` is the game in 3D; on any other it is the 2D
+page, which the rest of this section describes. They are always at `/game` and
+`/classic` too. The models are not in this repository, the binary or the image:
+[docs/GAME-UI.md](docs/GAME-UI.md) says how a server gets them.
+
 The header shows the version of the running program, small and out of the
 way. The page shows the map — lakes, a river with fords, forests, berry
 bushes and the farm field, all generated from the seed — with the villagers as

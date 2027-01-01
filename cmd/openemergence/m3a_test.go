@@ -76,7 +76,7 @@ func TestAppJSServedWithPoll(t *testing.T) {
 			t.Errorf("/app.js must contain %q", want)
 		}
 	}
-	idx, err := http.Get(srv.URL + "/")
+	idx, err := http.Get(srv.URL + "/classic")
 	if err != nil {
 		t.Fatal(err)
 	}
