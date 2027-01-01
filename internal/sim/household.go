@@ -290,8 +290,27 @@ func (w *World) homelessGroups() [][]int {
 	return out
 }
 
-// homesShort reports whether the village needs another house.
-func (w *World) homesShort() bool { return len(w.homelessGroups()) > 0 }
+// homesShort reports whether the village needs another house: a
+// household with no fitting house, or, in the first month of a camp,
+// fewer than two free places in all. A camp has no upgrades to give
+// room, and a spare place is wanted before a couple is packed in
+// with lodgers; once the camp has houses of its own, a household
+// with a fitting house is housed well enough.
+func (w *World) homesShort() bool {
+	if len(w.homelessGroups()) > 0 {
+		return true
+	}
+	if w.stage != 0 || w.tick >= 30*DayTicks {
+		return false
+	}
+	free := 0
+	for h, b := range w.buildings {
+		if b.Kind == "house" && usable(b) {
+			free += w.houseCapacity(h) - w.livesIn(h)
+		}
+	}
+	return free < 2
+}
 
 // households is the day's turn: children grow up, couples form, everybody gets
 // a home and children are born.

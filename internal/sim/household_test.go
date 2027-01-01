@@ -303,6 +303,35 @@ func TestHomesShortOnlyWhenNoFittingHouse(t *testing.T) {
 	}
 }
 
+// A camp with fewer than two free places wants another house, even
+// when every household has a fitting one; a stone village, which
+// can upgrade a house, wants no house on free places alone.
+func TestCampWantsHouseWhenFreePlacesRunLow(t *testing.T) {
+	w := village(t, 5, 1) // one wooden house of five: no free place
+	marry(w, 0, 1)
+	for i := range w.villagers {
+		w.villagers[i].Home = 1
+	}
+	if !w.homesShort() {
+		t.Error("a camp with no free place: no house is wanted")
+	}
+	// A family of five fills a house outright and still fits it:
+	// past the first month, free places alone want no house.
+	w = village(t, 5, 1)
+	w.tick = 31 * DayTicks
+	marry(w, 0, 1)
+	for i := 2; i < 5; i++ {
+		w.villagers[i].IsChild = true
+		w.villagers[i].shift.Parents = [2]int{1, 2}
+	}
+	for i := range w.villagers {
+		w.villagers[i].Home = 1
+	}
+	if w.homesShort() {
+		t.Error("a stone village with a family that fits: a house is wanted on free places alone")
+	}
+}
+
 // Seven people without family in one stone house: six fit, one waits.
 func TestStoneHouseSharedCap(t *testing.T) {
 	w := village(t, 7, 1)

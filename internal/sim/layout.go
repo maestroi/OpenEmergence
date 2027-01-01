@@ -444,6 +444,27 @@ func (w *World) rate(kind string) func(x, y int) spot {
 			homeDoors = append(homeDoors, w.doorTile(b))
 		}
 	}
+	if kind == "school" {
+		// The teacher comes from the people who can write, so the
+		// school is judged by their homes, not by every home: a
+		// school near the average home can still be beyond reach
+		// of the only writer, and then nobody teaches.
+		var writerDoors []int
+		for h, b := range w.buildings {
+			if b.Kind != "house" || !b.Done {
+				continue
+			}
+			for i := range w.villagers {
+				if v := &w.villagers[i]; !v.Dead && !v.IsChild && v.CanWrite && v.Home == h {
+					writerDoors = append(writerDoors, w.doorTile(b))
+					break
+				}
+			}
+		}
+		if len(writerDoors) > 0 {
+			homeDoors = writerDoors
+		}
+	}
 	// school: how far the door is from each home — the nearest home is
 	// not enough, for a school by one home is far from every other.
 	var homeFields [][]int32
