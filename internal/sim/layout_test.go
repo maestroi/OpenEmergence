@@ -317,7 +317,10 @@ func TestLayoutStoresAndHomes(t *testing.T) {
 			t.Errorf("%s the village lacks %q, want %q", when, got, what)
 		}
 	}
-	want("storehouse", "with one store and no homes")
+	// A home comes before more store room while somebody sleeps
+	// outside and no fitting house stands: families' own houses
+	// put this case ahead of the second storehouse.
+	want("house", "with one store and no homes")
 	w.buildings = append(w.buildings, Building{Kind: "storehouse", Done: true})
 	want("house", "with two stores and no homes")
 	w.villagers = append(w.villagers, w.villagers[:4]...) // 24 people
