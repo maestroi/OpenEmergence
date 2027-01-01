@@ -265,8 +265,11 @@ bed by it. Hunger, small children, an empty store and what the village
 lacks still come first. The selected person's panel shows the plan near
 the top, with why and how far it is: "Wants to become a fair builder · level
 1 of 2 · day 3", "Wants to become the teacher · learning to write first ·
-step 1 of 2 · day 3", "Wants to live near its sibling Ada · 25 squares from
-its home · looking for a place · day 3".
+step 1 of 2 · day 3 · the children need a teacher who can write",
+"Wants to live near its sibling Ada · 25 squares from its home · looking
+for a place · day 3 · misses its sibling". The why is a reason, not the
+wish repeated, and a writer who taught yesterday or this morning is not
+offered a teacher plan at all — it is already the teacher.
 
 People talk about their plans, too: the holder says what it wants — "I want
 to live near you.", "My plan is to become a good builder. I am at level 1 of
@@ -288,12 +291,12 @@ It is the rule `own_plans`, 1 in a new world. The numbers are admin rules:
 The numbers above are tuned on twelve villages (seeds 1 to 12, map 64,
 built-in brain, 200 days, each played once with the rule on and once
 with it off, side by side — `TestOwnPlansOutcomes12`): on an average
-day 54% to 60% of the grown-ups hold a plan, the begun plans split
-closer 59%, live near 12%, teacher 12% and trade 18%, 53.8% of the
+day 53% to 60% of the grown-ups hold a plan, the begun plans split
+closer 59%, live near 12%, teacher 11% and trade 18%, 53.5% of the
 ended plans were reached (each kind reached in at least 8 villages),
-trade-plan holders did the plan's job on 2561 plan days against 1314
+trade-plan holders did the plan's job on 2583 plan days against 1341
 with the rule off, and with the rule on the villages together still
-have 646 of 650 people at the end, 98.1% of the food in store summed
+have 645 of 650 people at the end, 98.2% of the food in store summed
 over the days, and 3 starved deaths against 2 without it. The
 built-in brain values a live-near plan (family first), steers a trade
 plan only with four days of food in store and never off a farmer,

@@ -268,7 +268,7 @@ another site. The browser checks also need `chrome-headless-shell`.
     The run ends:
 
         survivors: 46
-        state: af7dd8b4c6f09d99
+        state: f4a659f275a1d0eb
 
 22. Serve a village and look at the plan near the top of the panel:
 
@@ -279,7 +279,7 @@ another site. The browser checks also need `chrome-headless-shell`.
     it is — on the seed-1 village at tick 2880 the browser check
     reads, exactly as in `/api/state`'s `own_plan`:
 
-        Wants to become the teacher · learning to write first · step 1 of 2 · day 21 · wants to learn to write, then become the teacher
+        Wants to become the teacher · learning to write first · step 1 of 2 · day 21 · the children need a teacher who can write
 
     The screenshot is `.git/openloop-evidence/own-plans-page.desktop.panel.panel.png`
     (and `.git/openloop-evidence/own-plans-page.phone.panel.panel.png`
@@ -304,14 +304,14 @@ another site. The browser checks also need `chrome-headless-shell`.
     in the report, for example from
     `.git/openloop-evidence/own-plans-matter.txt`:
 
-        totals: begun map[closer:1963 near:388 teacher:384 trade:585] reached map[closer:1314 near:159 teacher:34 trade:96] reachedSeeds map[closer:12 near:12 teacher:8 trade:12] pop 646/650 popSum 105547/105299 foodSum 3089446/3146626 starved 3/2 tradeDays 2561/1314
+        totals: begun map[closer:1954 near:398 teacher:372 trade:594] reached map[closer:1299 near:158 teacher:32 trade:95] reachedSeeds map[closer:12 near:12 teacher:8 trade:12] pop 645/650 popSum 105553/105299 foodSum 3089488/3146626 starved 3/2 tradeDays 2583/1341
 
-    That is: 54% to 60% of grown-ups holding a plan on an average
+    That is: 53% to 60% of grown-ups holding a plan on an average
     day in every village, each kind at least 10% of the plans begun,
-    53.8% of the ended plans reached (each kind reached in at least
-    8 villages), trade-plan holders doing the plan's job on 2561
-    plan days against 1314 with the rule off, and with the rule on
-    646 of 650 people at the end, 98.1% of the food in store summed
+    53.5% of the ended plans reached (each kind reached in at least
+    8 villages), trade-plan holders doing the plan's job on 2583
+    plan days against 1341 with the rule off, and with the rule on
+    645 of 650 people at the end, 98.2% of the food in store summed
     over the days, and 3 starved deaths against 2 without it.
 
 24. Outcome 10 — it stays fast:
