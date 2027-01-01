@@ -262,27 +262,6 @@ func (rs *Ruleset) Set(name string, value int) error {
 	return fmt.Errorf("unknown rule %s", name)
 }
 
-// setPlain sets one rule's value without the admin mark —
-// applyPreChangeDefaults (save.go) gives a world the pre-change values
-// of the rules that still exist, as its own rules did then.
-func (rs *Ruleset) setPlain(name string, value int) error {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	for i := range rs.rules {
-		if rs.rules[i].Name != name {
-			continue
-		}
-		if value < rs.rules[i].Min || value > rs.rules[i].Max {
-			return fmt.Errorf("rule %s: value %d outside %d..%d", name, value, rs.rules[i].Min, rs.rules[i].Max)
-		}
-		rs.rules[i].Value = value
-		rs.rules[i].Changed = value != rs.rules[i].Default
-		rs.republish()
-		return nil
-	}
-	return fmt.Errorf("unknown rule %s", name)
-}
-
 // Reset puts every rule back to its default and clears the changed marks —
 // the admin panel's one reset button.
 func (rs *Ruleset) Reset() {
