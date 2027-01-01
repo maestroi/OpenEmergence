@@ -302,3 +302,6 @@ func (w *World) KnowsNow(key string) bool { return w.somebodyKnows(key) }
 
 // Free reports whether nothing stands or grows on a square.
 func (w *World) Free(x, y int) bool { return w.groundFree(x, y) }
+
+// VisitArrived reports whether villager i has come to where its visit leads.
+func (w *World) VisitArrived(i int) bool { return w.villagers[i].reactArrived }
