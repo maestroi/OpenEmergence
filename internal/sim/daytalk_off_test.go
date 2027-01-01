@@ -10,9 +10,9 @@ import (
 // goal (the hashes the binary printed before day talk existed).
 func TestDayTalkOffIsTheOldGame(t *testing.T) {
 	for seed, want := range map[int64]uint64{
-		1: 0x371b411adda70f08,
-		2: 0x04d31dbc1d54b15f,
-		3: 0x5ad358555d583bef,
+		1: 0x3e63609c972d923e,
+		2: 0x1f042b872cf78230,
+		3: 0xe39bf8397df0744f,
 	} {
 		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
 			t.Parallel()

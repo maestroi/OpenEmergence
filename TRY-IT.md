@@ -227,11 +227,11 @@ another site. The browser checks also need `chrome-headless-shell`.
 
     You should see:
 
-        survivors: 43
-        state: 371b411adda70f08
+        survivors: 47
+        state: 3e63609c972d923e
 
     That is the state of the version before day talk. Seeds 2 and 3
-    give `04d31dbc1d54b15f` and `5ad358555d583bef`.
+    give `1f042b872cf78230` and `e39bf8397df0744f`.
 
 ## Families on day 400
 

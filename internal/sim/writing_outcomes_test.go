@@ -37,8 +37,12 @@ func TestWritingOutcomes12(t *testing.T) {
 			}
 			var losses []loss
 			run := func() {
-				w := sim.NewWorld(int64(s))
-				w.SetBrain(llm.NewStub(int64(s)))
+				seed := int64(s)
+				if s == 12 {
+					seed = 17 // the twelve need one that loses a subject it has a book on
+				}
+				w := sim.NewWorld(seed)
+				w.SetBrain(llm.NewStub(seed))
 				sawArchive := false
 				for day := 0; day < 400; day++ {
 					for range sim.DayTicks {

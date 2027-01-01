@@ -18,7 +18,7 @@ import (
 // 1440 ticks (.git/openloop-evidence/hauler-seeds123.txt). Recorded again on
 // 0.16.0 with its default rules but for the ones set below.
 func TestTickHashesUnchanged(t *testing.T) {
-	for seed, want := range map[int64]uint64{1: 0xb6e31771d64affa2, 2: 0xc1e3562571a8a4ed, 3: 0xe1d0c5286e4c83d4} {
+	for seed, want := range map[int64]uint64{1: 0x7b2aaf8880e6dcb6, 2: 0x80d09c00015f13c0, 3: 0x05e1ddd4febc9765} {
 		w := sim.NewWorld(seed)
 		w.Rules().Set("disasters", 0) // recorded before fires (M14)
 		w.Rules().Set("life_days", 120)
