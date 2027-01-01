@@ -26,11 +26,12 @@ func favourite(v sim.ChoiceView, want map[string]int, build bool, good int) stri
 			if missing && likes && v.Jobs[job] < want[job] {
 				return job
 			}
-			// Fisher has work always, but it is capped like the
-			// others: uncapped, whoever likes fishing before
-			// building took the job every morning and a site
-			// stood ready for days with no builder at all.
-			if !missing && hasWork(v, job, build, likes) && v.Jobs[job] < max(want[job], v.Adults/8) {
+			// Fisher is uncapped while nothing is being built;
+			// with a site open it takes its cap like the
+			// others, or whoever likes fishing before building
+			// takes the job every morning and the site stands
+			// ready with no builder at all.
+			if !missing && hasWork(v, job, build, likes) && (job == "fisher" && !build || v.Jobs[job] < max(want[job], v.Adults/8)) {
 				return job
 			}
 		}

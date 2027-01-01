@@ -1369,9 +1369,10 @@ func (w *World) lacks() string {
 		return "farm_plot"
 	case w.wantsPit(): // town.go: the loose rocks it can reach are nearly used up
 		return "quarry_pit"
-	case outside > 0 && w.toUpgrade("house") < 0 && !w.upgrading("house"):
-		// Somebody sleeps outside: a home comes before more store
-		// room, or a burned house waits while storehouses rise.
+	case outside > 0 && w.homesShort() && w.toUpgrade("house") < 0 && !w.upgrading("house"):
+		// Somebody sleeps outside and no fitting house stands
+		// empty: a home comes before more store room, or a
+		// burned house waits while storehouses rise.
 		return "house"
 	case w.villageCapacity() < 3*need && stores < 1+all/12,
 		stores < min(2, 1+all/12): // the second one shortens the ways the most

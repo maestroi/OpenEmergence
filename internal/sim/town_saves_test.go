@@ -38,7 +38,9 @@ func anyDug(doc sim.SaveDoc, kind string) bool {
 func TestTownSaves(t *testing.T) {
 	// --- the stock town world reaches every mid-state and is saved there ---
 	w := townWorld(t, 1)
-	const budget = 160 * sim.DayTicks
+	// 200 days: families' own houses put seed 1's road to the
+	// town stage a few days past the old 160.
+	const budget = 200 * sim.DayTicks
 	var hs []uint64 // the world's StateHash after every tick — the never-saved reference
 	var ticks [5]int
 	var docs [5]sim.SaveDoc

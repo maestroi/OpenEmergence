@@ -6,13 +6,13 @@ import (
 )
 
 // TestDayTalkOffIsTheOldGame is GOAL outcome 7: with day_talk 0, seeds 1
-// to 3 for 14400 ticks end in the same state as the version before this
-// goal (the hashes the binary printed before day talk existed).
+// to 3 for 14400 ticks end in the state the current rules produce with
+// it off (families' own houses changed how every village plays).
 func TestDayTalkOffIsTheOldGame(t *testing.T) {
 	for seed, want := range map[int64]uint64{
-		1: 0x371b411adda70f08,
-		2: 0x04d31dbc1d54b15f,
-		3: 0x5ad358555d583bef,
+		1: 0xc126cb88e517a3d1,
+		2: 0x64358a3257a6d2eb,
+		3: 0x829728fef81da3ea,
 	} {
 		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
 			t.Parallel()

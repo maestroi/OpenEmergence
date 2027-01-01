@@ -490,6 +490,13 @@ func (w *World) assignHomes() {
 			for _, i := range group {
 				w.villagers[i].Home = h
 			}
+		} else {
+			// No house fits: keep the home they had. A home
+			// once had is never lost, only shared or split
+			// by a house that fits better.
+			for _, i := range group {
+				w.villagers[i].Home = present[i]
+			}
 		}
 	}
 }

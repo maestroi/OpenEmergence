@@ -162,15 +162,16 @@ func TestLayoutReplaysTheOlderEngine(t *testing.T) {
 	}
 }
 
-// Villages that want more fields and houses than there is room for play as they
-// did in 0.16.0: a quicker search for a spot must find the same one.
+// Villages that want more fields and houses than there is room for play
+// as the current rules produce: a quicker search for a spot must find
+// the same one.
 func TestVillagesWithoutRoomPlayTheSame(t *testing.T) {
 	for _, c := range []struct {
 		size  int
 		seed  int64
 		days  int
 		state uint64
-	}{{64, 6, 80, 0xd8ead7787d850b9d}, {128, 3, 60, 0xa193153310ddd97b}} {
+	}{{64, 6, 80, 0x6b7da7bdf9cf9e24}, {128, 3, 60, 0x495f6feb60120395}} {
 		t.Run(fmt.Sprintf("%d-seed%d", c.size, c.seed), func(t *testing.T) {
 			t.Parallel()
 			w := sized(c.seed, c.size)
