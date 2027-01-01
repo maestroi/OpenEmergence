@@ -11,7 +11,8 @@ import (
 	"openemergence/internal/sim"
 )
 
-// TestVisitsProof measures what visits (react.go) cost and bring. By hand:
+// TestVisitsProof measures what visits (react.go) and long ways to work
+// (canMake in shift.go) cost and bring. By hand:
 // VISITS_PROOF="1 12 60" go test -run TestVisitsProof -v ./internal/sim
 // with the first seed, how many, and people_max; 400 days each. Hunger deaths
 // come by cause: a famine (less than a bite for everybody in store), a visit
@@ -23,6 +24,7 @@ func TestVisitsProof(t *testing.T) {
 	}
 	type sums struct {
 		starved, famine, visit, famines, setOut, arrived, events, visited, people, food int
+		spent, stone, houses, towns, asked                                              int // ticks walked at energy 0, stone brought in, and what stands at the end
 	}
 	all := make([]sums, seeds)
 	var wg sync.WaitGroup
@@ -61,6 +63,9 @@ func TestVisitsProof(t *testing.T) {
 						dead[i] = true
 						continue
 					}
+					if v.Energy == 0 && w.Walking(i) {
+						r.spent++
+					}
 					if w.Reacting(i) {
 						trip[i] = w.CurrentTick()
 					}
@@ -71,11 +76,18 @@ func TestVisitsProof(t *testing.T) {
 				}
 			}
 			for _, d := range w.DayStats() {
+				r.stone += d.StoneIn
 				if d.Day >= 300 {
 					r.people += d.Population
 					r.food += d.Stock.Food + d.Stock.Fish
 				}
 			}
+			rows := w.DayStats()
+			r.houses = rows[len(rows)-1].Buildings["house"]
+			if stage, _, _ := w.Stage(); stage == "town" {
+				r.towns = 1
+			}
+			r.asked = w.AskCounts()["decision"]
 			r.events, _, _, r.visited, _, _, r.setOut, _ = w.ReactStats()
 		}()
 	}
@@ -85,10 +97,12 @@ func TestVisitsProof(t *testing.T) {
 		a.starved, a.famine, a.visit, a.famines = a.starved+r.starved, a.famine+r.famine, a.visit+r.visit, a.famines+r.famines
 		a.setOut, a.arrived = a.setOut+r.setOut, a.arrived+r.arrived
 		a.events, a.visited, a.people, a.food = a.events+r.events, a.visited+r.visited, a.people+r.people, a.food+r.food
+		a.spent, a.stone, a.houses, a.towns = a.spent+r.spent, a.stone+r.stone, a.houses+r.houses, a.towns+r.towns
+		a.asked += r.asked
 	}
-	fmt.Printf("| seeds | people_max | starved | in a famine (how many) | on or after a visit | otherwise | events | with a visitor on the way | set out | arrived | people | food each |\n")
-	fmt.Printf("| %d-%d | %d | %d | %d (%d) | %d | %d | %d | %d | %d | %d | %.1f | %.2f |\n", first, first+seeds-1, most, a.starved, a.famine, a.famines, a.visit, a.starved-a.famine-a.visit,
-		a.events, a.visited, a.setOut, a.arrived, float64(a.people)/float64(100*seeds), float64(a.food)/float64(a.people))
+	fmt.Printf("| seeds | people_max | starved | in a famine (how many) | on or after a visit | otherwise | events | with a visitor on the way | set out | arrived | people | food each | ticks walked at energy 0 | stone brought in | houses | towns | questions |\n")
+	fmt.Printf("| %d-%d | %d | %d | %d (%d) | %d | %d | %d | %d | %d | %d | %.1f | %.2f | %d | %d | %d | %d | %d |\n", first, first+seeds-1, most, a.starved, a.famine, a.famines, a.visit, a.starved-a.famine-a.visit,
+		a.events, a.visited, a.setOut, a.arrived, float64(a.people)/float64(100*seeds), float64(a.food)/float64(a.people), a.spent, a.stone, a.houses, a.towns, a.asked)
 }
 
 // The state hash keeps one sum for each event (hashReaction). It is the one it

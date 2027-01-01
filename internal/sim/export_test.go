@@ -235,8 +235,12 @@ func (g *Guard) Check() string {
 		if hungry := min(100, g.hunger[i]+w.Rule("hunger_per_tick")); hungry > v.Hunger {
 			ate += (hungry - v.Hunger + w.Rule("eat_relief") - 1) / w.Rule("eat_relief")
 		}
-		wood += max(0, v.CarryWood-g.wood[i])
-		stone += max(0, v.CarryStone-g.stone[i])
+		had := [2]int{g.wood[i], g.stone[i]}
+		if v.Action == "take" { // somebody quick delivers and takes again in one tick
+			had = [2]int{}
+		}
+		wood += max(0, v.CarryWood-had[0])
+		stone += max(0, v.CarryStone-had[1])
 	}
 	if w.tick%DayTicks == 0 { // the hens are fed at the turn of the day
 		for _, b := range w.buildings {
@@ -311,3 +315,6 @@ func (w *World) VisitWaits(i int) bool {
 	v := &w.villagers[i]
 	return v.reactActive && !v.reactArrived && v.shift.Goal != "visit"
 }
+
+// Walking reports whether villager i is on its way somewhere.
+func (w *World) Walking(i int) bool { return len(w.villagers[i].path) > 0 && !w.villagers[i].Sleeping }
