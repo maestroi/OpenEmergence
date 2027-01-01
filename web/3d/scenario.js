@@ -5,11 +5,12 @@ const WATER = 2, TREE = 1, JOBS = ['farmer', 'farmer', 'fisher', 'woodcutter', '
 const NAMES = 'Mira Tomas Ana Kiran Bea Oskar Nila Remy Juno Pia Luna Isla Dina Felix Hugo Iris Jonas Kaya Leo Maja Noor Otto Petra Quinn Rosa Sami Tilda Umar Vera Wim Yara Zeno'.split(' ');
 const rnd = (a, b) => { let h = Math.imul(a + 11, 374761393) ^ Math.imul(b + 7, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 
-// villagers: how many; blocks: 1 for one village on a 64 map, 2 for four on 128
-export function scenario({ villagers = 60, hour = 10, season = 'summer', rain = false, tick = 0, blocks = 1, fire = false } = {}) {
-  const B = 64, n = B * blocks, tiles = new Array(n * n).fill(0), id = (x, y) => y * n + x;
+// villagers: how many; blocks: 1 for one village on a 64 map, 2 for four on 128;
+// size: a bigger map than they fill, with empty land around them; seed: of the coast
+export function scenario({ villagers = 60, hour = 10, season = 'summer', rain = false, tick = 0, blocks = 1, fire = false, size = 0, seed = 42 } = {}) {
+  const B = 64, n = Math.max(size, B * blocks), M = (n - B * blocks) / 2, tiles = new Array(n * n).fill(0), id = (x, y) => y * n + x;
   const soil = [], stony = [], paths = new Set(), stone = new Set(), field = [], bushes = [], saplings = [], bridges = [], buildings = [], sites = [], people = [], beds = [], spots = [];
-  for (let oy = 0; oy < n; oy += B) for (let ox = 0; ox < n; ox += B) {
+  for (let oy = M; oy < n - M; oy += B) for (let ox = M; ox < n - M; ox += B) {
     const at = (x, y) => id(ox + x, oy + y), put = (x, y, t) => { if (x >= 0 && y >= 0 && x < B && y < B) tiles[at(x, y)] = t; };
     const river = y => Math.round(43 + 3.4 * Math.sin(y / 64 * 6.283 + .6) + 1.6 * Math.sin(y / 32 * 6.283));
     for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) {
@@ -18,6 +19,7 @@ export function scenario({ villagers = 60, hour = 10, season = 'summer', rain = 
       if (x > 9 && x < 25 && y > 37 && y < 50) soil.push(at(x, y));
     }
     for (let y = 0; y < B; y++) for (let k = 0; k < 2; k++) put(river(y) + k, y, WATER);
+    for (let y = 0; y < M; y++) for (let k = 0; k < 2; k++) tiles[id(ox + river(0) + k, y)] = tiles[id(ox + river(B - 1) + k, n - 1 - y)] = WATER;
     for (let y = 12; y < 24; y++) for (let x = 38; x < 54; x++) if (Math.hypot((x - 46) / 6, (y - 18) / 4.4) < 1) put(x, y, WATER);
     const road = (x0, y0, x1, y1, paved) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { if (tiles[at(x, y)] === WATER) continue; tiles[at(x, y)] = 0; (paved ? stone : paths).add(at(x, y)); } };
     road(14, 30, 41, 30); road(46, 30, 52, 30); road(27, 15, 27, 45); road(21, 30, 33, 30, true); road(27, 25, 27, 35, true); road(18, 38, 27, 38); road(27, 21, 37, 21); road(37, 18, 38, 21); road(15, 24, 15, 30); road(33, 30, 33, 41); road(52, 25, 52, 30);
@@ -43,9 +45,9 @@ export function scenario({ villagers = 60, hour = 10, season = 'summer', rain = 
   const night = hour >= 22 || hour < 6, [streets, per] = [[...paths, ...stone], Math.ceil(villagers / (blocks * blocks))];
   const where = { farmer: 'field', fisher: 'bank', woodcutter: 'wood', forager: 'bush', quarrier: 'stone', builder: 'site' }, groups = Object.groupBy(spots.map((p, i) => [...p, i]), p => p[0]), per1 = spots.length / (blocks * blocks);
   const walk = k => { // up and down the main roads, one square a tick
-    const q = k % (blocks * blocks), ox = q % blocks * B, oy = Math.floor(q / blocks) * B, r = rnd(k, 3), len = r < .5 ? 26 : 29, u = (tick + Math.floor(r * 977)) % (len * 2), d = u < len ? u : len * 2 - u; return r < .5 ? [ox + 14 + d, oy + 30] : [ox + 27, oy + 15 + d]; };
+    const q = k % (blocks * blocks), ox = M + q % blocks * B, oy = M + Math.floor(q / blocks) * B, r = rnd(k, 3), len = r < .5 ? 26 : 29, u = (tick + Math.floor(r * 977)) % (len * 2), d = u < len ? u : len * 2 - u; return r < .5 ? [ox + 14 + d, oy + 30] : [ox + 27, oy + 15 + d]; };
   for (let i = 0; i < villagers; i++) {
-    const q = i % (blocks * blocks), j = Math.floor(i / (blocks * blocks)), ox = q % blocks * B, oy = Math.floor(q / blocks) * B, child = j % 6 === 5, job = child ? 'none' : JOBS[j % JOBS.length], r = rnd(i, 1), home = beds[i % beds.length], b = buildings[home];
+    const q = i % (blocks * blocks), j = Math.floor(i / (blocks * blocks)), ox = M + q % blocks * B, oy = M + Math.floor(q / blocks) * B, child = j % 6 === 5, job = child ? 'none' : JOBS[j % JOBS.length], r = rnd(i, 1), home = beds[i % beds.length], b = buildings[home];
     const v = { id: i, name: NAMES[i % NAMES.length] + (i >= NAMES.length ? ' ' + Math.floor(i / NAMES.length) : ''), job, is_child: child, old: !child && r > .88, carry: 0, action: 'idle', home, x: 0, y: 0 };
     if (night && r < .9) { const d = b.doors[0]; Object.assign(v, { action: 'sleep', x: d % n, y: Math.floor(d / n) }); if (j > 52) Object.assign(v, { x: ox + 22 + j % 9, y: oy + 35 + j % 2, home: null }); }
     else if (child) Object.assign(v, { x: ox + 26 + Math.floor(rnd(i, tick >> 3) * 7), y: oy + 33 + Math.floor(rnd(tick >> 3, i) * 4), focus: { short: 'playing' } });
@@ -54,7 +56,7 @@ export function scenario({ villagers = 60, hour = 10, season = 'summer', rain = 
     else { const [x, y] = walk(i); Object.assign(v, { action: 'move_to', x, y, carry: r < .9 ? 2 : 0 }); }
     people.push(v);
   }
-  const dead = [0, 1, 2, 3].map(k => ({ id: 9000 + k, name: 'grave' + k, action: 'grave', x: 34 + k % 3, y: 44 + (k > 2 ? 2 : 0) }));
+  const dead = [0, 1, 2, 3].map(k => ({ id: 9000 + k, name: 'grave' + k, action: 'grave', x: M + 34 + k % 3, y: M + 44 + (k > 2 ? 2 : 0) }));
   const minutes = Math.round(hour * 60), time = String(Math.floor(minutes / 60) % 24).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
-  return { seed: 42, tick, day: 60, time, rain, paused: false, size: n, map: 'scenario' + blocks, tiles, soil, stony, bushes, field, saplings, buildings, bridges, paths: [...paths], stone_paths: [...stone], graveyard: { x: 33, y: 43, w: 5, h: 4 }, season: { name: season, text: season }, villagers: [...people, ...dead], talks: [], village: { sites } };
+  return { seed, tick, day: 60, time, rain, paused: false, size: n, map: 'scenario' + blocks + n, tiles, soil, stony, bushes, field, saplings, buildings, bridges, paths: [...paths], stone_paths: [...stone], graveyard: { x: M + 33, y: M + 43, w: 5, h: 4 }, season: { name: season, text: season }, villagers: [...people, ...dead], talks: [], village: { sites } };
 }

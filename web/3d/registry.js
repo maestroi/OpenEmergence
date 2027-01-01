@@ -40,6 +40,5 @@ export function lookOf(b, r) {
 export const TREES = ['Resource_Tree1', 'Resource_Tree2', 'Resource_PineTree'].map(rts);
 export const ROCKS = ['Resource_Rock_1', 'Resource_Rock_2', 'Resource_Rock_3'].map(rts);
 export const PEBBLE = rts('Rock'), WHEAT = rts('Farm_FirstAge_Level1_Wheat');
-export const MOUNTAINS = ['Mountain_Group_1', 'Mountain_Group_2', 'MountainLarge_Single'].map(rts);
 export const STUMPS = rts('Resource_Tree_Group_Cut'), DOCK = rts('Dock_FirstAge'), FENCE = rts('TownCenter_FirstAge_Level1');
 export const CRATE = rts('Crate'), CRATES = rts('Crate_Big_Stack2'), BARREL = rts('Barrel'), LOGS = rts('Logs');

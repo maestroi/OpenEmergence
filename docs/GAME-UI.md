@@ -15,7 +15,7 @@ They are not in the repository, the binary or the image. From the full packs
 
     python3 tools/pack-3d-models.py          3dassets -> 3dmodels
 
-copies the 43 files the page uses, with the packs' licences (CC0), and leaves out
+copies the 40 files the page uses, with the packs' licences (CC0), and leaves out
 textures and movements nobody sees: 15 MB of 797, 4 MB on the way to a browser,
 which keeps them for a week. A server gets the folder like this:
 

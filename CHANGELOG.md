@@ -12,6 +12,11 @@ are that version's section below (the release workflow extracts it verbatim).
   server that has the 3D models (`OE_3DASSETS`, `tools/pack-3d-models.py`), and the
   2D page is there as before on one that has not. Both are always at `/game` and
   `/classic`. See `docs/GAME-UI.md`.
+- **The village lies on an island**: beyond the edge of the map the 3D page now draws
+  a beach and the sea, up to the horizon. The coast follows from the world's seed, the
+  river runs into the sea, and the sea follows the hour, the season and the rain. The
+  button for the whole land shows the whole island. Only the picture changed: the map
+  and the simulation are as they were. See `docs/3D-RENDERER.md`.
 - **Less to download**: text goes compressed, and of the village only what
   changed since the last look is sent. In a town of 60 the 3D page took 8.8 MB
   in the first 20 seconds and 8.5 MB a minute after that, and now 4.8 and 0.12;
