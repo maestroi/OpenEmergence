@@ -6,6 +6,18 @@ import (
 	"testing"
 )
 
+// plansWorld is shiftWorld with own_plans back on: shiftWorld pins it
+// 0 for the pre-plans shift tests, but these tests are about plans, so
+// checkOwnPlans, planMoves, talkPerson and OwnPlanLine must see it on.
+func plansWorld(t *testing.T, n, tod int, b Brain) *World {
+	t.Helper()
+	w := shiftWorld(t, n, tod, b)
+	if err := w.SetRule("own_plans", 1); err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
 func TestOwnPlanCandidatesCapAndKinds(t *testing.T) {
 	w := NewWorld(1)
 	if err := w.SetRule("own_plans", 1); err != nil {
@@ -44,7 +56,7 @@ func TestOwnPlanCandidatesCapAndKinds(t *testing.T) {
 }
 
 func TestOwnPlanApplyAndNoPlan(t *testing.T) {
-	w := shiftWorld(t, 3, 36, always("forager"))
+	w := plansWorld(t, 3, 36, always("forager"))
 	w.villagers[0].person.Work[0] = w.Rule("level_work") * 4 // farmer level 2
 	w.relations[0][1] = 10
 	w.relations[1][0] = 5
@@ -93,7 +105,7 @@ func feedText(w *World) string {
 
 func TestOwnPlanEndsReachedAndGivenUp(t *testing.T) {
 	// Trade reached: level 1 in builder meets the target.
-	w := shiftWorld(t, 3, 36, always("forager"))
+	w := plansWorld(t, 3, 36, always("forager"))
 	w.villagers[0].person.Work[5] = w.Rule("level_work") // builder level 1
 	w.villagers[0].ownPlan = OwnPlan{Kind: "trade", Job: "builder", Target: 1, Started: w.tick, Why: "x", Source: "stub"}
 	w.Tick()
@@ -108,7 +120,7 @@ func TestOwnPlanEndsReachedAndGivenUp(t *testing.T) {
 	}
 
 	// Get closer reached: the score reached FriendAt.
-	w = shiftWorld(t, 3, 36, always("forager"))
+	w = plansWorld(t, 3, 36, always("forager"))
 	w.relations[0][1] = FriendAt
 	w.villagers[0].ownPlan = OwnPlan{Kind: "closer", Other: 2, Started: w.tick, Why: "x", Source: "stub"}
 	w.Tick()
@@ -120,7 +132,7 @@ func TestOwnPlanEndsReachedAndGivenUp(t *testing.T) {
 	}
 
 	// Given up after own_plans_days without reaching it.
-	w = shiftWorld(t, 3, 36, always("forager"))
+	w = plansWorld(t, 3, 36, always("forager"))
 	if err := w.SetRule("own_plans_days", 1); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +146,7 @@ func TestOwnPlanEndsReachedAndGivenUp(t *testing.T) {
 	}
 
 	// Impossible: the other person died.
-	w = shiftWorld(t, 3, 36, always("forager"))
+	w = plansWorld(t, 3, 36, always("forager"))
 	w.villagers[1].Dead = true
 	w.villagers[0].ownPlan = OwnPlan{Kind: "closer", Other: 2, Started: w.tick, Why: "x", Source: "stub"}
 	w.Tick()
@@ -147,7 +159,7 @@ func TestOwnPlanEndsReachedAndGivenUp(t *testing.T) {
 }
 
 func TestOwnPlanLine(t *testing.T) {
-	w := shiftWorld(t, 3, 36, always("forager"))
+	w := plansWorld(t, 3, 36, always("forager"))
 	w.villagers[0].person.Work[0] = w.Rule("level_work") * 4
 	w.villagers[0].ownPlan = OwnPlan{Kind: "trade", Job: "builder", Target: 1, Started: w.tick, Why: "likes building", Source: "stub"}
 	line := w.OwnPlanLine(0)

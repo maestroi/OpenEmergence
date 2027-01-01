@@ -18,7 +18,7 @@ func hasCandidate(cands []OwnPlanCandidate, kind string) bool {
 func TestTeacherCandidates(t *testing.T) {
 	// A grown-up who cannot write, while somebody can, is offered the
 	// teacher plan with learning to write as the first step.
-	w := shiftWorld(t, 3, 36, always("forager"))
+	w := plansWorld(t, 3, 36, always("forager"))
 	w.villagers[0].CanWrite, w.villagers[1].CanWrite = false, true
 	if !hasCandidate(w.ownPlanCandidates(0), "teacher") {
 		t.Errorf("non-writer with a writer in the village: no teacher candidate in %v", w.ownPlanCandidates(0))
@@ -39,7 +39,7 @@ func TestTeacherCandidates(t *testing.T) {
 		t.Errorf("writer with a school: teacherCandidate = %+v, %v; want Level 1", c, ok)
 	}
 	// A writer with no school in reach is not.
-	w2 := shiftWorld(t, 3, 36, always("forager"))
+	w2 := plansWorld(t, 3, 36, always("forager"))
 	w2.villagers[0].CanWrite = true
 	if hasCandidate(w2.ownPlanCandidates(0), "teacher") {
 		t.Errorf("writer with no school: teacher candidate offered in %v", w2.ownPlanCandidates(0))
@@ -48,7 +48,7 @@ func TestTeacherCandidates(t *testing.T) {
 
 func TestTeacherApplyAndEnds(t *testing.T) {
 	// A writer begins the teacher plan.
-	w := shiftWorld(t, 3, 36, always("forager"))
+	w := plansWorld(t, 3, 36, always("forager"))
 	w.villagers[0].CanWrite = true
 	w.buildings = append(w.buildings, Building{Kind: "school", X: 40, Y: 10, Done: true})
 	w.villagers[0].ownPlanNeed = true
@@ -76,7 +76,7 @@ func TestTeacherApplyAndEnds(t *testing.T) {
 	}
 
 	// Reached: a counted morning at the school's door as the teacher.
-	w = shiftWorld(t, 3, 36, always("forager"))
+	w = plansWorld(t, 3, 36, always("forager"))
 	w.villagers[0].CanWrite = true
 	w.villagers[0].wasTeacher = true
 	w.villagers[0].atSchoolTicks = schoolMinTicks
@@ -90,7 +90,7 @@ func TestTeacherApplyAndEnds(t *testing.T) {
 	}
 
 	// Impossible: the school burned down.
-	w = shiftWorld(t, 3, 36, always("forager"))
+	w = plansWorld(t, 3, 36, always("forager"))
 	w.buildings = append(w.buildings, Building{Kind: "school", X: 40, Y: 10, Task: "ruin", Burn: 1})
 	w.villagers[0].ownPlan = OwnPlan{Kind: "teacher", Target: 1, Started: w.tick, Why: "x", Source: "stub"}
 	w.Tick()
@@ -102,7 +102,7 @@ func TestTeacherApplyAndEnds(t *testing.T) {
 	}
 
 	// Given up after own_plans_days while still learning to write.
-	w = shiftWorld(t, 3, 36, always("forager"))
+	w = plansWorld(t, 3, 36, always("forager"))
 	if err := w.SetRule("own_plans_days", 1); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestTeacherApplyAndEnds(t *testing.T) {
 }
 
 func TestTeacherPlanLine(t *testing.T) {
-	w := shiftWorld(t, 3, 36, always("forager"))
+	w := plansWorld(t, 3, 36, always("forager"))
 	w.villagers[0].ownPlan = OwnPlan{Kind: "teacher", Target: 0, Started: w.tick, Why: "loves children", Source: "stub"}
 	line := w.OwnPlanLine(0)
 	for _, want := range []string{"teacher", "learning to write first", "day 1", "loves children"} {
@@ -147,7 +147,7 @@ func nearHomes(t *testing.T, w *World) (otherHome, holderHome, freeHome int) {
 }
 
 func TestNearCandidates(t *testing.T) {
-	w := shiftWorld(t, 4, 36, always("forager"))
+	w := plansWorld(t, 4, 36, always("forager"))
 	nearHomes(t, w)
 	// Villager 1 is a parent of villager 0.
 	w.villagers[0].shift.Parents = [2]int{2, 0}
@@ -179,7 +179,7 @@ func TestNearCandidates(t *testing.T) {
 }
 
 func TestNearApplyEndsAndLine(t *testing.T) {
-	w := shiftWorld(t, 3, 36, always("forager"))
+	w := plansWorld(t, 3, 36, always("forager"))
 	nearHomes(t, w)
 	w.villagers[0].shift.Parents = [2]int{2, 0}
 	w.villagers[0].ownPlanNeed = true
@@ -211,7 +211,7 @@ func TestNearApplyEndsAndLine(t *testing.T) {
 		t.Errorf("feed lacks the near reached line: %v", w.Feed())
 	}
 	// Impossible: the other person died.
-	w = shiftWorld(t, 3, 36, always("forager"))
+	w = plansWorld(t, 3, 36, always("forager"))
 	w.villagers[1].Dead = true
 	w.villagers[0].ownPlan = OwnPlan{Kind: "near", Other: 2, Rel: "parent", Started: w.tick, Why: "x", Source: "stub"}
 	w.Tick()
@@ -224,7 +224,7 @@ func TestNearApplyEndsAndLine(t *testing.T) {
 }
 
 func TestPlanMoveSingle(t *testing.T) {
-	w := shiftWorld(t, 3, 0, always("forager"))
+	w := plansWorld(t, 3, 0, always("forager"))
 	w.village.Food = 0 // no births in the midnight turn
 	_, _, freeHome := nearHomes(t, w)
 	w.villagers[0].shift.Parents = [2]int{2, 0}
@@ -243,7 +243,7 @@ func TestPlanMoveSingle(t *testing.T) {
 }
 
 func TestPlanMoveCoupleWithChild(t *testing.T) {
-	w := shiftWorld(t, 4, 0, always("forager"))
+	w := plansWorld(t, 4, 0, always("forager"))
 	w.village.Food = 0
 	_, holderHome, freeHome := nearHomes(t, w)
 	// Villager 0 and 1 are a couple; villager 3 is their small child.
@@ -266,7 +266,7 @@ func TestPlanMoveCoupleWithChild(t *testing.T) {
 }
 
 func TestPlanMoveNoFreePlace(t *testing.T) {
-	w := shiftWorld(t, 3, 0, always("forager"))
+	w := plansWorld(t, 3, 0, always("forager"))
 	w.village.Food = 0
 	otherHome := len(w.buildings)
 	w.buildings = append(w.buildings, Building{Kind: "house", X: 5, Y: 5, Done: true})
@@ -284,7 +284,7 @@ func TestPlanMoveNoFreePlace(t *testing.T) {
 }
 
 func TestSaveOnMoveDay(t *testing.T) {
-	w := shiftWorld(t, 3, 0, always("forager"))
+	w := plansWorld(t, 3, 0, always("forager"))
 	w.village.Food = 0
 	nearHomes(t, w)
 	w.villagers[0].ownPlan = OwnPlan{Kind: "near", Other: 2, Rel: "parent", Started: w.tick, Why: "x", Source: "stub"}

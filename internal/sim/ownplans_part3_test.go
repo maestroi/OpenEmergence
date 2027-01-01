@@ -8,7 +8,7 @@ import (
 // TalkPerson carries the plan's own numbers, so a conversation says
 // the same as the panel line.
 func TestTalkPersonCarriesPlan(t *testing.T) {
-	w := shiftWorld(t, 3, 36, always("forager"))
+	w := plansWorld(t, 3, 36, always("forager"))
 	w.villagers[0].person.Work[5] = 0 // builder level 0
 	w.villagers[0].ownPlan = OwnPlan{Kind: "trade", Job: "builder", Target: 2, Started: w.tick, Why: "likes building", Source: "stub"}
 	v := w.talkPerson(0, 1)
@@ -44,7 +44,7 @@ func TestTalkPersonCarriesPlan(t *testing.T) {
 
 // The teacher line says which of the two steps it is on.
 func TestTeacherPlanLineSteps(t *testing.T) {
-	w := shiftWorld(t, 3, 36, always("forager"))
+	w := plansWorld(t, 3, 36, always("forager"))
 	w.villagers[0].ownPlan = OwnPlan{Kind: "teacher", Target: 0, Started: w.tick, Why: "loves children", Source: "stub"}
 	if line := w.OwnPlanLine(0); !strings.Contains(line, "step 1 of 2") {
 		t.Errorf("learning line %q lacks step 1 of 2", line)
@@ -59,7 +59,7 @@ func TestTeacherPlanLineSteps(t *testing.T) {
 // An ended plan is kept in the life story, reached and given up
 // alike, with the same other person and end the feed said.
 func TestLifeKeepsEndedPlan(t *testing.T) {
-	w := shiftWorld(t, 3, 36, always("forager"))
+	w := plansWorld(t, 3, 36, always("forager"))
 	w.Tick()                                             // the book begins
 	w.villagers[0].person.Work[5] = w.Rule("level_work") // builder level 1
 	w.villagers[0].ownPlan = OwnPlan{Kind: "trade", Job: "builder", Target: 1, Started: w.tick, Why: "x", Source: "stub"}
@@ -81,7 +81,7 @@ func TestLifeKeepsEndedPlan(t *testing.T) {
 		t.Errorf("feed lacks the reached line: %v", w.Feed())
 	}
 
-	w = shiftWorld(t, 3, 36, always("forager"))
+	w = plansWorld(t, 3, 36, always("forager"))
 	w.Tick()
 	w.villagers[1].Dead = true
 	w.villagers[0].ownPlan = OwnPlan{Kind: "closer", Other: 2, Started: w.tick, Why: "x", Source: "stub"}
