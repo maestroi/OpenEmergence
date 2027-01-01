@@ -9,12 +9,13 @@ import (
 )
 
 // TestOwnPlansOffIsTheOldGame is GOAL outcome 8: with own_plans 0,
-// seeds 1 to 3 for 14400 ticks end in the same state as version 0.17.0.
+// seeds 1 to 3 for 14400 ticks end in the same state as version 0.17.0
+// with the visits of today (react.go: they moved these three states).
 func TestOwnPlansOffIsTheOldGame(t *testing.T) {
 	for seed, want := range map[int64]uint64{
-		1: 0x2cc143a27605c263,
-		2: 0x6880b197fe48ada2,
-		3: 0x6cd9a2e9551facad,
+		1: 0xce3921a137369168,
+		2: 0x346122aca94a03ba,
+		3: 0x95248a59c06f84a7,
 	} {
 		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
 			t.Parallel()

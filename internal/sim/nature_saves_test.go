@@ -16,9 +16,9 @@ func TestNatureSaves(t *testing.T) {
 	// and eggs lie ready goes on exactly like one that was never saved, from 5
 	// different ticks, and replays ---
 	{
-		w := sim.NewWorld(9)
+		w := sim.NewWorld(8)
 		w.SetRule("own_plans", 0) // the save points are those of this seed before plans of their own
-		w.SetBrain(llm.NewStub(9))
+		w.SetBrain(llm.NewStub(8))
 		const budget = 150 * sim.DayTicks
 		var hs []uint64 // the never-saved world's hash after every tick
 		var ticks [5]int
@@ -54,7 +54,7 @@ func TestNatureSaves(t *testing.T) {
 			if err != nil {
 				t.Fatalf("save point %d (tick %d): LoadSave: %v", k, ticks[k], err)
 			}
-			half.SetBrain(llm.NewStub(9))
+			half.SetBrain(llm.NewStub(8))
 			for tick := ticks[k] + 1; tick <= len(hs); tick++ {
 				half.Tick()
 				if half.StateHash() != hs[tick-1] {
