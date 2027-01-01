@@ -367,6 +367,7 @@ type Villager struct {
 	ownPlan     OwnPlan
 	ownPlanNeed bool
 	ownPlanNext int
+	inventor    Inventor // inventions.go: its idea, its trial and what it is making
 
 	since int       // years.go: the tick it became single, of a dead one the tick it died
 	from  [2]string // years.go: the names of its parents, which stay when their graves are gone
@@ -675,6 +676,8 @@ type World struct {
 	ownPlanBegunBy   map[string]int // plans begun, by kind
 	ownPlanReachedBy map[string]int // plans reached, by kind
 	ownPlanNearBad   int            // "live near" reached beyond own_plans_near
+	inventions       Inventions     // inventions.go
+	noInvention      string         // tests only: nobody ever thinks of this one
 
 	yard      Graveyard // tidy.go: the graveyard, empty until the first death
 	fieldOcc  []bool    // tidy: which squares are a field, rebuilt when the field list changes
@@ -1339,6 +1342,9 @@ func (w *World) StateHash() uint64 {
 	}
 	if w.ownPlansOn() {
 		w.hashOwnPlans(h) // ownplans.go: the plans ride the hash only with the rule on
+	}
+	if w.inventionsOn() {
+		w.hashInventions(h)
 	}
 	if w.size != DefaultMapSize { // or every state from before maps had a size would change
 		putInt(h, int64(w.size))

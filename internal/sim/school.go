@@ -533,6 +533,7 @@ func (w *World) schoolSubject(i, t int) int {
 // parent teaches, with no care penalty for an old teacher, never past
 // level 2.
 func (w *World) learnFromSchool(i, t int) {
+	w.inventLesson(i, t) // inventions.go
 	p, tp := &w.villagers[i].person, &w.villagers[t].person
 	k := w.schoolSubject(i, t)
 	_, hasArchive := w.archive()

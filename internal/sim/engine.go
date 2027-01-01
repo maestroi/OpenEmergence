@@ -666,6 +666,7 @@ func (w *World) endTick(events []Event, n0 int) []Event {
 		w.henDay()          // goal-8 M4: the henhouses eat, lay and multiply at the day's turn
 		w.childKnowledge()  // goal-9 M12: a child with a living parent who knows learns at midnight
 		w.childWriting()    // writing: a child with a living parent who can write can write (school.go: slowly at home)
+		w.inventDay()       // inventions.go
 		w.workshopIdeaDue() // school: the idea of writing does not wait for ever past the first workshop
 	}
 	w.peopleTick()
@@ -1207,6 +1208,7 @@ func (w *World) execute(i int, d Decision) bool {
 			add = w.Rule("root_food") // goal-8 M3: a root tile gives root_food
 			w.dayRoots++              // goal-8 M6: the metrics row carries the day's root harvests
 		}
+		add += w.rotated(i, fi) // inventions.go
 		if v.carryTotal()+add > w.Rule("carry_cap") {
 			add = w.Rule("carry_cap") - v.carryTotal()
 		}
@@ -1675,7 +1677,10 @@ func (w *World) execute(i int, d Decision) bool {
 					v.person.Work[k] = w.Rule("level_work") * skilled * skilled
 				}
 				what := "how to build a well"
-				if d.Target != "well" {
+				if c := inventionOf(d.Target); c != nil {
+					w.learnInvention(i, c.key)
+					what = "about " + c.name
+				} else if d.Target != "well" {
 					what = "the work of a " + d.Target
 				}
 				w.say("%s learned %s from %s's book.", v.Name, what, bk.Author)
@@ -2210,7 +2215,7 @@ func (w *World) villageCapacity() int {
 }
 
 func (w *World) villageFree() int {
-	free := w.villageCapacity() - (w.village.Food + w.village.Wood + w.village.Stone + w.village.Fish)
+	free := w.villageCapacity() + w.extraRoom() - (w.village.Food + w.village.Wood + w.village.Stone + w.village.Fish)
 	if free < 0 {
 		return 0
 	}

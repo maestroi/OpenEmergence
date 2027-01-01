@@ -269,6 +269,7 @@ func (w *World) wellBuildTick(i, si int) {
 // childKnowledge is the midnight turn of goal-9 M12: a child with a living
 // parent who knows learns it, without a line.
 func (w *World) childKnowledge() {
+	w.inventSpread() // inventions.go
 	for j := range w.villagers {
 		c := &w.villagers[j]
 		if c.Dead || !c.IsChild || w.knowsWell(j) {
@@ -287,6 +288,7 @@ func (w *World) childKnowledge() {
 // cause and whatever the `people` rule: when the dead one knew and nobody
 // living knows any more, the feed says it once.
 func (w *World) lastWellKnower(i int) {
+	w.lastInventor(i) // inventions.go
 	if !slices.Contains(w.villagers[i].Knows, "well") || w.anyKnowsWell() {
 		return
 	}

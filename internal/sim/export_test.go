@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"math/rand"
+	"slices"
 )
 
 // MapSize is the map most tests play on.
@@ -264,3 +265,40 @@ func (g *Guard) Check() string {
 	}
 	return ""
 }
+
+// WithoutInvention keeps everybody from ever thinking of one invention.
+func (w *World) WithoutInvention(key string) { w.noInvention = key }
+
+// LeaveOneKnower makes everybody but one grown-up forget an invention, lets that
+// one die, and says who it was, "" when nobody knew it.
+func (w *World) LeaveOneKnower(key string) string {
+	last := -1
+	for i := range w.villagers {
+		v := &w.villagers[i]
+		if v.Dead || !slices.Contains(v.Knows, key) {
+			continue
+		}
+		if last < 0 && !v.IsChild {
+			last = i
+			continue
+		}
+		v.Knows = slices.DeleteFunc(slices.Clone(v.Knows), func(k string) bool { return k == key })
+	}
+	if last < 0 {
+		return ""
+	}
+	w.villagers[last].Health, w.villagers[last].Hunger = 1, 100
+	return w.villagers[last].Name
+}
+
+// PutMade puts something an invention makes on the map, as if since long ago.
+func (w *World) PutMade(m Made) { w.inventions.Made = append(w.inventions.Made, m) }
+
+// FoodRoom is how much more food the store takes.
+func (w *World) FoodRoom() int { return w.foodRoom(w.villageFree()) }
+
+// KnowsNow reports whether somebody living knows an invention.
+func (w *World) KnowsNow(key string) bool { return w.somebodyKnows(key) }
+
+// Free reports whether nothing stands or grows on a square.
+func (w *World) Free(x, y int) bool { return w.groundFree(x, y) }
