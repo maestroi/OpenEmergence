@@ -20,7 +20,9 @@ go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
 printf '{"rules":[{"name":"own_plans","value":0}]}\n' > "$TMP/own-plans-off.json"
 # Day 3 minus 33 ticks: the first house has not finished yet.
 "$TMP/oe" run --seed 1 --ticks 200 --llm stub --rules "$TMP/own-plans-off.json" --save "$TMP/early.json" >/dev/null 2>&1 || die "the early village could not be played"
-"$TMP/oe" run --seed 10 --ticks 14400 --llm stub --rules "$TMP/own-plans-off.json" --save "$TMP/day100.json" >/dev/null 2>&1 || die "the day-100 village could not be played"
+# The village of TestDiscoveriesSeed6Day100: ten found, and not the fishing hut, the archive and the school.
+printf '{"rules":[{"name":"own_plans","value":0},{"name":"spread_day","value":0},{"name":"day_talk","value":0}]}\n' > "$TMP/day100-rules.json"
+"$TMP/oe" run --seed 6 --ticks 14400 --llm stub --rules "$TMP/day100-rules.json" --save "$TMP/day100.json" >/dev/null 2>&1 || die "the day-100 village could not be played"
 start() { # $1 = save file
   "$TMP/oe" serve --load "$1" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
   i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
@@ -144,7 +146,8 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     need(await click(`document.getElementById('discoveriesBtn')`, 'the Discoveries button') >= (mobile ? 44 : 30), 'the Discoveries button is too small');
     await until(`!document.getElementById('discoveries').hidden`, 'the list');
     const list = await text('#discoveriesList');
-    for (const want of ['House', 'Day 3', 'Farm plot', 'Day 11', 'Quarry pit', 'Day 61', 'Well', 'Day 78', 'Stone village', 'Day 92', 'Town', 'Stone paths', 'Day 93', 'Henhouse', 'Workshop', 'Day 95', 'Bridges', 'Day 98', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
+    for (const want of ['House', 'Farm plot', 'Quarry pit', 'Well', 'Stone village', 'Town', 'Stone paths', 'Henhouse', 'Workshop', 'Bridges', '???']) need(list.includes(want), size + ': the list lacks ' + want + ': ' + list);
+    for (const d of (await run(`fetch('/api/discoveries').then(r => r.json())`)).discoveries.filter(d => d.found)) need(list.includes(d.when), size + ': the list lacks ' + d.when + ' of ' + d.name + ': ' + list);
     need(!/fishing hut|archive|school/i.test(list), size + ': the list names an unfound one: ' + list);
     need((await run(`document.querySelectorAll('#discoveriesList li.unfound').length`)) === 3, size + ': not three ???');
     need(await run(`document.querySelectorAll('#discoveriesList .new').length === 0`), size + ': a first look marks things new');

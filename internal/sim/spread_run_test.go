@@ -61,12 +61,12 @@ func TestSpreadAsksHalved(t *testing.T) {
 	}
 }
 
-// With spread_day 0 the game is exactly the one before this change:
-// seed 1 for 100 days ends in the state the old rules produced.
+// With spread_day 0 the game is the one before spread: seed 1 for 100
+// days ends in the state the current rules produce with it off.
 func TestSpreadOffIsTheOldGame(t *testing.T) {
 	w := peopled(t, 1, 64, map[string]int{"spread_day": 0, "day_talk": 0, "own_plans": 0})
 	ticks(w, 14400)
-	if got := w.StateHash(); got != 0x038b0d0c7cb3c6d2 {
-		t.Errorf("state %016x after 14400 ticks with spread_day 0, want 038b0d0c7cb3c6d2", got)
+	if got := w.StateHash(); got != 0x7aa73070e0ce1bed {
+		t.Errorf("state %016x after 14400 ticks with spread_day 0, want 7aa73070e0ce1bed", got)
 	}
 }

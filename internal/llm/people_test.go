@@ -52,6 +52,37 @@ func TestStubFavouriteJob(t *testing.T) {
 	}
 }
 
+// Fisher is capped only while a site stands open, so a site does not
+// stand ready with no builder; a mere lack, with no site yet, leaves
+// fisher uncapped like before. Capping on build (site or lack) capped
+// fisher on most days and changed every village's play.
+func TestStubFisherCappedOnlyWhileSiteOpen(t *testing.T) {
+	do := func(change func(v *sim.ChoiceView)) string {
+		v := morning()
+		v.Reserve = 60
+		v.Adults = 20
+		v.Tastes = []string{"fisher", "builder", "farmer", "forager", "woodcutter", "quarrier", "hauler", "toolmaker"}
+		// Every want is already taken (farmer 1, forager 4, builder
+		// 2+20/12 = 3, hauler 1+20/16 = 2, woodcutter and quarrier
+		// left/3 each): only the second pass of favourite can
+		// answer, and it must not hand the person back to fisher
+		// while a site is open.
+		v.Jobs = map[string]int{"fisher": 10, "farmer": 1, "forager": 4, "builder": 3, "hauler": 2, "woodcutter": 3, "quarrier": 2}
+		change(&v)
+		c, err := NewStub(1).Choose(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.Do
+	}
+	if got := do(func(v *sim.ChoiceView) { v.Site = "house" }); got == "fisher" {
+		t.Errorf("with a site open a fisher at heart goes %s, want another job", got)
+	}
+	if got := do(func(v *sim.ChoiceView) { v.Lacks = "house" }); got != "fisher" {
+		t.Errorf("with only a lack and no site a fisher at heart goes %s, want fisher", got)
+	}
+}
+
 // The prompt says in a few words what somebody is like, and full jobs are off the
 // list but still allowed. Without shifts it is the prompt it was.
 func TestPeoplePrompt(t *testing.T) {

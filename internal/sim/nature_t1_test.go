@@ -18,7 +18,7 @@ func TestNatureT1LoadWorld(t *testing.T) {
 	for k := 0; k < 1440; k++ {
 		w.Tick()
 	}
-	if got := w.Survivors(); got != 32 {
-		t.Fatalf("the T1 load world ended with %d survivors, want 32", got)
+	if got := w.Survivors(); got != 33 {
+		t.Fatalf("the T1 load world ended with %d survivors, want 33", got)
 	}
 }

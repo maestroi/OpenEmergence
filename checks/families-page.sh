@@ -64,7 +64,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li').length > 0`, 'the families list');
   need(await run(`document.getElementById('familiesHeadingCount').textContent === '10 alive · 10 died out'`), 'the heading count is not 10 alive · 10 died out: ' + await run(`document.getElementById('familiesHeadingCount').textContent`));
   need(await run(`document.querySelectorAll('#familiesList li.alive').length === 10 && document.querySelectorAll('#familiesList li.died-out').length === 10`), 'the list is not 10 alive and 10 died out');
-  need(await run(`document.querySelectorAll('#familiesList li.alive')[0].innerText.includes('7 alive')`), 'the biggest family is not on top');
+  need(await run(`document.querySelectorAll('#familiesList li.alive')[0].innerText`).then(async t => t.includes(Math.max(...(await run(`fetch('/api/families').then(r => r.json())`)).families.map(f => f.alive)) + ' alive')), 'the biggest family is not on top');
   need(await run(`document.querySelector('#familiesList li.died-out p')?.textContent.includes('last was')`), 'a died-out family does not say who was last');
   need(await run(`document.documentElement.scrollWidth <= ${width}`), 'the page scrolls sideways');
   need(await run(`(()=>{const b=document.getElementById('families').getBoundingClientRect(); return b.left >= 0 && b.right <= ${width} && b.top >= 0 && b.bottom <= ${height}})()`), 'the list is cut off');

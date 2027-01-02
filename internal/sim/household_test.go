@@ -210,6 +210,250 @@ func (w *World) crowd(n int) {
 	}
 }
 
+// The stone-house rules hold: 10 of one family, 6 who are not, and a
+// wooden house holds 5 whoever lives there.
+func TestStoneHouseCapacities(t *testing.T) {
+	w := village(t, 6, 1)
+	w.buildings[1].Level = 1 // a stone house
+	if got := w.room(1); got != 10 {
+		t.Errorf("a stone house holds %d of one family, want 10", got)
+	}
+	if got := w.houseCapacity(1); got != 10 {
+		t.Errorf("an empty stone house holds %d, want 10", got)
+	}
+	marry(w, 0, 1)
+	w.villagers[2].IsChild, w.villagers[2].shift.Parents = true, [2]int{1, 2}
+	for i := 0; i < 3; i++ {
+		w.villagers[i].Home = 1
+	}
+	if got := w.houseCapacity(1); got != 10 {
+		t.Errorf("one family in a stone house holds %d, want 10", got)
+	}
+	w.villagers[3].Home = 1 // a stranger joins them
+	if got := w.houseCapacity(1); got != 6 {
+		t.Errorf("a family and a stranger in a stone house holds %d, want 6", got)
+	}
+	if err := w.SetRule("stone_house_family", 9); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.SetRule("stone_house_shared", 4); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.room(1); got != 9 {
+		t.Errorf("stone_house_family set to 9: room %d", got)
+	}
+	if err := w.SetRule("stone_house_shared", 99); err == nil {
+		t.Error("stone_house_shared 99 was accepted")
+	}
+	wood := village(t, 2, 1)
+	if got := wood.room(1); got != 5 {
+		t.Errorf("a wooden house holds %d, want 5", got)
+	}
+}
+
+// Families live together, a grown single child with a living parent, a
+// lone parent with their child, and people without family together.
+func TestHomesByFamily(t *testing.T) {
+	w := village(t, 10, 4)
+	w.SetRule("birth_reserve", 10000) // no births in this test
+	marry(w, 0, 1)
+	marry(w, 2, 3)
+	w.villagers[4].IsChild, w.villagers[4].shift.Parents = true, [2]int{1, 2}
+	w.villagers[5].shift.Parents = [2]int{1, 0}                               // grown, single, parent 0 lives
+	w.villagers[7].IsChild, w.villagers[7].shift.Parents = true, [2]int{7, 0} // parent 6
+	for i := range w.villagers {
+		w.villagers[i].Home = 1
+	}
+	w.households()
+	h := func(i int) int { return w.villagers[i].Home }
+	if h(0) != h(1) || h(0) != h(4) || h(0) != h(5) {
+		t.Errorf("couple, child and grown child live in %d, %d, %d, %d", h(0), h(1), h(4), h(5))
+	}
+	if h(2) != h(3) || h(2) == h(0) {
+		t.Errorf("second couple lives in %d, %d (first family in %d)", h(2), h(3), h(0))
+	}
+	if h(6) != h(7) || h(6) == h(0) || h(6) == h(2) {
+		t.Errorf("lone parent and child live in %d, %d", h(6), h(7))
+	}
+	if h(8) < 0 || h(8) != h(9) || h(8) == h(0) || h(8) == h(2) || h(8) == h(6) {
+		t.Errorf("people without family live in %d and %d, want one house of their own", h(8), h(9))
+	}
+}
+
+// A house is wanted only when a household has no fitting house: an
+// empty house that fits is no reason to build.
+func TestHomesShortOnlyWhenNoFittingHouse(t *testing.T) {
+	w := village(t, 2, 1)
+	marry(w, 0, 1)
+	if w.homesShort() {
+		t.Error("an empty house that fits the couple wants another house")
+	}
+	w = village(t, 4, 1)
+	marry(w, 0, 1)
+	marry(w, 2, 3)
+	for i := range w.villagers {
+		w.villagers[i].Home = 1
+	}
+	if !w.homesShort() {
+		t.Error("two couples in one house: no house is wanted")
+	}
+	w = village(t, 1, 0)
+	if !w.homesShort() {
+		t.Error("a person with no house at all: no house is wanted")
+	}
+}
+
+// A house that fits everybody in it wants no house, however few
+// free places it has left: two families filling nine of ten
+// places, and a family of five in its house of five, are both
+// housed well enough. Ordering a house on free places alone
+// builds houses in the first days instead of the village's
+// other lacks.
+func TestCampWantsNoHouseWhileFittingHouseStands(t *testing.T) {
+	// Two families, each in a house of its own, fill nine of the
+	// ten places: one free place in all, but every household has
+	// a fitting house.
+	w := village(t, 9, 2)
+	marry(w, 0, 1)
+	marry(w, 5, 6)
+	for i := 2; i < 5; i++ {
+		w.villagers[i].IsChild = true
+		w.villagers[i].shift.Parents = [2]int{1, 2}
+	}
+	for i := 7; i < 9; i++ {
+		w.villagers[i].IsChild = true
+		w.villagers[i].shift.Parents = [2]int{6, 7}
+	}
+	for i := range w.villagers {
+		if i < 5 {
+			w.villagers[i].Home = 1
+		} else {
+			w.villagers[i].Home = 2
+		}
+	}
+	if w.homesShort() {
+		t.Error("two families with fitting houses and one free place: a house is wanted")
+	}
+	w = village(t, 5, 1)
+	w.tick = 31 * DayTicks
+	marry(w, 0, 1)
+	for i := 2; i < 5; i++ {
+		w.villagers[i].IsChild = true
+		w.villagers[i].shift.Parents = [2]int{1, 2}
+	}
+	for i := range w.villagers {
+		w.villagers[i].Home = 1
+	}
+	if w.homesShort() {
+		t.Error("a family that fits its house: a house is wanted on free places alone")
+	}
+}
+
+// A couple split across present homes (one housed, one outside) with
+// no house that fits them beside the present residents is housed
+// together in a present home: the people without family who were
+// there give way, so restoring each member's own present home would
+// split the couple and the house stays within its room.
+func TestHomesSplitPresentCoupleHousedTogether(t *testing.T) {
+	w := village(t, 6, 1)    // one house of five
+	for i := 0; i < 5; i++ { // the house is full of singles
+		w.villagers[i].Home = 1
+	}
+	marry(w, 4, 5)     // 4 is housed, 5 sleeps outside
+	w.village.Food = 0 // no births in this test
+	w.households()
+	if w.villagers[4].Home != 1 || w.villagers[5].Home != 1 {
+		t.Errorf("the couple is not housed together in house 1: %d and %d", w.villagers[4].Home, w.villagers[5].Home)
+	}
+	if got := w.livesIn(1); got != w.room(1) {
+		t.Errorf("house 1 holds %d people, want its room (%d): the couple plus as many singles as fit", got, w.room(1))
+	}
+	if w.villagers[3].Home != -1 {
+		t.Errorf("the last single (3) still has home %d, want it displaced outside", w.villagers[3].Home)
+	}
+}
+
+// A household split across present homes takes the home most of it
+// already lives in, not an empty house elsewhere: moving a settled
+// family to a new, far house pushes its grown-ups beyond the
+// school's reach and splits children from the walk they know.
+func TestHomesSplitHouseholdStaysInPresentHome(t *testing.T) {
+	w := village(t, 4, 3) // houses 1, 2 and 3
+	marry(w, 0, 1)
+	w.villagers[2].IsChild, w.villagers[2].bornTick = true, 1
+	w.villagers[2].shift.Parents = [2]int{1, 2}
+	w.villagers[0].Home, w.villagers[1].Home = 3, 3
+	w.villagers[2].Home = 2 // the child lives apart from its parents
+	w.assignHomes()
+	for _, i := range []int{0, 1, 2} {
+		if w.villagers[i].Home != 3 {
+			t.Errorf("villager %d lives in %d, want the present home 3 of the rest of the household", i, w.villagers[i].Home)
+		}
+	}
+}
+
+// A couple split across a present stone house and outside is housed
+// together there once the singles give way, as in a wooden house: a
+// stone house holds six people who are not one family, so two
+// singles must give way for the couple.
+func TestHomesSplitPresentCoupleInStoneHouse(t *testing.T) {
+	w := village(t, 7, 1) // one house, made stone
+	w.buildings[1].Level = 1
+	for i := 0; i < 6; i++ { // the house is full of singles
+		w.villagers[i].Home = 1
+	}
+	marry(w, 5, 6)     // 5 is housed, 6 sleeps outside
+	w.village.Food = 0 // no births in this test
+	w.households()
+	if w.villagers[5].Home != 1 || w.villagers[6].Home != 1 {
+		t.Errorf("the couple is not housed together in house 1: %d and %d", w.villagers[5].Home, w.villagers[6].Home)
+	}
+	if got := w.livesIn(1); got != 6 {
+		t.Errorf("house 1 holds %d people, want 6 (the couple plus as many singles as fit)", got)
+	}
+}
+
+// A house that finishes while four people already live in it hands its
+// beds only to people who fit beside them, whole households at a time:
+// never past the house's room, and never squeezed in with a family.
+func TestAssignBedsFitsBesideResidents(t *testing.T) {
+	w := village(t, 12, 1)   // house at index 1, room 5, nobody housed
+	for i := 0; i < 4; i++ { // four singles already live in it
+		w.villagers[i].Home = 1
+	}
+	marry(w, 4, 5) // a couple sleeps outside
+	w.assignBeds(1)
+	if got := w.livesIn(1); got > w.room(1) {
+		t.Errorf("house 1 holds %d people, over its room of %d", got, w.room(1))
+	}
+	if w.villagers[4].Home != w.villagers[5].Home {
+		t.Errorf("assignBeds split the couple: %d and %d", w.villagers[4].Home, w.villagers[5].Home)
+	}
+	// A house holding a family takes no outsider while another place
+	// could hold them; the family itself is untouched.
+	w2 := village(t, 6, 1)
+	marry(w2, 0, 1)
+	w2.villagers[0].Home, w2.villagers[1].Home = 1, 1
+	w2.assignBeds(1)
+	if got := w2.livesIn(1); got != 2 {
+		t.Errorf("house 1 holding a family holds %d people, want 2", got)
+	}
+}
+
+// Seven people without family in one stone house: six fit, one waits.
+func TestStoneHouseSharedCap(t *testing.T) {
+	w := village(t, 7, 1)
+	w.buildings[1].Level = 1
+	w.SetRule("birth_reserve", 10000)
+	w.households()
+	if got := w.livesIn(1); got != 6 {
+		t.Errorf("a stone house with only singles holds %d, want 6", got)
+	}
+	if !w.homesShort() {
+		t.Error("a seventh person without family: no house is wanted")
+	}
+}
+
 func TestFamily(t *testing.T) {
 	w := village(t, 4, 0)
 	marry(w, 0, 1)

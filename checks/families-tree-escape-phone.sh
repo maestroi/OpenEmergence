@@ -20,9 +20,11 @@ go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
+FACTS=$(node checks/tree-facts.mjs "$S") || die "no family to look at"; export FACTS
 cat > "$TMP/drive.js" <<'JS'
 const { spawn } = require('child_process');
 const [chrome, port, url, out, tmp, width, height, name] = process.argv.slice(2);
+const F = JSON.parse(process.env.FACTS);
 const ch = spawn(chrome, ['--no-sandbox', '--remote-debugging-port=' + port, '--user-data-dir=' + tmp + '/profile-' + name, 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const need = (ok, what) => { if (!ok) throw new Error(what); };
@@ -54,18 +56,18 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await sleep(500);
   await click(`document.getElementById('familiesBtn')`, 'the Families button');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li.alive').length > 0`, 'the families list');
-  await click(`document.getElementById('family-row-8')`, 'the Ives family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the Ives tree');
-  need(await run(`document.getElementById('tree-8')?.querySelector('.who').textContent === 'Remy'`), 'tree-8 is not Remy');
-  await click(`document.getElementById('tree-8')`, 'Remy in the tree');
-  await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('Remy')`, "Remy's life story");
+  await click(`document.getElementById('family-row-${F.big.id}')`, 'the biggest family');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === ${F.big.people}`, 'the biggest tree');
+  need(await run(`document.getElementById('tree-${F.founder.id}')?.querySelector('.who').textContent === '${F.founder.name}'`), 'the founder in the tree is not ' + F.founder.name);
+  await click(`document.getElementById('tree-${F.founder.id}')`, 'the founder in the tree');
+  await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('${F.founder.name}')`, "Remy's life story");
   // Escape from the story, without using Back: back to the list.
   await escape();
   need(await run(`!document.getElementById('families').hidden`), 'Escape from the story left the families box closed');
   need(await run(`document.getElementById('familyTree').hidden && !document.getElementById('familiesList').hidden`), 'Escape from the story did not return to the list of families');
   need(await run(`document.getElementById('panel').hidden`), 'Escape from the story left the story panel open');
   need(await run(`!document.querySelector('#life h3') && !document.getElementById('treeBack')`), 'Escape from the story left the life story on screen');
-  need(await run(`document.activeElement.id === 'family-row-8'`), 'Escape did not focus the family row: ' + await run(`document.activeElement.id || document.activeElement.className`));
+  need(await run(`document.activeElement.id === 'family-row-${F.big.id}'`), 'Escape did not focus the family row: ' + await run(`document.activeElement.id || document.activeElement.className`));
   // Escape again: close the list.
   await escape();
   need(await run(`document.getElementById('families').hidden`), 'Escape did not close the list');

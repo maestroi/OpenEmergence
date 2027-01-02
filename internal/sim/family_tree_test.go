@@ -91,12 +91,29 @@ func TestFamilyTreeTwelveVillages(t *testing.T) {
 // The shapes outcome 3 names must actually occur: a person with
 // children by two partners (both parents standing in each child's
 // tree), and a person who married in (a parent outside the tree)
-// and has children in it. Seed 3, 400 days, has both (of the
-// seeds 1 to 12 only that one has children by two partners).
+// and has children in it. The first is rare: 6 of 36
+// villages have it by day 400 (7 before the families' houses), so these are
+// villages known to have had it, played until one has both.
 func TestFamilyTreeTwoPartnersAndMarriedIn(t *testing.T) {
 	t.Parallel()
-	w := playedVillages[3]().w
 	multiPartner, marriedIn := false, false
+	for _, seed := range []int64{14, 26, 27, 13, 18, 20} {
+		m, i := treeShapes(t, play400(seed).w)
+		multiPartner, marriedIn = multiPartner || m, marriedIn || i
+		if multiPartner && marriedIn {
+			return
+		}
+	}
+	if !multiPartner {
+		t.Error("no person has children by two partners, with both parents in the child's tree")
+	}
+	if !marriedIn {
+		t.Error("no married-in person has children in a tree whose parent is outside it")
+	}
+}
+
+func treeShapes(t *testing.T, w *sim.World) (multiPartner, marriedIn bool) {
+	t.Helper()
 	// Children by two partners: a child takes the name its parents
 	// have on the birth day, so children by a first partner can stand
 	// in a different family's tree from children by a second partner.
@@ -157,12 +174,7 @@ func TestFamilyTreeTwoPartnersAndMarriedIn(t *testing.T) {
 			multiPartner = true
 		}
 	}
-	if !multiPartner {
-		t.Error("no person has children by two partners, with both parents in the child's tree")
-	}
-	if !marriedIn {
-		t.Error("no married-in person has children in a tree whose parent is outside it")
-	}
+	return multiPartner, marriedIn
 }
 
 // TestFamilyTreeHasDepthAndPeople pins the tree the page must show:

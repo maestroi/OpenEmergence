@@ -19,7 +19,9 @@ func TestNatureSaves(t *testing.T) {
 		w := sim.NewWorld(9)
 		w.SetRule("own_plans", 0) // the save points are those of this seed before plans of their own
 		w.SetBrain(llm.NewStub(9))
-		const budget = 150 * sim.DayTicks
+		// 200 days: the henhouse comes late now, so eggs and a
+		// winter with roots only meet in the fourth winter.
+		const budget = 200 * sim.DayTicks
 		var hs []uint64 // the never-saved world's hash after every tick
 		var ticks [5]int
 		var docs [5]sim.SaveDoc

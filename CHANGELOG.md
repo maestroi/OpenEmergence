@@ -4,6 +4,21 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
+## 0.19.0
+
+- **A house belongs to a family.** Couples, their children, a grown child
+  without a partner and a lone parent with children live together. People
+  without family share houses of their own. A household that lives well
+  together stays where it is, and one that moves to be near somebody moves
+  as a whole.
+- **Stone houses hold more**: 10 people of one family, 6 who are not one
+  family (the new rules `stone_house_family` and `stone_house_shared` in the
+  admin panel). A wooden house still holds 5.
+- **A house is built for somebody**: only when a household has no house that
+  fits it, and an upgrade comes before a new house. A village has about a
+  third more houses than before, for as many people.
+- Somebody who dies on the way to a grave or a birth does not react any more.
+
 ## 0.18.0
 
 - **The game page**: the village in 3D over the whole window, with a card for

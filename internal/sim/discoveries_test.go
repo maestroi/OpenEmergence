@@ -31,8 +31,8 @@ func TestDiscoveriesSeed6Day100(t *testing.T) {
 	w := stubVillage(6)
 	playDays(w, 100)
 	want := map[string]int{
-		"house": 3, "farm_plot": 12, "quarry_pit": 60, "stone_village": 80,
-		"town": 81, "well": 81, "henhouse": 83, "workshop": 84, "bridges": 89, "stone_paths": 90,
+		"house": 3, "farm_plot": 10, "quarry_pit": 85, "stone_village": 64,
+		"town": 65, "well": 73, "henhouse": 64, "workshop": 66, "bridges": 94, "stone_paths": 64,
 	}
 	found, possible := 0, 0
 	for _, d := range w.Discoveries() {

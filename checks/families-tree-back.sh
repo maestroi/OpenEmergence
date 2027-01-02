@@ -22,9 +22,11 @@ go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
+FACTS=$(node checks/tree-facts.mjs "$S") || die "no family to look at"; export FACTS
 cat > "$TMP/drive.js" <<'JS'
 const { spawn } = require('child_process');
 const [chrome, port, url, out, tmp, width, height, name] = process.argv.slice(2);
+const F = JSON.parse(process.env.FACTS);
 const ch = spawn(chrome, ['--no-sandbox', '--remote-debugging-port=' + port, '--user-data-dir=' + tmp + '/profile-' + name, 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const need = (ok, what) => { if (!ok) throw new Error(what); };
@@ -53,16 +55,16 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await sleep(500);
   await click(`document.getElementById('familiesBtn')`, 'the Families button');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li.alive').length > 0`, 'the families list');
-  await click(`document.getElementById('family-row-8')`, 'the Ives family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the Ives tree');
-  need(await run(`document.getElementById('tree-8')?.querySelector('.who').textContent === 'Remy'`), 'tree-8 is not Remy');
-  await click(`document.getElementById('tree-8')`, 'Remy in the tree');
-  await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('Remy')`, "Remy's life story");
+  await click(`document.getElementById('family-row-${F.big.id}')`, 'the biggest family');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === ${F.big.people}`, 'the biggest tree');
+  need(await run(`document.getElementById('tree-${F.founder.id}')?.querySelector('.who').textContent === '${F.founder.name}'`), 'the founder in the tree is not ' + F.founder.name);
+  await click(`document.getElementById('tree-${F.founder.id}')`, 'the founder in the tree');
+  await until(`!!document.getElementById('treeBack') && document.querySelector('#life h3')?.textContent.includes('${F.founder.name}')`, "Remy's life story");
   await click(`document.getElementById('treeBack')`, 'back to the family tree');
   // The story must leave, not just the Families box reappear: wait
   // past a state poll, then demand the panel closed, no story and
   // no stale Back button, the tree shown, and focus in the tree.
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the tree after going back');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === ${F.big.people}`, 'the tree after going back');
   await sleep(1200);
   need(await run(`document.getElementById('panel').hidden`), 'going back left the life-story panel open');
   need(await run(`!document.querySelector('#life h3') && !document.getElementById('treeBack')`), 'going back left the life story on screen');
@@ -70,7 +72,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   // Same way back from a living person, whose story opens through
   // the villager panel instead of the dead-person story.
   const living = await run(`document.querySelector('#familyTreeInner .tree-node:not(.dead)')?.querySelector('.who').textContent`);
-  need(living, 'the Ives tree has no living person');
+  need(living, 'the biggest tree has no living person');
   await click(`document.querySelector('#familyTreeInner .tree-node:not(.dead)')`, living + ' in the tree');
   await until(`!!document.getElementById('treeBack')`, living + "'s life story");
   await click(`document.getElementById('treeBack')`, 'back to the family tree again');
@@ -79,7 +81,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   need(await run(`!document.querySelector('#life h3') && !document.getElementById('treeBack')`), 'going back from a living person left the life story on screen');
   need(await run(`document.activeElement.id === 'familyTreeBack'`), 'focus did not move into the tree again: ' + await run(`document.activeElement.id || document.activeElement.className`));
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
-  console.log('PASS ' + name + ': Back from Remy\'s story returns to the Ives tree at ' + width + 'x' + height);
+  console.log('PASS ' + name + ': Back from Remy\'s story returns to the biggest tree at ' + width + 'x' + height);
   ch.kill();
   process.exit(0);
 })().catch(e => { console.log('FAIL: ' + e.message); process.exitCode = 1; }).finally(() => ch.kill());

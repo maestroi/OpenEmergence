@@ -18,6 +18,7 @@ const month = 30 * sim.DayTicks
 // "random" with any allowed spot for a building.
 func village(seed int64, how string) *sim.World {
 	w := sim.NewWorld(seed)
+	_ = w.SetRule("people_max", 60) // not a growth test
 	if how == "random" {
 		w.RandomSpots(seed)
 	}
@@ -162,15 +163,16 @@ func TestLayoutReplaysTheOlderEngine(t *testing.T) {
 	}
 }
 
-// Villages that want more fields and houses than there is room for play as they
-// did in 0.16.0: a quicker search for a spot must find the same one.
+// Villages that want more fields and houses than there is room for play
+// as the current rules produce: a quicker search for a spot must find
+// the same one.
 func TestVillagesWithoutRoomPlayTheSame(t *testing.T) {
 	for _, c := range []struct {
 		size  int
 		seed  int64
 		days  int
 		state uint64
-	}{{64, 6, 80, 0xd8ead7787d850b9d}, {128, 3, 60, 0xa193153310ddd97b}} {
+	}{{64, 6, 80, 0x9980731b5aeb9758}, {128, 3, 60, 0x193af4df384d4094}} {
 		t.Run(fmt.Sprintf("%d-seed%d", c.size, c.seed), func(t *testing.T) {
 			t.Parallel()
 			w := sized(c.seed, c.size)

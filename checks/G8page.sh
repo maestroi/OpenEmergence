@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/G8page.sh — goal-8 M7: the page shows nature. A saved winter village
-# (seed 612, day 115 — winter of year 3, after the henhouses land) is loaded in
+# (seed 612, day 155 — winter of year 4, after the henhouses land) is loaded in
 # a real browser at 1280x800 and 390x844 (chrome-headless-shell over CDP, the
 # G6M11/G7page pattern: real mouse clicks, never synthetic el.click() for the
 # tapped things). The state must carry the saplings, the field squares with
@@ -26,11 +26,11 @@ PID=/tmp/opencode/g8page-serve.pid
 LOG=/tmp/opencode/g8page-serve.log
 S="http://localhost:$PORT"
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-# Seed 612, 115 days — winter of year 3, the henhouses and the winter roots
+# Seed 612, 155 days — winter of year 4, the henhouses and the winter roots
 # stand.
 printf '{"rules": [{"name": "disasters", "value": 0}, {"name": "own_plans", "value": 0}]}\n' > /tmp/opencode/g8page-rules.json # no fires; own_plans off, as the village was before the rule
-"$BIN" run --seed 612 --ticks 16560 --llm stub --rules /tmp/opencode/g8page-rules.json --save "$SAVE" >/dev/null 2>&1 \
-	|| die "the saved winter village could not be played (seed 612, day 115)"
+"$BIN" run --seed 612 --ticks 22320 --llm stub --rules /tmp/opencode/g8page-rules.json --save "$SAVE" >/dev/null 2>&1 \
+	|| die "the saved winter village could not be played (seed 612, day 155)"
 ( "$BIN" serve --load "$SAVE" --port "$PORT" >"$LOG" 2>&1 & echo $! > "$PID" )
 # Every exit path releases the port, or a failed run squats it.
 trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null' EXIT

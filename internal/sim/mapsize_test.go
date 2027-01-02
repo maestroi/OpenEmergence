@@ -13,9 +13,11 @@ import (
 	"openemergence/internal/sim"
 )
 
-// sized is a new world of that size with the stub brain.
+// sized is a new world of that size with the stub brain, pinned to
+// people_max 60: tests built on it are not about growth.
 func sized(seed int64, size int) *sim.World {
 	w := sim.NewWorldSized(seed, 20, 1, size)
+	_ = w.SetRule("people_max", 60)
 	w.SetBrain(llm.NewStub(seed))
 	return w
 }

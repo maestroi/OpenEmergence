@@ -16,8 +16,11 @@ import (
 func townWorld(t *testing.T, seed int64) *sim.World {
 	t.Helper()
 	w := sim.NewWorld(seed)
-	w.SetRule("day_talk", 0)  // the save points are those of these seeds before day talk
-	w.SetRule("own_plans", 0) // and before plans of their own
+	w.SetRule("day_talk", 0)                            // the save points are those of these seeds before day talk
+	w.SetRule("own_plans", 0)                           // and before plans of their own
+	if err := w.SetRule("people_max", 60); err != nil { // and not about growth
+		t.Fatal(err)
+	}
 	if err := w.SetRule("pit_at", 1000); err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +41,9 @@ func anyDug(doc sim.SaveDoc, kind string) bool {
 func TestTownSaves(t *testing.T) {
 	// --- the stock town world reaches every mid-state and is saved there ---
 	w := townWorld(t, 1)
-	const budget = 160 * sim.DayTicks
+	// 200 days: families' own houses put seed 1's road to the
+	// town stage a few days past the old 160.
+	const budget = 200 * sim.DayTicks
 	var hs []uint64 // the world's StateHash after every tick — the never-saved reference
 	var ticks [5]int
 	var docs [5]sim.SaveDoc

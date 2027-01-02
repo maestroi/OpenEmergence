@@ -812,13 +812,11 @@ func (w *World) hashOwnPlans(h *quickHash) {
 
 // planMoves is the midnight half of a "live near" plan, called from
 // households() after assignHomes(): a holder whose other person lives
-// more than own_plans_near squares away moves, with its partner and
-// its small children, into a free place in a house within reach of
-// the other's home. Only a finished, usable house with room for the
-// whole group counts, so nobody else loses a bed by it; a house that
-// would be overfull with the couple, or full after a single adult
-// joins a couple, is not taken. The next checkOwnPlans ends the
-// plan as reached.
+// more than own_plans_near squares away moves, with its household, into
+// a free place in a house within reach of the other's home. Only a
+// finished, usable house with room for the whole household and no other
+// family in it counts, so nobody else loses a bed by it. The next
+// checkOwnPlans ends the plan as reached.
 func (w *World) planMoves() {
 	if !w.ownPlansOn() {
 		return
@@ -836,28 +834,7 @@ func (w *World) planMoves() {
 		if d < 0 || d <= w.ruleAt(ruleOwnPlansNear) {
 			continue
 		}
-		// The moving group: the holder, its partner, and its small
-		// children (its partner's too, when coupled).
-		group := []int{i}
-		parents := []int{i}
-		couple := false
-		if p := v.shift.Partner - 1; p >= 0 && p < len(w.villagers) && !w.villagers[p].Dead {
-			group = append(group, p)
-			parents = append(parents, p)
-			couple = true
-		}
-		for k := range w.villagers {
-			c := &w.villagers[k]
-			if c.Dead || !c.IsChild {
-				continue
-			}
-			for _, p := range parents {
-				if slices.Contains(c.shift.Parents[:], p+1) {
-					group = append(group, k)
-					break
-				}
-			}
-		}
+		group := w.groupOf(i) // the household: who is left behind would fetch the holder back tomorrow
 		otherHome := w.villagers[j].Home
 		best, bestDist, fewest := -1, 0, 0
 		for h, b := range w.buildings {
@@ -879,14 +856,11 @@ func (w *World) planMoves() {
 				continue
 			}
 			lives := w.livesIn(h)
-			if w.room(h)-lives < len(group) {
+			if w.hasOtherFamily(w.residentsOf(h)) {
+				continue // a family lives there: the group keeps its own house
+			}
+			if !w.fitsGroup(h, w.residentsOf(h), group) {
 				continue // not a free place for the whole group
-			}
-			if couple && w.couplesIn(h)+1 > w.couplesFit(h) {
-				continue // the house is not made for another couple
-			}
-			if w.couplesIn(h) > 0 && w.room(h)-lives-len(group) < 1 {
-				continue // a single adult joining a couple must leave a bed spare
 			}
 			if best < 0 || dist < bestDist || dist == bestDist && lives < fewest {
 				best, bestDist, fewest = h, dist, lives

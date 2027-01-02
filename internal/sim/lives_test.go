@@ -15,16 +15,17 @@ import (
 
 func stubVillage(seed int64) *sim.World {
 	w := sim.NewWorld(seed)
-	w.SetRule("spread_day", 0) // the tests built on this helper pin the unspread day
-	w.SetRule("day_talk", 0)   // and their numbers are from before day talk
-	w.SetRule("own_plans", 0)  // and from before plans of their own
+	w.SetRule("spread_day", 0)      // the tests built on this helper pin the unspread day
+	w.SetRule("day_talk", 0)        // and their numbers are from before day talk
+	w.SetRule("own_plans", 0)       // and from before plans of their own
+	_ = w.SetRule("people_max", 60) // and are not about growth
 	w.SetBrain(llm.NewStub(seed))
 	return w
 }
 
-// The states of 0.16.0 on day 130 with its default rules but for the spread day.
+// The states on day 130 with the current rules but for the spread day.
 func TestLivesChangeNothing(t *testing.T) {
-	for seed, want := range map[int64]uint64{1: 0x84cf668e9e93da2e, 2: 0xdb0e66c99cd84c1c, 3: 0x136f851133da0365, 512: 0x05b6a2e9a1955334} {
+	for seed, want := range map[int64]uint64{1: 0xda09dd75e1d8dd0e, 2: 0x31dc6915408573f4, 3: 0xf15049451a5db51d, 512: 0x83484aa2f3041482} {
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel()
 			w := stubVillage(seed)

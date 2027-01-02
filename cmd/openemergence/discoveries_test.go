@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -42,10 +43,9 @@ func TestDiscoveriesAPI(t *testing.T) {
 	if out.Found != 10 || out.Possible != 13 {
 		t.Errorf("found %d of possible %d, want 10 of 13", out.Found, out.Possible)
 	}
-	want := map[string]string{
-		"house": "Day 3", "farm_plot": "Day 12", "quarry_pit": "Day 60", "stone_village": "Day 80",
-		"town": "Day 81", "well": "Day 81", "henhouse": "Day 83", "workshop": "Day 84",
-		"bridges": "Day 89", "stone_paths": "Day 90",
+	want := map[string]string{} // the days are TestDiscoveriesSeed6Day100's
+	for _, d := range w.Discoveries() {
+		want[d.Key] = fmt.Sprintf("Day %d,", d.Day)
 	}
 	unfound := 0
 	for _, d := range out.Discoveries {

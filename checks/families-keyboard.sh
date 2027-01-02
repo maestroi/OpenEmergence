@@ -17,7 +17,7 @@ CHROME="$HOME/.local/bin/chrome-headless-shell"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
 # The short-lived day-400 village: life_days 120, child_days 12,
 # spread_day 0 and own_plans 0 — all four pins, or the list is not
-# 7 alive / 13 died out (own_plans 0 alone gives 10 died out).
+# 7 alive / 13 died out then (own_plans 0 alone gave 10 died out).
 printf '{"rules":[{"name":"life_days","value":120},{"name":"child_days","value":12},{"name":"spread_day","value":0},{"name":"own_plans","value":0}]}\n' > "$TMP/day400-families.json"
 "$TMP/oe" run --seed 1 --ticks 57600 --llm stub --rules "$TMP/day400-families.json" --save "$TMP/day400.json" >/dev/null 2>&1 || die "the day-400 village could not be played"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
@@ -68,7 +68,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList .family-row').length > 0`, 'the families list');
   const want = await run(`[...document.querySelectorAll('#familiesList .family-row')].map(e => e.id)`);
   need(want.length === 20, 'the list does not have 20 family rows: ' + JSON.stringify(want));
-  need(await run(`document.querySelectorAll('#familiesList li.died-out').length === 13`), 'the list does not have 13 died-out families');
+  need(await run(`document.querySelectorAll('#familiesList li.died-out').length`) === (await run(`fetch('/api/families').then(r => r.json())`)).families.filter(f => f.died_out).length, 'the list does not have all died-out families');
   need(await run(`document.activeElement.id === 'familiesClose'`), 'opening the list did not focus the close button');
   const got = [];
   for (let i = 0; i < want.length; i++) {

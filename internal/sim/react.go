@@ -135,7 +135,7 @@ func (w *World) Reacting(i int) bool { return w.villagers[i].reactActive }
 // It only reads the world.
 func (w *World) ReactKind(i int) (string, bool) {
 	v := &w.villagers[i]
-	if !v.reactActive {
+	if v.Dead || !v.reactActive {
 		return "", false
 	}
 	return v.reactTrip.Kind, true

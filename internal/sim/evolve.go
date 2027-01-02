@@ -296,9 +296,18 @@ func (w *World) evolve() {
 	if w.short() {
 		return
 	}
-	// a stone house has the beds that are missing without more land
-	if _, _, outside := w.people(); (outside > 0 || w.homesShort()) && !w.upgrading("house") && w.upgradeOne("house") {
-		return
+	// A stone house has the beds that are missing without more land,
+	// but only an upgrade that would house a homeless household is
+	// worth a day's work: upgrading a full house to stone gives it
+	// room for one family, not for a second family beside the
+	// people who live there, so when no upgrade fits anybody the
+	// village builds a new house instead.
+	if _, _, outside := w.people(); (outside > 0 || w.homesShort()) && !w.upgrading("house") {
+		if i := w.houseUpgradeForHomeless(); i >= 0 {
+			w.beginUpgrade(i)
+			w.upgraded = w.tick / DayTicks
+			return
+		}
 	}
 	if slices.ContainsFunc(w.buildings, func(b Building) bool { return !b.Done || b.Task != "" }) {
 		return
@@ -369,6 +378,38 @@ func (w *World) upgradeOne(kind string) bool {
 		w.upgraded = w.tick / DayTicks
 	}
 	return i >= 0
+}
+
+// houseUpgradeForHomeless is the most-used house that can be
+// upgraded now and whose upgrade would give a homeless household a
+// fitting house, -1 when no upgrade would house anybody. The level
+// is tried in place and restored, so the check sees the stone
+// house's room — sharedRoom beside the people who live there, the
+// full room when the household would have it to itself.
+func (w *World) houseUpgradeForHomeless() int {
+	homeless := w.homelessGroups()
+	if len(homeless) == 0 {
+		return -1
+	}
+	type candidate struct{ i, uses int }
+	var candidates []candidate
+	for i, b := range w.buildings {
+		if b.Kind == "house" && w.upgradeReason(i) == "" {
+			candidates = append(candidates, candidate{i, w.uses(i)})
+		}
+	}
+	slices.SortStableFunc(candidates, func(a, b candidate) int { return b.uses - a.uses })
+	for _, c := range candidates {
+		b := &w.buildings[c.i]
+		old := b.Level
+		b.Level = w.next(*b)
+		fits := slices.ContainsFunc(homeless, func(group []int) bool { return w.fittingHouse(c.i, group) })
+		b.Level = old
+		if fits {
+			return c.i
+		}
+	}
+	return -1
 }
 
 func (w *World) beginUpgrade(i int) {
@@ -486,7 +527,24 @@ func (w *World) rehome(old int, do bool) bool {
 		before[i] = w.villagers[i].Home
 	}
 	w.buildings[old].Done = false // so that it does not count as a place
-	room := func(h int) bool { return w.couplesIn(h) < w.couplesFit(h) }
+	// houseFor picks the emptiest house the family fits in, with no
+	// other family in it when it can; only then any house it fits in.
+	houseFor := func(family []int, noOtherFamily bool) int {
+		best, fewest := -1, 0
+		for h, b := range w.buildings {
+			if b.Kind != "house" || !usable(b) {
+				continue
+			}
+			residents := w.residentsOf(h)
+			if noOtherFamily && w.hasOtherFamily(residents) {
+				continue
+			}
+			if w.fitsGroup(h, residents, family) && (best < 0 || len(residents) < fewest) {
+				best, fewest = h, len(residents)
+			}
+		}
+		return best
+	}
 	ok := true
 	for i := range w.villagers {
 		v := &w.villagers[i]
@@ -501,9 +559,9 @@ func (w *World) rehome(old int, do bool) bool {
 				family = append(family, j)
 			}
 		}
-		h := w.house(len(family), room)
+		h := houseFor(family, true)
 		if h < 0 {
-			h = w.house(len(family), nil)
+			h = houseFor(family, false)
 		}
 		if h < 0 {
 			ok = false

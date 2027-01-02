@@ -16,23 +16,24 @@ func TestReactStateCarriesKindAndMind(t *testing.T) {
 	w.SetRule("own_plans", 0) // pinning the reaction goal's game
 	w.SetSafetyNet(true)      // the run's default
 	w.SetBrain(llm.NewStub(1))
-	for range 1280 {
-		w.Tick()
-	}
-	st := stateOf(w, nil)
+	// somebody walks to a birth, and somebody is happy about one, at a moment
+	// that differs with every change to how villages live
 	reacting, mind := 0, ""
-	for _, v := range st.Villagers {
-		if v.React == "birth" {
-			reacting++
+	for tick := 0; tick < 100*sim.DayTicks && (reacting == 0 || mind == ""); tick += 4 {
+		for range 4 {
+			w.Tick()
 		}
-		if strings.HasPrefix(v.Mind, "Happy ·") {
-			mind = v.Mind
+		reacting, mind = 0, ""
+		for _, v := range stateOf(w, nil).Villagers {
+			if v.React == "birth" {
+				reacting++
+			}
+			if strings.HasPrefix(v.Mind, "Happy ·") {
+				mind = v.Mind
+			}
 		}
 	}
-	if reacting == 0 {
-		t.Errorf("no villager with react=birth at tick 1280 in %+v", st.Villagers)
-	}
-	if mind == "" {
-		t.Errorf("no villager with a Happy mind line at tick 1280")
+	if reacting == 0 || mind == "" {
+		t.Errorf("in 100 days no moment with react=birth (%d) and a Happy mind line (%q)", reacting, mind)
 	}
 }

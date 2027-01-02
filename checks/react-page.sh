@@ -28,6 +28,10 @@ S="http://localhost:$PORT"
 trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -rf "$TMP"' EXIT
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 
+moment() { # $1 = birth, fire or death: a save of people at one, and its tick in $at
+	at=$(go run ./tools/moment -kind "$1" -save "$TMP/$1.json") || die "no village with people at a $1"
+}
+
 make_save() { # $1 = tick, $2 = file
 	# The reaction saves are the world from before own plans: pin
 	# own_plans 0 (GOAL.md "Done means" for older fixed-seed checks;
@@ -238,9 +242,6 @@ setTimeout(async () => {
 EOF
 
 make_save 1490 "$TMP/talk-1490.json"
-make_save 1389 "$TMP/birth-1389.json"
-make_save 10535 "$TMP/fire-10535.json"
-make_save 14828 "$TMP/death-14828.json"
 
 check_view() { # $1 = label, $2 = cdp port, $3 = W, $4 = H, $5 = mobile, $6 = leg, $7 = save, $8 = lo, $9 = hi
 	start_serve "$7" "$8" "$9"
@@ -251,9 +252,9 @@ check_view() { # $1 = label, $2 = cdp port, $3 = W, $4 = H, $5 = mobile, $6 = le
 for leg in talk birth fire death; do
 	case "$leg" in
 	talk)  save="$TMP/talk-1490.json";  lo=1490; hi=1490 ;;
-	birth) save="$TMP/birth-1389.json"; lo=1389; hi=1393 ;;
-	fire)  save="$TMP/fire-10535.json"; lo=10535; hi=10540 ;;
-	death) save="$TMP/death-14828.json"; lo=14828; hi=14833 ;;
+	birth) moment birth; save="$TMP/birth.json"; lo=$at; hi=$((at + 5)) ;;
+	fire)  moment fire; save="$TMP/fire.json"; lo=$at; hi=$((at + 5)) ;;
+	death) moment death; save="$TMP/death.json"; lo=$at; hi=$((at + 5)) ;;
 	esac
 	check_view desktop 9381 1280 800 0 "$leg" "$save" "$lo" "$hi"
 	check_view phone 9382 390 844 1 "$leg" "$save" "$lo" "$hi"

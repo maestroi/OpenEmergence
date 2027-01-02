@@ -543,3 +543,16 @@ func TestReactMindLeadsTalk(t *testing.T) {
 		t.Errorf("TalkView mind = %+v, want the death", tv.Pair[0].Mind)
 	}
 }
+
+// Somebody who dies on the way to a grave reacts no more.
+func TestTheDeadDoNotReact(t *testing.T) {
+	w := NewWorld(1)
+	w.villagers[0].reactActive, w.villagers[0].reactTrip.Kind = true, "death"
+	if _, ok := w.ReactKind(0); !ok {
+		t.Fatal("a living visitor does not react")
+	}
+	w.villagers[0].Dead = true
+	if k, ok := w.ReactKind(0); ok {
+		t.Errorf("a dead villager reacts to a %s", k)
+	}
+}

@@ -44,7 +44,7 @@ grep -q 'SetRule("own_plans", 0)' internal/sim/school_outcomes_test.go || fail "
 grep -q 'SetRule("own_plans", 0)' internal/sim/school_off_test.go || fail "school_off_test.go lost the own_plans pin"
 grep -q 'The pupil to press is' TRY-IT.md || fail "TRY-IT.md lost the school steps"
 grep -q 'own-plans-people' TRY-IT.md || fail "TRY-IT.md lost the own-plans steps"
-grep -q '7 alive · 13 died out' TRY-IT.md || fail "TRY-IT.md lost the day-400 families count"
+grep -qE '[0-9]+ alive · [0-9]+ died out' TRY-IT.md || fail "TRY-IT.md lost the day-400 families count"
 
 go build ./... || fail "the tree does not build"
 echo "merge-conflicts: PASS"

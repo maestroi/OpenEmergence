@@ -10,9 +10,14 @@ import (
 )
 
 // peopled is a new world with the game's own rules and the built-in brain.
+// Tests that are not about growth are pinned to people_max 60, the
+// balance runs' limit; a rules entry may still raise it.
 func peopled(t *testing.T, seed int64, size int, rules map[string]int) *sim.World {
 	t.Helper()
 	w := sim.NewWorldSized(seed, 20, 1, size)
+	if err := w.SetRule("people_max", 60); err != nil {
+		t.Fatal(err)
+	}
 	for name, v := range rules {
 		if err := w.SetRule(name, v); err != nil {
 			t.Fatal(err)

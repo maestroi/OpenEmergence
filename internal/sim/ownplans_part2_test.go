@@ -228,6 +228,10 @@ func TestPlanMoveSingle(t *testing.T) {
 	w.village.Food = 0 // no births in the midnight turn
 	_, _, freeHome := nearHomes(t, w)
 	w.villagers[0].shift.Parents = [2]int{2, 0}
+	// Villager 0 has a partner: a coupled grown child starts its own
+	// household, so the parent is not already in the holder's house.
+	w.villagers[0].shift.Partner = 3
+	w.villagers[2].shift.Partner = 1
 	w.villagers[0].ownPlan = OwnPlan{Kind: "near", Other: 2, Rel: "parent", Started: w.tick, Why: "x", Source: "stub"}
 	w.households()
 	if w.villagers[0].Home != freeHome {

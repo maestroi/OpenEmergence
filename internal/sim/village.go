@@ -565,19 +565,41 @@ func (w *World) waterDistMap() []int {
 	return dist
 }
 
-// assignBeds gives the finished building's beds to the villagers who sleep
-// outside, first by ID (GOAL "Buildings": families first arrives with M5's
-// families — no family exists yet, so the order is the spawn order).
+// assignBeds gives the finished building's beds to the households that
+// sleep outside, largest first then by ID, whole households at a time:
+// a household takes a place only when it fits beside the people who
+// already live there and no other family lives there, so a house is
+// never packed past its room or a family squeezed in with another one
+// (the day's assignHomes re-settles everybody by household anyway).
 func (w *World) assignBeds(bi int) {
+	groups := w.homeGroups()
+	slices.SortStableFunc(groups, func(a, b []int) int {
+		switch {
+		case len(a) != len(b):
+			return len(b) - len(a)
+		default:
+			return a[0] - b[0]
+		}
+	})
 	n := 0
-	for i := range w.villagers {
+	for _, group := range groups {
 		if n >= w.Rule("house_beds") {
 			return
 		}
-		v := &w.villagers[i]
-		if !v.Dead && v.Home < 0 {
-			v.Home = bi
-			n++
+		outside := true
+		for _, i := range group {
+			if w.villagers[i].Home >= 0 {
+				outside = false // only households that sleep outside altogether
+			}
+		}
+		if !outside {
+			continue
+		}
+		if residents := w.residentsOf(bi); !w.hasOtherFamily(residents) && w.fitsGroup(bi, residents, group) {
+			for _, j := range group {
+				w.villagers[j].Home = bi
+			}
+			n += len(group)
 		}
 	}
 }
