@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks/homes-stay-fast.sh — GOAL outcome 10, for the new homes:
-# TestHomesStayFast times 300 days of a village that reaches 60 people
-# and holds the processor time well inside a minute.
+# TestHomesStayFast plays 300 days of a village that reaches 60 people;
+# housing may take at most a tenth of the processor time.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1

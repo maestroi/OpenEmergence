@@ -44,7 +44,7 @@ func (b *asyncBrain) Choose(v sim.ChoiceView) (sim.Choice, error) {
 	}
 	b.mu.Lock()
 	b.choosing++
-	if v.Slot != "evening" {
+	if v.Slot != "evening" && v.Slot != "invent" {
 		// Many are asked in the same tick. Count the others as if they chose
 		// what the village needs, or all of them fill the same gap.
 		for _, job := range b.expected {

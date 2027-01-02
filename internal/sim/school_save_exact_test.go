@@ -28,43 +28,13 @@ import (
 // because JSON is what a save file compares (DeepEqual tells nil and
 // empty slices apart, a save file does not).
 func TestSchoolSaveStaysExact200Days(t *testing.T) {
-	w := sim.NewWorld(1)
-	w.SetRule("spread_day", 0) // pins the recorded hash of the unspread day
-	w.SetRule("own_plans", 0)  // and the game before own plans
-	w.SetBrain(llm.NewStub(1))
-	var doc sim.SaveDoc
-	caught := false
-	for day := 0; day < 300 && !caught; day++ {
-		for range sim.DayTicks {
-			w.Tick()
-			if w.TickCount()%sim.DayTicks != 60 { // 10:00, mid-morning
-				continue
-			}
-			doc = w.Snapshot()
-			atDoor, mixed := false, false
-			for _, v := range doc.Villagers {
-				if v.AtSchoolTicks > 0 {
-					atDoor = true
-				}
-				if v.IsChild && v.SchoolMornings > 0 && v.WriteDays > 3*v.SchoolMornings {
-					mixed = true
-				}
-			}
-			if atDoor && mixed {
-				caught = true
-				break
-			}
-		}
-	}
-	if !caught {
-		t.Fatal("no mid-morning save with somebody at the school's door and a partly home-taught pupil in the first 300 days of seed 1")
-	}
-	t.Logf("caught at tick %d", w.TickCount())
+	w, doc, seed := midMorning(t)
+	t.Logf("caught in seed %d at tick %d", seed, w.TickCount())
 	loaded, err := sim.LoadSave(doc)
 	if err != nil {
 		t.Fatalf("load the save: %v", err)
 	}
-	loaded.SetBrain(llm.NewStub(1)) // a save carries no brain
+	loaded.SetBrain(llm.NewStub(seed)) // a save carries no brain
 	if got := loaded.StateHash(); got != w.StateHash() {
 		t.Fatalf("loaded state %016x, want %016x", got, w.StateHash())
 	}

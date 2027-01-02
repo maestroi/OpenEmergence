@@ -98,18 +98,20 @@ func (w *World) rootsNow() bool {
 // roots (goal-8 M3). It runs only with shifts on. treeWork
 // rides the hash for every world, planting progress with it.
 func (w *World) hashNature(h *quickHash) {
-	m := make(map[int]int, len(w.saplings))
+	putInt(h, int64(len(w.saplings)))
 	for i := range w.saplings {
-		m[i] = 1
+		h.note(i, 1)
 	}
-	putResourceMap(h, m)
-	r := make(map[int]int)
+	h.noted()
+	roots := 0
 	for f := range w.field {
 		if w.field[f].Roots {
-			r[f] = 1
+			h.note(f, 1)
+			roots++
 		}
 	}
-	putResourceMap(h, r)
+	putInt(h, int64(roots))
+	h.noted()
 	for i := range w.buildings { // goal-8 M4: the hens and the eggs lying ready
 		putInt(h, int64(w.buildings[i].Hens))
 		putInt(h, int64(w.buildings[i].Eggs))

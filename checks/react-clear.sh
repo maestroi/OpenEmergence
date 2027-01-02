@@ -1,8 +1,8 @@
 #!/bin/sh
-# checks/react-clear.sh: in a crowd (seed 1, tick 10535, a fire) every
+# checks/react-clear.sh: in a crowd (at a fire) every
 # reaction picture is shown, above its owner's head and not behind another
 # picture, and a selected person's name sits directly on their picture, or
-# at their head. Measured fitted, with Ana selected, and zoomed in on Ana.
+# at their head. Measured fitted, with somebody at the fire selected, and zoomed in on that person.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 GITDIR=$(git rev-parse --git-dir) || exit 1
@@ -19,27 +19,22 @@ LOG="$TMP/react-clear-serve.log"
 S="http://localhost:$PORT"
 trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -rf "$TMP"' EXIT
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-# The fire crowd at tick 10535 is the world from before own plans:
-# pin own_plans 0, as GOAL.md "Done means" says for older fixed-seed
-# checks (own_plans 1 moves the fire and Ana is no longer a reactor).
-printf '{"rules":[{"name":"own_plans","value":0}]}' > "$TMP/own-plans-off.json"
-"$BIN" run --seed 1 --ticks 10535 --llm stub --rules "$TMP/own-plans-off.json" --save "$TMP/fire-10535.json" >/dev/null 2>&1 \
-	|| die "seed 1 to tick 10535 could not be played"
+at=$(go run ./tools/moment -kind fire -people 4 -save "$TMP/fire.json") || die "no village with people at a fire"; export at
 
 start_serve() {
-	"$BIN" serve --load "$TMP/fire-10535.json" --port "$PORT" --llm stub >"$LOG" 2>&1 &
+	"$BIN" serve --load "$TMP/fire.json" --port "$PORT" --llm stub >"$LOG" 2>&1 &
 	echo $! > "$PID"
 	for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40; do
 		tick=$(curl -s "$S/api/state" | jq -r '.tick // -1' 2>/dev/null)
 		case "$tick" in ''|*[!0-9-]*) tick=-1 ;; esac
-		if [ "$tick" -ge 10535 ] 2>/dev/null; then
+		if [ "$tick" -ge "$at" ] 2>/dev/null; then
 			curl -s -X POST "$S/api/pause" >/dev/null
 			break
 		fi
 		sleep 0.2
 	done
-	good=$(curl -s "$S/api/state" | jq -e '.paused and .tick >= 10535 and .tick <= 10540' >/dev/null 2>&1 && echo yes || echo no)
-	[ "$good" = yes ] || die "served village is not paused at tick 10535-10540 (tick $(curl -s "$S/api/state" | jq -r .tick))"
+	good=$(curl -s "$S/api/state" | jq -e '.paused and '".tick >= $at and .tick <= $((at + 5))" >/dev/null 2>&1 && echo yes || echo no)
+	[ "$good" = yes ] || die "served village is not paused at tick $at-$((at + 5)) (tick $(curl -s "$S/api/state" | jq -r .tick))"
 }
 stop_serve() { [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -f "$PID"; sleep 1; }
 
@@ -48,8 +43,8 @@ CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell not found at $CHROME"
 DRIVER="$TMP/react-clear-driver.js"
 cat > "$DRIVER" <<'EOF'
-// One viewport, fire tick 10535: reaction pictures clear of bodies and
-// sleepers signs; Ana's name pill directly on her head or flame.
+// One viewport, people at a fire: reaction pictures clear of bodies and
+// sleepers signs; the person's name pill directly on her head or flame.
 const { spawn } = require("child_process");
 const [shell, cdpPort, url, size, W, H, mobile] = process.argv.slice(2);
 const ch = spawn(shell, ["--headless", "--no-sandbox", "--remote-debugging-port=" + cdpPort,
@@ -100,14 +95,14 @@ setTimeout(async () => {
         return sx >= 0 && sx <= width && sy >= 24 * mapScale + 32 && sy <= height; // room for a picture above the head
       });
       if (reacting.length < 3) return { problems: ["only " + reacting.length + " visible reactors, want at least 3"], checked: reacting.map(v => v.id) };
-      // Sleepers signs: every visible house count sign, and at least one "3".
+      // Sleepers signs: every visible house count sign, and at least one of 3 or more.
       const zzz = [];
       for (const [key, house] of houses) {
         if (!house.count || !house.zzz || !house.zzz.visible) continue;
         try { zzz.push({ key, text: house.zzz.text, bounds: house.zzz.getBounds() }); } catch {}
       }
       if (!zzz.length) return { problems: ["no visible sleepers sign"], checked: reacting.map(v => v.id) };
-      if (!zzz.some(z => z.text.includes("3"))) return { problems: ["no visible sleepers sign with a 3: " + JSON.stringify(zzz.map(z => z.text))], checked: reacting.map(v => v.id) };
+      if (!zzz.some(z => /[3-9]/.test(z.text))) return { problems: ["no visible sleepers sign with 3 or more: " + JSON.stringify(zzz.map(z => z.text))], checked: reacting.map(v => v.id) };
       const bodies = state.villagers.map(v => {
         const vw = views.get(v.id);
         if (!vw || !vw.c.visible) return null;
@@ -137,16 +132,17 @@ setTimeout(async () => {
       console.log(size + " " + phase + ": pictures above their owners, none behind another (" + (g.checked || []).join(",") + ")");
       return g.checked;
     };
-    // Ana's name pill: directly on her head, or on top of her flame.
+    // the person's name pill: directly on her head, or on top of her flame.
+    let who = -1;
     const checkAna = async phase => {
       const a = await evalv(`(() => {
-        const v = state.villagers.find(v => v.name === "Ana");
-        if (!v) return { error: "no Ana in state" };
+        const v = state.villagers.find(v => v.id === ${who});
+        if (!v) return { error: "nobody of that number in state" };
         const view = views.get(v.id);
-        if (!view) return { error: "no view for Ana" };
-        if (!view.badge.visible) return { error: "Ana's badge is hidden" };
+        if (!view) return { error: "no view for the person" };
+        if (!view.badge.visible) return { error: "the person's badge is hidden" };
         const pill = view.badge.children[0];
-        if (!pill || !pill.visible) return { error: "Ana's name pill is hidden" };
+        if (!pill || !pill.visible) return { error: "the person's name pill is hidden" };
         const pb = pill.getBounds();
         const bb = view.badge.getBounds();
         const headTop = app.stage.y + (view.c.y - 24) * mapScale;
@@ -154,7 +150,7 @@ setTimeout(async () => {
         let iconTop = null, iconBounds = null;
         try { if (view.reactIcon && view.reactIcon.visible) { const ib = view.reactIcon.getBounds(); iconTop = ib.y; iconBounds = [ib.x, ib.y, ib.width, ib.height]; } } catch {}
         // The pill sits to the right of the work icon inside the badge,
-        // so the badge as a whole is what must stay near Ana.
+        // so the badge as a whole is what must stay near the person.
         return { pillBottom: pb.y + pb.height, pill: [pb.x, pb.y, pb.width, pb.height], badgeCentreX: bb.x + bb.width / 2, headTop, bodyX, iconTop, iconBounds };
       })()`);
       if (a.error) return fail(size + " " + phase + ": " + a.error);
@@ -163,17 +159,17 @@ setTimeout(async () => {
       // overlap below), not float away: 48px is a dodge, 131px was
       // the fault.
       if (Math.abs(a.badgeCentreX - a.bodyX) > 48)
-        return fail(size + " " + phase + ": Ana's badge centre x " + a.badgeCentreX.toFixed(1) + " is not near Ana (body x " + a.bodyX.toFixed(1) + ")");
+        return fail(size + " " + phase + ": the person's badge centre x " + a.badgeCentreX.toFixed(1) + " is not near the person (body x " + a.bodyX.toFixed(1) + ")");
       if (a.iconTop !== null) {
         const gap = a.iconTop - a.pillBottom;
-        if (gap < 0 || gap > 8) return fail(size + " " + phase + ": Ana's name pill bottom is " + gap.toFixed(1) + "px from her flame's top (want 0..8px, pill bottom " + a.pillBottom.toFixed(1) + ", flame top " + a.iconTop.toFixed(1) + ")");
+        if (gap < 0 || gap > 8) return fail(size + " " + phase + ": the person's name pill bottom is " + gap.toFixed(1) + "px from her flame's top (want 0..8px, pill bottom " + a.pillBottom.toFixed(1) + ", flame top " + a.iconTop.toFixed(1) + ")");
         if (a.pill[0] + a.pill[2] <= a.iconBounds[0] || a.pill[0] >= a.iconBounds[0] + a.iconBounds[2])
-          return fail(size + " " + phase + ": Ana's name pill " + JSON.stringify(a.pill) + " does not sit over her flame " + JSON.stringify(a.iconBounds));
+          return fail(size + " " + phase + ": the person's name pill " + JSON.stringify(a.pill) + " does not sit over her flame " + JSON.stringify(a.iconBounds));
       } else {
         const gap = a.headTop - a.pillBottom;
-        if (gap < 0 || gap > 8) return fail(size + " " + phase + ": Ana's name pill bottom is " + gap.toFixed(1) + "px above her head top (want 0..8px)");
+        if (gap < 0 || gap > 8) return fail(size + " " + phase + ": the person's name pill bottom is " + gap.toFixed(1) + "px above her head top (want 0..8px)");
       }
-      console.log(size + " " + phase + ": Ana's name pill directly on her flame/head (pill bottom " + a.pillBottom.toFixed(1) + ", flame top " + a.iconTop + ", head top " + a.headTop.toFixed(1) + ")");
+      console.log(size + " " + phase + ": the person's name pill directly on her flame/head (pill bottom " + a.pillBottom.toFixed(1) + ", flame top " + a.iconTop + ", head top " + a.headTop.toFixed(1) + ")");
     };
 
     await send("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceScaleFactor: 1, mobile: mobile === "1" });
@@ -187,18 +183,20 @@ setTimeout(async () => {
     await evalv(`document.getElementById("fit").click()`); await sleep(400);
     await fetch(url + "/api/pause", { method: "POST" }); await sleep(900);
     const s = await state();
-    if (s.tick < 10535 || s.tick > 10540) return fail(size + ": paused tick " + s.tick + " is not 10535-10540");
-    const ana = (s.villagers || []).find(v => v.name === "Ana");
-    if (!ana || ana.react !== "fire") return fail(size + ": Ana is not a fire reactor at tick " + s.tick + " (react=" + (ana && ana.react) + ")");
+    const at = +process.env.at;
+    if (s.tick < at || s.tick > at + 5) return fail(size + ": paused tick " + s.tick + " is not " + at + " or a little later");
+    const ana = (s.villagers || []).find(v => v.react === "fire");
+    if (!ana) return fail(size + ": nobody at the fire at tick " + s.tick);
+    who = ana.id;
     await checkGeometry("fitted");
     await evalv(`select(${ana.id})`); await sleep(800);
-    await checkGeometry("Ana selected");
-    await checkAna("Ana selected");
+    await checkGeometry("somebody at the fire selected");
+    await checkAna("somebody at the fire selected");
     await evalv(`document.getElementById("zoomIn").click()`);
     await evalv(`(() => { const v = views.get(${ana.id}); centerX = v.c.x; centerY = v.c.y - TILE / 2; positionCamera(); return true; })()`);
     await sleep(900);
-    await checkGeometry("zoomed on Ana");
-    await checkAna("zoomed on Ana");
+    await checkGeometry("zoomed on somebody at the fire");
+    await checkAna("zoomed on somebody at the fire");
     if (errors.length) return fail(size + ": page errors: " + errors.join(" ; "));
     console.log(size + ": OK");
     ch.kill(); setTimeout(() => process.exit(0), 500);
@@ -214,5 +212,5 @@ check_view() { # $1 = label, $2 = cdp port, $3 = W, $4 = H, $5 = mobile
 
 check_view desktop 9521 1280 800 0
 check_view phone 9522 390 844 1
-ok "reaction pictures clear of bodies and sleepers signs; Ana's name pill on her flame, fitted, selected and zoomed, at 1280x800 and 390x844"
+ok "reaction pictures clear of bodies and sleepers signs; the person's name pill on her flame, fitted, selected and zoomed, at 1280x800 and 390x844"
 echo "react-clear: PASS"

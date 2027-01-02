@@ -31,8 +31,8 @@ func TestDiscoveriesSeed6Day100(t *testing.T) {
 	w := stubVillage(6)
 	playDays(w, 100)
 	want := map[string]int{
-		"house": 2, "farm_plot": 10, "quarry_pit": 50, "stone_village": 64,
-		"town": 65, "well": 55, "henhouse": 64, "workshop": 66, "bridges": 71, "stone_paths": 64,
+		"house": 3, "farm_plot": 10, "quarry_pit": 85, "stone_village": 64,
+		"town": 65, "well": 73, "henhouse": 64, "workshop": 66, "bridges": 94, "stone_paths": 64,
 	}
 	found, possible := 0, 0
 	for _, d := range w.Discoveries() {
@@ -116,24 +116,21 @@ func TestDiscoveriesRulesGate(t *testing.T) {
 			t.Errorf("shifts 0: %s dropped", k)
 		}
 	}
-	// Found before the switch stays found. The house stands on
-	// day 1 now: families' own houses build the first one before
-	// day 3 (the cmd pins were renewed the same way).
+	// Found before the switch stays found.
 	w2 := stubVillage(1)
 	playDays(w2, 10)
-	if d := discoveryByKey(t, w2, "house"); !d.Found || d.Day != 1 {
+	if d := discoveryByKey(t, w2, "house"); !d.Found || d.Day != 3 {
 		t.Fatalf("house: %+v", d)
 	}
 	w2.Rules().Set("shifts", 0)
-	if d := discoveryByKey(t, w2, "house"); !d.Found || d.Day != 1 {
+	if d := discoveryByKey(t, w2, "house"); !d.Found || d.Day != 3 {
 		t.Errorf("house lost after shifts went off: %+v", d)
 	}
 }
 
 // TestDiscoveriesSurviveSaveAndLoss is GOAL outcome 3: found stays found
 // with its day after a save and load, when the building has been taken
-// away, and in a village of hundreds of days. The house's day is 1,
-// as families' own houses build the first one before day 3.
+// away, and in a village of hundreds of days.
 func TestDiscoveriesSurviveSaveAndLoss(t *testing.T) {
 	w := stubVillage(1)
 	playDays(w, 10)
@@ -142,7 +139,7 @@ func TestDiscoveriesSurviveSaveAndLoss(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := discoveryByKey(t, back, "house"); !d.Found || d.Day != 1 {
+	if d := discoveryByKey(t, back, "house"); !d.Found || d.Day != 3 {
 		t.Errorf("after load: %+v", d)
 	}
 	// The house is taken away: the finding stays.
@@ -151,12 +148,12 @@ func TestDiscoveriesSurviveSaveAndLoss(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := discoveryByKey(t, gone, "house"); !d.Found || d.Day != 1 {
+	if d := discoveryByKey(t, gone, "house"); !d.Found || d.Day != 3 {
 		t.Errorf("after the house is gone: %+v", d)
 	}
 	long := stubVillage(1)
 	playDays(long, 200)
-	if d := discoveryByKey(t, long, "house"); !d.Found || d.Day != 1 {
+	if d := discoveryByKey(t, long, "house"); !d.Found || d.Day != 3 {
 		t.Errorf("on day 200: %+v", d)
 	}
 	// Reading the list changes nothing in the world.

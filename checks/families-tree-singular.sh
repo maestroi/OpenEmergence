@@ -2,7 +2,7 @@
 # checks/families-tree-singular.sh — fault 20: a one-person family
 # (Aldric, seed 1, day 400) is headed "1 person · 1 generation" in
 # its tree, not "1 people · 1 generations". The plural form must stay
-# for a larger family (Ives: 40 people · 13 generations).
+# for a larger family (the biggest one).
 set -u
 cd "$(dirname "$0")/.." || exit 1
 OUT=${OUT:-$(git rev-parse --absolute-git-dir)/openloop-evidence}; mkdir -p "$OUT"
@@ -17,9 +17,11 @@ go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
+FACTS=$(node checks/tree-facts.mjs "$S") || die "no family to look at"; export FACTS
 cat > "$TMP/drive.js" <<'JS'
 const { spawn } = require('child_process');
 const [chrome, port, url, out, tmp, width, height, name] = process.argv.slice(2);
+const F = JSON.parse(process.env.FACTS);
 const ch = spawn(chrome, ['--no-sandbox', '--remote-debugging-port=' + port, '--user-data-dir=' + tmp + '/profile-' + name, 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const need = (ok, what) => { if (!ok) throw new Error(what); };
@@ -49,15 +51,15 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await sleep(500);
   await click(`document.getElementById('familiesBtn')`, 'the Families button');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li').length > 0`, 'the families list');
-  await click(`document.getElementById('family-row-15')`, 'the Aldric family');
+  await click(`document.getElementById('family-row-${F.single.id}')`, 'the Aldric family');
   await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 1`, 'the Aldric tree');
-  need(await run(`document.getElementById('familyTreeName').textContent === 'Aldric'`), 'the tree is not Aldric: ' + await run(`document.getElementById('familyTreeName').textContent`));
+  need(await run(`document.getElementById('familyTreeName').textContent === '${F.single.name}'`), 'the tree is not Aldric: ' + await run(`document.getElementById('familyTreeName').textContent`));
   need((await count()) === '1 person · 1 generation', 'Aldric heading is "' + (await count()) + '", want "1 person · 1 generation"');
   await click(`document.getElementById('familyTreeBack')`, 'back to all families');
   await until(`!document.getElementById('familiesList').hidden`, 'the families list again');
-  await click(`document.getElementById('family-row-8')`, 'the Ives family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 40`, 'the Ives tree');
-  need((await count()) === '40 people · 13 generations', 'Ives heading is "' + (await count()) + '", want "40 people · 13 generations"');
+  await click(`document.getElementById('family-row-${F.big.id}')`, 'the biggest family');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === ${F.big.people}`, 'the biggest tree');
+  need((await count()) === F.big.people + ' people · ' + F.big.generations + ' generations', 'Ives heading is "' + (await count()) + '", want ' + F.big.people + ' people · ' + F.big.generations + ' generations');
   need(errors.length === 0, 'page errors: ' + errors.join(' | '));
   console.log('PASS ' + name + ': tree headings use singular and plural correctly at ' + width + 'x' + height);
   ch.kill();
@@ -67,4 +69,4 @@ JS
 node "$TMP/drive.js" "$CHROME" "${CDP:-9393}" "$S" "$OUT" "$TMP" 1280 800 desktop || die "the desktop leg failed"
 node "$TMP/drive.js" "$CHROME" "${CDP2:-9394}" "$S" "$OUT" "$TMP" 390 844 phone || die "the phone leg failed"
 kill "$SERVE" 2>/dev/null; SERVE=
-echo "PASS: families-tree-singular (1 person · 1 generation, 40 people · 13 generations)"
+echo "PASS: families-tree-singular (1 person · 1 generation, and the biggest family)"

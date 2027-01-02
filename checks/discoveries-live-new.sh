@@ -1,12 +1,11 @@
 #!/bin/sh
 # checks/discoveries-live-new.sh — a finding that arrives soon after the
 # Discoveries list is opened is marked New. The list is opened on a paused
-# village (0 of 11, 33 ticks before the first house finishes at tick 106)
-# and the village is played at 16x at once; no discoveries response is
-# allowed to reach the server until the first house has finished, so the
-# first response after opening already includes it. A snapshot taken from
-# that first response swallows the New mark; a snapshot taken when the
-# list opens does not.
+# day-2 village (0 of 11) and the village is played at 16x at once; no
+# discoveries response is allowed to reach the server until the first house
+# has finished (31 ticks on), so the first response after opening already
+# includes it. A snapshot taken from that first response swallows the New
+# mark; a snapshot taken when the list opens does not.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 OUT=${OUT:-$(git rev-parse --absolute-git-dir)/openloop-evidence}; mkdir -p "$OUT"
@@ -17,7 +16,7 @@ die() { echo "FAIL: $1"; exit 1; }
 CHROME="$HOME/.local/bin/chrome-headless-shell"
 [ -x "$CHROME" ] || die "chrome-headless-shell missing at $CHROME"
 go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
-"$TMP/oe" run --seed 1 --ticks 73 --llm stub --save "$TMP/early.json" >/dev/null 2>&1 || die "the early village could not be played"
+"$TMP/oe" run --seed 1 --ticks 200 --llm stub --save "$TMP/early.json" >/dev/null 2>&1 || die "the early village could not be played"
 "$TMP/oe" serve --load "$TMP/early.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null
@@ -74,7 +73,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await click(`document.getElementById('discoveriesBtn')`, 'the Discoveries button');
   await run(`fetch('/api/speed', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({speed:16})}).then(r=>r.json())`);
   await run(`fetch('/api/play', {method:'POST'}).then(r=>r.json())`);
-  await until(`fetch('/api/state').then(r=>r.json()).then(s=>s.tick>=139)`, 'the house finishing (tick 106)');
+  await until(`fetch('/api/state').then(r=>r.json()).then(s=>s.tick>=231)`, 'the house finishing (tick 231)');
   releasing = true;
   for (const requestId of paused) await send('Fetch.continueRequest', { requestId });
   paused.length = 0;

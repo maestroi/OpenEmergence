@@ -20,7 +20,7 @@ import (
 // for families' own houses and the fisher cap on a site only, which
 // changed how every village plays.
 func TestTickHashesUnchanged(t *testing.T) {
-	for seed, want := range map[int64]uint64{1: 0xf1ec45011bde67b9, 2: 0x708df77439534853, 3: 0xe8db46a048c4ac08} {
+	for seed, want := range map[int64]uint64{1: 0xa1e860ab77da23ce, 2: 0x9758926f15f0f4f8, 3: 0x4e348a4ba9937fc6} {
 		w := sim.NewWorld(seed)
 		w.Rules().Set("disasters", 0) // recorded before fires (M14)
 		w.Rules().Set("life_days", 120)

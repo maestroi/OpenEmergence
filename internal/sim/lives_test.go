@@ -25,7 +25,7 @@ func stubVillage(seed int64) *sim.World {
 
 // The states on day 130 with the current rules but for the spread day.
 func TestLivesChangeNothing(t *testing.T) {
-	for seed, want := range map[int64]uint64{1: 0x4dc64ed9777649d, 2: 0x1dd2133552c4a49b, 3: 0x83290ee5d9e86c90, 512: 0x5f3c2443dfa9ddb7} {
+	for seed, want := range map[int64]uint64{1: 0xda09dd75e1d8dd0e, 2: 0x31dc6915408573f4, 3: 0xf15049451a5db51d, 512: 0x83484aa2f3041482} {
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel()
 			w := stubVillage(seed)

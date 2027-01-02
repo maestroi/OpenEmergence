@@ -29,7 +29,7 @@ fi
 # checks (own_plans 1 moves the school and no pupil is in the
 # 08:00-12:00 window at all).
 printf '{"rules":[{"name":"own_plans","value":0}]}' > /tmp/opencode/school-pupil-asleep-own0.json
-"$BIN" run --seed 1 --ticks 25980 --llm stub --rules /tmp/opencode/school-pupil-asleep-own0.json \
+"$BIN" run --seed 1 --ticks 30300 --llm stub --rules /tmp/opencode/school-pupil-asleep-own0.json \
 	--save /tmp/opencode/school-pupil-asleep-day180.json >/tmp/opencode/school-pupil-asleep-run.log 2>&1 \
 	|| { tail -n 20 /tmp/opencode/school-pupil-asleep-run.log; exit 1; }
 
@@ -55,15 +55,15 @@ for _ in $(seq 1 600); do
 			exit 1
 		fi
 	fi
-	if [ "$tick" -ge $((25980 + 288)) ]; then
+	if [ "$tick" -ge $((30300 + 288)) ]; then
 		break
 	fi
 	sleep 0.1
 done
 tick=$(jq -r '.tick' /tmp/opencode/school-pupil-asleep-state.json)
-[ "$tick" -ge $((25980 + 288)) ] || { echo "FAIL: only reached tick $tick, want at least $((25980 + 288))"; exit 1; }
-[ "$saw_window" = 1 ] || { echo "FAIL: no poll saw a pupil in the 08:00-12:00 window over ticks 25980-$tick"; exit 1; }
-echo "live serve --load: no pupil asleep 08:00-12:00 over ticks 25980-$tick"
+[ "$tick" -ge $((30300 + 288)) ] || { echo "FAIL: only reached tick $tick, want at least $((30300 + 288))"; exit 1; }
+[ "$saw_window" = 1 ] || { echo "FAIL: no poll saw a pupil in the 08:00-12:00 window over ticks 30300-$tick"; exit 1; }
+echo "live serve --load: no pupil asleep 08:00-12:00 over ticks 30300-$tick"
 EOF
 tools/oe-probe "$BIN" serve --load /tmp/opencode/school-pupil-asleep-day180.json \
 	--port 8962 --llm stub -- /tmp/opencode/school-pupil-asleep-assert.sh || exit 1

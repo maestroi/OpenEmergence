@@ -157,7 +157,7 @@ func (c *paceCtrl) paceOf() paceJSON {
 	// second (the auto tuner's +25% steps land on fractions like
 	// 98.876953125 s; 4.5 and whole seconds survive untouched).
 	secs := math.Round(d.Seconds()/float64(speed)*10) / 10
-	return paceJSON{Mode: map[bool]string{true: "auto", false: "fixed"}[auto], DaySeconds: secs, Text: formatPace(secs, auto)}
+	return paceJSON{Mode: map[bool]string{true: "auto", false: "fixed"}[auto], DaySeconds: secs, Text: formatPace(secs, auto), Speed: speed}
 }
 
 // tickBase is the per-tick interval at 1× from the day length (GOAL.md L6:
@@ -196,11 +196,14 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 	// the mux serve it locked when no session exists, so a raw {{OE_LOCK}}
 	// never reaches a browser.
 	files := http.FileServerFS(web)
+	mux.HandleFunc("/3dassets/", serveModel)
 	mux.Handle("/", http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if isPagePath(r) && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 			serveOEPage(rw, r, "")
 			return
 		}
+		rw.Header().Set("ETag", webTag()) // a browser asks each time, and gets a file again only from another build
+		rw.Header().Set("Cache-Control", "no-cache")
 		files.ServeHTTP(rw, r)
 	}))
 	// M7a (GOAL outcome 5, PLAN contract "GET /healthz → 200 ok"): the
@@ -211,23 +214,41 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 		rw.WriteHeader(http.StatusOK)
 		io.WriteString(rw, "ok\n")
 	})
+	var sent sentStates
 	mux.HandleFunc("/api/state", func(rw http.ResponseWriter, r *http.Request) {
+		unlock := func() {}
 		if mu != nil {
 			mu.Lock()
-			defer mu.Unlock()
+			unlock = sync.OnceFunc(mu.Unlock)
+			defer unlock()
 		}
 		w := box.get()
 		st := stateOfPanel(w, tracker, panel)
+		ground := &groundJSON{st.Tiles, st.Soil, st.Stony}
 		if r.URL.Query().Get("map") == st.Map {
-			st.Tiles, st.Soil, st.Stony = nil, nil, nil
+			st.Tiles, st.Soil, st.Stony, ground = nil, nil, nil, nil
+		}
+		if only := r.URL.Query().Get("detail"); only != "" {
+			st.leaveOut(only)
 		}
 		st.Pace = paceOfCtrl(ctrl) // M6a (GOAL.md L6): the panel shows the pace
 		if ctrl != nil {           // goal-6 pause-sync fix: the page starts synced to the server's pause
 			st.Paused, _ = ctrl.current()
 			st.Waiting = ctrl.waitingFor()
 		}
-		rw.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(rw).Encode(st)
+		if r.URL.Query().Has("since") { // a page that looks again and again: lighter.go
+			st.Tiles, st.Soil, st.Stony = nil, nil, nil
+			body, err := json.Marshal(st)
+			unlock() // the village goes on while the two states are compared
+			if err != nil {
+				http.Error(rw, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			rw.Header().Set("Cache-Control", "no-store")
+			writeJSON(rw, sent.reply(r.URL.Query().Get("since"), fmt.Sprint(st.Seed, " ", st.Map), body, ground))
+			return
+		}
+		writeJSON(rw, st)
 	})
 	// Page controls (GOAL.md L7, PLAN contract): pause the world, resume it,
 	// or pick its speed. The speed body may be JSON {"speed":N}, a form field
@@ -470,6 +491,7 @@ func newHandlerBox(box *worldBox, mu *sync.Mutex, ctrl *paceCtrl, savePath, save
 	registerLives(mux, box, mu)
 	registerDiscoveries(mux, box, mu)
 	registerFamilies(mux, box, mu)
+	registerChronicle(mux, box, mu)
 	// goal-5 M5b (GOAL.md L10 "Brain"): the admin switches the whole village
 	// between stub and model while the village runs, or gives one selected
 	// villager the other brain; the switch rides the feed like every admin
@@ -722,6 +744,19 @@ type villagerJSON struct {
 	// far it is ("Wants to become a good builder · level 1 of 2 ·
 	// day 3"), when the person has one.
 	OwnPlan string `json:"own_plan,omitempty"`
+	// inventions.go: the idea on its mind or the trial in hand.
+	Trying string `json:"trying,omitempty"`
+}
+
+// madeJSON is something an invention put on the map, or a trial (sim.MadeView).
+type madeJSON struct {
+	Kind  string `json:"kind"`
+	X     int    `json:"x"`
+	Y     int    `json:"y"`
+	By    string `json:"by"`
+	Trial bool   `json:"trial,omitempty"`
+	Full  bool   `json:"full,omitempty"`
+	Young bool   `json:"young,omitempty"`
 }
 
 // schoolJSON is a child's progress at school (sim.SchoolLesson).
@@ -845,7 +880,8 @@ type stateJSON struct {
 	// layout: the squares worn to a path
 	Paths []int `json:"paths,omitempty"`
 	// stonepaths.go: the squares paved with stone
-	StonePaths []int `json:"stone_paths,omitempty"`
+	StonePaths []int      `json:"stone_paths,omitempty"`
+	Inventions []madeJSON `json:"inventions,omitempty"`
 	// bridges.go: the finished bridges, each as its squares in order
 	Bridges [][]int `json:"bridges,omitempty"`
 	// tidy: the graveyard, once the first death has found room for it
@@ -956,6 +992,17 @@ type buildingJSON struct {
 	Ruin    bool   `json:"ruin,omitempty"`
 }
 
+// leaveOut drops what only a person's own panel shows from everybody but the
+// villager with this id: in a large village it is most of the answer, and the
+// game page asks twice a second (/api/state?detail=ID, "none" for nobody).
+func (st *stateJSON) leaveOut(id string) {
+	for i := range st.Villagers {
+		if v := &st.Villagers[i]; strconv.Itoa(v.ID) != id {
+			v.Last, v.Memories, v.Relations, v.Plan = []any{}, []memoryJSON{}, []relationJSON{}, planJSON{Steps: []planStepJSON{}, Current: -1}
+		}
+	}
+}
+
 // paceOfCtrl reports ctrl's pace, defaulting to the fixed 72s day.
 func paceOfCtrl(ctrl *paceCtrl) paceJSON {
 	if ctrl == nil {
@@ -1048,6 +1095,9 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 	}
 	st.Paths = w.Paths()
 	st.StonePaths = w.StonePaths()
+	for _, m := range w.Inventions() {
+		st.Inventions = append(st.Inventions, madeJSON{m.Kind, m.X, m.Y, m.By, m.Trial, m.Full && m.Kind != sim.Ovens, m.Young})
+	}
 	st.Bridges = w.Bridges()
 	st.Talks = talksOf(w)
 	st.Saplings = w.Saplings() // goal-8 M7: the page draws the saplings where they stand
@@ -1180,6 +1230,7 @@ func stateOf(w *sim.World, tracker *askTracker) stateJSON {
 			Mind:        mind,
 			React:       react,
 			OwnPlan:     w.OwnPlanLine(i),
+			Trying:      w.TryLine(i),
 		})
 	}
 	st.FeedTicks = []int{}

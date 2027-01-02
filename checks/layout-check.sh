@@ -204,6 +204,7 @@ function layoutAudit(panel, width, height) {
       // button) whose hit lands on its own host is not covered: the
       // host is itself, seen from outside its shadow root.
       if (hitHost === (el.getRootNode && el.getRootNode().host)) continue;
+      if (el.classList.contains('talk-sign') && !hit.closest('.talk-sign')) continue; // it stands over two people on the map, and walks under whatever is open there
       if (!el.hasAttribute('data-layout-fault') && sheet && (hit.closest(sheet) || hitHost.closest?.(sheet)) && !el.closest(sheet)) continue; // an open sheet may cover what is behind it (a self-test fault must still be named, even under a modal drawer)
       add('covered-pressable', el, 'hit ' + (hit.id ? '#' + hit.id : hit.tagName.toLowerCase()) + ' at ' + Math.round(fx * 100) + '%,' + Math.round(fy * 100) + '% of ' + Math.round(r.width) + 'x' + Math.round(r.height) + 'px, text "' + norm(el.textContent || el.getAttribute('aria-label') || '') + '"');
       break;

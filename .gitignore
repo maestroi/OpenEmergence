@@ -20,3 +20,7 @@ world-save.json
 autosave/
 saves/
 MILESTONE-MET
+
+# the 3D models: the full packs, and what tools/pack-3d-models.py makes of them
+/3dassets/
+/3dmodels/

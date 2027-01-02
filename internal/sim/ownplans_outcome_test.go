@@ -15,9 +15,9 @@ import (
 // housing fix changed the villages).
 func TestOwnPlansOffIsTheOldGame(t *testing.T) {
 	for seed, want := range map[int64]uint64{
-		1: 0x781d89ffe1c695c6,
-		2: 0x9d726472175c52df,
-		3: 0xd6638833ef012ce2,
+		1: 0xeb03b07a1c0d9071,
+		2: 0x81180931886e2b77,
+		3: 0x800143f384fb8d4d,
 	} {
 		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
 			t.Parallel()

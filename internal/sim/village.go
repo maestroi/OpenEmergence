@@ -208,7 +208,7 @@ func validJob(name string) bool {
 func (w *World) VillageStock() Village { return w.village }
 
 // VillageCapacity is how much all finished storehouses hold together.
-func (w *World) VillageCapacity() int { return w.villageCapacity() }
+func (w *World) VillageCapacity() int { return w.villageCapacity() + w.extraRoom() }
 
 // Buildings lists the village's buildings in creation order.
 func (w *World) Buildings() []Building { return append([]Building(nil), w.buildings...) }
@@ -344,7 +344,8 @@ func (w *World) offeredRuin() int {
 		return -1
 	}
 	best, bestAt := -1, 0
-	for i, b := range w.buildings {
+	for i := range w.buildings {
+		b := &w.buildings[i]
 		if b.Task != "ruin" || w.tick < b.Ruined+w.Rule("ruin_days")*DayTicks {
 			continue
 		}
@@ -361,7 +362,8 @@ func (w *World) offeredRuin() int {
 func (w *World) siteAdjacentTo(i int) int {
 	x, y := i%w.size, i/w.size
 	offered := w.offeredRuin() // goal-9 M7: only the offered ruin is a site
-	for bi, b := range w.buildings {
+	for bi := range w.buildings {
+		b := &w.buildings[bi]
 		if b.Done && b.Task == "" {
 			continue
 		}

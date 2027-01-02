@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/G7page.sh — goal-7 M7: the page shows the town. A saved town (seed
-# 612, day 140 — a town since day ~100, with its first stone house and
+# 612, day 200 — a town since day ~100, with its first stone house and
 # big storehouses; families' own houses put the stone houses a few
 # weeks later than the day-100 save this gate once used) is loaded in a
 # real browser at 1280x800
@@ -28,8 +28,8 @@ PID=/tmp/opencode/g7page-serve.pid
 LOG=/tmp/opencode/g7page-serve.log
 S="http://localhost:$PORT"
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
-"$BIN" run --seed 612 --ticks 20160 --llm stub --save "$SAVE" >/dev/null 2>&1 \
-	|| die "the saved town could not be played (seed 612, day 140)"
+"$BIN" run --seed 612 --ticks 28800 --llm stub --save "$SAVE" >/dev/null 2>&1 \
+	|| die "the saved town could not be played (seed 612, day 200)"
 ( "$BIN" serve --load "$SAVE" --port "$PORT" >"$LOG" 2>&1 & echo $! > "$PID" )
 # Every exit path releases the port, or a failed run squats it.
 trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null' EXIT

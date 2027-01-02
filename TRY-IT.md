@@ -27,7 +27,7 @@ another site. The browser checks also need `chrome-headless-shell`.
 
     You should see the version in the file `VERSION`:
 
-        0.17.0
+        0.18.0
 
 ## Watch a child learn
 
@@ -38,35 +38,30 @@ another site. The browser checks also need `chrome-headless-shell`.
 
     You should see:
 
-        Jesper thought of writing things down.
-        Gun learned to write at school.
-        Lucas learned to write at school.
-        Josefin learned to write at school.
+        Dina thought of writing things down, 40 days after the first workshop.
         Lena learned to write at school.
         Axel learned to write at school.
-        Saga learned to write at school.
-        Peter learned to write at school.
-        Albin learned to write at school.
+        Leo learned to write at school.
         Eero learned to write at school.
         Emelie learned to write at school.
         Sven learned to write at school.
-        Freja learned to write at school.
+        Saga learned to write at school.
+        Gun learned to write at school.
         Filip learned to write at school.
-        Maria learned to write at school.
-        Molly learned to write at school.
-        Katarina learned to write at school.
-        survivors: 60
-        state: 785f051656c0af8a
+        Freja learned to write at school.
+        Peter learned to write at school.
+        survivors: 56
+        state: 0f51163afa69cd7c
 
    The first line is the idea. Children learn to write at school
-   in this run, and at home in others, and by day 240 a teacher
+   in this run, and at home in others, and by day 195 a teacher
    teaches and children who can write are at school, as in step 4.
 
-3. Save the same village on day 240 at 10:00 and serve it, so you can
+3. Save the same village on day 195 at 10:00 and serve it, so you can
    watch a school morning in full swing:
 
-        ./openemergence run --seed 1 --ticks 34610 --llm stub --save day240.json >/dev/null 2>&1
-        ./openemergence serve --load day240.json --port 8949 --llm stub
+        ./openemergence run --seed 1 --ticks 27996 --llm stub --save day195.json >/dev/null 2>&1
+        ./openemergence serve --load day195.json --port 8949 --llm stub
 
     Open `http://localhost:8949/` in a browser, then press **Pause**
     first, so the days do not run away while you look.
@@ -75,19 +70,19 @@ another site. The browser checks also need `chrome-headless-shell`.
    It is at school. Open **What they know** in its panel: it says
    `Can write`.
 
-   The pupil to press is **Torsten**.
-   The teacher this morning is **Jesper**.
+   The pupil to press is **Lena**.
+   The teacher this morning is **Felix**.
 
-   Press **Jesper** instead: **What they know** says `Can write` too,
+   Press **Felix** instead: **What they know** says `Can write` too,
    and **Recent activity** starts with `teacher: teaching at the
    school`.
 
-5. Look at the pupil's line. Press **Torsten** again: near the top its
+5. Look at the pupil's line. Press **Lena** again: near the top its
    panel says `At school · learns …`, the job it is learning now. A
    pupil still learning to write says `At school ·
    N of 10 days, learns to write` instead.
 
-6. Look at the teacher's pupils. Press **Jesper** again: its panel
+6. Look at the teacher's pupils. Press **Felix** again: its panel
    says `teacher` behind the age, and `Teaches · …` with the names of
    the pupils it teaches this morning.
 
@@ -113,8 +108,8 @@ another site. The browser checks also need `chrome-headless-shell`.
     seconds here. A conversation is not kept in a save, so let the
     village run for a few ticks after the load: in the middle of the
     day small signs `…` appear above people who are talking, not only
-    in the evening. On this village **Bea** and **Remy** talk at noon,
-    at tick 1494. Press **Pause** once you see a sign.
+    in the evening. On this village **Tomas** and **Kiran** talk at noon,
+    at tick 1496. Press **Pause** once you see a sign.
 
 11. Tap the sign. Their conversation opens, one line after another —
     six lines on this village. It says nothing about the evening, and
@@ -124,7 +119,7 @@ another site. The browser checks also need `chrome-headless-shell`.
 12. Let the village run on past the conversation, then ask the page
     for the same pair again:
 
-        curl "http://localhost:8949/api/talk?a=4&b=7"
+        curl "http://localhost:8949/api/talk?a=1&b=3"
 
     The same six lines come back, even after they have parted. A
     conversation somebody opened stays readable to its last line.
@@ -140,15 +135,15 @@ another site. The browser checks also need `chrome-headless-shell`.
         printf '{"rules":[{"name":"own_plans","value":0}]}\n' > /tmp/own-plans-off.json
         ./openemergence run --seed 1 --ticks 4320 --llm stub --rules /tmp/own-plans-off.json 2>/dev/null | grep -E 'goes to|^(survivors|state):'
 
-    You should see 32 such lines, all of them visitors going to the
+    You should see 28 such lines, all of them visitors going to the
     parents of a new child — in the first 30 days nobody has died
     and nothing has burned — and then:
 
-        survivors: 37
-        state: e1c2ff8ba7e6d633
+        survivors: 36
+        state: c9f28e85f898b21d
 
-    Each line is one visitor's answer of `go there`, as in `Mira
-    goes to Remy and Hugo, who had a child.` The other answers are
+    Each line is one visitor's answer of `go there`, as in `Ana
+    goes to Pia and Rosa, who had a child.` The other answers are
     `carry on`: it is a choice, not a duty. Play on and the lines
     change to graves and burned buildings, as in `Dina goes to the
     grave of Nila.` and `Ana goes to the burned house.`
@@ -161,10 +156,10 @@ another site. The browser checks also need `chrome-headless-shell`.
 
     Measured on this build:
 
-         85 "go there"
-         32 "carry on"
+         91 "go there"
+         31 "carry on"
 
-    and the run ends with 43 survivors. The save also carries the
+    and the run ends with 41 survivors. The save also carries the
     events still on people's minds (`"mind"` entries), which is what
     day conversations come back to first for three days.
 
@@ -187,38 +182,33 @@ another site. The browser checks also need `chrome-headless-shell`.
 
 ## Watch the reactions shown
 
-16. Play seed 1 to a new child's home and serve it paused:
+16. Find a village with visitors at a new child's home, and serve it
+    paused:
 
-        printf '{"rules":[{"name":"own_plans","value":0}]}\n' > /tmp/own-plans-off.json
-        ./openemergence run --seed 1 --ticks 1389 --llm stub --rules /tmp/own-plans-off.json --save birth.json >/dev/null 2>&1
+        go run ./tools/moment -kind birth -save birth.json
         ./openemergence serve --load birth.json --port 8949 --llm stub
 
     Open `http://localhost:8949/`, press **Pause** first, then look
-    for the small hearts above people: five villagers are reacting to
-    a birth. Two of them stand together at the home of a new child.
-    Press one of them — **Dina** or **Mira** — and near the top of its
-    panel the line says what is on its mind:
+    for the small hearts above people. Two of them stand
+    together at the home of a new child. Press one of them, and near
+    the top of its panel the line says what is on its mind, like:
 
-        Happy · Oskar and Nila had a child yesterday
+        Happy · Oskar and Nila had a child today
 
-    (Mira's line names Eero and Nils, whose child was born today.)
     The picture and the line move and hide with the person.
 
-17. Play on to a grave, and to a burned house, the same way:
+17. Find a grave and a burned house the same way:
 
-        printf '{"rules":[{"name":"own_plans","value":0}]}\n' > /tmp/own-plans-off.json
-        ./openemergence run --seed 1 --ticks 14828 --llm stub --rules /tmp/own-plans-off.json --save death.json >/dev/null 2>&1
+        go run ./tools/moment -kind death -save death.json
         ./openemergence serve --load death.json --port 8949 --llm stub
-        ./openemergence run --seed 1 --ticks 10535 --llm stub --rules /tmp/own-plans-off.json --save fire.json >/dev/null 2>&1
+        go run ./tools/moment -kind fire -save fire.json
         ./openemergence serve --load fire.json --port 8949 --llm stub
 
-    At the grave six villagers carry tears, two of them standing
-    together there; press **Oskar** and its panel says `Sad · its
-    relative Nila died today`. At the fire five villagers carry a
-    flame; press **Ana** and its panel says `Sad · the house at
-    (27, 36) burned down today`. The lines are measured on this
-    build, and `checks/react-page.sh` checks every one of them, with
-    the pictures, in a real browser at both window sizes.
+    At the grave the visitors carry tears, and the panel of one says,
+    like, `Sad · its friend Nila died today`. At the fire they carry
+    a flame, and a panel says `Sad · the house at (27, 36) burned
+    down today`. `checks/react-page.sh` checks all of them, with the
+    pictures, in a real browser at both window sizes.
 
 18. The same line is what the AI hears. When a person chooses a job
     or how to spend the evening, the prompt carries one short line
@@ -237,10 +227,10 @@ another site. The browser checks also need `chrome-headless-shell`.
 
     You should see:
 
-        survivors: 42
-        state: f55f4efe6ce22491
+        survivors: 44
+        state: c47b5dd18372e6e3
 
-    Seeds 2 and 3 give `f4c7be53e6772391` and `c16a5e7ada8e5835`.
+    Seeds 2 and 3 give `d9862a531ee1218a` and `9645a3a4eb121a87`.
 
 ## Families on day 400
 
@@ -255,7 +245,7 @@ another site. The browser checks also need `chrome-headless-shell`.
         ./openemergence serve --load day400.json --port 8949 --llm stub
 
     Open the page, press **Pause**, then **Families**: the list holds
-    20 families — `7 alive · 13 died out`.
+    20 families — `6 alive · 14 died out`.
 
 ## Plans of their own
 
@@ -279,8 +269,8 @@ another site. The browser checks also need `chrome-headless-shell`.
 
     The run ends:
 
-        survivors: 43
-        state: 23d12878e7e21b6b
+        survivors: 40
+        state: d86f52415d15a54f
 
 22. Serve a village and look at the plan near the top of the panel:
 
@@ -316,31 +306,30 @@ another site. The browser checks also need `chrome-headless-shell`.
     in the report, for example from
     `.git/openloop-evidence/own-plans-matter.txt`:
 
-        totals: begun map[closer:1954 near:398 teacher:372 trade:594] reached map[closer:1299 near:158 teacher:32 trade:95] reachedSeeds map[closer:12 near:12 teacher:8 trade:12] pop 645/650 popSum 105553/105299 foodSum 3089488/3146626 starved 3/2 tradeDays 2583/1341
+        totals: begun map[closer:1922 near:251 teacher:442 trade:590] reached map[closer:1251 near:38 teacher:35 trade:89] reachedSeeds map[closer:12 near:9 teacher:8 trade:12] pop 648/647 popSum 104793/105018 foodSum 3067516/3046380 starved 1/0 tradeDays 2779/1384
 
-    That is: 53% to 60% of grown-ups holding a plan on an average
-    day in every village, each kind at least 10% of the plans begun,
-    53.5% of the ended plans reached (each kind reached in at least
-    8 villages), trade-plan holders doing the plan's job on 2583
-    plan days against 1341 with the rule off, and with the rule on
-    645 of 650 people at the end, 98.2% of the food in store summed
-    over the days, and 3 starved deaths against 2 without it.
+    That is: 56% to 62% of grown-ups holding a plan on an average
+    day in every village, each kind at least 7% of the plans begun,
+    49% of the ended plans reached (each kind reached in at least 8
+    villages), trade-plan holders doing the plan's job on 2779 plan
+    days against 1384 with the rule off, and with the rule on 648 of
+    647 people at the end, 100.7% of the food in store summed over
+    the days, and 1 starved death against none without it.
 
 24. Outcome 10 — it stays fast:
 
         sh checks/own-plans-speed.sh
 
-    `TestOwnPlansStaysFast` times seeds 1 to 3 over 300 days, each
-    setting twice interleaved (best of two), and sums them. The
-    report (`.git/openloop-evidence/own-plans-speed.txt`) reads,
-    for example:
+    `TestOwnPlansStaysFast` plays seeds 1 to 3 for 300 days and
+    measures what share of the time the plans' own code takes: at
+    most 5%. The report (`.git/openloop-evidence/own-plans-speed.txt`)
+    reads, for example:
 
-        seed 1: 300 days 16.77s with own_plans, 15.93s without (best of two each)
-        seed 2: 300 days 20.04s with own_plans, 19.62s without (best of two each)
-        seed 3: 300 days 15.39s with own_plans, 15.93s without (best of two each)
+        seed 1: own plans take 1.4% of the time of 300 days
+        seed 2: own plans take 0.9% of the time of 300 days
+        seed 3: own plans take 1.2% of the time of 300 days
 
-    The three together take about the same time either way. This
-    check takes about three and a half minutes.
+    This check takes about a minute.
 
 25. The checks for the earlier parts of the plans goal:
 
@@ -429,7 +418,7 @@ The reports land in `.git/openloop-evidence/own-plans-*.txt`.
    go, and the village keeps at least 95% of its people and food);
    `react-asks` covers the five-a-tick cap and job choices first;
    `react-save` covers save, load and replay mid-walk and mid-stand;
-   `react-speed` covers 300 days within 5% of the rule off;
+   `react-speed` covers that the reactions take at most 5% of the time;
    `react-prompt` covers a reaction ask telling the AI the age, the
    stock food and the season, like every other question;
    `react-page` is the real-browser proof of outcome 6 — the noon
@@ -551,7 +540,7 @@ The reports land in `.git/openloop-evidence/own-plans-*.txt`.
 
 33. Go back to the terminal running `serve` and press **Ctrl+C**. The
     server stops and the port closes. The files `openemergence`,
-    `day240.json`, `day10.json`, `day100.json`, `day400.json`,
+    `day195.json`, `day10.json`, `day100.json`, `day400.json`,
     `birth.json`, `death.json`, `fire.json` and `homes-day200.json`
     (and the `/tmp/*.json` rules files) are build and save artifacts —
     delete them when you are done.

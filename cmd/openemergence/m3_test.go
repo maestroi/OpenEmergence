@@ -92,7 +92,7 @@ func TestM3PanelMarkupServed(t *testing.T) {
 	w := sim.NewWorld(42)
 	srv := httptest.NewServer(newHandler(w))
 	defer srv.Close()
-	resp, err := http.Get(srv.URL + "/")
+	resp, err := http.Get(srv.URL + "/classic")
 	if err != nil {
 		t.Fatal(err)
 	}

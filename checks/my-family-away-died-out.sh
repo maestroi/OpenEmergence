@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks/my-family-away-died-out.sh — fault 25: on seed 1 day 400,
-# with My person Agnes, My family the died-out Neryn family and the
-# last visit set back to tick 23000, the "While you were away" card
+# with My family the one that died out last, My person the last of it
+# and the last visit the day before, the "While you were away" card
 # must show at most six text lines in total (the died-out heading
 # counts) and must not repeat "have died out" in a list line.
 # A real browser at 1280x800 on a saved day-400 village.
@@ -54,19 +54,16 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   };
   const blank = async () => { await send('Page.navigate', { url: url + '/healthz' }); await until(`location.pathname === '/healthz' && document.readyState === 'complete'`, 'the blank page'); };
   await blank();
-  // Agnes and the Neryn family, from the real answers, seen at tick 23000.
   await run(`(async () => {
-    let who = null;
-    for (let id = 1; id <= 300 && !who; id++) {
-      const s = await (await fetch('/api/life?person=' + id)).json();
-      if (s.person && s.person.name === 'Agnes' && s.person.family_name === 'Neryn') who = s;
-    }
-    if (!who) throw new Error('Agnes not found');
-    localStorage.setItem('oe-my-person', JSON.stringify({ village: who.village, id: who.person.id, name: who.person.name, since: who.person.since, seen: 23000 }));
-    const f = await (await fetch('/api/families')).json();
-    const fam = f.families.find(x => x.name === 'Neryn' && x.died_out);
-    if (!fam) throw new Error('died-out Neryn family not found');
-    localStorage.setItem('oe-my-family', JSON.stringify({ village: f.village, id: fam.id, name: fam.name, seen: 23000 }));
+    const get = async path => (await fetch(path)).json();
+    const f = await get('/api/families');
+    const fam = f.families.filter(x => x.died_out).sort((a, b) => b.last_day - a.last_day)[0];
+    if (!fam) throw new Error('no died-out family');
+    const seen = (fam.last_day - 1) * 144;
+    const last = (await get('/api/family-tree?family=' + fam.id)).generations.flat().filter(p => p.name === fam.last_name).pop();
+    const who = (await get('/api/life?person=' + last.id)).person;
+    localStorage.setItem('oe-my-person', JSON.stringify({ village: f.village, id: who.id, name: who.name, since: who.since, seen }));
+    localStorage.setItem('oe-my-family', JSON.stringify({ village: f.village, id: fam.id, name: fam.name, seen }));
   })()`);
   await open();
   await until(`!document.getElementById('away').hidden && document.getElementById('away').textContent.includes('have died out')`, 'the died-out card');

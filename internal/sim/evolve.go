@@ -3,9 +3,9 @@ package sim
 import (
 	"errors"
 	"fmt"
-	"hash"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -64,7 +64,7 @@ func (w *World) Name(i int) string { return w.buildings[i].name() }
 
 // holds is what storehouse b has room for.
 func (w *World) holds(b Building) int {
-	return w.Rule("storehouse_cap") * (100 + b.made().hold) / 100
+	return w.ruleAt(ruleStoreCap) * (100 + b.made().hold) / 100
 }
 
 // Gives says what building i is good for.
@@ -173,9 +173,9 @@ func (w *World) unclaimed() (wood, stone int) {
 func (w *World) foodRoom(free int) int {
 	if w.stage == 0 || !w.shiftsOn() {
 		// a camp keeps a tenth: with the store full of food no stone came in, so no house and no child
-		return min(free, w.villageCapacity()*9/10-w.village.Food-w.village.Fish)
+		return min(free, w.villageCapacity()*9/10+w.extraRoom()-w.village.Food-w.village.Fish)
 	}
-	return min(free, w.villageCapacity()*(100-w.Rule("material_share"))/100-w.village.Food-w.village.Fish)
+	return min(free, w.villageCapacity()*(100-w.Rule("material_share"))/100+w.extraRoom()-w.village.Food-w.village.Fish)
 }
 
 func gathersFood(job string) bool {
@@ -845,13 +845,17 @@ func (w *World) AdminDemolish(i int) error {
 }
 
 // hashEvolve adds its part to the state hash.
-func (w *World) hashEvolve(h hash.Hash64) {
+func (w *World) hashEvolve(h *quickHash) {
 	fmt.Fprint(h, "evolve", w.Rule("rebuild"), w.stage, w.upgraded)
 	if w.move != nil {
 		fmt.Fprintf(h, "%+v", *w.move)
 	}
-	for _, b := range w.buildings {
-		fmt.Fprintf(h, "%d %q %d;", b.Level, b.Task, b.Moved)
+	for i := range w.buildings { // as "%d %q %d;"
+		b := &w.buildings[i]
+		h.text = strconv.AppendInt(h.text[:0], int64(b.Level), 10)
+		h.text = strconv.AppendQuote(append(h.text, ' '), b.Task)
+		h.text = strconv.AppendInt(append(h.text, ' '), int64(b.Moved), 10)
+		h.Write(append(h.text, ';'))
 	}
 }
 

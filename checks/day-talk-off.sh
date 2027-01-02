@@ -12,7 +12,7 @@ R="$EV/day-talk-off.txt"; : > "$R"
 go test ./internal/sim -run '^TestDayTalkOffIsTheOldGame$' -count=1 -v 2>&1 | tee -a "$R" | grep -q '^--- PASS: TestDayTalkOffIsTheOldGame' || exit 1
 go build -o /tmp/opencode/oe-day-talk-off ./cmd/openemergence || exit 1
 printf '{"rules":[{"name":"day_talk","value":0},{"name":"own_plans","value":0}]}\n' > /tmp/opencode/day-talk-off.json
-for pair in "1 f55f4efe6ce22491" "2 f4c7be53e6772391" "3 c16a5e7ada8e5835"; do
+for pair in "1 c47b5dd18372e6e3" "2 d9862a531ee1218a" "3 9645a3a4eb121a87"; do
 	set -- $pair
 	state=$(/tmp/opencode/oe-day-talk-off run --seed "$1" --ticks 14400 --llm stub --rules /tmp/opencode/day-talk-off.json 2>/dev/null | grep '^state:') || exit 1
 	printf '%s\n' "$state" | tee -a "$R"

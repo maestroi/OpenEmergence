@@ -74,6 +74,9 @@ func (s *Stub) Choose(v sim.ChoiceView) (sim.Choice, error) {
 		}
 		return sim.Choice{Do: ownPlanOption(best), Why: stubPlanWhy(v, best), Source: "stub"}, nil
 	}
+	if v.Slot == "invent" {
+		return stubInvent(v), nil
+	}
 	if v.Slot == "react" {
 		// Closer people go more often, and sociable ones more often
 		// than shy ones. A small draw from the name and the event
@@ -244,6 +247,9 @@ func (c *HTTPClient) Choose(v sim.ChoiceView) (sim.Choice, error) {
 		logFailure(v.Name, err)
 		fb.Why = plainFailure(v.Name) + " fallback: " + fb.Why
 		return fb, nil
+	}
+	if v.Slot == "invent" {
+		return c.chooseInvent(v), nil
 	}
 	if v.Slot == "react" {
 		var reply struct {

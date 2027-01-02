@@ -1,6 +1,6 @@
 #!/bin/sh
 # checks/archive-page.sh — writing outcome 5: the page shows the archive.
-# The check's own world (seed 8, 160 days with the built-in brain: an
+# The check's own world (seed 8, 180 days with the built-in brain: an
 # archive stands by day 118 with four books) is saved, served and driven in
 # a real browser (chrome-headless-shell over CDP, the G9page pattern: real
 # mouse clicks). At 1280x800 and 390x844 the archive must draw by its
@@ -26,10 +26,10 @@ trap '[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null' EXIT
 go build -o "$BIN" ./cmd/openemergence || die "go build failed"
 # The seed-8 village is the world from before own plans: pin
 # own_plans 0 (GOAL.md "Done means" for older fixed-seed checks;
-# own_plans 1 leaves only two books by day 160).
+# own_plans 1 leaves only two books by day 160 then).
 printf '{"rules":[{"name":"own_plans","value":0}]}\n' > /tmp/opencode/archive-page-own0.json
-"$BIN" run --seed 8 --ticks 23040 --llm stub --rules /tmp/opencode/archive-page-own0.json --save "$SAVE" >/dev/null 2>&1 \
-	|| die "the saved village could not be played (seed 8, 160 days)"
+"$BIN" run --seed 8 --ticks 25920 --llm stub --rules /tmp/opencode/archive-page-own0.json --save "$SAVE" >/dev/null 2>&1 \
+	|| die "the saved village could not be played (seed 8, 180 days)"
 "$BIN" serve --load "$SAVE" --port "$PORT" --llm stub >"$LOG" 2>&1 &
 echo $! > "$PID"
 for _ in 1 2 3 4 5 6 7 8 9 10; do

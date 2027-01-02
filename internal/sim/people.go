@@ -57,8 +57,8 @@ func (w *World) Person(i int) (Person, bool) {
 // level is the level that so much experience gives, from 0 to maxLevel. Each
 // takes longer than the one before.
 func (w *World) level(work int) int {
-	n := 0
-	for n < maxLevel && work >= w.Rule("level_work")*(n+1)*(n+1) {
+	n, first := 0, w.ruleAt(ruleLevelWork)
+	for n < maxLevel && work >= first*(n+1)*(n+1) {
 		n++
 	}
 	return n

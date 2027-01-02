@@ -172,7 +172,7 @@ func TestVillagesWithoutRoomPlayTheSame(t *testing.T) {
 		seed  int64
 		days  int
 		state uint64
-	}{{64, 6, 80, 0xcbbf9112e177b6b4}, {128, 3, 60, 0x1fee2a765ac98727}} {
+	}{{64, 6, 80, 0x9980731b5aeb9758}, {128, 3, 60, 0x193af4df384d4094}} {
 		t.Run(fmt.Sprintf("%d-seed%d", c.size, c.seed), func(t *testing.T) {
 			t.Parallel()
 			w := sized(c.seed, c.size)

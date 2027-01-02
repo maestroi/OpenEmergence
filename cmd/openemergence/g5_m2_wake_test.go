@@ -83,7 +83,7 @@ func itoa(i int) string {
 func TestG5M2WakeButtonOnPage(t *testing.T) {
 	srv := httptest.NewServer(newHandler(sim.NewWorld(1)))
 	defer srv.Close()
-	resp, err := http.Get(srv.URL + "/")
+	resp, err := http.Get(srv.URL + "/classic")
 	if err != nil {
 		t.Fatal(err)
 	}

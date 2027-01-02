@@ -1,5 +1,5 @@
 #!/bin/sh
-# checks/families-tree-couple-lines.sh — fault 16, the Neryn tree on a
+# checks/families-tree-couple-lines.sh — fault 16, the tree with the most couples on a
 # seed-1 day-400 save at 1280x800 and 390x844: every child hangs from
 # the line of its own couple. Paths for different parent sets must
 # never run on one shared horizontal line, or a child looks like
@@ -20,11 +20,12 @@ go build -o "$TMP/oe" ./cmd/openemergence || die "go build failed"
 "$TMP/oe" serve --load "$TMP/day400.json" --port "$PORT" --llm stub >"$TMP/log" 2>&1 & SERVE=$!
 i=0; until curl -sf "$S/api/state" >/dev/null; do i=$((i+1)); [ $i -lt 50 ] || die "no server: $(tail -3 "$TMP/log")"; sleep 0.2; done
 curl -sf -X POST "$S/api/pause" >/dev/null || die "the server would not pause"
-NERYN=$(curl -sf "$S/api/families" | jq -r '.families[] | select(.name == "Neryn") | .id') || die "no Neryn family"
-[ -n "$NERYN" ] || die "no Neryn family in /api/families"
+FACTS=$(node checks/tree-facts.mjs "$S") || die "no family to look at"; export FACTS
+FAMILY=$(echo "$FACTS" | jq .couples.id)
 cat > "$TMP/drive.js" <<'JS'
 const { spawn } = require('child_process');
 const [chrome, port, url, out, tmp, width, height, name, familyId] = process.argv.slice(2);
+const F = JSON.parse(process.env.FACTS);
 const ch = spawn(chrome, ['--no-sandbox', '--remote-debugging-port=' + port, '--user-data-dir=' + tmp + '/profile-' + name, 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const need = (ok, what) => { if (!ok) throw new Error(what); };
@@ -53,8 +54,8 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await sleep(500);
   await click(`document.getElementById('familiesBtn')`, 'the Families button');
   await until(`!document.getElementById('families').hidden && document.querySelectorAll('#familiesList li.alive').length > 0`, 'the families list');
-  await click(`document.getElementById('family-row-${familyId}')`, 'the Neryn family');
-  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === 25`, 'the Neryn tree');
+  await click(`document.getElementById('family-row-${familyId}')`, 'the family with the most couples');
+  await until(`!document.getElementById('familyTree').hidden && document.querySelectorAll('#familyTreeInner .tree-node').length === ${F.couples.people}`, 'the tree with the most couples');
   await until(`document.querySelectorAll('#familyTreeInner svg.links path').length > 0`, 'the tree links');
   await sleep(300);
   const report = await run(`(() => {
@@ -111,7 +112,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   process.exit(0);
 })().catch(e => { console.log('FAIL: ' + e.message); process.exitCode = 1; }).finally(() => ch.kill());
 JS
-node "$TMP/drive.js" "$CHROME" "${CDP:-9375}" "$S" "$OUT" "$TMP" 1280 800 desktop "$NERYN" || die "the desktop leg failed"
-node "$TMP/drive.js" "$CHROME" "${CDP2:-9376}" "$S" "$OUT" "$TMP" 390 844 phone "$NERYN" || die "the phone leg failed"
+node "$TMP/drive.js" "$CHROME" "${CDP:-9375}" "$S" "$OUT" "$TMP" 1280 800 desktop "$FAMILY" || die "the desktop leg failed"
+node "$TMP/drive.js" "$CHROME" "${CDP2:-9376}" "$S" "$OUT" "$TMP" 390 844 phone "$FAMILY" || die "the phone leg failed"
 kill "$SERVE" 2>/dev/null; SERVE=
 echo "PASS: families-tree-couple-lines (each couple's children hang from a line of their own)"

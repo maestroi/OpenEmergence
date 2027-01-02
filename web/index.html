@@ -41,9 +41,10 @@ header { position:relative; background:var(--pine); box-shadow:0 2px #12282855; 
 #camera { margin-left:12px; padding-left:18px; border-left:1px solid var(--edge); gap:0 }
 #camera button { border-radius:0; margin-left:-1px }
 #camera button:first-child { border-radius:7px 0 0 7px }
-#camera button:last-child { border-radius:0 7px 7px 0 }
+#camera button:nth-last-child(1 of :not([hidden])) { border-radius:0 7px 7px 0 }
 #zoomIn,#zoomOut,#close { font-size:20px; font-weight:400; width:38px }
 #fit { width:50px }
+#view3d[hidden],#worldFit[hidden] { display:none }
 #speed[hidden] { display:none }
 nav { position:relative; justify-self:end; gap:10px; min-width:0; width:100%; justify-content:flex-end }
 nav > :is(button,details) { flex:none }
@@ -319,8 +320,10 @@ body:not(.admin-open) #admin { display:none }
     </select>
     <div id="camera">
       <button id="zoomOut" aria-label="Zoom out">−</button>
-      <button id="fit" title="Show the whole map">Fit</button>
+      <button id="fit" title="Show the settlement">Fit</button>
+      <button id="worldFit" hidden title="Show the whole world">World</button>
       <button id="zoomIn" aria-label="Zoom in">+</button>
+      <button id="view3d" hidden aria-pressed="false" title="Toggle 3D view">3D</button>
     </div>
   </div>
   <nav aria-label="Village">
@@ -494,6 +497,7 @@ body:not(.admin-open) #admin { display:none }
     </div>
   </section>
 </div>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script src="/vendor/pixi.min.js"></script>
 <script src="/art/manifest.js"></script>
 <script src="/art.js"></script>
@@ -501,25 +505,57 @@ body:not(.admin-open) #admin { display:none }
 <script src="/villagers.js"></script>
 <script type="module" src="/wa.js"></script>
 <script src="/list-helper.js"></script>
+<script src="/state.js"></script>
 <script src="/app.js"></script>
+<script type="module">
+let Renderer3D; // only where the server has the 3D models; without them this page is the 2D one alone
+const models = await fetch('/3dassets/').then(r => r.json()).catch(() => false);
+if (models) try { ({ Renderer3D } = await import('/3d/renderer.js')); }
+catch (e) { document.getElementById('why').textContent = '3D failed to load: ' + e.message; console.error('3D load failed', e); }
+let r3d = null, on = (new URLSearchParams(location.search).get('view') === '3d' || localStorage.getItem('oe-view') === '3d') && !!Renderer3D;
+const btn = document.getElementById('view3d'); btn.hidden = !models;
+const set = v => {
+  on = v; localStorage.setItem('oe-view', v ? '3d' : '2d');
+  btn.setAttribute('aria-pressed', String(v)); document.body.classList.toggle('view3d', v); document.getElementById('worldFit').hidden = !v;
+  const wrap = document.getElementById('mapwrap');
+  if (v && !r3d) {
+    const host = document.createElement('div'); host.id = 'gl3d'; host.style.cssText = 'position:absolute;inset:0';
+    wrap.appendChild(host);
+    r3d = new Renderer3D(host, {
+      selectVillager: id => window.__oeSelect?.(id),
+      selectBuilding: b => window.__oeBuilding?.(b),
+      selectedId: () => window.__oeSelected ?? null,
+    });
+    window.__oe3d = r3d;
+  }
+  if (r3d) r3d.el.style.display = v ? '' : 'none';
+  app.stage.visible = !v; // the 2D map is not drawn beneath the 3D one
+  if (v && window.__oeState) r3d.setState(window.__oeState);
+};
+btn.addEventListener('click', () => { if (!Renderer3D) { document.getElementById('why').textContent = '3D failed to load — see browser console'; return; } set(!on); });
+document.getElementById('fit').addEventListener('click', () => { if (r3d) r3d.settlementFit(); });
+document.getElementById('worldFit').addEventListener('click', () => { if (r3d) r3d.worldFit(); });
+document.getElementById('zoomIn').addEventListener('click', () => { if (on) r3d?.zoomBy(.75); });
+document.getElementById('zoomOut').addEventListener('click', () => { if (on) r3d?.zoomBy(1.33); });
+window.__oeSet3D = set; if (on) set(true);
+</script>
 <script src="/talk.js"></script>
 <script src="/person.js"></script>
 <script src="/discoveries.js"></script>
 <script src="/families.js"></script>
 <script>
 // goal-5 M1 walking skeleton + M2b World actions + M2c new world and saves:
-// the admin panel reads the live village from the same /api/state the map
-// polls (brain mode, storehouse stock), its World controls POST
+// the admin panel reads the live village from the /api/state that the map
+// has (brain mode, storehouse stock), its World controls POST
 // /api/admin/storehouse|villager|rain, the new-world control POSTs
 // /api/admin/world, the Saves controls use /api/admin/saves(+ /load,
 // /download), its Save button uses the existing POST /api/save, and the
 // phone tab opens/closes the aside.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var map = ''; // the map this script has seen; it needs no tiles, so it names it
   function pollAdmin() {
-    fetch('/api/state' + (map && '?map=' + map)).then(function (r) { return r.json(); }).then(function (s) {
-      map = s.map || '';
+    var s = window.__oeState; // app.js asks for it
+    if (s) {
       var v = s.village || {}, b = s.brain || {};
       $('admin-brain-mode').textContent = b.mode === 'model' ? 'model' : 'stub';
       $('admin-brain-model').textContent = b.model || 'none';
@@ -532,8 +568,8 @@ body:not(.admin-open) #admin { display:none }
       $('admin-world-stock').textContent = 'food ' + (v.food || 0) + ' · wood ' + (v.wood || 0) +
         ' · stone ' + (v.stone || 0) + ' · fish ' + (v.fish || 0) +
         ' · population ' + (v.population || 0);
-    }).catch(function () { /* server not up yet */ });
-    setTimeout(pollAdmin, 1000);
+    }
+    setTimeout(pollAdmin, s ? 1000 : 100);
   }
   function showAdmin(open) { // layoutMap: the map takes the space a closed panel leaves
     document.body.classList.toggle('admin-open', open);

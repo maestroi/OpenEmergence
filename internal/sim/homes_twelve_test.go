@@ -206,22 +206,15 @@ func TestHomesSaveOnAMoveDay(t *testing.T) {
 	}
 }
 
-// TestHomesStayFast guards outcome 10 for the new housing: the
-// assignment runs once a day over the households, so a 300-day
-// run of a village that reaches 60 people must stay well inside
-// a minute of processor time. (The twelve-village proof above
-// plays 12 villages of 200 days in under 20 seconds wall.)
+// Outcome 10 for the new housing: who lives where, which household lacks a
+// house and which house to raise take at most a tenth of a village's time.
 func TestHomesStayFast(t *testing.T) {
 	w := peopled(t, 1, 64, nil)
 	w.SetSafetyNet(true)
-	start := cpuTime(t)
-	for day := 0; day < 300; day++ {
-		ticks(w, sim.DayTicks)
-	}
-	d := cpuTime(t) - start
-	t.Logf("seed 1, 300 days: %v of processor time", d)
-	if d > 60_000_000_000 { // 60 seconds
-		t.Errorf("300 days took %v of processor time, want under a minute", d)
+	share := costShare(t, `World..(assignHomes|assignBeds|homesShort|homelessGroups|houseUpgradeForHomeless|houseCapacity|homesEmpty|rehome)$`, func() { ticks(w, 300*sim.DayTicks) })
+	t.Logf("housing takes %.1f%% of the time of 300 days", share)
+	if share > 10 {
+		t.Errorf("housing takes %.1f%% of the time, want at most 10%%", share)
 	}
 }
 

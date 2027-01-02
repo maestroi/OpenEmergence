@@ -245,7 +245,7 @@ func (w *World) Age(i int) int {
 // dueToDie reports whether villager i has lived its life: life_days, a sixth
 // more or less.
 func (w *World) dueToDie(i int) bool {
-	v, life := &w.villagers[i], w.Rule("life_days")*DayTicks
+	v, life := &w.villagers[i], w.ruleAt(ruleLife)*DayTicks
 	if !w.shiftsOn() || !w.calendar.Ages || life == 0 || w.tick-v.bornTick < life*5/6 {
 		return false
 	}

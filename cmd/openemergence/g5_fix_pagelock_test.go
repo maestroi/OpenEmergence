@@ -19,7 +19,7 @@ var pauseLockedRe = regexp.MustCompile(`id="pause"[^>]*disabled`)
 
 func getPage(t *testing.T, srv *httptest.Server, cookie string) string {
 	t.Helper()
-	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/", nil)
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/classic", nil)
 	if cookie != "" {
 		req.Header.Set("Cookie", cookie)
 	}

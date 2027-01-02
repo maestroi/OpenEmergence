@@ -25,6 +25,8 @@ type discoveryJSON struct {
 	Season      string `json:"season,omitempty"`
 	Description string `json:"description,omitempty"`
 	Hint        string `json:"hint,omitempty"`
+	By          string `json:"by,omitempty"`        // an invention: who found it
+	Forgotten   bool   `json:"forgotten,omitempty"` // and nobody living knows it any more
 }
 
 type discoveriesJSON struct {
@@ -53,7 +55,7 @@ func registerDiscoveries(mux *http.ServeMux, box *worldBox, mu *sync.Mutex) {
 			}
 			if d.Found {
 				out.Found++
-				j := discoveryJSON{Key: d.Key, Name: d.Name, Found: true, Description: d.Description, Day: d.Day, Season: d.Season}
+				j := discoveryJSON{Key: d.Key, Name: d.Name, Found: true, Description: d.Description, Day: d.Day, Season: d.Season, By: d.By, Forgotten: d.Forgotten}
 				j.When = "Day " + strconv.Itoa(d.Day)
 				if d.Season != "" {
 					j.When += ", " + d.Season

@@ -20,7 +20,7 @@ talkBox.append(talkHead, talkLines);
 mapWrap.append(talkBox);
 talkClose.addEventListener('click', () => { talkOpen = null; talkBox.hidden = true; });
 
-const talkKey = t => [mapId, t.a, t.b, t.since].join(' ');
+const talkKey = t => [state.map, t.a, t.b, t.since].join(' ');
 const pause = ms => new Promise(done => setTimeout(done, ms));
 
 async function openTalk(t) {
@@ -81,17 +81,23 @@ function placeSigns() {
       talkSigns.set(key, sign);
     }
     sign.setAttribute('aria-pressed', String(key === talkOpen));
-    const x = app.stage.x + (a.x + b.x)/2*mapScale;
+    let x = app.stage.x + (a.x + b.x)/2*mapScale;
     let y = app.stage.y + (Math.min(a.y, b.y) - 1.5*TILE)*mapScale - 12;
+    const in3d = document.body.classList.contains('view3d') && window.__oe3d;
+    if (in3d) { // the 3D view has a camera of its own
+      const [p, q] = [t.a, t.b].map(id => in3d.headOf(id));
+      if (!p || !q) { sign.hidden = true; continue; }
+      x = (p.x + q.x)/2; y = Math.min(p.y, q.y) - 16;
+    }
     // the name of the selected one stands there already
-    if (selected === t.a || selected === t.b) y -= 26;
+    if (!in3d && (selected === t.a || selected === t.b)) y -= 26;
     for (let i = 0; i < placed.length; i++) { // above the signs that are in its way
       const p = placed[i];
       if (Math.abs(p.x-x) < 34 && Math.abs(p.y-y) < 26) { y = p.y - 26; i = -1; }
     }
     // Above a heart, tear or flame too: a sign that is laid blind
     // would cover the picture badges() has just placed clear.
-    for (let tries = 0; tries < 10; tries++) {
+    for (let tries = 0; !in3d && tries < 10; tries++) {
       let hit = null;
       for (const view of views.values()) {
         const icon = view.reactIcon;

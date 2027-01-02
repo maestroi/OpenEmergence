@@ -224,7 +224,7 @@ func bookAbout(subject string) string {
 	case "well":
 		return "building a well"
 	}
-	return subject
+	return sim.InventionName(subject)
 }
 
 // planLevelWord is the word for a level in a job, as the panel says it.
@@ -309,11 +309,18 @@ func (t teller) says(p *sim.Life, e sim.LifeEvent) string {
 		return ways("lost their "+e.What+" ", "had to say goodbye to their "+e.What+" ") + t.name(e.Who)
 	case sim.LifeIdea:
 		return ways("thought of writing things down", "had the idea of writing things down")
+	case sim.LifeInvented:
+		if e.N > 1 {
+			return ways("did not give up and found out about ", "failed first, then found out about ") + sim.InventionName(e.What)
+		}
+		return ways("had an idea that worked: ", "found out about ") + sim.InventionName(e.What)
 	case sim.LifeWrote:
 		return ways("wrote a book about ", "put into a book: ") + bookAbout(e.What)
 	case sim.LifeLearned:
 		what := "how to build a well"
-		if e.What != "well" {
+		if name := sim.InventionName(e.What); name != e.What {
+			what = "about " + name
+		} else if e.What != "well" {
 			what = "the work of a " + e.What
 		}
 		author := e.By
@@ -468,6 +475,8 @@ func weight(e sim.LifeEvent) int {
 		return 40
 	case sim.LifePlan:
 		return 50
+	case sim.LifeInvented:
+		return 85
 	}
 	return 0
 }
