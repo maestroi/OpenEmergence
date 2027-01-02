@@ -27,7 +27,7 @@ another site. The browser checks also need `chrome-headless-shell`.
 
     You should see the version in the file `VERSION`:
 
-        0.18.0
+        0.19.0
 
 ## Watch a child learn
 

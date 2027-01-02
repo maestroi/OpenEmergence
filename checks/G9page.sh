@@ -321,11 +321,11 @@ sys.exit(0 if [b for b in d["buildings"] if not b.get("done") and not b.get("tas
 ' "$1"
 }
 SITE_DAYS=""
-for days in 14 12 10 8 6 4 2; do
+for days in 14 13 12 11 10 9 8 7 6 5 4 3 2 15 16 17 18 19 20 21 22 23 24 25; do
 	"$BIN" run --seed 1 --ticks "$((days * 144))" --llm stub --rules "$RULES" --save "$SITE" >/dev/null 2>&1 || die "the ${days}-day village could not be played"
 	if has_site "$SITE"; then SITE_DAYS="$days"; break; fi
 done
-[ -n "$SITE_DAYS" ] || die "no seed-1 village (disasters 2) stands a house site at 14/12/10/8/6/4/2 days"
+[ -n "$SITE_DAYS" ] || die "no seed-1 village (disasters 2) stands a house site on any of days 2 to 25"
 ok "the site world is the ${SITE_DAYS}-day village with a house site to crop"
 NODE=$(command -v node) || die "node not available; the real-click drive needs it"
 CHROME="$HOME/.local/bin/chrome-headless-shell"

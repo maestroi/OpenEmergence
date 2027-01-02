@@ -4,22 +4,20 @@ Sections are keyed to the root `VERSION` file — the manifest of record. A
 release tag `v<version>` must match the manifest, and the GitHub Release notes
 are that version's section below (the release workflow extracts it verbatim).
 
-## Unreleased
+## 0.19.0
 
-- **Homes of their own** (part 1 of the families-and-growth goal):
-  houses now belong to families. Couples, their children, a grown
-  child without a partner and a lone parent with their children live
-  together, people without family share houses of their own, and a
-  household that already lives well together stays where it is.
-  Stone houses hold 10 people of one family and 6 who are not one
-  family, set by the new admin rules `stone_house_family` (10) and
-  `stone_house_shared` (6); a wooden house still holds 5. The village
-  builds a house only when a household has no fitting house, and an
-  upgrade comes before a new house. Over twelve villages to day 200
-  no couple lives apart and no small child lives away from a living
-  parent, all grown singles with a living parent live with one,
-  no house holds two families, and nobody is over capacity.
-  `people_max` stays at 60 for now.
+- **A house belongs to a family.** Couples, their children, a grown child
+  without a partner and a lone parent with children live together. People
+  without family share houses of their own. A household that lives well
+  together stays where it is, and one that moves to be near somebody moves
+  as a whole.
+- **Stone houses hold more**: 10 people of one family, 6 who are not one
+  family (the new rules `stone_house_family` and `stone_house_shared` in the
+  admin panel). A wooden house still holds 5.
+- **A house is built for somebody**: only when a household has no house that
+  fits it, and an upgrade comes before a new house. A village has about a
+  third more houses than before, for as many people.
+- Somebody who dies on the way to a grave or a birth does not react any more.
 
 ## 0.18.0
 
