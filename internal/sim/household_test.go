@@ -373,6 +373,46 @@ func TestHomesSplitPresentCoupleHousedTogether(t *testing.T) {
 	}
 }
 
+// A household split across present homes takes the home most of it
+// already lives in, not an empty house elsewhere: moving a settled
+// family to a new, far house pushes its grown-ups beyond the
+// school's reach and splits children from the walk they know.
+func TestHomesSplitHouseholdStaysInPresentHome(t *testing.T) {
+	w := village(t, 4, 3) // houses 1, 2 and 3
+	marry(w, 0, 1)
+	w.villagers[2].IsChild, w.villagers[2].bornTick = true, 1
+	w.villagers[2].shift.Parents = [2]int{1, 2}
+	w.villagers[0].Home, w.villagers[1].Home = 3, 3
+	w.villagers[2].Home = 2 // the child lives apart from its parents
+	w.assignHomes()
+	for _, i := range []int{0, 1, 2} {
+		if w.villagers[i].Home != 3 {
+			t.Errorf("villager %d lives in %d, want the present home 3 of the rest of the household", i, w.villagers[i].Home)
+		}
+	}
+}
+
+// A couple split across a present stone house and outside is housed
+// together there once the singles give way, as in a wooden house: a
+// stone house holds six people who are not one family, so two
+// singles must give way for the couple.
+func TestHomesSplitPresentCoupleInStoneHouse(t *testing.T) {
+	w := village(t, 7, 1) // one house, made stone
+	w.buildings[1].Level = 1
+	for i := 0; i < 6; i++ { // the house is full of singles
+		w.villagers[i].Home = 1
+	}
+	marry(w, 5, 6)     // 5 is housed, 6 sleeps outside
+	w.village.Food = 0 // no births in this test
+	w.households()
+	if w.villagers[5].Home != 1 || w.villagers[6].Home != 1 {
+		t.Errorf("the couple is not housed together in house 1: %d and %d", w.villagers[5].Home, w.villagers[6].Home)
+	}
+	if got := w.livesIn(1); got != 6 {
+		t.Errorf("house 1 holds %d people, want 6 (the couple plus as many singles as fit)", got)
+	}
+}
+
 // A house that finishes while four people already live in it hands its
 // beds only to people who fit beside them, whole households at a time:
 // never past the house's room, and never squeezed in with a family.

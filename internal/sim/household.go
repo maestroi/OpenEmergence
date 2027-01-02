@@ -377,23 +377,28 @@ func (w *World) households() []Event {
 
 // pickHouse chooses a house for group among the houses already
 // settled (everybody else still sleeps outside): one that fits the
-// group, and, when strict, holds no family of its own. The group's
-// present home wins when it is still usable; then, for a family, an
-// empty house, then the emptiest; for a person without family, the
-// house with the most singles already in it, so they share together.
-// -1 when no house qualifies.
+// group, and, when strict, holds no family of its own. A house a
+// member of the group already lives in wins — most members first,
+// then nearest to the first member's present home — so a settled
+// household is not moved to a new, far house. Then, for a family,
+// an empty house, then the emptiest; for a person without family,
+// the house with the most singles already in it, so they share
+// together. -1 when no house qualifies.
 func (w *World) pickHouse(group []int, strict bool, present []int) int {
-	samePresent := -1
-	if len(group) > 0 && present[group[0]] >= 0 {
-		samePresent = present[group[0]]
-		for _, i := range group {
-			if present[i] != samePresent {
-				samePresent = -1
-				break
+	presentCount := map[int]int{}
+	anchorX, anchorY, hasAnchor := 0, 0, false
+	for k, i := range group {
+		if present[i] < 0 || present[i] >= len(w.buildings) {
+			continue
+		}
+		presentCount[present[i]]++
+		if k == 0 {
+			if _, fh := w.buildings[present[i]].Span(); fh > 0 {
+				anchorX, anchorY, hasAnchor = w.buildings[present[i]].X, w.buildings[present[i]].Y+fh, true
 			}
 		}
 	}
-	best, bestScore := -1, [4]int{}
+	best, bestScore := -1, [5]int{}
 	for h, b := range w.buildings {
 		if b.Kind != "house" || !usable(b) {
 			continue
@@ -408,51 +413,35 @@ func (w *World) pickHouse(group []int, strict bool, present []int) int {
 		if !w.fitsGroup(h, residents, group) {
 			continue
 		}
-		score := [4]int{0, 0, 0, -h}
-		if h == samePresent {
-			score[0] = 2
-		} else if len(residents) == 0 {
-			score[0] = 1
+		score := [5]int{presentCount[h], 0, 0, 0, -h}
+		if len(residents) == 0 {
+			score[1] = 1
+		}
+		if hasAnchor {
+			if _, fh := b.Span(); fh > 0 {
+				score[2] = -(abs(b.X-anchorX) + abs(b.Y+fh-anchorY))
+			}
 		}
 		if len(group) == 1 { // pack singles together: most residents first
-			score[1] = len(residents)
+			score[3] = len(residents)
 		} else { // a family takes the emptiest house
-			score[1] = -len(residents)
+			score[3] = -len(residents)
 		}
-		if best < 0 || score[0] > bestScore[0] || score[0] == bestScore[0] && score[1] > bestScore[1] ||
-			score[0] == bestScore[0] && score[1] == bestScore[1] && score[2] > bestScore[2] ||
-			score[0] == bestScore[0] && score[1] == bestScore[1] && score[2] == bestScore[2] && score[3] > bestScore[3] {
+		if best < 0 || slices.Compare(score[:], bestScore[:]) > 0 {
 			best, bestScore = h, score
 		}
 	}
 	return best
 }
 
-// houseSplitPresent houses a new couple together in the present
-// home of its housed member when the house fits the couple
-// beside its present residents once as few lone residents
-// (households of one) as needed give way. It returns the house
-// it placed the group in, or -1; the displaced singles are set
-// to sleep outside. Present homes are tried most lived-in
-// first, then by house index.
+// houseSplitPresent houses a household split across present homes
+// together in the present home of most of its members when the
+// house fits the household beside its present residents once as
+// few lone residents (households of one) as needed give way. It
+// returns the house it placed the group in, or -1; the displaced
+// singles are set to sleep outside. Present homes are tried most
+// lived-in first, then by house index.
 func (w *World) houseSplitPresent(group, present []int, kept map[int]bool) int {
-	// Only a new couple, one member housed and the other outside:
-	// a larger or otherwise split household keeps the home it
-	// had, as before, so this does not move every village.
-	if len(group) != 2 || w.villagers[group[0]].shift.Partner != group[1]+1 {
-		return -1
-	}
-	housed, outside := 0, 0
-	for _, i := range group {
-		if present[i] >= 0 {
-			housed++
-		} else if present[i] < 0 {
-			outside++
-		}
-	}
-	if housed != 1 || outside != 1 {
-		return -1
-	}
 	single := make(map[int]bool, len(w.villagers))
 	for _, g := range w.homeGroups() {
 		if len(g) == 1 {
@@ -476,7 +465,7 @@ func (w *World) houseSplitPresent(group, present []int, kept map[int]bool) int {
 		return a - b
 	})
 	for _, h := range homes {
-		if h >= len(w.buildings) || w.buildings[h].Kind != "house" || w.buildings[h].Level > 0 || !usable(w.buildings[h]) {
+		if h >= len(w.buildings) || w.buildings[h].Kind != "house" || !usable(w.buildings[h]) {
 			continue
 		}
 		var others, singles []int
@@ -612,8 +601,11 @@ func (w *World) assignHomes() {
 		// The displaced singles are homeless again and want
 		// another house; the household itself is not evicted
 		// whole, which would block its births. Only when no
-		// present home fits even so does each member keep
-		// the home they had.
+		// present home fits even so does each member keep the
+		// home they had: a split household stays housed (and
+		// sleeping outside costs the whole village food), and
+		// the birth gate, not eviction, holds a house that is
+		// past its room.
 		if w.houseSplitPresent(group, present, keptSet) >= 0 {
 			continue
 		}
